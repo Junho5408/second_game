@@ -22,16 +22,17 @@ namespace Origami.Runtime.Systems
     /// (seated, sheet, day, overlays closed), with <c>OrigamiApp.CameraRigSuspended</c> set so the rig does not move the camera,
     /// place <c>Camera.main</c>, wait a number of <b>rendered frames</b> (<see cref="FirstPoseFrames"/>, then <see cref="PoseFrames"/>),
     /// then save <c>&lt;name&gt;.png</c> (the real screen incl. IMGUI, <c>ScreenCapture</c>, player only) and <c>&lt;name&gt;_rt.png</c>
-    /// (camera rendered into a <see cref="Width"/>×<see cref="Height"/> RenderTexture, no IMGUI). Finally writes
+    /// (camera rendered into a <see cref="Width"/>×<see cref="Height"/> <b>HDR</b> RenderTexture (<see cref="CaptureFormat"/>), so
+    /// bloom sees values above 1 as on the HDR screen camera, then blitted to an 8-bit sRGB texture and saved; no IMGUI —
+    /// review ORIGAMI-022 W-1, ORIGAMI-025). Finally writes
     /// <see cref="ReportFile"/> and, in the player, quits with an <see cref="ExitCode"/>. Hard limit <see cref="TimeLimitSeconds"/>
     /// (WARP software rendering is slow, critique B2).
     /// </para>
     /// <para>
     /// <b>Post-processing (critique A7):</b> uses the <c>PostProcessLayer</c> already on <c>Camera.main</c> (the build scene's camera from
-    /// <c>StudioBuild</c>) and puts a temporary global <c>QuickVolume</c> (Bloom + Vignette only) on that layer's volume layer, plus
-    /// one small unlit HDR "bloom probe" box on the desk so bloom has something above 1.0 to pick up. Both are removed by 026's
-    /// real <c>PostVolume</c>. In the editor (PlayMode tests, no build scene) a missing layer is added with AssetDatabase-loaded
-    /// resources and removed again afterwards.
+    /// <c>StudioBuild</c>); the effects come from the game's own global <see cref="PostVolume"/> (created by <c>WorkshopView</c>).
+    /// The 022 temporary <c>QuickVolume</c> and the bloom probe box are gone (ORIGAMI-025). In the editor (PlayMode tests, no build
+    /// scene) a missing layer is added with AssetDatabase-loaded resources and removed again afterwards.
     /// </para>
     /// <para>
     /// <b>Observability:</b> every step logs one <see cref="LogPrefix"/> line: graphics device type/name/version, colour space, HDR,
@@ -53,13 +54,8 @@ namespace Origami.Runtime.Systems
         /// <summary>Same path as <c>StudioBuild.PostProcessResourcesPath</c> (editor fallback only; an EditMode test keeps them equal).</summary>
         public const string EditorResourcesPath = "Packages/com.unity.postprocessing/PostProcessing/PostProcessResources.asset";
 
-        // Spike volume values (plan D2 starting values for the two effects of this task).
-        public const float BloomIntensity = 2f, BloomThreshold = 1f, BloomSoftKnee = 0.5f;
-        public const float VignetteIntensity = 0.4f, VignetteSmoothness = 0.4f;
-        public static readonly Color VignetteColor = new Color(0x09 / 255f, 0x06 / 255f, 0x04 / 255f);
-        public static readonly Color ProbeColor = new Color(4f, 2.4f, 1.2f);
-        public static readonly Vector3 ProbePosition = new Vector3(3.0f, 0.85f, 1.95f);
-        public const float ProbeSize = 0.1f;
+        /// <summary>Format of the <c>_rt</c> capture target (HDR, like the screen camera; review ORIGAMI-022 W-1).</summary>
+        public const RenderTextureFormat CaptureFormat = RenderTextureFormat.DefaultHDR;
 
         public enum ExitCode
         {
@@ -108,6 +104,8 @@ namespace Origami.Runtime.Systems
             public bool bloomShaderSupported;
             public string antialiasing = "";
             public int volumeLayer = -1;
+            public string rtFormat = "";
+            public bool postVolume;
             public float seconds;
             public List<Entry> shots = new List<Entry>();
         }
@@ -123,12 +121,6 @@ namespace Origami.Runtime.Systems
         private Camera _cam;
         private PostProcessLayer _layer;
         private bool _addedLayer;
-        private PostProcessVolume _volume;
-        private Bloom _bloom;
-        private Vignette _vignette;
-        private GameObject _probe;
-        private Material _probeMat;
-        private Mesh _probeMesh;
         private RenderingPath _savedPath;
         private float _savedFov, _savedNear, _savedFar;
         private Vector3 _savedPos;
@@ -279,13 +271,19 @@ namespace Origami.Runtime.Systems
             r.bloomShaderSupported = res != null && res.shaders != null && res.shaders.bloom != null && res.shaders.bloom.isSupported;
             r.antialiasing = _layer != null ? _layer.antialiasingMode.ToString() : "-";
             r.volumeLayer = _layer != null ? LowestBit(_layer.volumeLayer.value) : -1;
+            r.rtFormat = CaptureTargetFormat().ToString();
+            var volume = FindFirstObjectByType<PostVolume>();
+            r.postVolume = volume != null && volume.Volume != null && volume.Volume.isGlobal;
             Log($"camera name={_cam.name} hdr={r.hdr} path={_cam.renderingPath} ppLayer={r.ppLayer} addedInEditor={r.ppLayerAddedInEditor} " +
                 $"resources={r.ppResources} uberSupported={r.uberSupported} bloomShaderSupported={r.bloomShaderSupported} " +
-                $"aa={r.antialiasing} volumeLayer={r.volumeLayer}");
-
-            if (_layer != null) CreateVolume(Math.Max(0, r.volumeLayer));
-            CreateProbe();
+                $"aa={r.antialiasing} volumeLayer={r.volumeLayer} rtFormat={r.rtFormat} postVolume={r.postVolume}" +
+                (volume != null ? $" volumeObjectLayer={volume.gameObject.layer}" : ""));
+            if (!r.postVolume) Debug.LogWarning($"{LogPrefix} no global PostVolume in the scene — shots show no bloom/grading/vignette");
         }
+
+        /// <summary><see cref="CaptureFormat"/> when the device supports it, else 8-bit ARGB32 (logged in the report).</summary>
+        internal static RenderTextureFormat CaptureTargetFormat() =>
+            SystemInfo.SupportsRenderTextureFormat(CaptureFormat) ? CaptureFormat : RenderTextureFormat.ARGB32;
 
         private void EnsureLayer()
         {
@@ -302,37 +300,6 @@ namespace Origami.Runtime.Systems
 #else
             Debug.LogWarning($"{LogPrefix} Camera.main has no PostProcessLayer — shots are taken without post-processing");
 #endif
-        }
-
-        private void CreateVolume(int layerIndex)
-        {
-            _bloom = ScriptableObject.CreateInstance<Bloom>();
-            _bloom.enabled.Override(true);
-            _bloom.intensity.Override(BloomIntensity);
-            _bloom.threshold.Override(BloomThreshold);
-            _bloom.softKnee.Override(BloomSoftKnee);
-            _vignette = ScriptableObject.CreateInstance<Vignette>();
-            _vignette.enabled.Override(true);
-            _vignette.intensity.Override(VignetteIntensity);
-            _vignette.smoothness.Override(VignetteSmoothness);
-            _vignette.color.Override(VignetteColor);
-            _volume = PostProcessManager.instance.QuickVolume(layerIndex, 100f, _bloom, _vignette);
-            Log($"volume layer={layerIndex} bloom={BloomIntensity}/{BloomThreshold} vignette={VignetteIntensity}/{VignetteSmoothness}");
-        }
-
-        private void CreateProbe()
-        {
-            _probeMesh = MeshFactory.Box(Vector3.one * ProbeSize);
-            var colors = new Color[_probeMesh.vertexCount];
-            for (int i = 0; i < colors.Length; i++) colors[i] = Color.white;
-            _probeMesh.colors = colors;
-            _probeMat = Materials.Unlit(ProbeColor);
-            _probe = new GameObject("[ShotTour] BloomProbe");
-            _probe.transform.SetParent(transform, false);
-            _probe.transform.position = ProbePosition;
-            _probe.AddComponent<MeshFilter>().sharedMesh = _probeMesh;
-            _probe.AddComponent<MeshRenderer>().sharedMaterial = _probeMat;
-            Log($"probe shader={_probeMat.shader.name} color={ProbeColor} at {ProbePosition}");
         }
 
         private void ApplyPose(ShotPoses.Pose pose, Entry entry)
@@ -386,17 +353,25 @@ namespace Origami.Runtime.Systems
             }
         }
 
+        /// <summary>
+        /// Renders the camera into an HDR target (bloom and tonemapping work on values above 1, as on the HDR screen camera), blits
+        /// it into an 8-bit sRGB target (Linear player: linear → sRGB on write; Gamma editor: copied as is) and saves that as PNG.
+        /// </summary>
         private string CaptureRenderTexture(string name)
         {
-            var rt = RenderTexture.GetTemporary(Width, Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var format = CaptureTargetFormat();
+            var hdr = RenderTexture.GetTemporary(Width, Height, 24, format, RenderTextureReadWrite.Linear);
+            var ldr = RenderTexture.GetTemporary(Width, Height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             var prevTarget = _cam.targetTexture;
             var prevActive = RenderTexture.active;
             var tex = new Texture2D(Width, Height, TextureFormat.RGB24, false, false);
             try
             {
-                _cam.targetTexture = rt;
+                _cam.targetTexture = hdr;
                 _cam.Render();
-                RenderTexture.active = rt;
+                _cam.targetTexture = prevTarget;
+                Graphics.Blit(hdr, ldr);
+                RenderTexture.active = ldr;
                 tex.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
                 tex.Apply(false);
                 return Save(name + RenderTextureSuffix + ".png", tex);
@@ -405,7 +380,8 @@ namespace Origami.Runtime.Systems
             {
                 _cam.targetTexture = prevTarget;
                 RenderTexture.active = prevActive;
-                RenderTexture.ReleaseTemporary(rt);
+                RenderTexture.ReleaseTemporary(hdr);
+                RenderTexture.ReleaseTemporary(ldr);
                 Destroy(tex);
             }
         }
@@ -473,18 +449,6 @@ namespace Origami.Runtime.Systems
         private void Cleanup()
         {
             StopAllCoroutines();
-            if (_volume != null)
-            {
-                var profile = _volume.profile;
-                Destroy(_volume.gameObject);
-                if (profile != null) Destroy(profile);
-                _volume = null;
-            }
-            if (_bloom != null) Destroy(_bloom);
-            if (_vignette != null) Destroy(_vignette);
-            if (_probe != null) Destroy(_probe);
-            if (_probeMat != null) Destroy(_probeMat);
-            if (_probeMesh != null) Destroy(_probeMesh);
             if (_cam != null)
             {
                 RestorePoseSettings();

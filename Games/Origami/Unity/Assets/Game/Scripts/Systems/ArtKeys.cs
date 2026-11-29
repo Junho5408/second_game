@@ -4,7 +4,7 @@ using System.Collections.ObjectModel;
 namespace Origami.Runtime.Systems
 {
     /// <summary>
-    /// The only place with Resources keys of the imported art (ARCHITECTURE §14.2, C-195, <c>Art/ASSETS.md</c>).
+    /// The only place with Resources keys of the imported art (ARCHITECTURE §14.2, C-196, <c>Art/ASSETS.md</c>).
     /// Key = <c>"&lt;Set&gt;/&lt;Name&gt;"</c> without extension. Models load with <c>Resources.Load&lt;GameObject&gt;</c>
     /// (<see cref="ModelFit"/>), textures with <c>Resources.Load&lt;Texture2D&gt;</c>.
     /// </summary>
@@ -37,7 +37,24 @@ namespace Origami.Runtime.Systems
         public const string WoodFloor = "Surfaces/WoodFloor";
         public const string PlasterWall = "Surfaces/PlasterWall";
 
-        /// <summary>Legacy clip names of <see cref="Crafter"/> (C-195: the take name after the last '|').</summary>
+        // Night workshop desk-corner slice (ORIGAMI-024, Poly Haven / ambientCG CC0; ASSETS.md "Night workshop").
+        public const string Desk = "Props/Desk";
+        public const string Stool = "Props/Stool";
+        public const string OilLamp = "Props/OilLamp";
+        public const string Notepads = "PropsSmall/Notepads";
+        public const string BrassJug = "PropsSmall/BrassJug";
+        public const string Pencils = "PropsSmall/Pencils";
+
+        // Surface and paper textures of the slice (Resources.Load<Texture2D>): albedo + OpenGL normal map.
+        public const string RedBrickAlbedo = "Surfaces/RedBrick_Albedo", RedBrickNormal = "Surfaces/RedBrick_NormalGL";
+        public const string OldPlasterAlbedo = "Surfaces/OldPlaster_Albedo", OldPlasterNormal = "Surfaces/OldPlaster_NormalGL";
+        public const string DarkPlanksAlbedo = "Surfaces/DarkPlanks_Albedo", DarkPlanksNormal = "Surfaces/DarkPlanks_NormalGL";
+        public const string PaperFibreAlbedo = "Paper/PaperFibre_Albedo", PaperFibreNormal = "Paper/PaperFibre_NormalGL";
+
+        /// <summary>Metres covered by one repeat of the surface textures (ASSETS.md "Surfaces and paper").</summary>
+        public const float RedBrickTile = 2.0f, OldPlasterTile = 2.23f, DarkPlanksTile = 2.0f;
+
+        /// <summary>Legacy clip names of <see cref="Crafter"/> (C-196: the take name after the last '|').</summary>
         public const string ClipIdle = "Idle", ClipWalk = "Walk", ClipSitDown = "SitDown", ClipStandUp = "StandUp";
 
         /// <summary>
@@ -56,7 +73,20 @@ namespace Origami.Runtime.Systems
             LampTable, LampFloor, Rug, PottedPlant, PlantSmall, Box, Paneling, CoatRack, Crafter,
         });
 
-        /// <summary>Both texture keys.</summary>
+        /// <summary>The six desk-corner slice models (ORIGAMI-024).</summary>
+        public static readonly IReadOnlyList<string> DeskCornerModels = new ReadOnlyCollection<string>(new[]
+        {
+            Desk, Stool, OilLamp, Notepads, BrassJug, Pencils,
+        });
+
+        /// <summary>The eight slice surface/paper texture keys used by the workshop (albedo + normal of four sets).</summary>
+        public static readonly IReadOnlyList<string> DeskCornerTextures = new ReadOnlyCollection<string>(new[]
+        {
+            RedBrickAlbedo, RedBrickNormal, OldPlasterAlbedo, OldPlasterNormal, DarkPlanksAlbedo, DarkPlanksNormal,
+            PaperFibreAlbedo, PaperFibreNormal,
+        });
+
+        /// <summary>Both legacy texture keys.</summary>
         public static readonly IReadOnlyList<string> Textures = new ReadOnlyCollection<string>(new[] { WoodFloor, PlasterWall });
     }
 }

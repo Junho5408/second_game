@@ -32,6 +32,58 @@ namespace Origami.Runtime.Systems
             return Finish("Box", v, n, t);
         }
 
+        /// <summary>
+        /// Box of <paramref name="size"/> centred on the origin with <b>world-scaled UVs</b> (C-190, ORIGAMI-025): on every face
+        /// UV = position on the face (m, from the face's lower-left corner as seen from outside) / <paramref name="metresPerTile"/>,
+        /// so a texture covering <paramref name="metresPerTile"/> metres repeats at its real size and never stretches.
+        /// Vertical faces: u to the viewer's right, v up (+y). Top face: u = +x, v = +z (planks along x); bottom: u = −x, v = +z.
+        /// Normals and tangents are set (normal maps). 24 vertices, 36 indices.
+        /// </summary>
+        public static Mesh Box(Vector3 size, float metresPerTile)
+        {
+            RequirePositive(size.x, nameof(size));
+            RequirePositive(size.y, nameof(size));
+            RequirePositive(size.z, nameof(size));
+            RequirePositive(metresPerTile, nameof(metresPerTile));
+            var h = size * 0.5f;
+            var v = new List<Vector3>(24);
+            var n = new List<Vector3>(24);
+            var uv = new List<Vector2>(24);
+            var t = new List<int>(36);
+            UvFace(v, n, uv, t, Vector3.right, Vector3.up, h, metresPerTile);
+            UvFace(v, n, uv, t, Vector3.left, Vector3.up, h, metresPerTile);
+            UvFace(v, n, uv, t, Vector3.forward, Vector3.up, h, metresPerTile);
+            UvFace(v, n, uv, t, Vector3.back, Vector3.up, h, metresPerTile);
+            UvFace(v, n, uv, t, Vector3.up, Vector3.forward, h, metresPerTile);
+            UvFace(v, n, uv, t, Vector3.down, Vector3.forward, h, metresPerTile);
+            var m = Finish("BoxUV", v, n, t);
+            m.SetUVs(0, uv);
+            m.RecalculateTangents();
+            return m;
+        }
+
+        /// <summary>
+        /// One quad of <paramref name="size"/> (x × y) in the z = 0 plane, centred on the origin, facing +z (normal +z, front face
+        /// seen from +z; C-190): glow cards, light-shaft cards, sky panes, labels. UV 0..1 with u to the right and v up as seen
+        /// from +z. Normals, tangents and white vertex colours (for the unlit vertex-colour shader) set. 4 vertices, 6 indices.
+        /// </summary>
+        public static Mesh Quad(Vector2 size)
+        {
+            RequirePositive(size.x, nameof(size));
+            RequirePositive(size.y, nameof(size));
+            float hx = size.x * 0.5f, hy = size.y * 0.5f;
+            // Seen from +z (looking −z) the viewer's right is −x: lower-left = (+hx, −hy).
+            var v = new List<Vector3> { new Vector3(hx, -hy, 0f), new Vector3(hx, hy, 0f), new Vector3(-hx, hy, 0f), new Vector3(-hx, -hy, 0f) };
+            var n = new List<Vector3> { Vector3.forward, Vector3.forward, Vector3.forward, Vector3.forward };
+            var uv = new List<Vector2> { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) };
+            var t = new List<int> { 0, 1, 2, 0, 2, 3 };
+            var m = Finish("Quad", v, n, t);
+            m.SetUVs(0, uv);
+            m.SetColors(new List<Color> { Color.white, Color.white, Color.white, Color.white });
+            m.RecalculateTangents();
+            return m;
+        }
+
         /// <summary>Upright cylinder with caps; the bottom cap's centre is the origin, the top is at y = height.</summary>
         public static Mesh Cylinder(float radius, float height, int segments = 24)
         {
@@ -124,6 +176,33 @@ namespace Origami.Runtime.Systems
             for (int k = 0; k < 4; k++) n.Add(dir);
             t.Add(i); t.Add(i + 1); t.Add(i + 2);
             t.Add(i); t.Add(i + 2); t.Add(i + 3);
+        }
+
+        /// <summary>
+        /// One outward face of a box with half size <paramref name="h"/>: normal <paramref name="normal"/> (unit axis), screen-up
+        /// <paramref name="up"/> (unit axis). Right = Cross(up, −normal) (Unity is left-handed: what a viewer facing the face sees
+        /// as right). Clockwise from outside: (lower-left, upper-left, upper-right), (lower-left, upper-right, lower-right).
+        /// </summary>
+        private static void UvFace(List<Vector3> v, List<Vector3> n, List<Vector2> uv, List<int> t, Vector3 normal, Vector3 up,
+            Vector3 h, float metresPerTile)
+        {
+            var right = Vector3.Cross(up, -normal);
+            float hn = Mathf.Abs(Vector3.Dot(h, normal)), hr = Mathf.Abs(Vector3.Dot(h, right)), hu = Mathf.Abs(Vector3.Dot(h, up));
+            var c = normal * hn;
+            int i = v.Count;
+            AddUv(v, n, uv, c - right * hr - up * hu, normal, 0f, 0f);
+            AddUv(v, n, uv, c - right * hr + up * hu, normal, 0f, 2f * hu / metresPerTile);
+            AddUv(v, n, uv, c + right * hr + up * hu, normal, 2f * hr / metresPerTile, 2f * hu / metresPerTile);
+            AddUv(v, n, uv, c + right * hr - up * hu, normal, 2f * hr / metresPerTile, 0f);
+            t.Add(i); t.Add(i + 1); t.Add(i + 2);
+            t.Add(i); t.Add(i + 2); t.Add(i + 3);
+        }
+
+        private static void AddUv(List<Vector3> v, List<Vector3> n, List<Vector2> uv, Vector3 p, Vector3 normal, float u, float w)
+        {
+            v.Add(p);
+            n.Add(normal);
+            uv.Add(new Vector2(u, w));
         }
 
         private static Vector3 Dir(int i, int segments)

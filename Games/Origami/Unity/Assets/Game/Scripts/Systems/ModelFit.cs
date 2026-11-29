@@ -49,7 +49,7 @@ namespace Origami.Runtime.Systems
     }
 
     /// <summary>
-    /// Loads a model from <c>Resources</c> and fits it to a target box by its renderer bounds (ARCHITECTURE §14.7, C-195).
+    /// Loads a model from <c>Resources</c> and fits it to a target box by its renderer bounds (ARCHITECTURE §14.7, C-196).
     /// <para>
     /// Result layout: a new wrapper GameObject (<paramref name="name"/>, child of the parent, local position = the target
     /// bottom centre, local rotation = yaw about +y, local scale = the fit scale) with the model instance as its only child,

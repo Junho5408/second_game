@@ -10,8 +10,17 @@ namespace Origami.Runtime.Folding
     /// <summary>
     /// Builds paper meshes from Core facets (C-191, ported from Fold3DSpike <c>PaperMeshBuilder</c>). Paper (x, y) is local
     /// (x, z) of the paper space; layers stack upwards (paper units — the <see cref="FoldTable"/> scales the space by 0.1).
-    /// Sub-meshes: 0 = coloured front side, 1 = white back side, 2 = outline edges (unlit, vertex colour).
+    /// Sub-meshes: 0 = coloured front side, 1 = white back side, 2 = edge shading (unlit, vertex colour).
     /// Every facet has a separate top and bottom face (two-sided paper) a little apart (<see cref="Thickness"/>).
+    /// <para>
+    /// ORIGAMI-025 (critique C2, the hero paper): every vertex has UV0 = the paper point mapped to one texture repeat per sheet
+    /// (<see cref="PaperUv"/> of the facet's unfolded-sheet point <c>Facet.Paper</c>: −1..1 → 0..1, so the fibre stays on the
+    /// same spot of the sheet through folds; edge-shade vertices use their table position), plus normals and tangents for
+    /// the <c>Paper</c> template's normal map. The edge strip of each facet side is a <b>soft crease shade</b>: it starts just
+    /// outside the edge (<see cref="EdgeHalfWidth"/>) at the full <c>edgeColor</c> alpha and fades to alpha 0 at
+    /// <see cref="CreaseShadeWidth"/> inside the facet, so fold lines (shared by two facets) get a darkening on both sides and the
+    /// sheet's outer edge a soft rim. Still 4 vertices per strip (the vertex counts of ORIGAMI-012 are unchanged).
+    /// </para>
     /// Not thread safe (shared scratch lists, main thread only).
     /// </summary>
     public static class PaperMeshBuilder
@@ -20,13 +29,18 @@ namespace Origami.Runtime.Folding
         public const float LayerGap = 0.0035f;
         public const float Thickness = 0.002f;
         private const float EdgeLift = 0.0006f;
-        private const float EdgeHalfWidth = 0.0045f;
+        /// <summary>The edge shade starts this far outside the facet edge (paper units, the former outline half width).</summary>
+        public const float EdgeHalfWidth = 0.0045f;
+
+        /// <summary>Width of the crease shade inside the facet (paper units: 0.03 = 3 mm on the 0.1 m-per-unit table).</summary>
+        public const float CreaseShadeWidth = 0.03f;
         private const float CreaseLift = 0.0009f;
         private const double CutEps = 1e-9;
         private const double MinPieceLength = 1e-6;
 
         private static readonly List<Vector3> s_verts = new List<Vector3>();
         private static readonly List<Color> s_cols = new List<Color>();
+        private static readonly List<Vector2> s_uvs = new List<Vector2>();
         private static readonly List<int> s_front = new List<int>();
         private static readonly List<int> s_back = new List<int>();
         private static readonly List<int> s_edge = new List<int>();
@@ -40,6 +54,9 @@ namespace Origami.Runtime.Folding
 
         /// <summary>The identity transform: (x, z) at height y → (x, y, z).</summary>
         public static Vector3 Identity(double x, double z, float y) => new Vector3((float)x, y, (float)z);
+
+        /// <summary>UV of paper point (x, y): one texture repeat over the 2 × 2 sheet (−1..1 → 0..1).</summary>
+        public static Vector2 PaperUv(double x, double y) => new Vector2((float)((x + 1.0) * 0.5), (float)((y + 1.0) * 0.5));
 
         /// <summary>A dynamic mesh with 32-bit indices.</summary>
         public static Mesh NewMesh(string name)
@@ -60,6 +77,7 @@ namespace Origami.Runtime.Folding
             if (xf == null) xf = Identity;
             s_verts.Clear();
             s_cols.Clear();
+            s_uvs.Clear();
             s_front.Clear();
             s_back.Clear();
             s_edge.Clear();
@@ -75,7 +93,7 @@ namespace Origami.Runtime.Folding
 
                     // Top face: seen from above it must be clockwise → reversed fan of the CCW polygon.
                     int b0 = s_verts.Count;
-                    for (int i = 0; i < n; i++) AddVert(xf(f.World[i].X, f.World[i].Y, top), Color.white, ref minY);
+                    for (int i = 0; i < n; i++) AddVert(xf(f.World[i].X, f.World[i].Y, top), Color.white, f.Paper[i].X, f.Paper[i].Y, ref minY);
                     var topList = f.FrontUp ? s_front : s_back;
                     for (int i = 1; i < n - 1; i++)
                     {
@@ -87,7 +105,7 @@ namespace Origami.Runtime.Folding
                     if (!topOnly)
                     {
                         int b1 = s_verts.Count;
-                        for (int i = 0; i < n; i++) AddVert(xf(f.World[i].X, f.World[i].Y, bot), Color.white, ref minY);
+                        for (int i = 0; i < n; i++) AddVert(xf(f.World[i].X, f.World[i].Y, bot), Color.white, f.Paper[i].X, f.Paper[i].Y, ref minY);
                         var botList = f.FrontUp ? s_back : s_front;
                         for (int i = 1; i < n - 1; i++)
                         {
@@ -100,16 +118,21 @@ namespace Origami.Runtime.Folding
                     if (edges)
                     {
                         float ey = top + EdgeLift;
+                        // Inward normal of each edge: left of a→b for a counter-clockwise polygon, right for a clockwise one.
+                        double sign = f.SignedArea() >= 0.0 ? 1.0 : -1.0;
+                        var fade = new Color(edgeColor.r, edgeColor.g, edgeColor.b, 0f);
                         for (int i = 0; i < n; i++)
                         {
                             var a = f.World[i];
                             var b = f.World[(i + 1) % n];
-                            var d = (b - a).Normalized.Perp * EdgeHalfWidth;
+                            var inward = (b - a).Normalized.Perp * sign;
+                            var o = inward * -EdgeHalfWidth;
+                            var w = inward * CreaseShadeWidth;
                             int e0 = s_verts.Count;
-                            AddVert(xf(a.X - d.X, a.Y - d.Y, ey), edgeColor, ref minY);
-                            AddVert(xf(b.X - d.X, b.Y - d.Y, ey), edgeColor, ref minY);
-                            AddVert(xf(b.X + d.X, b.Y + d.Y, ey), edgeColor, ref minY);
-                            AddVert(xf(a.X + d.X, a.Y + d.Y, ey), edgeColor, ref minY);
+                            AddVert(xf(a.X + o.X, a.Y + o.Y, ey), edgeColor, a.X + o.X, a.Y + o.Y, ref minY);
+                            AddVert(xf(b.X + o.X, b.Y + o.Y, ey), edgeColor, b.X + o.X, b.Y + o.Y, ref minY);
+                            AddVert(xf(b.X + w.X, b.Y + w.Y, ey), fade, b.X + w.X, b.Y + w.Y, ref minY);
+                            AddVert(xf(a.X + w.X, a.Y + w.Y, ey), fade, a.X + w.X, a.Y + w.Y, ref minY);
                             s_edge.Add(e0);
                             s_edge.Add(e0 + 1);
                             s_edge.Add(e0 + 2);
@@ -124,11 +147,13 @@ namespace Origami.Runtime.Folding
             mesh.Clear();
             mesh.SetVertices(s_verts);
             mesh.SetColors(s_cols);
+            mesh.SetUVs(0, s_uvs);
             mesh.subMeshCount = 3;
             mesh.SetTriangles(s_front, 0, false);
             mesh.SetTriangles(s_back, 1, false);
             mesh.SetTriangles(s_edge, 2, false);
             mesh.RecalculateNormals();
+            if (s_verts.Count > 0) mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             return s_verts.Count == 0 ? 0f : minY;
         }
@@ -217,10 +242,11 @@ namespace Origami.Runtime.Folding
             return t > CutEps && t < 1.0 - CutEps && u >= -CutEps && u <= 1.0 + CutEps;
         }
 
-        private static void AddVert(Vector3 v, Color c, ref float minY)
+        private static void AddVert(Vector3 v, Color c, double paperX, double paperY, ref float minY)
         {
             s_verts.Add(v);
             s_cols.Add(c);
+            s_uvs.Add(PaperUv(paperX, paperY));
             if (v.y < minY) minY = v.y;
         }
     }

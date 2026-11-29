@@ -12,7 +12,7 @@ using UnityEngine.TestTools;
 namespace Origami.Tests.PlayMode.Workshop
 {
     /// <summary>
-    /// ORIGAMI-019: the CC0 models in the workshop. Furniture models fill the Core <c>RoomLayout</c> boxes (ASSETS.md fits,
+    /// ORIGAMI-019 (desk/stool and night lights: ORIGAMI-025): the CC0 models in the workshop. Furniture models fill the Core <c>RoomLayout</c> boxes (ASSETS.md fits,
     /// DECISIONS 2026-11-28 scale rule), the window glass is tinted by MaterialPropertyBlock, the door cut-away, lighting,
     /// the Crafter's measured height/front, Idle↔Walk by movement, SitDown on the chair seat, and the code-mesh fallback.
     /// Everything runs through synchronous <see cref="OrigamiApp.ProcessFrame"/> calls with dt 0.02 (no frame timing).
@@ -83,8 +83,15 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.AreEqual(WorkshopView.CounterTop, cb.max.y, Tol, "counter top = display slot height");
             Assert.AreEqual(WorkshopView.CounterTop, _rig.App.Workshop.Slot(0).transform.position.y, 1e-4f);
 
+            // ORIGAMI-025: the chair is the CC0 stool, uniform Height(0.46), inside the 0.5 × 0.5 Core box, bottom centred on it.
             var chair = Spec("chair");
-            AssertBox(FurnitureBounds("chair"), chair, WorkshopView.ChairHeight, "chair (with backrest)");
+            var sb = FurnitureBounds("chair");
+            Assert.AreEqual(WorkshopView.ChairHeight, sb.size.y, Tol, "stool height = seat height 0.46");
+            Assert.LessOrEqual(sb.size.x, (float)chair.Width + Tol, "stool inside the Core box (x)");
+            Assert.LessOrEqual(sb.size.z, (float)chair.Depth + Tol, "stool inside the Core box (z)");
+            Assert.AreEqual((float)chair.Center.X, sb.center.x, Tol, "stool centre x");
+            Assert.AreEqual((float)chair.Center.Y, sb.center.z, Tol, "stool centre z");
+            Assert.AreEqual(0f, sb.min.y, Tol, "stool stands on the floor");
         }
 
         [Test]
@@ -141,7 +148,7 @@ namespace Origami.Tests.PlayMode.Workshop
             _rig = new WorkshopRig();
             var w = _rig.App.Workshop;
             TestContext.WriteLine("props: " + w.PropCount);
-            Assert.That(w.PropCount, Is.GreaterThanOrEqualTo(10), "rug, lamps, plants, box, coat rack, books, panels");
+            Assert.That(w.PropCount, Is.GreaterThanOrEqualTo(10), "rug, bedside lamp, nightstand, box, coat rack, small plant, books, desk props");
             Assert.IsTrue(w.TryFurnitureBounds("trash", out var t));
             var ball = w.Ball(0).transform.position;
             Assert.That(ball.y, Is.InRange(t.max.y - 0.1f, t.max.y + 0.05f), "first ball at the rim");
@@ -149,7 +156,7 @@ namespace Origami.Tests.PlayMode.Workshop
         }
 
         [Test]
-        public void Window_GlassTintedByPropertyBlock_FollowsTheDayToSunsetColour()
+        public void Window_GlassTintedByPropertyBlock_FollowsTheEveningToNightColour()
         {
             _rig = new WorkshopRig();
             var w = _rig.App.Workshop;
@@ -162,7 +169,7 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.IsTrue(_rig.Flow.TakeSheet().Accepted);
             _rig.Idle(0.02f);
             var later = w.WindowColor;
-            Assert.AreNotEqual(day, later, "one sheet used → towards sunset");
+            Assert.AreNotEqual(day, later, "one sheet used → towards deep night");
             AssertTint(w, later);
         }
 
@@ -194,32 +201,31 @@ namespace Origami.Tests.PlayMode.Workshop
         }
 
         [Test]
-        public void Lighting_WarmSoftShadowSun_TrilightAmbient_NoFog_PaperOutsideTheSeatedShadow()
+        public void Lighting_NightDeskLamp_NoFog_SeatedCharacterDoesNotShadowThePaper()
         {
+            // ORIGAMI-025: the warm daylight sun and trilight ambient are replaced by the night lights (WorkshopNightTests checks the table).
             _rig = new WorkshopRig();
             var w = _rig.App.Workshop;
-            var sun = w.Sun;
-            Assert.IsNotNull(sun);
-            Assert.AreEqual(LightType.Directional, sun.type);
-            Assert.AreEqual(LightShadows.Soft, sun.shadows);
-            Assert.That(sun.intensity, Is.GreaterThan(0.8f));
-            Assert.That(sun.color.r, Is.GreaterThanOrEqualTo(sun.color.b), "warm");
-            Assert.That(Vector3.Dot(sun.transform.forward, Vector3.down), Is.GreaterThan(0.7f), "steep: the table top is lit");
-            Assert.AreEqual(AmbientMode.Trilight, RenderSettings.ambientMode);
+            var lamp = w.DeskLamp;
+            Assert.IsNotNull(lamp, "desk lamp spot");
+            Assert.AreEqual(LightType.Spot, lamp.type);
+            Assert.AreEqual(LightShadows.Soft, lamp.shadows);
+            Assert.That(lamp.color.r, Is.GreaterThanOrEqualTo(lamp.color.b), "warm");
+            Assert.AreEqual(AmbientMode.Flat, RenderSettings.ambientMode);
             Assert.IsFalse(RenderSettings.fog, "no fog (ARCHITECTURE §14.5)");
-            Assert.IsNotNull(w.LampLight, "warm bedside lamp");
 
-            // Seated: no bone of the character throws its shadow onto the paper square (table centre ± 0.1 m + margin).
+            // Seated: no bone of the character lies between the desk lamp and the paper square (table centre ± 0.1 m + margin).
             _rig.Sit();
             var character = _rig.App.Character;
             Assert.IsTrue(character.UsesModel);
             _rig.Idle(character.Animation[ArtKeys.ClipSitDown].length + 0.2f);
             var paper = new Vector3(2.5f, 0.75f, 1.6f);
-            var d = sun.transform.forward;
+            var l = lamp.transform.position;
             foreach (var t in character.Model.GetComponentsInChildren<Transform>())
             {
                 var p = t.position;
-                if (p.y <= paper.y || t.name.StartsWith("PoleTarget", System.StringComparison.Ordinal)) continue;   // IK helpers, not drawn
+                if (p.y <= paper.y || p.y >= l.y || t.name.StartsWith("PoleTarget", System.StringComparison.Ordinal)) continue;   // IK helpers, not drawn
+                var d = (p - l).normalized;
                 var hit = p + d * ((p.y - paper.y) / -d.y);
                 bool onPaper = Mathf.Abs(hit.x - paper.x) < 0.15f && Mathf.Abs(hit.z - paper.z) < 0.15f;
                 Assert.IsFalse(onPaper, $"{t.name} at {p.ToString("F2")} shadows the paper at {hit.ToString("F2")}");
@@ -333,7 +339,7 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.IsNotNull(hips, "Hips bone");
             TestContext.WriteLine($"seated hips {hips.position.ToString("F3")}, sit offset {c.SitOffset.ToString("F3")}, raw sit hips {c.SitHips.ToString("F3")}");
             Assert.That(Mathf.Abs(c.SitOffset.y), Is.LessThanOrEqualTo(0.35f), "the sit correction is an adjustment, not a lift");
-            Assert.AreEqual(WorkshopView.ChairSeatHeight + CharacterView.HipAboveSeat, hips.position.y, 0.03f, "hips rest on the 0.48 m seat");
+            Assert.AreEqual(WorkshopView.ChairSeatHeight + CharacterView.HipAboveSeat, hips.position.y, 0.03f, "hips rest on the 0.46 m stool seat");
             var chair = RoomLayout.ChairPosition;
             Assert.AreEqual((float)chair.X, hips.position.x, 0.05f);
             Assert.AreEqual((float)chair.Y - CharacterView.SeatBack, hips.position.z, 0.05f);

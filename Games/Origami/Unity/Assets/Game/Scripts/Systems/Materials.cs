@@ -1,19 +1,46 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Origami.Runtime.Systems
 {
     /// <summary>
-    /// Code-only materials (C-190, ported from Fold3DSpike <c>SpikeMaterials</c>; no material assets in this project).
+    /// Build-time Standard template materials (ARCHITECTURE §14.5, A2-20, C-190). The value names are the Editor
+    /// <c>TemplateMaterials</c> names ("Plain", "Normal", …) and the Resources keys after <see cref="Materials.TemplatePrefix"/>
+    /// (a PlayMode test keeps both lists equal).
+    /// </summary>
+    public enum MaterialTemplate
+    {
+        /// <summary>No keyword: albedo-only code surfaces, brass trim (caller sets <c>_Metallic</c> 0.8, <c>_Glossiness</c> 0.55).</summary>
+        Plain = 0,
+        /// <summary><c>_NORMALMAP</c>: brick, plaster, floor planks, moulding, beams.</summary>
+        Normal,
+        /// <summary><c>_NORMALMAP</c> + <c>_METALLICGLOSSMAP</c>: code props with a metal-gloss map (rare).</summary>
+        MetalGloss,
+        /// <summary><c>_ALPHABLEND_ON</c> (Standard Fade): code glass. The caller passes the alpha in the colour (review ORIGAMI-023 W-4).</summary>
+        Fade,
+        /// <summary><c>_NORMALMAP</c>, smoothness 0.1: the hero paper (front/back submesh colours).</summary>
+        Paper,
+    }
+
+    /// <summary>
+    /// Code materials (C-190, ported from Fold3DSpike <c>SpikeMaterials</c>). Lit surfaces of the room, props and paper are clones
+    /// of the generated Standard templates (<see cref="FromTemplate"/>, ORIGAMI-025); <see cref="Lit"/> stays for overlays and fallbacks.
     /// Lit: "Legacy Shaders/Diffuse" → "Standard" → the unlit shader. Unlit (alpha blended, vertex colour × colour):
     /// "Sprites/Default" → "UI/Default" → "Legacy Shaders/Diffuse".
     /// The spike's <c>CreatePrimitive</c> fallback is removed (no 3D physics module, ARCHITECTURE §7).
-    /// Never logs. If no shader of a chain is usable (e.g. a batch-mode run without graphics reports shaders as
+    /// <see cref="Lit"/>/<see cref="Unlit"/> never log. If no shader of a chain is usable (e.g. a batch-mode run without graphics reports shaders as
     /// unsupported), the first shader of the chain that exists is used, then "Hidden/InternalErrorShader" (review
     /// ORIGAMI-008 N-4) — so <see cref="Lit"/>/<see cref="Unlit"/> always return a material and never throw.
     /// The caller owns the returned material and destroys it in its <c>OnDestroy</c>.
     /// </summary>
     public static class Materials
     {
+        /// <summary>Resources key prefix of the templates (= Editor <c>TemplateMaterials.ResourcesPrefix</c>).</summary>
+        public const string TemplatePrefix = "MatTemplates/";
+
+        private static readonly Dictionary<MaterialTemplate, Material> s_templates = new Dictionary<MaterialTemplate, Material>();
+        private static readonly HashSet<MaterialTemplate> s_warned = new HashSet<MaterialTemplate>();
+
         private static readonly string[] LitChain = { "Legacy Shaders/Diffuse", "Standard" };
         private static readonly string[] UnlitChain = { "Sprites/Default", "UI/Default", "Legacy Shaders/Diffuse" };
         private const string ErrorShaderName = "Hidden/InternalErrorShader";
@@ -26,6 +53,44 @@ namespace Origami.Runtime.Systems
 
         /// <summary>Unlit alpha-blended material; multiplies mesh vertex colours by <paramref name="color"/>.</summary>
         public static Material Unlit(Color color) => Create(UnlitShader(), color);
+
+        /// <summary>Resources key of <paramref name="template"/> (<c>"MatTemplates/&lt;Name&gt;"</c>).</summary>
+        public static string TemplateKey(MaterialTemplate template) => TemplatePrefix + template;
+
+        /// <summary>True when the generated template asset of <paramref name="template"/> is in Resources.</summary>
+        public static bool HasTemplate(MaterialTemplate template) => LoadTemplate(template) != null;
+
+        /// <summary>
+        /// A clone of the generated Standard template (C-190): <c>new Material(template)</c>, <c>hideFlags = DontSave</c>,
+        /// <c>_Color</c> = <paramref name="color"/> <b>including its alpha</b> (Fade glass: pass the translucent colour, e.g. alpha 0.3 —
+        /// the template's own alpha is not kept, review ORIGAMI-023 W-4). Keywords stay those of the template; callers only set
+        /// textures (<c>mainTexture</c>, <c>_BumpMap</c>, <c>_MetallicGlossMap</c>), <c>_Glossiness</c>, <c>_Metallic</c> and
+        /// <c>mainTextureScale</c> and never enable keywords (the player only has the template variants).
+        /// No <c>Shader.Find("Standard")</c>. If the template is missing (generation did not run) → <see cref="Lit"/>(color) and one
+        /// warning per template. The caller owns the returned material.
+        /// </summary>
+        public static Material FromTemplate(MaterialTemplate template, Color color)
+        {
+            var source = LoadTemplate(template);
+            if (source == null)
+            {
+                if (s_warned.Add(template))
+                    Debug.LogWarning($"[Materials] template '{TemplateKey(template)}' not found in Resources — using Lit (ARCHITECTURE §14.5)");
+                return Lit(color);
+            }
+            var m = new Material(source) { name = source.name + " (clone)", hideFlags = HideFlags.DontSave };
+            m.color = color;
+            return m;
+        }
+
+        /// <summary>The cached template asset (never modified or destroyed); null when missing.</summary>
+        private static Material LoadTemplate(MaterialTemplate template)
+        {
+            if (s_templates.TryGetValue(template, out var m) && m != null) return m;
+            m = Resources.Load<Material>(TemplateKey(template));
+            if (m != null) s_templates[template] = m;
+            return m;
+        }
 
         private static Material Create(Shader shader, Color color)
         {

@@ -20,15 +20,16 @@
   "notes": [
     "SoundBoard as component on the app GameObject (existing test asserts the app child list); fire loop under Workshop; fold end derived from FoldTable.IsAnimating (no AnimationEndSerial); Bind has optional loopParent",
     "review: CHANGES_REQUESTED - CI 46254732887 PlayMode 2 SoundBoardTests fail (first Observe takes base; add Frame() first), build skipped",
-    "fix pass 1: 시험 2개 첫 줄에 Frame(); W-1 기록 상한(선택)"
+    "fix pass 1: 시험 2개 첫 줄에 Frame(); W-1 기록 상한(선택)",
+    "re-review fix 1: APPROVED_WITH_WARNINGS - CI 46255570051 success (EditMode 798, PlayMode 395+2 known inconclusive, build OK, strict shots OK)"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "ORIGAMI-031",
   "title": "효과음 연결 (SoundBoard, 요청 기록)",
   "verification": [

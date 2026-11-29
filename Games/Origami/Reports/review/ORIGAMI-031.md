@@ -128,3 +128,39 @@ Other points checked:
 - Fix C-1 in the two tests.
 - Push.
 - A `unity` run with `unity (Origami)` must show: PlayMode 0 failed (only the 2 known OnGUI inconclusives), the Windows build OK, and the `screenshots (Origami)` strict check passing.
+
+## Re-review (fix pass 1)
+
+**Result: APPROVED_WITH_WARNINGS**
+
+- Reviewed: commit `911b0bb` (status commit `4f0abb7`).
+- The branch now also contains the merged ORIGAMI-034 (GUI scaling) and ORIGAMI-035 (docs).
+- Nothing in this run failed, so no failure has to be attributed to 034.
+
+### Change check
+- **C-1 fixed.** `F014_SittingDown_TeleportIsNoStep` and `F014_BookshelfOpenTurnClose` now start with `Frame()`, so the first `Observe` takes the base values. No assertion was weakened.
+- **W-1 fixed.** `SoundBoard.MaxRequests = 4096`:
+  - `PlayVariant` drops the oldest entry before adding a new one once the log is full, so the log never holds more than 4096.
+  - `TotalRequests` counts every request. `ClearRequests` resets both the log and `TotalRequests`, while variant turns, scheduled coins and the clock continue.
+  - New test `RequestLog_KeepsTheLastMaxRequests_AndCountsAll`: after 4101 coin requests the first kept request is the 6th, whose variant is 3, and `5 % 3 + 1` = 3 is correct.
+  - Cost: a `RemoveRange(0, 1)` shift of 4096 entries per request once the log is full. That is negligible at sound-request rates.
+  - The README row has been added.
+- **W-2..W-4 are unchanged.** They are for the docs and the playtest and do not block.
+
+### Verification
+| Check | Result |
+|---|---|
+| `check_scope.py Origami ORIGAMI-031` | OK |
+| `check_meta.py Games/Origami/Unity` | OK |
+| `verify_core.sh Origami` | PASS (735/735) |
+| Unity CI run **46255570051** (push, head `4f0abb7`, contains `911b0bb` + the 034/035 merges) | **success** |
+| compile | 0 `error CS` |
+| EditMode | 798/798 passed |
+| PlayMode | 397 total: 395 passed, **0 failed**, 2 inconclusive. The inconclusives are only the known `WorkshopSmokeTests.OnGui_DrawsTheBookWithBookPanelDraw` and `OnGui_DrawsTheCentreDotWhileWalking_WithoutErrors` |
+| `SoundBoardTests` | 22/22 passed, including the 2 fixed tests and the new log-cap test |
+| Windows build | success |
+| `screenshots (Origami)` | success. The player shot tour ran on D3D11/WARP, Linear, and the tour status is ok |
+| `check_shots.py --strict` on the 12 player screen shots (no `_rt`) | exit 0. Every shot is ok, with 0.0% magenta. The vignette is visible: desk 0.20 vs nopost 0.62 |
+| `player.log` | 0 audio-listener warnings, so the player has exactly one listener. The only error line is the usual WARP video-decoder line (`0x887a0004`) |
+
+The CI artifacts are in the orchestrator scratchpad `ci21/`. The player shots (without `_rt`) are copied to `ci21/player_screen/`, and the strict check output is `ci21/check_strict.txt`.

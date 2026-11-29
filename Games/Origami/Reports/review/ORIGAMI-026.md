@@ -166,3 +166,68 @@ None is ornate, so the C1 rule is respected.
 
 CHANGES_REQUESTED → `FIX_REQUIRED` (`review=fail`). Fix F-1, update the CREDITS and ASSETS wording, and add W-1/W-2 guidance to
 ASSETS (cheap, same files). Then push, and send the task back to review with the new CI run.
+
+## Re-review (fix pass 1)
+
+- Date: 2026-11-29. Fix commit **28a4c58** (CI head c343c2f contains 28a4c58; ORIGAMI-027 and ORIGAMI-030 are merged on the branch too)
+- **Result: APPROVED_WITH_WARNINGS**. F-1 is fixed, W-1 and W-2 are addressed, and every criterion is now met.
+  W-4 and W-5 stay open as follow-ups. W-3 is recorded in DECISIONS 2026-11-29 (rug exception, CONTENT §6.5 rename at the next doc pass).
+
+### Fix check
+
+- **Changed files**: `Spectacles.fbx` is the **only** binary that changed (354,924 → 350,892 B). The other changes are `Tools~/fbxedit.py`,
+  `Tools~/build_room.py`, `Tools~/README.md`, `ASSETS.md` and `CREDITS.md`. No test or `.meta` changed.
+- **`fbxedit.py` `offset`**:
+  - It applies only when the spec has the `offset` key, so it has no effect on the ORIGAMI-024 builds.
+  - It finds the model's Geometry through connections and adds `[dx, dy, dz]` to every vertex of the `Vertices` double array. The array
+    is stored back as a plain tuple, so it is re-compressed on write.
+  - It fails loudly when the model or geometry is missing. Normals and UVs are unaffected, which is correct for a translation.
+- **Result** (`fbxinfo.py`): geometry z goes from −0.0231 … 0.0231 to **0 … 0.046**. `Lcl Translation` is gone, and rotation and
+  scale are unchanged.
+- **Reproducible**: I rebuilt the source `round_spectacles_1k.fbx` with the `build_room.py` spec (rename, colour, strip, `offset`
+  [0, 0, 0.0231]). The result is **byte-identical** to the committed `Spectacles.fbx`.
+- **Docs**:
+  - CREDITS: the Spectacles row now says "baked into the vertices" and explains why. Sizes and history were re-measured
+    (47 files 4,206,867 B; history +4,635,394 B, plan total 6.3 MB ≤ 30 MB; working tree 8,075,645 B ≤ 50 MB).
+  - ASSETS: same corrections.
+  - README: documents the `offset` key and the single-node rule.
+- **W-1**: the Bed row now gives the real look (light blue-white quilt, white bedding, green frame) and `_Color` (0.62, 0.55, 0.48).
+  **W-2**: the Bookshelf row now has `_Color` (0.75, 0.62, 0.50). Both match the review values.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `check_scope.py Origami ORIGAMI-026` | `OK` |
+| `verify_core.sh Origami` | PASS |
+| `check_meta.py Games/Origami/Unity` | `OK` |
+| CI `unity` run **46240206344** (push, head c343c2f) | **success**: `unity (Origami)` + `screenshots (Origami)` |
+| EditMode | **798/798 passed** |
+| PlayMode | 305 total: **302 passed, 0 failed, 3 inconclusive** |
+| `RoomArtTests` | **57/57 passed**. Spectacles: native size (0.1578, 0.0463, 0.1490), **min.y 0.0000** |
+| `DeskCornerArtTests` / `WorkshopNightTests` / `WorkshopArtTests` | 35/35, 11/11, 8/8 passed |
+| Inconclusive (not ORIGAMI-026) | `AudioSetTests.LoopsAreSeamless` (ORIGAMI-030 sound set), `WorkshopSmokeTests.OnGui_DrawsTheCentreDotWhileWalking_WithoutErrors` (ORIGAMI-027 first person, batch-mode OnGUI) and the known `OnGui_DrawsTheBookWithBookPanelDraw`. None touches this task's files |
+| Windows build | `Build Finished, Result: Success.` |
+| Player shot tour | status ok, exit 0, D3D11/WARP, Linear, HDR, post on. Magenta 0.0 % in every shot |
+
+Player shots (report-only `check_shots`):
+
+| Shot | Mean | Paper | Warnings |
+|---|---|---|---|
+| desk | 0.082 | | none |
+| seated | 0.232 | 0.774 | none |
+| walk_start | 0.050 | | below the 0.06 band |
+| door | 0.041 | | below the 0.06 band |
+| counter | 0.059 | | below the 0.06 band |
+| bed | 0.022 | | below the 0.06 band |
+
+The dark walk, door, counter and bed shots come from the room scene as it is now: the fireplace, lights and placement arrive in 028.
+This task places no art, so they are not ORIGAMI-026 regressions. In walk_start and door the re-sourced plaster wall reads as smooth
+troweled plaster, **with no vertical board lines** (review 025 W-2 is confirmed in render).
+
+### Remaining (non-blocking)
+
+- W-4 `ArtKeys.OldPlasterTile` 2.23 → 2.0 (028).
+- W-5 PocketWatch at 16k tris.
+- N-1: watch DarkWood and PineDoor for an orange cast when 028 places them.
+- 028 should apply the documented `_Color` values (bed, bookshelf, rug, firebox, iron, chalkboard).

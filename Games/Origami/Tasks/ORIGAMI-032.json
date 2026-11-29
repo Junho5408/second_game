@@ -19,7 +19,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "ORIGAMI-032",
   "title": "옛 에셋 삭제 (Kenney 가구·Crafter 캐릭터)",
   "verification": [

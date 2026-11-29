@@ -6,7 +6,7 @@
     "Tests/PlayMode/ArtSet에 새 키 테스트(로드·크기·재질 이름·키워드·유리 Fade), Unity CI 컴파일·EditMode·PlayMode 통과"
   ],
   "agent": "content-designer",
-  "base_commit": null,
+  "base_commit": "ba2d25cab0cbc983684a2f1379335449b2707395",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-025"
@@ -20,7 +20,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "ORIGAMI-026",
   "title": "방 전체 에셋 (CC0, 밤 공방 스타일) + 회벽 질감 교체",
   "verification": [

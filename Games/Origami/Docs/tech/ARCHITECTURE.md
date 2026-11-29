@@ -326,7 +326,7 @@ v1은 v1 Unity 화면이 살아 있는 동안 컴파일되어야 하므로, **v1
 | ORIGAMI-011 | v2 Core 책 도해·문구·화면 흐름 | developer | `Core/Book/`, `Core/Texts/`, `Core/Screens/`, `Tests/EditMode/Core/Book/`, `Tests/EditMode/Core/Texts/`, `Tests/EditMode/Core/Screens/` | ORIGAMI-010 | F-007 AC-02~03, F-008 AC-03, F-013 AC-01~02, F-003 키 표(모드×키, Core), F-010 결과 문구(R-012), F-011 AC-07·F-012 AC-09의 문구 데이터, F-006 안내 문구·F-013 1회성 안내 상태 | core-tests, review |
 | ORIGAMI-012 | v2 Unity 접기 테이블 (종이 메시·끌기·겹 고르기·자석·애니메이션) | developer | `Scripts/Systems/`, `Scripts/Folding/`, `Tests/PlayMode/FoldTable/` | ORIGAMI-009 (010·011과 병렬 가능) | F-005 AC-17·AC-18, F-006 AC-09(가이드 표시: host가 가이드를 줄 때만), F-005 AC-19는 사용자 플레이테스트 기록 | unity-compile, unity-editmode, unity-playmode, review |
 | ORIGAMI-013 | v2 Unity 책 화면 (두 쪽 펼침·도해 텍스처·목차·사기) | developer | `Scripts/Book/`, `Tests/PlayMode/Book/` | ORIGAMI-011 (012와 병렬 가능) | F-007 AC-06의 책 그리기 부분, F-008 사기 버튼 연결(콜백), F-007 AC-07은 사용자 플레이테스트 기록 | unity-compile, unity-editmode, unity-playmode, review |
-| ORIGAMI-014 | v2 Unity 공방 통합 (방·캐릭터·카메라·HUD·덮개·판매대) + v1 삭제 | developer | `Core/Room/`, `Tests/EditMode/Core/Room/`, `Core/GameInfo.cs`, `Scripts/Gameplay/`, `Scripts/UI/`(`KoreanFont.cs`는 수정 금지), `Tests/PlayMode/Workshop/`; **삭제 전용**: `Core/Content/`, `Core/Rules/`, `Core/Run/`, `Core/Flow/`, `Tests/EditMode/Core/Contracts/`, `Tests/EditMode/Core/Flow/`, `Tests/EditMode/Core/Rules/`, `Tests/EditMode/Core/Run/`, `Tests/PlayMode/Flow/`, §10의 v1 Qa 파일 6개 | ORIGAMI-011, ORIGAMI-012, ORIGAMI-013 | F-002 AC-01~06(수치는 Core `RoomMotion` dotnet + PlayMode 연결), F-003 AC-05~07, F-007 AC-06, F-010 AC-06, F-011 AC-07, F-012 AC-09, F-013 AC-03(옛 번호 — 수정 3차 뒤에는 F-013 AC-04 "걷기 안내는 첫 `Sit` 전까지"; 지금의 F-013 AC-03 "걷기 화면 = 동전 + 돈"은 025·027), 전체 연결 스모크(1일 플레이: 앉기 → 튜토리얼 6단계 → 완성 → 잠 → 정산) | core-tests, unity-compile, unity-editmode, unity-playmode, unity-build, review |
+| ORIGAMI-014 | v2 Unity 공방 통합 (방·캐릭터·카메라·HUD·덮개·판매대) + v1 삭제 | developer | `Core/Room/`, `Tests/EditMode/Core/Room/`, `Core/GameInfo.cs`, `Scripts/Gameplay/`, `Scripts/UI/`(`KoreanFont.cs`는 수정 금지), `Tests/PlayMode/Workshop/`; **삭제 전용**: `Core/Content/`, `Core/Rules/`, `Core/Run/`, `Core/Flow/`, `Tests/EditMode/Core/Contracts/`, `Tests/EditMode/Core/Flow/`, `Tests/EditMode/Core/Rules/`, `Tests/EditMode/Core/Run/`, `Tests/PlayMode/Flow/`, §10의 v1 Qa 파일 6개 | ORIGAMI-011, ORIGAMI-012, ORIGAMI-013 | F-002 AC-01~06(수치는 Core `RoomMotion` dotnet + PlayMode 연결), F-003 AC-05~07, F-007 AC-06, F-010 AC-06, F-011 AC-07, F-012 AC-09, F-013 AC-03(옛 번호 — 수정 3차 뒤에는 F-013 AC-04 "걷기 안내는 첫 `Sit` 전까지"; 지금의 F-013 AC-03 "걷기 화면 = 동전 + 돈"은 027·029), 전체 연결 스모크(1일 플레이: 앉기 → 튜토리얼 6단계 → 완성 → 잠 → 정산) | core-tests, unity-compile, unity-editmode, unity-playmode, unity-build, review |
 
 순서와 병렬:
 
@@ -498,9 +498,9 @@ Assets/Game/Scenes/Generated/Resources/MatTemplates/<Name>.mat   빌드·테스�
   | 계획 추정(plan D7, 1K 맵) | 새 아트 22~24 MB | plan D5 |
   | **재추정(이번 규칙: 512 px 소품·표면, JPG만)** | 소품 ≈ 16개 × 0.3~0.8 MB ≈ 8 MB + 표면 6세트 × ≈ 0.3 MB ≈ 2 MB + 종이 ≈ 0.2 MB + 효과음 ≤ 3 MB ≈ **13~14 MB**. JPG는 git이 더 압축하지 못하므로 기록에도 거의 같은 양 | critique D4: 512 px 소품은 대부분 0.5 MB 미만 |
 
-  **결정(A2-26)**: 한도를 30 MB에서 늘리지 않아도 되지만, 024a/024b가 두 세트를 함께 들고 있는 동안의 여유를 위해 이렇게 정한다 —
-  (1) **작업 트리 아트 + 오디오 ≤ 50 MB**(하드 한도), (2) **이번 밤 공방 계획(024~030)이 git 기록에 더하는 양 ≤ 30 MB**, (3) **에셋 하나(모델 + 모든 맵, 또는 질감 한 세트) ≤ 3 MB = 파일 하나도 ≤ 3 MB**(DECISIONS 2026-11-28의 파일당 5 MB와 plan의 3 MB를 3 MB로 통일), (4) 텍스처는 크기 등급 상한, (5) 효과음 합계 ≤ 3 MB.
-  재추정이 13~14 MB이므로 024a의 실측(첫 5개 에셋)이 에셋당 평균 1 MB를 넘으면 024b 전에 다시 잰다.
+  **결정(A2-26)**: 한도를 30 MB에서 늘리지 않아도 되지만, 024·026(계획 이름 024a/024b)이 두 세트를 함께 들고 있는 동안의 여유를 위해 이렇게 정한다 —
+  (1) **작업 트리 아트 + 오디오 ≤ 50 MB**(하드 한도), (2) **이번 밤 공방 계획(계획 이름 024~030 = 실제 ORIGAMI-024~032)이 git 기록에 더하는 양 ≤ 30 MB**, (3) **에셋 하나(모델 + 모든 맵, 또는 질감 한 세트) ≤ 3 MB = 파일 하나도 ≤ 3 MB**(DECISIONS 2026-11-28의 파일당 5 MB와 plan의 3 MB를 3 MB로 통일), (4) 텍스처는 크기 등급 상한, (5) 효과음 합계 ≤ 3 MB.
+  재추정이 13~14 MB이므로 024의 실측(첫 5개 에셋)이 에셋당 평균 1 MB를 넘으면 026 전에 다시 잰다.
 - **기록은 한 번만**: 줄이기·색 보정은 스크래치에서 끝내고 세트마다 **한 번** 커밋한다(다시 인코딩한 커밋은 파일을 기록에 두 번 남김, critique D3). 지운 Kenney·Crafter(≈ 2.2 MB 원본)는 기록에 남는다.
 - 확인: 위 표의 명령(아트 합계), 파일별 `du -b`, 에셋별 합(모델 + `<모델>_*`/`<재질>_*` 맵).
 - **Git LFS를 쓰지 않는다**(DECISIONS 2026-11-28): 아트·오디오 바이너리는 일반 git 블롭. `.gitattributes`는 `*.png *.jpg *.jpeg *.tga *.psd *.fbx *.obj *.wav *.mp3 *.ogg`를 `binary`로 둔다. CI 체크아웃은 `lfs: false`.
@@ -516,8 +516,8 @@ Assets/Game/Scenes/Generated/Resources/MatTemplates/<Name>.mat   빌드·테스�
 | 템플릿 재질(키워드, 생성 멱등, Resources 로드, 복제 키워드 유지) | CI EditMode `Tests/EditMode/ArtImport/TemplateMaterialsTests` + 빌드 로그 `[StudioBuild] template materials` |
 | 반복 소리 DecompressOnLoad(`AudioImportRules`, §14.10) | CI PlayMode `Tests/PlayMode/AudioSet` `LoopsAreSeamless`가 Inconclusive가 아니라 Pass(또는 이음새 회귀면 Fail) — 로그에 `loadType CompressedInMemory`가 없어야 함. 규칙 표 단위 시험은 아직 없음(`Tests/EditMode/ArtImport/`에 `IsLoopPath` 시험을 더하는 QA/developer 작업 후보) |
 | 모델·텍스처가 Resources에서 로드되고 메시·머티리얼이 있음, Legacy 클립 | CI PlayMode `Tests/PlayMode/AssetPipeline/` |
-| 플레이어에 노멀맵 변형이 남음 | 플레이어 스크린숏(026a: "노멀맵 벽에 요철이 보임" 육안 + check_shots), 빌드 로그 |
-| 보기 좋음·스타일 일관성 | 사용자 스크린숏 확인(026a 뒤), 플레이테스트 |
+| 플레이어에 노멀맵 변형이 남음 | 플레이어 스크린숏(025: "노멀맵 벽에 요철이 보임" 육안 + check_shots), 빌드 로그 |
+| 보기 좋음·스타일 일관성 | 사용자 스크린숏 확인(025 뒤, 승인됨), 플레이테스트 |
 
 ### 14.10 효과음 폴더·형식 (F-014, C-197)
 

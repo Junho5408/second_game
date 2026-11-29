@@ -28,15 +28,15 @@
 | C-170 | `GameTexts`, `HudData` | `Core/Texts/` | 011 |
 | C-171 | `ScreenFlow`, `GameKeys`, `Overlay`, `FlowMessage`, `MessageKind`, `SheetChange`, `SheetChangeKind` | `Core/Screens/` | 011 |
 | C-180 | `RoomLayout`, `Box`, `FurnitureSpec`, `RoomMotion`, `Interaction` | `Core/Room/` | 014 |
-| C-190 | `Materials`, `MaterialTemplate`, `MeshFactory` (+ Editor `TemplateMaterials`) | `Scripts/Systems/`, `Editor/` | 012 (템플릿·월드 UV: 023 계약, 026a 구현) |
-| C-191 | `PointerFrame`, `IFoldTableHost`, `FoldTableGuide`, `FoldTableChangeKind`, `FoldTable`, `PaperMeshBuilder` | `Scripts/Folding/` | 012 (`PaperToWorld`·종이 경계: 027, 애니메이션 끝: 030) |
+| C-190 | `Materials`, `MaterialTemplate`, `MeshFactory`, `RoomKit`, `Flicker`, `NightSky`, `NightLights`, `PostVolume` (+ Editor `TemplateMaterials`) | `Scripts/Systems/`, `Editor/` | 012 (템플릿·월드 UV: 023 계약, 025/028 구현) |
+| C-191 | `PointerFrame`, `IFoldTableHost`, `FoldTableGuide`, `FoldTableChangeKind`, `FoldTable`, `PaperMeshBuilder` | `Scripts/Folding/` | 012 → 028(종이 재질) (`PaperToWorld`·종이 경계: 029, 애니메이션 끝: 031) |
 | C-192 | `IBookHost`, `BookPanel`, `DiagramRaster` | `Scripts/Book/` | 013 |
-| C-193 | `InputFrame`, `InputReader`, `CursorPolicy`, `OrigamiApp`, `FoldHostAdapter`, `CameraRig`, `WorkshopView` (1인칭, `CharacterView` 삭제) | `Scripts/Gameplay/` | 014 → 025 |
-| C-194 | `OrigamiGui` (HUD = 동전 + 돈, 가운데 점, 스킨) | `Scripts/UI/` | 014 → 025·027 |
-| C-195 | `WorldProps`, `CalendarView`, `PaperStackView`, `DeskBookView`, `PriceTagsView`, `BoardView`, `PropPlacement` (월드 소품) | `Scripts/World/` | 027 |
+| C-193 | `InputFrame`, `InputReader`, `CursorPolicy`, `OrigamiApp`, `FoldHostAdapter`, `CameraRig`, `WorkshopView` (1인칭, `CharacterView` 삭제) | `Scripts/Gameplay/` | 014 → 025 → 027·028 |
+| C-194 | `OrigamiGui` (HUD = 동전 + 돈, 가운데 점, 스킨) | `Scripts/UI/` | 014 → 027·029 |
+| C-195 | `WorldProps`, `CalendarView`, `PaperStackView`, `DeskBookView`, `PriceTagsView`, `BoardView`, `PropPlacement` (월드 소품) | `Scripts/World/` | 029 |
 | C-196 | 아트 에셋 파이프라인 (가져온 결과의 약속, Editor `ArtImportRules`) — 옛 C-195 | `Editor/`, `Art/` | 017 → 023 |
-| C-197 | `SoundIds`, `SoundRequest`, `SoundBoard` (효과음) | `Scripts/Audio/`, `Audio/` | 030 (파일 029) |
-| C-198 | `ShotPoses`, `ShotTour` (CI 스크린숏) | `Scripts/Systems/` | 022 (포즈 표: 025·026·027) |
+| C-197 | `SoundIds`, `SoundRequest`, `SoundBoard` (효과음) | `Scripts/Audio/`, `Audio/` | 031 (파일 030, 가져오기 규칙 033) |
+| C-198 | `ShotPoses`, `ShotTour` (CI 스크린숏) | `Scripts/Systems/` | 022 (포즈 표: 025·027·028) |
 
 **공통(Core)**: C# 9 / netstandard2.1, `UnityEngine` 비참조, 시계·난수·정적 가변 상태 금지(R-001). 좌표는 `double`. 돈·가격·개수는 `int`.
 **예외 정책**: 플레이어 명령(`OrigamiGame`, `ScreenFlow`의 명령 메서드)은 규칙 위반으로 예외를 던지지 않는다(R-019, 거부 반환).
@@ -857,7 +857,7 @@ public static class Materials
 {
     public static Material Lit(Color color);     // "Legacy Shaders/Diffuse" → "Standard" → Unlit 셰이더 (사용 가능 검사, 로그 없음) — 오버레이·대체 경로 전용
     public static Material Unlit(Color color);   // "Sprites/Default" → "UI/Default" → "Legacy Shaders/Diffuse". 색 > 1 허용 = 발광 카드(HDR)
-    // ORIGAMI-023 추가 (구현 026a):
+    // ORIGAMI-023 추가 (구현 ORIGAMI-025):
     public const string TemplatePrefix = "MatTemplates/";             // = Editor TemplateMaterials.ResourcesPrefix
     public static bool HasTemplate(MaterialTemplate template);        // Resources에 템플릿이 있음
     public static Material FromTemplate(MaterialTemplate template, Color color);   // 복제본. 없으면 Lit(color) + 경고 1번
@@ -866,8 +866,8 @@ public enum MaterialTemplate { Plain = 0, Normal, MetalGloss, Fade, Paper }   //
 public static class MeshFactory
 {
     public static Mesh Box(Vector3 size);                      // 중심 원점, 면마다 UV 0~1 (기존)
-    public static Mesh Box(Vector3 size, float metresPerTile); // ORIGAMI-023 추가(026a): 월드 크기 UV — 면의 UV = 면 크기(m) / metresPerTile (질감이 늘어나지 않음). 노멀맵용 tangent 포함
-    public static Mesh Quad(Vector2 size);                     // ORIGAMI-023 추가(026a): +z를 보는 1장 판(발광 카드·달빛 줄기·밤하늘·달력·꼬리표), UV 0~1
+    public static Mesh Box(Vector3 size, float metresPerTile); // ORIGAMI-023 추가(구현 025): 월드 크기 UV — 면의 UV = 면 크기(m) / metresPerTile (질감이 늘어나지 않음). 노멀맵용 tangent 포함
+    public static Mesh Quad(Vector2 size);                     // ORIGAMI-023 추가(구현 025): +z를 보는 1장 판(발광 카드·달빛 줄기·밤하늘·달력·꼬리표), UV 0~1
     public static Mesh Cylinder(float radius, float height, int segments = 24);   // 바닥 중심 원점
     public static Mesh Sphere(float radius, int segments = 16);
     public static Mesh Capsule(float radius, float height, int segments = 16);    // 1인칭 전환 후 미사용(삭제는 하지 않음)
@@ -1126,7 +1126,7 @@ public static class DiagramRaster
   (`봉인됨 — 표지에서 페이지를 사세요`, `판매대에서 기본 N원`, 목차 `보유` / `N원`)은 명세를 그대로 복사하고 PlayMode 테스트가 자기 문자열로 확인한다.
   그 밖 라벨(`난이도 ★…`, `동작 N번`, `기법: …`, `기본가 N원`, `페이지 가격 N원`, `가진 돈 N원`, 접기 종류·`위 n겹` 표기, 기호 설명, `← 앞`/`뒤 →`, `사기`, `목차`, `접기 기호`, `이름 완성`, 쪽 번호)은 표시 전용이다.
   게임 규칙 문구(거부·판정·정산·HUD)는 계속 Core `GameTexts`/`FoldTexts`(C-170, C-108).
-- ORIGAMI-023: **API 변경 없음.** 1인칭·책상 책 클릭은 `ScreenFlow.ToggleBook`으로 들어오고(C-195), `BookPanel`은 스킨(027)만 바뀐다.
+- ORIGAMI-023: **API 변경 없음.** 1인칭·책상 책 클릭은 `ScreenFlow.ToggleBook`으로 들어오고(C-195), `BookPanel`은 스킨(029)만 바뀐다.
 
 ## C-193 공방 통합 — 1인칭 (`Origami.Runtime.Gameplay`) — F-002, F-003 AC-05~07 (ORIGAMI-023 개정, 구현 ORIGAMI-027 1인칭 · ORIGAMI-028 강조 모양·흔들림)
 

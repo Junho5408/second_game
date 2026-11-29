@@ -6,7 +6,7 @@
     "스크린샷이 031과 같음(평균 밝기 ±0.01)"
   ],
   "agent": "content-designer",
-  "base_commit": null,
+  "base_commit": "d777dd64f437d7cf50ee7a467fdffd8ea80e6115",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-031"
@@ -15,11 +15,16 @@
   "file_scope": [
     "Games/Origami/Unity/Assets/Game/Art/"
   ],
-  "notes": [],
+  "notes": [
+    "Deleted Art/Workshop, Art/Characters, Surfaces/WoodFloor+PlasterWall (21 files, 2,145,755 B). Remaining refs are path-string/negative tests only (ArtImportRulesTests, WorkshopRoomTests, WorkshopAssetsTests). check_meta OK, verify_core PASS 735."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "art_size_after": "6.4M",
+    "art_size_before": "8.7M"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-032",
   "title": "옛 에셋 삭제 (Kenney 가구·Crafter 캐릭터)",
   "verification": [

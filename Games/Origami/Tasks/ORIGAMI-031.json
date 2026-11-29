@@ -18,14 +18,16 @@
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Audio/"
   ],
   "notes": [
-    "SoundBoard as component on the app GameObject (existing test asserts the app child list); fire loop under Workshop; fold end derived from FoldTable.IsAnimating (no AnimationEndSerial); Bind has optional loopParent"
+    "SoundBoard as component on the app GameObject (existing test asserts the app child list); fire loop under Workshop; fold end derived from FoldTable.IsAnimating (no AnimationEndSerial); Bind has optional loopParent",
+    "review: CHANGES_REQUESTED - CI 46254732887 PlayMode 2 SoundBoardTests fail (first Observe takes base; add Frame() first), build skipped"
   ],
   "priority": "high",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "fail"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "ORIGAMI-031",
   "title": "효과음 연결 (SoundBoard, 요청 기록)",
   "verification": [

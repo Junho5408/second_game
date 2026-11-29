@@ -30,7 +30,7 @@
     "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "ORIGAMI-034",
   "title": "IMGUI 화면 크기 맞춤·긴 문구 줄바꿈",
   "verification": [

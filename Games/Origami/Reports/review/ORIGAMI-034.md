@@ -87,3 +87,47 @@ Unity items (`unity-compile`, `unity-editmode`, `unity-playmode`, `unity-build`,
 ## Status
 
 QA (`review=pass`).
+
+## Re-review (fix pass)
+
+- Reviewed: `git diff a426e27 HEAD` (cb9eb62 fix, 87258d1 status). Changes are in `Scripts/UI/{GuiLayout,OrigamiGui}.cs`, the README and `Tests/PlayMode/World/GuiLayoutTests.cs`.
+- Result: **APPROVED_WITH_WARNINGS**. W-1, W-2 and W-3 are resolved. W-4 (docs) is still open for the Orchestrator.
+
+| Command | Result |
+|---|---|
+| `check_scope.py Origami ORIGAMI-034` | OK |
+| `verify_core.sh Origami` | PASS |
+| `check_meta.py Games/Origami/Unity` | OK |
+
+### W-1: resolved
+- `Wrap` now starts the balancing search at `lo = max(maxWidth / count / 2, WidestFittingWord(...))` and stops once `lo >= hi`.
+- `Greedy` only breaks a word that is wider than the trial width. Every trial width is at least `lo`, so a word that fits the real width can no longer be split.
+- I re-ran my Python model with the new rule:
+  - `Wrap("AAAAAAAA B", 8)` → `["AAAAAAAA", "B"]`.
+  - Earlier cases are unchanged: `["ab cd", "ef"]`, `["abc", "def", "g"]`, `["x", "abc", "de"]`.
+  - `PostTutorialHint` at 4:3 (inner 608) → "…볼 수" / "있어요. 앉아서 B 또는 책장에서 E".
+  - Sweep over the 81 Korean literals of Core/UI at widths 150..900: 0 fitting words split (the first pass had 21 cases, including "(−0.3,−0.3)(꼭짓"/"점"). The line count is always the same as plain greedy, and no new lone last word appears.
+- Tests cover this:
+  - `Wrap_Balancing_NeverSplitsAWordThatFits_Review034W1`: the review case, a Korean long word, a too-wide word still broken, and `WidestFittingWord`.
+  - `Wrap_EveryLineIsMadeOfWholeWords_ForTheRealTexts`: all hint texts plus the review's coordinate text, at 8 resolutions and 3 box widths.
+
+### W-2: resolved
+- One `WrappedText` cache per box (corner, hint, toast, panel, title, cursor).
+  - On an unchanged frame, `SetTexts` only does an ordinal string compare against its copy. No measuring, no allocation.
+  - `Wrap` returns the same cached list while the width is unchanged.
+  - The cache is reset by:
+    - a change of the texts (count or content);
+    - a change of style identity (`EnsureStyles` rebuilds `_label`/`_small`/`_title` together with their measure functions, so key and function stay in sync);
+    - a change of the wrap width (screen size, corner width).
+- `MeasureWith` reuses one `GUIContent` per style. The measure functions are built once in `EnsureStyles`, and `CalcSize` is still only reached from inside `OnGUI`.
+- `WrappedText_RecomputesOnlyWhenTextStyleOrWidthChange_Review034W2` covers cache hits with equal but new strings, a width change, a text change, a style change, and empty text.
+
+### W-3: resolved
+- The side buttons now use `cornerRows`, the wrapped row count of the corner box. With no corner box the count is 0, the same as before.
+
+### Remaining nits (no action needed for this task)
+- **N-1:** `OrigamiGui.HintWrapCount` is not used by any test yet. Its cache behaviour is tested directly on `WrappedText`. A PlayMode check through `OrigamiGui` could use it later.
+- **N-2:** `BookPanel` still calls `CalcHeight(new GUIContent(...))` per event for page titles, buttons and lines (lines are older code). Small; it can be cached in a later Book task.
+
+### Status
+QA (`review=pass`).

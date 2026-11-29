@@ -66,7 +66,7 @@
 |---|---|---|
 | ORIGAMI-020 문서 정리 | architect | CANCELLED (023에 합침) |
 | ORIGAMI-021 1인칭 밤 공방 기획 | game-designer | COMPLETED — 리뷰 1회 반려 후 통과, QA PASS, [Core] 81줄 불변 |
-| ORIGAMI-022 렌더 시험 + CI 스크린샷 | architect | 진행 |
-| ORIGAMI-023 계약·가져오기 규칙·템플릿 재질 | architect | 대기 |
+| ORIGAMI-022 렌더 시험 + CI 스크린샷 | architect | COMPLETED — CI 46225492573: PPv2 동작, 플레이어 Linear, EditMode 742/742, PlayMode 147+1 미검증, 스크린샷 아티팩트 Origami-screenshots |
+| ORIGAMI-023 계약·가져오기 규칙·템플릿 재질 | architect | 진행 |
 | ORIGAMI-024 책상 구석 에셋 | content-designer | 대기 |
 | ORIGAMI-025 책상 구석 시험 장면 | developer | 대기 → 사용자 스크린샷 확인 |

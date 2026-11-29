@@ -52,3 +52,7 @@
 | 2026-11-29 | 책상 소품(종이 더미·책)과 접힌 종이가 겹칠 때: 접힌 종이의 위에서 본 경계(+0.01m)가 소품과 겹치면 소품이 x 바깥쪽으로 책상 끝까지 밀려나고, 그래도 겹치면 흐려지거나 숨는다. 화면 안 위치 AC는 종이 없음/새 종이 상태에서 잰다. 종이 위를 누르면 접기 잡기가 우선이라 책이 열리지 않는다. 계약은 023, 구현은 027 | 리뷰 ORIGAMI-021 W-6(접기로 종이가 책상 소품까지 뻗음) | Orchestrator |
 | 2026-11-29 | ARCHITECTURE §7/§8의 "물리 모듈 없음"은 사실과 다름(CI 로그에서 com.unity.modules.physics가 이미 해석됨). 그래도 규칙은 유지: 대상 선택·충돌은 Core/Bounds 계산, Physics API 쓰지 않음. 문서 정정은 023 | ORIGAMI-022 조사 | Orchestrator |
 | 2026-11-29 | F-003 AC-05의 1.1m/1.3m 시험 위치는 의자 지점에서 서쪽(−x)으로 잰다((1.4,0.8)/(1.2,0.8)) — 남쪽은 판매대 범위, 북쪽은 테이블 상자 안 | QA ORIGAMI-021 BUG-1(Low), 설계 문구 보정은 다음 기획 수정 때 | Orchestrator |
+| 2026-11-29 | 렌더 시험 결과(ORIGAMI-022, CI 46225492573): Built-in RP + PPv2 3.5.4 채택 확정. 6000.3 기본 색 공간은 Gamma → 플레이어 빌드만 StudioBuild에서 Linear로. Forward 유지(Deferred와 화면 같음, WARP 프레임 시간 차이는 참고용). 안개 없음. 볼륨 레이어 0. PPv2 스테레오 변형 제거. 실패 시 대안은 OnRenderImage 직접 셰이더 | 시험 성공, CI +2분 | Orchestrator |
+| 2026-11-29 | `-origami-shots` 인자는 릴리스 빌드에도 남긴다(우리 전용 인자, 주지 않으면 아무 일도 안 함) | 리뷰 ORIGAMI-022 W-5, 비판 B4 | Orchestrator |
+| 2026-11-29 | 파티클 모듈은 넣지 않는다: 불꽃·먼지·연기는 코드로 움직이는 unlit 카드로 만든다(패키지 변경 없음) | 리뷰 ORIGAMI-022 W-8, 비판 A11 | Orchestrator |
+| 2026-11-29 | 분위기 판정은 플레이어(Windows) 스크린샷 기준. 에디터 RT 스크린샷(Gamma, 8비트)은 참고용 — 025에서 RT 촬영을 HDR로 바꾸고, 엄격한 기준은 player 샷에만 | 리뷰 ORIGAMI-022 W-1·W-2 | Orchestrator |

@@ -5,7 +5,7 @@
     "Unity CI 컴파일·EditMode·PlayMode·빌드 통과"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "1db86fb89ffdd030e06693af7e6ea90b247ebf6a",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-029",
@@ -21,7 +21,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "ORIGAMI-031",
   "title": "효과음 연결 (SoundBoard, 요청 기록)",
   "verification": [

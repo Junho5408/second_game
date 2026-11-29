@@ -30,7 +30,7 @@ namespace Origami.Runtime.Systems
 
         public const float Priority = 10f;
 
-        public const float PostExposure = 0.5f, Temperature = 5f, Saturation = -10f;
+        public const float PostExposure = 0.75f, Temperature = 5f, Saturation = -10f;
         public const float BloomIntensity = 1.5f, BloomThreshold = 1.5f, BloomSoftKnee = 0.5f;
         public const float VignetteIntensity = 0.4f, VignetteSmoothness = 0.4f;
         public const float AmbientOcclusionIntensity = 0.3f, AmbientOcclusionRadius = 0.25f;

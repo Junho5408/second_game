@@ -55,23 +55,27 @@ namespace Origami.Runtime.Systems
         /// the lamp renderers also cast no shadows). Too dark/bright paper → change <see cref="DeskLampIntensity"/> in 0.2 steps.
         /// </summary>
         public static readonly Vector3 DeskLampPosition = new Vector3(1.95f, 1.22f, 1.95f);
-        public const float DeskLampIntensity = 1.4f, DeskLampRange = 3.0f, DeskLampAngle = 70f;
+        public const float DeskLampIntensity = 1.3f, DeskLampRange = 3.0f, DeskLampAngle = 70f;
 
         /// <summary>
         /// Lamp glow at the flame (burner y ≈ 1.03–1.05, ASSETS.md OilLamp), soft shadows: the main fill of the desk corner (wall, desk, props).
         /// Range 3.5 m keeps a pool of light around the desk with the far walls dark (review ORIGAMI-025 F-3; 3.0 m would drop the desk
         /// shot under mean 0.08). Desk shot too dark → raise <see cref="LampGlowIntensity"/> (2.0 → 2.2 ≈ +23 % light) or the range.
         /// </summary>
+        /// <para>Fix pass 2 (review 028): <see cref="PostVolume.PostExposure"/> +0.25 EV (×1.19) for the door shot, compensated at the desk:
+        /// glow 2.0 → 1.85 and desk lamp 1.4 → 1.3 (each ×0.84 light), so desk and seated keep the approved light.</para>
         public static readonly Vector3 LampGlowPosition = new Vector3(1.95f, 1.05f, 1.95f);
-        public const float LampGlowIntensity = 2.0f, LampGlowRange = 3.5f;
+        public const float LampGlowIntensity = 1.85f, LampGlowRange = 3.5f;
 
         /// <summary>
         /// Fireplace point (CONTENT §6.4/§6.6): in front of the firebox opening, west wall z −1.4. The main light of the west half
         /// (door, walk start, bed shots). Too dark → <see cref="FireIntensity"/> +0.2 (≈ +25 %) or <see cref="FireRange"/>; too orange →
         /// lower the intensity rather than the colour (the fire colour is the palette's).
         /// </summary>
+        /// <para>Range 7.5 (fix pass 2): the door shot's floor gets ×1.4 light; the paper centre is 7.03 m away and the desk's front edge
+        /// 6.85 m (attenuation ≈ 0 there).</para>
         public static readonly Vector3 FirePosition = new Vector3(-3.85f, 0.45f, -1.4f);
-        public const float FireIntensity = 3.0f, FireRange = 6.0f, FireFlicker = 0.15f, FireMinHz = 0.5f, FireMaxHz = 2.0f;
+        public const float FireIntensity = 3.0f, FireRange = 7.5f, FireFlicker = 0.15f, FireMinHz = 0.5f, FireMaxHz = 2.0f;
         public const int FireSeed = 6;
 
         /// <summary>Counter lantern (inside the hanging <c>Props/Lantern</c> glass, CONTENT §6.4). Counter shot too dark → +0.2.</summary>
@@ -83,7 +87,7 @@ namespace Origami.Runtime.Systems
         /// day bed's backrest (top 1.13, ORIGAMI-026 yaw 90°) does not hide the candle from the room. Bed shot too dark → +0.2.
         /// </summary>
         public static readonly Vector3 CandlePosition = new Vector3(-3.85f, 1.25f, 2.7f);
-        public const float CandleIntensity = 2.0f, CandleRange = 3.0f, CandleFlicker = 0.08f, CandleMinHz = 1f, CandleMaxHz = 3f;
+        public const float CandleIntensity = 2.0f, CandleRange = 3.5f, CandleFlicker = 0.08f, CandleMinHz = 1f, CandleMaxHz = 3f;
         public const int CandleSeed = 4;
 
         /// <summary>Colours of CONTENT §6.4 (the moon colour stays for the window cards).</summary>

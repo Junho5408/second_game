@@ -118,8 +118,12 @@ namespace Origami.Runtime.Gameplay
         internal static readonly Color MouldingTint = new Color(0.62f, 0.42f, 0.28f);   // dark wood #2E170A
         /// <summary>Ceiling, beams, frames: DarkWood is saturated red-brown (sat 0.76); pulled to neutral so the lamps do not turn it orange (review 026 N-1).</summary>
         internal static readonly Color DarkWoodTint = new Color(0.92f, 0.86f, 0.84f);
-        internal static readonly Color DoorTint = new Color(0.92f, 0.86f, 0.84f);
+        internal static readonly Color DoorTint = new Color(0.80f, 0.80f, 0.88f);   // review 028 W-4: browner against the fire-lit plaster
         internal static readonly Color FireboxTint = new Color(0.35f, 0.33f, 0.30f);   // ASSETS.md: sooty, towards #090604
+        internal static readonly Color LogTint = new Color(0.6f, 0.55f, 0.5f);         // review 028 N-3: logs looked bleached
+        /// <summary>Door knob brass: darker and less glossy than the shared brass (review 028 N-4: read as a pale lump).</summary>
+        internal static readonly Color KnobTint = new Color(0.7f, 0.6f, 0.45f);
+        internal const float KnobSmoothness = 0.35f;
         internal static readonly Color IronTint = new Color(0.45f, 0.42f, 0.40f);      // blackened iron (ASSETS.md)
         internal static readonly Color RugTint = new Color(0.55f, 0.38f, 0.34f);       // dark red-brown (ASSETS.md)
         internal static readonly Color ChalkboardTint = new Color(0.77f, 0.90f, 0.82f);
@@ -219,7 +223,7 @@ namespace Origami.Runtime.Gameplay
         private Material[] _paperMats;
         private Material _paperFront, _paperBack;
         private GameObject _contact;
-        private Texture2D _softRound, _softSquare;
+        private Texture2D _softRound, _softSquare, _flameTex;
         private ReflectionProbe _probe;
         private float _duskAlpha = 1f;
         private float _flickerTime;
@@ -494,6 +498,7 @@ namespace Origami.Runtime.Gameplay
             BuildLights();
             Post = PostVolume.Create(transform);
             _softRound = _kit.Track(SoftTexture("SoftRound", false));
+            _flameTex = _kit.Track(FlameTexture());
             _softSquare = _kit.Track(SoftTexture("SoftSquare", true));
             BuildGlowCards();   // first, so GlowCards[0] is the desk-lamp flame
 
@@ -755,9 +760,12 @@ namespace Origami.Runtime.Gameplay
                     new Vector3(cx, h + DoorFrame * 0.5f, z + DoorFrameDepth * 0.5f), _darkWood, ArtKeys.DarkWoodTile),
             };
             float face = z + DoorLeafDepth;
-            parts.Add(_kit.Cylinder("DoorKnob", 0.028f, 0.05f, new Vector3(cx + w * 0.5f - 0.1f, 1.0f, face), _brass, 0.3f,
+            var knobBrass = _kit.Surface(MaterialTemplate.MetalGloss, KnobTint, ArtKeys.BrassAlbedo, ArtKeys.BrassNormal, KnobSmoothness,
+                ArtKeys.BrassMetalGloss);
+            if (knobBrass.HasProperty("_GlossMapScale")) knobBrass.SetFloat("_GlossMapScale", KnobSmoothness);
+            parts.Add(_kit.Cylinder("DoorKnob", 0.028f, 0.05f, new Vector3(cx + w * 0.5f - 0.1f, 1.0f, face), knobBrass, 0.3f,
                 Quaternion.Euler(90f, 0f, 0f), null, 16));
-            parts.Add(_kit.Box("DoorKnobPlate", new Vector3(0.05f, 0.14f, 0.006f), new Vector3(cx + w * 0.5f - 0.1f, 1.0f, face + 0.003f), _brass, 0.3f));
+            parts.Add(_kit.Box("DoorKnobPlate", new Vector3(0.05f, 0.14f, 0.006f), new Vector3(cx + w * 0.5f - 0.1f, 1.0f, face + 0.003f), knobBrass, 0.3f));
             for (int i = 0; i < 2; i++)
                 parts.Add(_kit.BoxAlongX("DoorHinge" + (i + 1), new Vector3(0.32f, 0.045f, 0.006f),
                     new Vector3(cx - w * 0.5f + 0.17f, i == 0 ? 0.35f : h - 0.35f, face + 0.003f), _iron, ArtKeys.WroughtIronTile));
@@ -780,7 +788,7 @@ namespace Origami.Runtime.Gameplay
             float sx0 = back, sx1 = face + SurroundProud, fb = face - FireboxDepth, side = 0.05f;
             var stone = _kit.Surface(MaterialTemplate.Normal, Color.white, ArtKeys.HearthStoneAlbedo, ArtKeys.HearthStoneNormal, StoneSmoothness);
             var soot = _kit.Surface(MaterialTemplate.Normal, FireboxTint, ArtKeys.FireboxBrickAlbedo, ArtKeys.FireboxBrickNormal, StoneSmoothness);
-            var bark = _kit.Surface(MaterialTemplate.Normal, Color.white, ArtKeys.LogBarkAlbedo, ArtKeys.LogBarkNormal, WoodSmoothness);
+            var bark = _kit.Surface(MaterialTemplate.Normal, LogTint, ArtKeys.LogBarkAlbedo, ArtKeys.LogBarkNormal, WoodSmoothness);
 
             // Surround (red brick): two jambs and the lintel over the opening.
             WallZ("FireSurroundSouth", sx0, sx1, 0f, SurroundHeight, z0, o0, _brick, ArtKeys.RedBrickTile);
@@ -819,9 +827,9 @@ namespace Origami.Runtime.Gameplay
             var embers = _kit.Card("FireEmbers", new Vector2(0.42f, 0.62f), new Vector3(face - 0.2f, HearthTop + 0.004f, FireZ),
                 Quaternion.Euler(-90f, 0f, 0f), EmberColor, _softRound);
             _glowCards.Add(embers);
-            AddFireCard("FireOuter", new Vector2(0.36f, 0.40f), face - 0.24f, dogTop + 0.02f, FireOuter, 0);
-            AddFireCard("FireMiddle", new Vector2(0.26f, 0.33f), face - 0.21f, dogTop + 0.03f, FireMiddle, 1);
-            AddFireCard("FireCentre", new Vector2(0.14f, 0.22f), face - 0.18f, dogTop + 0.04f, FireCentre, 2);
+            AddFireCard("FireOuter", new Vector2(0.26f, 0.46f), face - 0.24f, dogTop + 0.02f, FireOuter, 0);
+            AddFireCard("FireMiddle", new Vector2(0.19f, 0.38f), face - 0.21f, dogTop + 0.03f, FireMiddle, 1);
+            AddFireCard("FireCentre", new Vector2(0.10f, 0.26f), face - 0.18f, dogTop + 0.04f, FireCentre, 2);
         }
 
         /// <summary>A flame card whose bottom edge stays at <paramref name="bottom"/> while it scales (pivot at the bottom).</summary>
@@ -832,7 +840,7 @@ namespace Origami.Runtime.Gameplay
             pivot.transform.localPosition = new Vector3(x, bottom, FireZ);
             pivot.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
             pivot.transform.localScale = new Vector3(size.x, size.y, 1f);
-            _kit.Card(name + "Quad", Vector2.one, new Vector3(0f, 0.5f, 0f), Quaternion.identity, color, _softRound, pivot.transform);
+            _kit.Card(name + "Quad", Vector2.one, new Vector3(0f, 0.5f, 0f), Quaternion.identity, color, _flameTex, pivot.transform);
             _fireCards.Add((pivot.transform, pivot.transform.localScale, phase));
             _glowCards.Add(pivot);
         }
@@ -959,6 +967,34 @@ namespace Origami.Runtime.Gameplay
             _contact = _kit.Card("PaperContactShadow", Vector2.one, Vector3.zero, Quaternion.Euler(-90f, 0f, 0f),   // the quad's +z normal → +y
                 new Color(0f, 0f, 0f, ContactAlpha), _softSquare);
             _contact.SetActive(false);
+        }
+
+        /// <summary>
+        /// Flame card texture (review 028 N-3): white, alpha a teardrop — rounded base at the bottom, narrowing to a point at the top,
+        /// soft edges. Generated, no asset.
+        /// </summary>
+        internal static Texture2D FlameTexture()
+        {
+            const int w = 32, h = 64;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false, true)
+            {
+                name = "Flame", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave,
+            };
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float u = (x + 0.5f) / w, v = (y + 0.5f) / h;
+                    // Half width: grows over the rounded base (v 0–0.25), then tapers to 0 at the tip (v = 1).
+                    float half = 0.48f * Mathf.Sqrt(Mathf.Clamp01(v / 0.25f)) * Mathf.Pow(Mathf.Clamp01((1f - v) / 0.75f), 0.8f);
+                    float d = Mathf.Abs(u - 0.5f);
+                    float a = half > 1e-4f ? Mathf.Clamp01(1f - d / half) : 0f;
+                    a = Mathf.SmoothStep(0f, 1f, a) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(v / 0.08f));
+                    px[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                }
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            return tex;
         }
 
         /// <summary>

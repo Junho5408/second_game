@@ -172,6 +172,29 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.AreEqual(3, _rig.App.Workshop.FireCardCount, "three flame cards");
             for (int i = 0; i < 3; i++)
                 Assert.That(_rig.App.Workshop.FireCard(i).position.x, Is.LessThan(face), "flames inside the firebox");
+            // Fix pass 2 (review 028 N-3/W-4/N-4): darker logs, pointed tall flame cards, a browner door, a darker matte knob.
+            var root = _rig.App.Workshop.transform;
+            Assert.AreEqual(WorkshopView.LogTint, root.Find("Log1").GetComponent<MeshRenderer>().sharedMaterial.color);
+            Assert.AreEqual(WorkshopView.DoorTint, root.Find("DoorLeaf").GetComponent<MeshRenderer>().sharedMaterial.color);
+            var knob = root.Find("DoorKnob").GetComponent<MeshRenderer>().sharedMaterial;
+            Assert.AreEqual(WorkshopView.KnobTint, knob.color);
+            Assert.AreEqual(WorkshopView.KnobSmoothness, knob.GetFloat("_Glossiness"), 1e-4f);
+            for (int i = 0; i < 3; i++)
+            {
+                var card = _rig.App.Workshop.FireCard(i);
+                Assert.Greater(card.localScale.y, 1.3f * card.localScale.x, "flame " + i + " is tall and narrow");
+            }
+            var flame = WorkshopView.FlameTexture();
+            try
+            {
+                Assert.Greater(flame.GetPixel(16, 16).a, 0.8f, "solid body near the base");
+                Assert.Less(flame.GetPixel(4, 60).a, 0.05f, "pointed: nothing at the sides near the tip");
+                Assert.Greater(flame.GetPixel(16, 50).a, flame.GetPixel(9, 50).a, "brightest along the centre line");
+            }
+            finally
+            {
+                Object.Destroy(flame);
+            }
             // Nothing of the fireplace stands on the floor inside the walkable area (Core collision unchanged).
             Assert.That(RoomLayout.Furniture.Any(f => f.Id == "fireplace"), Is.False, "not a Core obstacle");
         }

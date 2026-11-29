@@ -21,15 +21,21 @@
     "review: CHANGES_REQUESTED — F-1 INTERFACE_CONTRACTS index table (C-190..C-198 task column) still planned numbers; see Reports/review/ORIGAMI-033.md",
     "fix pass 1: 계약 개요 표 작업 번호 7칸",
     "fix pass 1: overview table task numbers + remaining planned-number leftovers",
-    "re-review fix pass 1: APPROVED_WITH_WARNINGS (F-1 resolved; W-1 IsLoopPath test optional)"
+    "re-review fix pass 1: APPROVED_WITH_WARNINGS (F-1 resolved; W-1 IsLoopPath test optional)",
+    "qa: PASS; CI run 46249633800 (34056e2) success, LoopsAreSeamless Passed, EM 798/798, PM 336 pass + 2 known inconclusive"
   ],
   "priority": "high",
   "result": {
     "changed": "docs+AudioImportRules",
-    "review": "pass"
+    "qa": "pass",
+    "review": "pass",
+    "unity-build": "pass",
+    "unity-compile": "pass",
+    "unity-editmode": "pass",
+    "unity-playmode": "pass"
   },
   "retry_count": 1,
-  "status": "QA",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-033",
   "title": "밤 공방 후 기술 문서 동기화",
   "verification": [

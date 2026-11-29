@@ -19,6 +19,8 @@ using UnityEngine.Rendering.PostProcessing;
 /// shaders into the player (plan R1). Runtime code (<c>CameraRig</c>, <c>ShotTour</c>, later <c>PostVolume</c>) reuses
 /// <c>Camera.main</c> and its layer instead of creating its own (critique A7).</item>
 /// <item>No fog: <c>RenderSettings.fog</c> stays false (ARCHITECTURE §14.5 kept, critique A4).</item>
+/// <item>ORIGAMI-023 (critique A1): generates the Standard template materials (<see cref="Origami.EditorTools.TemplateMaterials"/>) into
+/// their Resources folder before the build, so the player keeps their shader variants (<see cref="PrepareGeneratedAssets"/>).</item>
 /// <item>Builds StandaloneWindows64.</item>
 /// </list>
 /// Every step prints a <c>[StudioBuild]</c> line so the CI log proves what the player got.
@@ -45,6 +47,7 @@ public static class StudioBuild
     public static void Build()
     {
         ConfigureColorSpace();
+        PrepareGeneratedAssets();
 
         Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -71,6 +74,17 @@ public static class StudioBuild
         {
             EditorApplication.Exit(1);
         }
+    }
+
+    /// <summary>
+    /// Generated assets the player needs that are not committed (ORIGAMI-023): the template materials. Returns the number of
+    /// templates written. Also run before every test run by the ArtImport test assembly's <c>[PrebuildSetup]</c>.
+    /// </summary>
+    public static int PrepareGeneratedAssets()
+    {
+        var n = Origami.EditorTools.TemplateMaterials.EnsureGenerated();
+        Debug.Log($"[StudioBuild] template materials: {n} in {Origami.EditorTools.TemplateMaterials.Folder}");
+        return n;
     }
 
     /// <summary>Logs the colour space before/after and switches to <see cref="TargetColorSpace"/> when it differs.</summary>

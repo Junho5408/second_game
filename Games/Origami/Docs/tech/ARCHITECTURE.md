@@ -3,7 +3,7 @@
 > 담당: architect · 기준 태스크: ORIGAMI-008 (v2 기술 설계) · 이전 판: ORIGAMI-002 (v1, 방향키 접기 — **대체됨**)
 > 기준 명세: `Docs/design/` v2 (GAME_RULES R-001~R-021, FEATURE_SPECS F-001~F-013, CONTENT_SPECS, `balance_check.py`).
 > 시그니처·동작의 정본은 `INTERFACE_CONTRACTS.md`(C-1xx), 데이터 정의는 `DATA_STRUCTURE.md`(D-1xx), 규칙은 `CODING_CONVENTION.md`.
-> 외부 3D 에셋 파이프라인: §14 (ORIGAMI-017).
+> 외부 3D 에셋 파이프라인: §14 (ORIGAMI-017). **수정 3차(1인칭·밤의 등불 공방) 개정: ORIGAMI-023** — §1.2, §2, §4, §6, §7, §8, §12(A2-20~A2-29), §13.1, §14. 근거 `Docs/research/2026-11-29-artdir-plan.md` + `-critique.md`(Corrected decision list 우선), ORIGAMI-022 결과(DECISIONS 2026-11-29).
 > 기준 구현: 승인된 시험판 `Games/Fold3DSpike/` (Core `Folding/`, Scripts `FoldSpikeController`·`PaperMeshBuilder`·`SpikeMaterials`).
 
 ## 0. 요약
@@ -11,7 +11,7 @@
 - **Core(엔진 없음)** 에 게임의 모든 규칙과 계산을 둔다: 접기 엔진(전체 겹·위 N겹·접었다 펴기·뒤집기·되돌리기), 놓기 자석,
   윤곽 판정, 작품 카탈로그·책 쪽 배치, 경제·7일·엔딩, 튜토리얼 가이드, 책 도해 데이터, 한국어 문구, 화면 흐름, 방 이동·충돌 수학.
   전부 `dotnet test`로 검증한다.
-- **Runtime(Unity)** 은 입력 읽기, 3D 그리기(방·캐릭터·종이 메시·애니메이션), 카메라, IMGUI 화면만 한다.
+- **Runtime(Unity)** 은 입력 읽기, 3D 그리기(닫힌 방·소품·종이 메시·애니메이션·밤 조명·화면 효과), 1인칭 카메라, 방 안 정보 물건, 효과음, IMGUI 화면만 한다.
   모든 시간 의존 동작은 `ProcessFrame(frame, dt)` 하나로 들어오므로 PlayMode 테스트가 프레임 시간과 무관하게 동기 호출로 검증한다.
 - `balance_check.py`는 **접기·자석의 참조 구현**이다. C# 엔진은 그 알고리즘과 상수를 그대로 옮긴다(C-103, C-106).
   판정 IoU는 격자 대신 **행 주사(scanline) 적분**으로 계산한다(C-110, 정확값과의 오차 ≤ 0.002, `CONTENT_SPECS.md` §4와 ±0.01 이내 — §9 근거).
@@ -41,13 +41,15 @@
 
 | 모듈 | 폴더 / 네임스페이스 | 책임 | 구현 작업 |
 |---|---|---|---|
-| Systems | `Scripts/Systems/` · `Origami.Runtime.Systems` | `Materials`(시험판 `SpikeMaterials` 이식: "Legacy Shaders/Diffuse"·"Sprites/Default"), `MeshFactory`(상자·원기둥·구·캡슐 코드 메시) | 012 |
+| Systems | `Scripts/Systems/` · `Origami.Runtime.Systems` | `Materials`("Legacy Shaders/Diffuse"·"Sprites/Default" + 템플릿 재질 복제 `FromTemplate`, C-190), `MeshFactory`(상자·월드 UV 상자·판·원기둥·구 코드 메시), `ArtKeys`·`ModelFit`(019, §14.7), `ShotTour`·`ShotPoses`(022, C-198, §2 예외), `NightLights`·`PostVolume`(026a, §7) | 012 / 019 / 022 / 026a |
 | Folding (view) | `Scripts/Folding/` · `Origami.Runtime.Folding` | `FoldTable`: 테이블 위 종이 메시·끌기 입력·겹 수 고르기·미리보기(유령/들어 올림)·접힘/접었다 펴기/뒤집기 애니메이션·자국 선·자석 강조·가이드 표시·앉은 시점 카메라 궤도. `PaperMeshBuilder`/`OverlayBuilder`/`SphereMesh`(시험판 이식). `IFoldTableHost`(명령 연결 인터페이스), `PointerFrame` | 012 |
 | Book (view) | `Scripts/Book/` · `Origami.Runtime.Book` | `BookPanel`: IMGUI 두 쪽 펼침 그리기(목차 클릭·사기 버튼), `DiagramRaster`: Core 도해 데이터 → `Texture2D`(코드 래스터화, 캐시) | 013 |
-| Gameplay | `Scripts/Gameplay/` · `Origami.Runtime.Gameplay` | `OrigamiApp`(루트, `ScreenFlow` 단독 소유, 프레임 분배), `InputFrame`/`InputReader`(레거시 Input 읽기), `WorkshopView`(방·가구·판매대 진열·쓰레기통·창문), `CharacterView`, `CameraRig`(걷기 추적·앉기 전환), `FoldHostAdapter`(`IFoldTableHost` 구현) | 014 |
-| UI | `Scripts/UI/` · `Origami.Runtime.UI` | `OrigamiGui`(유일한 `OnGUI`: HUD·버튼·안내·토스트·덮개 화면·책 패널·커서 겹 표시 호출 순서), `KoreanFont`(**v1 유지**) | 014 (`KoreanFont`는 변경 없음) |
+| Gameplay | `Scripts/Gameplay/` · `Origami.Runtime.Gameplay` | `OrigamiApp`(루트, `ScreenFlow` 단독 소유, 프레임 분배, 1인칭 몸·시선), `InputFrame`/`InputReader`(레거시 Input: 이동·시선·포커스), `CursorPolicy`(잠금 진리표), `WorkshopView`(닫힌 방·가구·판매대 진열·쓰레기통·창문·강조·대상 상자), `CameraRig`(눈 시점·0.6초 앉기/일어서기 전환), `FoldHostAdapter`(`IFoldTableHost` 구현). `CharacterView`·`CharacterClips`는 025에서 삭제(C-193) | 014 → 025 |
+| World | `Scripts/World/` · `Origami.Runtime.World` | 방 안 정보 물건: 달력·종이 더미·책상 책·가격표·칠판(C-195), 종이 겹침 피하기, 책 클릭 | 027 |
+| Audio | `Scripts/Audio/` · `Origami.Runtime.Audio` | `SoundBoard`(상태 변화 → 효과음 요청·기록, 반복 소리), `SoundIds`(C-197) | 030 (파일 029) |
+| UI | `Scripts/UI/` · `Origami.Runtime.UI` | `OrigamiGui`(유일한 `OnGUI`: HUD = 동전 + 돈, 가운데 점, 버튼·안내·토스트·덮개 화면·책 패널·커서 겹 표시, 코드 GUISkin), `KoreanFont`(**v1 유지**) | 014 → 025·027 (`KoreanFont`는 변경 없음) |
 | Bootstrap | `Scripts/Bootstrap.cs` · `Origami.Runtime` | 카메라·`[Bootstrap]` 루트 생성 (**v1 유지, 수정 없음**) | — |
-| Editor | `Editor/StudioBuild.cs`, `Editor/ArtImportRules.cs` | 빈 씬 생성·Windows 빌드 (**유지**). 외부 모델·텍스처 가져오기 설정을 코드로 고정(`AssetPostprocessor`, §14) | — / 017 |
+| Editor | `Editor/` · `Origami.EditorTools` (+ 전역 `StudioBuild`) | `StudioBuild`(색 공간·빌드 씬 카메라 + PPv2 레이어·템플릿 재질 생성·Windows 빌드), `ArtImportRules`(가져오기 규칙, §14.4), `TemplateMaterials`(Standard 템플릿 생성, §14.5), `PostProcessShaderStripping`(PPv2 스테레오 변형 제거) | 017 / 022 / 023 |
 
 ## 2. 의존 방향 (순환 없음)
 
@@ -63,17 +65,22 @@ Core:   Geometry ◀─ Folding ◀─ Recognition ◀─ Catalog ◀─ Economy
                                                     Screens ─▶ Game, Texts
           Geometry ◀─ Room ─▶ Catalog (InteractTargets만)
 
-Runtime: UI(OrigamiGui) ─▶ Gameplay(OrigamiApp) ─▶ Folding view, Book view, Systems ─▶ Core
+Runtime: UI(OrigamiGui) ─▶ Gameplay(OrigamiApp) ─▶ World, Audio, Folding view, Book view, Systems ─▶ Core
+         World        ─▶ Folding view(FoldTable 읽기), Book view(DiagramRaster), Systems, Core(Screens 명령 ToggleBook + 읽기 API)   (Gameplay를 모름)
+         Audio        ─▶ Folding view(애니메이션 끝 읽기), Core 읽기 API                                         (Gameplay를 모름)
          Folding view ─▶ Core.Folding/Geometry만 (Game/Screens 모름 — IFoldTableHost로 연결)
          Book view    ─▶ Core.Book/Catalog/Folding/Geometry (+ Core.Texts 허용), Runtime.UI.KoreanFont (Game/Screens 모름 — IBookHost로 연결)
+         Systems      ─▶ Core 만. 예외: ShotTour(디버그 도구) ─▶ Gameplay(OrigamiApp·CameraRig·FoldTable)
 ```
 
 - Book view → `Runtime.UI.KoreanFont`는 공유 글꼴 도우미 하나만 쓰는 예외다(CODING_CONVENTION의 `KoreanFont.Get` 규칙). `KoreanFont`는 Book view를 모르므로 순환이 없다
-  (UI의 `OrigamiGui` → Book view 호출과는 다른 클래스, 같은 `Origami.Runtime` 어셈블리). Folding/Geometry는 `DiagramRaster`가 도해(`StepDiagram`·`PaperState`)를 그리려고 쓴다(ORIGAMI-013 W-2).
+  (UI의 `OrigamiGui` → Book view 호출과는 다른 클래스, 같은 `Origami.Runtime` 어셈블리). Core.Folding은 `DiagramRaster`(도해 `StepDiagram`·`PaperState`)와 `BookTexts`(접기 종류 표기 `FoldStepKind`)가, Core.Geometry는 `DiagramRaster`가 쓴다(ORIGAMI-013 W-2, ORIGAMI-016 W-1).
   책 화면 전용 표시 라벨은 Runtime `Scripts/Book/BookTexts.cs`(internal)에 둔다 — 게임 규칙 문구는 Core/Texts(C-170, C-192, DECISIONS).
 - 화살표 = "참조한다". 역방향 `using` 금지. Book은 Game을 모른다(보유 목록을 인자로 받음). Room은 Game을 모른다.
 - Runtime `Folding`은 `ScreenFlow`·`OrigamiGame`을 직접 부르지 않는다. 명령은 `IFoldTableHost`(C-191)를 통해서만 낸다.
   그래서 012(접기 테이블)는 009만 끝나면 010/011과 **병렬로** 만들 수 있고, 테스트는 `FoldSession`을 감싼 가짜 host로 한다.
+- **World·Audio와 Gameplay**(ORIGAMI-023): `OrigamiApp`이 `WorldProps`·`SoundBoard`를 만들고 `Bind(flow, table[, camera])`로 Core `ScreenFlow`·`FoldTable`·카메라만 넘긴다 — 두 모듈은 `OrigamiApp`(Gameplay)을 모르므로 Gameplay ↔ World/Audio 순환이 없다. World가 내는 명령은 `ScreenFlow`의 공개 명령(책 클릭 = `ToggleBook`)뿐이고, Audio는 읽기만 한다. 프레임 진행은 Gameplay가 부른다(`Refresh`, `Observe`, `Tick`). 상태 소유는 여전히 `ScreenFlow` 하나다.
+- **`ShotTour` 예외**(리뷰 ORIGAMI-022 W-3, 결정 A2-29): `Scripts/Systems/ShotTour.cs`는 CI 스크린숏 디버그 도구라 `Gameplay`(`OrigamiApp` 내부 훅 `DebugApplyState`/`CameraRigSuspended`, `CameraRig`, `FoldTable`)를 쓴다. Gameplay·다른 모듈은 `ShotTour`를 참조하지 않으므로 사용 순환은 없다. 옮기지 않고 예외로 기록한다(파일 이동은 `ShotPoses` 표를 고치는 뒤 작업 범위를 흔들고 이득이 없음). 이 예외를 다른 Systems 코드가 따라 하면 안 된다 — Systems의 새 코드는 Core만 참조한다.
 - Core 전체는 한 어셈블리(`Origami.Core`)다. 폴더별 asmdef는 만들지 않는다(작은 게임, v1과 같음). 방향 규칙은 리뷰가 `using`으로 검사한다.
 
 ## 3. 구성도
@@ -83,9 +90,9 @@ Runtime: UI(OrigamiGui) ─▶ Gameplay(OrigamiApp) ─▶ Folding view, Book vi
  ┌──────────────────────────────────┐ InputFrame     ┌──────────────────────────────────────────────┐
  │ InputReader.Read() (레거시 Input) │──────────────▶ │ OrigamiApp.ProcessFrame(frame, dt)            │
  └──────────────────────────────────┘                │  1. 덮개/모드별 키 → ScreenFlow.ProcessKeys    │
-                                                     │  2. 걷기: RoomMotion.Step → CharacterView      │
+                                                     │  2. 걷기: 시선 기준 이동 → RoomMotion.Step     │
  ┌─────────────────────┐  IFoldTableHost(Fold/Crease)│  3. 앉음: FoldTable.ProcessFrame(pointer, dt)  │
- │ FoldTable (앉음)     │◀──────────── FoldHostAdapter│  4. CameraRig.Tick(dt), 진열·창문 갱신          │
+ │ FoldTable (앉음)     │◀──────────── FoldHostAdapter│  4. CameraRig.Tick(dt) 눈 시점, 방·소품·소리    │
  │  FoldGesture·DropSnap│──────────────────────────▶ └──────────────┬───────────────────────────────┘
  │  PaperMeshBuilder    │                                            │ 명령 메서드
  └─────────────────────┘                             ┌──────────────▼───────────────┐   ┌────────────────┐
@@ -101,10 +108,11 @@ Runtime: UI(OrigamiGui) ─▶ Gameplay(OrigamiApp) ─▶ Folding view, Book vi
 
 - `OrigamiGame` 인스턴스는 런타임에 하나, `ScreenFlow`가 생성자에서 만들어 단독 소유한다(외부에는 `Snapshot`만). 런 재시작은 객체 재생성이 아니라 `NewRun()`.
 - `ScreenFlow`는 `OrigamiApp`이 `Awake`에서 만들어 앱 종료까지 소유한다. 다른 Runtime 코드는 `app.Flow`로만 접근한다.
-- 런타임 오브젝트: `"[Origami]"` GameObject(DontDestroyOnLoad) 하나에 `OrigamiApp`, `OrigamiGui`. 자식으로 `WorkshopView`(방), `CharacterView`, `FoldTable`(테이블 위 종이 루트), `BookPanel`.
+- 런타임 오브젝트: `"[Origami]"` GameObject(DontDestroyOnLoad) 하나에 `OrigamiApp`, `OrigamiGui`. 자식으로 `WorkshopView`(방), `FoldTable`(테이블 위 종이 루트), `BookPanel`, `CameraRig`, `WorldProps`(027), `SoundBoard`(030). `CharacterView`는 025에서 없어진다(1인칭, 몸 없음).
   `OrigamiApp`의 `[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]` 훅이 `EnsureInstance()`를 부른다(v1·시험판과 같은 패턴). `Bootstrap.cs`는 수정하지 않는다.
 - **Update는 `OrigamiApp` 하나만** 가진다. 자식 컴포넌트는 자체 `Update`가 없고 `OrigamiApp.ProcessFrame`이 정해진 순서로 부른다(순서 결정적, 테스트가 같은 경로를 탄다).
   예외: `FoldTable`은 012 단독 테스트를 위해 `ProcessFrame(PointerFrame, dt)`를 공개하지만, 게임에서는 `OrigamiApp`만 그것을 부른다.
+- 예외 2: `ShotTour`(디버그 도구, `-origami-shots` 인자나 PlayMode 테스트에서만 생김)는 자체 코루틴과 `Time.unscaledDeltaTime`을 쓴다(CODING_CONVENTION 예외, C-198).
 - `OnGUI`는 `OrigamiGui` 하나만. 책·커서 표시·덮개는 그 안에서 정해진 순서로 `Draw…`를 호출한다.
 - 씬 전환 없음(단일 빈 씬). 메시·머티리얼·텍스처는 코드로 만들고 `OnDestroy`에서 파괴한다.
 
@@ -123,44 +131,68 @@ Runtime: UI(OrigamiGui) ─▶ Gameplay(OrigamiApp) ─▶ Folding view, Book vi
 
 | Core 모드 (`WorkshopMode`) | 카메라 (`CameraRig`) | 입력 처리 | 화면 (`OrigamiGui`) |
 |---|---|---|---|
-| `Walking` | 캐릭터 기준 (0, 6.0, −5.5), 머리 (0, 0.8, 0)를 봄, 부드럽게 추적, 회전 없음 | WASD/방향키 이동(`RoomMotion`), E = `Interact(Interaction.Nearest)`, Esc = 일시정지 | HUD, "E: …" 안내, 걷기 안내(첫 앉기 전) |
-| `Seated` | 0.5초 동안 접기 시점으로 전환, 이후 오른쪽 끌기 궤도·휠 확대(끌지 않을 때) | 마우스 = `FoldTable`(끌기 중 Shift·Ctrl·휠·[ ]·Esc), 키 Space/Enter/X/Z·Backspace/R/F/B/G/Q, 책 펼침이면 ←/→ | HUD + 앉음 버튼, 책 펼침이면 왼쪽 45%에 `BookPanel`, 커서 옆 "겹: …" |
-| `Bookshelf` | 걷기 카메라 유지 | ←/→ 쪽, Esc/E/B 닫기, 목차 클릭·사기 버튼 | 전체 화면 `BookPanel` |
-| `Counter` | 걷기 카메라 | Esc/E 닫기 | 판매대 보기 패널(오늘 인기·예상가·합계) |
-| `SleepConfirm` | 걷기 카메라 | Enter = 예, Esc = 아니오 | 확인 창 |
-| `Ended` | 걷기 카메라 | Enter = 새로 시작 | 결과 화면 |
+| `Walking` | 1인칭 눈 (x, 1.55, z), 세로 FOV 60, 마우스 시선(피치 ±80), 흔들림·지연 없음, 커서 잠금 | WASD/방향키 **시선 기준** 이동(`RoomMotion`), 마우스 = 시선, E = `Interact(Interaction.Nearest)`(시선과 무관, R-004), Esc = 일시정지 | 동전 + 돈, 가운데 점(대상 상자를 가리키면 금색), "E: …" 안내, 걷기 안내(첫 앉기 전) |
+| `Seated` | 0.6초 smoothstep으로 접기 시점(FOV 50) 전환, 이후 오른쪽 끌기 궤도·휠 확대(끌지 않을 때). 일어서면 0.6초로 (2.5, 1.55, 0.2)·요 180 | 마우스 = `FoldTable`(끌기 중 Shift·Ctrl·휠·[ ]·Esc), 키 Space/Enter/X/Z·Backspace/R/F/B/G/Q, 책 펼침이면 ←/→ | 동전 + 돈 + 접은 횟수·자국 줄 + 앉음 버튼, 책 펼침이면 왼쪽 45%에 `BookPanel`, 커서 옆 "겹: …". 책상 위 책 클릭 = B |
+| `Bookshelf` | 눈 시점 유지(시선 고정, 커서 풀림) | ←/→ 쪽, Esc/E/B 닫기, 목차 클릭·사기 버튼 | 전체 화면 `BookPanel` |
+| `Counter` | 눈 시점 유지(시선 고정) | Esc/E 닫기 | 판매대 보기 패널(오늘 인기·예상가·합계) |
+| `SleepConfirm` | 눈 시점 유지(시선 고정) | Enter = 예, Esc = 아니오 | 확인 창 |
+| `Ended` | 눈 시점 유지(시선 고정) | Enter = 새로 시작 | 결과 화면 |
 | (덮개) 정산 | — | Enter/버튼 = 확인 | 정산 화면 (`Sleep(yes)` 직후, 종료 시 정산 → 결과) |
 | (덮개) 일시정지·새로 시작 확인 | — | Esc = 닫기, Enter = 확인 | 메뉴 |
 
 - 키 → 명령 매핑과 우선순위의 정본은 `ScreenFlow.ProcessKeys`(C-171). 한 프레임에 한 키만 처리한다(v1 A-4와 같은 이유).
 - 끄는 중(`FoldTable.IsDragging`)에는 `ScreenFlow` 키를 넘기지 않는다(Esc는 끌기 취소로 소비). 애니메이션 중에도 키 명령은 받는다(상태는 Core가 정함, 애니메이션은 즉시 끝냄).
-- 창 포커스를 잃으면(`Application.isFocused == false`) 이동 입력 0(F-002 엣지 케이스).
+- 커서 잠금은 `CursorPolicy.Locked(mode, overlay)`(걷기 ∧ 덮개 없음만 참, C-193 진리표). 잠금이 풀리면 시선 입력을 무시한다. 앉기·일어서기 0.6초 전환 중에는 이동·시선 입력을 무시한다.
+- 창 포커스를 잃으면(`InputFrame.Unfocused`, 실제로는 `!Application.isFocused`) 같은 프레임에 커서가 풀리고 이동·시선이 0(F-002 AC-09). 다시 얻으면 표대로. 소리는 계속 난다(F-014).
 
-## 7. 3D 표현 (Runtime)
+## 7. 3D 표현 (Runtime) — 1인칭 밤 공방 (ORIGAMI-023 개정)
 
 - 좌표: 방은 월드 (x, z) 미터(CONTENT §6), y 위. 종이 좌표 1 = 10cm → `FoldTable` 루트를 테이블 위 (2.5, 0.75, 1.6)에 두고 **균일 배율 0.1**, 종이 (x, y) → 로컬 (x, 겹 높이, y)(종이 +y = 앉은 사람에게서 먼 쪽 = 월드 +z).
-  시험판 메시 상수(겹 간격 0.0035 등)는 종이 단위 그대로 쓰고 배율이 줄인다.
-- 카메라 근평면: 걷기 0.1, 앉음 0.01(겹 간격 0.35mm의 z-fighting 방지 — 걷기 시점 8m 거리에서 깊이 정밀도 확보). `CameraRig`가 모드 전환 때 바꾼다. Bootstrap 카메라(직교)는 `CameraRig`가 원근으로 설정한다(Bootstrap 수정 없음).
-- 렌더 파이프라인: 내장(Built-in). 코드로 만드는 머티리얼은 `Materials`(시험판 셰이더 순서). 외부 모델은 모델 안에 묻힌 "Standard" 머티리얼을 그대로 쓴다(§14). **`GameObject.CreatePrimitive`·Collider·Rigidbody·Physics 쓰지 않음** — Origami 매니페스트에는 3D physics 모듈이 없다(2D 템플릿으로 생성). 메시는 `MeshFactory`, 충돌은 Core `RoomMotion`(상자 수학), 마우스 선택은 광선–평면 수학.
-- 조명: 방향광 1개(그림자 부드럽게) + 평면 주변광(시험판 값). 창문 빛은 머티리얼 색만 바꾼다(그날 쓴 종이 수 0~5).
-- 판매대 진열: `GameSnapshot.Display[i].Shape`(플레이어가 접은 상태)를 `PaperMeshBuilder`로 칸 i에 그림. 쓰레기통 종이 공 = min(실패 수, 10)개 구.
+  시험판 메시 상수(겹 간격 0.0035 등)는 종이 단위 그대로 쓰고 배율이 줄인다. 종이 → 월드 변환은 `FoldTable.PaperToWorld`(C-191) 하나로만 한다.
+- **시점**: 1인칭, 몸 없음(F-002). 걷기 카메라 = 눈 (x, 1.55, z), 세로 FOV 60, 피치 ±80, 흔들림·지연 없음. 앉기·일어서기는 0.6초 smoothstep 전환으로 기존 접기 시점(FOV 50)과 오간다(C-193).
+  카메라 근평면: 걷기 0.1, 앉음과 전환 중 0.01(겹 간격 0.35mm z-fighting 방지). 벽 소품은 0.15m 이하만 튀어나오고 몸 반지름이 0.3이라 눈은 늘 0.15m 넘게 떨어져 있다(CONTENT §6.1).
+- **닫힌 방**: 네 벽 2.5m(두께 0.1 이상 상자), 천장 판과 들보, 북쪽 벽의 진짜 창 구멍(CONTENT §6.2). 빛이 새지 않게 벽·천장·바닥 사이 틈이 없고 모든 둘레 부품이 그림자를 드리운다(그림자 빛이 생기면). 걷기 중 문 가림(cut-away)은 없앤다.
+- **렌더 파이프라인**: 내장(Built-in) + Post Processing Stack v2 3.5.4(DECISIONS 2026-11-29, ORIGAMI-022). 플레이어는 Linear 색 공간(`StudioBuild`가 빌드 때만 바꿈, 에디터·테스트는 Gamma), HDR 카메라, Forward 경로, MSAA 없이 SMAA. 빌드 씬의 Main Camera가 `PostProcessLayer`와 리소스를 가진다(`StudioBuild.CreateMainCamera`); Runtime은 `Camera.main`을 재사용하고 자기 카메라를 만들지 않는다.
+  - 후처리 볼륨: `Systems/PostVolume`(026a)이 런타임에 레이어 0(`StudioBuild.PostVolumeLayer`)의 전역 볼륨을 만든다. 값은 plan D2(ACES, 노출 +0.3, 온도 +10, 채도 −10, Bloom 2/문턱 1/무릎 0.5, Vignette 0.40 `#090604`·0.4) + AO(Scalable, 세기 ≤ 0.5, 꺼도 됨 — Forward의 AO는 직사광도 어둡게 함, critique A6). 022의 `ShotTour` 임시 볼륨·블룸 탐침은 026a가 지운다.
+  - **안개 없음**(§14.5, critique A4). 깊이는 어둠·가장자리 어둡게·빛 감쇠로.
+- **재질**: 코드로 만드는 방·소품·종이는 빌드 시 생성한 Standard **템플릿 재질의 복제본**(C-190 `Materials.FromTemplate`, §14.5). `Materials.Lit`(Legacy Diffuse)은 오버레이·대체 경로에만 남는다. 코드 상자는 월드 크기 UV(`MeshFactory.Box(size, metresPerTile)`)로 질감이 늘어나지 않게 하고, 놋쇠 띠(`#EFDDA1`, `Plain` 템플릿 + 금속 0.8·매끄러움 0.55)와 모서리 깎기를 둔다(critique C1).
+  외부 모델은 모델 안에 묻힌 Standard 머티리얼(§14.4 재질 종류 규칙). **발광 = 빛을 받지 않는 HDR 카드**(`MeshFactory.Quad` + `Materials.Unlit(색 × 2~6)`): 램프 갓·불꽃 3장·숯불·촛불·등불 유리·달 원판. Standard `_EMISSION`은 쓰지 않는다. 불꽃·먼지·연기는 코드로 움직이는 카드(파티클 모듈 없음, DECISIONS 2026-11-29).
+- **주인공 종이**(critique C2): `Paper` 템플릿(섬유 질감 + 노멀, 매끄러움 0.1), 앞·뒤 submesh마다 지금의 앞/뒤 색을 `_Color`로. 접힌 선 음영은 자국 선 오버레이로(Standard는 정점 색을 쓰지 않음). 책상에 닿는 부드러운 그림자는 책상 램프 그림자 + 종이 밑 흐린 그림자 카드. 앉은 시점에서 종이가 화면에서 가장 밝은 큰 면이다.
+- **조명 한도**(CONTENT §6.4, `Systems/NightLights` 026a/026b가 런타임에 설정):
+
+  | 항목 | 값 | 이유 |
+  |---|---|---|
+  | 실시간 빛 | 6개(책상 램프 스포트, 벽난로 점광, 판매대 등불, 침대 촛불, 달빛 방향광, 청록 강조 스포트) | §6.4 |
+  | `QualitySettings.pixelLightCount` | 6 (런타임 설정, ProjectSettings 변경 없음) | Forward에서 6개 모두 픽셀 빛 |
+  | 그림자 있는 빛 | **최대 2개, 둘 다 로컬**: 책상 램프(스포트), 벽난로(점광 — 큐브맵 6패스). 달빛은 그림자 없음 + 빛줄기 카드 | 점광 그림자 비용(critique A5/A6) |
+  | 그림자 설정 | `shadows = All`(부드러움), `shadowResolution = High`, `shadowDistance = 12`(방 대각선 10m), `shadowCascades = 1`(방향광 그림자 없음), 빛 그림자 세기 0.9 | 기본값은 넓은 야외용 |
+  | 환경광 | 단색 `#0A0806`(약 0.04), Trilight 폐지 | 어두운 방 |
+  | 반사 | 런타임 반사 탐침 1개를 방을 만든 뒤 한 번 렌더(선택, 026b) | 놋쇠·유리 |
+  | 흔들림 | 벽난로 ±15% 0.5~2 Hz, 촛불 ±8% 1~3 Hz — 고정 시드 함수(규칙 상태와 무관) | R-001 결정성 |
+- **충돌·선택에 물리 없음**: `GameObject.CreatePrimitive`·Collider·Rigidbody·`Physics.*`·`Physics2D.*`를 쓰지 않는다. 충돌은 Core `RoomMotion`(상자 수학), 종이 위 마우스는 광선–평면(`FoldTable.ScreenToPaper`), 상호작용 강조 점·책상 책 클릭은 `Bounds.IntersectRay`(C-193, C-195, critique A10).
+  사실 정정(ORIGAMI-022 조사, DECISIONS 2026-11-29): `com.unity.modules.physics`는 매니페스트에 직접 적혀 있지 않지만 의존으로 **해석되어 있다**(CI 로그). 그래도 규칙은 그대로다 — Core/Bounds 계산은 dotnet·EditMode로 검증되고 물리 단계·충돌체 설정이 필요 없다.
+- 판매대 진열: `GameSnapshot.Display[i].Shape`(플레이어가 접은 상태)를 `PaperMeshBuilder`로 칸 i에 그림. 쓰레기통 종이 공 = min(실패 수, 10)개 구. 창밖은 빛을 받지 않는 밤하늘 판(그날 쓴 종이 수 → 노을 띠 불투명도, CONTENT §6.6).
+- 방 안 정보 물건(달력·종이 더미·책상 책·가격표·칠판)은 C-195, 효과음은 C-197.
 
 ## 8. 외부 의존 / 엔진 기능
 
 | 의존 | 용도 | 상태 |
 |---|---|---|
-| 레거시 Input Manager (`Input.GetKey/GetKeyDown/GetMouseButton*/mousePosition/mouseScrollDelta`) | 모든 입력 (`InputReader`) | v1·시험판 CI PlayMode·Windows 빌드에서 동작 확인. `com.unity.inputsystem` 쓰지 않음 |
-| IMGUI (`com.unity.modules.imgui`, 이미 있음) | HUD·책·덮개 | v1 결정 A-2 유지(UI Toolkit은 패널 에셋 필요) |
-| 내장 셰이더 "Legacy Shaders/Diffuse", "Sprites/Default" | 종이·가구·오버레이 | 기본 Always Included 목록(시험판 Windows 빌드에서 사용자 확인) |
+| 레거시 Input Manager (`Input.GetKey/GetKeyDown/GetMouseButton*/mousePosition/mouseScrollDelta/GetAxisRaw("Mouse X"/"Mouse Y")`) | 모든 입력 (`InputReader`), 1인칭 시선은 마우스 축 | v1·시험판 CI PlayMode·Windows 빌드에서 동작 확인. `com.unity.inputsystem` 쓰지 않음. ProjectSettings의 InputManager가 커밋되어 있지 않으므로 Unity 기본 축("Mouse X/Y")을 쓴다 |
+| `Cursor.lockState`/`Cursor.visible` | 걷기 중 커서 잠금 (`CursorPolicy`, C-193) | 배치 모드에서도 예외 없음. 실제 잠금은 사용자 플레이테스트(F-002 AC-10) |
+| IMGUI (`com.unity.modules.imgui`) | HUD·책·덮개 | v1 결정 A-2 유지. PPv2 뒤에 그려짐(색 보정·빛 번짐 없음) |
+| `com.unity.postprocessing` 3.5.4 | 화면 효과(ACES·Bloom·Vignette·AO·SMAA) | ORIGAMI-022에서 추가·CI 확인. 스테레오 변형은 `Editor/PostProcessShaderStripping`이 뺀다. 리소스는 빌드 씬 카메라가 직렬화로 끌어온다 |
+| 내장 셰이더 "Legacy Shaders/Diffuse", "Sprites/Default" | 오버레이·발광 카드·대체 재질 | 기본 Always Included 목록 |
+| 내장 셰이더 "Standard" | 가져온 모델의 머티리얼 + 템플릿 재질 | 모델 머티리얼과 생성한 템플릿(Resources)이 참조하는 **변형만** 빌드에 들어감. Always Included에 넣지 않음(§14.5) |
 | `Font.CreateDynamicFontFromOSFont` | 한글 (`KoreanFont`, v1 유지) | CI로는 글리프 검증 불가 → 사용자 플레이테스트 |
-| `Texture2D`(런타임 생성) | 책 도해 (`DiagramRaster`) | 외부 이미지 없음 |
-| Unity 기본 모델·텍스처 가져오기(FBX/OBJ, PNG/JPG) + `AssetPostprocessor` | 외부 CC0 방·가구·캐릭터 (§14) | 패키지 없음. 017 샘플로 CI PlayMode 검증 |
-| 레거시 `Animation` 컴포넌트 (`com.unity.modules.animation`, 이미 있음) | 캐릭터 애니메이션 (§14.6) | AnimatorController 에셋 없음 |
-| 내장 셰이더 "Standard" | 가져온 모델의 머티리얼 | 모델 머티리얼이 참조하므로 빌드에 포함(쓰는 변형만). Always Included에 넣지 않음(§14.5) |
-| 일반 git (Git LFS 쓰지 않음, `.gitattributes`의 `*.fbx *.png … binary`) | 바이너리 에셋 저장 | 줄 끝 변환 없음. CI 체크아웃 `lfs: false`. 크기 예산으로 저장소 크기 관리(§14.8, DECISIONS 2026-11-28) |
+| `Texture2D`(런타임 생성) | 책 도해 (`DiagramRaster`), 월드 소품 숫자·아이콘·달력(C-195) | 외부 이미지 없음 |
+| Unity 기본 모델·텍스처 가져오기(FBX/OBJ, PNG/JPG) + `AssetPostprocessor` | 외부 CC0 방·가구·소품 (§14) | 패키지 없음. CI PlayMode/EditMode 검증 |
+| `com.unity.modules.audio`(매니페스트에 있음) + `AudioSource`/`AudioListener` | 효과음 (C-197) | 오디오 장치 없는 CI에서도 요청 기록으로 검증. 파일은 OGG(§14.10) |
+| 레거시 `Animation` 컴포넌트 (`com.unity.modules.animation`) | (1인칭 전환 뒤 게임에서 미사용) 파이프라인 회귀 검사만 (§14.6) | AnimatorController 에셋 없음 |
+| 일반 git (Git LFS 쓰지 않음, `.gitattributes`의 `*.fbx *.png … binary`) | 바이너리 에셋 저장 | 줄 끝 변환 없음. CI 체크아웃 `lfs: false`. 크기 예산으로 저장소 크기 관리(§14.8) |
 
-**패키지·ProjectSettings 변경 없음.** 근거: 3D 물리 모듈이 필요한 기능(CreatePrimitive의 Collider, Physics.Raycast)을 쓰지 않도록 규칙으로 막았다(§7, CODING_CONVENTION).
-만약 통합 CI에서 3D physics 모듈이 꼭 필요한 문제가 드러나면, 별도 architect 작업으로 `Unity/Packages/manifest.json`에 `"com.unity.modules.physics": "1.0.0"`을 추가한다(Fold3DSpike와 같은 구성, 검증 항목 unity-compile/unity-playmode/unity-build). 지금은 제안하지 않는다.
+**패키지·ProjectSettings 변경 없음(ORIGAMI-023).** 품질 값(`pixelLightCount`, 그림자)은 런타임 코드로 정한다 — ProjectSettings에 QualitySettings.asset이 없어 CI마다 기본값에서 시작하므로, 코드가 유일한 정본이다.
+물리 모듈은 의존으로 이미 해석되어 있지만(§7) 쓰지 않는다. 파티클 모듈은 넣지 않는다(DECISIONS 2026-11-29).
 
 ## 9. 판정 계산 방법 결정 (R-011 "계산 방법은 architect 결정")
 
@@ -225,7 +257,7 @@ v1은 v1 Unity 화면이 살아 있는 동안 컴파일되어야 하므로, **v1
 | A2-3 | 판정 IoU = 행 주사 적분(h = 0.001), D4는 꼭짓점 변환, 기준 윤곽은 `RecognitionCatalog`가 한 번 계산 | 정확·빠름·결정적, 패키지 없음(§9) |
 | A2-4 | 접기는 놓는 순간 Core에 적용하고 화면은 그 결과를 애니메이션만 한다 | 표현과 규칙 상태가 어긋나지 않음, 테스트가 애니메이션을 기다리지 않음 |
 | A2-5 | 모든 시간 진행은 `OrigamiApp.ProcessFrame(InputFrame, dt)` 하나로. 자식 컴포넌트에 `Update` 없음. PlayMode 테스트는 `[Test]`에서 dt를 직접 넘김 | 프레임 시간과 무관한 결정적 PlayMode 테스트 |
-| A2-6 | 방 충돌·이동·상호작용 후보는 Core 순수 함수(`RoomMotion`, `Interaction`), Physics·Collider·CreatePrimitive 금지 | dotnet으로 F-002 수치 검증, 3D physics 모듈 없이 동작(패키지 변경 없음) |
+| A2-6 | 방 충돌·이동·상호작용 후보는 Core 순수 함수(`RoomMotion`, `Interaction`), Physics·Collider·CreatePrimitive 금지 | dotnet으로 F-002 수치 검증, Physics API 없이 동작(패키지 변경 없음). 정정(023): 물리 모듈은 의존으로 해석되어 있지만 금지는 유지(§7) |
 | A2-7 | `FoldTable`은 `IFoldTableHost`로만 명령을 낸다 | Unity 접기 테이블(012)을 Core 규칙(010/011)과 병렬 개발 |
 | A2-8 | 겹 수 고르기: 휠 위로(`mouseScrollDelta.y > 0`) 또는 `]` = +1(전체 → 위 1 → … → 위 M−1 → 전체), 휠 아래·`[` = −1. M ≤ 1이면 항상 전체 | F-005 "휠(또는 [ / ])" 방향 미정 → 결정 |
 | A2-9 | 튜토리얼 단계 점수의 "반대쪽 접기 허용"(시험판 `EitherSide`)은 종이비행기 1단계(가운데 세로 자국)와 6단계(반 접기)에만 둔다 | 두 단계는 좌우 어느 쪽을 접어도 같은 선 |
@@ -239,6 +271,16 @@ v1은 v1 Unity 화면이 살아 있는 동안 컴파일되어야 하므로, **v1
 | A2-17 | 애니메이션은 Legacy(`Animation` 컴포넌트). 재생은 `AnimationState.speed = 0` + `time`을 `dt`로 진행 + `Animation.Sample()` | AnimatorController 에셋 불필요, A2-5(프레임 시간과 무관한 결정적 진행) 유지. Playables는 그래프 생명주기 코드가 더 많아 기각 (§14.6) |
 | A2-18 | 머티리얼은 모델 안에 묻어 두고(추출 금지) "Standard"·metallic 0·smoothness 0.15(고정)로 통일. 런타임은 모델 셰이더를 `Shader.Find`하지 않는다 | 추출된 .mat은 CI에서 새 GUID로 생겨 커밋되지 않음. 한 가지 무광 스타일 (§14.4·14.5) |
 | A2-19 | 로드 경로 = `Art/<Set>/Resources/<Set>/<Name>.<ext>` → `Resources.Load("<Set>/<Name>")`. 크기는 런타임이 렌더러 경계로 Core 상자에 맞춘다 | 세트 단위로 출처·크기·삭제 관리, 키 충돌 없음. 원본 배율이 키트마다 달라도 게임 규칙 수치(Core) 불변 (§14.2·14.7) |
+| A2-20 | 코드로 만드는 표면은 빌드 시 생성한 Standard 템플릿 재질(`Plain`·`Normal`·`MetalGloss`·`Fade`·`Paper`, Resources)을 복제한다. 생성은 `StudioBuild.Build`와 Editor 테스트 어셈블리의 어셈블리 수준 `[PrebuildSetup]` | shader_feature 변형이 빌드에서 빠지는 문제(critique A1)를 ProjectSettings 없이 해결, 테스트·플레이어가 같은 에셋을 봄 (§14.5) |
+| A2-21 | 가져오기 재질 규칙은 재질마다: 이름 → 종류 → 매끄러움/금속, 유리 = Fade, 이름 기반 맵 연결 + 키워드 동기화. 옛 세트(`_PipelineSample`·`Workshop`·`Characters`)는 017 규칙 고정 | Poly Haven 다중 재질·깨진 텍스처 경로(plan R9), 기존 테스트 유지 (§14.4) |
+| A2-22 | 텍스처 크기 등급을 세트 폴더로 정함(Surfaces 1024 · Paper 512 · Props 512 · PropsSmall 256 · 그 밖 1024), 텍셀 밀도 128~256 px/m, JPG만(EXR 금지) | 스캔 소품과 코드 상자의 해상도 차이 = 스타일 불일치(critique C1), 크기 예산 (§14.2·14.8) |
+| A2-23 | 1인칭: 눈 1.55, FOV 60(걷기)/50(앉음), 피치 ±80, 0.6초 smoothstep 전환, 시선 기준 이동은 Runtime 변환 + Core `RoomMotion.Step` 그대로 | 설계 F-002/F-003, Core 변경 0 (C-193) |
+| A2-24 | 커서 잠금 = 순수 함수 `CursorPolicy.Locked(mode, overlay)`(걷기 ∧ 덮개 없음), 포커스 잃음은 `InputFrame.Unfocused`로 덮어씀 | 표 하나로 30칸 테스트, 헤드리스에서 포커스 흉내 (C-193) |
+| A2-25 | 대상 점·책 클릭은 Core 상자(`RoomLayout.Furniture`)·소품 경계로 `Bounds.IntersectRay`. Physics API 금지 유지(모듈은 해석되어 있음) | critique A10, 결정적·테스트 가능 (§7) |
+| A2-26 | 예산: 작업 트리 아트+오디오 ≤ 50 MB, 이번 계획이 기록에 더하는 양 ≤ 30 MB, 에셋(모델+맵)·파일 ≤ 3 MB, 효과음 ≤ 3 MB. 재측정 2.2 MB, 재추정 13~14 MB | critique D3/D4, 실측 (§14.8) |
+| A2-27 | 효과음은 Core 상태 변화(스냅샷·`LastSheetChange`·`PendingSettlement`·애니메이션 끝)를 관찰해 요청하고 모든 요청을 기록한다. 검증 = 기록 + AudioSource 설정 | Core 변경 없이 "수락된 명령에만 소리"(R-019), 오디오 장치 없는 CI (C-197) |
+| A2-28 | 책상 소품과 종이가 겹치면 바깥으로 밀기 → 끝까지 가도 겹치면 숨김(반투명 아님), 종이 잡기가 책 클릭보다 우선 | DECISIONS 2026-11-29, 결정적·Fade 변형 불필요 (C-195) |
+| A2-29 | `ShotTour`의 Systems → Gameplay 참조, 자체 코루틴, `unscaledDeltaTime`은 디버그 도구 예외로 기록하고 옮기지 않는다. 포즈는 `ShotPoses` 표만 고친다(직렬) | 리뷰 ORIGAMI-022 W-3, critique E3 (§2, C-198) |
 
 ## 13. 구현 작업 분해 (제안, Orchestrator 확정)
 
@@ -251,7 +293,7 @@ v1은 v1 Unity 화면이 살아 있는 동안 컴파일되어야 하므로, **v1
 | ORIGAMI-011 | v2 Core 책 도해·문구·화면 흐름 | developer | `Core/Book/`, `Core/Texts/`, `Core/Screens/`, `Tests/EditMode/Core/Book/`, `Tests/EditMode/Core/Texts/`, `Tests/EditMode/Core/Screens/` | ORIGAMI-010 | F-007 AC-02~03, F-008 AC-03, F-013 AC-01~02, F-003 키 표(모드×키, Core), F-010 결과 문구(R-012), F-011 AC-07·F-012 AC-09의 문구 데이터, F-006 안내 문구·F-013 1회성 안내 상태 | core-tests, review |
 | ORIGAMI-012 | v2 Unity 접기 테이블 (종이 메시·끌기·겹 고르기·자석·애니메이션) | developer | `Scripts/Systems/`, `Scripts/Folding/`, `Tests/PlayMode/FoldTable/` | ORIGAMI-009 (010·011과 병렬 가능) | F-005 AC-17·AC-18, F-006 AC-09(가이드 표시: host가 가이드를 줄 때만), F-005 AC-19는 사용자 플레이테스트 기록 | unity-compile, unity-editmode, unity-playmode, review |
 | ORIGAMI-013 | v2 Unity 책 화면 (두 쪽 펼침·도해 텍스처·목차·사기) | developer | `Scripts/Book/`, `Tests/PlayMode/Book/` | ORIGAMI-011 (012와 병렬 가능) | F-007 AC-06의 책 그리기 부분, F-008 사기 버튼 연결(콜백), F-007 AC-07은 사용자 플레이테스트 기록 | unity-compile, unity-editmode, unity-playmode, review |
-| ORIGAMI-014 | v2 Unity 공방 통합 (방·캐릭터·카메라·HUD·덮개·판매대) + v1 삭제 | developer | `Core/Room/`, `Tests/EditMode/Core/Room/`, `Core/GameInfo.cs`, `Scripts/Gameplay/`, `Scripts/UI/`(`KoreanFont.cs`는 수정 금지), `Tests/PlayMode/Workshop/`; **삭제 전용**: `Core/Content/`, `Core/Rules/`, `Core/Run/`, `Core/Flow/`, `Tests/EditMode/Core/Contracts/`, `Tests/EditMode/Core/Flow/`, `Tests/EditMode/Core/Rules/`, `Tests/EditMode/Core/Run/`, `Tests/PlayMode/Flow/`, §10의 v1 Qa 파일 6개 | ORIGAMI-011, ORIGAMI-012, ORIGAMI-013 | F-002 AC-01~06(수치는 Core `RoomMotion` dotnet + PlayMode 연결), F-003 AC-05~07, F-007 AC-06, F-010 AC-06, F-011 AC-07, F-012 AC-09, F-013 AC-03, 전체 연결 스모크(1일 플레이: 앉기 → 튜토리얼 6단계 → 완성 → 잠 → 정산) | core-tests, unity-compile, unity-editmode, unity-playmode, unity-build, review |
+| ORIGAMI-014 | v2 Unity 공방 통합 (방·캐릭터·카메라·HUD·덮개·판매대) + v1 삭제 | developer | `Core/Room/`, `Tests/EditMode/Core/Room/`, `Core/GameInfo.cs`, `Scripts/Gameplay/`, `Scripts/UI/`(`KoreanFont.cs`는 수정 금지), `Tests/PlayMode/Workshop/`; **삭제 전용**: `Core/Content/`, `Core/Rules/`, `Core/Run/`, `Core/Flow/`, `Tests/EditMode/Core/Contracts/`, `Tests/EditMode/Core/Flow/`, `Tests/EditMode/Core/Rules/`, `Tests/EditMode/Core/Run/`, `Tests/PlayMode/Flow/`, §10의 v1 Qa 파일 6개 | ORIGAMI-011, ORIGAMI-012, ORIGAMI-013 | F-002 AC-01~06(수치는 Core `RoomMotion` dotnet + PlayMode 연결), F-003 AC-05~07, F-007 AC-06, F-010 AC-06, F-011 AC-07, F-012 AC-09, F-013 AC-03(옛 번호 — 수정 3차 뒤에는 F-013 AC-04 "걷기 안내는 첫 `Sit` 전까지"; 지금의 F-013 AC-03 "걷기 화면 = 동전 + 돈"은 025·027), 전체 연결 스모크(1일 플레이: 앉기 → 튜토리얼 6단계 → 완성 → 잠 → 정산) | core-tests, unity-compile, unity-editmode, unity-playmode, unity-build, review |
 
 순서와 병렬:
 
@@ -266,108 +308,168 @@ v1은 v1 Unity 화면이 살아 있는 동안 컴파일되어야 하므로, **v1
 - 테스트 작성 주의(리뷰 W-6, QA O-1): 강아지 턱 없이(0.849/0.848) 결과는 어떤 테스트도 단언하지 않는다. F-006 AC-04의 `Unfold`는 먼저 `Fold` 1회를 한 뒤 검사한다(빈 기록의 `Unfold`는 R-007대로 거부).
 - 콘텐츠 문구 다듬기(책 설명·엔딩 문구)가 필요하면 나중에 content-designer 작업으로 `Core/Catalog/` 문자열만 배정한다(이번 분해에는 넣지 않음).
 
-## 14. 외부 3D 에셋 파이프라인 (ORIGAMI-017)
+### 13.1 밤 공방 작업 지도 (ORIGAMI-023 제안, 순서는 DECISIONS 2026-11-29, Orchestrator 확정)
 
-목표: 아무도 Unity 에디터를 열지 않는 상태에서 CC0 모델·텍스처·애니메이션을 저장소에 넣고, CI(GameCI, Unity 6000.3.29f1)의 가져오기 결과가
-항상 같게 한다. 규칙은 `CODING_CONVENTION.md` "아트 에셋"에 요약한다. 결정 A2-15~A2-19(§12).
+경로는 `Unity/Assets/Game/` 기준. 모든 작업 공통: Core 변경 0(`git diff --stat Core/` 비어 있음), 새 파일·폴더는 `.meta`, 패키지·ProjectSettings 변경 없음.
+
+| 작업 (제안) | 담당 | 계약 | 범위 힌트 | 핵심 검증 |
+|---|---|---|---|---|
+| 024a 책상 구석 에셋 | content-designer | C-196, §14.2·14.8 | `Art/`(Surfaces·Paper·Props 일부, CREDITS·ASSETS) | 에셋당 ≤ 3 MB 실측, 크기 등급, `check_meta` |
+| 026a 책상 구석 시험 장면 | developer | C-190 템플릿·월드 UV·`Quad`, §7 조명·볼륨 | `Scripts/Systems/`(Materials·MeshFactory·NightLights·PostVolume·ShotTour 임시 볼륨 제거·ShotPoses), `Scripts/Gameplay/WorkshopView.cs`, `Scripts/Folding/FoldTable.cs`(종이 템플릿만), `Tests/PlayMode/Workshop/`, `Tests/EditMode/Render/`(템플릿 이름 일치 테스트) | 플레이어 스크린숏(노멀맵 요철·종이 밝기), 템플릿 로드 PlayMode 테스트 → **사용자 확인** |
+| 025 1인칭 | developer | C-193, C-194(가운데 점·걷기 안내 둘째 줄), C-198(훅 이전) | `Scripts/Gameplay/`(CharacterView·CharacterClips 삭제 포함), `Scripts/UI/OrigamiGui.cs`·`WorkshopTexts.cs`, `Scripts/Systems/ShotPoses.cs`(행만), `Tests/PlayMode/Workshop/` | CursorPolicy 30칸, F-002 AC-01~09, F-003 AC-05~07 |
+| 024b 나머지 에셋 | content-designer | C-196 | `Art/` | 025와 병렬(범위 겹침 없음) |
+| 026b 방 전체 | developer | §7, C-190, C-193 강조 모양 | `Scripts/Gameplay/WorkshopView.cs`, `Scripts/Systems/`, `Tests/PlayMode/Workshop/`, `Tests/PlayMode/AssetPipeline/`(Kenney·Crafter 키를 지우기 전 재대상, critique E1) | Kenney 키 0개 로드, 빛 6·그림자 2, 엄격한 스크린숏 기준 |
+| 027 월드 UI·HUD·스킨 | developer | C-195, C-194, C-191(`PaperToWorld`·종이 경계·`ScreenPosition`) | 새 `Scripts/World/`, `Scripts/Folding/FoldTable.cs`·`PointerFrame.cs`(추가만), `Scripts/UI/`, `Scripts/Book/BookPanel.cs`(스킨만), `Scripts/Gameplay/OrigamiApp.cs`·`InputReader.cs`(연결만), `Scripts/Systems/ShotPoses.cs`(`calendar` 행), `Tests/PlayMode/World/` | F-007 AC-06, F-010 AC-06, F-011 AC-07, F-013 AC-03, 겹침 3단계 |
+| 029 효과음 파일 | content-designer | §14.10 | `Audio/` | 합계 ≤ 3 MB, CREDITS, 모노 3D |
+| 030 효과음 연결 | developer | C-197, C-191(애니메이션 끝) | 새 `Scripts/Audio/`, `Scripts/Folding/FoldTable.cs`(추가만), `Scripts/Gameplay/OrigamiApp.cs`(연결만), `Tests/PlayMode/Audio/` | F-014 AC-01~04 (요청 기록) |
+| 028 Kenney·Crafter 삭제 | content-designer | §14.2 | `Art/`(삭제 전용) | 스크린숏 027과 같음, `check_meta` |
+
+- 직렬: 025·026b·027·030은 모두 `OrigamiApp`/`WorkshopView`/`FoldTable`을 건드리므로 한 번에 하나. 병렬 가능: 024a∥(없음), 024b∥025, 027∥029.
+- `ShotPoses`는 한 번에 한 작업만 고친다(C-198).
+
+## 14. 외부 3D 에셋 파이프라인 (ORIGAMI-017, 밤 공방 개정 ORIGAMI-023)
+
+목표: 아무도 Unity 에디터를 열지 않는 상태에서 CC0 모델·텍스처·효과음을 저장소에 넣고, CI(GameCI, Unity 6000.3.29f1)의 가져오기 결과가
+항상 같게 한다. 규칙은 `CODING_CONVENTION.md` "아트 에셋"에 요약한다. 결정 A2-15~A2-19, A2-20~A2-29(§12). 가져온 결과의 약속은 C-196.
+근거: `Docs/research/2026-11-29-artdir-plan.md` D4/D5/D7과 `-critique.md`(Corrected decision list 우선: A1, A9, C1, D2~D4).
 
 ### 14.1 형식
 
 | 종류 | 허용 형식 | 비고 |
 |---|---|---|
-| 모델(정적) | `.fbx`(바이너리·ASCII), `.obj`(+`.mtl`) | Kenney·Quaternius 키트가 FBX/OBJ를 같이 준다. FBX 우선(재질 색 포함) |
-| 모델(애니메이션) | `.fbx` 한 파일에 메시+뼈대+클립(take) | 같은 FBX 안의 클립만 쓴다(Legacy는 다른 뼈대로 옮기기(retarget) 불가) |
-| 텍스처 | `.png`(기본), `.jpg` | 1024 px 이하로 가져옴(§14.4). 손으로 줄여 넣을 때는 256~1024 |
-| 금지 | `.glb/.gltf`(glTFast 패키지 필요), `.blend`(CI에 Blender 없음), `.max/.ma/.mb` | 원본이 glTF뿐이면 다른 에셋을 고른다. 꼭 필요하면 패키지 도입은 별도 architect 작업 |
+| 모델(정적) | `.fbx`(바이너리·ASCII), `.obj`(+`.mtl`) | Poly Haven은 FBX, OpenGameArt 일부는 OBJ |
+| 모델(애니메이션) | `.fbx` 한 파일에 메시+뼈대+클립(take) | 1인칭 전환 뒤 게임에는 없음. 파이프라인 회귀 검사(`Characters/Crafter`)만 028까지 |
+| 텍스처 | 색·노멀 맵은 **`.jpg`**(q85 안팎), 알파가 필요한 맵(`_MetalGloss`, 잘라내기 잎)은 `.png` | **EXR·HDR 금지**(critique D2: Poly Haven FBX의 `include` 맵은 EXR — 쓰지 말고 최상위 `files[map]["1k"]["jpg"]`를 받는다). 4K/2K 원본 커밋 금지 |
+| 효과음 | `.ogg`(Vorbis), 반복 소리는 10초 이상 이음매 없이, 3D 소리는 모노 | §14.10 |
+| 금지 | `.glb/.gltf`(glTFast 패키지 필요), `.blend`(CI에 Blender 없음), `.max/.ma/.mb`, `.exr/.hdr` | 원본이 glTF뿐이면 다른 에셋을 고른다 |
 
-렌더 파이프라인은 내장(Built-in) 그대로. 새 패키지·ProjectSettings 변경 없음.
+렌더 파이프라인은 내장(Built-in) + PPv2(§7). 이번 판에서 새 패키지·ProjectSettings 변경 없음.
 
 ### 14.2 폴더와 Resources 키
 
 ```
-Assets/Game/Art/<Set>/                       세트 하나 = 출처 하나(키트 하나). content-designer 소유
-  CREDITS.md                                 (선택) 세트별 출처 — 게임 전체 목록은 Art/CREDITS.md
-  Resources/<Set>/<Name>.fbx|.png            런타임이 읽는 파일만. 빌드에 전부 들어감
+Assets/Game/Art/<Set>/                       세트 = 같은 규칙을 받는 묶음(크기 등급, §14.4). content-designer 소유
+  Resources/<Set>/<Name>.fbx|.jpg|.png       런타임이 읽는 파일 + 그 모델의 맵(같은 폴더). 빌드에 전부 들어감
+Assets/Game/Audio/Resources/Audio/<id>[_<n>].ogg   효과음 (§14.10)
+Assets/Game/Scenes/Generated/Resources/MatTemplates/<Name>.mat   빌드·테스트 전에 생성(커밋 안 함, §14.5)
 ```
 
-- 런타임 로드 키 = `"<Set>/<Name>"`(확장자 없음): `Resources.Load<GameObject>("Room/Chair")`, `Resources.Load<Texture2D>("Room/Floor")`.
-  세트 이름을 키 앞에 붙이므로 Resources 폴더가 여러 개여도 키가 겹치지 않는다. `<Set>`·`<Name>`은 PascalCase ASCII(공백·`|` 없음).
-- `Resources/` 밖(`Art/<Set>/` 바로 아래)에 둔 파일은 빌드에 안 들어간다 — 원본 라이선스 문서·미사용 원본은 저장소에 넣지 않는 것이 원칙(크기 예산), 넣더라도 `Resources/` 밖.
-- 키 문자열은 Runtime 한 곳(예: `Scripts/Systems/ArtKeys.cs`, ORIGAMI-019 developer 소유)에 상수로 둔다. 다른 코드에 리터럴 키를 쓰지 않는다.
-- 샘플: `Art/_PipelineSample/Resources/_PipelineSample/{Chair.fbx, CasualMale.fbx, PaperSwatch.png}` (017, 출처 `Art/_PipelineSample/CREDITS.md`).
-  샘플도 빌드에 들어간다(≈1.6 MB). 실제 에셋이 들어온 뒤 지울지는 ORIGAMI-019가 정한다(지우면 `Tests/PlayMode/AssetPipeline/`도 같이 — 그 전까지 이 테스트가 파이프라인 회귀 검사).
+| 세트 (`Art/` 바로 아래) | 내용 | 텍스처 크기 등급 |
+|---|---|---|
+| `Surfaces` (또는 `Surfaces*`) | 벽돌·회벽·바닥 널·들보·러그 같은 반복 질감 | Surface: 최대 1024, **커밋은 512 권장**(2m 반복 = 256 px/m) |
+| `Paper` | 주인공 종이 섬유 질감(`Paper003`) | Hero: 512 |
+| `Props` (또는 `Props*`) | 30cm 이상 소품·가구 모델 + 맵 | Prop: 512 |
+| `PropsSmall` (또는 `PropsSmall*`) | 30cm 미만 소품(돋보기·가위·등잔) | SmallProp: 256 |
+| `_PipelineSample`, `Workshop`, `Characters` | 옛 세트(Kenney·Quaternius, 파이프라인 샘플). **옛 재질 규칙 유지**, 028에서 Kenney·Crafter 삭제 | Default: 1024 |
+
+- 런타임 로드 키 = `"<Set>/<Name>"`(확장자 없음). 세트 이름을 키 앞에 붙이므로 Resources 폴더가 여러 개여도 키가 겹치지 않는다. `<Set>`·`<Name>`은 PascalCase ASCII(공백·`|` 없음). 맵 파일 이름은 §14.4의 연결 규칙.
+- 키 문자열은 Runtime 한 곳(`Scripts/Systems/ArtKeys.cs`)에 상수로 둔다. 다른 코드에 리터럴 키를 쓰지 않는다.
+- 샘플: `Art/_PipelineSample/Resources/_PipelineSample/{Chair.fbx, PaperSwatch.png}`(017). `CasualMale.fbx`는 Crafter와 같은 파일이라 019에서 지웠고, 애니메이션 파이프라인 검사는 `Characters/Crafter`가 맡는다(DECISIONS 2026-11-28). `Tests/PlayMode/AssetPipeline/`가 회귀 검사.
+  Crafter를 지우는 작업(028)보다 먼저 그 테스트의 애니메이션 부분을 다른 대상으로 옮기거나 정리해야 한다(critique E1, 026b).
 
 ### 14.3 .meta
 
 - `gen_meta.py`는 모델(`.fbx .obj .dae .3ds .dxf`)·텍스처(`.png .jpg .jpeg .tga .psd .tif .tiff .bmp .gif .exr .hdr`)·오디오(`.wav .ogg .mp3 .aif .aiff`)·글꼴(`.ttf .otf`)에
-  **GUID만 있는 최소 메타**(`fileFormatVersion: 2` + `guid:`)를 쓴다. Unity는 확장자로 가져오기 도구(ModelImporter/TextureImporter/…)를 고르고 기본값을 채운다.
-  (DefaultImporter 메타를 쓰면 모델·텍스처로 가져와지지 않는다 — 017 이전 gen_meta의 문제.)
+  **GUID만 있는 최소 메타**(`fileFormatVersion: 2` + `guid:`)를 쓴다. Unity는 확장자로 가져오기 도구를 고르고 기본값을 채운다.
 - CI의 Unity가 메타를 기본값으로 다시 쓰는 것은 정상이다(작업 공간 안에서만, GUID 유지, 커밋되지 않음). 설정의 정본은 메타가 아니라 `ArtImportRules`다.
-- 기존 메타는 절대 고치지 않는다. 같은 에셋을 다시 넣을 때도 기존 `.meta`를 그대로 둔다(GUID 유지).
+- 기존 메타는 절대 고치지 않는다. 같은 에셋을 다시 넣을 때도 기존 `.meta`를 그대로 둔다(GUID 유지). 생성 폴더(`Scenes/Generated/`)는 git이 무시하므로 메타도 커밋하지 않는다.
 
-### 14.4 가져오기 설정 — `Editor/ArtImportRules.cs` (`AssetPostprocessor`, `Assets/Game/` 아래 전부)
+### 14.4 가져오기 설정 — `Editor/ArtImportRules.cs` (`AssetPostprocessor`, `Assets/Game/` 아래 전부, Version 3)
 
 | 대상 | 설정 | 이유 |
 |---|---|---|
 | 모델 | `useFileScale = true`, `globalScale = 1` | 파일 단위 → 미터. 최종 크기는 런타임 맞춤(§14.7) |
-| 모델 | 카메라·조명·가시성 가져오지 않음, `addCollider = false`, `isReadable = false`, 메시 압축 끔 | 3D physics 모듈 없음(§7), 메모리 |
-| 모델 | `materialImportMode = ImportViaMaterialDescription`, `materialLocation = InPrefab` | 머티리얼을 모델의 하위 에셋으로 묻음. 추출하면 CI에서 새 `.mat`+새 GUID가 생기고 커밋되지 않는다 |
-| 모델 | `animationType = Legacy`, `importAnimation = true` | `Animation` 컴포넌트가 모델 루트에 붙고 클립을 바로 재생. AnimatorController 에셋 불필요 |
-| 클립 | 이름의 `"…|"` 접두사 제거(`CharacterArmature|Walk` → `Walk`). 이름이 겹치면 원래 이름 유지. `clipAnimations`를 직접 정한 모델은 건드리지 않음 | 키트마다 다른 뼈대 이름과 무관하게 `"Walk"`로 찾음 |
-| 머티리얼 (모델 가져오기에서 생긴 것) | 셰이더 "Standard"(없으면 "Legacy Shaders/Diffuse"), 색·주 텍스처 유지, `_Metallic` 0, `_Glossiness`·`_GlossMapScale` = 0.15(`ArtImportRules.Smoothness`, 고정값). `OnPreprocessMaterialDescription`에서 적용하고 `GetPostprocessOrder() = 100`으로 Unity 내장 설명 전처리기(FBX shininess → `_Glossiness`, 예: 0.31) **뒤에** 실행, `OnPostprocessModel`에서 묻힌 머티리얼에 한 번 더 적용. `OnPostprocessMaterial`은 ImportViaMaterialDescription에 효과가 없어 쓰지 않는다(017 리뷰 F-1) | 한 가지 무광 "아늑한 로우폴리" 모습. 고정값이라 테스트가 규칙 실행을 구별 |
-| 텍스처 | 항상 Default 형식(파일 이름이 `_Normal`/`_NormalGL`/`_nrm`로 끝나면 NormalMap), `textureShape = Texture2D`, `spriteImportMode = None`(프로젝트 기본 동작 모드·2D 템플릿과 무관), sRGB, 밉맵, 최대 1024, 압축, Bilinear, Repeat, `anisoLevel = 2`(`ArtImportRules.AnisoLevel`, Unity 기본 1 → 테스트 표식) | 빌드·메모리 예산, 타일링 바닥·벽 |
+| 모델 | 카메라·조명·가시성 가져오지 않음, `addCollider = false`, `isReadable = false`, 메시 압축 끔 | 물리 API 안 씀(§7), 메모리 |
+| 모델 | `materialImportMode = ImportViaMaterialDescription`, `materialLocation = InPrefab` | 머티리얼을 모델의 하위 에셋으로 묻음(추출하면 CI에서 새 GUID `.mat`이 생기고 커밋되지 않음) |
+| 모델 | `animationType = Legacy`, `importAnimation = true`; 클립 이름의 `"…|"` 접두사 제거(겹치면 원래 이름, `clipAnimations`를 정한 모델은 그대로) | AnimatorController 불필요 |
+| 머티리얼 — **재질마다** | 다중 재질 FBX의 각 재질에 따로: 셰이더 "Standard"(색·맵 유지). 재질 이름을 단어로 나눠(밑줄·숫자·camelCase) **종류**를 정한다: 유리(`glass`, `lens`) > 금속(`brass`, `metal`, `iron`, `steel`, `gold`, `copper`, `bronze`, `chrome`) > 천(`fabric`, `cloth`, `carpet`, `rug`, `cushion`, `linen`, `felt`, `wool`, `leather`, `blanket`, `pillow`, `curtain`) > 종이(`paper`, `card`, `notepad`, `postcard`, `page`) > 돌(`stone`, `brick`, `plaster`, `concrete`, `rock`, `marble`, `clay`, `soot`) > 나무(`wood`, `oak`, `pine`, `walnut`, `plank`, `timber`, `birch`, `maple`) > 기본. 단어가 그 낱말로 **시작하면** 맞음(`wooden` → 나무, `environment` ≠ `iron`) | Poly Haven은 거칠기 맵을 주지만 Standard는 매끄러움을 알파에 원함(plan D4) — 종류별 고정값 |
+| 머티리얼 — 종류별 값 | 나무 0.2/0 · 돌 0.05/0 · 천 0.05/0 · 종이 0.1/0 · 금속 0.55/**0.8** · 유리 0.9/0 · 기본 0.15/0 (`_Glossiness`=`_GlossMapScale` / `_Metallic`, CONTENT §6.5). 유리는 **Standard Fade**(`_Mode` 2, SrcAlpha/OneMinusSrcAlpha, ZWrite 0, `_ALPHABLEND_ON`, 큐 3000, `RenderType=Transparent`; 원본 알파가 1이면 0.3) — `Fade` 템플릿과 같은 함수(`TemplateMaterials.ApplyFade`). 새 세트의 발광은 끔(`_EMISSION` off, 검정, `EmissiveIsBlack`) | critique A9, 발광은 카드(§7) |
+| 머티리얼 — 맵 연결 | 모델 폴더에서 `<재질 이름>_<접미사>.<png/jpg/jpeg/tga>`(대소문자 무시, 이름의 [A-Za-z0-9_-] 밖 글자는 '_'), 없으면(유리 제외) `<모델 파일 이름>_<접미사>`를 찾는다: 색 `_Albedo`/`_BaseColor`/`_Diffuse`/`_diff`/`_Color` → `_MainTex`, 노멀 `_NormalGL`/`_nor_gl`/`_Normal`/`_nrm` → `_BumpMap`, `_MetalGloss` → `_MetallicGlossMap`. 찾은 파일은 가져오기 의존(`context.DependsOnArtifact`). **키워드는 맵 유무대로**: `_BumpMap` 있음 ⇔ `EnableKeyword("_NORMALMAP")`, `_MetallicGlossMap` 있음 ⇔ `_METALLICGLOSSMAP` (`_BumpMap`만 넣으면 아무 일도 없다, critique A1) | Poly Haven FBX의 텍스처 경로가 깨져 있음(plan R9) |
+| 머티리얼 — 옛 세트 | `_PipelineSample`·`Workshop`·`Characters`: 종류 = 기본(금속 0, 매끄러움 0.15), Fade·발광 변경 없음, 키워드는 맵 유무대로 | 017 동작 고정(AssetPipeline 테스트), 028에서 사라짐 |
+| 머티리얼 — 실행 시점 | `OnPreprocessMaterialDescription`(`GetPostprocessOrder() = 100`, Unity 내장 설명 전처리기 뒤)과 `OnPostprocessModel`(묻힌 머티리얼)에서 같은 규칙을 두 번(멱등). `OnPostprocessMaterial`은 ImportViaMaterialDescription에 효과가 없어 쓰지 않는다(017 리뷰 F-1) | |
+| 텍스처 | 항상 Default 형식(노멀 접미사면 NormalMap), `textureShape = Texture2D`, `spriteImportMode = None`, sRGB(노멀·`_MetalGloss`는 선형), 밉맵, **`maxTextureSize` = 크기 등급**(§14.2: 1024 / 512 / 512 / 256 / 옛 세트 1024), 압축, Bilinear(점 필터 아님 — TAA 없이 움직이면 반짝임), Repeat, `anisoLevel = 2`. `_nor_dx`·`_Rough`·`_Roughness`·`_arm`·`_AO`·`_disp`·`_Height`·`_spec`·`_Metallic`은 인식만 하고 연결하지 않는다(커밋하지 않는 것이 원칙) | 텍셀 밀도·빌드 크기(§14.8) |
 
-- 규칙을 바꾸면 `ArtImportRules.Version`을 올린다(Unity가 해당 에셋을 다시 가져옴).
-- 가져오기 설정을 메타에 손으로 쓰지 않는다. 특정 에셋만 다른 설정이 필요하면 `ArtImportRules`에 경로 규칙을 추가하는 architect 작업으로 한다.
+- 규칙을 바꾸면 `ArtImportRules.Version`을 올린다(Unity가 해당 에셋을 다시 가져옴). 맵을 모델보다 **나중 커밋**에 넣으면 CI 캐시의 모델이 다시 가져와지지 않을 수 있다 — 모델과 맵은 같은 커밋에 넣는다.
+- 가져오기 설정을 메타에 손으로 쓰지 않는다. 특정 에셋만 다른 설정이 필요하면 `ArtImportRules`에 규칙을 추가하는 architect 작업으로 한다.
+- 검증: `Tests/EditMode/ArtImport/`(Editor 전용 asmdef `Origami.Tests.EditMode.ArtImport`) — 순수 규칙 표 테스트 + 작은 생성 PNG·두 재질 OBJ를 임시 폴더(`…/_TempArtImport/Art/<Set>/`)에 써서 실제 가져오기 결과를 본다.
 
-### 14.5 셰이더와 빌드
+### 14.5 셰이더, 템플릿 재질, 빌드
 
-- 모델 머티리얼은 "Standard"를 참조한다. Resources 폴더의 모델이 빌드에 들어가므로 Standard도 **그 머티리얼이 쓰는 변형만** 들어간다.
-  Always Included Shaders에 Standard를 넣지 않는다(모든 변형을 컴파일해 CI 빌드 시간·크기가 크게 는다). ProjectSettings 변경 없음.
-- 그래서 런타임은 모델 셰이더를 `Shader.Find("Standard")`로 찾지 않는다. 색을 바꿀 때는 `MaterialPropertyBlock`(`_Color`)을 쓰고,
-  새 머티리얼이 꼭 필요하면 `new Material(renderer.sharedMaterial)`(복사, 만든 쪽이 `OnDestroy`에서 파괴).
-  코드로 만드는 종이·오버레이 머티리얼은 지금처럼 `Materials.Lit/Unlit`(Always Included인 "Legacy Shaders/Diffuse"·"Sprites/Default").
-- 셰이더 변형 자동 제거(Automatic)는 빌드 씬(빈 씬)을 기준으로 한다. **`RenderSettings.fog`를 켜지 않는다**(안개 변형이 제거되어 빌드에서만 다르게 보임). 실시간 방향광·그림자 변형은 남는다.
+- **Standard 변형**: `_NORMALMAP`·`_METALLICGLOSSMAP`·`_ALPHABLEND_ON`·`_EMISSION`은 `shader_feature`라 **빌드에 들어간 머티리얼이 쓰는 변형만** 플레이어에 남는다. Always Included Shaders에 Standard를 넣지 않는다(모든 변형 컴파일 → CI 시간·크기). ProjectSettings 변경 없음.
+- **템플릿 재질(A2-20, critique A1)**: `Editor/TemplateMaterials`가 `Plain`(키워드 없음)·`Normal`(`_NORMALMAP`)·`MetalGloss`(`_NORMALMAP` + `_METALLICGLOSSMAP`)·`Fade`(`_ALPHABLEND_ON`)·`Paper`(`_NORMALMAP`, 매끄러움 0.1)를
+  `Assets/Game/Scenes/Generated/Resources/MatTemplates/<Name>.mat`에 만든다. Resources 안이라 빌드에 들어가고 그 변형이 남는다. 코드로 만드는 표면은 `Materials.FromTemplate`로 **복제**만 한다(C-190) — 런타임 `Shader.Find("Standard")` 금지는 그대로.
+  - **누가 언제 만드나** — 테스트 실행과 빌드는 서로 다른 Unity 프로세스(GameCI test-runner 컨테이너 / builder 컨테이너)이고 둘 다 `Library`만 캐시하므로 생성물은 매번 새로 만든다:
+
+    | 경로 | 생성 시점 | 근거 |
+    |---|---|---|
+    | 플레이어 빌드 | `StudioBuild.Build()` → `PrepareGeneratedAssets()`(빌드 씬 저장·`BuildPlayer` 전) | 로그 `[StudioBuild] template materials: 5 …` |
+    | EditMode·PlayMode 테스트 실행 | Editor 전용 테스트 어셈블리 `Origami.Tests.EditMode.ArtImport`의 **어셈블리 수준 `[PrebuildSetup]`**(`TemplateMaterialsPrebuild`). Unity Test Framework 1.4.6은 `UnityEditor.TestRunner`를 참조하는 모든 어셈블리의 어셈블리 속성을 모아 **필터와 상관없이** 실행 전에(PlayMode는 플레이 모드 진입 전에) 부른다 | 로그 `[TemplateMaterials] 5 templates …`; PlayMode `Tests/PlayMode/Render`는 같은 설정을 이름(`[PrebuildSetup("Origami.Tests.ArtImport.TemplateMaterialsPrebuild")]`)으로도 단다 |
+    | 에디터에서 손으로 | 없음(아무도 에디터를 열지 않음). 생성물이 없으면 `FromTemplate`이 `Lit`으로 대체하고 경고 1번 | |
+  - `[InitializeOnLoad]`로 만들지 않는다(도메인 다시 읽기마다 에셋 쓰기·테스트 실행과 경쟁, critique A3와 같은 이유).
+  - 테스트 실행이 처음 만든 파일 때문에 UTF가 "Files generated by test without cleanup" **경고**를 한 번 낼 수 있다(오류 아님, 생성물은 git 무시).
+  - 새 키워드 조합이 필요하면 템플릿을 추가하는 architect 작업이다(런타임에서 키워드를 켜지 않는다).
+- 모델 머티리얼은 그 모델(Resources)이 빌드에 들어가므로 자기 변형을 스스로 가져간다(§14.4의 유리 Fade 포함).
+- 색을 바꿀 때는 `MaterialPropertyBlock`(`_Color`)을 쓰고, 새 머티리얼이 꼭 필요하면 `new Material(renderer.sharedMaterial)`(복사, 만든 쪽이 `OnDestroy`에서 파괴).
+- 셰이더 변형 자동 제거(Automatic)는 빌드 씬을 기준으로 한다. **`RenderSettings.fog`를 켜지 않는다**(ORIGAMI-022 결과로 확정: 안개 없음 — 계획의 안개 재정의는 기각, critique A4). 실시간 빛·그림자 변형은 남는다.
+- PPv2 셰이더는 빌드 씬 카메라의 `PostProcessLayer` 직렬화 참조로 들어간다(`StudioBuild`). 스테레오 변형은 `PostProcessShaderStripping`이 뺀다.
 
 ### 14.6 애니메이션 (Legacy)
 
-- 모델 루트의 `Animation` 컴포넌트, 클립 이름은 짧은 이름(`Idle`, `Walk`, `SitDown`, `StandUp`, … — 키트의 take 이름).
-- **재생은 `OrigamiApp.ProcessFrame` 경로에서 결정적으로**(A2-5): 생성 시 `anim.playAutomatically = false; anim.Stop();`, 재생할 상태는
-  `state.enabled = true; state.weight = 1; state.speed = 0;` 그리고 `Tick(dt)`마다 `state.time += dt`(반복 클립은 `state.length`로 나머지) → `anim.Sample()`.
-  엔진이 매 프레임 같은 시간으로 평가하므로 이중 진행이 없다. 두 클립 섞기는 두 상태의 `weight`를 코드로 보간한다.
-  테스트는 `state.time`을 정해 `Sample()` 한 뒤 뼈 Transform을 읽는다(017 `AssetPipelineTests`).
-- `AnimationClip.SampleAnimation(go, t)`도 같은 결과를 준다(단순 포즈 지정용).
-- Humanoid/Generic + Animator는 쓰지 않는다(AnimatorController 에셋이 필요하고 에디터 없이 만들기 어렵다). Playables(`AnimationClipPlayable`)는 Generic 클립에서
-  가능하지만 그래프 생성·파괴 코드가 늘고 이점이 없어 기각.
+- 1인칭 전환(025)으로 게임은 애니메이션 모델을 쓰지 않는다. 규칙은 파이프라인 회귀 검사(`Characters/Crafter`)와 나중의 손 모델(페이즈 3 후보)을 위해 남긴다.
+- 모델 루트의 `Animation` 컴포넌트, 클립 이름은 짧은 이름. **재생은 `OrigamiApp.ProcessFrame` 경로에서 결정적으로**(A2-5): `anim.playAutomatically = false; anim.Stop();`, 재생 상태는 `enabled = true; weight = 1; speed = 0;`, `Tick(dt)`마다 `time += dt` → `anim.Sample()`. 테스트는 `state.time`을 정해 `Sample()` 한 뒤 뼈 Transform을 읽는다.
+- Humanoid/Generic + Animator, Playables는 쓰지 않는다.
 
-### 14.7 런타임 로드·크기 맞춤·소유
+### 14.7 런타임 로드·크기 맞춤·소유 (`Systems/ModelFit`, ORIGAMI-019 구현 반영)
 
-- `var prefab = Resources.Load<GameObject>(key); var go = Object.Instantiate(prefab, parent);` — 로드한 프리팹·공유 머티리얼·메시는 절대 수정·파괴하지 않는다
-  (에디터에서는 에셋 자체가 바뀐다). 인스턴스는 만든 컴포넌트가 `OnDestroy`에서 `Destroy`.
-- 키트마다 원본 배율·원점이 다르다(예: Kenney 의자는 원점이 모서리, 크기 2×4.7×2 단위). 그래서 **런타임이 렌더러 경계로 맞춘다**:
-  단위 변환 없이 놓은 뒤 `Renderer.bounds`를 합쳐, Core 상자(`RoomLayout`)의 가로·깊이(또는 캐릭터는 키)에 맞는 균일 배율을 구하고, 바닥 가운데를 상자 바닥 가운데에 맞춘다.
-  모양 그대로의 충돌·상호작용은 계속 Core 상자 수학(A2-6) — 모델은 보이는 것만 바꾼다. 맞춤 도우미는 019(developer)가 `Scripts/Systems/`에 만든다.
-- 모델에는 Collider가 없다(`addCollider = false`). 캐릭터 방향: 키트의 앞쪽이 +z가 아니면 맞춤 도우미가 회전 보정 상수를 둔다(세트별 상수, ArtKeys 옆).
+- `var prefab = Resources.Load<GameObject>(key); var go = Object.Instantiate(prefab, parent);` — 로드한 프리팹·공유 머티리얼·메시는 절대 수정·파괴하지 않는다. 인스턴스는 만든 컴포넌트가 `OnDestroy`에서 `Destroy`.
+- 키트마다 원본 배율·원점이 다르다. `ModelFit`이 배율 1로 원점에 놓고 렌더러 경계(`MeshFilter.sharedMesh.bounds` × 변환 행렬)를 합쳐 맞춘다:
+  - `FitMode.Box` — **축별 배율**로 Core 상자를 정확히 채움(작업 높이가 중요한 가구: 테이블 윗면 0.75, 판매대 1.0). 한 축 배율이 세 축 평균에서 **±40%**(`ModelFit.MaxAxisDeviation`)를 넘으면 균등(`Inside`)으로 바꾸고 바닥 가운데 맞춤(DECISIONS 2026-11-28).
+  - `Inside`(균등, 상자 안 최대) · `Height`(균등, 높이) · `Scale`(키트 배율 그대로) — 소품·문·창문은 균등.
+  - 스키닝 메시는 `SkinnedMeshRenderer.sharedMesh.bounds`(바인드 포즈) × 렌더러 변환으로 재고, 캐릭터 키는 `Head_end` 뼈 높이와 교차 확인했다(019 `CharacterView`, 025에서 삭제 — 다시 캐릭터를 넣으면 같은 방법).
+  - 두 번 다시 재어 자식 회전이 있어도 상자를 float 정밀도로 채운다. 결과는 감싼 GameObject(위치 = 상자 바닥 가운데, 회전 = 요, 배율 = 맞춤 배율).
+- 모양 그대로의 충돌·상호작용은 계속 Core 상자 수학(A2-6) — 모델은 보이는 것만 바꾼다. 새 소품은 §6.1 새 소품 규칙(Core 장애물 불변).
 
-### 14.8 라이선스·출처·크기·저장 방식(일반 git)
+### 14.8 라이선스·출처·크기·텍셀 밀도·색 보정·저장 방식(일반 git) — ORIGAMI-023 재측정
 
-- **CC0만.** 출처 페이지에서 라이선스를 확인한다(페이지의 라이선스 표시 또는 같이 받은 License.txt). CC-BY·CC-BY-SA·"무료"·라이선스 불명은 쓰지 않는다.
-- `Art/CREDITS.md`(content-designer)에 파일마다 한 줄: 저장소 파일, 원본 파일·팩 이름, 작성자, 출처 페이지 URL, 라이선스, 받은 경로(URL), 바이트 크기, 바꾼 점.
-- **예산**: 저장소에 더하는 아트 합계 ≤ 30 MB(DECISIONS 2026-11-28). 파일 하나 ≤ 5 MB, 텍스처 ≤ 1024 px, 캐릭터 FBX ≤ 3 MB 권장.
-  확인: `git ls-files -z 'Games/Origami/Unity/Assets/Game/Art/*' | xargs -0 du -cb | tail -1`(아트 합계), 파일별은 `du -b`.
-- **Git LFS를 쓰지 않는다**(DECISIONS 2026-11-28): 아트·오디오 바이너리는 일반 git 블롭으로 커밋한다. `.gitattributes`는 `*.png *.jpg *.jpeg *.tga *.psd *.fbx *.obj *.wav *.mp3 *.ogg`를
-  `binary`로 둔다(줄 끝 변환·텍스트 diff 없음 — ASCII FBX도 그대로). CI 체크아웃은 `lfs: false`. 푸시 전 별도 단계 없음.
-  이유: `lfs: true` 체크아웃은 실행마다 저장소의 모든 LFS 객체를 받아 무료 LFS 대역폭을 곧 넘는다. 대신 위 예산(파일당 5 MB, 게임당 30 MB)을 지켜 저장소 크기를 묶는다.
-  확인: `git lfs ls-files`가 비어 있고 `git cat-file -p HEAD:<path> | head -c 100`이 LFS 포인터(`version https://git-lfs…`)가 아니어야 한다.
-- 받는 경로(2026-11 확인): kenney.nl·github.com 직접 접근은 막힘. opengameart.org(Kenney·Quaternius 팩 다수, `sites/default/files/<zip>` 직접 받기),
-  ambientcg.com(`/get?file=<Id>_1K-JPG.zip`, API `api/v2/full_json`), polyhaven(api.polyhaven.com), cdn.jsdelivr.net(공개 GitHub 저장소·npm 파일)은 됨.
+- **CC0만.** 출처 페이지에서 라이선스를 확인한다(Poly Haven `api.polyhaven.com/info/<id>`의 작성자, polyhaven.com/license; ambientCG docs.ambientcg.com/license; OpenGameArt는 항목마다). CC-BY·CC-BY-SA·"무료"·불명은 쓰지 않는다. `/info` JSON은 스크래치에 증거로 남긴다(리뷰용, 커밋하지 않음).
+- `Art/CREDITS.md`(content-designer)에 파일마다 한 줄, 효과음은 `Audio/CREDITS.md`(§14.10).
+- **스타일 하나(critique C1)**: 실루엣이 단순한 소품만(고딕 침대 `GothicBed_01`, 백과사전 세트 `book_encyclopedia_set_01` 같은 복잡한 스캔 기각), 삼각형 ≈ 10k 이하 권장.
+  - **텍셀 밀도 ≈ 128~256 px/m 하나**: 반복 표면 512 px를 2~4m에, 소품 256~512 px(크기 등급 §14.2가 상한을 강제). 맵은 색 + GL 노멀만(금속 소품 2~3개만 `_MetalGloss`).
+  - **공통 색 보정 단계**(커밋 전, 스크래치에서 Pillow 한 스크립트): 조금 어둡게(값 ×0.85 안팎), 채도 −15%, 약한 값 얼룩(진폭 ≤ 3%), 같은 순서로 모든 색 맵(스캔·코드 질감·종이)에. 노멀 맵은 보정하지 않는다. 바꾼 값은 CREDITS "바꾼 점"에.
+- **예산 (재측정 2026-11-29, ORIGAMI-023)**:
+
+  | 측정 | 값 | 명령 |
+  |---|---|---|
+  | 지금 아트 (작업 트리, `.meta`/`.md` 제외) | **2,191,540 B ≈ 2.2 MB** (메타 포함 2,216,741 B) | `git ls-files -z 'Games/Origami/Unity/Assets/Game/Art/*' \| grep -zv '\.meta$\|\.md$' \| xargs -0 du -cb \| tail -1` |
+  | 지금 오디오 | 0 B (README만) | 같은 명령, `Audio/*` |
+  | 아트의 git 기록(지금까지의 모든 블롭) | 원본 2,218,928 B, 압축 682,322 B (FBX가 잘 압축됨) | `git rev-list --objects --all \| grep ' …/Art/' \| … cat-file --batch-check` |
+  | 저장소 전체 객체 | 압축 4,427,401 B (원본 10.8 MB) | 같은 방법, 전체 |
+  | 계획 추정(plan D7, 1K 맵) | 새 아트 22~24 MB | plan D5 |
+  | **재추정(이번 규칙: 512 px 소품·표면, JPG만)** | 소품 ≈ 16개 × 0.3~0.8 MB ≈ 8 MB + 표면 6세트 × ≈ 0.3 MB ≈ 2 MB + 종이 ≈ 0.2 MB + 효과음 ≤ 3 MB ≈ **13~14 MB**. JPG는 git이 더 압축하지 못하므로 기록에도 거의 같은 양 | critique D4: 512 px 소품은 대부분 0.5 MB 미만 |
+
+  **결정(A2-26)**: 한도를 30 MB에서 늘리지 않아도 되지만, 024a/024b가 두 세트를 함께 들고 있는 동안의 여유를 위해 이렇게 정한다 —
+  (1) **작업 트리 아트 + 오디오 ≤ 50 MB**(하드 한도), (2) **이번 밤 공방 계획(024~030)이 git 기록에 더하는 양 ≤ 30 MB**, (3) **에셋 하나(모델 + 모든 맵, 또는 질감 한 세트) ≤ 3 MB = 파일 하나도 ≤ 3 MB**(DECISIONS 2026-11-28의 파일당 5 MB와 plan의 3 MB를 3 MB로 통일), (4) 텍스처는 크기 등급 상한, (5) 효과음 합계 ≤ 3 MB.
+  재추정이 13~14 MB이므로 024a의 실측(첫 5개 에셋)이 에셋당 평균 1 MB를 넘으면 024b 전에 다시 잰다.
+- **기록은 한 번만**: 줄이기·색 보정은 스크래치에서 끝내고 세트마다 **한 번** 커밋한다(다시 인코딩한 커밋은 파일을 기록에 두 번 남김, critique D3). 지운 Kenney·Crafter(≈ 2.2 MB 원본)는 기록에 남는다.
+- 확인: 위 표의 명령(아트 합계), 파일별 `du -b`, 에셋별 합(모델 + `<모델>_*`/`<재질>_*` 맵).
+- **Git LFS를 쓰지 않는다**(DECISIONS 2026-11-28): 아트·오디오 바이너리는 일반 git 블롭. `.gitattributes`는 `*.png *.jpg *.jpeg *.tga *.psd *.fbx *.obj *.wav *.mp3 *.ogg`를 `binary`로 둔다. CI 체크아웃은 `lfs: false`.
+  확인: `git lfs ls-files`가 비어 있고 `git cat-file -p HEAD:<path> | head -c 100`이 LFS 포인터가 아니어야 한다.
+- 받는 경로(2026-11 확인): kenney.nl·github.com 직접 접근은 막힘. opengameart.org, ambientcg.com(`/get?file=<Id>_1K-JPG.zip`), Poly Haven(`api.polyhaven.com/files/<id>` → `dl.polyhaven.org`, 일반 User-Agent 필요), cdn.jsdelivr.net은 됨. 받은 파일은 빈 스크래치 폴더에 두고 검사한 뒤 옮긴다.
 
 ### 14.9 검증 범위
 
 | 무엇 | 어떻게 |
 |---|---|
-| gen_meta 최소 메타, 기존 메타 불변 | `python3 -m pytest studio/tests -q` |
-| 모델·텍스처가 Resources에서 로드되고 메시·머티리얼(Standard, 무광, 묻힌 하위 에셋)이 있음 | CI PlayMode `Tests/PlayMode/AssetPipeline/` |
-| Legacy 클립 존재·짧은 이름·두 시간에서 뼈가 움직임(`Animation.Sample`, `SampleAnimation`) | 같은 테스트 |
-| Windows 빌드에 Standard가 들어감 | CI `unity-build` 성공(빌드는 셰이더 누락으로 실패하지 않으므로, 보이는 모습은 사용자 플레이테스트로 확인) |
-| 보기 좋음·스타일 일관성 | 사용자 플레이테스트(019) |
+| gen_meta 최소 메타, 기존 메타 불변 | `python3 -m pytest studio/tests -q`, `check_meta.py` |
+| 가져오기 규칙(접미사, 크기 등급, 재질 종류·값, 유리 Fade, 키워드, 이름 연결, 옛 세트) | CI EditMode `Tests/EditMode/ArtImport/` |
+| 템플릿 재질(키워드, 생성 멱등, Resources 로드, 복제 키워드 유지) | CI EditMode `Tests/EditMode/ArtImport/TemplateMaterialsTests` + 빌드 로그 `[StudioBuild] template materials` |
+| 모델·텍스처가 Resources에서 로드되고 메시·머티리얼이 있음, Legacy 클립 | CI PlayMode `Tests/PlayMode/AssetPipeline/` |
+| 플레이어에 노멀맵 변형이 남음 | 플레이어 스크린숏(026a: "노멀맵 벽에 요철이 보임" 육안 + check_shots), 빌드 로그 |
+| 보기 좋음·스타일 일관성 | 사용자 스크린숏 확인(026a 뒤), 플레이테스트 |
+
+### 14.10 효과음 폴더·형식 (F-014, C-197)
+
+- 파일: `Assets/Game/Audio/Resources/Audio/<id>_<n>.ogg`(일회성, n = 1..변형 수), 반복 소리는 `<id>.ogg`(`amb_room`, `amb_fire`). id는 CONTENT §6.9 표(`SoundIds`). 029(content-designer)가 넣고 `gen_meta.py`로 최소 메타.
+- 가져오기는 Unity 기본(AudioImporter 기본값; 규칙이 필요해지면 `ArtImportRules`에 `OnPreprocessAudio`를 더하는 architect 작업). 3D 소리(`amb_fire`)는 **모노** 파일. 반복 소리는 10초 이상, 이음매 없이.
+- 합계 ≤ 3 MB, 파일마다 출처·작성자·CC0는 `Audio/CREDITS.md`(029 소유, `Art/CREDITS.md`와 같은 형식).
+- 음악 없음. 런타임은 `Resources.Load<AudioClip>("Audio/<id>_<n>")`만 쓰고, 없으면 요청 기록만 남긴다(C-197).

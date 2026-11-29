@@ -36,15 +36,17 @@ Owner: content-designer. Asset table with Resource keys, sizes and placement: `A
 | `Workshop/Resources/Workshop/Box.fbx` | K | `Models/cardboardBoxClosed.fbx` | 17,647 | renamed only | 2026-11-28 (ORIGAMI-018) |
 | `Workshop/Resources/Workshop/Paneling.fbx` | K | `Models/paneling.fbx` | 15,583 | renamed only | 2026-11-28 (ORIGAMI-018) |
 | `Workshop/Resources/Workshop/CoatRack.fbx` | K | `Models/coatRackStanding.fbx` | 33,353 | renamed only | 2026-11-28 (ORIGAMI-018) |
-| `Characters/Resources/Characters/Crafter.fbx` | Q | `FBX/Casual_Male.fbx` | 1,612,396 | renamed only (byte-identical to `_PipelineSample/CasualMale.fbx`, which already passed the ORIGAMI-017 pipeline test) | 2026-11-28 (ORIGAMI-018) |
+| `Characters/Resources/Characters/Crafter.fbx` | Q | `FBX/Casual_Male.fbx` | 1,612,396 | renamed only (byte-identical to the former `_PipelineSample/CasualMale.fbx`, which passed the ORIGAMI-017 pipeline test and was deleted in ORIGAMI-019, DECISIONS 2026-11-28) | 2026-11-28 (ORIGAMI-018) |
 | `Surfaces/Resources/Surfaces/WoodFloor.jpg` | A1 | `WoodFloor051_1K-JPG_Color.jpg` (1024²) | 40,030 | downscaled to 512×512 (Lanczos), JPEG q85 | 2026-11-28 (ORIGAMI-018) |
 | `Surfaces/Resources/Surfaces/PlasterWall.jpg` | A2 | `Plaster001_1K-JPG_Color.jpg` (1024²) | 21,704 | downscaled to 512×512 (Lanczos), warm tint baked in (RGB × 1.00/0.94/0.84), JPEG q85 | 2026-11-28 (ORIGAMI-018) |
 | `_PipelineSample/Resources/_PipelineSample/Chair.fbx` | K | `Models/chair.fbx` | 25,338 | renamed only | 2026-11-28 (ORIGAMI-017) |
-| `_PipelineSample/Resources/_PipelineSample/CasualMale.fbx` | Q | `FBX/Casual_Male.fbx` | 1,612,396 | renamed only | 2026-11-28 (ORIGAMI-017) |
 | `_PipelineSample/Resources/_PipelineSample/PaperSwatch.png` | A3 | `Paper003_1K-JPG_Color.jpg` | 20,447 | downscaled 1024 to 256 (Lanczos), saved as PNG | 2026-11-28 (ORIGAMI-017) |
 
-## Size budget (DECISIONS 2026-11-28: ≤ 5 MB per file, ≤ 30 MB art per game)
+## Size budget (ARCHITECTURE §14.8, re-measured in ORIGAMI-023 on 2026-11-29)
 
-- ORIGAMI-018 adds 2,145,755 B of asset data (≈ 2.1 MB; largest file `Crafter.fbx` 1.6 MB).
-- With the ORIGAMI-017 samples (1,658,181 B), the art total is 3,803,936 B (≈ 3.8 MB) of the 30 MB budget (excluding `.meta`/`.md`).
-- If ORIGAMI-019 deletes `_PipelineSample/` (with its tests), the duplicate 1.6 MB character goes away.
+- Rules: **≤ 3 MB per asset** (a model with all of its maps, or one texture set) and therefore per file; textures by size class
+  (Surfaces 1024 cap, Paper/Props 512, PropsSmall 256); JPG maps only (no EXR). Art + audio in the working tree ≤ 50 MB; the
+  night-workshop plan (ORIGAMI-024 … 030) adds ≤ 30 MB to git history.
+- Measured now: the files listed above total **2,191,540 B** (≈ 2.2 MB, `git ls-files … | xargs du -cb`, excluding `.meta`/`.md`;
+  2,216,741 B with them). Largest file `Characters/Crafter.fbx` 1,612,396 B. The duplicate `_PipelineSample/CasualMale.fbx`
+  was deleted in ORIGAMI-019, so it is no longer listed.

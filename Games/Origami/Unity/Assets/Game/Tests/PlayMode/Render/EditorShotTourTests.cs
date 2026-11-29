@@ -15,12 +15,16 @@ namespace Origami.Tests.Render
     /// PNGs + <c>shots.json</c> go to <see cref="OutputFolder"/> (outside Assets/, uploaded by the workflow as
     /// <c>&lt;G&gt;-editor-shots</c>). Ignored when the device is Null.
     /// <para>
-    /// This assembly lives under Tests/EditMode/Render/ because that is the ORIGAMI-022 file scope; it is a <b>PlayMode</b> test
-    /// assembly (no platform restriction). Hard assertions: the tour finishes, every pose is saved, no shot is more than 5 %
+    /// PlayMode test assembly <c>Origami.Tests.PlayMode.Render</c> (moved from Tests/EditMode/Render/PlayModeShots/ to
+    /// Tests/PlayMode/Render/ in ORIGAMI-023, .meta GUIDs kept — review ORIGAMI-022 W-4). Hard assertions: the tour finishes, every pose is saved, no shot is more than 5 %
     /// magenta (missing shader), and the PPv2 vignette darkens the corners of the desk shot compared with <c>desk_nopost</c>.
     /// Brightness and the other check_shots.py metrics are report-only in this task.
     /// </para>
     /// </summary>
+    // Template materials (ARCHITECTURE §14.5): the ArtImport test assembly already generates them before every run (assembly-level
+    // PrebuildSetup); naming the setup here as well keeps them present when only this fixture is run. Resolved by name because the
+    // setup class lives in an Editor-only assembly.
+    [PrebuildSetup("Origami.Tests.ArtImport.TemplateMaterialsPrebuild")]
     public class EditorShotTourTests
     {
         /// <summary>Relative to the Unity project folder (Games/&lt;G&gt;/Unity/).</summary>

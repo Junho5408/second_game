@@ -78,3 +78,5 @@
 | ORIGAMI-027 1인칭 | developer | COMPLETED — CI 46240206344: PlayMode 302+3 미검증, 빌드·스크린샷 성공, 캐릭터 제거 |
 | ORIGAMI-030 효과음 에셋 | content-designer | COMPLETED — 15종 28개 0.54MB, 변형 간 음량 ≤0.42dB, CI AudioSet 31+1 미검증 |
 | ORIGAMI-028 방 전체 밤 공방 · 029 월드 UI · 031 소리 연결 · 032 옛 에셋 삭제 · 033 문서 | | 대기 |
+
+- ORIGAMI-035 기획 문서 동기화: COMPLETED (QA PASS, [Core] 불변). 남은 문구 정리(F-007 AC-06 "B·Esc" 표현, CONTENT §6.7 가격표 색, CODING_CONVENTION 기준 해상도, Systems README 달빛 값)는 마지막 문서 정리에서.

@@ -21,19 +21,21 @@
     "Games/Origami/Unity/Assets/Game/Scripts/Gameplay/WorkshopView.cs",
     "Games/Origami/Unity/Assets/Game/Scripts/Folding/FoldTable.cs",
     "Games/Origami/Unity/Assets/Game/Scripts/Systems/ShotPoses.cs",
-    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/"
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/",
+    "Games/Origami/Unity/Assets/Game/Scripts/Gameplay/OrigamiApp.cs"
   ],
   "notes": [
     "World props driven from WorkshopView (OrigamiApp.cs/InputReader.cs/PointerFrame.cs outside scope): app.Workshop.WorldProps instead of OrigamiApp.WorldProps; desk-book ray = camera -> FoldTable.PaperToWorld(PaperPoint, TopLayer) instead of PointerFrame.ScreenPosition. Juice/skin values in Scripts/UI/README.md and Scripts/World/README.md (Gameplay/README.md outside scope). Cursor re-apply (027 W-3) in OrigamiGui frame refresh. Runtime type-checked locally against Unity API stubs only; Unity compile/tests pending CI.",
-    "review: CHANGES_REQUESTED - R-1 PlayMode test sequencing bug (WorkshopGuiSkinTests.cs:140 needs Discard before Ref); CI run 46250711821 PlayMode 1 failed, build/screenshots skipped"
+    "review: CHANGES_REQUESTED - R-1 PlayMode test sequencing bug (WorkshopGuiSkinTests.cs:140 needs Discard before Ref); CI run 46250711821 PlayMode 1 failed, build/screenshots skipped",
+    "fix pass 1: R-1 시험 수정, W-1 할당 제거, W-2 진열 작품 있는 촬영, W-4 달력 밝기·숫자 크기·책 모서리"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "ORIGAMI-029",
   "title": "월드 UI(달력·종이 더미·가격표·칠판·책상 책) + 동전 HUD + 연출",
   "verification": [

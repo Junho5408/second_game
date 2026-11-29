@@ -70,3 +70,5 @@
 | 2026-11-29 | strict 밝기 기준은 플레이어 화면 샷(이름에 _rt 없는 것)에만 적용. _rt(렌더 텍스처 복사본)는 참고용 | 이전 결정(분위기 판정은 플레이어 샷) 명확화, 리뷰 ORIGAMI-028 재검토 | Orchestrator |
 | 2026-11-29 | ORIGAMI-028: developer 재시도 한도(2) 도달 → 원인 분석 결과 실패는 새 시험이 GPU 전용(Apply makeNoLongerReadable) 텍스처를 읽은 것뿐. 조명·외형 문제 아님. architect에게 재배정해 시험 가능 옵션(FlameTexture(keepReadable))만 고치고 값은 그대로 다시 CI | CLAUDE.md 실패 처리(재시도 한도 후 원인 분석·재배정) | Orchestrator |
 | 2026-11-29 | 월드 UI(029): WorldProps는 OrigamiApp이 아니라 WorkshopView 아래(app.Workshop.WorldProps), 책상 책 클릭 광선은 PaperToWorld 기반(PointerFrame.ScreenPosition 없이), 연출 값은 Scripts/UI·World README. 계약(C-191/C-193/C-195) 반영은 다음 문서 정리에서 | ORIGAMI-029 범위 제약 | Orchestrator |
+| 2026-11-29 | F-007 AC-06: 책이 열려 있을 때 책상 책 클릭으로 닫기는 책 화면이 책상 책을 가리지 않을 때만. 닫기의 기본 수단은 B·Esc. AC 문구 정정은 다음 기획 문서 정리에서 | 리뷰 ORIGAMI-029 W-3 | Orchestrator |
+| 2026-11-29 | 029 범위에 OrigamiApp.cs 추가: DebugApplyState에 판매대 진열 작품 옵션(가격표가 CI 스크린샷에 보이게)만 | 리뷰 ORIGAMI-029 W-2 | Orchestrator |

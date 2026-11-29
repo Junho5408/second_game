@@ -18,10 +18,11 @@
   ],
   "priority": "low",
   "result": {
-    "changed": "Games/Origami/Docs/design/GAME_DESIGN.md"
+    "changed": "Games/Origami/Docs/design/GAME_DESIGN.md",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "ORIGAMI-038",
   "title": "GAME_DESIGN 책 닫기 문구 정정",
   "verification": [

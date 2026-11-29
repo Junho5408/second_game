@@ -21,10 +21,13 @@
     "Games/Origami/Unity/Assets/Game/Scripts/Folding/",
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Workshop/",
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/FoldTable/",
-    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/AssetPipeline/"
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/AssetPipeline/",
+    "Games/Origami/Unity/Assets/Game/Scripts/Gameplay/README.md",
+    "Games/Origami/Unity/Assets/Game/Scripts/Gameplay/OrigamiApp.cs"
   ],
   "notes": [
-    "Shadowed pair stays at the desk (desk spot + lamp glow); fireplace unshadowed + flicker; moon Light removed (cards only) to keep 6 lights. WorkshopView.Tick(dt) needs a one-line call from OrigamiApp.ProcessFrame step 7 (OrigamiApp.cs out of scope). Gameplay/README.md edited at the Orchestrator's request (outside file_scope). Shot brightness to be tuned from CI (knobs in Scripts/Systems/README.md)."
+    "Shadowed pair stays at the desk (desk spot + lamp glow); fireplace unshadowed + flicker; moon Light removed (cards only) to keep 6 lights. WorkshopView.Tick(dt) needs a one-line call from OrigamiApp.ProcessFrame step 7 (OrigamiApp.cs out of scope). Gameplay/README.md edited at the Orchestrator's request (outside file_scope). Shot brightness to be tuned from CI (knobs in Scripts/Systems/README.md).",
+    "Orchestrator: 범위 확장 — Gameplay/README.md(문서 갱신 요청), OrigamiApp.cs(ProcessFrame 7단계에 _workshop.Tick(dt) 한 줄만)"
   ],
   "priority": "high",
   "result": {

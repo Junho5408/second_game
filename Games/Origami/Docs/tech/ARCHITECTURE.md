@@ -5,6 +5,7 @@
 > 시그니처·동작의 정본은 `INTERFACE_CONTRACTS.md`(C-1xx), 데이터 정의는 `DATA_STRUCTURE.md`(D-1xx), 규칙은 `CODING_CONVENTION.md`.
 > 외부 3D 에셋 파이프라인: §14 (ORIGAMI-017). **수정 3차(1인칭·밤의 등불 공방) 개정: ORIGAMI-023** — §1.2, §2, §4, §6, §7, §8, §12(A2-20~A2-29), §13.1, §14. 근거 `Docs/research/2026-11-29-artdir-plan.md` + `-critique.md`(Corrected decision list 우선), ORIGAMI-022 결과(DECISIONS 2026-11-29).
 > **구현 동기화: ORIGAMI-033** — 025(책상 구석)·027(1인칭)·028(방 전체)이 실제로 만든 값·공개 API로 §1.2, §2, §4, §5, §7, §13.1(작업 번호 대응표), §14를 맞췄다. 계획 때의 작업 이름(024a·026a·025·026b·027·029·030·028)과 실제 작업 ID의 대응은 §13.1.
+> **최종 동기화: ORIGAMI-036** — 029(월드 UI)·031(소리)·034(GUI 크기·가격표 색)의 실제 구조로 §1.2, §2, §4, §6, A2-27, §13.1, §14.10을 맞췄다(코드 변경 없음).
 > 기준 구현: 승인된 시험판 `Games/Fold3DSpike/` (Core `Folding/`, Scripts `FoldSpikeController`·`PaperMeshBuilder`·`SpikeMaterials`).
 
 ## 0. 요약
@@ -46,9 +47,9 @@
 | Folding (view) | `Scripts/Folding/` · `Origami.Runtime.Folding` | `FoldTable`: 테이블 위 종이 메시·끌기 입력·겹 수 고르기·미리보기(유령/들어 올림)·접힘/접었다 펴기/뒤집기 애니메이션·자국 선·자석 강조·가이드 표시·앉은 시점 카메라 궤도·**주인공 종이 재질**(`Materials.PaperSheet`, 028). `PaperMeshBuilder`/`OverlayBuilder`/`SphereMesh`(시험판 이식). `IFoldTableHost`(명령 연결 인터페이스), `PointerFrame` | 012 → 028(재질) |
 | Book (view) | `Scripts/Book/` · `Origami.Runtime.Book` | `BookPanel`: IMGUI 두 쪽 펼침 그리기(목차 클릭·사기 버튼), `DiagramRaster`: Core 도해 데이터 → `Texture2D`(코드 래스터화, 캐시) | 013 |
 | Gameplay | `Scripts/Gameplay/` · `Origami.Runtime.Gameplay` | `OrigamiApp`(루트, `ScreenFlow` 단독 소유, 프레임 분배, 1인칭 몸·시선), `InputFrame`/`InputReader`(레거시 Input: 이동·시선·포커스), `CursorPolicy`(잠금 진리표), `WorkshopView`(닫힌 방·벽난로·창밖 밤하늘·가구·판매대 진열·쓰레기통·조명·반사 탐침·강조·대상 상자·흔들림 시계 `Tick`), `CameraRig`(눈 시점·0.6초 앉기/일어서기 전환), `FoldHostAdapter`(`IFoldTableHost` 구현). `CharacterView`·`CharacterClips`는 027에서 삭제(C-193) | 014 → 027 → 028 |
-| World | `Scripts/World/` · `Origami.Runtime.World` | 방 안 정보 물건: 달력·종이 더미·책상 책·가격표·칠판(C-195), 종이 겹침 피하기, 책 클릭 | 029 (진행 중) |
-| Audio | `Scripts/Audio/` · `Origami.Runtime.Audio` | `SoundBoard`(상태 변화 → 효과음 요청·기록, 반복 소리), `SoundIds`(C-197) | 031 (파일 030 완료) |
-| UI | `Scripts/UI/` · `Origami.Runtime.UI` | `OrigamiGui`(유일한 `OnGUI`: HUD = 동전 + 돈, 가운데 점, 버튼·안내·토스트·덮개 화면·책 패널·커서 겹 표시, 코드 GUISkin), `KoreanFont`(**v1 유지**) | 014 → 027·029 (`KoreanFont`는 변경 없음) |
+| World | `Scripts/World/` · `Origami.Runtime.World` | 방 안 정보 물건: 달력·종이 더미·책상 책·가격표·칠판(C-195), 종이 겹침 피하기, 책 클릭. `WorkshopView`의 자식(C-193·C-195) | 029 (가격표 색 034) |
+| Audio | `Scripts/Audio/` · `Origami.Runtime.Audio` | `SoundBoard`(상태 변화 → 효과음 요청·기록, 반복 소리, 앱 GameObject의 컴포넌트), `SoundIds`(파일 크기 보정 `PlayVolume`), `SoundRequest`(C-197) | 031 (파일 030) |
+| UI | `Scripts/UI/` · `Origami.Runtime.UI` | `OrigamiGui`(유일한 `OnGUI`: HUD = 동전 + 돈, 가운데 점, 버튼·안내·토스트·덮개 화면·책 패널·커서 겹 표시), `WorkshopSkin`(코드 GUISkin), `GuiLayout`(화면 크기 규칙·줄바꿈, 034), `WorkshopTexts`, `KoreanFont`(**v1 유지**) | 014 → 027·029 → 034 (`KoreanFont`는 변경 없음) |
 | Bootstrap | `Scripts/Bootstrap.cs` · `Origami.Runtime` | 카메라·`[Bootstrap]` 루트 생성 (**v1 유지, 수정 없음**) | — |
 | Editor | `Editor/` · `Origami.EditorTools` (+ 전역 `StudioBuild`) | `StudioBuild`(색 공간·빌드 씬 카메라 + PPv2 레이어·템플릿 재질 생성·Windows 빌드), `ArtImportRules`(모델·텍스처·재질 가져오기 규칙, §14.4), `AudioImportRules`(반복 소리 `amb_*` = DecompressOnLoad, §14.10), `TemplateMaterials`(Standard 템플릿 생성, §14.5), `PostProcessShaderStripping`(PPv2 스테레오 변형 제거) | 017 / 022 / 023 / 033 |
 
@@ -80,7 +81,7 @@ Runtime: UI(OrigamiGui) ─▶ Gameplay(OrigamiApp) ─▶ World, Audio, Folding
 - 화살표 = "참조한다". 역방향 `using` 금지. Book은 Game을 모른다(보유 목록을 인자로 받음). Room은 Game을 모른다.
 - Runtime `Folding`은 `ScreenFlow`·`OrigamiGame`을 직접 부르지 않는다. 명령은 `IFoldTableHost`(C-191)를 통해서만 낸다.
   그래서 012(접기 테이블)는 009만 끝나면 010/011과 **병렬로** 만들 수 있고, 테스트는 `FoldSession`을 감싼 가짜 host로 한다.
-- **World·Audio와 Gameplay**(ORIGAMI-023): `OrigamiApp`이 `WorldProps`·`SoundBoard`를 만들고 `Bind(flow, table[, camera])`로 Core `ScreenFlow`·`FoldTable`·카메라만 넘긴다 — 두 모듈은 `OrigamiApp`(Gameplay)을 모르므로 Gameplay ↔ World/Audio 순환이 없다. World가 내는 명령은 `ScreenFlow`의 공개 명령(책 클릭 = `ToggleBook`)뿐이고, Audio는 읽기만 한다. 프레임 진행은 Gameplay가 부른다(`Refresh`, `Observe`, `Tick`). 상태 소유는 여전히 `ScreenFlow` 하나다.
+- **World·Audio와 Gameplay**(ORIGAMI-023, 구현 029·031): `WorldProps`는 `WorkshopView`가 자식으로 만들어 `Bind(flow, table)`하고(029), `SoundBoard`는 `OrigamiApp`이 자기 GameObject에 붙여 `Bind(flow, table, camera, loopParent)`한다(031) — Core `ScreenFlow`·`FoldTable`·카메라·Transform만 넘긴다 — 두 모듈은 `OrigamiApp`(Gameplay)을 모르므로 Gameplay ↔ World/Audio 순환이 없다. World가 내는 명령은 `ScreenFlow`의 공개 명령(책 클릭 = `ToggleBook`)뿐이고, Audio는 읽기만 한다. 프레임 진행은 Gameplay가 부른다(`Refresh`, `Observe`, `Tick`). 상태 소유는 여전히 `ScreenFlow` 하나다.
 - **`ShotTour` 예외**(리뷰 ORIGAMI-022 W-3, 결정 A2-29): `Scripts/Systems/ShotTour.cs`는 CI 스크린숏 디버그 도구라 `Gameplay`(`OrigamiApp` 내부 훅 `DebugApplyState`/`CameraRigSuspended`, `CameraRig`, `FoldTable`)를 쓴다. Gameplay·다른 모듈은 `ShotTour`를 참조하지 않으므로 사용 순환은 없다. 옮기지 않고 예외로 기록한다(파일 이동은 `ShotPoses` 표를 고치는 뒤 작업 범위를 흔들고 이득이 없음). 이 예외를 다른 Systems 코드가 따라 하면 안 된다 — Systems의 새 코드는 Core만 참조한다.
 - Core 전체는 한 어셈블리(`Origami.Core`)다. 폴더별 asmdef는 만들지 않는다(작은 게임, v1과 같음). 방향 규칙은 리뷰가 `using`으로 검사한다.
 
@@ -109,7 +110,7 @@ Runtime: UI(OrigamiGui) ─▶ Gameplay(OrigamiApp) ─▶ World, Audio, Folding
 
 - `OrigamiGame` 인스턴스는 런타임에 하나, `ScreenFlow`가 생성자에서 만들어 단독 소유한다(외부에는 `Snapshot`만). 런 재시작은 객체 재생성이 아니라 `NewRun()`.
 - `ScreenFlow`는 `OrigamiApp`이 `Awake`에서 만들어 앱 종료까지 소유한다. 다른 Runtime 코드는 `app.Flow`로만 접근한다.
-- 런타임 오브젝트: `"[Origami]"` GameObject(DontDestroyOnLoad) 하나에 `OrigamiApp`, `OrigamiGui`. 자식으로 `WorkshopView`(방), `FoldTable`(테이블 위 종이 루트), `BookPanel`, `CameraRig`, `WorldProps`(029), `SoundBoard`(031). `CharacterView`는 ORIGAMI-027에서 없어졌다(1인칭, 몸 없음).
+- 런타임 오브젝트: `"[Origami]"` GameObject(DontDestroyOnLoad) 하나에 `OrigamiApp`, `OrigamiGui`, `SoundBoard`(031, 컴포넌트). 자식으로 `WorkshopView`(방 — 그 아래 `WorldProps`(029)와 불 소리 `FireSound`(031)), `FoldTable`(테이블 위 종이 루트), `BookPanel`, `CameraRig`. `CharacterView`는 ORIGAMI-027에서 없어졌다(1인칭, 몸 없음).
   `OrigamiApp`의 `[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]` 훅이 `EnsureInstance()`를 부른다(v1·시험판과 같은 패턴). `Bootstrap.cs`는 수정하지 않는다.
 - **Update는 `OrigamiApp` 하나만** 가진다. 자식 컴포넌트는 자체 `Update`가 없고 `OrigamiApp.ProcessFrame`이 정해진 순서로 부른다(순서 결정적, 테스트가 같은 경로를 탄다).
   예외: `FoldTable`은 012 단독 테스트를 위해 `ProcessFrame(PointerFrame, dt)`를 공개하지만, 게임에서는 `OrigamiApp`만 그것을 부른다.
@@ -133,8 +134,8 @@ Runtime: UI(OrigamiGui) ─▶ Gameplay(OrigamiApp) ─▶ World, Audio, Folding
 | Core 모드 (`WorkshopMode`) | 카메라 (`CameraRig`) | 입력 처리 | 화면 (`OrigamiGui`) |
 |---|---|---|---|
 | `Walking` | 1인칭 눈 (x, 1.55, z), 세로 FOV 60, 마우스 시선(피치 ±80), 흔들림·지연 없음, 커서 잠금 | WASD/방향키 **시선 기준** 이동(`RoomMotion`), 마우스 = 시선, E = `Interact(Interaction.Nearest)`(시선과 무관, R-004), Esc = 일시정지 | 동전 + 돈, 가운데 점(대상 상자를 가리키면 금색), "E: …" 안내, 걷기 안내(첫 앉기 전) |
-| `Seated` | 0.6초 smoothstep으로 접기 시점(FOV 50) 전환, 이후 오른쪽 끌기 궤도·휠 확대(끌지 않을 때). 일어서면 0.6초로 (2.5, 1.55, 0.2)·요 180 | 마우스 = `FoldTable`(끌기 중 Shift·Ctrl·휠·[ ]·Esc), 키 Space/Enter/X/Z·Backspace/R/F/B/G/Q, 책 펼침이면 ←/→ | 동전 + 돈 + 접은 횟수·자국 줄 + 앉음 버튼, 책 펼침이면 왼쪽 45%에 `BookPanel`, 커서 옆 "겹: …". 책상 위 책 클릭 = B |
-| `Bookshelf` | 눈 시점 유지(시선 고정, 커서 풀림) | ←/→ 쪽, Esc/E/B 닫기, 목차 클릭·사기 버튼 | 전체 화면 `BookPanel` |
+| `Seated` | 0.6초 smoothstep으로 접기 시점(FOV 50) 전환, 이후 오른쪽 끌기 궤도·휠 확대(끌지 않을 때). 일어서면 0.6초로 (2.5, 1.55, 0.2)·요 180 | 마우스 = `FoldTable`(끌기 중 Shift·Ctrl·휠·[ ]·Esc), 키 Space/Enter/X/Z·Backspace/R/F/B/G/Q, 책 펼침이면 ←/→ | 동전 + 돈 + 접은 횟수·자국 줄 + 앉음 버튼, 책 펼침이면 왼쪽 45%에 `BookPanel`, 커서 옆 "겹: …". 책 펴기·닫기 = B·오른쪽 "책" 버튼·책상 위 책 클릭(책 화면이 가리지 않을 때). 앉음의 Esc는 끌기 취소만(책·일시정지와 무관, DECISIONS 2026-11-29 책 닫기 정정) |
+| `Bookshelf` | 눈 시점 유지(시선 고정, 커서 풀림) | ←/→ 쪽, Esc/E/B 또는 오른쪽 위 "닫기" 버튼 = `CloseBook`, 목차 클릭·사기 버튼 | 전체 화면 `BookPanel` |
 | `Counter` | 눈 시점 유지(시선 고정) | Esc/E 닫기 | 판매대 보기 패널(오늘 인기·예상가·합계) |
 | `SleepConfirm` | 눈 시점 유지(시선 고정) | Enter = 예, Esc = 아니오 | 확인 창 |
 | `Ended` | 눈 시점 유지(시선 고정) | Enter = 새로 시작 | 결과 화면 |
@@ -144,7 +145,7 @@ Runtime: UI(OrigamiGui) ─▶ Gameplay(OrigamiApp) ─▶ World, Audio, Folding
 - 키 → 명령 매핑과 우선순위의 정본은 `ScreenFlow.ProcessKeys`(C-171). 한 프레임에 한 키만 처리한다(v1 A-4와 같은 이유).
 - 끄는 중(`FoldTable.IsDragging`)에는 `ScreenFlow` 키를 넘기지 않는다(Esc는 끌기 취소로 소비). 애니메이션 중에도 키 명령은 받는다(상태는 Core가 정함, 애니메이션은 즉시 끝냄).
 - 커서 잠금은 `CursorPolicy.Locked(mode, overlay)`(걷기 ∧ 덮개 없음만 참, C-193 진리표). 잠금이 풀리면 시선 입력을 무시한다. 앉기·일어서기 0.6초 전환 중에는 이동·시선 입력을 무시한다.
-- 창 포커스를 잃으면(`InputFrame.Unfocused`, 실제로는 `!Application.isFocused`) 같은 프레임에 커서가 풀리고 이동·시선이 0(F-002 AC-09). 다시 얻으면 표대로. 소리는 계속 난다(F-014).
+- 창 포커스를 잃으면(`InputFrame.Unfocused`, 실제로는 `!Application.isFocused`) 같은 프레임에 커서가 풀리고 이동·시선이 0(F-002 AC-09). 다시 얻으면 표대로. 소리는 코드가 멈추지 않지만, 포커스 없는 플레이어에서 계속 들리는지는 `runInBackground` 기본값에 달려 있어 미검증(F-014 AC-06 플레이테스트, 리뷰 031 W-4, C-197).
 
 ## 7. 3D 표현 (Runtime) — 1인칭 밤 공방 (ORIGAMI-023 개정, 구현 값 ORIGAMI-033)
 
@@ -309,7 +310,7 @@ v1은 v1 Unity 화면이 살아 있는 동안 컴파일되어야 하므로, **v1
 | A2-24 | 커서 잠금 = 순수 함수 `CursorPolicy.Locked(mode, overlay)`(걷기 ∧ 덮개 없음), 포커스 잃음은 `InputFrame.Unfocused`로 덮어씀 | 표 하나로 30칸 테스트, 헤드리스에서 포커스 흉내 (C-193) |
 | A2-25 | 대상 점·책 클릭은 Core 상자(`RoomLayout.Furniture`)·소품 경계로 `Bounds.IntersectRay`. Physics API 금지 유지(모듈은 해석되어 있음) | critique A10, 결정적·테스트 가능 (§7) |
 | A2-26 | 예산: 작업 트리 아트+오디오 ≤ 50 MB, 이번 계획이 기록에 더하는 양 ≤ 30 MB, 에셋(모델+맵)·파일 ≤ 3 MB, 효과음 ≤ 3 MB. 재측정 2.2 MB, 재추정 13~14 MB | critique D3/D4, 실측 (§14.8) |
-| A2-27 | 효과음은 Core 상태 변화(스냅샷·`LastSheetChange`·`PendingSettlement`·애니메이션 끝)를 관찰해 요청하고 모든 요청을 기록한다. 검증 = 기록 + AudioSource 설정 | Core 변경 없이 "수락된 명령에만 소리"(R-019), 오디오 장치 없는 CI (C-197) |
+| A2-27 | 효과음은 Core 상태 변화(스냅샷·`LastSheetChange`·`PendingSettlement`·애니메이션 끝 — 구현 031은 `FoldTable.IsAnimating`으로 판단, C-197)를 관찰해 요청하고 모든 요청을 기록한다. 검증 = 기록 + AudioSource 설정 | Core 변경 없이 "수락된 명령에만 소리"(R-019), 오디오 장치 없는 CI (C-197) |
 | A2-28 | 책상 소품과 종이가 겹치면 바깥으로 밀기 → 끝까지 가도 겹치면 숨김(반투명 아님), 종이 잡기가 책 클릭보다 우선 | DECISIONS 2026-11-29, 결정적·Fade 변형 불필요 (C-195) |
 | A2-29 | `ShotTour`의 Systems → Gameplay 참조, 자체 코루틴, `unscaledDeltaTime`은 디버그 도구 예외로 기록하고 옮기지 않는다. 포즈는 `ShotPoses` 표만 고친다(직렬) | 리뷰 ORIGAMI-022 W-3, critique E3 (§2, C-198) |
 | A2-30 | (ORIGAMI-028 구현, 033 기록) 그림자 빛 2개는 책상(스포트 + 램프 불빛 점광), 벽난로는 그림자 없음, 달빛 Light 없음(하늘·달·빛줄기 카드) — 실시간 빛 6개 유지 | 승인된 책상 화면 보존, 점광 그림자 비용, 이 RP에서 약한 방향광은 환경광 수준 (§7, DECISIONS 2026-11-29) |
@@ -354,11 +355,13 @@ v1은 v1 Unity 화면이 살아 있는 동안 컴파일되어야 하므로, **v1
 | 025 1인칭 | ORIGAMI-027 | 완료 |
 | 024b 나머지 에셋 | ORIGAMI-026 | 완료 |
 | 026b 방 전체 | ORIGAMI-028 | 완료 |
-| 027 월드 UI·HUD·스킨 | ORIGAMI-029 | 진행 중 |
+| 027 월드 UI·HUD·스킨 | ORIGAMI-029 | 완료 |
 | 029 효과음 파일 | ORIGAMI-030 | 완료 |
-| 030 효과음 연결 | ORIGAMI-031 | 대기 |
+| 030 효과음 연결 | ORIGAMI-031 | 완료 |
 | 028 Kenney·Crafter 삭제 | ORIGAMI-032 (키·테스트는 028에서 이미 뺌, 파일 삭제만) | 대기 |
-| (문서 동기화 + 소리 가져오기 규칙) | ORIGAMI-033 | 이 문서 |
+| (문서 동기화 + 소리 가져오기 규칙) | ORIGAMI-033 | 완료 |
+| (IMGUI 화면 크기 맞춤·가격표 색) | ORIGAMI-034 | 완료 |
+| (기술 문서 최종 동기화) | ORIGAMI-036 | 이 문서 |
 
 
 | 작업 (제안) | 담당 | 계약 | 범위 힌트 | 핵심 검증 |
@@ -375,6 +378,7 @@ v1은 v1 Unity 화면이 살아 있는 동안 컴파일되어야 하므로, **v1
 
 - 직렬: 025·026b·027·030(실제 027·028·029·031)은 모두 `OrigamiApp`/`WorkshopView`/`FoldTable`을 건드리므로 한 번에 하나. 병렬 가능: 024a∥(없음), 024b∥025, 027∥029(실제 026∥027, 029∥030).
 - `ShotPoses`는 한 번에 한 작업만 고친다(C-198).
+- 위 표는 계획 기록이다. 실제로 029는 `PointerFrame.ScreenPosition`을, 031은 `FoldTable`의 애니메이션 끝 일련번호를 만들지 않았고 `PointerFrame.cs`·`FoldTable.cs`의 그 추가도 없다(C-191 "만들지 않은 멤버 대신", ORIGAMI-036).
 
 ## 14. 외부 3D 에셋 파이프라인 (ORIGAMI-017, 밤 공방 개정 ORIGAMI-023)
 
@@ -521,7 +525,7 @@ Assets/Game/Scenes/Generated/Resources/MatTemplates/<Name>.mat   빌드·테스�
 
 ### 14.10 효과음 폴더·형식 (F-014, C-197)
 
-- 파일: `Assets/Game/Audio/Resources/Audio/<id>_<n>.ogg`(일회성, n = 1..변형 수), 반복 소리는 `<id>.ogg`(`amb_room` 24 s, `amb_fire` 12 s). id는 CONTENT §6.9 표(`SoundIds`). ORIGAMI-030(content-designer, 계획 이름 029)이 넣었고 `gen_meta.py`로 최소 메타. 연결은 ORIGAMI-031(계획 이름 030).
+- 파일: `Assets/Game/Audio/Resources/Audio/<id>_<n>.ogg`(일회성, n = 1..변형 수), 반복 소리는 `<id>.ogg`(`amb_room` 12 s, `amb_fire` 24 s — `Audio/CREDITS.md`). id는 CONTENT §6.9 표(`SoundIds`). ORIGAMI-030(content-designer, 계획 이름 029)이 넣었고 `gen_meta.py`로 최소 메타. 연결은 ORIGAMI-031(계획 이름 030).
 - 가져오기: **일회성 소리는 Unity 기본**(AudioImporter 기본값). **반복 소리**(`Audio/Resources/Audio/amb_*`)는 `Editor/AudioImportRules.cs`(`OnPreprocessAudio`, Version 1, ORIGAMI-033)가 `defaultSampleSettings.loadType = DecompressOnLoad`만 바꾼다(형식 Vorbis·품질·샘플 레이트는 기본).
   이유: Unity 기본이 긴 클립에 `CompressedInMemory`를 골라 `AudioClip.GetData`가 표본을 주지 않았고, 그래서 PlayMode 이음새 시험(`Tests/PlayMode/AudioSet` `LoopsAreSeamless`)이 어디서나 Inconclusive였다(QA ORIGAMI-030 O-1). 메모리는 두 반복 소리 PCM16 ≈ 3.2 MB(허용). `ArtImportRules`가 아니라 별도 클래스라 모델·텍스처는 다시 가져오지 않는다(A2-31). 규칙을 바꾸면 `AudioImportRules.Version`을 올린다.
   3D 소리(`amb_fire`)는 **모노** 파일(지금 28개 모두 모노 44.1 kHz). 반복 소리는 10초 이상, 이음매 없이.

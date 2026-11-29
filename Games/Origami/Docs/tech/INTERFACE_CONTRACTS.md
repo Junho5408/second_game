@@ -29,11 +29,11 @@
 | C-171 | `ScreenFlow`, `GameKeys`, `Overlay`, `FlowMessage`, `MessageKind`, `SheetChange`, `SheetChangeKind` | `Core/Screens/` | 011 |
 | C-180 | `RoomLayout`, `Box`, `FurnitureSpec`, `RoomMotion`, `Interaction` | `Core/Room/` | 014 |
 | C-190 | `Materials`, `MaterialTemplate`, `MeshFactory`, `RoomKit`, `Flicker`, `NightSky`, `NightLights`, `PostVolume` (+ Editor `TemplateMaterials`) | `Scripts/Systems/`, `Editor/` | 012 (템플릿·월드 UV: 023 계약, 025/028 구현) |
-| C-191 | `PointerFrame`, `IFoldTableHost`, `FoldTableGuide`, `FoldTableChangeKind`, `FoldTable`, `PaperMeshBuilder` | `Scripts/Folding/` | 012 → 028(종이 재질) (`PaperToWorld`·종이 경계: 029, 애니메이션 끝: 031) |
+| C-191 | `PointerFrame`, `IFoldTableHost`, `FoldTableGuide`, `FoldTableChangeKind`, `FoldTable`, `PaperMeshBuilder` | `Scripts/Folding/` | 012 → 028(종이 재질) → 029(`PaperToWorld`·종이 경계. `ScreenPosition`·애니메이션 끝 일련번호는 만들지 않음) |
 | C-192 | `IBookHost`, `BookPanel`, `DiagramRaster` | `Scripts/Book/` | 013 |
-| C-193 | `InputFrame`, `InputReader`, `CursorPolicy`, `OrigamiApp`, `FoldHostAdapter`, `CameraRig`, `WorkshopView` (1인칭, `CharacterView` 삭제) | `Scripts/Gameplay/` | 014 → 025 → 027·028 |
-| C-194 | `OrigamiGui` (HUD = 동전 + 돈, 가운데 점, 스킨) | `Scripts/UI/` | 014 → 027·029 |
-| C-195 | `WorldProps`, `CalendarView`, `PaperStackView`, `DeskBookView`, `PriceTagsView`, `BoardView`, `PropPlacement` (월드 소품) | `Scripts/World/` | 029 |
+| C-193 | `InputFrame`, `InputReader`, `CursorPolicy`, `OrigamiApp`, `FoldHostAdapter`, `CameraRig`, `WorkshopView` (1인칭, `CharacterView` 삭제) | `Scripts/Gameplay/` | 014 → 025 → 027·028 → 029(`Workshop.WorldProps`)·031(`Sound`) |
+| C-194 | `OrigamiGui` (HUD = 동전 + 돈, 가운데 점, 스킨, 화면 크기 맞춤 `GuiLayout`) | `Scripts/UI/` | 014 → 027·029 → 034 |
+| C-195 | `WorldProps`, `CalendarView`, `PaperStackView`, `DeskBookView`, `PriceTagsView`, `BoardView`, `PropPlacement`, `PropSlide` (월드 소품) | `Scripts/World/` | 029 (가격표 색 034) |
 | C-196 | 아트 에셋 파이프라인 (가져온 결과의 약속, Editor `ArtImportRules`) — 옛 C-195 | `Editor/`, `Art/` | 017 → 023 |
 | C-197 | `SoundIds`, `SoundRequest`, `SoundBoard` (효과음) | `Scripts/Audio/`, `Audio/` | 031 (파일 030, 가져오기 규칙 033) |
 | C-198 | `ShotPoses`, `ShotTour` (CI 스크린숏) | `Scripts/Systems/` | 022 (포즈 표: 025·027·028) |
@@ -1059,21 +1059,23 @@ public sealed class FoldTable : MonoBehaviour
 ```
 - 종이 메시 submesh 2(가장자리 음영)는 `Materials.Unlit`. 다른 컴포넌트는 시트 렌더러의 재질을 바꾸지 않는다(025의 `WorkshopView` 이름 결합은 028에서 삭제).
 
-**ORIGAMI-023 추가 (1인칭·월드 소품·효과음, 기존 멤버 변경 없음) — 구현 상태(2026-11-29): `PaperToWorld`·`TryGetPaperWorldBounds`·`PointerFrame.ScreenPosition`은 ORIGAMI-029(진행 중), `AnimationEnd…`는 ORIGAMI-031(대기). 아직 코드에 없다:**
+**ORIGAMI-023 추가 (1인칭·월드 소품·효과음, 기존 멤버 변경 없음) — 구현 상태(ORIGAMI-036 동기화): `PaperToWorld`·`TryGetPaperWorldBounds`는 ORIGAMI-029가 구현했다. 계획했던 `PointerFrame.ScreenPosition`(029)과 `AnimationEndSerial`/`AnimationEndKind`(031)는 범위 제약으로 **만들지 않았다**(DECISIONS 2026-11-29 029·031 행). 대신 쓰는 방법은 아래:**
 
 ```csharp
 public sealed class FoldTable : MonoBehaviour
 {
-    public Vector3 PaperToWorld(Vector2 paperPoint, int layer = 0);   // 종이 좌표 → 월드 (루트 위치 + 배율 0.1, 높이 = PaperMeshBuilder.LayerTop(layer)·0.1). 구현 029
-    public bool TryGetPaperWorldBounds(out Bounds bounds);           // 테이블 위 종이(지금 그리는 모양, 애니메이션 중이면 시작·끝 모양의 합)의 월드 AABB. 종이 없음 → false. 구현 029
-    public int AnimationEndSerial { get; }                           // 접기·접었다 펴기·뒤집기 애니메이션이 끝날 때마다(FinishAnimationNow 포함) +1. 구현 031
-    public FoldTableChangeKind AnimationEndKind { get; }             // 마지막으로 끝난 애니메이션 종류(Folded·Creased·Flipped), 없으면 None. 구현 031
+    public Vector3 PaperToWorld(Vector2 paperPoint, int layer = 0);   // 종이 좌표 → 월드 (루트 + 로컬 (x, PaperMeshBuilder.LayerTop(max(0, layer)), y) × 0.1). 구현 029
+    public bool TryGetPaperWorldBounds(out Bounds bounds);           // 테이블 위 종이의 월드 AABB (아래). 종이 없음 → false. 구현 029
+    internal PointerFrame LastPointer { get; }                       // 029: 마지막 ProcessFrame의 포인터 (WorkshopView가 WorldProps에 넘김). 계약 아님
+    internal int TopLayer { get; }                                   // 029: 보이는 종이의 맨 위 겹(종이 없음 0) = ScreenToPaper가 만나는 높이. 계약 아님
 }
-public struct PointerFrame { /* 기존 필드 그대로 */ public Vector2 ScreenPosition; }   // 추가: 마우스 화면 위치(픽셀, Input.mousePosition) — 책상 책 클릭(C-195). 구현 029
+// PointerFrame: 위 첫 코드 블록의 필드 그대로 (ScreenPosition 없음)
 ```
 - `PaperToWorld`: `SetTablePose`의 루트 기준. 종이 (x, y) → 로컬 (x, 높이, y) × 0.1(§7 좌표). 순수 계산(렌더러 경계를 읽지 않음) — 월드 소품(C-195)과 테스트가 쓴다.
-- `TryGetPaperWorldBounds`: 조각 꼭짓점(`Facet.World`)의 최소·최대 → `PaperToWorld`. y 범위는 바닥 겹 ~ 맨 위 겹. 호출자가 여유(+0.01 m)를 더한다(C-195 겹침 규칙).
-- `AnimationEnd…`: 효과음(C-197)의 "접힘 애니메이션 끝" 시점. 키 명령이 애니메이션을 즉시 끝내도 끝난 것으로 센다(한 번만).
+- `TryGetPaperWorldBounds`: 조각 꼭짓점(`Facet.World`)의 최소·최대 → 월드. 대상 = 지금 종이 + 애니메이션 중이면 그 시작 모양(움직이는·정지 조각) + 끄는 중 유효한 미리보기의 결과(`Moved`). y 범위는 가장 낮은 겹 바닥(`LayerBottom`) ~ 가장 높은 겹 위(`LayerTop`). 호출자가 여유(+0.01 m)를 더한다(C-195 겹침 규칙).
+- **만들지 않은 멤버 대신**:
+  - 책상 책 클릭(C-195)은 `ScreenPosition` 대신 카메라 위치에서 `PaperToWorld(pointer.PaperPoint, TopLayer)`를 지나는 광선을 쓴다. `PaperPoint`는 `ScreenToPaper`가 같은 마우스 광선으로 만든 점이라 같은 광선이다(광선이 종이 평면을 아래로 만나지 않으면 `HasPaperPoint` = false → 책 클릭 없음).
+  - 효과음(C-197)의 "접기 애니메이션 끝"은 기존 `IsAnimating`으로 판단한다: Folded/Creased 수락 → 소리 대기, `IsAnimating == false`인 첫 관찰에서 요청(`FinishAnimationNow`도 다음 관찰에서 끝으로 보임). 새 신호 없음.
 - **잡기 우선**(F-007 AC-06, DECISIONS 2026-11-29): 왼쪽 누름이 들어온 프레임에 `ProcessFrame` 뒤 `IsDragging == true`면 그 누름은 접기 잡기다. 책상 위 책 클릭(C-195)은 그 누름을 무시한다. 새 멤버 없이 이 순서로 정한다.
 
 ```csharp
@@ -1131,7 +1133,8 @@ public static class DiagramRaster
 ## C-193 공방 통합 — 1인칭 (`Origami.Runtime.Gameplay`) — F-002, F-003 AC-05~07 (ORIGAMI-023 개정, 구현 ORIGAMI-027 1인칭 · ORIGAMI-028 강조 모양·흔들림)
 
 1인칭, 몸 없음(GAME_DESIGN "시점과 공간", F-002). `CharacterView`·`CharacterClips`는 ORIGAMI-027에서 **삭제**했다. Core는 바꾸지 않는다(C-180·C-150·C-171 그대로).
-구현 상태(2026-11-29): 아래 멤버는 모두 있다. 예외 — `WorldProps`(ORIGAMI-029)와 `Sound`(ORIGAMI-031)는 아직 없고, 그 작업이 더한다.
+구현 상태(ORIGAMI-036 동기화): 아래 멤버는 모두 코드에 있다. ORIGAMI-029·031의 차이(DECISIONS 2026-11-29 029·031 행):
+`WorldProps`는 `OrigamiApp`이 아니라 `WorkshopView`의 자식이고(`app.Workshop.WorldProps`), `SoundBoard`는 자식이 아니라 앱 GameObject의 컴포넌트다(`app.Sound`).
 
 ```csharp
 public struct InputFrame
@@ -1140,7 +1143,7 @@ public struct InputFrame
     public Vector2 Look;        // 추가: (Δ요°, Δ피치°) = 마우스 축 × InputReader.LookSensitivity. +x = 오른쪽(요 +), +y = 위(피치 +). 세로 반전 없음
     public bool Unfocused;      // 추가: 창이 포커스를 잃음. InputReader = !Application.isFocused. 테스트는 true를 넣어 F-002 AC-09를 흉내 낸다
     public GameKeys Keys;       // 그대로
-    public PointerFrame Pointer;   // 그대로 (+ C-191 ScreenPosition)
+    public PointerFrame Pointer;   // 그대로 (C-191, ScreenPosition은 만들지 않음)
 }
 public static class InputReader
 {
@@ -1163,8 +1166,8 @@ public sealed class OrigamiApp : MonoBehaviour
     public ScreenFlow Flow { get; }                            // 그대로
     public FoldTable Table { get; } public BookPanel Book { get; }
     public CameraRig CameraRig { get; } public WorkshopView Workshop { get; }
-    public WorldProps WorldProps { get; }                      // 추가 (C-195, 구현 029)
-    public SoundBoard Sound { get; }                           // 추가 (C-197, 구현 031)
+    // WorldProps는 여기 없음 → Workshop.WorldProps (C-195, 029)
+    public SoundBoard Sound { get; }                           // 추가 (C-197, 구현 031): 이 GameObject의 컴포넌트 (자식 아님)
     // 삭제: CharacterView Character
     public Vector2 CharacterPosition { get; }                  // 보이지 않는 몸의 바닥 위치 (x, z) — 이름은 테스트 호환으로 유지
     public float CharacterYaw { get; }                         // 도 [0, 360), 0 = 북(+z), 90 = 동(+x). 이제 시선 요
@@ -1196,6 +1199,8 @@ public sealed class WorkshopView : MonoBehaviour
     public void SetHighlight(string target);                   // 추가: 강조할 대상 (null = 없음)
     public string Highlighted { get; }                         // 추가: 지금 강조 중인 대상, 없으면 null
     public void Tick(float dt);                                // 추가(028): 흔들림 시계 진행(음수·NaN·무한 → 0) + 벽난로·촛불 세기·불꽃 카드 크기 적용. 주인이 프레임마다 1번 (7단계)
+                                                               //   029: 이어서 WorldProps 프레임(아래 7단계). 흔들림이 멈춰 있어도(FlickerFrozen) 소품은 dt로 움직임
+    public WorldProps WorldProps { get; }                      // 추가(029, C-195): 자식 "WorldProps". 부모 OrigamiApp을 찾으면 Bind(app.Flow, app.Table)
     // UpdateCutaway(Vector2)는 삭제 (닫힌 방, 걷기 중 문 가림 없음 — CONTENT §6.2)
 }
 ```
@@ -1214,10 +1219,11 @@ public sealed class WorkshopView : MonoBehaviour
 - 설계 표의 "덮개 열림" 열 = `Overlay != None` 네 가지 모두(테스트는 6 모드 × 5 덮개 값 = 30칸을 단언하므로 12칸을 포함한다). 정의되지 않은 enum 값 → false.
 - 함수는 모드·덮개만 본다(전환 중 여부·포커스는 입력이 아님). 포커스는 `OrigamiApp`이 덮어쓴다: `CursorLocked = !Unfocused ∧ Locked(...)`. `Apply`는 값이 바뀐 프레임에만 부른다(배치 모드에서도 예외 없음).
 
-### `ProcessFrame` 순서 (구현 027, 7단계 `Tick` 028)
+### `ProcessFrame` 순서 (구현 027, 7단계 `Tick` 028, 소품 029, 소리 031)
 
 0. **포커스**: `frame.Unfocused`이면 이 프레임의 `Move`·`Look` = 0, `CursorLocked = false`(같은 프레임에 풀림, AC-09). 키·포인터는 그대로 처리한다(덮개 버튼은 커서가 풀려 있어야 누를 수 있음).
 1. 키: 그대로(덮개가 없고 `Table.IsDragging`이면 키를 넘기지 않음, 아니면 `Flow.ProcessKeys(frame.Keys, InteractCandidate)`).
+   책 닫기·Esc(DECISIONS 2026-11-29 책 닫기 정정 두 행, Core `ScreenFlow.ProcessKeys`): 앉음에서 책 = B(`ToggleBook`) 또는 오른쪽 "책" 버튼(`ToggleBook`), 책상 책 클릭(C-195). 앉음의 Esc는 `ProcessKeys`가 무시하고 `PointerFrame.Escape`로 테이블 끌기만 취소한다(책·일시정지와 무관). 책장에서는 Esc·E·B 또는 "닫기" 버튼 = `CloseBook`. 일시정지는 걷는 중 Esc.
 2. 모드 변화(`SyncMode`): Walking → Seated = 몸을 `RoomLayout.ChairPosition`(2.5, 0.8)으로, 카메라 앉기 전환 시작. Seated → Walking(`Stand`) = 몸 (2.5, 0.2), 요 180, 피치 0, 일어서기 전환 시작. 새 날·새 런 = 몸 (−1.6, 0.0), 요 90, 피치 0, 카메라 즉시(전환 없음). 책장·판매대·잠자기 확인 = 몸·시선 그대로.
 3. 걷기: `Walking ∧ Overlay None ∧ !CameraRig.Blending ∧ !Unfocused`일 때만.
    시선: `CursorLocked`이면 요 = (요 + Look.x) mod 360(음수 → +360), 피치 = clamp(피치 + Look.y, −80, 80).
@@ -1225,8 +1231,8 @@ public sealed class WorkshopView : MonoBehaviour
 4. `Table.ProcessFrame`(포인터는 앉음일 때만, 그대로).
 5. `CameraRig.Tick(dt)`(`CameraRigSuspended`이면 건너뜀, 그대로).
 6. 조준·강조: 후보 = `InteractCandidate`. `Workshop.SetHighlight(후보)`. `CrosshairOnTarget = 후보 ≠ null ∧ TryGetTargetBounds(후보, out b) ∧ b.IntersectRay(CentreRay, out d) ∧ d ≤ AimDistance`(광선 시작이 상자 안이면 맞음).
-7. `Workshop.Refresh`(스냅샷 참조가 바뀌었을 때), `Workshop.Tick(dt)`(흔들림, 028), `WorldProps.Refresh(frame.Pointer, 리그 카메라, dt)`(C-195: 소품 갱신·겹침 피하기·책상 책 클릭 — 029가 더함).
-8. `Sound.Observe(3단계에서 실제로 움직인 거리)` + `Sound.Tick(dt)`(C-197 — 031이 더함). 움직인 거리는 이미 internal `OrigamiApp.WalkedLastFrame`에 있다(027).
+7. `Workshop.Refresh`(스냅샷 참조가 바뀌었을 때, 안에서 `WorldProps.Show(snapshot)`), `Workshop.Tick(dt)`(흔들림, 028). `Workshop.Tick`이 끝에서 `WorldProps.Refresh(Table.LastPointer, CameraRig.Camera, dt)`를 부른다(C-195: 소품 갱신·겹침 피하기·책상 책 클릭, 029). `OrigamiApp`은 `WorldProps`를 직접 부르지 않는다.
+8. `Sound.UseListener(CameraRig.Camera)` → `Sound.Observe(WalkedLastFrame)` → `Sound.Tick(dt)`(C-197, 031). `WalkedLastFrame`(internal) = 3단계에서 실제로 움직인 거리(걷지 않은 프레임 0).
 9. `CursorPolicy.Apply(CursorLocked)`(바뀐 때), GUI `Refresh(dt)`.
 
 - 이 순서와 `dt` 주입 때문에 PlayMode 테스트는 `ProcessFrame`을 정해진 dt(예: 0.02초 × 50번 = 1초)로 불러 F-002·F-003 수치를 검증한다. 테스트는 `InputReader`를 쓰지 않는다(배치 모드에서 `Application.isFocused`가 false일 수 있음).
@@ -1255,10 +1261,11 @@ public sealed class WorkshopView : MonoBehaviour
 | 카메라 (AC-06, F-003 AC-06) | `Camera.main`(또는 리그 카메라) 위치·회전·FOV, `CameraRig.Blending`, `InSeatedView` |
 | 가운데 점·강조 (F-003 AC-05) | `CrosshairVisible`, `CrosshairOnTarget`, `Workshop.Highlighted`, 화면 문구 `OrigamiGui.VisibleLines` |
 | 효과음 (F-014) | `Sound.Requests`, `Sound.Count(id)`, `Sound.LoopSource(id)` (C-197) |
-| 스크린숏 상태 | 내부 `DebugApplyState`, `CameraRigSuspended`(그대로, C-198), `WorkshopView.FlickerFrozen`(internal, 028) |
+| 스크린숏 상태 | 내부 `DebugApplyState(seated, sheet, day, displayPieces = 0)`(029: 판매대 진열 작품 0..5를 공개 명령으로 채움, DECISIONS 2026-11-29 029 범위 행 — 가격표가 CI 샷에 보이게. 끝에서 `Sound.Rebaseline()` = 무음), `CameraRigSuspended`(그대로, C-198), `WorkshopView.FlickerFrozen`(internal, 028) |
+| 월드 소품 (029) | `Workshop.WorldProps`의 보기들(C-195), internal `WorldProps.BookClicks`·`BookPressed`, `FoldTable.LastPointer`·`TopLayer` |
 | 조명·방 (028) | internal `WorkshopView.Lights`·`DeskLamp`·`FireLight`·`Post`·`Probe`·`ReflectionRenderCount`·`FlickerTime`·`LoadedModelKeys`·`TintOf`/`BaseTintOf` (`InternalsVisibleTo("Origami.Tests.PlayMode")`로 시험이 읽음, 계약 아님 — 바꿔도 계약 변경이 아니지만 그 시험을 같이 고친다) |
 
-## C-194 `OrigamiGui` (`Origami.Runtime.UI`) — 유일한 `OnGUI` (ORIGAMI-023 개정, 구현 ORIGAMI-027 가운데 점·걷기 안내 · ORIGAMI-029 HUD·스킨(진행 중))
+## C-194 `OrigamiGui` (`Origami.Runtime.UI`) — 유일한 `OnGUI` (ORIGAMI-023 개정, 구현 ORIGAMI-027 가운데 점·걷기 안내 · ORIGAMI-029 HUD·스킨 · ORIGAMI-034 화면 크기 맞춤)
 
 ```csharp
 public sealed class OrigamiGui : MonoBehaviour
@@ -1267,46 +1274,56 @@ public sealed class OrigamiGui : MonoBehaviour
     public IReadOnlyList<string> VisibleLines { get; }     // 그대로: 마지막 Refresh의 화면 문구(HUD·안내·토스트·덮개) — 테스트용
     public void Refresh(float dt);                         // 그대로
     public bool PointerOverGui(Vector2 screenPosition);    // 그대로
-    public string HudMoneyText { get; }                    // 추가(구현 029, 아직 없음): 왼쪽 아래 동전 옆 숫자. 걷기·앉음 ∧ 덮개 없음 → 돈(예 "20"), 그 밖 ""
+    public string HudMoneyText { get; }                    // 추가(구현 029): 왼쪽 아래 동전 옆 숫자. 걷기·앉음 ∧ 덮개 없음 → 돈(예 "20"), 그 밖 ""
 }
 ```
 - **걷기·앉음 화면 HUD = 동전 아이콘 + 돈 숫자 한 줄**(F-013 AC-03). `VisibleLines`의 HUD 부분은 그 숫자 한 줄뿐이고, "일차"·"남은 종이"·"인기"가 들어간 줄은 어떤 걷기·앉음 시점에도 없다.
   `GameTexts`·`HudData`(Core)는 바꾸지 않는다 — GUI가 `HudData.Lines`를 그리지 않고 `Snapshot.Money`만 쓴다. 앉음의 "접은 횟수 N · 자국 N" 줄과 버튼, 커서 옆 겹 표시, 안내·토스트·덮개는 그대로.
-- 걷기 안내 둘째 줄 "마우스: 둘러보기"는 Runtime 표시 문구. 목표 위치는 `Scripts/UI/WorkshopTexts.cs`(internal)이지만 027은 범위 밖이라 지금은 `OrigamiGui.LookHint`(internal const)에 있다 — `Scripts/UI/`를 가진 다음 작업(029)이 옮기고 시험은 상수를 읽는다(리뷰 027 W-1).
+- 걷기 안내 둘째 줄 "마우스: 둘러보기"는 Runtime 표시 문구 `WorkshopTexts.LookHint`(internal const, `Scripts/UI/WorkshopTexts.cs` — 029가 `OrigamiGui`에서 옮김, 리뷰 027 W-1). 시험은 상수를 읽는다.
+- **화면 크기 맞춤(ORIGAMI-034, 리뷰 029 W-7)**: 규칙 하나 = internal `GuiLayout`(순수 함수). GUI 단위 = 화면 높이의 1/720(`GuiLayout.Scale` = min(높이 / `RefHeight` 720, 폭 / `MinWidth` 960) — 4:3보다 좁은 화면에서만 폭이 정함), `GUI.matrix` 균등 배율로 적용. GUI 공간 = 화면 전체(`GuiLayout.Space`, 높이 ≥ 720·폭 ≥ 960, 예 1920×1080 → 1280×720)이고 모든 상자는 화면 가장자리에 붙는다. 글은 자르지 않고 `GuiLayout.Wrap`으로 상자 폭에 맞춰 줄을 바꾼다. 위치·크기 상수는 계약이 아니다(`Scripts/UI/README.md`).
 - 가운데 점: `app.CrosshairVisible`일 때만. 지름 = 4 × Screen.height / 1080 px, `#E9E7E1`·불투명도 0.8. `app.CrosshairOnTarget`이면 8 × Screen.height / 1080 px, `#F9CA20`. 화면 정가운데(GUI.matrix 배율과 무관하게 화면 픽셀로 계산).
 - 스킨(029): 코드로 만든 `GUISkin` 하나(plan D6: 호두색 패널 `#2E170A` 92%, 놋쇠 1px 테두리 `#EFDDA1`, 글 `#E9E7E1`, 제목 금색, 책·대화 패널 종이색 `#E9E2D0`). 모든 한글은 `KoreanFont.Get`(그대로). IMGUI는 PPv2 뒤에 그려지므로 빛 번짐·색 보정을 받지 않는다(의도).
 - 그리기 순서(그대로 + 점): HUD(동전·돈) → 가운데 점 → 앉음 버튼 → 책 → 커서 옆 겹 표시 → 토스트 → 덮개.
 
-## C-195 월드 소품 보기 (`Origami.Runtime.World`, 새 폴더 `Scripts/World/`) — F-007 AC-06, F-010 AC-06, F-011 AC-07, F-013 AC-03 (ORIGAMI-023 신설, 구현 ORIGAMI-029 — 2026-11-29 진행 중, 아직 코드 없음)
+## C-195 월드 소품 보기 (`Origami.Runtime.World`, 새 폴더 `Scripts/World/`) — F-007 AC-06, F-010 AC-06, F-011 AC-07, F-013 AC-03 (ORIGAMI-023 신설, 구현 ORIGAMI-029, ORIGAMI-036 동기화)
 
 방 안 물건이 정보를 보여 준다(CONTENT_SPECS §6.7). **기존 Core 읽기 API만** 쓴다 — Core 변경 0(025~029는 `git diff --stat Core/`가 비어야 함). 글자는 숫자(0~9)·"×"·"."와 아이콘만, 코드로 그린 `Texture2D`(쪽마다 캐시, `OnDestroy`에서 파괴).
-028이 이미 만든 것(029가 이어서 씀): 칠판 판 (2.5, 1.65, −2.97) 0.80 × 0.55, 앞면 z = −2.98(그림 없음), 책상 위 소품 배치(`Scripts/Gameplay/README.md`), 시트 재질은 `FoldTable` 소유(C-191).
+028이 만든 것(029가 이어서 씀): 칠판 판 (2.5, 1.65, −2.97) 0.80 × 0.55, 앞면 z = −2.98, 책상 위 소품 배치(`Scripts/Gameplay/README.md`), 시트 재질은 `FoldTable` 소유(C-191). 연출 값은 `Scripts/World/README.md`.
+
+**소유 (029 구현, DECISIONS 2026-11-29 029 범위 행)**: `WorldProps`는 `OrigamiApp`이 아니라 `WorkshopView`의 자식 GameObject `WorldProps`다(`app.Workshop.WorldProps`). `WorkshopView`가 부모 `OrigamiApp`(`GetComponentInParent`)을 찾으면 한 번 `Bind(app.Flow, app.Table)`, `Refresh(snapshot)`에서 `Show`, `Tick(dt)`에서 `Refresh(app.Table.LastPointer, app.CameraRig.Camera, dt)`를 부른다(C-193 7단계). 앱 없이 만든 `WorkshopView`(시험)는 스냅샷만 보여 준다. World는 Gameplay를 모른다.
 
 ```csharp
 public enum PropPlacement { Home = 0, Slid, Hidden }
+public static class PropSlide                                  // 겹침 피하기 순수 규칙 (시험용 공개)
+{
+    public static PropPlacement Target(Rect? paper, Rect home, int outward, float limitOffset, out float offset);
+    public static float Step(float current, float target, float speed, float dt);
+}
 public sealed class WorldProps : MonoBehaviour
 {
     public const float PaperMargin = 0.01f;                    // 종이 경계 여유 (m)
     public const float BookMinX = 1.875f, StackMaxX = 3.1f;    // 밀려날 수 있는 끝(책상 끝 1.8 / 3.2 − 소품 반폭)
     public const float SlideSpeed = 3.0f;                      // m/s (가장 긴 밀림 0.405m < 0.15초)
-    public void Bind(ScreenFlow flow, FoldTable table);        // OrigamiApp이 만들 때 한 번 (Gameplay 타입을 받지 않음 — 순환 없음)
-    public void Refresh(PointerFrame pointer, Camera camera, float dt);   // ProcessFrame 7단계: 스냅샷·종이 경계·책 클릭. camera = 리그 카메라
+    public void Bind(ScreenFlow flow, FoldTable table);        // WorkshopView가 한 번 (Gameplay 타입을 받지 않음 — 순환 없음). 둘 다 null 가능
+    public void Show(GameSnapshot snapshot);                   // 스냅샷 참조가 바뀐 때만 각 보기에 (null → 1일·종이 0·가격표 0)
+    public void Refresh(PointerFrame pointer, Camera camera, float dt);   // C-193 7단계: Show(flow 스냅샷) → 겹침 피하기 → 책 클릭 → 가격표 튀어나옴. camera = 리그 카메라(null → 책 클릭 없음)
     public CalendarView Calendar { get; } public PaperStackView PaperStack { get; } public DeskBookView DeskBook { get; }
     public PriceTagsView PriceTags { get; } public BoardView Board { get; }
 }
-public sealed class CalendarView : MonoBehaviour   { public int ShownDay { get; } public int CrossCount { get; } public int CircledCell { get; } public Vector3 Center { get; } }
-public sealed class PaperStackView : MonoBehaviour { public int SheetCount { get; } public string TagText { get; } public Vector3 TagCenter { get; } public PropPlacement Placement { get; } public Bounds Bounds { get; } }
-public sealed class DeskBookView : MonoBehaviour   { public Vector3 Center { get; } public Bounds Bounds { get; } public PropPlacement Placement { get; } public bool HitTest(Ray ray); }
-public sealed class PriceTagsView : MonoBehaviour  { public int TagCount { get; } public IReadOnlyList<string> Texts { get; } public IReadOnlyList<int> Stars { get; } public IReadOnlyList<bool> PopularPrice { get; } }
-public sealed class BoardView : MonoBehaviour      { public string ShownModelId { get; } public string MultiplierText { get; } }
+public sealed class CalendarView : MonoBehaviour   { public static readonly Vector3 HomeCentre; /* (3.99, 1.50, 0.0) */ public int ShownDay { get; } public int CrossCount { get; } public int CircledCell { get; } public bool HasStar { get; } public Vector3 Center { get; } public void Show(int day); }
+public sealed class PaperStackView : MonoBehaviour { public static readonly Vector3 HomeCentre; /* (2.72, 0.76, 1.6) */ public int SheetCount { get; } public string TagText { get; } public Vector3 TagCenter { get; } public PropPlacement Placement { get; } public float Offset { get; } public Bounds Bounds { get; } public static Rect HomeFootprint { get; } public void Show(int sheetsLeft); }
+public sealed class DeskBookView : MonoBehaviour   { public static readonly Vector3 HomeCentre, Size; /* (2.28, 0.765, 1.6), (0.15, 0.03, 0.21) */ public Vector3 Center { get; } public Bounds Bounds { get; } public PropPlacement Placement { get; } public float Offset { get; } public static Rect HomeFootprint { get; } public bool HitTest(Ray ray); }
+public sealed class PriceTagsView : MonoBehaviour  { public const int SlotCount = 5; public int TagCount { get; } public IReadOnlyList<string> Texts { get; } public IReadOnlyList<int> Stars { get; } public IReadOnlyList<bool> PopularPrice { get; } public void Show(GameSnapshot s); public void Tick(float dt); }
+public sealed class BoardView : MonoBehaviour      { public string ShownModelId { get; } public string MultiplierText { get; } public void Show(string modelId); }
 ```
+- 각 보기의 그 밖 공개 상수(크기·위치·튀어나옴 0.2초 등)는 코드가 정본이고 계약이 아니다(`Scripts/World/README.md`).
 
 | 보기 | 자료 (Core 읽기 API) | 바뀌는 때 | 규칙 |
 |---|---|---|---|
-| 달력 | `Snapshot.Day` | `Day`가 바뀐 프레임 | `CrossCount` = Day − 1(칸 1..Day−1에 X), `CircledCell` = Day, 7칸에 별 아이콘, 위치 (3.95, 1.50, 0.0) 동쪽 벽(§6.7) |
+| 달력 | `Snapshot.Day` | `Day`가 바뀐 프레임 | `CrossCount` = Day − 1(칸 1..Day−1에 X), `CircledCell` = Day, 7칸에 별 아이콘(`HasStar`), 위치 (3.99, 1.50, 0.0) 동쪽 벽(§6.7의 3.95에서 허용 ±0.05 안, 벽 4.0에서 1 cm) |
 | 종이 더미 | `Snapshot.SheetsLeft` (0..5) | 스냅샷이 바뀐 프레임(`TakeSheet` 다음 프레임 안) | `SheetCount` = SheetsLeft, `TagText` = 그 숫자(0이면 "0"), 집 위치 (2.72, 0.76, 1.6), 꼬리표 z = 1.47 |
 | 책상 책 | `Snapshot.Mode`, `BookOpen` | 매 프레임 | 집 위치 (2.28, 0.765, 1.6), 0.15 × 0.21 × 0.03 |
-| 가격표 | `Snapshot.Display[i]`(`ModelId`, `Grade`), `Snapshot.Day`, `Snapshot.PopularModelId` | `Display` 참조가 바뀐 프레임 | 칸 i(x = 1.7 + 0.4·i)에 1개, `Texts[i]` = `Pricing.SalePrice(ModelId, Grade, Day)`의 숫자, `Stars[i]` = 등급 별 수(1~3), `PopularPrice[i]` = ModelId == PopularModelId(숫자 빨강). 정산 뒤 0개 |
+| 가격표 | `Snapshot.Display[i]`(`ModelId`, `Grade`), `Snapshot.Day`, `Snapshot.PopularModelId` | `Display` 참조 또는 `Day`가 바뀐 프레임 | 칸 i(x = 1.7 + 0.4·i, y 1.0, z −2.05)에 1개, `Texts[i]` = `Pricing.SalePrice(ModelId, Grade, Day)`의 숫자, `Stars[i]` = 등급 별 수(1~3), `PopularPrice[i]` = ModelId == PopularModelId(숫자 주홍 `#C0301C` + 2 px 밑줄, `WorldPalette.PopularRed` — DECISIONS 2026-11-29 가격표 색 행, ORIGAMI-034. 그 밖 숫자는 잉크 `#2E170A`). 정산 뒤 0개 |
 | 칠판 | `Snapshot.PopularModelId`, 실루엣 = `BookPages.Get(BookLayout.CoverPage(id), 빈 목록).Cover`(`Silhouette`, `RotationDeg`) → `DiagramRaster.RenderShape(…, grey: false, 256)` | `Day`가 바뀐 프레임 | `ShownModelId` = PopularModelId(보유와 무관), `MultiplierText` = `RuleConstants.PopularPct`로 만든 "×1.5" |
 
 - 위치 AC(F-007 AC-06, F-013 AC-03)는 **종이 없음 또는 새 종이** 상태에서 잰다(DECISIONS 2026-11-29). 새 종이(±1, 월드 x ∈ [2.4, 2.6]) + 여유 0.01은 집 위치의 책(x ∈ [2.205, 2.355])·종이 더미(x ∈ [2.62, 2.82])와 겹치지 않는다.
@@ -1316,10 +1333,11 @@ public sealed class BoardView : MonoBehaviour      { public string ShownModelId 
   3. 끝까지 가도 겹침 → `Hidden`: 렌더러를 끈다(종이 더미는 꼬리표도). 흐리게(반투명) 하지 않는다 — Standard Fade 변형과 정렬 문제를 피하고 결정적이게.
   - 현재 오프셋은 목표로 `SlideSpeed`로 직선 이동(즉시 아님, 0.15초 안). `Hidden`은 목표가 정해진 프레임에 바로 적용하고, 다시 겹치지 않으면 같은 속도로 돌아온다. 종이가 없으면 목표 0.
   - 경계는 Core 상태가 아니라 화면의 종이(애니메이션 중이면 시작·끝 모양의 합)다. 규칙 상태는 바뀌지 않는다.
-- **책 클릭(F-007 AC-06)**: 앉음 ∧ 덮개 없음 ∧ `!Pointer.OverGui`에서, `LeftDown` 프레임에 `ProcessFrame` 4단계 뒤 `Table.IsDragging == false`(종이를 잡지 않음)이고 `DeskBook.HitTest(카메라.ScreenPointToRay(Pointer.ScreenPosition))`이면 "누름 시작", 이어서 `LeftUp` 프레임에 다시 `HitTest`가 참이면 `Flow.ToggleBook()`(= B: 닫혀 있으면 `OpenBook`, 펴져 있으면 `CloseBook`). 누른 곳에 종이(잡기 판정)가 있으면 종이가 우선하고 책은 열리지 않는다. 종이에서 시작한 끌기를 책 위에서 놓아도 접기로만 처리된다. `Hidden`이면 `HitTest` = false. 걷기 중에는 장식(E 대상 아님, Core 대상 추가 없음).
+- **책 클릭(F-007 AC-06)**: 앉음 ∧ 덮개 없음 ∧ `Pointer.HasPaperPoint` ∧ `!Pointer.OverGui`에서, 광선 = 카메라 위치 → `Table.PaperToWorld(Pointer.PaperPoint, Table.TopLayer)`(C-191 "만들지 않은 멤버 대신" — `ScreenPosition` 없이 같은 마우스 광선). `LeftDown` 프레임에 `ProcessFrame` 4단계 뒤 `Table.IsDragging == false`(종이를 잡지 않음)이고 `DeskBook.HitTest(광선)`이면 "누름 시작", 이어서 `LeftUp` 프레임에 다시 `HitTest`가 참(이고 끄는 중이 아님)이면 `Flow.ToggleBook()`(= B: 닫혀 있으면 `OpenBook`, 펴져 있으면 `CloseBook`). 누른 곳에 종이(잡기 판정)가 있으면 종이가 우선하고 책은 열리지 않는다. 종이에서 시작한 끌기를 책 위에서 놓아도 접기로만 처리된다. `Hidden`이면 `HitTest` = false. 걷기 중에는 장식(E 대상 아님, Core 대상 추가 없음).
 - 소품 배치는 §6.1 새 소품 규칙(가구 상자 안/위, 벽에서 0.15 이하, 머리 위 2.0 이상)을 따르고 Core 장애물을 늘리지 않는다. 모든 소품은 C-190 템플릿 재질 또는 `Unlit`(숫자·아이콘 카드)만 쓴다.
 - 테스트(029): 1~7일 달력 각각, 종이 더미 5→4→0, 가격표 예 "8"(★2)·"4"(★1)·"12"(★3, F-011 AC-03), 칠판 1~7일 = CONTENT §5, 겹침 3단계(새 종이 Home / 오른쪽으로 길게 접은 종이 → 종이 더미 Slid / 책상 끝까지 덮는 종이 → Hidden), 책 클릭과 잡기 우선, 기본 접기 시점·시작 시점의 뷰포트 위치(카메라 화면비 16/9).
-- `PointerFrame`(C-191)에 `public Vector2 ScreenPosition;`(픽셀, `Input.mousePosition`)을 더한다(029). 테스트는 직접 넣는다.
+- 계획했던 `PointerFrame.ScreenPosition`은 만들지 않았다(029 범위에 `PointerFrame.cs`·`InputReader.cs` 없음, DECISIONS 2026-11-29). 테스트는 `PaperPoint`(책 위를 지나는 점)를 직접 넣는다.
+- 책이 열려 있을 때 책상 책 클릭으로 닫기는 책 화면이 책상 책을 가리지 않을 때만 된다(`OverGui`). 닫기의 기본 수단은 C-193 1단계(앉음 B·"책" 버튼, 책장 Esc·E·B·"닫기")다(DECISIONS 2026-11-29 F-007 AC-06 행).
 
 ## C-196 아트 에셋 파이프라인 (Editor `Origami.EditorTools.ArtImportRules`, ORIGAMI-017 → 개정 ORIGAMI-023) — ARCHITECTURE §14
 
@@ -1343,7 +1361,7 @@ public sealed class BoardView : MonoBehaviour      { public string ShownModelId 
 검증: 규칙별 Editor 테스트 `Tests/EditMode/ArtImport/`(생성한 작은 텍스처·OBJ), 가져온 결과 `Tests/PlayMode/AssetPipeline/`·`ArtSet/`(CI).
 소리 파일 가져오기의 약속은 C-197 "가져오기"(별도 `Editor/AudioImportRules`).
 
-## C-197 효과음 (`Origami.Runtime.Audio`, 새 폴더 `Scripts/Audio/`) — F-014, CONTENT_SPECS §6.9 (ORIGAMI-023 신설, 구현 ORIGAMI-031(대기), 파일 ORIGAMI-030(완료), 가져오기 규칙 ORIGAMI-033)
+## C-197 효과음 (`Origami.Runtime.Audio`, 새 폴더 `Scripts/Audio/`) — F-014, CONTENT_SPECS §6.9 (ORIGAMI-023 신설, 구현 ORIGAMI-031(완료), 파일 ORIGAMI-030(완료), 가져오기 규칙 ORIGAMI-033, ORIGAMI-036 동기화)
 
 (작업 번호 정정, ORIGAMI-033: 이 절의 옛 "029" = 파일 작업 ORIGAMI-030, 옛 "030" = 연결 작업 ORIGAMI-031 — ARCHITECTURE §13.1 대응표.)
 
@@ -1357,56 +1375,73 @@ public static class SoundIds
         PaperCrumple = "paper_crumple", FinishChime = "finish_chime", Book = "book", PageTurn = "page_turn", Coin = "coin", Sleep = "sleep";
     public static IReadOnlyList<string> All { get; }      // CONTENT §6.9 표 순서
     public static int Variants(string id);                 // 표의 변형 수 (모르는 id → 0)
-    public static float Volume(string id);                 // 표의 크기 0~1
+    public static float Volume(string id);                 // 표의 크기 0~1 (모르는 id → 0)
+    // 031 추가:
+    public const float ReferenceLevelDb = -20f;            // 표 크기가 기준으로 삼는 파일 크기 (dBFS, 가장 큰 100 ms RMS "Max100")
+    public static bool IsLoop(string id);                  // amb_room / amb_fire → true
+    public static float FileLevelDb(string id);            // 그 id 파일의 Max100 (Audio/CREDITS.md: 대부분 −20, step·paper_crumple·finish_chime −22, coin −23.5, 반복 소리 = 기준). 모르는 id → 기준
+    public static float PlayVolume(string id);             // 실제 AudioSource 크기 = min(1, Volume × 10^((ReferenceLevelDb − FileLevelDb)/20)). 모르는 id → 0
 }
 public readonly struct SoundRequest
 {
-    public string Id { get; } public int Variant { get; }  // 1부터, 차례로 돌림(1, 2, …, n, 1, …)
-    public int Frame { get; } public double Time { get; }  // ProcessFrame 번호, 누적 dt (초)
-    public bool Played { get; }                            // 클립이 있어 실제로 PlayOneShot/Play 했음 (없으면 false, 기록은 남음)
+    public SoundRequest(string id, int variant, int frame, double time, bool played);
+    public string Id { get; } public int Variant { get; }  // 1부터, 차례로 돌림(1, 2, …, n, 1, …). 예외: book은 펴기 1·닫기 2 고정. 모르는 id → 0
+    public int Frame { get; } public double Time { get; }  // Observe 호출 번호(첫 호출 전 0), Tick에 준 dt 누적 (초)
+    public bool Played { get; }                            // 클립이 로드되어 PlayOneShot 했음 (없으면 false, 기록은 남음)
 }
 public sealed class SoundBoard : MonoBehaviour
 {
+    public const string FireObjectName = "FireSound";      // 031: 3D 불 소리 GameObject 이름
     public const string ResourcesFolder = "Audio/";        // Resources 키 = "Audio/<id>_<변형>" (예 "Audio/step_3"), 반복 소리는 "Audio/<id>"
     public const float StepDistance = 0.7f, CoinInterval = 0.12f, PauseVolumeScale = 0.3f;
     public static readonly Vector3 FirePosition = new Vector3(-3.85f, 0.45f, -1.4f);
     public const float FireMinDistance = 1f, FireMaxDistance = 8f;
-    public void Bind(ScreenFlow flow, FoldTable table, Camera listenerCamera);   // OrigamiApp이 만들 때 한 번 (Gameplay 타입을 받지 않음)
+    public const int MaxRequests = 4096;                   // 031 (리뷰 W-1): Requests에 남기는 최대 개수, 넘으면 가장 오래된 것부터 버림
+    public void Bind(ScreenFlow flow, FoldTable table, Camera listenerCamera, Transform loopParent = null);
+                                                          // OrigamiApp이 만들 때 한 번 (Gameplay 타입을 받지 않음). loopParent = 불 소리의 부모 (앱은 Workshop을 줌, null → 이 GameObject, 처음 한 번만)
+    public void UseListener(Camera camera);               // 031: 그 카메라에 AudioListener 정확히 1개(없으면 붙임). null·같은 카메라 → 아무것도 안 함. ProcessFrame 8단계가 매 프레임 리그 카메라로 부름
+    public Camera ListenerCamera { get; }                 // 031: 리스너를 단 카메라 (없으면 null)
+    public void Rebaseline();                             // 031: 기준값·대기 소리·예약 동전·걸은 거리를 잊음 → 다음 Observe는 기준값만. DebugApplyState가 부름
     public void Observe(float walkedMetres);              // ProcessFrame 8단계: flow·table 상태 변화 → 일회성 요청 (아래 표)
     public void Tick(float dt);                           // 예약된 동전 소리 진행, 일시정지 크기
-    public void Play(string id);                          // 일회성 요청 1개 (기록 + 재생 시도)
-    public IReadOnlyList<SoundRequest> Requests { get; }  // 일회성 요청 기록 (반복 소리 제외), ClearRequests 뒤부터
-    public void ClearRequests();
+    public void Play(string id);                          // 일회성 요청 1개 (기록 + 재생 시도). null·빈 id·반복 소리 id → 무시(기록 없음)
+    public IReadOnlyList<SoundRequest> Requests { get; }  // 일회성 요청 기록 (반복 소리 제외), ClearRequests 뒤부터, 최근 MaxRequests개
+    public int TotalRequests { get; }                     // 031: ClearRequests 뒤 전체 요청 수 (버린 것 포함)
+    public void ClearRequests();                          // 기록·TotalRequests만 비움 (변형 차례·예약 동전·시계는 계속)
     public int Count(string id);                          // Requests 중 id 개수
     public AudioSource LoopSource(string id);             // amb_room / amb_fire 소스, 그 밖 null
     public float MasterVolume { get; }                    // 1, 일시정지 덮개 열림이면 0.3
-    public static float Attenuation(AudioSource source, float distance);   // 소스 설정(rolloffMode Linear, min/max)으로 계산한 거리 감쇠 0~1
+    public static float Attenuation(AudioSource source, float distance);   // 소스 설정(Linear / Logarithmic / Custom, min/max, spatialBlend)으로 계산한 거리 감쇠 0~1
+    public static string ClipKey(string id, int variant); // 031: "Audio/step_3", 반복 소리는 "Audio/amb_fire"
 }
 ```
+- **배치 (031, DECISIONS 2026-11-29 소리 연결 행)**: `SoundBoard`는 `OrigamiApp` GameObject의 **컴포넌트**다(자식이 아님 — 앱의 자식 목록은 방·테이블·책·리그 그대로, 기존 시험 유지). 일회성 소스와 2D `amb_room`은 이 GameObject에, 3D `amb_fire`는 `Workshop` 아래 자식 `FireSound`(위치 `FirePosition`)에 있다. 자체 `Update` 없음.
 
 | 요청 | 관찰하는 변화 (이전 프레임과 비교, 모두 기존 Core 읽기 API) |
 |---|---|
-| `step` | 3단계에서 실제로 움직인 거리 누적 ≥ 0.7m마다 1번(나머지 이월). 막혀 움직이지 않으면 0. 순간이동(모드 변화로 몸을 옮김)은 누적에 넣지 않고 누적을 0으로 |
+| `step` | 3단계에서 실제로 움직인 거리 누적 ≥ 0.7m마다 1번(나머지 이월). 막혀 움직이지 않으면 0. 걷기가 아닌 프레임·모드 변화·날 변화(몸을 옮기는 순간이동)는 누적을 0으로 |
 | `chair` | `Snapshot.Mode` Walking → Seated, Seated → Walking |
 | `paper_take` | `Flow.LastSheetChange.Serial` 증가 ∧ `Kind == Taken` |
-| `paper_fold` / `paper_crease` | `Table.AnimationEndSerial` 증가 ∧ `AnimationEndKind == Folded` / `Creased`(C-191, 애니메이션 끝) |
+| `paper_fold` / `paper_crease` | `LastSheetChange` 새 값 ∧ `Kind == Folded` / `Creased` → 소리 **대기**, `Table.IsAnimating == false`인 첫 관찰(같은 프레임 포함)에서 요청 = 테이블 애니메이션 0.4 / 0.6초 끝. 흐름에 직접 낸 접기(애니메이션 없음)는 바로. 대기 중 새 시트 변화가 오면 대기 소리를 먼저 낸다. (계획했던 `AnimationEndSerial`은 만들지 않음, C-191) |
 | `paper_flip` | `LastSheetChange` 새 값 ∧ `Kind == Flipped`(수락 시점) |
 | `paper_unfold` | `LastSheetChange` 새 값 ∧ `Kind ∈ {Undone, Unfolded}` (`Reset` = 새 런은 소리 없음) |
 | `finish_chime` | `Kind == Removed` ∧ `Snapshot.Display.Count` 증가 |
 | `paper_crumple` | `Kind == Removed` ∧ `Snapshot.FailureCount` 증가 (`Discard`, `Finish` → 구겨진 종이) |
-| `book` | `Snapshot.BookVisible` 바뀜(앉아서 펴기·닫기, 책장 읽기 열기·닫기) |
+| `book` | `Snapshot.BookVisible` 바뀜(앉아서 펴기·닫기, 책장 읽기 열기·닫기). 변형 고정: 펴기 = `book_1`(원본 bookOpen), 닫기 = `book_2`(bookClose) — 차례 돌림 아님 |
 | `page_turn` | `BookVisible` 유지 ∧ `Snapshot.BookPage` 바뀜 |
 | `coin` | `OwnedModelIds.Count` 증가 → 1번(`BuyPage` 수락). `Flow.PendingSettlement`가 새 객체(참조 비교) → `Lines.Count`번을 0, 0.12, 0.24…초에 예약(`Tick`에서 요청·기록) |
 | `sleep` | `PendingSettlement`가 새 객체 (= `Sleep(yes)` 수락) |
 
-- 거부된 명령은 스냅샷·`LastSheetChange`가 바뀌지 않으므로 요청 0(R-019). 끌기 취소(Esc)·막힌 이동도 0. 새 런·`DebugApplyState` 직후의 첫 관찰은 기준값만 잡고 요청하지 않는다.
-- 반복 소리: Bind 때 `amb_room`(2D, `spatialBlend` 0, 크기 0.20)과 `amb_fire`(3D, `spatialBlend` 1, `rolloffMode` **Linear**, min 1·max 8, 위치 `FirePosition`(= `NightLights.FirePosition`, 벽난로 점광 위치), 크기 0.70)를 `loop = true`, `playOnAwake = false`로 만들고 `Play()`한다.
+- 거부된 명령은 스냅샷·`LastSheetChange`가 바뀌지 않으므로 요청 0(R-019). 끌기 취소(Esc)·막힌 이동도 0. 첫 관찰·새 런(시트 변화 `Reset`)·날이 줄어듦·`Rebaseline`(= `DebugApplyState`) 직후의 관찰은 기준값만 잡고 요청하지 않는다.
+- 한 관찰 사이에 명령이 여러 개면 마지막 시트 변화만 보인다(게임은 한 프레임에 종류마다 명령 1개).
+- 반복 소리: `amb_room`(2D, `spatialBlend` 0)은 컴포넌트가 깰 때, `amb_fire`(3D, `spatialBlend` 1, `rolloffMode` **Linear**, min 1·max 8, `dopplerLevel` 0, 위치 `FirePosition`(= `NightLights.FirePosition`, 벽난로 점광 위치))는 첫 `Bind` 때 `loop = true`, `playOnAwake = false`로 만들고 클립이 있으면 `Play()`한다. 크기 = `PlayVolume`(반복 소리는 보정 없음: 0.20 / 0.70) × `MasterVolume`.
+- 일회성 크기 = `PlayOneShot(clip, PlayVolume(id))`, 소스 크기 = `MasterVolume`. 값 표는 `Scripts/Audio/README.md`(step 0.441, paper_crumple 0.755, finish_chime 0.629, coin 0.898, 그 밖 표 크기 그대로).
   `Attenuation`(Linear) = 1(d ≤ min), 1 − (d − min)/(max − min)(min < d < max), 0(d ≥ max) → 1m 1.0 > 6m 0.286(F-014 AC-01).
-  3D는 모노 파일(ORIGAMI-030: 28개 모두 Vorbis 모노 44.1 kHz, `amb_room` 24 s·`amb_fire` 12 s, 합계 539,464 B).
+  3D는 모노 파일(ORIGAMI-030: 28개 모두 Vorbis 모노 44.1 kHz, `amb_room` 12 s·`amb_fire` 24 s(`Audio/CREDITS.md`), 합계 539,464 B).
 - **가져오기 (ORIGAMI-033, `Editor/AudioImportRules`, ARCHITECTURE §14.10)**: `Assets/Game/Audio/Resources/Audio/` 바로 아래 `amb_*` 파일(반복 소리)은 `AudioClip.loadType == DecompressOnLoad` — `AudioClip.GetData`가 표본을 준다(PlayMode `AudioSet` 이음새 시험). 일회성 `<id>_<n>`은 Unity 기본(load type을 약속하지 않음). 그 밖(형식 Vorbis·품질·샘플 레이트)은 Unity 기본. `SoundBoard`는 load type에 기대지 않는다.
-- `AudioListener`는 `Bind`로 받은 카메라(리그 카메라)에 정확히 1개(없으면 붙인다).
-- 일시정지 덮개(`Overlay.PauseMenu`·`ConfirmNewRun`)가 열려 있으면 `AudioListener.volume`이 아니라 소스 크기 × `MasterVolume`(0.3). 창 포커스를 잃어도 소리는 계속(`Application.runInBackground`는 바꾸지 않음 — 플레이어 기본값).
-- 클립이 없으면(파일 누락) 요청은 기록되고 `Played = false`. 파일(ORIGAMI-030)이 이미 들어와 있으므로 031에서는 클립이 로드되는 id의 `Played`가 참이 된다(배치 모드에서 실제로 들리는지는 단언하지 않음).
+- `AudioListener`는 `Bind`/`UseListener`로 받은 카메라(리그 카메라)에 정확히 1개(없으면 붙인다). 리그가 카메라를 늦게 얻어도 8단계의 `UseListener`가 붙인다. PlayMode의 "2 audio listeners" 경고는 자동 앱과 시험 리그가 카메라를 하나씩 가져서 생기는 시험 전용이다(리뷰 031 W-3, 플레이어 로그 0개).
+- 일시정지 덮개(`Overlay.PauseMenu`·`ConfirmNewRun`)가 열려 있으면 `AudioListener.volume`이 아니라 소스 크기 × `MasterVolume`(0.3). 창 포커스를 잃었을 때: 코드는 소리를 멈추지 않고 `Application.runInBackground`도 바꾸지 않는다(`ProjectSettings.asset`이 없어 Unity 기본값). F-014의 "포커스를 잃어도 소리는 계속"이 실제로 되는지는 그 기본값에 달려 있고 **검증되지 않았다** — F-014 AC-06 플레이테스트 항목(리뷰 031 W-4). 바꿔야 하면 ProjectSettings를 다루는 architect 작업으로.
+- 클립이 없으면(파일 누락) 요청은 기록되고 `Played = false`. 파일(ORIGAMI-030) 28개가 다 있으므로 게임에서는 알려진 id의 `Played`가 참이다(배치 모드에서 실제로 들리는지는 단언하지 않음). 시험: `Tests/PlayMode/Audio/SoundBoardTests.cs`(CI 22/22, QA ORIGAMI-031).
 - 테스트 방법(F-014): AC-01 = `LoopSource`의 `loop`·`spatialBlend`·`rolloffMode`·min/max·위치 + `Attenuation(1) > Attenuation(6)`, `isPlaying`은 `!Application.isBatchMode`일 때만 단언(배치 모드는 기록만). AC-02 = W 1초(0.02 × 50) 뒤 `Count(step) ∈ [3, 5]`, 벽에 막힌 1초 뒤 0. AC-03 = `ClearRequests` 뒤 `Sit`·`TakeSheet`·FoldTable 끌기(0.4초 애니메이션 끝까지 프레임 진행)·`Finish`(구겨짐) → 각 1번, 종이 없을 때 `Undo` 거부 → 0. AC-04 = 정산 뒤 0.6초 진행 → `coin` 5번, 진열 0개 정산 0번, `BuyPage` 수락 1번·거부 0번. AC-05(크기·출처)는 ORIGAMI-030의 파일 검사(완료).
 
 ## C-198 CI 스크린숏 (`Origami.Runtime.Systems.ShotTour`, `ShotPoses`) — ORIGAMI-022, 데이터 계약 ORIGAMI-023, 구현 025·027·028 (ORIGAMI-033 동기화)
@@ -1418,10 +1453,11 @@ public static class ShotPoses
     public sealed class Pose
     {
         public Pose(string name, Vector3 position, Vector3 lookAt, bool seated = false, bool sheet = false, int day = 1,
-                    bool seatedCamera = false, bool post = true, bool deferred = false);
+                    bool seatedCamera = false, bool post = true, bool deferred = false, int display = 0);   // display: 029
         public string Name { get; } public Vector3 Position { get; } public Vector3 LookAt { get; }
         public bool Seated { get; } public bool Sheet { get; } public int Day { get; }
         public bool SeatedCamera { get; } public bool Post { get; } public bool Deferred { get; }
+        public int Display { get; }                                // 029 (리뷰 W-2): 판매대 진열 작품 수 0..5 (가격표가 샷에 보이게)
     }
     public static IReadOnlyList<Pose> All { get; }
 }
@@ -1444,7 +1480,7 @@ public sealed class ShotTour : MonoBehaviour   // 공개 상수·Report/Entry �
 | 1 | `door` | (−2.9, 1.55, −2.5) → (1.0, 0.9, 1.2) | 022 |
 | 2 | `desk` | (2.5, 1.55, 0.15) → 책상 (2.5, 0.8, 1.6) | 022 |
 | 3 | `seated` | 앉음 + 종이, `SeatedCamera`(접기 시점) | 022 |
-| 4 | `counter` | (2.5, 1.55, −0.8) → (2.5, 1.0, −2.3) | 022 |
+| 4 | `counter` | (2.5, 1.55, −0.8) → (2.5, 1.0, −2.3), 진열 3개(`display: 3`) | 022, 진열 029 |
 | 5 | `bed` | (−1.4, 1.55, 0.4) → (−3.0, 0.5, 2.0), 2일째 | 022 |
 | 6 | `desk_nopost` | `desk`와 같음, 후처리 끔 | 022 |
 | 7 | `desk_deferred` | `desk`와 같음, Deferred | 022 |
@@ -1452,13 +1488,14 @@ public sealed class ShotTour : MonoBehaviour   // 공개 상수·Report/Entry �
 | 9 | `walk_start` | 시작 위치 (−1.6, 1.55, 0.0) → 동쪽 수평 (−0.6, 1.55, 0.0) | 027 |
 | 10 | `fireplace` | (−1.6, 1.55, −1.4) → 서쪽 벽 벽난로 (−4.0, 0.7, −1.4) | 028 (리뷰 W-1) |
 | 11 | `door_inside` | (−2.0, 1.55, −0.8) → 문 (−3.0, 1.0, −3.0) | 028 (리뷰 W-1) |
+| 12 | `calendar` | 시작 위치 (−1.6, 1.55, 0.0) → 동쪽 벽 달력 (3.99, 1.5, 0.0), 4일째 | 029 |
 
 - 선 샷(`SeatedCamera` 아님)은 027부터 보이지 않는 몸도 눈 아래에 둔다: `ShotTour.BodyPose`(internal)가 `Position`/`LookAt`에서 바닥 (x, z)·요(0 = 북, 90 = 동)·피치를 계산하고 `OrigamiApp.SetCharacterPose`로 놓는다.
 - 투어 동안 `WorkshopView.FlickerFrozen = true`(internal, 028 리뷰 F-2): 벽난로·촛불이 기본 세기라 프레임 시간과 상관없이 같은 빛으로 찍힌다.
-- `calendar` 행은 아직 없다 — ORIGAMI-029(월드 UI)가 더한다(시작 위치 (−1.6, 1.55, 0.0)에서 달력 (3.95, 1.5, 0.0)).
-- **포즈 표가 유일한 변경 지점**이다. 뒤 작업은 `ShotPoses.All`의 행만 더하거나 고치고 `ShotTour` 동작은 바꾸지 않는다. 한 번에 한 작업만(직렬) 고친다. 지금까지: ORIGAMI-025(책상 구석, 행 그대로), ORIGAMI-027(1인칭 — `walk_start` 추가, 선 샷 몸 배치), ORIGAMI-028(방 전체 — `fireplace`·`door_inside` 추가). 다음: ORIGAMI-029(`calendar` 행). `_deferred` 행은 정리해도 된다(지우는 작업이 Render 시험을 같이 확인).
+- `calendar` 행은 ORIGAMI-029가 더했다(달력 위치는 코드 값 3.99, C-195).
+- **포즈 표가 유일한 변경 지점**이다. 뒤 작업은 `ShotPoses.All`의 행만 더하거나 고치고 `ShotTour` 동작은 바꾸지 않는다. 한 번에 한 작업만(직렬) 고친다. 지금까지: ORIGAMI-025(책상 구석, 행 그대로), ORIGAMI-027(1인칭 — `walk_start` 추가, 선 샷 몸 배치), ORIGAMI-028(방 전체 — `fireplace`·`door_inside` 추가). ORIGAMI-029(`calendar` 행, `counter`의 진열 3개). `_deferred` 행은 정리해도 된다(지우는 작업이 Render 시험을 같이 확인).
 - 행 규칙: `Name`은 `[a-z0-9_]`, 겹치지 않음, 파일 이름 `<Name>.png`/`<Name>_rt.png`. 첫 행은 가장 긴 예열을 받는 `door`. 이름에 "seated"가 있으면 종이 시점(check_shots의 종이 밝기 검사). `X`와 `X_nopost`는 짝(가장자리 어둡게 비교) — `desk`/`desk_nopost`는 지우지 않는다(EditMode Render·PlayMode Render 테스트가 쓴다). `Day` 1..7, `Sheet`는 `Seated`일 때만 의미, `SeatedCamera`이면 Position/LookAt 무시.
-- 상태는 내부 훅 `OrigamiApp.DebugApplyState(seated, sheet, day)`(공개 명령만으로 상태를 만듦)와 `CameraRigSuspended`로 만든다. ORIGAMI-027이 `CharacterView`를 지우면서 이 두 훅을 1인칭 몸·시선으로 옮겼다(동작 같음).
+- 상태는 내부 훅 `OrigamiApp.DebugApplyState(seated, sheet, day, displayPieces = 0)`(공개 명령만으로 상태를 만듦, `displayPieces` = `Pose.Display` 029)와 `CameraRigSuspended`로 만든다. ORIGAMI-027이 `CharacterView`를 지우면서 이 두 훅을 1인칭 몸·시선으로 옮겼다(동작 같음).
 - 판정: 분위기는 **플레이어(Windows) 스크린숏** 기준(DECISIONS 2026-11-29). **엄격한 밝기 기준(check_shots)은 이름에 `_rt`가 없는 플레이어 화면 샷에만** 적용하고, `_rt`(렌더 텍스처 복사본)와 에디터 RT 샷(Gamma)은 참고용이다(DECISIONS 2026-11-29 "strict 밝기 기준" 행).
 - 의존 예외: `ShotTour`는 `Systems`에 있지만 `Gameplay`(`OrigamiApp`, `CameraRig`, `FoldTable`)를 쓴다(ARCHITECTURE §2 예외, CODING_CONVENTION). Gameplay는 ShotTour를 모른다.
 
@@ -1474,3 +1511,4 @@ public sealed class ShotTour : MonoBehaviour   // 공개 상수·Report/Entry �
 | 2026-11-28 | ORIGAMI-017 | C-195 아트 에셋 파이프라인(가져온 결과의 약속: Resources 키, 머티리얼, Legacy 클립 이름). 기존 계약 변경 없음 |
 | 2026-11-29 | ORIGAMI-023 | 1인칭·밤 공방 계약. C-190 템플릿 재질(`MaterialTemplate`, `FromTemplate`)·월드 UV 상자·`Quad`; C-191 `PaperToWorld`·`TryGetPaperWorldBounds`·애니메이션 끝 일련번호, `PointerFrame.ScreenPosition`(C-195); C-193 1인칭 전면 개정(`InputFrame.Look`/`Unfocused`, `CursorPolicy` 진리표, `CameraRig` 눈높이 1.55·FOV 60/50·0.6초 전환, `Bounds.IntersectRay` 대상 점, 강조, `CharacterView`·3인칭 상수·`UpdateCutaway` 삭제); C-194 HUD = 동전 + 돈; C-195 월드 소품(신설, 종이 겹침 규칙·책 클릭 잡기 우선); C-196 = 옛 C-195 아트 파이프라인(재질 종류·맵 연결·크기 등급, CasualMale 삭제 반영); C-197 효과음(소리 요청 기록); C-198 스크린숏 포즈 표. C-180·C-192 API 변경 없음(C-180에 600초·NaN 문구 보완) |
 | 2026-11-29 | ORIGAMI-033 | 구현과 동기화(코드 변경 없음, Editor 가져오기 규칙만 추가): C-190에 025·028이 만든 공개 멤버(`Materials.TemplateKey`/`Textured`/`PaperSheet`/속성 이름 상수, `MeshFactory.Cylinder(…, metresPerTile)`, `RoomKit`, `Flicker`, `NightSky`, `NightLights` 표·`Spec`·반사 탐침, `PostVolume` 값) 추가; C-191 `PaperFrontMaterial`/`PaperBackMaterial`/`SheetRendererStatic`/`Flap`(028), `PaperToWorld` 등은 029·031 대기로 표시; C-193 `WorkshopView.Tick`(028), 7단계에 `Tick`, 강조 배율 (1.25, 1.145, 1.02), `WorldProps`/`Sound`는 029/031; C-195 구현 작업 029; C-196 Crafter 애니메이션 검사 삭제(028)·`ArtKeys` 목록; C-197 작업 번호 029→030(파일)·030→031(연결) 정정 + `amb_*` DecompressOnLoad 가져오기 약속(`AudioImportRules`); C-198 포즈 표 11행(`walk_start` 027, `fireplace`·`door_inside` 028), 몸 배치·흔들림 고정·`_rt` 참고용. 옛 이름 "025가 CharacterView 삭제"를 027로 정정. 기존 시그니처 변경 없음 |
+| 2026-11-29 | ORIGAMI-036 | 029·031·034 실제 코드와 동기화(코드 변경 없음): C-191 `ScreenPosition`·`AnimationEndSerial`/`Kind`는 만들지 않음(대신 `PaperToWorld` 광선·`IsAnimating`), internal `LastPointer`/`TopLayer`; C-193 `WorldProps`는 `Workshop.WorldProps`(앱에 없음), `Sound`는 앱 컴포넌트, 7·8단계 실제 순서, 책 닫기 키, `DebugApplyState(…, displayPieces)`; C-194 `GuiLayout` 화면 규칙(높이 1/720), `LookHint` 위치; C-195 소유·광선·`Show`/`PropSlide`·달력 3.99·가격표 `#C0301C` + 밑줄; C-197 `Bind(…, loopParent)`·`UseListener`·`Rebaseline`·`ListenerCamera`·`ClipKey`·`FireObjectName`·`MaxRequests`/`TotalRequests`·`SoundIds.IsLoop`/`FileLevelDb`/`PlayVolume`/`ReferenceLevelDb`, 책 변형 고정, 반복 소리 길이 정정(room 12 s, fire 24 s), 포커스 소리 미검증; C-198 `Pose.Display`·`calendar` 행 |

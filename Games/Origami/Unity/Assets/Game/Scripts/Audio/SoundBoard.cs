@@ -46,6 +46,9 @@ namespace Origami.Runtime.Audio
 
         public const float FireMinDistance = 1f, FireMaxDistance = 8f;
 
+        /// <summary>Most requests kept in <see cref="Requests"/>; older ones are dropped (review 031 W-1: bounded log in play).</summary>
+        public const int MaxRequests = 4096;
+
         private readonly List<SoundRequest> _requests = new List<SoundRequest>();
         private readonly Dictionary<string, int> _nextVariant = new Dictionary<string, int>();
         private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
@@ -73,8 +76,11 @@ namespace Origami.Runtime.Audio
         private int _failures;
         private SettlementResult _settlement;
 
-        /// <summary>One-shot requests since the last <see cref="ClearRequests"/> (loops are not logged), oldest first.</summary>
+        /// <summary>The last (up to <see cref="MaxRequests"/>) one-shot requests since <see cref="ClearRequests"/> (loops not logged), oldest first.</summary>
         public IReadOnlyList<SoundRequest> Requests => _requests;
+
+        /// <summary>All one-shot requests since the last <see cref="ClearRequests"/>, including those dropped beyond <see cref="MaxRequests"/>.</summary>
+        public int TotalRequests { get; private set; }
 
         /// <summary>1, or <see cref="PauseVolumeScale"/> while the pause menu / new-run confirmation is open (updated by Tick/Observe).</summary>
         public float MasterVolume { get; private set; } = 1f;
@@ -234,7 +240,11 @@ namespace Origami.Runtime.Audio
         }
 
         /// <summary>Clears <see cref="Requests"/> (variant turns, scheduled coins and the clock continue).</summary>
-        public void ClearRequests() => _requests.Clear();
+        public void ClearRequests()
+        {
+            _requests.Clear();
+            TotalRequests = 0;
+        }
 
         /// <summary>Number of <see cref="Requests"/> with <paramref name="id"/>.</summary>
         public int Count(string id)
@@ -375,7 +385,9 @@ namespace Origami.Runtime.Audio
                     played = true;
                 }
             }
+            if (_requests.Count >= MaxRequests) _requests.RemoveRange(0, _requests.Count - MaxRequests + 1);
             _requests.Add(new SoundRequest(id, variant, _frame, _time, played));
+            TotalRequests++;
         }
 
         private void FlushArmed()

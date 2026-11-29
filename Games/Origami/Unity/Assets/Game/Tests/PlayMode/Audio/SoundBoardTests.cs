@@ -170,6 +170,7 @@ namespace Origami.Tests.PlayMode.Audio
         [Test]
         public void F014_SittingDown_TeleportIsNoStep()
         {
+            Frame();   // first Observe takes the base values (C-197)
             Sound.ClearRequests();
             _rig.SitAndSettle();
             _rig.Stand();
@@ -357,6 +358,7 @@ namespace Origami.Tests.PlayMode.Audio
         [Test]
         public void F014_BookshelfOpenTurnClose()
         {
+            Frame();   // first Observe takes the base values (C-197)
             Sound.ClearRequests();
             Assert.IsTrue(Flow.Interact(InteractTargets.Bookshelf).Accepted);
             Frame();
@@ -521,6 +523,21 @@ namespace Origami.Tests.PlayMode.Audio
             Sound.Tick(float.NaN);
             Sound.Tick(-1f);
             Assert.AreEqual(2, Sound.Requests.Count);
+        }
+
+        [Test]
+        public void RequestLog_KeepsTheLastMaxRequests_AndCountsAll()
+        {
+            Sound.ClearRequests();
+            int n = SoundBoard.MaxRequests + 5;
+            for (int i = 0; i < n; i++) Sound.Play(SoundIds.Coin);
+            Assert.AreEqual(SoundBoard.MaxRequests, Sound.Requests.Count, "oldest dropped");
+            Assert.AreEqual(n, Sound.TotalRequests);
+            Assert.AreEqual(SoundBoard.MaxRequests, Sound.Count(SoundIds.Coin));
+            Assert.AreEqual(5 % 3 + 1, Sound.Requests[0].Variant, "first kept = the 6th request (variant turn 1,2,3)");
+            Sound.ClearRequests();
+            Assert.AreEqual(0, Sound.Requests.Count);
+            Assert.AreEqual(0, Sound.TotalRequests);
         }
 
         // ------------------------------------------------------------------ helpers

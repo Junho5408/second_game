@@ -12,6 +12,7 @@
 | 접기 끝 | `FoldTable`에 애니메이션 끝 일련번호가 없어(C-191 대기) 공개 상태로 판단: Folded/Creased 수락 → 대기, `IsAnimating`이 거짓인 첫 관찰에서 요청. 테이블 끌기는 0.4/0.6초 뒤, 흐름에 직접 낸 접기(애니메이션 없음)는 바로. 새 변화가 애니메이션을 끊으면 대기 소리를 먼저 낸다 |
 | 책 | 펴기 = `book_1`(bookOpen), 닫기 = `book_2`(bookClose) — 차례 돌림 대신 파일 내용에 맞춤 |
 | 동전 | `OwnedModelIds` 증가 1당 1번. 정산 = 새 `PendingSettlement` → `sleep` + `Lines.Count`번을 0.12초 간격으로 `Tick`에서 |
+| 기록 크기 | `Requests`는 최근 `MaxRequests`(4096)개만, `TotalRequests`는 전체 수(리뷰 W-1) |
 | 한 프레임에 명령 여러 개 | 마지막 시트 변화만 보인다(게임은 프레임당 명령 1개) |
 
 크기(`PlayVolume` = 표 크기 × 10^((−20 − 파일 Max100)/20), 최대 1; 파일 값은 `Audio/CREDITS.md`, 반복 소리는 보정 없음):

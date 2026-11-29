@@ -1,6 +1,6 @@
 # Origami 코딩 규칙 (v2)
 
-> 담당: architect · 갱신 ORIGAMI-008 (v1: ORIGAMI-002), ORIGAMI-017(아트 에셋 규칙), ORIGAMI-023(1인칭·밤 공방: 재질·조명·소리·테스트 배치·ShotTour 예외·예산). v1 규칙 중 그대로 유효한 것은 그대로 두고 v2 모듈·수치 규칙을 더했다.
+> 담당: architect · 갱신 ORIGAMI-008 (v1: ORIGAMI-002), ORIGAMI-017(아트 에셋 규칙), ORIGAMI-023(1인칭·밤 공방: 재질·조명·소리·테스트 배치·ShotTour 예외·예산), ORIGAMI-033(구현 동기화: 작업 번호, 방 부품·조명 규칙, 소리 가져오기 규칙). 계획 때의 작업 이름과 실제 ID의 대응은 ARCHITECTURE §13.1. v1 규칙 중 그대로 유효한 것은 그대로 두고 v2 모듈·수치 규칙을 더했다.
 
 ## Core (Assets/Game/Core)
 
@@ -52,18 +52,18 @@
 
 ## Runtime (Assets/Game/Scripts)
 
-- 네임스페이스 = 폴더: `Origami.Runtime.Systems`, `.Folding`, `.Book`, `.Gameplay`, `.UI`, `.World`(027), `.Audio`(030), 루트 `Origami.Runtime`(Bootstrap). 새 폴더도 `Scripts/Origami.Runtime.asmdef` 하나가 컴파일한다(asmdef 추가 없음).
+- 네임스페이스 = 폴더: `Origami.Runtime.Systems`, `.Folding`, `.Book`, `.Gameplay`, `.UI`, `.World`(029), `.Audio`(031), 루트 `Origami.Runtime`(Bootstrap). 새 폴더도 `Scripts/Origami.Runtime.asmdef` 하나가 컴파일한다(asmdef 추가 없음).
 - 게임 규칙·화면 전이·문구는 Core에 있다. Runtime은 입력 읽기, 그리기, 애니메이션, 카메라만. 버튼 핸들러는 `ScreenFlow` 메서드(또는 `BookPanel.Click…`)만 부른다.
 - **Update는 `OrigamiApp` 하나.** 다른 컴포넌트는 `ProcessFrame`/`Tick`/`Refresh`/`Observe`를 공개하고 `OrigamiApp`이 정해진 순서로 부른다(C-193). 시간은 인자 `dt`로만 받는다(`Time.deltaTime`을 읽는 곳은 `OrigamiApp.Update` 한 곳). 불꽃·촛불 흔들림도 `dt` 누적 시간 + 고정 시드 함수.
 - **예외 — `Systems/ShotTour`**(CI 스크린숏 디버그 도구, C-198, ARCHITECTURE §2·A2-29): 자체 코루틴(`StartCoroutine`)으로 돌고, 프레임 시간 측정에만 `Time.unscaledDeltaTime`을 읽고, Systems에 있으면서 Gameplay(`OrigamiApp` 내부 훅, `CameraRig`, `FoldTable`)를 참조한다. 이 세 가지는 `ShotTour`에만 허용되며 다른 코드가 따라 하지 않는다. 게임 상태는 공개 `ScreenFlow` 명령으로만 만든다(`DebugApplyState`).
 - **OnGUI는 `OrigamiGui` 하나.** 다른 UI 컴포넌트는 `Draw(Rect)`만 공개한다.
 - 입력: 레거시 Input Manager만(`Input.GetKey/GetKeyDown/GetMouseButton*/mousePosition/mouseScrollDelta/GetAxisRaw("Mouse X"/"Mouse Y")`, `Application.isFocused`), 읽는 곳은 `InputReader` 한 곳. 커서 잠금 결정은 `CursorPolicy.Locked` 하나, 적용(`Cursor.lockState`)은 `CursorPolicy.Apply` 하나. `com.unity.inputsystem` 쓰지 않음. 읽기(`Read`)와 처리(`ProcessFrame(InputFrame, dt)`)를 분리해 테스트는 처리만 호출한다.
 - **`GameObject.CreatePrimitive`, Collider, Rigidbody, `Physics.*`, `Physics2D.*` 금지**(ARCHITECTURE §7: 물리 모듈은 의존으로 해석되어 있지만 쓰지 않는다). 메시는 `MeshFactory`/`PaperMeshBuilder`, 종이 위 선택은 광선–평면 수학, 대상 점·소품 클릭은 `Bounds.IntersectRay`(Core 상자·소품 경계), 충돌은 Core `RoomMotion`.
-- 코드로 만드는 머티리얼은 `Materials.FromTemplate`(방·소품·종이, Standard 템플릿 복제) / `Materials.Unlit`(발광 카드·숫자 카드·오버레이) / `Materials.Lit`(대체 경로)만. 셰이더 이름을 다른 곳에 쓰지 않고, 런타임에서 Standard 키워드를 켜지 않는다(§14.5 — 빌드에 없는 변형). 발광은 `Unlit` + HDR 색 카드, Standard `_EMISSION` 금지. 가져온 모델은 묻힌 머티리얼을 그대로 쓴다(아래 "아트 에셋"). 만든 `Mesh`/`Material`/`Texture2D`/인스턴스는 만든 컴포넌트가 `OnDestroy`에서 `Destroy`.
+- 코드로 만드는 머티리얼은 `Materials.FromTemplate`(Standard 템플릿 복제)과 그 위의 `Materials.Textured`(복제 + Resources 맵, 방·소품)·`Materials.PaperSheet`(주인공 종이) / `Materials.Unlit`(발광 카드·숫자 카드·오버레이) / `Materials.Lit`(대체 경로)만. 방의 코드 부품(상자·원기둥·카드·합친 상자)은 `RoomKit`으로 만들어 그 화면이 소유하고 `Dispose`로 한꺼번에 파괴한다(C-190). 질감 키·반복 크기는 `ArtKeys` 상수만. 셰이더 이름을 다른 곳에 쓰지 않고, 런타임에서 Standard 키워드를 켜지 않는다(§14.5 — 빌드에 없는 변형). 발광은 `Unlit` + HDR 색 카드, Standard `_EMISSION` 금지. 가져온 모델은 묻힌 머티리얼을 그대로 쓴다(아래 "아트 에셋"). 만든 `Mesh`/`Material`/`Texture2D`/인스턴스는 만든 컴포넌트가 `OnDestroy`에서 `Destroy`.
 - 씬·프리팹 YAML 금지. 루트는 `[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]` 훅 + `OrigamiApp.EnsureInstance()`. `Bootstrap.cs`·asmdef 수정 금지.
 - Unity 객체 null 검사는 `!= null`(가짜 null 주의). public 프로퍼티는 진짜 null로 정규화.
 - 로그(`Debug.LogError`/`LogException`)를 정상 경로에서 내지 않는다(PlayMode 테스트가 실패함 — v1 리뷰 W-5). 대체 경로(글꼴·셰이더 없음)는 조용히 기본값으로. 템플릿 재질·소리 파일이 없을 때는 `LogWarning` 한 번만(오류 아님).
-- 조명·품질: 실시간 빛은 `NightLights`(026a) 한 곳에서 만들고 한도를 지킨다 — 빛 6개, 그림자 있는 빛 ≤ 2(로컬만), `QualitySettings.pixelLightCount = 6`, `shadowDistance = 12`, `shadowResolution = High`, 안개 금지(ARCHITECTURE §7). 후처리 볼륨은 `PostVolume` 한 곳(레이어 0, `Camera.main`의 `PostProcessLayer` 재사용).
+- 조명·품질: 실시간 빛은 `NightLights`(025·028)의 빛 표(`Lights`) 한 곳에서 만들고 한도를 지킨다 — 빛 6개, 그림자 있는 빛 ≤ 2(지금은 둘 다 책상, A2-30), 방향광 없음, `QualitySettings.pixelLightCount = 6`, `shadowDistance = 12`, `shadowResolution = High`, 안개 금지(ARCHITECTURE §7). 빛을 더하려면 표의 행을 바꾸고(개수 6 유지) 시험·§7 표를 같이 고친다. 세기는 `lightsUseLinearIntensity = false` 기준(Linear 플레이어에서 ≈ (색 × 세기)^2.2)이라 0.2 단위로 조정하고 CI 플레이어 스크린숏으로 확인한다. 흔들림은 `Flicker`(고정 시드)만, 시간은 `WorkshopView.Tick(dt)` 누적. 전역 렌더 설정은 값이 다를 때만 쓴다. 후처리 볼륨은 `PostVolume` 한 곳(레이어 0, `Camera.main`의 `PostProcessLayer` 재사용).
 - 소리: `AudioSource`는 `SoundBoard`만 만든다. 일회성 소리는 `SoundBoard.Play` 하나로(요청 기록 = 테스트 근거, C-197). 소리는 규칙 상태를 읽기만 한다.
 - `Vec2`(double) ↔ `Vector2/Vector3`(float) 변환은 경계 한 곳(헬퍼)에서. Core로 돌려보내는 좌표는 Runtime에서 반올림하지 않는다.
 
@@ -77,7 +77,7 @@
 
 ## PlayMode 테스트 (Assets/Game/Tests/PlayMode)
 
-- 폴더: `FoldTable/`(012), `Book/`(013), `Workshop/`(014·025), `AssetPipeline/`(017, 가져오기 파이프라인 회귀 검사), `World/`(027), `Audio/`(030) — `Origami.Tests.PlayMode` asmdef 하나(하위 폴더 자동 포함). 예외: `Render/`(022, 023에서 `Tests/EditMode/Render/PlayModeShots/`에서 옮김, GUID 유지)는 PPv2를 참조하는 자체 asmdef `Origami.Tests.PlayMode.Render`. `BootstrapTests.cs`는 유지.
+- 폴더: `FoldTable/`(012), `Book/`(013), `Workshop/`(014·025·027·028), `AssetPipeline/`(017, 가져오기 파이프라인 회귀 검사 + `ArtKeys` 전부 로드), `ArtSet/`(024·026, 에셋별 크기·렌더러), `AudioSet/`(030, 소리 파일 이름·길이·모노·이음새), `World/`(029), `Audio/`(031) — `Origami.Tests.PlayMode` asmdef 하나(하위 폴더 자동 포함). 예외: `Render/`(022, 023에서 `Tests/EditMode/Render/PlayModeShots/`에서 옮김, GUID 유지)는 PPv2를 참조하는 자체 asmdef `Origami.Tests.PlayMode.Render`. `BootstrapTests.cs`는 유지.
 - Editor 전용 테스트(Editor 어셈블리·`AssetDatabase`·가져오기 규칙)는 `Tests/EditMode/<주제>/`에 **자체 asmdef**(`includePlatforms: ["Editor"]`)로 둔다: `Render/`(022), `ArtImport/`(023). 공유 `Origami.Tests.EditMode` asmdef(dotnet Core 빌드와 같은 소스, Core만 참조)에는 넣지 않는다. 임시 에셋은 `Assets/Game/Tests/EditMode/<주제>/_Temp…/`에 만들고 TearDown에서 `AssetDatabase.DeleteAsset`.
 - 1인칭 입력은 `InputFrame.Move`(시선 기준)·`Look`·`Unfocused`를 직접 넣는다. 포커스 잃음 = `Unfocused = true`인 프레임(F-002 AC-09). 소리는 `SoundBoard.Requests`/`Count`로 센다 — 실제 재생(`isPlaying`)은 배치 모드가 아닐 때만 단언(C-197).
 - **프레임 시간과 무관하게**: `[Test]`에서 컴포넌트를 만들고 `ProcessFrame(frame, dt)`를 정해진 dt로 직접 부른다(예: 이동 1초 = 0.02 × 50). `yield return null` 대기 수·실제 시간에 기대는 단언 금지.
@@ -90,12 +90,12 @@
 ## 아트 에셋 (Assets/Game/Art, ARCHITECTURE §14)
 
 - **CC0만.** 출처 페이지에서 라이선스를 직접 확인하고, `Art/CREDITS.md`에 파일마다 저장소 파일·원본·작성자·출처 URL·라이선스·받은 URL·바이트 크기·바꾼 점을 적는다. 확인 못 한 에셋은 넣지 않는다.
-- 스타일(수정 3차): 밤의 등불 공방 — 실루엣이 단순한 CC0 스캔(Poly Haven)·ambientCG 질감 + 놋쇠 띠를 두른 코드 상자. 복잡한 고딕·백과사전형 스캔 금지. **텍셀 밀도 128~256 px/m 하나**, 모든 색 맵에 같은 색 보정(어둡게·채도 −15%·약한 얼룩, ARCHITECTURE §14.8). 옛 "아늑한 로우폴리" Kenney 키트는 028까지 남는 옛 세트.
+- 스타일(수정 3차): 밤의 등불 공방 — 실루엣이 단순한 CC0 스캔(Poly Haven)·ambientCG 질감 + 놋쇠 띠를 두른 코드 상자. 복잡한 고딕·백과사전형 스캔 금지. **텍셀 밀도 128~256 px/m 하나**, 모든 색 맵에 같은 색 보정(어둡게·채도 −15%·약한 얼룩, ARCHITECTURE §14.8). 옛 "아늑한 로우폴리" Kenney 키트·Crafter는 키가 028에서 빠졌고 파일은 ORIGAMI-032가 지우는 옛 세트(새 코드·시험이 다시 참조하지 않는다 — `ArtKeys.RemovedSetPrefixes`).
 - 형식: FBX·OBJ + 색·노멀 맵 **JPG**(알파 필요할 때만 PNG). EXR/HDR·glTF/GLB·.blend 금지(A2-15, critique D2). 효과음 OGG(§14.10).
 - 위치·키: `Art/<Set>/Resources/<Set>/<Name>.<ext>` → `Resources.Load<T>("<Set>/<Name>")`. 이름은 PascalCase ASCII. 빌드에 쓰는 파일만 `Resources/` 아래에 둔다. 키 상수는 Runtime 한 곳(`ArtKeys`). 세트가 크기 등급을 정한다: `Surfaces` 1024 · `Paper` 512 · `Props` 512 · `PropsSmall` 256(§14.2).
 - 맵 이름: 모델 폴더에 `<재질 이름>_Albedo.jpg`·`<재질 이름>_NormalGL.jpg`(재질이 하나면 `<모델 이름>_…`도 됨), 금속 소품만 `<이름>_MetalGloss.png`. 노멀 접미사는 `_NormalGL`/`_nor_gl`/`_Normal`/`_nrm`(OpenGL). `_nor_dx`·거칠기·AO·높이 맵은 커밋하지 않는다. 모델과 맵은 같은 커밋에.
 - 예산(ORIGAMI-023 재측정, ARCHITECTURE §14.8): 작업 트리 아트 + 오디오 ≤ 50 MB, 이번 밤 공방 계획이 git 기록에 더하는 양 ≤ 30 MB, **에셋 하나(모델 + 모든 맵) ≤ 3 MB = 파일 하나 ≤ 3 MB**(옛 파일당 5 MB 대체), 효과음 합계 ≤ 3 MB. 줄이기·색 보정은 스크래치에서 끝내고 세트마다 한 번만 커밋한다. 큰 원본은 줄여서 넣고 CREDITS에 "바꾼 점"으로 적는다.
-- 메타: `gen_meta.py`(모델·텍스처는 GUID만 있는 최소 메타). 가져오기 설정을 메타에 손으로 쓰지 않는다 — 정본은 `Editor/ArtImportRules.cs`. 규칙을 바꾸면 `ArtImportRules.Version`을 올린다.
+- 메타: `gen_meta.py`(모델·텍스처는 GUID만 있는 최소 메타). 가져오기 설정을 메타에 손으로 쓰지 않는다 — 정본은 `Editor/ArtImportRules.cs`(모델·재질·텍스처)와 `Editor/AudioImportRules.cs`(소리: 반복 소리 `amb_*` = DecompressOnLoad, 일회성은 기본). 규칙을 바꾸면 그 클래스의 `Version`을 올린다. 한 종류의 규칙을 더할 때는 다른 종류를 다시 가져오지 않게 그 종류만 다루는 클래스에 둔다(A2-31).
 - 텍스처: 항상 Default 형식(노멀맵 이름 규칙 제외)·Texture2D·Sprite 아님 — 2D UI용 스프라이트는 Art가 아니라 코드로 만든다. 그대로 `Resources.Load<Texture2D>`. 노멀·`_MetalGloss`는 선형, 나머지 sRGB.
 - 머티리얼: 모델 안에 묻힘(추출 금지), "Standard", **재질마다** 이름으로 종류(나무 0.2 · 돌 0.05 · 천 0.05 · 종이 0.1 · 금속 0.55/금속 0.8 · 유리 0.9 + Fade · 기본 0.15)를 정하고 맵 유무대로 `_NORMALMAP`/`_METALLICGLOSSMAP`(`ArtImportRules`, `OnPreprocessMaterialDescription` + `OnPostprocessModel`). 옛 세트는 metallic 0·smoothness 0.15 고정. 재질 이름이 종류를 못 맞히면 그 이름의 낱말을 고치지 말고 `ArtImportRules`의 낱말 목록을 바꾸는 architect 작업을 요청한다. 런타임은 `Shader.Find`로 모델 셰이더를 찾지 않는다. 색은 `MaterialPropertyBlock`, 새 머티리얼이 필요하면 `new Material(sharedMaterial)` 복사 후 `OnDestroy`에서 파괴. 로드한 프리팹·공유 머티리얼·메시는 수정·파괴 금지. `RenderSettings.fog` 금지(§14.5).
 - 크기: 원본 배율에 기대지 않는다. `ModelFit`이 렌더러 경계로 맞춘다 — 작업 높이가 있는 가구는 축별 배율(평균에서 ±40% 넘으면 균등), 소품·문·창문은 균등, 바닥 가운데 정렬(§14.7). 충돌·상호작용은 계속 Core 상자 수학. Collider 없음.

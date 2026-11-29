@@ -850,7 +850,7 @@ public static class Interaction
 
 ---
 
-## C-190 Systems (`Origami.Runtime.Systems`)
+## C-190 Systems (`Origami.Runtime.Systems`) — 구현 012·019·022·025·028 (ORIGAMI-033 동기화)
 
 ```csharp
 public static class Materials
@@ -879,7 +879,7 @@ public static class MeshFactory
   호출자는 질감(`mainTexture`, `_BumpMap`, `_MetallicGlossMap`)·`_Glossiness`·`_Metallic`·`mainTextureScale`만 바꾼다. **새 키워드를 켜지 않는다**(빌드에 그 변형이 없을 수 있음) — 다른 조합이 필요하면 architect 작업으로 템플릿을 추가한다.
   `Shader.Find("Standard")`는 쓰지 않는다. 캐시: 템플릿 원본은 정적 사전에 한 번 로드(파괴 금지), 복제본은 호출자 소유.
 
-| 템플릿 | 키워드 | 쓰는 곳 (026a/026b/027) | 기본값 |
+| 템플릿 | 키워드 | 쓰는 곳 (025·028, 월드 소품은 029) | 기본값 |
 |---|---|---|---|
 | `Plain` | 없음 | 질감만 있는 코드 상자, 놋쇠 띠(`_Metallic` 0.8·`_Glossiness` 0.55를 호출자가 설정) | 매끄러움 0.15 |
 | `Normal` | `_NORMALMAP` | 벽돌·회벽·바닥 널·들보·문·창틀·벽난로·러그 | 0.2 |
@@ -889,7 +889,109 @@ public static class MeshFactory
 
 - Standard는 **정점 색을 쓰지 않는다**. 종이의 접힌 선 어둡게 하기는 지금의 자국 선 오버레이(`Materials.Unlit`, C-191 `AddCreaseLines`)로 하고, 종이 메시의 정점 색에 기대지 않는다.
 - 발광(램프 갓·불꽃·숯불·촛불·등불 유리·달 원판): `MeshFactory.Quad` + `Materials.Unlit(색 × 2~6)`. Standard `_EMISSION`은 쓰지 않는다(템플릿에도 없음).
-- 이름 일치 검사: `Tests/EditMode/Render/`에 `MaterialTemplate` 값 이름 = `TemplateMaterials.All` 이름인지 보는 테스트를 026a가 추가한다(두 어셈블리를 다 참조하는 Editor 전용 테스트 어셈블리).
+- 이름 일치 검사: `MaterialTemplate` 값 이름 = `TemplateMaterials.All` 이름인지 보는 테스트(ORIGAMI-025, PlayMode에서 리플렉션으로 확인, QA 025 #8).
+
+**ORIGAMI-025·028 구현 추가 (023 계약에 없던 공개 멤버 — 기존 멤버 변경 없음):**
+
+```csharp
+public static class Materials
+{
+    public static string TemplateKey(MaterialTemplate template);      // TemplatePrefix + 이름 (예 "MatTemplates/Paper")
+    public const string BumpMapProperty = "_BumpMap", MetallicGlossMapProperty = "_MetallicGlossMap",
+        GlossinessProperty = "_Glossiness", GlossMapScaleProperty = "_GlossMapScale";
+    public const float PaperSmoothness = 0.1f;                        // CONTENT §6.5
+    // FromTemplate 복제 + Resources 맵: albedoKey → mainTexture, normalKey → _BumpMap, metalGlossKey → _MetallicGlossMap
+    // (null·없는 키는 건너뜀 — 평평해질 뿐 쓸 수 있음), _Glossiness = smoothness. 키워드를 켜지 않는다. 호출자 소유 (028)
+    public static Material Textured(MaterialTemplate template, Color color, string albedoKey, string normalKey, float smoothness,
+        string metalGlossKey = null);
+    // 주인공 종이: Textured(Paper, color, ArtKeys.PaperFibreAlbedo, ArtKeys.PaperFibreNormal, 0.1), 이름 "Paper <RRGGBB>".
+    // FoldTable(앞·뒤 submesh)과 판매대 진열 칸이 쓴다. 호출자 소유 (028)
+    public static Material PaperSheet(Color color);
+}
+public static class MeshFactory
+{
+    // 월드 크기 UV + tangent의 세운 원기둥(장작·휴지통·초, 028): 옆 u = 호 길이 / tile, v = 높이 / tile, 뚜껑 (x, z) / tile
+    public static Mesh Cylinder(float radius, float height, float metresPerTile, int segments = 24);
+}
+public sealed class RoomKit : IDisposable   // 028: 한 화면(WorkshopView)이 만든 코드 방 부품의 소유자
+{
+    public RoomKit(Transform root);
+    public Transform Root { get; } public int MeshCount { get; } public int MaterialCount { get; }
+    public Mesh Track(Mesh m); public Material Track(Material m); public Texture2D Track(Texture2D t);   // 소유 등록 (그대로 반환)
+    public Material Lit(Color c); public Material Unlit(Color c);
+    public Material Surface(MaterialTemplate template, Color tint, string albedoKey, string normalKey, float smoothness,
+        string metalGlossKey = null);                                                                   // 소유한 Textured
+    public GameObject Part(string name, Mesh mesh, Material mat, Vector3 localPosition, Quaternion localRotation,
+        Transform parent = null, bool shadows = true);                                                  // 그림자 드리움·받음 기본
+    public GameObject Box(string name, Vector3 size, Vector3 centre, Material mat, float metresPerTile, Transform parent = null);
+    public GameObject BoxAlongX(…같은 인자…);   // 질감 v가 x 방향(가로 띠: 상인방·창턱), (y, x, z) 상자를 z축 90° 회전
+    public GameObject BoxAlongZ(…같은 인자…);   // 질감 v가 z 방향(남북 들보), (x, z, y) 상자를 x축 90° 회전
+    public GameObject Cylinder(string name, float radius, float height, Vector3 bottom, Material mat, float metresPerTile,
+        Quaternion? rotation = null, Transform parent = null, int segments = 24);
+    public GameObject Card(string name, Vector2 size, Vector3 centre, Quaternion rotation, Color color, Texture texture,
+        Transform parent = null);                                                                       // Unlit 카드(HDR 허용), 그림자 없음
+    public GameObject CombinedBoxes(string name, IReadOnlyList<(Vector3 size, Vector3 centre, float yaw)> boxes, Material mat,
+        float metresPerTile, Transform parent = null);                                                  // 상자들을 메시 하나로(재질당 그리기 1번). 빈 목록 → null
+    public void Dispose();                                                                              // 만든·등록한 메시·재질·질감 파괴 (멱등)
+}
+public static class Flicker   // 028: 고정 시드 흔들림 순수 함수 (R-001 — 규칙 상태와 무관)
+{
+    public static float Sample(int seed, float time, float minHz, float maxHz);   // [−1, 1]: 사인 3개(가중 0.5/0.3/0.2), 주파수·위상은 시드로. 비유한 time → 0, min > max → 바꿈
+    public static float Scale(float baseValue, float amplitude, int seed, float time, float minHz, float maxHz);   // base × (1 + amp × Sample), ≥ 0
+}
+public static class NightSky   // 028: 창밖 하늘 질감 (CONTENT §6.6)
+{
+    public const int Width = 256, Height = 192, StarCount = 40, Seed = 28;
+    public static readonly Vector2 MoonUv /* (0.76, 0.74) */; public const float MoonRadius = 0.04f, DuskHeight = 0.45f;
+    public static readonly Color Top /* #070B16 */, Horizon /* #1C2A4A */, MoonColor /* #DDE6F5 */, Dusk /* #3A2A3F */;
+    public static Texture2D CreateSky(Vector2? moonUv = null);   // 위 → 지평선 그라데이션 + 별 40개(고정 배치) + 달 원판. 호출자 소유
+    public static Texture2D CreateDuskBand();                    // 저녁 띠 #3A2A3F: 아래 불투명 → DuskHeight에서 0. 호출자 소유
+}
+public static class NightLights   // 025 책상 구석 → 028 방 전체 (ARCHITECTURE §7 "조명" 표가 값의 요약)
+{
+    public const int PixelLightCount = 6, MaxShadowedLights = 2;
+    public const float ShadowDistance = 12f, ShadowStrength = 0.9f, ReflectionIntensity = 0.1f;
+    public static readonly Color Ambient;                          // #0A0806
+    public const string DeskLampName = "DeskLamp", LampGlowName = "LampGlow", FireplaceName = "Fireplace",
+        LanternName = "CounterLantern", CandleName = "BedCandle", AccentName = "TealAccent";
+    public static readonly Vector3 PaperCentre /* (2.5, 0.75, 1.6) */, DeskLampPosition, LampGlowPosition, FirePosition, LanternPosition, CandlePosition;
+    public const float DeskLampIntensity, DeskLampRange, DeskLampAngle, LampGlowIntensity, LampGlowRange,
+        FireIntensity, FireRange, FireFlicker, FireMinHz, FireMaxHz, LanternIntensity, LanternRange,
+        CandleIntensity, CandleRange, CandleFlicker, CandleMinHz, CandleMaxHz;   // (값 생략 — ARCHITECTURE §7 표)
+    public const int FireSeed = 6, CandleSeed = 4;
+    public static readonly Color DeskLampColor, FireColor, CandleColor, LanternColor, MoonColor /* 창 카드용, Light 없음 */, AccentColor;
+    public static readonly Vector3 ProbeCentre /* (0, 1.25, 0) */, ProbeSize /* (8, 2.5, 6) */;
+    public const int ProbeResolution = 128; public const float ProbeIntensity = 0.8f; public const string ProbeName = "RoomReflectionProbe";
+    public sealed class Spec
+    {
+        public string Name { get; } public LightType Type { get; } public Vector3 Position { get; } public Quaternion Rotation { get; }
+        public Color Color { get; } public float Intensity { get; } public float Range { get; } public float SpotAngle { get; }
+        public bool Shadows { get; } public float Flicker { get; } public float FlickerMinHz { get; } public float FlickerMaxHz { get; }
+        public int FlickerSeed { get; }
+        public float IntensityAt(float time);                      // 흔들림이 없으면 Intensity, 있으면 Flicker.Scale(...)
+    }
+    public static IReadOnlyList<Spec> Lights { get; }              // 6행, 만드는 순서(DeskLamp, LampGlow, Fireplace, CounterLantern, BedCandle, TealAccent)
+    public static Spec Find(string name);                          // 없으면 null
+    public static Light Create(Spec spec, Transform parent);       // 그림자 빛 = Soft + ForcePixel, 나머지 None + Auto
+    public static ReflectionProbe CreateReflectionProbe(Transform parent);   // 호출자가 방을 다 만든 뒤 RenderProbe() 한 번
+    public static void ApplyGlobalSettings();                      // 품질·환경광·반사·안개 (값이 다를 때만 씀)
+}
+public sealed class PostVolume : MonoBehaviour   // 025 (값: ARCHITECTURE §7 "후처리 볼륨" 표)
+{
+    public const string ObjectName = "PostVolume"; public const int Layer = 0; public const float Priority = 10f;
+    public const float PostExposure = 0.75f, Temperature = 5f, Saturation = -10f;
+    public const float BloomIntensity = 1.5f, BloomThreshold = 1.5f, BloomSoftKnee = 0.5f;
+    public const float VignetteIntensity = 0.4f, VignetteSmoothness = 0.4f;
+    public const float AmbientOcclusionIntensity = 0.3f, AmbientOcclusionRadius = 0.25f;
+    public static readonly Color VignetteColor;                     // #090604
+    public PostProcessVolume Volume { get; } public PostProcessProfile Profile { get; }
+    public ColorGrading Grading { get; } public Bloom Bloom { get; } public Vignette Vignette { get; } public AmbientOcclusion AmbientOcclusion { get; }
+    public static PostVolume Create(Transform parent);              // 주인 WorkshopView. 프로필·설정은 OnDestroy에서 파괴
+}
+```
+- `ArtKeys`(C-196 키 상수, 유일한 위치)는 밤 세트 모델 14개(`Models`)·질감 31개(`Textures`)·질감 반복 크기(`…Tile`, m)와 `RemovedSetPrefixes`(`Workshop/`, `Characters/`, `Surfaces/WoodFloor`, `Surfaces/PlasterWall` — 어떤 키도 이것으로 시작하지 않음, 시험)를 가진다(028).
+- 값(세기·색·위치)은 계약이 아니라 조정 손잡이다 — 바꿀 때 ARCHITECTURE §7 표와 `Scripts/Systems/README.md`를 같이 고친다. 계약은 이름·개수·한도(빛 6, 그림자 ≤ 2, 반사 탐침 1번 렌더)다.
+- 이 표면은 `Systems`가 Core·UnityEngine·PPv2만 참조한다는 규칙(ARCHITECTURE §2)을 지킨다. `Materials.PaperSheet`가 `ArtKeys`를 쓰는 것은 같은 모듈 안이다.
 
 ## C-191 접기 테이블 (`Origami.Runtime.Folding`) — F-005, F-006 AC-09
 
@@ -945,17 +1047,29 @@ public sealed class FoldTable : MonoBehaviour
 - host의 `ChangeSerial`이 바뀌면: 자기가 낸 Fold/Crease의 결과면 그 계획으로 애니메이션(접기 0.4초, 접었다 펴기 0.6초 = 접혔다 펴짐), `Flipped`면 `ChangePrevious`에서 0.6초 뒤집기, 그 밖은 즉시 다시 그림.
 - 012 PlayMode 테스트는 `FoldSession`을 감싼 테스트 전용 host(테스트 폴더 안)로 `ProcessFrame`을 직접 부른다(프레임 대기 없음, dt를 넘김).
 
-**ORIGAMI-023 추가 (1인칭·월드 소품·효과음, 기존 멤버 변경 없음):**
+**ORIGAMI-028 구현 추가 (주인공 종이 재질, DECISIONS 2026-11-29 — 기존 멤버 변경 없음):**
 
 ```csharp
 public sealed class FoldTable : MonoBehaviour
 {
-    public Vector3 PaperToWorld(Vector2 paperPoint, int layer = 0);   // 종이 좌표 → 월드 (루트 위치 + 배율 0.1, 높이 = PaperMeshBuilder.LayerTop(layer)·0.1). 구현 027
-    public bool TryGetPaperWorldBounds(out Bounds bounds);           // 테이블 위 종이(지금 그리는 모양, 애니메이션 중이면 시작·끝 모양의 합)의 월드 AABB. 종이 없음 → false. 구현 027
-    public int AnimationEndSerial { get; }                           // 접기·접었다 펴기·뒤집기 애니메이션이 끝날 때마다(FinishAnimationNow 포함) +1. 구현 030
-    public FoldTableChangeKind AnimationEndKind { get; }             // 마지막으로 끝난 애니메이션 종류(Folded·Creased·Flipped), 없으면 None. 구현 030
+    public Material PaperFrontMaterial { get; }   // 앞(색) submesh: Materials.PaperSheet(앞 색). 정적 시트와 접히는 날개가 공유, 이 테이블이 소유·파괴
+    public Material PaperBackMaterial { get; }    // 뒤(흰) submesh: Materials.PaperSheet(흰색). 템플릿이 없으면 둘 다 Materials.Lit 대체
+    public const string SheetRendererStatic = "Static", SheetRendererFlap = "Flap";   // 시트 렌더러 이름(정적 시트, 접히는 날개)
 }
-public struct PointerFrame { /* 기존 필드 그대로 */ public Vector2 ScreenPosition; }   // 추가: 마우스 화면 위치(픽셀, Input.mousePosition) — 책상 책 클릭(C-195). 구현 027
+```
+- 종이 메시 submesh 2(가장자리 음영)는 `Materials.Unlit`. 다른 컴포넌트는 시트 렌더러의 재질을 바꾸지 않는다(025의 `WorkshopView` 이름 결합은 028에서 삭제).
+
+**ORIGAMI-023 추가 (1인칭·월드 소품·효과음, 기존 멤버 변경 없음) — 구현 상태(2026-11-29): `PaperToWorld`·`TryGetPaperWorldBounds`·`PointerFrame.ScreenPosition`은 ORIGAMI-029(진행 중), `AnimationEnd…`는 ORIGAMI-031(대기). 아직 코드에 없다:**
+
+```csharp
+public sealed class FoldTable : MonoBehaviour
+{
+    public Vector3 PaperToWorld(Vector2 paperPoint, int layer = 0);   // 종이 좌표 → 월드 (루트 위치 + 배율 0.1, 높이 = PaperMeshBuilder.LayerTop(layer)·0.1). 구현 029
+    public bool TryGetPaperWorldBounds(out Bounds bounds);           // 테이블 위 종이(지금 그리는 모양, 애니메이션 중이면 시작·끝 모양의 합)의 월드 AABB. 종이 없음 → false. 구현 029
+    public int AnimationEndSerial { get; }                           // 접기·접었다 펴기·뒤집기 애니메이션이 끝날 때마다(FinishAnimationNow 포함) +1. 구현 031
+    public FoldTableChangeKind AnimationEndKind { get; }             // 마지막으로 끝난 애니메이션 종류(Folded·Creased·Flipped), 없으면 None. 구현 031
+}
+public struct PointerFrame { /* 기존 필드 그대로 */ public Vector2 ScreenPosition; }   // 추가: 마우스 화면 위치(픽셀, Input.mousePosition) — 책상 책 클릭(C-195). 구현 029
 ```
 - `PaperToWorld`: `SetTablePose`의 루트 기준. 종이 (x, y) → 로컬 (x, 높이, y) × 0.1(§7 좌표). 순수 계산(렌더러 경계를 읽지 않음) — 월드 소품(C-195)과 테스트가 쓴다.
 - `TryGetPaperWorldBounds`: 조각 꼭짓점(`Facet.World`)의 최소·최대 → `PaperToWorld`. y 범위는 바닥 겹 ~ 맨 위 겹. 호출자가 여유(+0.01 m)를 더한다(C-195 겹침 규칙).
@@ -1014,9 +1128,10 @@ public static class DiagramRaster
   게임 규칙 문구(거부·판정·정산·HUD)는 계속 Core `GameTexts`/`FoldTexts`(C-170, C-108).
 - ORIGAMI-023: **API 변경 없음.** 1인칭·책상 책 클릭은 `ScreenFlow.ToggleBook`으로 들어오고(C-195), `BookPanel`은 스킨(027)만 바뀐다.
 
-## C-193 공방 통합 — 1인칭 (`Origami.Runtime.Gameplay`) — F-002, F-003 AC-05~07 (ORIGAMI-023 개정, 구현 025)
+## C-193 공방 통합 — 1인칭 (`Origami.Runtime.Gameplay`) — F-002, F-003 AC-05~07 (ORIGAMI-023 개정, 구현 ORIGAMI-027 1인칭 · ORIGAMI-028 강조 모양·흔들림)
 
-1인칭, 몸 없음(GAME_DESIGN "시점과 공간", F-002). `CharacterView`·`CharacterClips`는 **삭제**한다(025). Core는 바꾸지 않는다(C-180·C-150·C-171 그대로).
+1인칭, 몸 없음(GAME_DESIGN "시점과 공간", F-002). `CharacterView`·`CharacterClips`는 ORIGAMI-027에서 **삭제**했다. Core는 바꾸지 않는다(C-180·C-150·C-171 그대로).
+구현 상태(2026-11-29): 아래 멤버는 모두 있다. 예외 — `WorldProps`(ORIGAMI-029)와 `Sound`(ORIGAMI-031)는 아직 없고, 그 작업이 더한다.
 
 ```csharp
 public struct InputFrame
@@ -1048,8 +1163,8 @@ public sealed class OrigamiApp : MonoBehaviour
     public ScreenFlow Flow { get; }                            // 그대로
     public FoldTable Table { get; } public BookPanel Book { get; }
     public CameraRig CameraRig { get; } public WorkshopView Workshop { get; }
-    public WorldProps WorldProps { get; }                      // 추가 (C-195, 027)
-    public SoundBoard Sound { get; }                           // 추가 (C-197, 030)
+    public WorldProps WorldProps { get; }                      // 추가 (C-195, 구현 029)
+    public SoundBoard Sound { get; }                           // 추가 (C-197, 구현 031)
     // 삭제: CharacterView Character
     public Vector2 CharacterPosition { get; }                  // 보이지 않는 몸의 바닥 위치 (x, z) — 이름은 테스트 호환으로 유지
     public float CharacterYaw { get; }                         // 도 [0, 360), 0 = 북(+z), 90 = 동(+x). 이제 시선 요
@@ -1080,6 +1195,7 @@ public sealed class WorkshopView : MonoBehaviour
     public bool TryGetTargetBounds(string target, out Bounds bounds);   // 추가: 상호작용 대상의 월드 상자 (아래)
     public void SetHighlight(string target);                   // 추가: 강조할 대상 (null = 없음)
     public string Highlighted { get; }                         // 추가: 지금 강조 중인 대상, 없으면 null
+    public void Tick(float dt);                                // 추가(028): 흔들림 시계 진행(음수·NaN·무한 → 0) + 벽난로·촛불 세기·불꽃 카드 크기 적용. 주인이 프레임마다 1번 (7단계)
     // UpdateCutaway(Vector2)는 삭제 (닫힌 방, 걷기 중 문 가림 없음 — CONTENT §6.2)
 }
 ```
@@ -1098,7 +1214,7 @@ public sealed class WorkshopView : MonoBehaviour
 - 설계 표의 "덮개 열림" 열 = `Overlay != None` 네 가지 모두(테스트는 6 모드 × 5 덮개 값 = 30칸을 단언하므로 12칸을 포함한다). 정의되지 않은 enum 값 → false.
 - 함수는 모드·덮개만 본다(전환 중 여부·포커스는 입력이 아님). 포커스는 `OrigamiApp`이 덮어쓴다: `CursorLocked = !Unfocused ∧ Locked(...)`. `Apply`는 값이 바뀐 프레임에만 부른다(배치 모드에서도 예외 없음).
 
-### `ProcessFrame` 순서 (025)
+### `ProcessFrame` 순서 (구현 027, 7단계 `Tick` 028)
 
 0. **포커스**: `frame.Unfocused`이면 이 프레임의 `Move`·`Look` = 0, `CursorLocked = false`(같은 프레임에 풀림, AC-09). 키·포인터는 그대로 처리한다(덮개 버튼은 커서가 풀려 있어야 누를 수 있음).
 1. 키: 그대로(덮개가 없고 `Table.IsDragging`이면 키를 넘기지 않음, 아니면 `Flow.ProcessKeys(frame.Keys, InteractCandidate)`).
@@ -1109,8 +1225,8 @@ public sealed class WorkshopView : MonoBehaviour
 4. `Table.ProcessFrame`(포인터는 앉음일 때만, 그대로).
 5. `CameraRig.Tick(dt)`(`CameraRigSuspended`이면 건너뜀, 그대로).
 6. 조준·강조: 후보 = `InteractCandidate`. `Workshop.SetHighlight(후보)`. `CrosshairOnTarget = 후보 ≠ null ∧ TryGetTargetBounds(후보, out b) ∧ b.IntersectRay(CentreRay, out d) ∧ d ≤ AimDistance`(광선 시작이 상자 안이면 맞음).
-7. `Workshop.Refresh`(스냅샷 참조가 바뀌었을 때), `WorldProps.Refresh(frame.Pointer, 리그 카메라, dt)`(C-195: 소품 갱신·겹침 피하기·책상 책 클릭).
-8. `Sound.Observe(3단계에서 실제로 움직인 거리)` + `Sound.Tick(dt)`(C-197).
+7. `Workshop.Refresh`(스냅샷 참조가 바뀌었을 때), `Workshop.Tick(dt)`(흔들림, 028), `WorldProps.Refresh(frame.Pointer, 리그 카메라, dt)`(C-195: 소품 갱신·겹침 피하기·책상 책 클릭 — 029가 더함).
+8. `Sound.Observe(3단계에서 실제로 움직인 거리)` + `Sound.Tick(dt)`(C-197 — 031이 더함). 움직인 거리는 이미 internal `OrigamiApp.WalkedLastFrame`에 있다(027).
 9. `CursorPolicy.Apply(CursorLocked)`(바뀐 때), GUI `Refresh(dt)`.
 
 - 이 순서와 `dt` 주입 때문에 PlayMode 테스트는 `ProcessFrame`을 정해진 dt(예: 0.02초 × 50번 = 1초)로 불러 F-002·F-003 수치를 검증한다. 테스트는 `InputReader`를 쓰지 않는다(배치 모드에서 `Application.isFocused`가 false일 수 있음).
@@ -1127,7 +1243,7 @@ public sealed class WorkshopView : MonoBehaviour
 
 - `TryGetTargetBounds(target)`: Core `RoomLayout.Furniture`의 바닥 상자 × 높이(바닥 y 0 ~ `Height`)로 만든 월드 `Bounds`. `table`은 테이블 상자와 `chair` 상자의 합. 모르는 대상·null → false. **렌더러 경계가 아니라 Core 수치**라서 모델이 바뀌어도 같고, 테스트가 dotnet 수치로 계산할 수 있다.
 - E 대상은 시선과 상관없이 R-004(`Interaction.Nearest`)다(GAME_DESIGN 표현 결정 1). 광선은 점의 색·크기만 바꾼다.
-- 강조(026b가 모양을 정함, 025는 상태만): 대상의 렌더러에 `MaterialPropertyBlock`으로 밝기 +25%·`#FFC27A` 쪽 색(공유 머티리얼 수정 금지). `table` 강조 = 테이블 + 의자.
+- 강조(상태 027, 모양 028): 대상 렌더러의 `MaterialPropertyBlock` `_Color` = 기본 색 × **(1.25, 1.145, 1.02)**(= 밝기 +25 %, `#FFC27A` 쪽 35 %, CONTENT §6.3). 기본 색은 그 렌더러의 색 보정 값(예: 책상 (0.80, 0.74, 0.70)) — 공유 머티리얼 수정 금지. `table` 강조 = 책상 + 의자.
 
 ### 테스트 훅 정리 (F-002·F-003·F-014 QA ORIGAMI-021)
 
@@ -1139,9 +1255,10 @@ public sealed class WorkshopView : MonoBehaviour
 | 카메라 (AC-06, F-003 AC-06) | `Camera.main`(또는 리그 카메라) 위치·회전·FOV, `CameraRig.Blending`, `InSeatedView` |
 | 가운데 점·강조 (F-003 AC-05) | `CrosshairVisible`, `CrosshairOnTarget`, `Workshop.Highlighted`, 화면 문구 `OrigamiGui.VisibleLines` |
 | 효과음 (F-014) | `Sound.Requests`, `Sound.Count(id)`, `Sound.LoopSource(id)` (C-197) |
-| 스크린숏 상태 | 내부 `DebugApplyState`, `CameraRigSuspended`(그대로, C-198) |
+| 스크린숏 상태 | 내부 `DebugApplyState`, `CameraRigSuspended`(그대로, C-198), `WorkshopView.FlickerFrozen`(internal, 028) |
+| 조명·방 (028) | internal `WorkshopView.Lights`·`DeskLamp`·`FireLight`·`Post`·`Probe`·`ReflectionRenderCount`·`FlickerTime`·`LoadedModelKeys`·`TintOf`/`BaseTintOf` (`InternalsVisibleTo("Origami.Tests.PlayMode")`로 시험이 읽음, 계약 아님 — 바꿔도 계약 변경이 아니지만 그 시험을 같이 고친다) |
 
-## C-194 `OrigamiGui` (`Origami.Runtime.UI`) — 유일한 `OnGUI` (ORIGAMI-023 개정, 구현 025·027)
+## C-194 `OrigamiGui` (`Origami.Runtime.UI`) — 유일한 `OnGUI` (ORIGAMI-023 개정, 구현 ORIGAMI-027 가운데 점·걷기 안내 · ORIGAMI-029 HUD·스킨(진행 중))
 
 ```csharp
 public sealed class OrigamiGui : MonoBehaviour
@@ -1150,19 +1267,20 @@ public sealed class OrigamiGui : MonoBehaviour
     public IReadOnlyList<string> VisibleLines { get; }     // 그대로: 마지막 Refresh의 화면 문구(HUD·안내·토스트·덮개) — 테스트용
     public void Refresh(float dt);                         // 그대로
     public bool PointerOverGui(Vector2 screenPosition);    // 그대로
-    public string HudMoneyText { get; }                    // 추가(027): 왼쪽 아래 동전 옆 숫자. 걷기·앉음 ∧ 덮개 없음 → 돈(예 "20"), 그 밖 ""
+    public string HudMoneyText { get; }                    // 추가(구현 029, 아직 없음): 왼쪽 아래 동전 옆 숫자. 걷기·앉음 ∧ 덮개 없음 → 돈(예 "20"), 그 밖 ""
 }
 ```
 - **걷기·앉음 화면 HUD = 동전 아이콘 + 돈 숫자 한 줄**(F-013 AC-03). `VisibleLines`의 HUD 부분은 그 숫자 한 줄뿐이고, "일차"·"남은 종이"·"인기"가 들어간 줄은 어떤 걷기·앉음 시점에도 없다.
   `GameTexts`·`HudData`(Core)는 바꾸지 않는다 — GUI가 `HudData.Lines`를 그리지 않고 `Snapshot.Money`만 쓴다. 앉음의 "접은 횟수 N · 자국 N" 줄과 버튼, 커서 옆 겹 표시, 안내·토스트·덮개는 그대로.
-- 걷기 안내 둘째 줄 "마우스: 둘러보기"는 Runtime 표시 문구(`Scripts/UI/WorkshopTexts.cs`, internal).
+- 걷기 안내 둘째 줄 "마우스: 둘러보기"는 Runtime 표시 문구. 목표 위치는 `Scripts/UI/WorkshopTexts.cs`(internal)이지만 027은 범위 밖이라 지금은 `OrigamiGui.LookHint`(internal const)에 있다 — `Scripts/UI/`를 가진 다음 작업(029)이 옮기고 시험은 상수를 읽는다(리뷰 027 W-1).
 - 가운데 점: `app.CrosshairVisible`일 때만. 지름 = 4 × Screen.height / 1080 px, `#E9E7E1`·불투명도 0.8. `app.CrosshairOnTarget`이면 8 × Screen.height / 1080 px, `#F9CA20`. 화면 정가운데(GUI.matrix 배율과 무관하게 화면 픽셀로 계산).
-- 스킨(027): 코드로 만든 `GUISkin` 하나(plan D6: 호두색 패널 `#2E170A` 92%, 놋쇠 1px 테두리 `#EFDDA1`, 글 `#E9E7E1`, 제목 금색, 책·대화 패널 종이색 `#E9E2D0`). 모든 한글은 `KoreanFont.Get`(그대로). IMGUI는 PPv2 뒤에 그려지므로 빛 번짐·색 보정을 받지 않는다(의도).
+- 스킨(029): 코드로 만든 `GUISkin` 하나(plan D6: 호두색 패널 `#2E170A` 92%, 놋쇠 1px 테두리 `#EFDDA1`, 글 `#E9E7E1`, 제목 금색, 책·대화 패널 종이색 `#E9E2D0`). 모든 한글은 `KoreanFont.Get`(그대로). IMGUI는 PPv2 뒤에 그려지므로 빛 번짐·색 보정을 받지 않는다(의도).
 - 그리기 순서(그대로 + 점): HUD(동전·돈) → 가운데 점 → 앉음 버튼 → 책 → 커서 옆 겹 표시 → 토스트 → 덮개.
 
-## C-195 월드 소품 보기 (`Origami.Runtime.World`, 새 폴더 `Scripts/World/`) — F-007 AC-06, F-010 AC-06, F-011 AC-07, F-013 AC-03 (ORIGAMI-023 신설, 구현 027)
+## C-195 월드 소품 보기 (`Origami.Runtime.World`, 새 폴더 `Scripts/World/`) — F-007 AC-06, F-010 AC-06, F-011 AC-07, F-013 AC-03 (ORIGAMI-023 신설, 구현 ORIGAMI-029 — 2026-11-29 진행 중, 아직 코드 없음)
 
-방 안 물건이 정보를 보여 준다(CONTENT_SPECS §6.7). **기존 Core 읽기 API만** 쓴다 — Core 변경 0(025~027은 `git diff --stat Core/`가 비어야 함). 글자는 숫자(0~9)·"×"·"."와 아이콘만, 코드로 그린 `Texture2D`(쪽마다 캐시, `OnDestroy`에서 파괴).
+방 안 물건이 정보를 보여 준다(CONTENT_SPECS §6.7). **기존 Core 읽기 API만** 쓴다 — Core 변경 0(025~029는 `git diff --stat Core/`가 비어야 함). 글자는 숫자(0~9)·"×"·"."와 아이콘만, 코드로 그린 `Texture2D`(쪽마다 캐시, `OnDestroy`에서 파괴).
+028이 이미 만든 것(029가 이어서 씀): 칠판 판 (2.5, 1.65, −2.97) 0.80 × 0.55, 앞면 z = −2.98(그림 없음), 책상 위 소품 배치(`Scripts/Gameplay/README.md`), 시트 재질은 `FoldTable` 소유(C-191).
 
 ```csharp
 public enum PropPlacement { Home = 0, Slid, Hidden }
@@ -1200,8 +1318,8 @@ public sealed class BoardView : MonoBehaviour      { public string ShownModelId 
   - 경계는 Core 상태가 아니라 화면의 종이(애니메이션 중이면 시작·끝 모양의 합)다. 규칙 상태는 바뀌지 않는다.
 - **책 클릭(F-007 AC-06)**: 앉음 ∧ 덮개 없음 ∧ `!Pointer.OverGui`에서, `LeftDown` 프레임에 `ProcessFrame` 4단계 뒤 `Table.IsDragging == false`(종이를 잡지 않음)이고 `DeskBook.HitTest(카메라.ScreenPointToRay(Pointer.ScreenPosition))`이면 "누름 시작", 이어서 `LeftUp` 프레임에 다시 `HitTest`가 참이면 `Flow.ToggleBook()`(= B: 닫혀 있으면 `OpenBook`, 펴져 있으면 `CloseBook`). 누른 곳에 종이(잡기 판정)가 있으면 종이가 우선하고 책은 열리지 않는다. 종이에서 시작한 끌기를 책 위에서 놓아도 접기로만 처리된다. `Hidden`이면 `HitTest` = false. 걷기 중에는 장식(E 대상 아님, Core 대상 추가 없음).
 - 소품 배치는 §6.1 새 소품 규칙(가구 상자 안/위, 벽에서 0.15 이하, 머리 위 2.0 이상)을 따르고 Core 장애물을 늘리지 않는다. 모든 소품은 C-190 템플릿 재질 또는 `Unlit`(숫자·아이콘 카드)만 쓴다.
-- 테스트(027): 1~7일 달력 각각, 종이 더미 5→4→0, 가격표 예 "8"(★2)·"4"(★1)·"12"(★3, F-011 AC-03), 칠판 1~7일 = CONTENT §5, 겹침 3단계(새 종이 Home / 오른쪽으로 길게 접은 종이 → 종이 더미 Slid / 책상 끝까지 덮는 종이 → Hidden), 책 클릭과 잡기 우선, 기본 접기 시점·시작 시점의 뷰포트 위치(카메라 화면비 16/9).
-- `PointerFrame`(C-191)에 `public Vector2 ScreenPosition;`(픽셀, `Input.mousePosition`)을 더한다(027). 테스트는 직접 넣는다.
+- 테스트(029): 1~7일 달력 각각, 종이 더미 5→4→0, 가격표 예 "8"(★2)·"4"(★1)·"12"(★3, F-011 AC-03), 칠판 1~7일 = CONTENT §5, 겹침 3단계(새 종이 Home / 오른쪽으로 길게 접은 종이 → 종이 더미 Slid / 책상 끝까지 덮는 종이 → Hidden), 책 클릭과 잡기 우선, 기본 접기 시점·시작 시점의 뷰포트 위치(카메라 화면비 16/9).
+- `PointerFrame`(C-191)에 `public Vector2 ScreenPosition;`(픽셀, `Input.mousePosition`)을 더한다(029). 테스트는 직접 넣는다.
 
 ## C-196 아트 에셋 파이프라인 (Editor `Origami.EditorTools.ArtImportRules`, ORIGAMI-017 → 개정 ORIGAMI-023) — ARCHITECTURE §14
 
@@ -1214,16 +1332,20 @@ public sealed class BoardView : MonoBehaviour      { public string ShownModelId 
 | 텍스처 크기 | 세트(`Art/` 바로 아래 폴더)로 정한 크기 등급: `Surfaces*` 1024, `Paper` 512, `Props*` 512, `PropsSmall*` 256, 그 밖(옛 세트) 1024 (`maxTextureSize`) |
 | 텍스처 종류 | 접미사(대소문자 무시) `_NormalGL`·`_nor_gl`·`_Normal`·`_nrm` = NormalMap(선형). `_MetalGloss` = 선형(R 금속, A 매끄러움). `_Albedo`·`_BaseColor`·`_Diffuse`·`_diff`·`_Color`·접미사 없음 = sRGB 색. `_nor_dx`·거칠기·AO·높이 등은 연결하지 않음(커밋하지 않음) |
 | 머티리얼 (새 세트) | 모든 슬롯이 모델의 하위 에셋, 셰이더 "Standard". **재질마다** 이름으로 종류를 정해 매끄러움/금속: 나무 0.2/0, 돌·벽돌·회벽 0.05/0, 천 0.05/0, 종이 0.1/0, 금속(놋쇠 등) 0.55/0.8, 유리 0.9/0 + **Fade**(`_ALPHABLEND_ON`, 큐 3000, 불투명 원본은 알파 0.3), 그 밖 0.15/0. 발광 끔 |
-| 머티리얼 (옛 세트 `_PipelineSample`·`Workshop`·`Characters`) | ORIGAMI-017 그대로: `_Metallic` 0, `_Glossiness` 0.15, Fade 없음 (028에서 세트가 지워질 때까지) |
+| 머티리얼 (옛 세트 `_PipelineSample`·`Workshop`·`Characters`) | ORIGAMI-017 그대로: `_Metallic` 0, `_Glossiness` 0.15, Fade 없음. `Workshop`·`Characters` 파일은 ORIGAMI-032가 지운다(키는 028에서 `ArtKeys`·시험에서 이미 빠짐) |
 | 맵 연결 | 모델 폴더의 `<재질 이름>_<접미사>.<png/jpg/jpeg/tga>`, 없으면(유리 제외) `<모델 파일 이름>_<접미사>`. `_MainTex`·`_BumpMap`·`_MetallicGlossMap`에 넣고 `_NORMALMAP`·`_METALLICGLOSSMAP`을 맵 유무대로 켜고 끈다. 재질 이름의 [A-Za-z0-9_-] 밖 글자는 '_' |
 | 크기·원점 | 파일 단위 → 미터 그대로(배율 1). 원점·크기는 키트마다 다름 → 호출자가 `ModelFit`으로 맞춘다(ARCHITECTURE §14.7) |
 | 물리 | Collider 없음, 카메라·조명 없음 |
 | 애니메이션 | 애니메이션이 있는 모델은 루트에 `Animation`(Legacy), `Animator` 없음. 클립 `legacy == true`, 이름은 take 이름의 마지막 `|` 뒤. 재생 방법은 ARCHITECTURE §14.6 (1인칭 전환 뒤 게임에서 쓰는 애니메이션 모델은 없음) |
-| 샘플 키 | `_PipelineSample/Chair`(정적), `_PipelineSample/PaperSwatch`(256×256), 애니메이션 검사는 `Characters/Crafter`(Idle, Walk, SitDown, StandUp, PickUp, Punch, Defeat, RecieveHit, Shoot_OneHanded, Victory, Walk_Carry). `_PipelineSample/CasualMale`은 019에서 삭제됨 |
+| 샘플 키 | `_PipelineSample/Chair`(정적), `_PipelineSample/PaperSwatch`(256×256), 밤 세트 `Props/Desk`. `Characters/Crafter` 애니메이션 검사는 ORIGAMI-028에서 삭제(게임에 애니메이션 모델 없음, ARCHITECTURE §14.2). `_PipelineSample/CasualMale`은 019에서 삭제됨 |
+| 런타임 키 목록 | `Systems/ArtKeys`(C-190): `Models` 14개·`Textures` 31개가 모두 로드됨(PlayMode `AssetPipeline/WorkshopAssetsTests`), `RemovedSetPrefixes`로 시작하는 키 없음 |
 
-검증: 규칙별 Editor 테스트 `Tests/EditMode/ArtImport/`(생성한 작은 텍스처·OBJ), 가져온 결과 `Tests/PlayMode/AssetPipeline/`(CI).
+검증: 규칙별 Editor 테스트 `Tests/EditMode/ArtImport/`(생성한 작은 텍스처·OBJ), 가져온 결과 `Tests/PlayMode/AssetPipeline/`·`ArtSet/`(CI).
+소리 파일 가져오기의 약속은 C-197 "가져오기"(별도 `Editor/AudioImportRules`).
 
-## C-197 효과음 (`Origami.Runtime.Audio`, 새 폴더 `Scripts/Audio/`) — F-014, CONTENT_SPECS §6.9 (ORIGAMI-023 신설, 구현 030, 파일 029)
+## C-197 효과음 (`Origami.Runtime.Audio`, 새 폴더 `Scripts/Audio/`) — F-014, CONTENT_SPECS §6.9 (ORIGAMI-023 신설, 구현 ORIGAMI-031(대기), 파일 ORIGAMI-030(완료), 가져오기 규칙 ORIGAMI-033)
+
+(작업 번호 정정, ORIGAMI-033: 이 절의 옛 "029" = 파일 작업 ORIGAMI-030, 옛 "030" = 연결 작업 ORIGAMI-031 — ARCHITECTURE §13.1 대응표.)
 
 소리는 규칙 상태를 바꾸지 않는 표현 계층이다(R-001). **검증은 "소리 요청 기록"과 AudioSource 설정으로** 하고, 실제 들리는 크기는 재지 않는다(CI에 오디오 장치가 없을 수 있음, 리뷰 ORIGAMI-021 W-5).
 
@@ -1278,19 +1400,21 @@ public sealed class SoundBoard : MonoBehaviour
 | `sleep` | `PendingSettlement`가 새 객체 (= `Sleep(yes)` 수락) |
 
 - 거부된 명령은 스냅샷·`LastSheetChange`가 바뀌지 않으므로 요청 0(R-019). 끌기 취소(Esc)·막힌 이동도 0. 새 런·`DebugApplyState` 직후의 첫 관찰은 기준값만 잡고 요청하지 않는다.
-- 반복 소리: Bind 때 `amb_room`(2D, `spatialBlend` 0, 크기 0.20)과 `amb_fire`(3D, `spatialBlend` 1, `rolloffMode` **Linear**, min 1·max 8, 위치 `FirePosition`, 크기 0.70)를 `loop = true`, `playOnAwake = false`로 만들고 `Play()`한다. 3D는 모노 파일(029).
+- 반복 소리: Bind 때 `amb_room`(2D, `spatialBlend` 0, 크기 0.20)과 `amb_fire`(3D, `spatialBlend` 1, `rolloffMode` **Linear**, min 1·max 8, 위치 `FirePosition`(= `NightLights.FirePosition`, 벽난로 점광 위치), 크기 0.70)를 `loop = true`, `playOnAwake = false`로 만들고 `Play()`한다.
   `Attenuation`(Linear) = 1(d ≤ min), 1 − (d − min)/(max − min)(min < d < max), 0(d ≥ max) → 1m 1.0 > 6m 0.286(F-014 AC-01).
+  3D는 모노 파일(ORIGAMI-030: 28개 모두 Vorbis 모노 44.1 kHz, `amb_room` 24 s·`amb_fire` 12 s, 합계 539,464 B).
+- **가져오기 (ORIGAMI-033, `Editor/AudioImportRules`, ARCHITECTURE §14.10)**: `Assets/Game/Audio/Resources/Audio/` 바로 아래 `amb_*` 파일(반복 소리)은 `AudioClip.loadType == DecompressOnLoad` — `AudioClip.GetData`가 표본을 준다(PlayMode `AudioSet` 이음새 시험). 일회성 `<id>_<n>`은 Unity 기본(load type을 약속하지 않음). 그 밖(형식 Vorbis·품질·샘플 레이트)은 Unity 기본. `SoundBoard`는 load type에 기대지 않는다.
 - `AudioListener`는 `Bind`로 받은 카메라(리그 카메라)에 정확히 1개(없으면 붙인다).
 - 일시정지 덮개(`Overlay.PauseMenu`·`ConfirmNewRun`)가 열려 있으면 `AudioListener.volume`이 아니라 소스 크기 × `MasterVolume`(0.3). 창 포커스를 잃어도 소리는 계속(`Application.runInBackground`는 바꾸지 않음 — 플레이어 기본값).
-- 클립이 없으면(029 전, 파일 누락) 요청은 기록되고 `Played = false`. 그래서 030은 파일 없이도 수량 AC를 검증할 수 있고, 029의 파일이 들어오면 `Played`가 참이 된다.
-- 테스트 방법(F-014): AC-01 = `LoopSource`의 `loop`·`spatialBlend`·`rolloffMode`·min/max·위치 + `Attenuation(1) > Attenuation(6)`, `isPlaying`은 `!Application.isBatchMode`일 때만 단언(배치 모드는 기록만). AC-02 = W 1초(0.02 × 50) 뒤 `Count(step) ∈ [3, 5]`, 벽에 막힌 1초 뒤 0. AC-03 = `ClearRequests` 뒤 `Sit`·`TakeSheet`·FoldTable 끌기(0.4초 애니메이션 끝까지 프레임 진행)·`Finish`(구겨짐) → 각 1번, 종이 없을 때 `Undo` 거부 → 0. AC-04 = 정산 뒤 0.6초 진행 → `coin` 5번, 진열 0개 정산 0번, `BuyPage` 수락 1번·거부 0번. AC-05(크기·출처)는 029의 파일 검사.
+- 클립이 없으면(파일 누락) 요청은 기록되고 `Played = false`. 파일(ORIGAMI-030)이 이미 들어와 있으므로 031에서는 클립이 로드되는 id의 `Played`가 참이 된다(배치 모드에서 실제로 들리는지는 단언하지 않음).
+- 테스트 방법(F-014): AC-01 = `LoopSource`의 `loop`·`spatialBlend`·`rolloffMode`·min/max·위치 + `Attenuation(1) > Attenuation(6)`, `isPlaying`은 `!Application.isBatchMode`일 때만 단언(배치 모드는 기록만). AC-02 = W 1초(0.02 × 50) 뒤 `Count(step) ∈ [3, 5]`, 벽에 막힌 1초 뒤 0. AC-03 = `ClearRequests` 뒤 `Sit`·`TakeSheet`·FoldTable 끌기(0.4초 애니메이션 끝까지 프레임 진행)·`Finish`(구겨짐) → 각 1번, 종이 없을 때 `Undo` 거부 → 0. AC-04 = 정산 뒤 0.6초 진행 → `coin` 5번, 진열 0개 정산 0번, `BuyPage` 수락 1번·거부 0번. AC-05(크기·출처)는 ORIGAMI-030의 파일 검사(완료).
 
-## C-198 CI 스크린숏 (`Origami.Runtime.Systems.ShotTour`, `ShotPoses`) — ORIGAMI-022, 데이터 계약 ORIGAMI-023
+## C-198 CI 스크린숏 (`Origami.Runtime.Systems.ShotTour`, `ShotPoses`) — ORIGAMI-022, 데이터 계약 ORIGAMI-023, 구현 025·027·028 (ORIGAMI-033 동기화)
 
 ```csharp
 public static class ShotPoses
 {
-    public const float EyeHeight = 1.55f, FieldOfView = 60f;
+    public const float EyeHeight = 1.55f, FieldOfView = 60f;   // 선 샷의 FOV. SeatedCamera 샷은 리그의 앉은 FOV 50(027)
     public sealed class Pose
     {
         public Pose(string name, Vector3 position, Vector3 lookAt, bool seated = false, bool sheet = false, int day = 1,
@@ -1307,12 +1431,35 @@ public sealed class ShotTour : MonoBehaviour   // 공개 상수·Report/Entry �
     public static string ParseArgument(string[] args);
     public static ShotTour Begin(string dir, bool captureScreen, bool quitWhenDone);
     public bool IsDone { get; } public Report Result { get; } public string OutputDirectory { get; }
+    // 025 추가: _rt 샷 = HDR 렌더 텍스처에 그린 뒤 8비트 sRGB로 복사 (리뷰 022 W-1)
+    public const string RenderTextureSuffix = "_rt";
+    public const RenderTextureFormat CaptureFormat = RenderTextureFormat.DefaultHDR;   // 지원하지 않으면 ARGB32
 }
 ```
-- **포즈 표가 유일한 변경 지점**이다. 뒤 작업은 `ShotPoses.All`의 행만 더하거나 고치고 `ShotTour` 동작은 바꾸지 않는다. 한 번에 한 작업만(직렬) 고친다: 025(1인칭 — 기존 행이 그대로 찍히는지만 확인, 필요하면 `walk_start` 행 추가), 026a/026b(책상 구석·방 전체 — 행 위치 조정, `_deferred` 시험 행 정리 가능), 027(`calendar` 행: 시작 위치 (−1.6, 1.55, 0.0)에서 달력 (3.95, 1.5, 0.0)을 봄).
+
+**지금의 포즈 표 (`ShotPoses.All`, 투어 순서 — 정본은 코드):**
+
+| # | `Name` | 위치 → 보는 점 (선 샷) / 상태 | 추가한 작업 |
+|---|---|---|---|
+| 1 | `door` | (−2.9, 1.55, −2.5) → (1.0, 0.9, 1.2) | 022 |
+| 2 | `desk` | (2.5, 1.55, 0.15) → 책상 (2.5, 0.8, 1.6) | 022 |
+| 3 | `seated` | 앉음 + 종이, `SeatedCamera`(접기 시점) | 022 |
+| 4 | `counter` | (2.5, 1.55, −0.8) → (2.5, 1.0, −2.3) | 022 |
+| 5 | `bed` | (−1.4, 1.55, 0.4) → (−3.0, 0.5, 2.0), 2일째 | 022 |
+| 6 | `desk_nopost` | `desk`와 같음, 후처리 끔 | 022 |
+| 7 | `desk_deferred` | `desk`와 같음, Deferred | 022 |
+| 8 | `seated_deferred` | `seated`와 같음, Deferred | 022 |
+| 9 | `walk_start` | 시작 위치 (−1.6, 1.55, 0.0) → 동쪽 수평 (−0.6, 1.55, 0.0) | 027 |
+| 10 | `fireplace` | (−1.6, 1.55, −1.4) → 서쪽 벽 벽난로 (−4.0, 0.7, −1.4) | 028 (리뷰 W-1) |
+| 11 | `door_inside` | (−2.0, 1.55, −0.8) → 문 (−3.0, 1.0, −3.0) | 028 (리뷰 W-1) |
+
+- 선 샷(`SeatedCamera` 아님)은 027부터 보이지 않는 몸도 눈 아래에 둔다: `ShotTour.BodyPose`(internal)가 `Position`/`LookAt`에서 바닥 (x, z)·요(0 = 북, 90 = 동)·피치를 계산하고 `OrigamiApp.SetCharacterPose`로 놓는다.
+- 투어 동안 `WorkshopView.FlickerFrozen = true`(internal, 028 리뷰 F-2): 벽난로·촛불이 기본 세기라 프레임 시간과 상관없이 같은 빛으로 찍힌다.
+- `calendar` 행은 아직 없다 — ORIGAMI-029(월드 UI)가 더한다(시작 위치 (−1.6, 1.55, 0.0)에서 달력 (3.95, 1.5, 0.0)).
+- **포즈 표가 유일한 변경 지점**이다. 뒤 작업은 `ShotPoses.All`의 행만 더하거나 고치고 `ShotTour` 동작은 바꾸지 않는다. 한 번에 한 작업만(직렬) 고친다. 지금까지: ORIGAMI-025(책상 구석, 행 그대로), ORIGAMI-027(1인칭 — `walk_start` 추가, 선 샷 몸 배치), ORIGAMI-028(방 전체 — `fireplace`·`door_inside` 추가). 다음: ORIGAMI-029(`calendar` 행). `_deferred` 행은 정리해도 된다(지우는 작업이 Render 시험을 같이 확인).
 - 행 규칙: `Name`은 `[a-z0-9_]`, 겹치지 않음, 파일 이름 `<Name>.png`/`<Name>_rt.png`. 첫 행은 가장 긴 예열을 받는 `door`. 이름에 "seated"가 있으면 종이 시점(check_shots의 종이 밝기 검사). `X`와 `X_nopost`는 짝(가장자리 어둡게 비교) — `desk`/`desk_nopost`는 지우지 않는다(EditMode Render·PlayMode Render 테스트가 쓴다). `Day` 1..7, `Sheet`는 `Seated`일 때만 의미, `SeatedCamera`이면 Position/LookAt 무시.
-- 상태는 내부 훅 `OrigamiApp.DebugApplyState(seated, sheet, day)`(공개 명령만으로 상태를 만듦)와 `CameraRigSuspended`로 만든다. 025는 `CharacterView`를 지우면서 이 두 훅을 1인칭 몸·시선으로 옮긴다(동작 같음).
-- 판정: 분위기는 **플레이어(Windows) 스크린숏** 기준(DECISIONS 2026-11-29). 에디터 RT 샷(Gamma)은 참고용.
+- 상태는 내부 훅 `OrigamiApp.DebugApplyState(seated, sheet, day)`(공개 명령만으로 상태를 만듦)와 `CameraRigSuspended`로 만든다. ORIGAMI-027이 `CharacterView`를 지우면서 이 두 훅을 1인칭 몸·시선으로 옮겼다(동작 같음).
+- 판정: 분위기는 **플레이어(Windows) 스크린숏** 기준(DECISIONS 2026-11-29). **엄격한 밝기 기준(check_shots)은 이름에 `_rt`가 없는 플레이어 화면 샷에만** 적용하고, `_rt`(렌더 텍스처 복사본)와 에디터 RT 샷(Gamma)은 참고용이다(DECISIONS 2026-11-29 "strict 밝기 기준" 행).
 - 의존 예외: `ShotTour`는 `Systems`에 있지만 `Gameplay`(`OrigamiApp`, `CameraRig`, `FoldTable`)를 쓴다(ARCHITECTURE §2 예외, CODING_CONVENTION). Gameplay는 ShotTour를 모른다.
 
 ---
@@ -1326,3 +1473,4 @@ public sealed class ShotTour : MonoBehaviour   // 공개 상수·Report/Entry �
 | 2026-11-27 | ORIGAMI-016 | 구현에 맞춘 문서 보완(코드·시그니처 변경 없음): C-150 NaN·무한대 좌표 → InvalidFold(NothingToFold); C-170 NoSheet 무음, 정산·판매대·결과 줄 형식과 "★n" 표기; C-191 `PaperMeshBuilder.Build`는 `IReadOnlyList<Facet>`; C-192 의존·`BookTexts` |
 | 2026-11-28 | ORIGAMI-017 | C-195 아트 에셋 파이프라인(가져온 결과의 약속: Resources 키, 머티리얼, Legacy 클립 이름). 기존 계약 변경 없음 |
 | 2026-11-29 | ORIGAMI-023 | 1인칭·밤 공방 계약. C-190 템플릿 재질(`MaterialTemplate`, `FromTemplate`)·월드 UV 상자·`Quad`; C-191 `PaperToWorld`·`TryGetPaperWorldBounds`·애니메이션 끝 일련번호, `PointerFrame.ScreenPosition`(C-195); C-193 1인칭 전면 개정(`InputFrame.Look`/`Unfocused`, `CursorPolicy` 진리표, `CameraRig` 눈높이 1.55·FOV 60/50·0.6초 전환, `Bounds.IntersectRay` 대상 점, 강조, `CharacterView`·3인칭 상수·`UpdateCutaway` 삭제); C-194 HUD = 동전 + 돈; C-195 월드 소품(신설, 종이 겹침 규칙·책 클릭 잡기 우선); C-196 = 옛 C-195 아트 파이프라인(재질 종류·맵 연결·크기 등급, CasualMale 삭제 반영); C-197 효과음(소리 요청 기록); C-198 스크린숏 포즈 표. C-180·C-192 API 변경 없음(C-180에 600초·NaN 문구 보완) |
+| 2026-11-29 | ORIGAMI-033 | 구현과 동기화(코드 변경 없음, Editor 가져오기 규칙만 추가): C-190에 025·028이 만든 공개 멤버(`Materials.TemplateKey`/`Textured`/`PaperSheet`/속성 이름 상수, `MeshFactory.Cylinder(…, metresPerTile)`, `RoomKit`, `Flicker`, `NightSky`, `NightLights` 표·`Spec`·반사 탐침, `PostVolume` 값) 추가; C-191 `PaperFrontMaterial`/`PaperBackMaterial`/`SheetRendererStatic`/`Flap`(028), `PaperToWorld` 등은 029·031 대기로 표시; C-193 `WorkshopView.Tick`(028), 7단계에 `Tick`, 강조 배율 (1.25, 1.145, 1.02), `WorldProps`/`Sound`는 029/031; C-195 구현 작업 029; C-196 Crafter 애니메이션 검사 삭제(028)·`ArtKeys` 목록; C-197 작업 번호 029→030(파일)·030→031(연결) 정정 + `amb_*` DecompressOnLoad 가져오기 약속(`AudioImportRules`); C-198 포즈 표 11행(`walk_start` 027, `fireplace`·`door_inside` 028), 몸 배치·흔들림 고정·`_rt` 참고용. 옛 이름 "025가 CharacterView 삭제"를 027로 정정. 기존 시그니처 변경 없음 |

@@ -17,7 +17,8 @@
   ],
   "notes": [
     "28 mono 44.1kHz Vorbis files (2 loops 24s/12s cross-faded, 26 one-shots), 544,606 B total; Audio/CREDITS.md per file; Tools~ fetch/build deterministic (rebuild byte-identical); PlayMode AudioSet tests need Unity CI (GetData seam check assumes clip data loads in batchmode)",
-    "review: APPROVED_WITH_WARNINGS (W-1 variant loudness 5-9 dB, W-2 GetData batchmode risk, W-3 download pinning)"
+    "review: APPROVED_WITH_WARNINGS (W-1 variant loudness 5-9 dB, W-2 GetData batchmode risk, W-3 download pinning)",
+    "Orchestrator: 병합 전에 W-1(같은 소리 변형 간 음량 차) 정리, W-2 시험 환경 대비, W-3 내려받기 고정"
   ],
   "priority": "high",
   "result": {
@@ -26,8 +27,8 @@
     "sources": "OpenGameArt-CC0-x11",
     "total_bytes": "544606"
   },
-  "retry_count": 0,
-  "status": "QA",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "ORIGAMI-030",
   "title": "효과음 에셋 (CC0, 3MB 이하)",
   "verification": [

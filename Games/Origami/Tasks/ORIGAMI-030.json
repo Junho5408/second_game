@@ -5,7 +5,7 @@
     "Tests/PlayMode/AudioSet: 모든 키 로드·길이·채널 범위, Unity CI 통과"
   ],
   "agent": "content-designer",
-  "base_commit": null,
+  "base_commit": "ba2d25cab0cbc983684a2f1379335449b2707395",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-025"
@@ -15,11 +15,17 @@
     "Games/Origami/Unity/Assets/Game/Audio/",
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/AudioSet/"
   ],
-  "notes": [],
+  "notes": [
+    "28 mono 44.1kHz Vorbis files (2 loops 24s/12s cross-faded, 26 one-shots), 544,606 B total; Audio/CREDITS.md per file; Tools~ fetch/build deterministic (rebuild byte-identical); PlayMode AudioSet tests need Unity CI (GetData seam check assumes clip data loads in batchmode)"
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "files": "28",
+    "sources": "OpenGameArt-CC0-x11",
+    "total_bytes": "544606"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-030",
   "title": "효과음 에셋 (CC0, 3MB 이하)",
   "verification": [

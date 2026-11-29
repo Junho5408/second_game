@@ -17,7 +17,9 @@ namespace Origami.Runtime.UI
     /// <see cref="Refresh"/> (called at the end of <c>OrigamiApp.ProcessFrame</c>) builds every string and the button list;
     /// <c>OnGUI</c> only draws them. Buttons call the same <see cref="ScreenFlow"/> methods as the keys (C-171). Texts come from
     /// Core <c>GameTexts</c>; fixed dialog texts from <see cref="WorkshopTexts"/>. Korean font: <c>KoreanFont.Get</c>.
-    /// Layout in a 1280×720 reference space scaled with <c>GUI.matrix</c> (positions are not part of the contract).
+    /// Layout: <see cref="GuiLayout"/> (ORIGAMI-034) — GUI units of 1/720 screen height (width-limited below 960 units) applied
+    /// with <c>GUI.matrix</c>; every box is anchored to a screen edge and every text is wrapped to its box (positions are not
+    /// part of the contract).
     /// </para>
     /// Toast: a new non-empty <c>Flow.Message</c> (rejections, recognition results) or a released drag whose fold was invalid
     /// (<c>Table.LastError</c>) shows for 2 s; a new run (<c>SheetChangeKind.Reset</c>) clears it (review ORIGAMI-011 N-2).
@@ -43,15 +45,11 @@ namespace Origami.Runtime.UI
     public sealed class OrigamiGui : MonoBehaviour, IAppView
     {
         internal const float ToastSeconds = 2f;
-        internal const float RefWidth = 1280f, RefHeight = 720f;
-        internal const float SeatedBookWidth = RefWidth * 0.45f;
+
+        /// <summary>Share of the screen width the seated book takes on the left (layout: <see cref="GuiLayout.BookArea"/>).</summary>
+        internal const float SeatedBookFraction = GuiLayout.BookFraction;
 
         private const int FontSize = 20, SmallFontSize = 18, TitleFontSize = 26, MoneyFontSize = 30;
-        private const float Margin = 16f, LineHeight = 26f, ButtonHeight = 38f, ButtonGap = 6f;
-        private const float HudWidth = 330f, SideButtonWidth = 200f;
-        private const float PanelWidth = 640f, PanelMinHeight = 220f;
-        private const float ToastWidth = 680f, ToastHeight = 44f, ToastY = 560f;
-        private const float CoinSize = 34f, MoneyHeight = 44f;
 
         /// <summary>Money pop (s), its extra scale at the peak, and the coin turns while the money grows (juice, not in the design docs).</summary>
         internal const float MoneyPopSeconds = 0.35f, MoneyPopScale = 0.25f;
@@ -115,6 +113,14 @@ namespace Origami.Runtime.UI
         private bool _sawSettlement;
 
         private GUIStyle _label, _small, _title, _button, _toastStyle, _box, _moneyStyle;
+        private Func<string, float> _measureLabel, _measureSmall, _measureTitle;
+
+        // Review 034 W-2: wrapped/measured text per box, recomputed only when the text, the style or the width changes.
+        private readonly WrappedText _cornerText = new WrappedText(), _hintText = new WrappedText(), _toastText = new WrappedText();
+        private readonly WrappedText _panelText = new WrappedText(), _titleText = new WrappedText(), _cursorText = new WrappedText();
+
+        /// <summary>Wrap computations of the hint box so far (tests: unchanged text is not re-wrapped per OnGUI event).</summary>
+        internal int HintWrapCount => _hintText.WrapCount;
 
         /// <summary>
         /// The number next to the coin at the bottom left (C-194): walking or seated with no overlay → the money (e.g. "20"),
@@ -524,13 +530,13 @@ namespace Origami.Runtime.UI
 
             var oldMatrix = GUI.matrix;
             var oldColor = GUI.color;
-            float scale = Mathf.Min(Screen.width / RefWidth, Screen.height / RefHeight);
-            if (scale <= 0f || float.IsNaN(scale) || float.IsInfinity(scale)) scale = 1f;
+            float scale = GuiLayout.Scale(Screen.width, Screen.height);
+            var space = GuiLayout.Space(Screen.width, Screen.height);
             if (repaint) _scale = scale;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
             try
             {
-                if (DrawAll(repaint)) Rebuild(0f, false);
+                if (DrawAll(space, repaint)) Rebuild(0f, false);
             }
             finally
             {
@@ -541,53 +547,63 @@ namespace Origami.Runtime.UI
             if (repaint) DrawCount++;
         }
 
-        /// <summary>Draws in the C-194 order. Returns true after a button click (the lists are stale → refresh, stop drawing).</summary>
-        private bool DrawAll(bool repaint)
+        /// <summary>
+        /// Draws in the C-194 order into the GUI <paramref name="space"/> (<see cref="GuiLayout"/>: the whole screen in GUI units).
+        /// Returns true after a button click (the lists are stale → refresh, stop drawing).
+        /// </summary>
+        private bool DrawAll(Vector2 space, bool repaint)
         {
             var flow = _app.Flow;
             var s = flow.Snapshot;
             bool bookLeft = _book == BookPlacement.Left;
+            bool seated = s.Mode == WorkshopMode.Seated;
 
             // 0. Morning fade from black (after the settlement), under every text.
-            if (flow.Overlay == Overlay.None && _wake > 0f) DrawFill(new Rect(0f, 0f, RefWidth, RefHeight), new Color(0f, 0f, 0f, SleepFadeAlpha));
+            if (flow.Overlay == Overlay.None && _wake > 0f) DrawFill(GuiLayout.Full(space), new Color(0f, 0f, 0f, SleepFadeAlpha));
 
-            // 1. HUD: coin + money at the bottom left; the seated fold line at the top right. Then the hints.
-            if (_money.Length > 0) DrawMoney(bookLeft ? SeatedBookWidth + Margin : Margin);
-            if (_cornerLines.Count > 0) DrawBoxLines(new Rect(RefWidth - Margin - HudWidth, Margin, HudWidth, 0f), _cornerLines, _label, repaint);
+            // 1. HUD: coin + money at the bottom left; the seated fold line at the top right. Then the hints (wrapped, never clipped).
+            if (_money.Length > 0) DrawMoney(GuiLayout.MoneyRect(space, bookLeft));
+            float cornerW = 0f;
+            int cornerRows = 0;
+            if (_cornerLines.Count > 0)
+            {
+                _cornerText.SetTexts(_cornerLines, _label, _measureLabel);
+                cornerW = GuiLayout.CornerWidth(_cornerText.Widest);
+                var corner = _cornerText.Wrap(GuiLayout.BoxInnerWidth(cornerW));
+                cornerRows = corner.Count;
+                DrawBoxLines(GuiLayout.CornerRect(space, cornerW, cornerRows), corner, _label, repaint);
+            }
+            float hintTop = space.y;
             if (_hintLines.Count > 0)
             {
-                float x = s.Mode == WorkshopMode.Seated ? (bookLeft ? SeatedBookWidth + Margin : Margin) : (RefWidth - 640f) * 0.5f;
-                float w = s.Mode == WorkshopMode.Seated ? RefWidth - Margin * 3f - HudWidth - x : 640f;
-                float y = s.Mode == WorkshopMode.Seated ? Margin : RefHeight - Margin - (LineHeight + 4f) * _hintLines.Count - 16f;
-                DrawBoxLines(new Rect(x, y, Mathf.Max(200f, w), 0f), _hintLines, _label, false);
+                _hintText.SetTexts(_hintLines, _label, _measureLabel);
+                float widest = _hintText.Widest;
+                float w = GuiLayout.HintBoxWidth(space, seated, bookLeft, cornerW, widest);
+                var hint = _hintText.Wrap(GuiLayout.BoxInnerWidth(w));
+                var r = GuiLayout.HintRect(space, seated, bookLeft, cornerW, widest, hint.Count);
+                if (!seated) hintTop = r.y;
+                DrawBoxLines(r, hint, _label, false);
             }
 
             // 1b. Centre dot (screen pixels, independent of the GUI.matrix scale).
             if (_crosshair) DrawCrosshair(repaint);
 
             // 2. Side buttons (seated column under the HUD corner; bookshelf: close at the top right over the book).
-            if (_sideButtons.Count > 0)
+            for (int i = 0; i < _sideButtons.Count; i++)
             {
-                float x = RefWidth - Margin - SideButtonWidth;
-                float y = s.Mode == WorkshopMode.Seated ? Margin + (LineHeight + 2f) * _cornerLines.Count + 30f : Margin;
-                for (int i = 0; i < _sideButtons.Count; i++)
+                var r = GuiLayout.SideButton(space, seated, cornerRows, i);   // wrapped rows (review 034 W-3)
+                if (repaint) _hits.Add(r);
+                if (GUI.Button(r, _sideButtons[i].Label, _button))
                 {
-                    var r = new Rect(x, y + i * (ButtonHeight + ButtonGap), SideButtonWidth, ButtonHeight);
-                    if (repaint) _hits.Add(r);
-                    if (GUI.Button(r, _sideButtons[i].Label, _button))
-                    {
-                        _sideButtons[i].Click();
-                        return true;
-                    }
+                    _sideButtons[i].Click();
+                    return true;
                 }
             }
 
             // 3. Book.
             if (_book != BookPlacement.None && _app.Book != null)
             {
-                var area = _book == BookPlacement.Full
-                    ? new Rect(Margin, Margin + ButtonHeight + ButtonGap, RefWidth - Margin * 2f, RefHeight - Margin * 2f - ButtonHeight - ButtonGap)
-                    : new Rect(0f, 0f, SeatedBookWidth, RefHeight);
+                var area = GuiLayout.BookArea(space, _book == BookPlacement.Full);
                 if (repaint)
                 {
                     _hits.Add(area);
@@ -602,48 +618,62 @@ namespace Origami.Runtime.UI
             if (!string.IsNullOrEmpty(cursor) && Event.current != null)
             {
                 var m = Event.current.mousePosition;
-                var r = new Rect(m.x + 18f, m.y + 12f, 220f, LineHeight + 4f);
+                _cursorText.SetText(cursor, _small, _measureSmall);
+                float cw = Mathf.Max(220f, _cursorText.Widest + 20f);
+                var r = new Rect(m.x + 18f, m.y + 12f, cw, GuiLayout.LineHeight + 4f);
                 GUI.Box(r, GUIContent.none, _box);
                 GUI.Label(r, cursor, _small);
             }
 
-            // 5. Toast.
+            // 5. Toast (wrapped, above the walking hint).
             if (_toast.Length > 0)
             {
-                var r = new Rect((RefWidth - ToastWidth) * 0.5f, ToastY, ToastWidth, ToastHeight);
+                float inner = GuiLayout.ToastBoxWidth(space) - GuiLayout.ToastPadX * 2f;
+                _toastText.SetText(_toast, _label, _measureLabel);
+                var toast = _toastText.Wrap(inner);
+                var r = GuiLayout.ToastRect(space, toast.Count, hintTop);
                 GUI.Box(r, GUIContent.none, _box);
-                GUI.Label(r, _toast, _toastStyle);
+                float ty = r.y + (r.height - toast.Count * (GuiLayout.LineHeight + GuiLayout.LineGap)) * 0.5f;
+                foreach (var line in toast)
+                {
+                    GUI.Label(new Rect(r.x + GuiLayout.ToastPadX, ty, inner, GuiLayout.LineHeight), line, _toastStyle);
+                    ty += GuiLayout.LineHeight + GuiLayout.LineGap;
+                }
             }
 
             // 6. Overlay panel (the settlement backdrop fades to black, F-011 juice).
             if (_panelButtons.Count > 0 || _panelLines.Count > 0)
             {
-                var full = new Rect(0f, 0f, RefWidth, RefHeight);
+                var full = GuiLayout.Full(space);
                 if (repaint) _hits.Add(full);
                 float backdrop = flow.Overlay == Overlay.Settlement ? SleepFadeAlpha : Backdrop.a;
                 DrawFill(full, new Color(0f, 0f, 0f, backdrop));
-                float titleH = _panelTitle.Length > 0 ? 40f : 0f;
-                float h = Mathf.Max(PanelMinHeight, 32f + titleH + _panelLines.Count * LineHeight + 16f + ButtonHeight + 24f);
-                h = Mathf.Min(h, RefHeight - Margin * 2f);
-                var panel = new Rect((RefWidth - PanelWidth) * 0.5f, (RefHeight - h) * 0.5f, PanelWidth, h);
+                float inner = GuiLayout.PanelBoxWidth(space) - GuiLayout.PanelPadX * 2f;
+                _panelText.SetTexts(_panelLines, _label, _measureLabel);
+                var lines = _panelText.Wrap(inner);
+                _titleText.SetText(_panelTitle, _title, _measureTitle);
+                var title = _titleText.Wrap(inner);   // "" → no lines
+                // A wrapped title takes the room of its extra lines from the body lines.
+                var panel = GuiLayout.PanelRect(space, title.Count > 0, lines.Count + Mathf.Max(0, title.Count - 1) * 2);
                 GUI.Box(panel, GUIContent.none, _box);
                 float y = panel.y + 16f;
-                if (titleH > 0f)
+                foreach (var t in title)
                 {
-                    GUI.Label(new Rect(panel.x + 24f, y, panel.width - 48f, titleH), _panelTitle, _title);
-                    y += titleH;
+                    GUI.Label(new Rect(panel.x + GuiLayout.PanelPadX, y, inner, 40f), t, _title);
+                    y += 40f + (title.Count > 1 ? 12f : 0f);
                 }
-                foreach (var line in _panelLines)
+                foreach (var line in lines)
                 {
-                    GUI.Label(new Rect(panel.x + 24f, y, panel.width - 48f, LineHeight), line, _label);
-                    y += LineHeight;
+                    GUI.Label(new Rect(panel.x + GuiLayout.PanelPadX, y, inner, GuiLayout.LineHeight), line, _label);
+                    y += GuiLayout.LineHeight;
                 }
-                float bw = Mathf.Min(220f, (panel.width - 48f - ButtonGap * (_panelButtons.Count - 1)) / Mathf.Max(1, _panelButtons.Count));
-                float bx = panel.x + (panel.width - (bw * _panelButtons.Count + ButtonGap * (_panelButtons.Count - 1))) * 0.5f;
-                float by = panel.yMax - ButtonHeight - 16f;
+                float gap = GuiLayout.ButtonGap;
+                float bw = Mathf.Min(220f, (inner - gap * (_panelButtons.Count - 1)) / Mathf.Max(1, _panelButtons.Count));
+                float bx = panel.x + (panel.width - (bw * _panelButtons.Count + gap * (_panelButtons.Count - 1))) * 0.5f;
+                float by = panel.yMax - GuiLayout.ButtonHeight - 16f;
                 for (int i = 0; i < _panelButtons.Count; i++)
                 {
-                    if (GUI.Button(new Rect(bx + i * (bw + ButtonGap), by, bw, ButtonHeight), _panelButtons[i].Label, _button))
+                    if (GUI.Button(new Rect(bx + i * (bw + gap), by, bw, GuiLayout.ButtonHeight), _panelButtons[i].Label, _button))
                     {
                         _panelButtons[i].Click();
                         return true;
@@ -654,8 +684,10 @@ namespace Origami.Runtime.UI
         }
 
         /// <summary>Coin icon + money in gold with a dark shadow at the bottom left; pops (and the coin spins once) after a change.</summary>
-        private void DrawMoney(float x)
+        private void DrawMoney(Rect block)
         {
+            const float CoinSize = GuiLayout.CoinSize, MoneyHeight = GuiLayout.MoneyHeight;
+            float x = block.x;
             if (_coin == null) _coin = CoinTexture();
             float pop = 1f, spin = 1f;
             if (_popLeft > 0f)
@@ -665,14 +697,14 @@ namespace Origami.Runtime.UI
                 if (_popUp) spin = Mathf.Max(0.08f, Mathf.Abs(Mathf.Cos(k * Mathf.PI * 2f)));
             }
             float size = CoinSize * pop;
-            float cy = RefHeight - Margin - MoneyHeight * 0.5f;
+            float cy = block.center.y;
             float cx = x + CoinSize * 0.5f;
             var old = GUI.color;
             GUI.color = Color.white;
             GUI.DrawTexture(new Rect(cx - size * spin * 0.5f, cy - size * 0.5f, size * spin, size), _coin, ScaleMode.StretchToFill, true);
             GUI.color = old;
             _moneyStyle.fontSize = Mathf.RoundToInt(MoneyFontSize * pop);
-            var r = new Rect(x + CoinSize + 10f, cy - MoneyHeight * 0.5f * pop, 200f, MoneyHeight * pop);
+            var r = new Rect(x + CoinSize + GuiLayout.MoneyGap, cy - MoneyHeight * 0.5f * pop, 200f, MoneyHeight * pop);
             var shadow = new Rect(r.x + 2f, r.y + 2f, r.width, r.height);
             var gold = _moneyStyle.normal.textColor;
             _moneyStyle.normal.textColor = MoneyShadow;
@@ -681,16 +713,16 @@ namespace Origami.Runtime.UI
             GUI.Label(r, _money, _moneyStyle);
         }
 
-        private void DrawBoxLines(Rect r, List<string> lines, GUIStyle style, bool hit)
+        /// <summary>A walnut box with already wrapped lines (r.height = <see cref="GuiLayout.BoxHeight"/> of the lines).</summary>
+        private void DrawBoxLines(Rect r, IReadOnlyList<string> lines, GUIStyle style, bool hit)
         {
-            r.height = 12f + lines.Count * (LineHeight + 2f);
             GUI.Box(r, GUIContent.none, _box);
             if (hit) _hits.Add(r);
-            float y = r.y + 6f;
+            float y = r.y + GuiLayout.BoxPadY;
             foreach (var line in lines)
             {
-                GUI.Label(new Rect(r.x + 10f, y, r.width - 20f, LineHeight), line, style);
-                y += LineHeight + 2f;
+                GUI.Label(new Rect(r.x + GuiLayout.BoxPadX, y, GuiLayout.BoxInnerWidth(r.width), GuiLayout.LineHeight), line, style);
+                y += GuiLayout.LineHeight + GuiLayout.LineGap;
             }
         }
 
@@ -792,6 +824,9 @@ namespace Origami.Runtime.UI
             _box = new GUIStyle(skin.box);
             _moneyStyle = new GUIStyle(_label) { fontSize = MoneyFontSize, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
             _moneyStyle.normal.textColor = WorkshopSkin.Gold;
+            _measureLabel = GuiLayout.MeasureWith(_label);
+            _measureSmall = GuiLayout.MeasureWith(_small);
+            _measureTitle = GuiLayout.MeasureWith(_title);
         }
     }
 }

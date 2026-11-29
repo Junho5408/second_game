@@ -11,7 +11,7 @@ namespace Origami.Runtime.World
     /// <summary>
     /// Price tags at the front of the counter (C-195, CONTENT §6.7, F-010 AC-06): one 0.07 × 0.045 folded card leaning 60° in
     /// front of each displayed piece (slot i at x = 1.7 + 0.4 i, y 1.0, z −2.05), none for an empty slot. Top row: a coin icon and
-    /// today's sale price <c>Pricing.SalePrice(ModelId, Grade, Day)</c> (red #661710 when the popular ×1.5 applies, else ink);
+    /// today's sale price <c>Pricing.SalePrice(ModelId, Grade, Day)</c> (red #C0301C + a 2 px underline when the popular ×1.5 applies, else ink — ORIGAMI-034);
     /// bottom row: 1–3 brass stars of the grade. Digits and icons only. Rebuilt when the <c>Display</c> reference or the day changes
     /// (the frame after <c>Finish</c>; after the settlement 0 tags). A new tag pops in (scale <see cref="PopFrom"/> → 1 in
     /// <see cref="PopSeconds"/>, smoothstep — the short "sale" juice, dt from <see cref="Tick"/>).
@@ -26,6 +26,9 @@ namespace Origami.Runtime.World
         public const float PopSeconds = 0.2f, PopFrom = 0.6f;
 
         internal const int TexWidth = 112, TexHeight = 72;
+
+        /// <summary>Underline of a popular price (texture px): thickness and gap under the digits (ORIGAMI-034).</summary>
+        internal const int UnderlineWidth = 2, UnderlineGap = 3;
 
         private static readonly IReadOnlyList<string> NoTexts = new ReadOnlyCollection<string>(new string[0]);
 
@@ -144,7 +147,14 @@ namespace Origami.Runtime.World
             double coinR = 11, gap = 6;
             double left = (TexWidth - (coinR * 2 + gap + w)) * 0.5;
             WorldGlyphs.Coin(c, left + coinR, 52, coinR);
-            WorldGlyphs.DrawText(c, text, left + coinR * 2 + gap, 52 + WorldGlyphs.Rows * scale * 0.5, scale, popular ? WorldPalette.RedInk : WorldPalette.Ink);
+            double textLeft = left + coinR * 2 + gap, textTop = 52 + WorldGlyphs.Rows * scale * 0.5;
+            WorldGlyphs.DrawText(c, text, textLeft, textTop, scale, popular ? WorldPalette.PopularRed : WorldPalette.Ink);
+            // ORIGAMI-034 (W-8): a popular price is also underlined — 2 px PopularRed, 3 px under the digits, above the stars.
+            if (popular)
+            {
+                double bottom = textTop - WorldGlyphs.Rows * scale;
+                c.Rect(textLeft, bottom - UnderlineGap - UnderlineWidth, textLeft + w, bottom - UnderlineGap, WorldPalette.PopularRed);
+            }
             stars = Mathf.Clamp(stars, 1, 3);
             const double spacing = 26, r = 10;
             double x0 = TexWidth * 0.5 - (stars - 1) * spacing * 0.5;

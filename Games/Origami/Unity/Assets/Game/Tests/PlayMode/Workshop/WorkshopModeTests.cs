@@ -352,7 +352,9 @@ namespace Origami.Tests.PlayMode.Workshop
             _rig.Key(GameKeys.Book);
             Assert.IsTrue(_rig.Snap.BookOpen);
             Assert.AreEqual(OrigamiGui.BookPlacement.Left, _rig.Gui.Book);
-            Assert.AreEqual(OrigamiGui.SeatedBookWidth / OrigamiGui.RefWidth, 0.45f, 1e-6f);
+            Assert.AreEqual(0.45f, OrigamiGui.SeatedBookFraction, 1e-6f);
+            var space = GuiLayout.Space(1280f, 720f);
+            Assert.AreEqual(0.45f * space.x, GuiLayout.BookArea(space, false).width, 1e-3f, "45 % of the screen width");
             _rig.Drag(new Vec2(-1, 1), new Vec2(1, -1));
             Assert.AreEqual(1, _rig.Snap.Sheet.ActionCount, "the drag folded with the book open");
             _rig.Settle();

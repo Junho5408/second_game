@@ -338,17 +338,44 @@ namespace Origami.Tests.PlayMode.WorldTests
             CollectionAssert.AreEqual(new[] { true }, W.PriceTags.PopularPrice.ToArray());
             var tex = W.PriceTags.TagTexture(0);
             Assert.IsNotNull(tex);
-            var red = new Color32(0x66, 0x17, 0x10, 255);
+            var red = new Color32(0xC0, 0x30, 0x1C, 255);   // ORIGAMI-034 (W-8): brighter than the ink-like #661710
+            Assert.IsTrue(WorldPalette.PopularRed.Equals(red), "PopularRed #C0301C");
+            Assert.IsTrue(new Color32(0x66, 0x17, 0x10, 255).Equals(WorldPalette.RedInk), "calendar/book red stays #661710");
             Assert.IsTrue(tex.GetPixels32().Any(p => WorldRigSteps.Near(p, red, 6)), "red number");
+            Assert.AreEqual(2, PriceTagsView.UnderlineWidth, "2 px underline");
             var plain = PriceTagsView.Render(12, 3, false);
             try
             {
                 Assert.IsFalse(plain.GetPixels32().Any(p => WorldRigSteps.Near(p, red, 6)), "a normal price is ink, not red");
+                Assert.AreEqual(0, UnderlineRedRuns(plain), "no underline on a normal price");
+                Assert.GreaterOrEqual(UnderlineRedRuns(tex), 1, "the popular price is underlined");
             }
             finally
             {
                 Object.Destroy(plain);
             }
+        }
+
+        /// <summary>
+        /// Rows of the tag texture below the digits (rows 29..37 from the bottom: between the stars and the number) that hold a
+        /// horizontal run of ≥ 12 PopularRed pixels — the underline.
+        /// </summary>
+        private static int UnderlineRedRuns(Texture2D tex)
+        {
+            var red = new Color32(0xC0, 0x30, 0x1C, 255);
+            var px = tex.GetPixels32();
+            int w = tex.width, rows = 0;
+            for (int y = 29; y <= 37 && y < tex.height; y++)
+            {
+                int run = 0, best = 0;
+                for (int x = 0; x < w; x++)
+                {
+                    run = WorldRigSteps.Near(px[y * w + x], red, 10) ? run + 1 : 0;
+                    best = System.Math.Max(best, run);
+                }
+                if (best >= 12) rows++;
+            }
+            return rows;
         }
 
         // ------------------------------------------------------------------ F-011 AC-07

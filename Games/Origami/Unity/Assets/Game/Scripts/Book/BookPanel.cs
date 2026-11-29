@@ -214,8 +214,10 @@ namespace Origami.Runtime.Book
 
             if (view.Title.Length > 0)
             {
-                GUI.Label(new Rect(x, y, w, TitleHeight), view.Title, _titleStyle);
-                y += TitleHeight + Gap;
+                // ORIGAMI-034: a long title wraps (the box grows) instead of being cut on a narrow page.
+                float th = Mathf.Max(TitleHeight, _titleStyle.CalcHeight(new GUIContent(view.Title), w));
+                GUI.Label(new Rect(x, y, w, th), view.Title, _titleStyle);
+                y += th + Gap;
             }
 
             var tex = view.HasPicture ? DiagramTexture(view.Page.Index) : null;
@@ -246,9 +248,20 @@ namespace Origami.Runtime.Book
             foreach (var b in view.Buttons)
             {
                 y += Gap;
-                if (GUI.Button(new Rect(x, y, w, ButtonHeight), b.Label, _buttonStyle)) Press(b);
-                y += ButtonHeight;
+                float bh = ButtonRowHeight(_buttonStyle, b.Label, w);
+                if (GUI.Button(new Rect(x, y, w, bh), b.Label, _buttonStyle)) Press(b);
+                y += bh;
             }
+        }
+
+        /// <summary>
+        /// Height of a page button: 38, or more when its (word-wrapped) label needs more lines at width <paramref name="width"/>
+        /// (ORIGAMI-034: labels never clip on the narrow seated book).
+        /// </summary>
+        internal static float ButtonRowHeight(GUIStyle style, string label, float width)
+        {
+            if (style == null || string.IsNullOrEmpty(label)) return ButtonHeight;
+            return Mathf.Max(ButtonHeight, style.CalcHeight(new GUIContent(label), width) + 4f);
         }
 
         /// <summary>

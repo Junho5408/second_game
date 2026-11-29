@@ -7,7 +7,7 @@
     "Art/ASSETS.md의 옛 'C-195' 인용을 C-196으로(리뷰 023 W-2); 재질 이름은 종류가 분명하게(예: Wood_, Brick_, Brass_, Glass_, Paper_) — 분류기가 이름으로 매끄러움을 정함(리뷰 023 N-1), 모델마다 자기 노멀맵 짝을 맞출 것"
   ],
   "agent": "content-designer",
-  "base_commit": null,
+  "base_commit": "0c0d051673b460fe997c77c7cf814d434dd9d1e2",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-023"
@@ -17,11 +17,16 @@
     "Games/Origami/Unity/Assets/Game/Art/",
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/ArtSet/"
   ],
-  "notes": [],
+  "notes": [
+    "Slice set: Surfaces RedBrick/OldPlaster/DarkPlanks, Paper/PaperFibre, Props Desk(wooden_table_02)/Stool(chinese_stool)/OilLamp, PropsSmall Notepads/BrassJug/Pencils; tests Tests/PlayMode/ArtSet/DeskCornerArtTests.cs; Unity CI pending (unity-compile/editmode/playmode). Licence evidence (PH /info JSON) in session scratch assets24/licence/."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "art_bytes_added": "1685356",
+    "commit": "4dc2551"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-024",
   "title": "책상 구석 시험 장면 에셋 (CC0, 밤 공방 스타일)",
   "verification": [

@@ -8,7 +8,7 @@
     "026 메모: ArtKeys.OldPlasterTile 2.23→2.0, 침대 이불·러그 _Color(ASSETS.md 제안), 촛대·초는 BrassJug 맵+밀랍 색으로 코드 조립, 안경·회중시계·가위 책상/선반 배치, 가위 OBJ 크기 확인"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "d513a1a75ce0adb36605c4537510b7bf9c999d91",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-026",
@@ -27,7 +27,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "ORIGAMI-028",
   "title": "방 전체 밤 공방 (닫힌 방·벽난로·조명 6개·반사·모든 소품)",
   "verification": [

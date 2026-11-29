@@ -23,11 +23,15 @@
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/FoldTable/",
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/AssetPipeline/"
   ],
-  "notes": [],
+  "notes": [
+    "Shadowed pair stays at the desk (desk spot + lamp glow); fireplace unshadowed + flicker; moon Light removed (cards only) to keep 6 lights. WorkshopView.Tick(dt) needs a one-line call from OrigamiApp.ProcessFrame step 7 (OrigamiApp.cs out of scope). Gameplay/README.md edited at the Orchestrator's request (outside file_scope). Shot brightness to be tuned from CI (knobs in Scripts/Systems/README.md)."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-028",
   "title": "방 전체 밤 공방 (닫힌 방·벽난로·조명 6개·반사·모든 소품)",
   "verification": [

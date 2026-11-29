@@ -17,11 +17,15 @@
     "Games/Origami/Unity/Assets/Game/Scripts/Gameplay/OrigamiApp.cs",
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Audio/"
   ],
-  "notes": [],
+  "notes": [
+    "SoundBoard as component on the app GameObject (existing test asserts the app child list); fire loop under Workshop; fold end derived from FoldTable.IsAnimating (no AnimationEndSerial); Bind has optional loopParent"
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-031",
   "title": "효과음 연결 (SoundBoard, 요청 기록)",
   "verification": [

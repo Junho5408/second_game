@@ -184,7 +184,8 @@ namespace Origami.Tests.PlayMode.Workshop
                 var card = _rig.App.Workshop.FireCard(i);
                 Assert.Greater(card.localScale.y, 1.3f * card.localScale.x, "flame " + i + " is tall and narrow");
             }
-            var flame = WorkshopView.FlameTexture();
+            var flame = WorkshopView.FlameTexture(keepReadable: true);
+            Assert.IsTrue(flame.isReadable, "test copy keeps its pixels on the CPU");
             try
             {
                 Assert.Greater(flame.GetPixel(16, 16).a, 0.8f, "solid body near the base");

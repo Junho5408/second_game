@@ -762,7 +762,7 @@ namespace Origami.Runtime.Gameplay
             float face = z + DoorLeafDepth;
             var knobBrass = _kit.Surface(MaterialTemplate.MetalGloss, KnobTint, ArtKeys.BrassAlbedo, ArtKeys.BrassNormal, KnobSmoothness,
                 ArtKeys.BrassMetalGloss);
-            if (knobBrass.HasProperty("_GlossMapScale")) knobBrass.SetFloat("_GlossMapScale", KnobSmoothness);
+            if (knobBrass.HasProperty(Materials.GlossMapScaleProperty)) knobBrass.SetFloat(Materials.GlossMapScaleProperty, KnobSmoothness);
             parts.Add(_kit.Cylinder("DoorKnob", 0.028f, 0.05f, new Vector3(cx + w * 0.5f - 0.1f, 1.0f, face), knobBrass, 0.3f,
                 Quaternion.Euler(90f, 0f, 0f), null, 16));
             parts.Add(_kit.Box("DoorKnobPlate", new Vector3(0.05f, 0.14f, 0.006f), new Vector3(cx + w * 0.5f - 0.1f, 1.0f, face + 0.003f), knobBrass, 0.3f));
@@ -971,9 +971,10 @@ namespace Origami.Runtime.Gameplay
 
         /// <summary>
         /// Flame card texture (review 028 N-3): white, alpha a teardrop — rounded base at the bottom, narrowing to a point at the top,
-        /// soft edges. Generated, no asset.
+        /// soft edges. Generated, no asset. <paramref name="keepReadable"/> keeps the CPU copy (tests read pixels); the game
+        /// uploads it GPU-only (default).
         /// </summary>
-        internal static Texture2D FlameTexture()
+        internal static Texture2D FlameTexture(bool keepReadable = false)
         {
             const int w = 32, h = 64;
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false, true)
@@ -993,7 +994,7 @@ namespace Origami.Runtime.Gameplay
                     px[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
                 }
             tex.SetPixels32(px);
-            tex.Apply(false, true);
+            tex.Apply(false, !keepReadable);
             return tex;
         }
 

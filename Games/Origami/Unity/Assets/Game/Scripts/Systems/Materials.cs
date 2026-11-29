@@ -84,7 +84,8 @@ namespace Origami.Runtime.Systems
         }
 
         /// <summary>Texture property names of the Standard templates.</summary>
-        public const string BumpMapProperty = "_BumpMap", MetallicGlossMapProperty = "_MetallicGlossMap", GlossinessProperty = "_Glossiness";
+        public const string BumpMapProperty = "_BumpMap", MetallicGlossMapProperty = "_MetallicGlossMap", GlossinessProperty = "_Glossiness",
+            GlossMapScaleProperty = "_GlossMapScale";
 
         /// <summary>Smoothness of the hero paper (CONTENT §6.5).</summary>
         public const float PaperSmoothness = 0.1f;

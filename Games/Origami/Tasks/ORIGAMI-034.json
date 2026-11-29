@@ -1,0 +1,35 @@
+{
+  "acceptance_criteria": [
+    "GUI 배율을 화면 높이 기준(또는 짧은 변 기준)으로: 1024×720·1280×720·1920×1080·16:10에서 동전+돈은 화면 아래 왼쪽, 안내 패널은 아래 가운데에 붙음(리뷰 029 W-7)",
+    "긴 한 줄 문구(튜토리얼 안내, 튜토리얼 후 안내 '…책장에서 E' 등)가 잘리지 않고 줄바꿈되거나 패널 폭이 맞춰짐",
+    "가격표 인기 빨강을 잉크색과 더 구별되게(리뷰 029 W-8)",
+    "PlayMode 테스트(여러 해상도에서 위치·잘림 없음 계산), 기존 테스트 통과, 스크린샷 strict 통과"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-029"
+  ],
+  "description": "",
+  "file_scope": [
+    "Games/Origami/Unity/Assets/Game/Scripts/UI/",
+    "Games/Origami/Unity/Assets/Game/Scripts/Book/BookPanel.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/World/",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Workshop/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-034",
+  "title": "IMGUI 화면 크기 맞춤·긴 문구 줄바꿈",
+  "verification": [
+    "review",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build"
+  ]
+}

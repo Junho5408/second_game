@@ -1,0 +1,27 @@
+{
+  "acceptance_criteria": [
+    "CONTENT §6.4 조명 표·§6.5 표면 이름을 실제 값(Scripts/Systems/README, ARCHITECTURE §7, Art/ASSETS)으로",
+    "F-007 AC-06 문구: 책 닫기는 B·Esc 기본, 책상 책 클릭 닫기는 책 화면이 가리지 않을 때만(DECISIONS 2026-11-29)",
+    "F-003 AC-05 시험 위치 '서쪽(−x)으로' 명시, [Core] 줄·규칙·수치 변경 없음"
+  ],
+  "agent": "game-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-029"
+  ],
+  "description": "",
+  "file_scope": [
+    "Games/Origami/Docs/design/"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-035",
+  "title": "기획 문서 최종 동기화 (밤 공방 실제 값)",
+  "verification": [
+    "review"
+  ]
+}

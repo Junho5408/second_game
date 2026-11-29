@@ -16,11 +16,15 @@
     "Games/Origami/Unity/Assets/Game/Art/",
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/ArtSet/"
   ],
-  "notes": [],
+  "notes": [
+    "47 new art files (4,210,899 B) + re-sourced OldPlaster (painted_plaster_wall, seamless); RoomArtTests added; Unity CI pending. Follow-up outside scope: ArtKeys.OldPlasterTile 2.23 -> 2.0"
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "commit": "f49f1db"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-026",
   "title": "방 전체 에셋 (CC0, 밤 공방 스타일) + 회벽 질감 교체",
   "verification": [

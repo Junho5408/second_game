@@ -4,7 +4,8 @@
     "방의 모든 Kenney 모델을 026 에셋으로 교체(Kenney 키 로드 0개를 테스트로 확인), Kenney/Crafter를 참조하는 ArtKeys·테스트를 새 에셋으로 옮김(이후 삭제 작업이 파일만 지우게)",
     "종이 재질을 FoldTable 안에서 만들도록 이동(WorkshopView의 렌더러 이름 결합 제거, DECISIONS), 덩어리 그림자 카드",
     "스크린샷 strict 기준을 모든 player 샷(desk·seated·door·counter·bed)이 통과, 책상·앉은 장면은 025 수준 유지",
-    "Unity CI 컴파일·EditMode·PlayMode·빌드 통과"
+    "Unity CI 컴파일·EditMode·PlayMode·빌드 통과",
+    "026 메모: ArtKeys.OldPlasterTile 2.23→2.0, 침대 이불·러그 _Color(ASSETS.md 제안), 촛대·초는 BrassJug 맵+밀랍 색으로 코드 조립, 안경·회중시계·가위 책상/선반 배치, 가위 OBJ 크기 확인"
   ],
   "agent": "developer",
   "base_commit": null,

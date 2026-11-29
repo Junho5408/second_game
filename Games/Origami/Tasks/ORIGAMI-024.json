@@ -23,17 +23,22 @@
     "review: APPROVED_WITH_WARNINGS (Reports/review/ORIGAMI-024.md; CI 46231736247 green, ArtSet 35/35; W-1 store art tools in repo before 024b, W-2 plaster hue-only tint, W-3 paper fibre mean 0.75)",
     "Orchestrator: 리뷰 W-1/W-3/W-2/N-1 반영 후 재리뷰(사용자 스크린샷 전 종이 밝기)",
     "Fix pass: W-1 tools in Art/Tools~ (+README, rebuild verified byte-identical), W-3 PaperFibre_Albedo mean 0.97 (no x0.85), W-2 plaster _Color (1.00,0.86,0.64), N-1 Notepads long side z.",
-    "re-review (fix pass 0c2ef91): APPROVED; CI 46232730167 green, ArtSet 35/35, Tools~ rebuild 28/28 byte-identical, paper mean 0.970"
+    "re-review (fix pass 0c2ef91): APPROVED; CI 46232730167 green, ArtSet 35/35, Tools~ rebuild 28/28 byte-identical, paper mean 0.970",
+    "QA PASS (Reports/qa/ORIGAMI-024.md); CI 46232730167 EditMode 798/798, PlayMode 182+1 inconclusive (env), ArtSet 35/35, build OK"
   ],
   "priority": "high",
   "result": {
     "art_bytes_added": "1685356",
     "commit": "4dc2551",
     "fix_commit": "0c2ef91",
-    "review": "pass"
+    "qa": "pass",
+    "review": "pass",
+    "unity-compile": "pass",
+    "unity-editmode": "pass",
+    "unity-playmode": "pass"
   },
   "retry_count": 1,
-  "status": "QA",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-024",
   "title": "책상 구석 시험 장면 에셋 (CC0, 밤 공방 스타일)",
   "verification": [

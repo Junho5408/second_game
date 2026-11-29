@@ -1,0 +1,421 @@
+using System.Collections.Generic;
+using Origami.Core.Game;
+using Origami.Core.Screens;
+using Origami.Runtime.Folding;
+using UnityEngine;
+
+namespace Origami.Runtime.Audio
+{
+    /// <summary>
+    /// Sound effects of the workshop (C-197, F-014, CONTENT_SPECS §6.9). A presentation layer only (R-001): it reads the Core
+    /// state and never changes it. A component on the <c>OrigamiApp</c> GameObject (like the GUI; the app's child list stays
+    /// room/table/book/rig), driven from <c>OrigamiApp.ProcessFrame</c> step 8 — it has no <c>Update</c> of its own. The one-shot
+    /// source and the 2D room loop sit on this GameObject; the 3D fire loop is a child <see cref="FireObjectName"/> of the
+    /// <c>loopParent</c> given to <see cref="Bind"/> (the app passes the room, <c>Workshop</c>) at <see cref="FirePosition"/>.
+    /// <para>
+    /// One-shots come only from changes between two <see cref="Observe"/> calls (snapshot, <c>LastSheetChange</c>,
+    /// <c>PendingSettlement</c>, the fold table's animation), so a command Core rejects (state unchanged, R-019), a cancelled drag and a
+    /// blocked move make no sound. Every one-shot request is logged in <see cref="Requests"/> (the test evidence, no audio device
+    /// needed). The first observation after <see cref="Bind"/>, a new run (sheet change Reset) or <see cref="Rebaseline"/> only takes
+    /// the base values.
+    /// </para>
+    /// <para>
+    /// Fold / crease sounds play at the end of the fold-table animation. <see cref="FoldTable"/> has no animation-end serial
+    /// (C-191 marked it pending), so the end is derived from public state: an accepted Folded/Creased change arms the sound, and it
+    /// is requested at the first observation where <see cref="FoldTable.IsAnimating"/> is false (a fold through the table plays
+    /// after its 0.4 s / 0.6 s animation; a fold made directly on the flow has no animation and plays at once; a new change that cuts
+    /// a running animation plays the armed sound first).
+    /// </para>
+    /// </summary>
+    /// <remarks>
+    /// If several commands are applied between two observations, only the last sheet change is seen (one sound) — the game issues at
+    /// most one command per kind per frame. Main thread only.
+    /// </remarks>
+    public sealed class SoundBoard : MonoBehaviour
+    {
+        /// <summary>Name of the GameObject carrying the 3D fire loop.</summary>
+        public const string FireObjectName = "FireSound";
+
+        /// <summary>Resources key prefix: one-shots "Audio/&lt;id&gt;_&lt;variant&gt;" (e.g. "Audio/step_3"), loops "Audio/&lt;id&gt;".</summary>
+        public const string ResourcesFolder = "Audio/";
+
+        public const float StepDistance = 0.7f, CoinInterval = 0.12f, PauseVolumeScale = 0.3f;
+
+        /// <summary>The fireplace point light position (= <c>NightLights.FirePosition</c>, CONTENT §6.9).</summary>
+        public static readonly Vector3 FirePosition = new Vector3(-3.85f, 0.45f, -1.4f);
+
+        public const float FireMinDistance = 1f, FireMaxDistance = 8f;
+
+        private readonly List<SoundRequest> _requests = new List<SoundRequest>();
+        private readonly Dictionary<string, int> _nextVariant = new Dictionary<string, int>();
+        private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
+        private readonly List<double> _coinDue = new List<double>();
+
+        private ScreenFlow _flow;
+        private FoldTable _table;
+        private Camera _listenerCamera;
+        private AudioSource _oneShot, _room, _fire;
+        private bool _built;
+
+        private int _frame;
+        private double _time;
+        private float _stepAccum;
+        private string _armedSheetSound;
+
+        private bool _hasBase;
+        private WorkshopMode _mode;
+        private int _day;
+        private int _serial;
+        private bool _bookVisible;
+        private int _bookPage;
+        private int _owned;
+        private int _display;
+        private int _failures;
+        private SettlementResult _settlement;
+
+        /// <summary>One-shot requests since the last <see cref="ClearRequests"/> (loops are not logged), oldest first.</summary>
+        public IReadOnlyList<SoundRequest> Requests => _requests;
+
+        /// <summary>1, or <see cref="PauseVolumeScale"/> while the pause menu / new-run confirmation is open (updated by Tick/Observe).</summary>
+        public float MasterVolume { get; private set; } = 1f;
+
+        /// <summary>Camera carrying the <see cref="AudioListener"/> (null until one is given).</summary>
+        public Camera ListenerCamera => _listenerCamera != null ? _listenerCamera : null;
+
+        /// <summary>
+        /// Connects the flow and the fold table (either may be null = nothing observed) and the listener camera (null = later via
+        /// <see cref="UseListener"/>). Creates the loops once and starts them — the fire loop under <paramref name="loopParent"/>
+        /// (null = this GameObject; only used the first time); the next <see cref="Observe"/> only takes base values.
+        /// </summary>
+        public void Bind(ScreenFlow flow, FoldTable table, Camera listenerCamera, Transform loopParent = null)
+        {
+            EnsureBuilt();
+            EnsureFire(loopParent);
+            _flow = flow;
+            _table = table;
+            UseListener(listenerCamera);
+            Rebaseline();
+            ApplyVolumes();
+        }
+
+        /// <summary>Puts exactly one <see cref="AudioListener"/> on <paramref name="camera"/> (adds one if it has none). Null → nothing.</summary>
+        public void UseListener(Camera camera)
+        {
+            if (camera == null || camera == _listenerCamera) return;
+            _listenerCamera = camera;
+            if (camera.GetComponent<AudioListener>() == null) camera.gameObject.AddComponent<AudioListener>();
+        }
+
+        /// <summary>
+        /// Forgets the observed base values (and any armed fold sound, scheduled coins and walked distance): the next
+        /// <see cref="Observe"/> takes new base values without requests. Used after debug state jumps (<c>DebugApplyState</c>).
+        /// </summary>
+        public void Rebaseline()
+        {
+            _hasBase = false;
+            _armedSheetSound = null;
+            _coinDue.Clear();
+            _stepAccum = 0f;
+        }
+
+        /// <summary>
+        /// ProcessFrame step 8: compares the flow / table with the previous observation and requests the one-shots of the C-197 table.
+        /// <paramref name="walkedMetres"/> = metres really moved in step 3 (NaN/negative/infinite → 0): one <c>step</c> per
+        /// <see cref="StepDistance"/> walked, the rest carried over; reset when not walking, on a mode or day change (teleports).
+        /// </summary>
+        public void Observe(float walkedMetres)
+        {
+            EnsureBuilt();
+            _frame++;
+            if (_flow == null) return;
+            var s = _flow.Snapshot;
+            var change = _flow.LastSheetChange;
+            var settlement = _flow.PendingSettlement;
+
+            bool newChange = change.Serial != _serial;
+            if (!_hasBase || (newChange && change.Kind == SheetChangeKind.Reset) || s.Day < _day)
+            {
+                Rebaseline();
+                TakeBase(s, change, settlement);
+                UpdateMaster();
+                return;
+            }
+
+            // Footsteps (only real movement; mode/day changes move the body without walking).
+            if (s.Mode != WorkshopMode.Walking || s.Mode != _mode || s.Day != _day) _stepAccum = 0f;
+            if (s.Mode == WorkshopMode.Walking && !float.IsNaN(walkedMetres) && !float.IsInfinity(walkedMetres) && walkedMetres > 0f)
+            {
+                _stepAccum += walkedMetres;
+                while (_stepAccum >= StepDistance)
+                {
+                    _stepAccum -= StepDistance;
+                    Play(SoundIds.Step);
+                }
+            }
+
+            // Chair: Walking ↔ Seated.
+            if ((_mode == WorkshopMode.Walking && s.Mode == WorkshopMode.Seated) ||
+                (_mode == WorkshopMode.Seated && s.Mode == WorkshopMode.Walking))
+                Play(SoundIds.Chair);
+
+            // Sheet changes.
+            if (newChange)
+            {
+                FlushArmed();
+                switch (change.Kind)
+                {
+                    case SheetChangeKind.Taken: Play(SoundIds.PaperTake); break;
+                    case SheetChangeKind.Folded: _armedSheetSound = SoundIds.PaperFold; break;
+                    case SheetChangeKind.Creased: _armedSheetSound = SoundIds.PaperCrease; break;
+                    case SheetChangeKind.Flipped: Play(SoundIds.PaperFlip); break;
+                    case SheetChangeKind.Undone:
+                    case SheetChangeKind.Unfolded: Play(SoundIds.PaperUnfold); break;
+                    case SheetChangeKind.Removed:
+                        if (Len(s.Display) > _display) Play(SoundIds.FinishChime);
+                        else if (s.FailureCount > _failures) Play(SoundIds.PaperCrumple);
+                        break;
+                }
+            }
+            if (_armedSheetSound != null && (_table == null || !_table.IsAnimating)) FlushArmed();
+
+            // Book: open/close (variant 1 = open, 2 = close, matching the files), page turns while it stays open.
+            bool bookVisible = s.BookVisible;
+            if (bookVisible != _bookVisible) PlayVariant(SoundIds.Book, bookVisible ? 1 : 2);
+            else if (bookVisible && s.BookPage != _bookPage) Play(SoundIds.PageTurn);
+
+            // Coins: one per page bought.
+            int owned = Len(s.OwnedModelIds);
+            for (int i = _owned; i < owned; i++) Play(SoundIds.Coin);
+
+            // Sleep(yes) accepted: a new settlement object → sleep now, one coin per sold piece every CoinInterval (Tick).
+            if (settlement != null && !ReferenceEquals(settlement, _settlement))
+            {
+                Play(SoundIds.Sleep);
+                int lines = settlement.Lines != null ? settlement.Lines.Count : 0;
+                for (int i = 0; i < lines; i++) _coinDue.Add(_time + i * (double)CoinInterval);
+            }
+
+            TakeBase(s, change, settlement);
+            UpdateMaster();
+        }
+
+        /// <summary>Advances the sound clock by <paramref name="dt"/> (NaN/negative/infinite → 0), requests due settlement coins, applies the pause volume.</summary>
+        public void Tick(float dt)
+        {
+            EnsureBuilt();
+            if (float.IsNaN(dt) || float.IsInfinity(dt) || dt < 0f) dt = 0f;
+            _time += dt;
+            int due = 0;
+            while (due < _coinDue.Count && _coinDue[due] <= _time + 1e-6) due++;
+            if (due > 0)
+            {
+                _coinDue.RemoveRange(0, due);
+                for (int i = 0; i < due; i++) Play(SoundIds.Coin);
+            }
+            UpdateMaster();
+        }
+
+        /// <summary>
+        /// One one-shot request: logged, then played if its clip loaded. The variant is the next in turn for the id. Null/empty ids and
+        /// the loop ids are ignored (no request); an unknown id is logged with variant 0 and not played.
+        /// </summary>
+        public void Play(string id)
+        {
+            if (string.IsNullOrEmpty(id) || SoundIds.IsLoop(id)) return;
+            int n = SoundIds.Variants(id);
+            int v = 0;
+            if (n > 0)
+            {
+                _nextVariant.TryGetValue(id, out int next);
+                v = next % n + 1;
+                _nextVariant[id] = v;
+            }
+            PlayVariant(id, v);
+        }
+
+        /// <summary>Clears <see cref="Requests"/> (variant turns, scheduled coins and the clock continue).</summary>
+        public void ClearRequests() => _requests.Clear();
+
+        /// <summary>Number of <see cref="Requests"/> with <paramref name="id"/>.</summary>
+        public int Count(string id)
+        {
+            int c = 0;
+            foreach (var r in _requests)
+                if (r.Id == id) c++;
+            return c;
+        }
+
+        /// <summary>The loop source of <see cref="SoundIds.AmbRoom"/> / <see cref="SoundIds.AmbFire"/>; any other id → null.</summary>
+        public AudioSource LoopSource(string id)
+        {
+            EnsureBuilt();
+            if (id == SoundIds.AmbRoom) return _room;
+            if (id == SoundIds.AmbFire) return EnsureFire(null);
+            return null;
+        }
+
+        /// <summary>The 2D source all one-shots are played on (volume = <see cref="MasterVolume"/>).</summary>
+        internal AudioSource OneShotSource
+        {
+            get
+            {
+                EnsureBuilt();
+                return _oneShot;
+            }
+        }
+
+        /// <summary>
+        /// Distance attenuation 0..1 of <paramref name="source"/> at <paramref name="distance"/> metres, from its settings (C-197):
+        /// Linear = 1 (d ≤ min), 1 − (d − min)/(max − min), 0 (d ≥ max); Logarithmic = min / clamp(d, min, max); Custom = the rolloff
+        /// curve at d / max. A 2D source (spatialBlend 0) → 1. Null source → 0; NaN/negative distance counts as 0.
+        /// </summary>
+        public static float Attenuation(AudioSource source, float distance)
+        {
+            if (source == null) return 0f;
+            if (float.IsNaN(distance) || distance < 0f) distance = 0f;
+            float min = Mathf.Max(0f, source.minDistance), max = Mathf.Max(min, source.maxDistance);
+            float a;
+            switch (source.rolloffMode)
+            {
+                case AudioRolloffMode.Linear:
+                    if (distance <= min) a = 1f;
+                    else if (distance >= max || max <= min) a = 0f;
+                    else a = 1f - (distance - min) / (max - min);
+                    break;
+                case AudioRolloffMode.Logarithmic:
+                    a = min <= 0f ? 0f : min / Mathf.Clamp(distance, min, Mathf.Max(min, max));
+                    break;
+                default:
+                    var curve = source.GetCustomCurve(AudioSourceCurveType.CustomRolloff);
+                    a = curve == null || max <= 0f ? 1f : Mathf.Clamp01(curve.Evaluate(distance / max));
+                    break;
+            }
+            return Mathf.Lerp(1f, a, Mathf.Clamp01(source.spatialBlend));
+        }
+
+        /// <summary>Resources key of a one-shot variant ("Audio/step_3") or, for a loop id, the loop ("Audio/amb_fire").</summary>
+        public static string ClipKey(string id, int variant) =>
+            SoundIds.IsLoop(id) ? ResourcesFolder + id : ResourcesFolder + id + "_" + variant;
+
+        // ------------------------------------------------------------------ internals
+
+        private void Awake() => EnsureBuilt();
+
+        private void EnsureBuilt()
+        {
+            if (_built) return;
+            _built = true;
+
+            _oneShot = gameObject.AddComponent<AudioSource>();
+            _oneShot.playOnAwake = false;
+            _oneShot.loop = false;
+            _oneShot.spatialBlend = 0f;
+
+            _room = MakeLoop(gameObject, SoundIds.AmbRoom, false);
+            ApplyVolumes();
+            if (_room.clip != null) _room.Play();
+        }
+
+        private AudioSource EnsureFire(Transform parent)
+        {
+            EnsureBuilt();
+            if (_fire != null) return _fire;
+            var go = new GameObject(FireObjectName);
+            go.transform.SetParent(parent != null ? parent : transform, false);
+            go.transform.position = FirePosition;
+            _fire = MakeLoop(go, SoundIds.AmbFire, true);
+            ApplyVolumes();
+            if (_fire.clip != null) _fire.Play();
+            return _fire;
+        }
+
+        private void OnDestroy()
+        {
+            if (_fire != null && _fire.gameObject != gameObject) Destroy(_fire.gameObject);
+        }
+
+        private AudioSource MakeLoop(GameObject go, string id, bool spatial)
+        {
+            var src = go.AddComponent<AudioSource>();
+            src.playOnAwake = false;
+            src.loop = true;
+            src.clip = Load(ClipKey(id, 0));
+            if (spatial)
+            {
+                src.spatialBlend = 1f;
+                src.rolloffMode = AudioRolloffMode.Linear;
+                src.minDistance = FireMinDistance;
+                src.maxDistance = FireMaxDistance;
+                src.dopplerLevel = 0f;
+            }
+            else
+            {
+                src.spatialBlend = 0f;
+            }
+            return src;
+        }
+
+        private AudioClip Load(string key)
+        {
+            if (_clips.TryGetValue(key, out var clip)) return clip;
+            clip = Resources.Load<AudioClip>(key);
+            _clips[key] = clip;
+            return clip;
+        }
+
+        private void PlayVariant(string id, int variant)
+        {
+            bool played = false;
+            if (variant > 0)
+            {
+                var clip = Load(ClipKey(id, variant));
+                if (clip != null && _oneShot != null)
+                {
+                    _oneShot.PlayOneShot(clip, SoundIds.PlayVolume(id));
+                    played = true;
+                }
+            }
+            _requests.Add(new SoundRequest(id, variant, _frame, _time, played));
+        }
+
+        private void FlushArmed()
+        {
+            if (_armedSheetSound == null) return;
+            var id = _armedSheetSound;
+            _armedSheetSound = null;
+            Play(id);
+        }
+
+        private void TakeBase(GameSnapshot s, SheetChange change, SettlementResult settlement)
+        {
+            _hasBase = true;
+            _mode = s.Mode;
+            _day = s.Day;
+            _serial = change.Serial;
+            _bookVisible = s.BookVisible;
+            _bookPage = s.BookPage;
+            _owned = Len(s.OwnedModelIds);
+            _display = Len(s.Display);
+            _failures = s.FailureCount;
+            _settlement = settlement;
+        }
+
+        private static int Len<T>(IReadOnlyList<T> list) => list != null ? list.Count : 0;
+
+        private void UpdateMaster()
+        {
+            var overlay = _flow != null ? _flow.Overlay : Overlay.None;
+            float m = overlay == Overlay.PauseMenu || overlay == Overlay.ConfirmNewRun ? PauseVolumeScale : 1f;
+            if (m == MasterVolume) return;
+            MasterVolume = m;
+            ApplyVolumes();
+        }
+
+        private void ApplyVolumes()
+        {
+            if (_oneShot != null) _oneShot.volume = MasterVolume;
+            if (_room != null) _room.volume = SoundIds.PlayVolume(SoundIds.AmbRoom) * MasterVolume;
+            if (_fire != null) _fire.volume = SoundIds.PlayVolume(SoundIds.AmbFire) * MasterVolume;
+        }
+    }
+}

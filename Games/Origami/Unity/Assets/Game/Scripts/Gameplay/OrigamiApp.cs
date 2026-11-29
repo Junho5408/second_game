@@ -5,6 +5,7 @@ using Origami.Core.Folding;
 using Origami.Core.Game;
 using Origami.Core.Room;
 using Origami.Core.Screens;
+using Origami.Runtime.Audio;
 using Origami.Runtime.Book;
 using Origami.Runtime.Folding;
 using UnityEngine;
@@ -14,7 +15,8 @@ namespace Origami.Runtime.Gameplay
     /// <summary>
     /// Root of the v2 game (C-193, ARCHITECTURE §4): sole owner of the <see cref="ScreenFlow"/> and the only <c>Update</c>.
     /// Children (created in <c>Awake</c>): <see cref="WorkshopView"/>, <see cref="FoldTable"/>, <see cref="BookPanel"/>,
-    /// <see cref="CameraRig"/>. First person since ORIGAMI-027: there is no character model — the player is an invisible body at
+    /// <see cref="CameraRig"/>; <see cref="SoundBoard"/> (ORIGAMI-031) is a component on this GameObject.
+    /// First person since ORIGAMI-027: there is no character model — the player is an invisible body at
     /// <see cref="CharacterPosition"/> (Core radius 0.3) whose eyes are the camera. The GUI (<c>OrigamiGui</c>, the only
     /// <c>OnGUI</c>) sits on the same GameObject and registers itself with <c>OrigamiGui.Bind</c>.
     /// <para>
@@ -26,7 +28,8 @@ namespace Origami.Runtime.Gameplay
     /// look (only while locked) then the view-relative move → <c>RoomMotion.Step</c>; (4) <c>Table.ProcessFrame</c> (the pointer only
     /// while seated); (5) <c>CameraRig.Tick</c>; (6) aim: highlight of <see cref="InteractCandidate"/> and
     /// <see cref="CrosshairOnTarget"/> (<c>Bounds.IntersectRay</c>, no physics); (7) <c>Workshop.Refresh</c> when the snapshot
-    /// reference changed; (9) <see cref="CursorPolicy.Apply"/> when the lock changed, then the GUI refresh.
+    /// reference changed; (8) <c>Sound.Observe(WalkedLastFrame)</c> + <c>Sound.Tick(dt)</c> (C-197, ORIGAMI-031);
+    /// (9) <see cref="CursorPolicy.Apply"/> when the lock changed, then the GUI refresh.
     /// ORIGAMI-022 internal debug/CI hooks for <c>Systems/ShotTour</c>: <see cref="CameraRigSuspended"/> (skip step 5) and
     /// <see cref="DebugApplyState"/> (reach a given state through the public <c>ScreenFlow</c> commands).
     /// Tests call ProcessFrame directly with a fixed dt (A2-5) and never use <see cref="InputReader"/>.
@@ -57,6 +60,7 @@ namespace Origami.Runtime.Gameplay
         private BookPanel _book;
         private CameraRig _rig;
         private WorkshopView _workshop;
+        private SoundBoard _sound;
         private Vector2 _position;
         private float _yaw = YawEast;
         private float _pitch;
@@ -84,6 +88,9 @@ namespace Origami.Runtime.Gameplay
         public BookPanel Book => Built(() => _book);
         public CameraRig CameraRig => Built(() => _rig);
         public WorkshopView Workshop => Built(() => _workshop);
+
+        /// <summary>Sound effects (C-197): a component on this GameObject (fire loop under the room), driven from step 8.</summary>
+        public SoundBoard Sound => Built(() => _sound);
 
         /// <summary>World floor (x, z) of the invisible body (the name is kept for test compatibility).</summary>
         public Vector2 CharacterPosition => _position;
@@ -211,6 +218,11 @@ namespace Origami.Runtime.Gameplay
             RefreshWorkshop();
             _workshop.Tick(dt);
 
+            // (8) sounds (C-197): listener on the rig camera, state changes → one-shots, coin schedule / pause volume.
+            _sound.UseListener(_rig.Camera);
+            _sound.Observe(WalkedLastFrame);
+            _sound.Tick(dt);
+
             // (9) cursor, GUI.
             ApplyCursor();
             View?.Refresh(dt);
@@ -337,6 +349,7 @@ namespace Origami.Runtime.Gameplay
             _rig.Snap();   // a debug state never blends
             RefreshWorkshop();
             _table.FinishAnimationNow();
+            _sound.Rebaseline();   // a debug jump makes no sounds
             var s = f.Snapshot;
             log.Append($"=> day {s.Day} mode {s.Mode} sheet {(s.Sheet != null)} display {s.Display.Count} overlay {f.Overlay}");
             return log.ToString();
@@ -469,6 +482,9 @@ namespace Origami.Runtime.Gameplay
             _book.Bind(new BookHostAdapter(_flow));
             _rig = Child<CameraRig>("CameraRig");
             _rig.Bind(this);
+            _sound = GetComponent<SoundBoard>();   // on this GameObject (like the GUI): the child list stays room/table/book/rig
+            if (_sound == null) _sound = gameObject.AddComponent<SoundBoard>();
+            _sound.Bind(_flow, _table, _rig.Camera, _workshop.transform);
 
             var s = _flow.Snapshot;
             _position = WorldConvert.ToVector2(RoomLayout.StartPosition);

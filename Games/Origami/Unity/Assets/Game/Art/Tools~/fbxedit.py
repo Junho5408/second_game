@@ -1,6 +1,9 @@
 """Edit a Poly Haven binary FBX: rename materials, drop models, strip texture references, set transforms.
 Usage: fbxedit.py in.fbx out.fbx spec.json   (spec: {"rename": {old: new}, "drop": [model names],
-       "strip_textures": true, "set": {model: {"Lcl Translation": [x,y,z], ...}}})"""
+       "strip_textures": true, "set": {model: {"Lcl Translation": [x,y,z], ...}},
+       "offset": {model: [dx,dy,dz]}  -- adds to every vertex of the model's geometry, in geometry-local units (Poly Haven:
+       metres, Blender Z-up). Use it instead of a node translation when the FBX has a single model node: Unity makes that node
+       the prefab root, so its translation is lost when the instance is placed (review ORIGAMI-026 F-1).)"""
 import sys, os, json, struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fbxbin
@@ -55,6 +58,18 @@ def main(src, dst, spec):
                         p = hit[0]; p.props[4:] = [('D', float(v)) for v in val]
                     else:
                         p70.children.append(fbxbin.Node('P', [('S', key.encode()), ('S', key.replace('Lcl ', 'Lcl ').encode() if False else (b'Lcl Translation' if 'Translation' in key else b'Lcl Rotation' if 'Rotation' in key else b'Lcl Scaling')), ('S', b''), ('S', b'A')] + [('D', float(v)) for v in val], []))
+    for mname, d in spec.get('offset', {}).items():
+        mids = [o.props[0][1] for o in objs.children if o.name == 'Model' and name_of(o) == mname]
+        if not mids: raise SystemExit('offset: no model %s' % mname)
+        geos = [byid[a] for a, b in edges if b in mids and a in byid and byid[a].name == 'Geometry']
+        if not geos: raise SystemExit('offset: no geometry for %s' % mname)
+        for g in geos:
+            vn = g.find('Vertices')[0]
+            t, (n, data) = vn.props[0]
+            xs = list(struct.unpack('<%dd' % n, data))
+            for i in range(0, n, 3):
+                xs[i] += d[0]; xs[i + 1] += d[1]; xs[i + 2] += d[2]
+            vn.props[0] = (t, (n, struct.pack('<%dd' % n, *xs)))  # plain tuple: re-compressed on write
     objs.children = [o for o in objs.children if o.props[0][1] not in remove]
     conns.children = [c for c in conns.children if c.props[1][1] not in remove and c.props[2][1] not in remove]
     # Definitions counts

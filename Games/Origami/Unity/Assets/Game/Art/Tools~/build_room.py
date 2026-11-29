@@ -122,7 +122,10 @@ model('vintage_pocket_watch', 'PropsSmall', 'PocketWatch', 256,
        "strip_textures": True, "set": watch}, metal='metal_1k.jpg')
 model('round_spectacles', 'PropsSmall', 'Spectacles', 256,
       {"rename": {"round_spectacles": "Iron_Spectacles", "round_spectacles_glass": "Glass_SpectacleLens"},
-       "color": {"Glass_SpectacleLens": GLASS_WARM}, "strip_textures": True, "set": lift('round_spectacles', 2.31)},
+       "color": {"Glass_SpectacleLens": GLASS_WARM}, "strip_textures": True,
+       # single model node: Unity makes it the prefab root, so a node lift is lost on placement (review 026 F-1).
+       # Bake the 2.31 cm into the vertices instead: geometry is Blender Z-up metres, Z maps to Unity y.
+       "offset": {"round_spectacles": [0.0, 0.0, 0.0231]}},
       metal='metal_1k.jpg')
 
 # ---------------------------------------------------------------- scissors (OpenGameArt, OBJ)

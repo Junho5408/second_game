@@ -2,7 +2,7 @@
 
 - Reviewer: code-reviewer
 - Base: d777dd6 → HEAD (926fe35, 4e1e981)
-- **Verdict: CHANGES_REQUESTED**
+- **Verdict: CHANGES_REQUESTED** (first review), **APPROVED_WITH_WARNINGS** (re-review after fix pass 1, see below)
 
 ## Checks run
 | Command | Result |
@@ -34,3 +34,35 @@
 
 ## Side effects
 Docs only. No code, test or meta changes. No rule values changed.
+
+---
+
+## Re-review after fix pass 1 (HEAD 88527b9, fix commit 8c4c139)
+- **Verdict: APPROVED_WITH_WARNINGS**
+
+### Checks run
+| Command | Result |
+|---|---|
+| `python3 studio/scripts/check_scope.py Origami ORIGAMI-037` | OK |
+| `bash studio/scripts/verify_core.sh Origami` | PASS (735/735) |
+| `python3 studio/scripts/check_meta.py Games/Origami/Unity` | OK |
+| `git diff d777dd6..HEAD -- Games/Origami/Docs` | CONTENT_SPECS.md (+3/-2), FEATURE_SPECS.md (+2/-1) only |
+
+### F-1: RESOLVED
+- `FEATURE_SPECS.md:197` (AC-06) now says: seated = B or the "책" button in the right button row (`ToggleBook`, F-013), with "책 화면 안에는 닫기 버튼이 없다"; bookshelf = Esc·E·B or the "닫기" button. The 수정 5차 line (`:10`) says the same.
+- Checked against the code:
+  - `Scripts/UI/OrigamiGui.cs` `BuildSideButtons`: Bookshelf adds only `WorkshopTexts.Close` ("닫기", `WorkshopTexts.cs:31`) → `CloseBook`. Seated always adds `WorkshopTexts.Book` ("책", `:40`) → `ToggleBook`, whether or not there is a sheet. Matches.
+  - `Scripts/Book/BookPageView.cs` `BookButtonKind`: Contents, Buy, TurnBack and TurnForward only, so the book screen has no close button. Matches.
+  - `Core/Screens/ScreenFlow.cs` `ProcessKeys`: Seated `Book` → `ToggleBook` (`:142`), `Escape` → `default: return false` (`:150`, no close and no pause). Bookshelf `Escape`/`Interact`/`Book` → `CloseBook` (`:155-158`). Walking `Escape` → pause (`:122`). `ToggleBook` = `CloseBook` while `BookVisible` (`:193-196`). Matches.
+  - `Scripts/Gameplay/OrigamiApp.cs:190` skips `ProcessKeys` while a drag is in progress with no overlay, so Esc while dragging cancels only the drag (F-005 AC-17 `:160`). The only other `OpenPause` call (`:305`) is in a debug path. So "앉음에서 Esc ... 끌던 접기 취소에만" and the test "앉음 + 책 펼침에서 Esc → 책은 펴진 채, 덮개 없음; B → 책 닫힘" are correct.
+  - The F-013 cross-reference is correct: the F-013 HUD list (`FEATURE_SPECS.md:293`) includes the seated "책" button.
+
+### Re-check of the other claims in the diff
+- CONTENT §6.7 price tag (#C0301C, 2px underline 3px below the number, otherwise ink #2E170A with no underline) and the §6.5 palette entries (#661710 for the calendar and desk book, #C0301C for popular prices only): unchanged since the first review and still match `WorldPalette.cs:22`, `PriceTagsView.cs:31,150-157`, `CalendarView.cs` and `DeskBookView.cs:19`. The CONTENT 수정 5차 header is correct.
+- The acceptance criteria are met: AC 1 PASS, AC 2 PASS (keys and buttons now match `ScreenFlow`/`OrigamiGui`/`OrigamiApp`), AC 3 PASS (only the two design files changed in Docs. The other files in the diff are this report and the task file).
+
+### Warnings (outside this task's scope, for the Orchestrator)
+- **W-1** `Games/Origami/Docs/design/GAME_DESIGN.md:129` says "앉음에서는 B·닫기 버튼". This is the same error as F-1. The designer flagged it in the task notes. Impact: GAME_DESIGN and FEATURE_SPECS disagree. Fix: in a later doc task or an orchestrator commit, change it to "B 또는 오른쪽 '책' 버튼".
+- **W-2** `Games/Origami/Docs/DECISIONS.md:75` says "앉아 있을 때는 B 또는 책 화면 '닫기' 버튼 ... (앉아서 Esc는 일시정지)". Both parts are wrong in the code. Row 77 corrects only the key part. Fix: add a correction row, or annotate row 75, in an orchestrator commit.
+
+Neither warning blocks this task. FEATURE_SPECS, which QA tests against, is now correct.

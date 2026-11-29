@@ -14,11 +14,13 @@
   "file_scope": [
     "Games/Origami/Docs/design/"
   ],
-  "notes": [],
+  "notes": [
+    "수정 4차: CONTENT §6.4-6.7 실제 값, F-003 AC-05 서쪽, F-007 AC-06 닫기 문구, GAME_DESIGN 9/11/12. [Core] 줄·GAME_RULES·balance_check 동일"
+  ],
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-035",
   "title": "기획 문서 최종 동기화 (밤 공방 실제 값)",
   "verification": [

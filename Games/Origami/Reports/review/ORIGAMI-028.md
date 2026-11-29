@@ -389,3 +389,88 @@ All of this must be confirmed on the player screen shots.
 - `verify_core.sh Origami`: PASS.
 - `check_meta.py`: OK.
 - `pytest studio/tests`: 62 passed.
+
+## Re-review (fix pass 3, architect)
+
+**Result: APPROVED_WITH_WARNINGS** (status → QA)
+
+Reviewed: commit dad34f6 (architect, after the reassignment in DECISIONS) at head f7a49dc. Scope check → OK. The fix contains only:
+- `FlameTexture(bool keepReadable = false)` → `tex.Apply(false, !keepReadable)`; the game keeps the GPU-only default.
+- The test calls `FlameTexture(keepReadable: true)` and asserts `isReadable`.
+- `Materials.GlossMapScaleProperty` constant.
+
+No light, tint or exposure values changed, so this run measures the look of fix pass 2 as it was. F-5 is resolved.
+
+### CI evidence: `unity` run 46247282877 (push, headSha f7a49dc1641d…), conclusion **success**
+- detect ✓, `unity (Origami)` ✓ (tests and **Windows build**), `screenshots (Origami)` ✓ (player tour ran on D3D11 WARP, Linear).
+- EditMode: 798 of 798 passed.
+- **PlayMode: 338 total, 335 passed, 0 failed, 3 inconclusive.** These are the known three only:
+  `WorkshopSmokeTests.OnGui_DrawsTheBookWithBookPanelDraw`, `WorkshopSmokeTests.OnGui_DrawsTheCentreDotWhileWalking_WithoutErrors` and
+  `AudioSetTests.LoopsAreSeamless`.
+- `error CS` / `warning CS` = 0. `player.log` has 0 exceptions.
+- Artifacts are in the scratchpad `ci16/` folder: test results, editor shots, player screenshots and contact sheet, Windows build.
+
+### Shot metrics: `check_shots.py --strict` on player/ → **exit 0**
+Strict applies to the player screen shots, the names without `_rt` (DECISIONS 2026-11-29). The `_rt` copies are listed as
+reference, and they pass too.
+
+| player screen shot | mean | vignette | paper | dark < 20/255 | strict | ci14 | approved ci10 |
+|---|---|---|---|---|---|---|---|
+| door | **0.064** | 0.27 | - | 72 % | ok | 0.049 | 0.041 (deferred then) |
+| walk_start | 0.083 | 0.23 | - | 71 % | ok | 0.072 | - |
+| desk | **0.083** | 0.18 | - | 62 % | ok (≈ 0.08 ✓) | 0.079 | **0.084** |
+| seated | **0.232** | 0.09 | **0.772** | 14 % | ok (paper ≥ 0.6 ✓) | 0.231 | 0.201 / 0.725 |
+| counter | 0.114 | 0.25 | - | 55 % | ok | 0.093 | - |
+| bed | 0.092 | 0.27 | - | 60 % | ok | 0.066 | - |
+| fireplace | 0.163 | 0.18 | - | 21 % | ok | 0.127 | - |
+| door_inside | 0.156 | 0.29 | - | 20 % | ok | 0.111 | - |
+| desk_nopost / desk_deferred / seated_deferred | 0.153 / 0.085 / 0.232 (paper 0.773) | | | | ok | | |
+
+Reference `_rt` shots: door_rt 0.071, walk_start_rt 0.084, desk_rt 0.072, seated_rt 0.202 (paper 0.720), counter_rt 0.120,
+bed_rt 0.082, fireplace_rt 0.154, door_inside_rt 0.157. All are in band.
+
+Post is visible: vignette post/nopost is 0.18 / 0.58. Magenta is 0 % everywhere.
+
+The dark shares are now 55–72 % in the room shots, inside the ForgeTax 36–72 % range. In ci13 they were 76–86 %.
+
+### Look (I opened all 8 player screen shots and the contact sheet, and compared desk and seated with ci10's approved ones)
+- **desk vs approved ci10: the same look.** Same framing, the same warm pool on the desk and brick, the same bloomed lamp flame, and
+  the same black floor and under-desk area. Mean is 0.083 against 0.084.
+  - The differences are the intended 028 ones: the cream Kenney bookshelf on the left is now the dark CC0 shelf side (better), the
+    plaster above is a neutral warm wall without the board seams, and watch, scissors and spectacles sit on the back edge.
+  - The PostExposure +0.25 compensation at the desk worked exactly.
+- **seated vs approved ci10: the same mood.** The paper is the clear hero, with fibre and normal detail and a warm glossy desk around it.
+  - The mean is 0.232 against 0.201. It is in band. The difference was already there at the start of 028 (0.231 in ci13, before any
+    028 tuning): the ci10 seated camera sat a little higher and further back (the paper is smaller in ci10). It is not from the room lights.
+  - I accept it; paper 0.772 ≥ 0.6.
+- **door: now reads as the room seen from the entrance.** You see the window with the moon and stars and a soft shaft, the CC0
+  bookshelf with books now visible, the desk with its lamp in the distance, the rug, the beams and the ceiling, and the lantern-lit east
+  side. The floor in the front third is still dark, which is fine for the mood.
+- **fireplace: good.** There is a real pointed flame tongue from the cards and teardrop texture (N-3 fixed), dark bark logs on the
+  fire dogs, the sooty opening, the hearth slab and a warm pool across the floor planks with readable grain. The surround and mantel
+  are proportionate. Nothing floats or clips.
+- **door_inside: good.** The pine leaf has vertical boards, a cross rail, iron hinge straps and a dark frame, between the brick band
+  and the plaster. The knob is smaller and darker, no longer a pale lump; N-4 is mostly fixed.
+  - The **orange cast** (N-1 / W-4) is reduced but still clear. Door leaf RGB is (0.34, 0.11, 0.04), R/B 8.6 (was 10). The plaster
+    next to it is (0.57, 0.23, 0.08). The door now separates from the wall by being browner and darker, which is acceptable.
+  - The rest of the cast comes from the palette's fire colour in this RP's gamma light mode (W-6 below).
+- **bed: readable.** You see the quilt and pillows, the green-painted frame under the warm candle and the shelf candle. The moon
+  shaft is a soft haze on the right, no longer a band.
+- **walk_start / counter: good.** The beams, lantern and chalkboard read. The counter top and drawer pulls are lit; the drawer
+  fronts are still darker, which is fine.
+- I found no floating or clipping props, no texture stretching and no repeated plaster blotch rows.
+
+### Warnings carried into QA (non-blocking)
+- **W-6 (Low, design): the west half is a strongly saturated orange.** The fire colour #FF8A3D in gamma light mode becomes a linear
+  R/B of about 21.
+  - Owner: game-designer (palette, CONTENT §6.4). If the user finds the fireplace side too orange, a slightly greener fire colour
+    (e.g. #FF9A50) is the fix, not a lower intensity.
+  - Not a defect of this task.
+- **W-7 (Info):** desk 0.083 sits slightly above the approved 0.08 band centre. If a later task adds light near the desk, the first
+  value to trim is `NightLights.LampGlowIntensity` 1.85 → 1.75.
+- The 3 known PlayMode inconclusives remain (OnGui ×2, AudioSet seam). They are not from this task.
+
+### Local checks
+- `verify_core.sh Origami`: PASS.
+- `check_meta.py`: OK.
+- `pytest studio/tests`: 62 passed.

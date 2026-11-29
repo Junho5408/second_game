@@ -1,7 +1,72 @@
-# Origami: workshop asset table (ORIGAMI-018)
+# Origami: workshop asset table (ORIGAMI-018, night-workshop slice ORIGAMI-024)
 
-Read this when you place the imported models in the workshop (ORIGAMI-019). Sources and licences: `Art/CREDITS.md`.
-Pipeline rules: ARCHITECTURE §14, contract C-195. Room numbers: DATA_STRUCTURE D-130 / `Core/Room/RoomLayout.cs`.
+Read this when you place imported art in the workshop. Sources and licences: `Art/CREDITS.md`.
+Pipeline rules: ARCHITECTURE §14, contract C-196. Room numbers: DATA_STRUCTURE D-130 / `Core/Room/RoomLayout.cs`,
+lights/surfaces/desk items: CONTENT_SPECS §6.4–6.7.
+
+The first section is the **night lamp-lit workshop** desk-corner slice (ORIGAMI-024, for the 026a test scene and the user
+screenshot check, DECISIONS 2026-11-29). Everything below "Legacy sets" is the ORIGAMI-018 Kenney/Quaternius kit, kept until
+ORIGAMI-028 deletes it.
+
+## Night workshop: desk-corner slice (ORIGAMI-024)
+
+**Style.** Poly Haven / ambientCG CC0 PBR sources, picked for a simple, chunky silhouette (low tri counts, no ornate scans),
+all at one texel density (about 230–256 px/m on surfaces, 256–512 px textures on props) and run through **one shared grade
+pass** before commit (scratch, Pillow, fixed seed 24): value ×0.85, saturation −15 %, tileable value noise ±3 % (two octaves,
+6 and 24 cells per texture). Normal maps are not graded; they were resized with Lanczos and renormalised. Normal maps are
+OpenGL (+Y, Poly Haven `nor_gl`, ambientCG `NormalGL`). No EXR, no roughness/AO/height files; roughness was used only to bake
+`_MetalGloss` (R = G = B = metallic, A = 1 − roughness) for the two brass props.
+
+**How the maps bind (ArtImportRules, C-196).** Each model has one or two embedded materials named `<Kind>_<Thing>`
+(`Wood_`, `Brass_`, `Paper_`, `Glass_`), so the classifier picks smoothness/metallic by name (wood 0.2/0, paper 0.1/0,
+brass 0.55/0.8, glass 0.9/0 + Standard Fade). The maps are named after the **model file** (`<Model>_Albedo.jpg`,
+`<Model>_NormalGL.jpg`, `<Model>_MetalGloss.png`) and are found through the model-name fallback, so every opaque material
+gets its own model's albedo + normal and `_NORMALMAP` (brass also `_METALLICGLOSSMAP`). Opaque materials carry FBX colour white (1, 1, 1),
+so `_Color` does not darken the graded albedo a second time. The glass chimney has no maps (glass
+never falls back): it keeps its FBX colour, warm clear (0.93, 0.86, 0.72), at alpha 0.3. Surface and paper textures have no
+model: build their materials with `Materials.FromTemplate` (`Normal` for walls/floor, `Paper` for the sheet) and set
+`_MainTex` + `_BumpMap` from the keys below.
+
+**Units and pivots.** All six FBX files are Poly Haven Blender exports: Y-up, `UnitScaleFactor` 1 (cm) with the mesh in metres
+under a ×100 node scale, so with `useFileScale` they import at **real size in metres**, pivot at the bottom centre (min y = 0).
+The sizes below are the expected `Renderer.bounds` at scale 1 (checked by `Tests/PlayMode/ArtSet`, ±15 %). Still place them
+with `ModelFit` (ARCHITECTURE §14.7). "Long × short" is the horizontal footprint; for every model the long side lies along x.
+
+### Models
+
+| Key | Source (Poly Haven) | Tris | Native size W(x) × H(y) × D(z) m | Materials (kind) | Maps (same folder) | Fit and placement (CONTENT §6.1/6.4/6.7) |
+|---|---|---|---|---|---|---|
+| `Props/Desk` | `wooden_table_02` | 196 | 1.134 × 0.800 × 0.706 | `Wood_Desk` (wood) | `Desk_Albedo`, `Desk_NormalGL` (512) | the fold table: `Box(1.4, 0.75, 0.9)` → scale (1.235, 0.938, 1.275), within the ±40 % rule, bottom centre **(2.5, 0, 1.6)**, yaw 0. Top surface = bounds top = **0.75**. Chunky plain four-legged table (chosen over the suggested `WoodenTable_01`: that one is 1.80 × 0.55 m, a low bench, and would need a −33 %/+36 % non-uniform stretch) |
+| `Props/Stool` | `chinese_stool` | 1,090 | 0.599 × 0.631 × 0.506 | `Wood_Stool` (wood) | `Stool_Albedo`, `Stool_NormalGL` (512) | the chair: `Height(0.46)` (scale 0.729 → 0.44 × 0.46 × 0.37), bottom centre **(2.5, 0, 0.8)**, yaw 0. Dark lacquered stool, seat = top at 0.46 (Core seat 0.45). No backrest, so it never blocks the seated view |
+| `Props/OilLamp` | `vintage_oil_lamp` | 7,200 (flame quad removed) | 0.220 × 0.802 × 0.220 | `Brass_OilLamp` (metal: brass base/collar + painted glass font, per-texel metal map), `Glass_OilLampChimney` (glass, Fade) | `OilLamp_Albedo`, `OilLamp_NormalGL`, `OilLamp_MetalGloss` (512) | the desk lamp (back-left corner): `Height(0.45)` (scale 0.561 → 0.12 × 0.45 × 0.12), bottom centre **(1.95, 0.75, 1.95)**, yaw 0. Chimney top at y **1.20** = the §6.4 spot-light position; the burner/wick sits at native 0.47–0.53 m → y ≈ **1.03–1.05** after the fit (put the flame glow card there). The source's flame plane was removed (glow = unlit card, §6.4) |
+| `PropsSmall/Notepads` | `office_notepads` (3 of 10 parts) | 36 | 0.210 × 0.032 × 0.290 | `Paper_Notepads` (paper) | `Notepads_Albedo`, `Notepads_NormalGL` (256) | desk clutter, back-right: `Scale(1)`, bottom centre **(2.98, 0.75, 1.88)**, yaw 0 (stays clear of the info paper stack at x 2.62–2.82, z 1.5–1.7). A4 pad with a note pad and a yellow sticky block on top |
+| `PropsSmall/BrassJug` | `brass_vase_04` | 2,760 | 0.082 × 0.170 × 0.061 | `Brass_Jug` (metal) | `BrassJug_Albedo`, `BrassJug_NormalGL`, `BrassJug_MetalGloss` (256) | brush/pencil jar next to the lamp: `Scale(1)`, bottom centre **(2.17, 0.75, 1.95)**, yaw 0 or 180 (handle side). Catches the lamp light (brass `#EFDDA1` highlight) |
+| `PropsSmall/Pencils` | `stationery_supplies` (pencil cup removed) | 3,644 | 0.283 × 0.014 × 0.157 | `Wood_Pencils` (wood) | `Pencils_Albedo`, `Pencils_NormalGL` (256) | 4 pencils, 3 pens and an eraser lying flat, back centre: `Scale(1)`, bottom centre **(2.55, 0.75, 1.96)**, yaw 0. Must stay at z ≥ 1.88 so it does not touch the sheet or the info items |
+
+The two **desk info items** of CONTENT §6.7 stay code-built (they show data): the remaining-paper stack at x = 2.5 **+ 0.22**
+(2.72, 0.76, 1.6) and the closed book at x = 2.5 **− 0.22** (2.28, 0.765, 1.6), both on the `Props/Desk` top (0.75). Use the
+`PaperFibre` maps for the stack sheets. Poly Haven has no simple single book (`book_encyclopedia_set_01` is 67k tris and
+rejected, critique C1), so the book is a code-built box: red cloth `#661710` + brass corners. The suggested
+`measuring_tape_01` and `magnifying_glass_01` were checked and rejected: both are modern black/yellow plastic, off-palette.
+A brass magnifier and scissors (§6.7 "back edge of the desk") are left for 024b.
+
+### Surfaces and paper (textures, `Resources.Load<Texture2D>`)
+
+| Keys | Source | Size | Covers (one texture repeat) | Use (CONTENT §6.2/6.5) | Graded mean colour |
+|---|---|---|---|---|---|
+| `Surfaces/RedBrick_Albedo`, `Surfaces/RedBrick_NormalGL` | Poly Haven `red_brick_03` (1 m tile) | 512² | **2.0 × 2.0 m** (2 × 2 copies of the 1 m source, then 1024 → 512: 256 px/m) | lower wall band y 0–1.0 on all four walls. World-scaled UVs: u = wall length / 2.0, v = height / 2.0 (the 1 m band uses v 0–0.5). Brick courses are horizontal in the image | `#584741` (darken further with `_Color` if needed) |
+| `Surfaces/OldPlaster_Albedo`, `Surfaces/OldPlaster_NormalGL` | Poly Haven `plastered_wall_02` | 512² | **2.23 × 2.23 m** (230 px/m) | upper wall y 1.0–2.5: u = length / 2.23, v = height / 2.23. Faint vertical board seams in the source | `#9D968C`, neutral grey-beige: tint `_Color` toward `#C19E6F` (§6.5) |
+| `Surfaces/DarkPlanks_Albedo`, `Surfaces/DarkPlanks_NormalGL` | Poly Haven `dark_wooden_planks` | 512² | **2.0 × 2.0 m** (256 px/m) | floor (8 × 6 m → tiling (4, 3)); also usable for the wall moulding / beams until a trim texture exists. Planks run along u (image horizontal), so map u to x (east–west) | `#453E36` |
+| `Paper/PaperFibre_Albedo`, `Paper/PaperFibre_NormalGL` | ambientCG `Paper003` | 512² | no physical size in the source; suggest **one repeat per sheet** (~0.2 m) | the hero folding paper and the desk paper stack: albedo multiplies the existing front/back colours (vertex colour or `_Color`), normal adds the fibre | `#BDBDBD` (neutral grey-white after the shared ×0.85; the sheet colours carry the hue) |
+
+All 22 textures and 6 models are listed in `Tests/PlayMode/ArtSet/DeskCornerArtTests.cs`. Budget (ARCHITECTURE §14.8): the slice
+adds **1,685,356 B** (28 files; the largest is `OilLamp_MetalGloss.png`, 334,942 B). Per asset: Desk 113,931 B, Stool
+141,424 B, OilLamp 664,196 B, Notepads 35,346 B, BrassJug 176,589 B, Pencils 184,199 B, RedBrick 165,828 B, OldPlaster
+83,732 B, DarkPlanks 89,898 B, PaperFibre 30,213 B: all far under the 3 MB per-asset cap.
+
+---
+
+# Legacy sets (ORIGAMI-018 Kenney / Quaternius, removed in ORIGAMI-028)
 
 **Style.** Kenney furniture and Quaternius characters are both flat-colour, cozy low-poly. Neither uses textures; each
 material has one diffuse colour (Kenney `wood` = (0.83, 0.65, 0.42)). The two ambientCG surfaces are optional, low-contrast
@@ -87,7 +152,7 @@ Texture materials for code-built planes: `Materials.Lit` + `mainTexture` (ARCHIT
 | Materials (6, flat colours) | `Belt`, `Face` (eyes, light), `Hair`, `Pants`, `Shirt`, `Skin` (near black, the pack's signature style) |
 | Fit | `Height(1.6)` (`RoomLayout.CharacterHeight`) from the bind pose / Idle t = 0. `SkinnedMeshRenderer.bounds` uses the renderer's `localBounds`, so measure after `Sample()` of Idle at t = 0 (or use `sharedMesh.bounds` × renderer transform). In the pack's OBJ export the bind pose is ≈ 3.29 units tall and 1.28 wide (T/A-pose arms), so the scale should come out ≈ 0.49 if the FBX uses the same units. **Measure at runtime** |
 | Front | Expected **+z** (in the OBJ export the face/eyes are at +z). If a test shows otherwise, add a 180° constant next to `ArtKeys` (ARCHITECTURE §14.7) |
-| Legacy clips (short names, C-195) | `Idle`, `Walk`, `SitDown`, `StandUp`, `PickUp`, `Punch`, `Defeat`, `RecieveHit` (sic), `Shoot_OneHanded`, `Victory`, `Walk_Carry` |
+| Legacy clips (short names, C-196) | `Idle`, `Walk`, `SitDown`, `StandUp`, `PickUp`, `Punch`, `Defeat`, `RecieveHit` (sic), `Shoot_OneHanded`, `Victory`, `Walk_Carry` |
 | Suggested use | standing: `Idle` (loop). Moving: `Walk` (loop; adjust speed so the feet roughly match `WalkSpeed` 3.0 m/s, which is a fast walk). Sitting at the table: `SitDown` once, then hold its last frame. Standing up: `StandUp` once. Taking a book: `PickUp`. Sale / good ending: `Victory`. `Walk_Carry` while carrying a finished model to the counter (optional). Clip lengths: read `AnimationState.length` at runtime |
 | Seat alignment | It is not known whether the `SitDown` end pose is a chair or a floor sit. Align the hips to the chair seat (0.48 m with the `Box` fit above) in playtest. Open issue for ORIGAMI-019 |
 

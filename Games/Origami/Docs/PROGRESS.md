@@ -73,7 +73,7 @@
 | ORIGAMI-026 방 전체 에셋 | content-designer | COMPLETED — 모델 8 + 코드 조립용 질감, +4.2MB, CI 46240206344 RoomArt 57/57 |
 | ORIGAMI-028 방 전체 밤 공방 | developer→architect | COMPLETED — 리뷰 3회 수정(밝기·시험) 후 통과, CI 46247282877: 플레이어 샷 8종 strict 통과, PlayMode 335+3 미검증, 빌드 성공 |
 | ORIGAMI-029 월드 UI | developer | 진행 |
-| ORIGAMI-033 기술 문서 동기화 | architect | 진행 |
+| ORIGAMI-033 기술 문서 동기화 | architect | COMPLETED — 문서=코드, 반복 소리 DecompressOnLoad → CI 46249633800 이음새 시험 Passed |
 | ORIGAMI-027 1인칭 | developer | COMPLETED — CI 46240206344: PlayMode 302+3 미검증, 빌드·스크린샷 성공, 캐릭터 제거 |
 | ORIGAMI-030 효과음 에셋 | content-designer | COMPLETED — 15종 28개 0.54MB, 변형 간 음량 ≤0.42dB, CI AudioSet 31+1 미검증 |
 | ORIGAMI-028 방 전체 밤 공방 · 029 월드 UI · 031 소리 연결 · 032 옛 에셋 삭제 · 033 문서 | | 대기 |

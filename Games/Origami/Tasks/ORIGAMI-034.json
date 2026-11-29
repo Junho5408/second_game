@@ -6,7 +6,7 @@
     "PlayMode 테스트(여러 해상도에서 위치·잘림 없음 계산), 기존 테스트 통과, 스크린샷 strict 통과"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "1db86fb89ffdd030e06693af7e6ea90b247ebf6a",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-029"
@@ -18,11 +18,15 @@
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/World/",
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Workshop/"
   ],
-  "notes": [],
+  "notes": [
+    "Price-tag red (criterion 3) lives in Scripts/World (out of scope): proposed change reported to Orchestrator"
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-034",
   "title": "IMGUI 화면 크기 맞춤·긴 문구 줄바꿈",
   "verification": [

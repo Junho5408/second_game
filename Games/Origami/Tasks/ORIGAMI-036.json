@@ -25,10 +25,11 @@
   ],
   "priority": "medium",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "ORIGAMI-036",
   "title": "최종 기술 문서·README 동기화 (코드 실제 값)",
   "verification": [

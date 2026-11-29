@@ -22,15 +22,21 @@
   ],
   "notes": [
     "Price-tag red (criterion 3) lives in Scripts/World (out of scope): proposed change reported to Orchestrator",
-    "Orchestrator: 병합 전 W-1(단어 중간 끊김)·W-2(매 프레임 할당)·W-3 정리"
+    "Orchestrator: 병합 전 W-1(단어 중간 끊김)·W-2(매 프레임 할당)·W-3 정리",
+    "QA PASS: CI run 46255570051 (head 4f0abb7 contains 679afe3) EditMode 798/798, PlayMode 395/397 (2 known OnGUI inconclusive), build+shots ok, strict shots exit 0"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
-    "review": "pass"
+    "qa": "pass",
+    "review": "pass",
+    "unity-build": "pass",
+    "unity-compile": "pass",
+    "unity-editmode": "pass",
+    "unity-playmode": "pass"
   },
   "retry_count": 1,
-  "status": "QA",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-034",
   "title": "IMGUI 화면 크기 맞춤·긴 문구 줄바꿈",
   "verification": [

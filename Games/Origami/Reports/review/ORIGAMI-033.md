@@ -65,3 +65,37 @@
 6. No duplication: met.
 7. Breakage risk: none. Runtime is unaffected and `SoundBoard` does not depend on the load type.
 8. Tests: see W-1.
+
+## Re-review (fix pass 1)
+
+- Commits checked: 8b10886 (Orchestrator, task file only) and 5269cc1 (architect).
+- **Result: APPROVED_WITH_WARNINGS**. F-1 is resolved. W-1 (no `IsLoopPath` unit test) and N-1 stay open; neither blocks the task.
+
+### Commands
+| Command | Result |
+|---|---|
+| `git diff --stat c4620ea HEAD` | Only `Docs/tech/ARCHITECTURE.md`, `Docs/tech/INTERFACE_CONTRACTS.md` and the task file changed. The task file edits touch only status, notes and retry_count (retry_count was set by the Orchestrator in 8b10886). No code changed |
+| `python3 studio/scripts/check_scope.py Origami ORIGAMI-033` | OK |
+| `bash studio/scripts/verify_core.sh Origami` | PASS |
+| `python3 studio/scripts/check_meta.py Games/Origami/Unity` | OK |
+
+### F-1: overview table in INTERFACE_CONTRACTS.md (lines 31–39), fixed
+- C-190 → 025/028: correct. The `MeshFactory.Quad` and `Box(size, metresPerTile)` changes came in commit 664f8bc (ORIGAMI-025). `RoomKit`, `Flicker` and `NightSky` came from 028. The type list now also names the Systems types added in 025/028.
+- C-191 → 012 → 028 (paper materials), then 029 for `PaperToWorld` and paper bounds, and 031 for the animation end: correct, and matches the section text and the code.
+- C-193 → 014 → 025 → 027·028: correct. 025 built the desk-corner view in `WorkshopView`, 027 the first-person change, 028 the highlight look and `Tick`.
+- C-194 → 027·029, C-195 → 029, C-197 → 031 (files 030, import rule 033), C-198 poses → 025·027·028: all correct. The poses were added by 027 (`walk_start`) and 028 (`fireplace`, `door_inside`).
+- No planned names (024a, 024b, 026a, 026b) remain anywhere in INTERFACE_CONTRACTS.md.
+
+### Other leftover fixes
+- **C-190 code comments**: "구현 026a" now reads "구현 ORIGAMI-025" / "구현 025", which is correct per 664f8bc.
+- **C-192**: the BookPanel skin task is now 029. This matches C-194 and §13.1 (planned 027 = actual 029).
+- **ARCHITECTURE §13 (ORIGAMI-014 row)**: the walking-screen HUD task is now 027·029, which is correct.
+- **ARCHITECTURE §14.8**:
+  - 024a/024b → 024·026: correct.
+  - "계획 이름 024~030 = 실제 ORIGAMI-024~032": correct. The planned names 024a through 030, plus 028, map onto actual tasks 024 through 032 (§13.1).
+- **ARCHITECTURE §14.9**: the shots task is now 025, approved, which matches DECISIONS row 67.
+
+### Checklist
+- Docs only: yes.
+- Accuracy: every changed cell agrees with the §13.1 mapping, the DECISIONS rows and the git history.
+- No regressions found.

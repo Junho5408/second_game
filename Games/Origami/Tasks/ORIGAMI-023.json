@@ -7,7 +7,8 @@
     "Unity CI 컴파일·EditMode·PlayMode 통과",
     "책상 소품과 접힌 종이 겹침 규칙(DECISIONS 2026-11-29: 바깥으로 밀기→흐리기/숨기기, 종이 위 누름은 접기 우선)을 C-195 계약에 반영 (리뷰 ORIGAMI-021 W-6)",
     "F-014 효과음 검증 방법 결정: 소리 요청 기록(로그) 훅 + AudioSource 설정 테스트, 헤드리스 CI에서 가능하게 (리뷰 ORIGAMI-021 W-5)",
-    "ARCHITECTURE §7/§8 물리 모듈 서술 정정(모듈은 있으나 Physics API 금지 유지), ShotTour 관련 CODING_CONVENTION 예외(자체 코루틴·unscaledDeltaTime·Systems→Gameplay 참조) 기록, 옛 F-013 AC-03 인용(ARCHITECTURE.md:254 등) 갱신 (ORIGAMI-022 보고, 리뷰 ORIGAMI-021)"
+    "ARCHITECTURE §7/§8 물리 모듈 서술 정정(모듈은 있으나 Physics API 금지 유지), ShotTour 관련 CODING_CONVENTION 예외(자체 코루틴·unscaledDeltaTime·Systems→Gameplay 참조) 기록, 옛 F-013 AC-03 인용(ARCHITECTURE.md:254 등) 갱신 (ORIGAMI-022 보고, 리뷰 ORIGAMI-021)",
+    "테스트 훅: 창 포커스 잃음 흉내(F-002 AC-09), 접기 소리는 애니메이션 끝 시점이라 Runtime/소리 기록으로 검증(F-014 AC-03) — QA ORIGAMI-021"
   ],
   "agent": "architect",
   "base_commit": null,

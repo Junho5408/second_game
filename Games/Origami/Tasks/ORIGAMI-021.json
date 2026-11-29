@@ -8,18 +8,28 @@
     "[Core] 태그 AC는 글자 하나 바뀌지 않음(리뷰어가 git diff로 확인). 게임 규칙·수치 변경 없음"
   ],
   "agent": "game-designer",
-  "base_commit": null,
+  "base_commit": "b5001fe54991e1c0c7127219e1453412e73776cc",
   "deliverables": [],
   "dependencies": [],
   "description": "",
   "file_scope": [
     "Games/Origami/Docs/design/"
   ],
-  "notes": [],
+  "notes": [
+    "Design rewritten for first person + night workshop; [Core] ACs byte-identical (81/81 lines). F-013 old AC-03 renumbered AC-04; new F-014 sound.",
+    "review: CHANGES_REQUESTED — C-1 seated-view viewport ACs depend on aspect (tag off-screen at 16:10), C-2 cursor-lock table misses mode Ended; W-1..W-5 optional (Reports/review/ORIGAMI-021.md)",
+    "fix pass 1: C-1 16:9 기준·±0.22, C-2 Ended 행, W-1..W-4",
+    "Fix pass 1: C-1, C-2, W-1..W-4 fixed; W-5 pointer left for architect (023).",
+    "re-review fix 1: APPROVED_WITH_WARNINGS — C-1/C-2/W-1..W-4 fixed; W-6 follow-up: define folded-paper overlap with desk stack/book + click precedence before 027 (no static placement avoids fold reach)",
+    "qa: PASS — 6/6 AC; [Core] 81/81 identical, rules untouched, verify_core 735/735; BUG-1 Low (F-003 AC-05 offset direction: south 1.3m is in counter range); review 16:9 viewport figures wrong (tag 0.866/book 0.189), doc unaffected"
+  ],
   "priority": "critical",
-  "result": {},
-  "retry_count": 0,
-  "status": "ASSIGNED",
+  "result": {
+    "qa": "pass",
+    "review": "pass"
+  },
+  "retry_count": 1,
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-021",
   "title": "1인칭 밤 공방 기획 개정 (시점·공간·월드 UI)",
   "verification": [

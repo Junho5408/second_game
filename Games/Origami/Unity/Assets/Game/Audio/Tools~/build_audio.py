@@ -6,8 +6,12 @@ output SRC_DIR into OUT_DIR/<key>.ogg (same names as Audio/Resources/Audio/). Ne
 
 Pipeline (one-shots): ffmpeg decode → mono 44.1 kHz float, high-pass 60 Hz (+ optional recipe filter) → optional
 source window → auto-trim (frames 45 dB under the loudest 10 ms frame are silence; 10 ms pre-roll, 20 ms tail) →
-5 ms fade-in, fade-out over the last 40 ms (at most 25 % of the clip) → loudness: active-frame RMS to TARGET_RMS
-(-20 dBFS), then lowered if the peak would pass PEAK_CAP (-1 dBFS) → 16-bit PCM → Vorbis q4 (bit-exact flags).
+5 ms fade-in, fade-out over the last 40 ms (at most 25 % of the clip) → loudness (fix pass, review W-1): the loudest
+100 ms RMS ("Max100") goes to MAX100_TARGET (-20 dBFS) + the recipe offset; transients that would then pass
+LIMIT_CEIL (-1.5 dBFS) are held down by a look-ahead peak limiter (3 ms look-ahead, 60 ms release), repeated until
+Max100 is within 0.1 dB of the target. If any variant of an id would need more than MAX_LIMIT (6 dB) of limiting, the
+target of the whole id is lowered in 0.5 dB steps until none does → 16-bit PCM → Vorbis q4 (bit-exact flags). Every
+variant of an id therefore has the same Max100 (±0.5 dB); the Max100, peak and limiter reduction are printed.
 
 Loops: a window of L + C seconds, last C seconds cross-faded (equal power) into the first C, so sample L-1 runs into
 sample 0 without a seam; RMS to the recipe target, peak cap -3 dBFS, Vorbis q3. amb_room is mixed from three CC0
@@ -21,8 +25,9 @@ import wave
 import numpy as np
 
 SR = 44100
-TARGET_RMS = -20.0
-PEAK_CAP = -1.0
+MAX100_TARGET = -20.0
+LIMIT_CEIL = -1.5
+MAX_LIMIT = 6.0   # dB of limiter reduction allowed on any file; an id whose variants need more is lowered as a whole
 LOOP_PEAK_CAP = -3.0
 
 K = "ex/RPGsounds_Kenney/OGG/"
@@ -43,15 +48,15 @@ ONESHOTS = {
     "paper_take_1": (LU + "Paper Sound - 1.wav", None, "", 0.0),
     "paper_fold_1": (RD2 + "paper_01.ogg", None, "", 0.0),
     "paper_fold_2": (RD2 + "paper_04.ogg", None, "", 0.0),
-    "paper_fold_3": (LU + "Paper Sound - 3.wav", None, "", 0.0),
+    "paper_fold_3": (LU + "Paper Sound - 4.wav", (1.9, 2.5), "", 0.0),
     "paper_crease_1": (LU + "Paper Sound - 2.wav", None, "", 0.0),
-    "paper_crease_2": ("dl/snd_close_map.wav", None, "", 0.0),
+    "paper_crease_2": (LU + "Paper Sound - 4.wav", (0.0, 0.6), "", 0.0),
     "paper_flip_1": (RD2 + "paper_03.ogg", None, "", 0.0),
     "paper_unfold_1": ("dl/snd_use_map.wav", None, "", 0.0),
     "paper_unfold_2": (RD2 + "paper_02.ogg", None, "", 0.0),
     "paper_crumple_1": (LU + "Paper Crushed - 1.wav", None, "", 0.0),
     "paper_crumple_2": (LU + "Paper Crushed - 2.wav", None, "", 0.0),
-    "finish_chime_1": ("dl/bell_ding2.wav", None, "", -4.0),
+    "finish_chime_1": ("dl/bell_ding2.wav", None, "", -2.0),
     "book_1": (K + "bookOpen.ogg", None, "", 0.0),
     "book_2": (K + "bookClose.ogg", None, "", 0.0),
     "page_turn_1": (SN + "book_flip.4.ogg", None, "", 0.0),
@@ -66,10 +71,10 @@ FIRE = dict(src="dl/fire.wav", start=0.0, loop=24.0, xfade=2.0, filt="highpass=f
 
 # amb_room = low fridge-drone hum (low-passed to a soft room tone) + levelled, band-limited wind + one pitched-down creak
 ROOM = dict(
-    loop=12.0, xfade=1.5, rms=-24.0,
+    loop=12.0, xfade=1.5, rms=-21.0,
     drone=("ex/shop/TheShopCollection_convenience_store_drinks_fridge_drone_2.wav", 0.0,
-           "highpass=f=40,lowpass=f=300,lowpass=f=300", -27.0),
-    wind=("dl/wind background noise 2.wav", 10.0, "highpass=f=80,lowpass=f=700", -27.0),
+           "highpass=f=40,lowpass=f=450,lowpass=f=450", -27.0),
+    wind=("dl/wind background noise 2.wav", 10.0, "highpass=f=80,lowpass=f=1000", -27.0),
     creak=(K + "creak3.ogg", "asetrate=48000*0.75,aresample=44100,lowpass=f=3000", -36.0, 4.0),
 )
 
@@ -114,6 +119,48 @@ def active_rms(x):
     return float(np.sqrt(np.mean(act ** 2)))
 
 
+def max100(x):
+    """Loudest 100 ms RMS (10 ms hop), linear."""
+    w, hop = SR // 10, 441
+    if len(x) <= w:
+        return float(np.sqrt(np.mean(x ** 2)))
+    c = np.concatenate([[0.0], np.cumsum(x ** 2)])
+    starts = np.arange(0, len(x) - w + 1, hop)
+    return float(np.sqrt(np.max(c[starts + w] - c[starts]) / w))
+
+
+def limit(x, ceil_db, look=0.003, release=0.060):
+    """Look-ahead peak limiter: gain = min(1, ceil/|x|), minimum over the next `look` s (gain drops before the peak),
+    instant attack, one-pole release. Deterministic numpy; output peak <= ceil."""
+    ceil = 10 ** (ceil_db / 20.0)
+    g = np.minimum(1.0, ceil / np.maximum(np.abs(x), 1e-12))
+    la = int(look * SR)
+    pad = np.concatenate([g, np.ones(la)])
+    gmin = np.lib.stride_tricks.sliding_window_view(pad, la + 1).min(axis=1)
+    out = np.empty_like(gmin)
+    k = 1.0 - np.exp(-1.0 / (release * SR))
+    cur = 1.0
+    for i, v in enumerate(gmin):
+        cur = v if v < cur else cur + (1.0 - cur) * k
+        if cur > v:
+            cur = v
+        out[i] = cur
+    return x * out
+
+
+def loudness(x, target_db, ceil_db):
+    """Max100 to target_db with the peak limiter; returns (signal, limiter reduction dB at the loudest transient)."""
+    g = 10 ** ((target_db - db(max100(x))) / 20.0)
+    for _ in range(6):
+        y = limit(x * g, ceil_db)
+        err = target_db - db(max100(y))
+        if abs(err) < 0.1:
+            break
+        g *= 10 ** (err / 20.0)
+    red = db(float(np.max(np.abs(x))) * g) - db(float(np.max(np.abs(y))))
+    return y, max(0.0, red)
+
+
 def level(x, rms_db, peak_cap, rms=None):
     r = rms if rms is not None else active_rms(x)
     g = 10 ** ((rms_db - db(r)) / 20.0)
@@ -146,21 +193,33 @@ def write_ogg(x, path, quality):
     os.remove(tmp)
 
 
-def report(key, src, x, path):
-    print(f"{key}\t{src}\t{len(x) / SR:.3f}s\t{os.path.getsize(path)} B")
+def report(key, src, x, path, extra=""):
+    print(f"{key}\t{src}\t{len(x) / SR:.3f}s\t{os.path.getsize(path)} B\t{extra}")
 
 
 def build(src, out):
     os.makedirs(out, exist_ok=True)
+    prepared = {}
     for key, (rel, window, filt, off) in ONESHOTS.items():
         f = "highpass=f=60" + ("," + filt if filt else "")
         x = decode(os.path.join(src, rel), f)
         if window:
             x = x[int(window[0] * SR):int(window[1] * SR)]
-        x = level(fades(trim(x)), TARGET_RMS + off, PEAK_CAP)
+        prepared[key] = fades(trim(x))
+    targets = {}
+    for key, (rel, window, filt, off) in ONESHOTS.items():
+        sid = key.rsplit("_", 1)[0]
+        if sid not in targets:
+            t = MAX100_TARGET + off
+            group = [k for k in ONESHOTS if k.rsplit("_", 1)[0] == sid]
+            while max(loudness(prepared[k], t, LIMIT_CEIL)[1] for k in group) > MAX_LIMIT:
+                t -= 0.5
+            targets[sid] = t
+    for key, (rel, window, filt, off) in ONESHOTS.items():
+        x, red = loudness(prepared[key], targets[key.rsplit("_", 1)[0]], LIMIT_CEIL)
         path = os.path.join(out, key + ".ogg")
         write_ogg(x, path, 4)
-        report(key, rel, x, path)
+        report(key, rel, x, path, f"max100 {db(max100(x)):.1f} dBFS, peak {db(np.max(np.abs(x))):.1f}, limiter -{red:.1f} dB")
 
     fire = decode(os.path.join(src, FIRE["src"]), FIRE["filt"])
     a = int(FIRE["start"] * SR)

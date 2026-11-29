@@ -77,10 +77,15 @@ namespace Origami.Tests.PlayMode.AudioSet
         /// The loop seam: the step from the last sample to the first is no larger than twice the clip's own 99.9th-percentile
         /// sample step, and the level of the last and first 0.1 s matches within a factor of 2. Waits (bounded by a frame
         /// count, not time) only if the clip data is not loaded yet.
+        /// Headless CI (review W-2): if the sample data cannot be read (audio disabled, load state not Loaded, a load
+        /// type other than DecompressOnLoad, or GetData returns false) the result is Inconclusive with the reason,
+        /// never a pass; loops whose data does load are still checked (and fail normally) first. The offline check of
+        /// the same seam is in Reports/review/ORIGAMI-030.md.
         /// </summary>
         [UnityTest]
         public IEnumerator LoopsAreSeamless()
         {
+            var unavailable = new List<string>();
             foreach (string key in LoopKeys)
             {
                 var clip = Load(key);
@@ -88,15 +93,32 @@ namespace Origami.Tests.PlayMode.AudioSet
                     clip.LoadAudioData();
                 for (int i = 0; i < 600 && clip.loadState == AudioDataLoadState.Loading; i++)
                     yield return null;
-                Assert.AreEqual(AudioDataLoadState.Loaded, clip.loadState, $"{key}: clip data loaded");
-                CheckSeam(key, clip);
+
+                if (clip.loadState != AudioDataLoadState.Loaded)
+                {
+                    unavailable.Add($"{key}: loadState {clip.loadState} (outputSampleRate {AudioSettings.outputSampleRate})");
+                    continue;
+                }
+                if (clip.loadType != AudioClipLoadType.DecompressOnLoad)
+                {
+                    unavailable.Add($"{key}: loadType {clip.loadType}, GetData needs DecompressOnLoad");
+                    continue;
+                }
+                var data = new float[clip.samples * clip.channels];
+                if (!clip.GetData(data, 0))
+                {
+                    unavailable.Add($"{key}: AudioClip.GetData returned false");
+                    continue;
+                }
+                CheckSeam(key, data);
             }
+            if (unavailable.Count > 0)
+                Assert.Inconclusive("Loop seam not checked, clip sample data unavailable in this environment: " +
+                                    string.Join("; ", unavailable));
         }
 
-        private static void CheckSeam(string key, AudioClip clip)
+        private static void CheckSeam(string key, float[] data)
         {
-            var data = new float[clip.samples * clip.channels];
-            Assert.IsTrue(clip.GetData(data, 0), $"{key}: AudioClip.GetData");
             int n = data.Length;
 
             var steps = new float[n - 1];

@@ -5,7 +5,7 @@
     "Tests/PlayMode/AudioSet: 모든 키 로드·길이·채널 범위, Unity CI 통과"
   ],
   "agent": "content-designer",
-  "base_commit": null,
+  "base_commit": "ba2d25cab0cbc983684a2f1379335449b2707395",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-025"
@@ -15,11 +15,22 @@
     "Games/Origami/Unity/Assets/Game/Audio/",
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/AudioSet/"
   ],
-  "notes": [],
+  "notes": [
+    "28 mono 44.1kHz Vorbis files (2 loops 24s/12s cross-faded, 26 one-shots), 544,606 B total; Audio/CREDITS.md per file; Tools~ fetch/build deterministic (rebuild byte-identical); PlayMode AudioSet tests need Unity CI (GetData seam check assumes clip data loads in batchmode)",
+    "review: APPROVED_WITH_WARNINGS (W-1 variant loudness 5-9 dB, W-2 GetData batchmode risk, W-3 download pinning)",
+    "Orchestrator: 병합 전에 W-1(같은 소리 변형 간 음량 차) 정리, W-2 시험 환경 대비, W-3 내려받기 고정",
+    "fix pass 1: W-1 Max100 loudness per id + look-ahead limiter (<=6 dB), variants within 0.5 dB; paper_fold_3/paper_crease_2 re-sourced (Luckius Paper Sound 4 windows); W-2 seam test Inconclusive when clip data unavailable; W-3 fetch pinned size+sha256, refuses non-empty out dir; I-2 amb_room +3 dB, 450 Hz/1 kHz",
+    "re-review fix pass 1: APPROVED (W-1 spread <=0.42 dB, W-2 Inconclusive path, W-3 pinned; Luckius rebuild byte-identical)"
+  ],
   "priority": "high",
-  "result": {},
-  "retry_count": 0,
-  "status": "ASSIGNED",
+  "result": {
+    "files": "28",
+    "review": "pass",
+    "sources": "OpenGameArt-CC0-x11",
+    "total_bytes": "539464"
+  },
+  "retry_count": 1,
+  "status": "QA",
   "task_id": "ORIGAMI-030",
   "title": "효과음 에셋 (CC0, 3MB 이하)",
   "verification": [

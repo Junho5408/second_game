@@ -4,7 +4,8 @@
     "걷는 중 HUD = 동전 아이콘+돈만(F-013 AC-03), 나머지 정보는 방 물건으로; 코드로 만든 GUISkin(호두색 패널·황동 테두리·한글 KoreanFont)",
     "연출: 잠자기 화면 어두워짐, 판매·동전 짧은 애니메이션(설계 문서에 없는 값은 Gameplay README에 기록)",
     "F-007 AC-06, F-010 AC-06, F-011 AC-07, F-013 AC-03/05 테스트(16:9), ShotPoses에 '달력 벽' 포즈, 스크린샷 strict 통과",
-    "Unity CI 컴파일·EditMode·PlayMode·빌드 통과"
+    "Unity CI 컴파일·EditMode·PlayMode·빌드 통과",
+    "리뷰 027 메모: '마우스: 둘러보기' 문구를 WorkshopTexts로 이동(W-1), 커서 잠금이 밖에서 풀리면 Cursor.lockState 불일치 시 다시 적용(W-3), INTERFACE_CONTRACTS·ARCHITECTURE의 '025 캐릭터 제거' 표기는 033에서"
   ],
   "agent": "developer",
   "base_commit": null,

@@ -8,10 +8,10 @@ Owner: content-designer. Asset table with Resource keys, sizes and placement: `A
 
 | Id | Pack | Author | Source page | License (how verified) | Download route (fetched 2026-11-28) |
 |---|---|---|---|---|---|
-| K | "Furniture Kit" (zip: *Furniture Pack 1.0*) | Kenney (www.kenney.nl) | https://opengameart.org/content/furniture-kit | CC0 1.0: page field "License(s): CC0" + `License.txt` in the zip ("Creative Commons Zero, CC0") | `https://opengameart.org/sites/default/files/kenney_furniturePack.zip` (5,580,414 B) |
-| Q | "Ultimate Animated Character Pack - Nov 2019" | Quaternius | https://opengameart.org/content/animated-characters-pack | CC0 1.0: page field "License(s): CC0" | `https://opengameart.org/sites/default/files/ultimate_animated_character_pack_by_quaternius.zip` (48,430,012 B) |
-| A1 | "Wood Floor 051" | ambientCG (ambientcg.com) | https://ambientcg.com/view?id=WoodFloor051 | CC0 1.0: https://docs.ambientcg.com/license/ (all ambientCG assets) | `https://ambientcg.com/get?file=WoodFloor051_1K-JPG.zip` (5,104,319 B) |
-| A2 | "Plaster 001" | ambientCG (ambientcg.com) | https://ambientcg.com/view?id=Plaster001 | CC0 1.0: same | `https://ambientcg.com/get?file=Plaster001_1K-JPG.zip` (7,414,156 B) |
+| K | "Furniture Kit" (zip: *Furniture Pack 1.0*) (**no longer used** since ORIGAMI-032: its files were deleted, they stay in the repository history) | Kenney (www.kenney.nl) | https://opengameart.org/content/furniture-kit | CC0 1.0: page field "License(s): CC0" + `License.txt` in the zip ("Creative Commons Zero, CC0") | `https://opengameart.org/sites/default/files/kenney_furniturePack.zip` (5,580,414 B) |
+| Q | "Ultimate Animated Character Pack - Nov 2019" (**no longer used** since ORIGAMI-032: its files were deleted, they stay in the repository history) | Quaternius | https://opengameart.org/content/animated-characters-pack | CC0 1.0: page field "License(s): CC0" | `https://opengameart.org/sites/default/files/ultimate_animated_character_pack_by_quaternius.zip` (48,430,012 B) |
+| A1 | "Wood Floor 051" (**no longer used** since ORIGAMI-032: its files were deleted, they stay in the repository history) | ambientCG (ambientcg.com) | https://ambientcg.com/view?id=WoodFloor051 | CC0 1.0: https://docs.ambientcg.com/license/ (all ambientCG assets) | `https://ambientcg.com/get?file=WoodFloor051_1K-JPG.zip` (5,104,319 B) |
+| A2 | "Plaster 001" (**no longer used** since ORIGAMI-032: its files were deleted, they stay in the repository history) | ambientCG (ambientcg.com) | https://ambientcg.com/view?id=Plaster001 | CC0 1.0: same | `https://ambientcg.com/get?file=Plaster001_1K-JPG.zip` (7,414,156 B) |
 | A3 | "Paper 003" | ambientCG (ambientcg.com) | https://ambientcg.com/view?id=Paper003 | CC0 1.0: same | `https://ambientcg.com/get?file=Paper003_1K-JPG.zip` (2,545,301 B, re-fetched 2026-11-29 for ORIGAMI-024: `Paper003_1K-JPG_Color.jpg` 116,443 B, `_NormalGL.jpg` 431,599 B) |
 | P1 | "Red Brick 03" (texture) | Rob Tuytel (Poly Haven) | https://polyhaven.com/a/red_brick_03 | CC0 1.0: https://polyhaven.com/license ("CC0 means absolute freedom", all Poly Haven assets); author from `api.polyhaven.com/info/red_brick_03` `authors` | files list `https://api.polyhaven.com/files/red_brick_03` (User-Agent header required) → `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/red_brick_03/red_brick_03_{diff,nor_gl}_1k.jpg` (fetched 2026-11-29; 1k JPG top-level `files` keys only, never the FBX `include` EXR maps) |
 | P2 | "Plastered Wall 02" (texture; **no longer used** since ORIGAMI-026, `OldPlaster` re-sourced from P18; its files stay in git history) | Charlotte Baglioni (Poly Haven) | https://polyhaven.com/a/plastered_wall_02 | CC0 1.0: https://polyhaven.com/license ("CC0 means absolute freedom", all Poly Haven assets); author from `api.polyhaven.com/info/plastered_wall_02` `authors` | files list `https://api.polyhaven.com/files/plastered_wall_02` (User-Agent header required) → `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall_02/plastered_wall_02_{diff,nor_gl}_1k.jpg` (fetched 2026-11-29; 1k JPG top-level `files` keys only, never the FBX `include` EXR maps) |
@@ -45,27 +45,6 @@ Owner: content-designer. Asset table with Resource keys, sizes and placement: `A
 
 | Repository file (under `Art/`) | Src | Original file | Bytes | Changes | Added |
 |---|---|---|---|---|---|
-| `Workshop/Resources/Workshop/Table.fbx` | K | `Models/table.fbx` | 24,614 | renamed only | 2026-11-28 (ORIGAMI-018) |
-| `Workshop/Resources/Workshop/Chair.fbx` | K | `Models/chairCushion.fbx` | 28,023 | renamed only | 2026-11-28 (ORIGAMI-018) |
-| `Workshop/Resources/Workshop/Bookshelf.fbx` | K | `Models/bookcaseClosedWide.fbx` | 44,501 | renamed only | 2026-11-28 (ORIGAMI-018) |
-| `Workshop/Resources/Workshop/Books.fbx` | K | `Models/books.fbx` | 19,460 | renamed only | 2026-11-28 (ORIGAMI-018) |
-| `Workshop/Resources/Workshop/DisplayShelf.fbx` | K | `Models/bookcaseOpenLow.fbx` | 26,397 | renamed only | 2026-11-28 (ORIGAMI-018) |
-| `Workshop/Resources/Workshop/Bed.fbx` | K | `Models/bedSingle.fbx` | 40,651 | renamed only | 2026-11-28 (ORIGAMI-018) |
-| `Workshop/Resources/Workshop/Nightstand.fbx` | K | `Models/cabinetBedDrawerTable.fbx` | 29,572 | renamed only | 2026-11-28 (ORIGAMI-018) |
-| `Workshop/Resources/Workshop/TrashCan.fbx` | K | `Models/trashcan.fbx` | 21,667 | renamed only | 2026-11-28 (ORIGAMI-018) |
-| `Workshop/Resources/Workshop/Door.fbx` | K | `Models/doorway.fbx` | 36,950 | renamed only | 2026-11-28 (ORIGAMI-018) |
-| `Workshop/Resources/Workshop/Window.fbx` | K | `Models/wallWindow.fbx` | 15,885 | **edited**: kept only the child mesh `window` (frame + glass). Removed the wall mesh `wallWindow`, its geometry, its two unused materials (`metalDark`, `_defaultMat`) and their connections; `window` re-parented to the root with translation = parent + child (48.052426, 3.927084, 40.17498); line endings CRLF to LF. Geometry, UVs and the `glass`/`wood` materials untouched | 2026-11-28 (ORIGAMI-018) |
-| `Workshop/Resources/Workshop/LampTable.fbx` | K | `Models/lampRoundTable.fbx` | 20,495 | renamed only | 2026-11-28 (ORIGAMI-018) |
-| `Workshop/Resources/Workshop/LampFloor.fbx` | K | `Models/lampSquareFloor.fbx` | 17,251 | renamed only | 2026-11-28 (ORIGAMI-018) |
-| `Workshop/Resources/Workshop/Rug.fbx` | K | `Models/rugRounded.fbx` | 30,261 | renamed only | 2026-11-28 (ORIGAMI-018) |
-| `Workshop/Resources/Workshop/PottedPlant.fbx` | K | `Models/pottedPlant.fbx` | 23,829 | renamed only | 2026-11-28 (ORIGAMI-018) |
-| `Workshop/Resources/Workshop/PlantSmall.fbx` | K | `Models/plantSmall1.fbx` | 25,486 | renamed only | 2026-11-28 (ORIGAMI-018) |
-| `Workshop/Resources/Workshop/Box.fbx` | K | `Models/cardboardBoxClosed.fbx` | 17,647 | renamed only | 2026-11-28 (ORIGAMI-018) |
-| `Workshop/Resources/Workshop/Paneling.fbx` | K | `Models/paneling.fbx` | 15,583 | renamed only | 2026-11-28 (ORIGAMI-018) |
-| `Workshop/Resources/Workshop/CoatRack.fbx` | K | `Models/coatRackStanding.fbx` | 33,353 | renamed only | 2026-11-28 (ORIGAMI-018) |
-| `Characters/Resources/Characters/Crafter.fbx` | Q | `FBX/Casual_Male.fbx` | 1,612,396 | renamed only (byte-identical to the former `_PipelineSample/CasualMale.fbx`, which passed the ORIGAMI-017 pipeline test and was deleted in ORIGAMI-019, DECISIONS 2026-11-28) | 2026-11-28 (ORIGAMI-018) |
-| `Surfaces/Resources/Surfaces/WoodFloor.jpg` | A1 | `WoodFloor051_1K-JPG_Color.jpg` (1024²) | 40,030 | downscaled to 512×512 (Lanczos), JPEG q85 | 2026-11-28 (ORIGAMI-018) |
-| `Surfaces/Resources/Surfaces/PlasterWall.jpg` | A2 | `Plaster001_1K-JPG_Color.jpg` (1024²) | 21,704 | downscaled to 512×512 (Lanczos), warm tint baked in (RGB × 1.00/0.94/0.84), JPEG q85 | 2026-11-28 (ORIGAMI-018) |
 | `_PipelineSample/Resources/_PipelineSample/Chair.fbx` | K | `Models/chair.fbx` | 25,338 | renamed only | 2026-11-28 (ORIGAMI-017) |
 | `_PipelineSample/Resources/_PipelineSample/PaperSwatch.png` | A3 | `Paper003_1K-JPG_Color.jpg` | 20,447 | downscaled 1024 to 256 (Lanczos), saved as PNG | 2026-11-28 (ORIGAMI-017) |
 | `Surfaces/Resources/Surfaces/RedBrick_Albedo.jpg` | P1 | `red_brick_03_diff_1k.jpg (1024², 1 m)` | 84,094 | tiled 2 × 2 (2048², 2 m) → 512² Lanczos; shared grade (×0.85 value, −15 % saturation, ±3 % tileable value noise, seed 24), JPEG q90 | 2026-11-29 (ORIGAMI-024) |
@@ -162,6 +141,10 @@ Owner: content-designer. Asset table with Resource keys, sizes and placement: `A
   for A4, the OpenGameArt page for O1) stays in the task scratch. Downloaded and checked but **not used**: `quatrefoil_jacquard_fabric`,
   `fabric_pattern_05`, `plastered_wall_03`, `plaster_grey_04`, `wooden_candlestick` (213k tris), `castle_wall_slates`,
   `burned_ground_01`, `metal_plate`, `rusty_metal_02`, `brown_leather`, `fabric_leather_01`, `leather_red_02`.
+- **ORIGAMI-032** (2026-11-29): deleted the legacy sets `Workshop/` (18 Kenney FBX), `Characters/Crafter.fbx` and
+  `Surfaces/WoodFloor.jpg`, `Surfaces/PlasterWall.jpg`: 21 files, **2,145,755 B** removed from the working tree (still in the
+  repository history; their file rows were removed above, sources K, Q, A1, A2 are marked as no longer used). Art in the working
+  tree is now **5,929,890 B** (≈ 5.9 MB, `.meta`/`.md`/`Tools~` excluded; 6,071,340 B for the whole `Art/` folder).
 - Measured before ORIGAMI-024 (ORIGAMI-023): the files listed above total **2,191,540 B** (≈ 2.2 MB, `git ls-files … | xargs du -cb`, excluding `.meta`/`.md`;
   2,216,741 B with them). Largest file `Characters/Crafter.fbx` 1,612,396 B. The duplicate `_PipelineSample/CasualMale.fbx`
   was deleted in ORIGAMI-019, so it is no longer listed.

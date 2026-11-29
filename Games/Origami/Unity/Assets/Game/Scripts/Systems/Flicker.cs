@@ -40,8 +40,8 @@ namespace Origami.Runtime.Systems
         public static float Scale(float baseValue, float amplitude, int seed, float time, float minHz, float maxHz) =>
             Mathf.Max(0f, baseValue * (1f + amplitude * Sample(seed, time, minHz, maxHz)));
 
-        /// <summary>xorshift32 → [0, 1).</summary>
-        private static float Next(ref uint s)
+        /// <summary>xorshift32 step → [0, 1) (the one shared seeded generator of the view code: flicker, star field, books).</summary>
+        internal static float Next(ref uint s)
         {
             s ^= s << 13;
             s ^= s >> 17;

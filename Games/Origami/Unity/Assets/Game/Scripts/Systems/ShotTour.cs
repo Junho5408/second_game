@@ -261,6 +261,7 @@ namespace Origami.Runtime.Systems
             _savedPos = _cam.transform.position;
             _savedRot = _cam.transform.rotation;
             _app.CameraRigSuspended = true;
+            if (_app.Workshop != null) _app.Workshop.FlickerFrozen = true;   // same fire/candle light in every capture (review 028 F-2)
 
             EnsureLayer();
             r.hdr = _cam.allowHDR;
@@ -488,6 +489,7 @@ namespace Origami.Runtime.Systems
                 // Back to a fresh walking day 1 so a PlayMode run continues from the usual state.
                 _app.DebugApplyState(false, false, 1);
                 _app.CameraRigSuspended = false;
+                if (_app.Workshop != null) _app.Workshop.FlickerFrozen = false;
             }
         }
 

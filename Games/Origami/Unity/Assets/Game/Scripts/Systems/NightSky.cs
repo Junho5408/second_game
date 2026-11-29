@@ -38,9 +38,9 @@ namespace Origami.Runtime.Systems
             uint s = unchecked((uint)Seed * 747796405u + 2891336453u);
             for (int i = 0; i < StarCount; i++)
             {
-                int x = (int)(Next(ref s) * Width);
-                int y = (int)(Height * (0.25f + 0.73f * Next(ref s)));   // above the horizon haze
-                float b = 0.45f + 0.55f * Next(ref s);
+                int x = (int)(Flicker.Next(ref s) * Width);
+                int y = (int)(Height * (0.25f + 0.73f * Flicker.Next(ref s)));   // above the horizon haze
+                float b = 0.45f + 0.55f * Flicker.Next(ref s);
                 var star = Color.Lerp(Top, new Color(0.92f, 0.94f, 1f), b);
                 Put(px, x, y, star);
                 if (b > 0.85f)
@@ -100,14 +100,6 @@ namespace Origami.Runtime.Systems
             tex.SetPixels32(px);
             tex.Apply(false, false);
             return tex;
-        }
-
-        private static float Next(ref uint s)
-        {
-            s ^= s << 13;
-            s ^= s >> 17;
-            s ^= s << 5;
-            return (s & 0xFFFFFF) / (float)0x1000000;
         }
 
         private static Color Hex(int r, int g, int b) => new Color(r / 255f, g / 255f, b / 255f);

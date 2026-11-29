@@ -114,7 +114,7 @@ namespace Origami.Runtime.Gameplay
         // Surface tints (multiplied with the graded CC0 albedo maps; ASSETS.md, CONTENT §6.5).
         internal static readonly Color PlasterTint = new Color(1.00f, 0.86f, 0.64f);   // DECISIONS 2026-11-29 (review 024 W-2)
         internal static readonly Color BrickTint = new Color(0.8f, 0.78f, 0.76f);       // "darker" brick
-        internal static readonly Color FloorTint = new Color(0.95f, 0.78f, 0.62f);      // planks towards #2E170A–#57351C
+        internal static readonly Color FloorTint = new Color(1.0f, 0.86f, 0.72f);       // planks towards #57351C (review 028 F-1: was (0.95, 0.78, 0.62))
         internal static readonly Color MouldingTint = new Color(0.62f, 0.42f, 0.28f);   // dark wood #2E170A
         /// <summary>Ceiling, beams, frames: DarkWood is saturated red-brown (sat 0.76); pulled to neutral so the lamps do not turn it orange (review 026 N-1).</summary>
         internal static readonly Color DarkWoodTint = new Color(0.92f, 0.86f, 0.84f);
@@ -131,8 +131,8 @@ namespace Origami.Runtime.Gameplay
         /// </summary>
         internal static readonly Color DeskTint = new Color(0.80f, 0.74f, 0.70f);
 
-        /// <summary>Day bed: the brightest, coolest map → L ≈ 0.25, warmer (ASSETS.md, review 026 W-1).</summary>
-        internal static readonly Color BedTint = new Color(0.62f, 0.55f, 0.48f);
+        /// <summary>Day bed: the brightest, coolest map → warmer and darker, the ASSETS.md upper value (review 026 W-1, 028 F-1).</summary>
+        internal static readonly Color BedTint = new Color(0.75f, 0.67f, 0.58f);
 
         /// <summary>Bookshelf: cool grey wood → warm dark brown (ASSETS.md, review 026 W-2).</summary>
         internal static readonly Color BookshelfTint = new Color(0.75f, 0.62f, 0.50f);
@@ -196,7 +196,7 @@ namespace Origami.Runtime.Gameplay
         private static readonly Color EmberColor = new Color(2.2f, 0.7f, 0.18f, 0.9f);
         private static readonly Color MoonCardColor = new Color(0xDD / 255f * 2.2f, 0xE6 / 255f * 2.2f, 0xF5 / 255f * 2.2f, 0.9f);
         /// <summary>Moonlight shaft and floor pool (CONTENT §6.4: unlit, opacity ≤ 0.08, #8FA8D8).</summary>
-        internal const float MoonShaftAlpha = 0.06f, MoonPoolAlpha = 0.08f;
+        internal const float MoonShaftAlpha = 0.035f, MoonPoolAlpha = 0.05f;   // review 028 W-2 (was 0.06 / 0.08)
 
         private RoomKit _kit;
         private readonly GameObject[] _slots = new GameObject[5];
@@ -225,6 +225,7 @@ namespace Origami.Runtime.Gameplay
         private float _flickerTime;
         private string _tintedTarget;
         private bool _built;
+        private bool _flickerFrozen;
 
         /// <summary>Use the imported models (set before the component wakes, e.g. on an inactive GameObject; tests use false for the fallback).</summary>
         internal bool LoadModels { get; set; } = true;
@@ -278,6 +279,22 @@ namespace Origami.Runtime.Gameplay
 
         /// <summary>The soft contact-shadow card under the sheet (active only while a sheet is on the table).</summary>
         internal GameObject ContactShadow => _contact;
+
+        /// <summary>
+        /// Flicker held at the base values (review 028 F-2): <see cref="Tick"/> does not advance the clock and fire/candle lights and flame
+        /// cards show their steady base — set by <see cref="ShotTour"/> for the whole tour so every capture has the same light,
+        /// independent of the frame timing. Setting it applies at once.
+        /// </summary>
+        internal bool FlickerFrozen
+        {
+            get => _flickerFrozen;
+            set
+            {
+                Build();
+                _flickerFrozen = value;
+                ApplyFlicker();
+            }
+        }
 
         /// <summary>Accumulated flicker time (seconds of <see cref="Tick"/>).</summary>
         internal float FlickerTime => _flickerTime;
@@ -413,7 +430,7 @@ namespace Origami.Runtime.Gameplay
         public void Tick(float dt)
         {
             Build();
-            if (float.IsNaN(dt) || dt < 0f || float.IsInfinity(dt)) dt = 0f;
+            if (float.IsNaN(dt) || dt < 0f || float.IsInfinity(dt) || _flickerFrozen) dt = 0f;
             _flickerTime += dt;
             if (_flickerTime > 3600f) _flickerTime -= 3600f;
             ApplyFlicker();
@@ -421,17 +438,19 @@ namespace Origami.Runtime.Gameplay
 
         private void ApplyFlicker()
         {
+            bool frozen = _flickerFrozen;
             for (int i = 0; i < _lights.Count; i++)
-                if (_lights[i] != null && _lightSpecs[i].Flicker > 0f) _lights[i].intensity = _lightSpecs[i].IntensityAt(_flickerTime);
+                if (_lights[i] != null && _lightSpecs[i].Flicker > 0f)
+                    _lights[i].intensity = frozen ? _lightSpecs[i].Intensity : _lightSpecs[i].IntensityAt(_flickerTime);
             for (int i = 0; i < _fireCards.Count; i++)
             {
                 var (card, scale, phase) = _fireCards[i];
-                float s = Flicker.Sample(NightLights.FireSeed + phase, _flickerTime, NightLights.FireMinHz, NightLights.FireMaxHz);
+                float s = frozen ? 0f : Flicker.Sample(NightLights.FireSeed + phase, _flickerTime, NightLights.FireMinHz, NightLights.FireMaxHz);
                 card.localScale = new Vector3(scale.x * (1f + 0.06f * s), scale.y * (1f + NightLights.FireFlicker * s), 1f);
             }
             if (_candleFlame != null)
             {
-                float s = Flicker.Sample(NightLights.CandleSeed, _flickerTime, NightLights.CandleMinHz, NightLights.CandleMaxHz);
+                float s = frozen ? 0f : Flicker.Sample(NightLights.CandleSeed, _flickerTime, NightLights.CandleMinHz, NightLights.CandleMaxHz);
                 _candleFlame.localScale = new Vector3(_candleFlameScale.x, _candleFlameScale.y * (1f + 2f * NightLights.CandleFlicker * s), 1f);
             }
         }
@@ -558,6 +577,10 @@ namespace Origami.Runtime.Gameplay
 
         private Material _brick, _plaster, _moulding, _darkWood, _iron, _brass;
 
+        /// <summary>Plaster texture offset (u, v) per wall: breaks the identical 2 m blotch rows between walls (review 028 N-1).</summary>
+        internal static readonly Vector2 PlasterOffsetNorth = new Vector2(0.61f, 0.17f), PlasterOffsetEast = new Vector2(0.37f, 0.53f),
+            PlasterOffsetSouth = new Vector2(0.13f, 0.71f), PlasterOffsetWest = new Vector2(0.83f, 0.29f);
+
         /// <summary>
         /// Floor (dark planks), ceiling and beams (dark wood), and the four walls as world-UV boxes (CONTENT §6.2/6.5): brick band
         /// 0–1.0 m, plaster 1.0–2.5 m (<see cref="ArtKeys.OldPlasterTile"/> 2.0 m), dark moulding at 1.0 m — split around the window
@@ -569,7 +592,10 @@ namespace Origami.Runtime.Gameplay
             float w = maxX - minX, d = maxZ - minZ, h = (float)RoomLayout.WallHeight, t = WallThickness;
             var floor = _kit.Surface(MaterialTemplate.Normal, FloorTint, ArtKeys.DarkPlanksAlbedo, ArtKeys.DarkPlanksNormal, WoodSmoothness);
             _brick = _kit.Surface(MaterialTemplate.Normal, BrickTint, ArtKeys.RedBrickAlbedo, ArtKeys.RedBrickNormal, StoneSmoothness);
-            _plaster = _kit.Surface(MaterialTemplate.Normal, PlasterTint, ArtKeys.OldPlasterAlbedo, ArtKeys.OldPlasterNormal, StoneSmoothness);
+            _plaster = Plaster(PlasterOffsetNorth);
+            var plasterEast = Plaster(PlasterOffsetEast);
+            var plasterSouth = Plaster(PlasterOffsetSouth);
+            var plasterWest = Plaster(PlasterOffsetWest);
             _moulding = _kit.Surface(MaterialTemplate.Normal, MouldingTint, ArtKeys.DarkPlanksAlbedo, ArtKeys.DarkPlanksNormal, WoodSmoothness);
             _darkWood = _kit.Surface(MaterialTemplate.Normal, DarkWoodTint, ArtKeys.DarkWoodAlbedo, ArtKeys.DarkWoodNormal, WoodSmoothness);
             _iron = _kit.Surface(MaterialTemplate.Normal, IronTint, ArtKeys.WroughtIronAlbedo, ArtKeys.WroughtIronNormal, BrassSmoothness * 0.5f);
@@ -596,23 +622,30 @@ namespace Origami.Runtime.Gameplay
 
             // South: full height (the door is set in front of it, BuildDoor).
             WallX("WallSouthBrick", xa, xb, 0f, BrickHeight, sOut, sIn, _brick, ArtKeys.RedBrickTile);
-            WallX("WallSouthPlaster", xa, xb, BrickHeight, h, sOut, sIn, _plaster, ArtKeys.OldPlasterTile);
+            WallX("WallSouthPlaster", xa, xb, BrickHeight, h, sOut, sIn, plasterSouth, ArtKeys.OldPlasterTile);
             MouldingX("MouldingSouth", minX, maxX, sIn);
 
             // East: plain.
             WallZ("WallEastBrick", eIn, eOut, 0f, BrickHeight, minZ, maxZ, _brick, ArtKeys.RedBrickTile);
-            WallZ("WallEastPlaster", eIn, eOut, BrickHeight, h, minZ, maxZ, _plaster, ArtKeys.OldPlasterTile);
+            WallZ("WallEastPlaster", eIn, eOut, BrickHeight, h, minZ, maxZ, plasterEast, ArtKeys.OldPlasterTile);
             MouldingZ("MouldingEast", eIn, minZ, maxZ);
 
             // West: around the fireplace surround z ∈ [FireZ ± SurroundWidth/2], y ∈ [0, SurroundHeight].
             float s0 = FireZ - SurroundWidth * 0.5f, s1 = FireZ + SurroundWidth * 0.5f;
             WallZ("WallWestBrick", wOut, wIn, 0f, BrickHeight, minZ, s0, _brick, ArtKeys.RedBrickTile);
             WallZ("WallWestBrickNorth", wOut, wIn, 0f, BrickHeight, s1, maxZ, _brick, ArtKeys.RedBrickTile);
-            WallZ("WallWestPlaster", wOut, wIn, BrickHeight, h, minZ, s0, _plaster, ArtKeys.OldPlasterTile);
-            WallZ("WallWestPlasterNorth", wOut, wIn, BrickHeight, h, s1, maxZ, _plaster, ArtKeys.OldPlasterTile);
-            WallZ("WallWestPlasterOverFire", wOut, wIn, SurroundHeight, h, s0, s1, _plaster, ArtKeys.OldPlasterTile);
+            WallZ("WallWestPlaster", wOut, wIn, BrickHeight, h, minZ, s0, plasterWest, ArtKeys.OldPlasterTile);
+            WallZ("WallWestPlasterNorth", wOut, wIn, BrickHeight, h, s1, maxZ, plasterWest, ArtKeys.OldPlasterTile);
+            WallZ("WallWestPlasterOverFire", wOut, wIn, SurroundHeight, h, s0, s1, plasterWest, ArtKeys.OldPlasterTile);
             MouldingZ("MouldingWest", wIn, minZ, s0);
             MouldingZ("MouldingWestNorth", wIn, s1, maxZ);
+        }
+
+        private Material Plaster(Vector2 offset)
+        {
+            var m = _kit.Surface(MaterialTemplate.Normal, PlasterTint, ArtKeys.OldPlasterAlbedo, ArtKeys.OldPlasterNormal, StoneSmoothness);
+            m.mainTextureOffset = offset;
+            return m;
         }
 
         /// <summary>A wall box spanning x0..x1, y0..y1, z0..z1 (world-UV).</summary>
@@ -1089,20 +1122,20 @@ namespace Origami.Runtime.Gameplay
                 float x = x0 + 0.02f;
                 while (x < x1 - 0.03f)
                 {
-                    if (Next(ref s) > fill)
+                    if (Flicker.Next(ref s) > fill)
                     {
-                        x += 0.06f + 0.18f * Next(ref s);   // a gap
+                        x += 0.06f + 0.18f * Flicker.Next(ref s);   // a gap
                         continue;
                     }
-                    int mat = (int)(Next(ref s) * 4f) % 4;
-                    int run = 2 + (int)(Next(ref s) * 5f);
-                    float groupH = clear * (0.62f + 0.28f * Next(ref s));
+                    int mat = (int)(Flicker.Next(ref s) * 4f) % 4;
+                    int run = 2 + (int)(Flicker.Next(ref s) * 5f);
+                    float groupH = clear * (0.62f + 0.28f * Flicker.Next(ref s));
                     for (int k = 0; k < run && x < x1 - 0.03f; k++)
                     {
-                        float thick = 0.022f + 0.025f * Next(ref s);
+                        float thick = 0.022f + 0.025f * Flicker.Next(ref s);
                         if (x + thick > x1) break;
-                        float hgt = Mathf.Min(groupH * (0.92f + 0.12f * Next(ref s)), clear - 0.01f);
-                        float depth = 0.15f + 0.05f * Next(ref s);
+                        float hgt = Mathf.Min(groupH * (0.92f + 0.12f * Flicker.Next(ref s)), clear - 0.01f);
+                        float depth = 0.15f + 0.05f * Flicker.Next(ref s);
                         var size = new Vector3(thick, hgt, depth);
                         var centre = new Vector3(x + thick * 0.5f, top + hgt * 0.5f, front + 0.035f + depth * 0.5f);
                         boxes[mat].Add((size, centre, 0f));
@@ -1114,14 +1147,6 @@ namespace Origami.Runtime.Gameplay
             for (int i = 0; i < 4; i++)
                 if (boxes[i].Count > 0) _kit.CombinedBoxes("Books" + (i + 1), boxes[i], mats[i], ArtKeys.BookClothTile);
             BookCount = count;
-        }
-
-        private static float Next(ref uint s)
-        {
-            s ^= s << 13;
-            s ^= s >> 17;
-            s ^= s << 5;
-            return (s & 0xFFFFFF) / (float)0x1000000;
         }
 
         // ---------------------------------------------------------------- props (decoration, not in Core)

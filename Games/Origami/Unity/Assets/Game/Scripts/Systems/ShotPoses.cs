@@ -14,6 +14,7 @@ namespace Origami.Runtime.Systems
     /// post-processing (proves PPv2 changes the image), and desk + seated in the Deferred path (critique A6 comparison).
     /// ORIGAMI-027 (first person): <c>walk_start</c> = the eye at the start position (−1.6, 1.55, 0.0) looking east, level — what
     /// the player sees first. Standing shots also place the invisible body under the eye (see <see cref="ShotTour"/>).
+    /// ORIGAMI-028: <c>fireplace</c> (west wall, flames and hearth) and <c>door_inside</c> (the pine door and its frame from the room).
     /// </para>
     /// Names are file names (<c>&lt;name&gt;.png</c>); <c>studio/scripts/check_shots.py</c> treats a name containing "seated" as the
     /// paper view and pairs <c>X</c> with <c>X_nopost</c>.
@@ -87,6 +88,9 @@ namespace Origami.Runtime.Systems
             new Pose("desk_deferred", new Vector3(2.5f, EyeHeight, 0.15f), TableTop, deferred: true),
             new Pose("seated_deferred", Vector3.zero, Vector3.zero, seated: true, sheet: true, seatedCamera: true, deferred: true),
             new Pose("walk_start", new Vector3(-1.6f, EyeHeight, 0.0f), new Vector3(-0.6f, EyeHeight, 0.0f)),
+            // ORIGAMI-028 (review W-1): the west-wall fireplace and the door from inside the room.
+            new Pose("fireplace", new Vector3(-1.6f, EyeHeight, -1.4f), new Vector3(-4.0f, 0.7f, -1.4f)),
+            new Pose("door_inside", new Vector3(-2.0f, EyeHeight, -0.8f), new Vector3(-3.0f, 1.0f, -3.0f)),
         });
 
         /// <summary>The tour in order (read-only).</summary>

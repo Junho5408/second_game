@@ -71,19 +71,19 @@ namespace Origami.Runtime.Systems
         /// lower the intensity rather than the colour (the fire colour is the palette's).
         /// </summary>
         public static readonly Vector3 FirePosition = new Vector3(-3.85f, 0.45f, -1.4f);
-        public const float FireIntensity = 1.8f, FireRange = 6.0f, FireFlicker = 0.15f, FireMinHz = 0.5f, FireMaxHz = 2.0f;
+        public const float FireIntensity = 3.0f, FireRange = 6.0f, FireFlicker = 0.15f, FireMinHz = 0.5f, FireMaxHz = 2.0f;
         public const int FireSeed = 6;
 
         /// <summary>Counter lantern (inside the hanging <c>Props/Lantern</c> glass, CONTENT §6.4). Counter shot too dark → +0.2.</summary>
         public static readonly Vector3 LanternPosition = new Vector3(3.3f, 2.0f, -2.3f);
-        public const float LanternIntensity = 1.5f, LanternRange = 3.5f;
+        public const float LanternIntensity = 2.3f, LanternRange = 3.5f;
 
         /// <summary>
         /// Bedside candle on the west-wall shelf: CONTENT (−3.85, 0.95, 2.7) moved up 0.30 m (the §6.1 tolerance) to 1.25 so the
         /// day bed's backrest (top 1.13, ORIGAMI-026 yaw 90°) does not hide the candle from the room. Bed shot too dark → +0.2.
         /// </summary>
         public static readonly Vector3 CandlePosition = new Vector3(-3.85f, 1.25f, 2.7f);
-        public const float CandleIntensity = 1.4f, CandleRange = 3.0f, CandleFlicker = 0.08f, CandleMinHz = 1f, CandleMaxHz = 3f;
+        public const float CandleIntensity = 2.0f, CandleRange = 3.0f, CandleFlicker = 0.08f, CandleMinHz = 1f, CandleMaxHz = 3f;
         public const int CandleSeed = 4;
 
         /// <summary>Colours of CONTENT §6.4 (the moon colour stays for the window cards).</summary>
@@ -95,8 +95,8 @@ namespace Origami.Runtime.Systems
         public static readonly Vector3 ProbeCentre = new Vector3(0f, 1.25f, 0f), ProbeSize = new Vector3(8f, 2.5f, 6f);
         public const int ProbeResolution = 128;
 
-        /// <summary>Probe intensity. Desk/seated shots brighter than approved (wood reflecting the lit corner) → lower to 0.6–0.8.</summary>
-        public const float ProbeIntensity = 1f;
+        /// <summary>Probe intensity 0.8 (review ORIGAMI-028 W-3: 1.0 lifted seated 0.201 → 0.231 via the glossy desk). Lower further if seated stays high.</summary>
+        public const float ProbeIntensity = 0.8f;
         public const string ProbeName = "RoomReflectionProbe";
 
         /// <summary>One light of the table.</summary>

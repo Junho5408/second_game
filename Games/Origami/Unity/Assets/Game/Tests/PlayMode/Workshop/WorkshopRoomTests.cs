@@ -273,6 +273,53 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.AreEqual(50 * WorkshopRig.Dt, w.FlickerTime - t0, 1e-3f, "NaN dt counts as 0");
         }
 
+        [Test]
+        public void FrozenFlicker_SameLightForDifferentDtHistories_AtTheBaseValues()
+        {
+            // Review 028 F-2: the shot tour freezes the flicker, so two captures after different frame timings see the same light.
+            _rig = new WorkshopRig();
+            var other = new WorkshopRig();
+            try
+            {
+                var a = _rig.App.Workshop;
+                var b = other.App.Workshop;
+                for (int i = 0; i < 37; i++) _rig.Frame(new InputFrame(), 0.013f);
+                for (int i = 0; i < 5; i++) other.Frame(new InputFrame(), 0.61f);   // WARP-like frame times
+                a.FlickerFrozen = true;
+                b.FlickerFrozen = true;
+                float ta = a.FlickerTime;
+                _rig.Frame(new InputFrame(), 0.5f);
+                Assert.AreEqual(ta, a.FlickerTime, 1e-6f, "the clock stands still while frozen");
+                for (int i = 0; i < a.Lights.Count; i++)
+                {
+                    var spec = NightLights.Lights[i];
+                    Assert.AreEqual(spec.Intensity, a.Lights[i].intensity, 1e-6f, spec.Name + " at its base intensity");
+                    Assert.AreEqual(a.Lights[i].intensity, b.Lights[i].intensity, 1e-6f, spec.Name + " same in both captures");
+                }
+                for (int i = 0; i < a.FireCardCount; i++)
+                    Assert.AreEqual(a.FireCard(i).localScale, b.FireCard(i).localScale, "flame card " + i);
+                a.FlickerFrozen = false;
+                _rig.Frame(new InputFrame(), 0.5f);
+                Assert.AreEqual(ta + 0.5f, a.FlickerTime, 1e-4f, "runs again after the tour");
+            }
+            finally
+            {
+                other.Destroy();
+            }
+            // The tour has poses for the fireplace and the door from inside (review 028 W-1).
+            CollectionAssert.IsSubsetOf(new[] { "fireplace", "door_inside" }, ShotPoses.All.Select(p => p.Name).ToArray());
+        }
+
+        [Test]
+        public void Plaster_EachWallHasItsOwnTextureOffset()
+        {
+            _rig = new WorkshopRig();
+            var offsets = new HashSet<Vector2>();
+            foreach (var name in new[] { "WallNorthPlaster", "WallEastPlaster", "WallSouthPlaster", "WallWestPlaster" })
+                offsets.Add(_rig.App.Workshop.transform.Find(name).GetComponent<MeshRenderer>().sharedMaterial.mainTextureOffset);
+            Assert.AreEqual(4, offsets.Count, "no two walls repeat the same 2 m blotch pattern (review 028 N-1)");
+        }
+
         // ------------------------------------------------------------------ highlight
 
         [Test]

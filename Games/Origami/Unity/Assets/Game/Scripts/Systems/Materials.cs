@@ -83,6 +83,51 @@ namespace Origami.Runtime.Systems
             return m;
         }
 
+        /// <summary>Texture property names of the Standard templates.</summary>
+        public const string BumpMapProperty = "_BumpMap", MetallicGlossMapProperty = "_MetallicGlossMap", GlossinessProperty = "_Glossiness";
+
+        /// <summary>Smoothness of the hero paper (CONTENT §6.5).</summary>
+        public const float PaperSmoothness = 0.1f;
+
+        /// <summary>
+        /// A <see cref="FromTemplate"/> clone with maps from Resources (ORIGAMI-028): <paramref name="albedoKey"/> → <c>mainTexture</c>,
+        /// <paramref name="normalKey"/> → <c>_BumpMap</c>, <paramref name="metalGlossKey"/> → <c>_MetallicGlossMap</c> (null/missing
+        /// keys are skipped — the material stays usable, only flatter), <c>_Glossiness</c> = <paramref name="smoothness"/>.
+        /// No keyword is enabled (the template has them). The caller owns the material.
+        /// </summary>
+        public static Material Textured(MaterialTemplate template, Color color, string albedoKey, string normalKey, float smoothness,
+            string metalGlossKey = null)
+        {
+            var m = FromTemplate(template, color);
+            var albedo = LoadTexture(albedoKey);
+            if (albedo != null) m.mainTexture = albedo;
+            var normal = LoadTexture(normalKey);
+            if (normal != null && m.HasProperty(BumpMapProperty)) m.SetTexture(BumpMapProperty, normal);
+            var metal = LoadTexture(metalGlossKey);
+            if (metal != null && m.HasProperty(MetallicGlossMapProperty)) m.SetTexture(MetallicGlossMapProperty, metal);
+            if (m.HasProperty(GlossinessProperty)) m.SetFloat(GlossinessProperty, smoothness);
+            return m;
+        }
+
+        /// <summary>
+        /// The hero paper material (C-190/C-191, critique C2): a <see cref="MaterialTemplate.Paper"/> clone with the fibre detail
+        /// albedo (mean 0.97) × <paramref name="color"/>, the fibre normal map and smoothness 0.1. Used by <c>FoldTable</c> (front /
+        /// back submesh of the sheet) and by the workshop display slots. The caller owns the material.
+        /// </summary>
+        public static Material PaperSheet(Color color)
+        {
+            var m = Textured(MaterialTemplate.Paper, color, ArtKeys.PaperFibreAlbedo, ArtKeys.PaperFibreNormal, PaperSmoothness);
+            m.name = "Paper " + ColorUtility.ToHtmlStringRGB(color);
+            return m;
+        }
+
+        private static Texture2D LoadTexture(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return null;
+            var t = Resources.Load<Texture2D>(key);
+            return t != null ? t : null;
+        }
+
         /// <summary>The cached template asset (never modified or destroyed); null when missing.</summary>
         private static Material LoadTemplate(MaterialTemplate template)
         {

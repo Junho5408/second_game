@@ -7,23 +7,36 @@ using UnityEngine;
 namespace Origami.Tests.PlayMode.AssetPipeline
 {
     /// <summary>
-    /// ORIGAMI-019 (QA ORIGAMI-018 recommendation): every Resources key of <c>Art/ASSETS.md</c> "Keys for tests" loads —
-    /// 19 models with at least one Renderer, the Crafter with its Legacy clips, the 2 surface textures as Texture2D ≤ 1024 px,
-    /// the hand-edited Window with its <c>glass</c> + <c>wood</c> slots. The keys are written out here (not taken from
-    /// <see cref="ArtKeys"/>) so a typo in either list fails. Synchronous <c>[Test]</c>s only.
+    /// Every Resources key the workshop may load (<see cref="ArtKeys.Models"/>, <see cref="ArtKeys.Textures"/>) loads: models with at
+    /// least one Renderer and measurable bounds, textures as Texture2D ≤ 1024 px with Repeat wrap. ORIGAMI-028 replaced the
+    /// ORIGAMI-019 list (18 Kenney models, the Crafter, two old ambientCG surfaces) with the night-workshop sets, and checks that no
+    /// key points into a removed legacy set (<see cref="ArtKeys.RemovedSetPrefixes"/>) — so ORIGAMI-032 can delete
+    /// <c>Art/Workshop</c>, <c>Art/Characters</c> and the old surfaces without a code change. The keys are written out here as well
+    /// (not only taken from <see cref="ArtKeys"/>) so a typo in either list fails. Synchronous <c>[Test]</c>s only.
     /// </summary>
     public class WorkshopAssetsTests
     {
-        /// <summary>ASSETS.md "Keys for tests", model part (18 workshop models + the character).</summary>
+        /// <summary>ASSETS.md "Night workshop" models (desk corner + rest of the room).</summary>
         public static readonly string[] ModelKeys =
         {
-            "Workshop/Table", "Workshop/Chair", "Workshop/Bookshelf", "Workshop/Books", "Workshop/DisplayShelf", "Workshop/Bed",
-            "Workshop/Nightstand", "Workshop/TrashCan", "Workshop/Door", "Workshop/Window", "Workshop/LampTable",
-            "Workshop/LampFloor", "Workshop/Rug", "Workshop/PottedPlant", "Workshop/PlantSmall", "Workshop/Box",
-            "Workshop/Paneling", "Workshop/CoatRack", "Characters/Crafter",
+            "Props/Desk", "Props/Stool", "Props/OilLamp", "PropsSmall/Notepads", "PropsSmall/BrassJug", "PropsSmall/Pencils",
+            "Props/Bed", "Props/Bookshelf", "Props/Counter", "Props/Lantern", "Props/Crate", "PropsSmall/PocketWatch",
+            "PropsSmall/Spectacles", "PropsSmall/Scissors",
         };
 
-        public static readonly string[] TextureKeys = { "Surfaces/WoodFloor", "Surfaces/PlasterWall" };
+        /// <summary>Surfaces, paper, code-built prop textures and the brass maps reused for code-built brass.</summary>
+        public static readonly string[] TextureKeys =
+        {
+            "Surfaces/RedBrick_Albedo", "Surfaces/RedBrick_NormalGL", "Surfaces/OldPlaster_Albedo", "Surfaces/OldPlaster_NormalGL",
+            "Surfaces/DarkPlanks_Albedo", "Surfaces/DarkPlanks_NormalGL", "Surfaces/DarkWood_Albedo", "Surfaces/DarkWood_NormalGL",
+            "Surfaces/PineDoor_Albedo", "Surfaces/PineDoor_NormalGL", "Surfaces/HearthStone_Albedo", "Surfaces/HearthStone_NormalGL",
+            "Surfaces/FireboxBrick_Albedo", "Surfaces/FireboxBrick_NormalGL", "Surfaces/LogBark_Albedo", "Surfaces/LogBark_NormalGL",
+            "Surfaces/WroughtIron_Albedo", "Surfaces/WroughtIron_NormalGL", "Surfaces/RugWeave_Albedo", "Surfaces/RugWeave_NormalGL",
+            "Paper/PaperFibre_Albedo", "Paper/PaperFibre_NormalGL",
+            "Props/Chalkboard_Albedo", "Props/Chalkboard_NormalGL", "PropsSmall/BookClothRed_Albedo", "PropsSmall/BookClothGreen_Albedo",
+            "PropsSmall/BookCloth_NormalGL", "PropsSmall/BookPages_Albedo",
+            "PropsSmall/BrassJug_Albedo", "PropsSmall/BrassJug_NormalGL", "PropsSmall/BrassJug_MetalGloss",
+        };
 
         private readonly List<Object> _spawned = new List<Object>();
 
@@ -36,11 +49,31 @@ namespace Origami.Tests.PlayMode.AssetPipeline
         }
 
         [Test]
-        public void ArtKeys_ListsExactlyTheAssetsMdKeys()
+        public void ArtKeys_ListsExactlyTheNightWorkshopKeys_NoLegacySet_NoDuplicates()
         {
-            Assert.AreEqual(21, ModelKeys.Length + TextureKeys.Length, "ASSETS.md lists 21 keys");
             CollectionAssert.AreEqual(ModelKeys, ArtKeys.Models.ToArray());
             CollectionAssert.AreEqual(TextureKeys, ArtKeys.Textures.ToArray());
+            var all = ArtKeys.Models.Concat(ArtKeys.Textures).ToList();
+            CollectionAssert.AllItemsAreUnique(all);
+            foreach (var key in all)
+                foreach (var prefix in ArtKeys.RemovedSetPrefixes)
+                    Assert.IsFalse(key.StartsWith(prefix), key + " points into a removed legacy set");
+            CollectionAssert.AreEquivalent(new[] { "Workshop/", "Characters/", "Surfaces/WoodFloor", "Surfaces/PlasterWall" },
+                ArtKeys.RemovedSetPrefixes.ToArray());
+            Assert.AreEqual(2.0f, ArtKeys.OldPlasterTile, 1e-6f, "the ORIGAMI-026 plaster covers 2.0 m (review 026 W-4)");
+        }
+
+        [Test]
+        public void ArtKeys_HasNoLegacyConstant()
+        {
+            foreach (var f in typeof(ArtKeys).GetFields())
+            {
+                if (f.FieldType != typeof(string)) continue;
+                var value = (string)f.GetValue(null);
+                foreach (var prefix in ArtKeys.RemovedSetPrefixes)
+                    Assert.IsFalse(value.StartsWith(prefix), "ArtKeys." + f.Name + " = " + value);
+            }
+            Assert.IsNull(typeof(ArtKeys).GetField("Crafter"), "no character key (first person, ORIGAMI-027)");
         }
 
         [TestCaseSource(nameof(ModelKeys))]
@@ -76,44 +109,6 @@ namespace Origami.Tests.PlayMode.AssetPipeline
             Assert.That(tex.width, Is.InRange(1, 1024));
             Assert.That(tex.height, Is.InRange(1, 1024));
             Assert.AreEqual(TextureWrapMode.Repeat, tex.wrapMode, "ArtImportRules: Repeat");
-        }
-
-        [Test]
-        public void Crafter_HasAnimation_WithIdleWalkSitDownStandUp()
-        {
-            var prefab = Resources.Load<GameObject>("Characters/Crafter");
-            Assert.IsNotNull(prefab);
-            var go = Object.Instantiate(prefab);
-            _spawned.Add(go);
-            var anim = go.GetComponentInChildren<Animation>(true);
-            Assert.IsNotNull(anim, "Legacy Animation component on the model");
-            var names = new List<string>();
-            foreach (AnimationState s in anim) names.Add(s.name);
-            TestContext.WriteLine("Crafter clips: " + string.Join(", ", names));
-            foreach (var clip in new[] { "Idle", "Walk", "SitDown", "StandUp" })
-            {
-                var state = anim[clip];
-                Assert.IsNotNull(state, "missing clip " + clip + " in " + string.Join(", ", names));
-                Assert.That(state.length, Is.GreaterThan(0f), clip + " length");
-                Assert.IsTrue(state.clip.legacy, clip + " is legacy");
-                TestContext.WriteLine($"  {clip}: {state.length:F3} s");
-            }
-            Assert.That(go.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length, Is.GreaterThan(0));
-        }
-
-        [Test]
-        public void Window_HasOneMeshRenderer_WithGlassAndWoodMaterials()
-        {
-            var prefab = Resources.Load<GameObject>("Workshop/Window");
-            Assert.IsNotNull(prefab);
-            var go = Object.Instantiate(prefab);
-            _spawned.Add(go);
-            var renderers = go.GetComponentsInChildren<MeshRenderer>(true);
-            Assert.AreEqual(1, renderers.Length, "Window.fbx has one mesh (extracted from wallWindow)");
-            var names = renderers[0].sharedMaterials.Select(m => m != null ? m.name : "null").ToList();
-            TestContext.WriteLine("Window materials: " + string.Join(", ", names));
-            Assert.IsTrue(names.Any(n => n.IndexOf("glass", System.StringComparison.OrdinalIgnoreCase) >= 0), "glass slot");
-            Assert.IsTrue(names.Any(n => n.IndexOf("wood", System.StringComparison.OrdinalIgnoreCase) >= 0), "wood slot");
         }
     }
 }

@@ -12,8 +12,9 @@ using UnityEngine.TestTools;
 namespace Origami.Tests.PlayMode.Workshop
 {
     /// <summary>
-    /// ORIGAMI-019 (desk/stool and night lights: ORIGAMI-025): the CC0 models in the workshop. Furniture models fill the Core <c>RoomLayout</c> boxes (ASSETS.md fits,
-    /// DECISIONS 2026-11-28 scale rule), the window glass is tinted by MaterialPropertyBlock, lighting, and the code-mesh fallback.
+    /// ORIGAMI-019 (desk/stool and night lights: ORIGAMI-025, whole room: ORIGAMI-028): the CC0 models in the workshop. Furniture models
+    /// fill (or stay inside) the Core <c>RoomLayout</c> boxes (ASSETS.md fits, DECISIONS 2026-11-28 scale rule), the code-built bin, door
+    /// and window, the evening band behind the window, lighting, and the code-mesh fallback.
     /// ORIGAMI-027 (first person) removed the character model tests (CharacterView/CharacterClips deleted) and the door cut-away test.
     /// Everything runs through synchronous <see cref="OrigamiApp.ProcessFrame"/> calls with dt 0.02 (no frame timing).
     /// Native sizes are printed for the report.
@@ -79,7 +80,7 @@ namespace Origami.Tests.PlayMode.Workshop
 
             var counter = Spec("counter");
             var cb = FurnitureBounds("counter");
-            AssertBox(cb, counter, (float)counter.Height, "counter (two display shelves)");
+            AssertBox(cb, counter, (float)counter.Height, "counter (chest of drawers)");
             Assert.AreEqual(WorkshopView.CounterTop, cb.max.y, Tol, "counter top = display slot height");
             Assert.AreEqual(WorkshopView.CounterTop, _rig.App.Workshop.Slot(0).transform.position.y, 1e-4f);
 
@@ -95,62 +96,64 @@ namespace Origami.Tests.PlayMode.Workshop
         }
 
         [Test]
-        public void OtherFurniture_UniformFits_StayInsideTheirCoreBoxes()
+        public void OtherFurniture_BedModel_AndCodeBuiltBinDoorWindow_StayInsideTheirCoreBoxesOrOnTheWall()
         {
             _rig = new WorkshopRig();
+            // ORIGAMI-028: the day bed, Scale(1), yaw 90° (long side along z), inside the 1.0 × 2.0 Core box.
             var bed = Spec("bed");
             var b = FurnitureBounds("bed");
-            Assert.AreEqual((float)bed.Width, b.size.x, Tol, "bed width fills the box (uniform)");
-            Assert.LessOrEqual(b.size.z, (float)bed.Depth + Tol);
-            Assert.AreEqual((float)bed.Center.X, b.center.x, Tol);
-            Assert.AreEqual((float)bed.Center.Y, b.center.z, Tol);
+            Assert.Greater(b.size.z, b.size.x, "yaw 90: long side along z");
+            Assert.That(b.min.x, Is.GreaterThanOrEqualTo((float)(bed.Center.X - bed.Width * 0.5) - Tol), "inside the box (west)");
+            Assert.That(b.max.x, Is.LessThanOrEqualTo((float)(bed.Center.X + bed.Width * 0.5) + Tol), "inside the box (east)");
+            Assert.That(b.min.z, Is.GreaterThanOrEqualTo((float)(bed.Center.Y - bed.Depth * 0.5) - Tol), "inside the box (south)");
+            Assert.That(b.max.z, Is.LessThanOrEqualTo((float)(bed.Center.Y + bed.Depth * 0.5) + Tol), "inside the box (north)");
             Assert.AreEqual(0f, b.min.y, Tol);
+            Assert.AreEqual(1f, _rig.App.Workshop.transform.Find("Bed").localScale.x, 1e-5f, "Scale(1)");
 
+            // The bin is code-built (iron), inside the 0.4 × 0.4 box, 0.42 high.
             var trash = Spec("trash");
-            var t = FurnitureBounds("trash");
+            Assert.IsFalse(_rig.App.Workshop.UsesModel("trash"));
+            Assert.IsTrue(_rig.App.Workshop.TryFurnitureBounds("trash", out var t));
             Assert.LessOrEqual(t.size.x, (float)trash.Width + Tol);
             Assert.LessOrEqual(t.size.z, (float)trash.Depth + Tol);
-            Assert.That(Mathf.Min(Mathf.Abs(t.size.x - (float)trash.Width), Mathf.Abs(t.size.z - (float)trash.Depth)), Is.LessThan(Tol),
-                "one footprint side fills the box");
+            Assert.AreEqual(WorkshopView.BinHeight, t.max.y, 1e-3f);
             Assert.AreEqual((float)trash.Center.X, t.center.x, Tol);
             Assert.AreEqual((float)trash.Center.Y, t.center.z, Tol);
-            AssertUniform("trash");
 
+            // The door: code-built pine leaf 1.0 × 2.1 in the south wall, frame ≤ 0.15 m into the room (CONTENT §6.1).
             var door = Spec("door");
-            var d = FurnitureBounds("door");
-            Assert.AreEqual((float)door.Width, d.size.x, Tol, "door width 1.0");
-            Assert.That(d.size.y, Is.InRange(1.9f, 2.2f), "door ~2.08 m");
-            Assert.AreEqual((float)door.Center.X, d.center.x, Tol);
-            Assert.AreEqual((float)RoomLayout.MinZ, d.center.z, Tol, "door depth centred on the south wall plane");
-            AssertUniform("door");
+            Assert.IsFalse(_rig.App.Workshop.UsesModel("door"));
+            Assert.IsTrue(_rig.App.Workshop.TryFurnitureBounds("door", out var d));
+            Assert.AreEqual((float)door.Center.X, d.center.x, Tol, "door centre x");
+            Assert.AreEqual((float)door.Width + 2f * WorkshopView.DoorFrame, d.size.x, Tol, "leaf + frame");
+            Assert.AreEqual((float)door.Height + WorkshopView.DoorFrame, d.max.y, Tol, "2.1 m leaf + head");
+            Assert.That(d.max.z, Is.LessThanOrEqualTo((float)RoomLayout.MinZ + 0.15f), "≤ 0.15 m into the room");
+            Assert.That(d.min.z, Is.GreaterThanOrEqualTo((float)RoomLayout.MinZ - 1e-3f), "in front of the wall plane");
+            var leaf = _rig.App.Workshop.transform.Find("DoorLeaf").GetComponent<MeshRenderer>();
+            Assert.AreEqual("PineDoor_Albedo", leaf.sharedMaterial.mainTexture != null ? leaf.sharedMaterial.mainTexture.name : null);
 
+            // The window: frame lining the hole x ∈ [−2.4, −1.2], y ∈ [1.0, 2.0]; the sill board ≤ 0.15 m into the room.
+            Assert.IsFalse(_rig.App.Workshop.UsesModel("window"));
+            Assert.IsTrue(_rig.App.Workshop.TryFurnitureBounds("window", out var w));
             var window = Spec("window");
-            var w = FurnitureBounds("window");
-            Assert.AreEqual(WorkshopView.WindowBottom, w.min.y, Tol, "window bottom");
-            Assert.AreEqual(WorkshopView.WindowHeight, w.size.y, Tol, "window height");
             Assert.AreEqual((float)window.Center.X, w.center.x, Tol, "window centre x");
-            Assert.LessOrEqual(w.size.x, (float)window.Width + Tol, "two frames within the 1.2 m opening");
-            Assert.That(w.max.z, Is.LessThan((float)RoomLayout.MaxZ), "in front of the north wall");
-        }
-
-        private void AssertUniform(string id)
-        {
-            var obj = _rig.App.Workshop.transform.Find(id == "trash" ? "TrashCan" : "Door");
-            Assert.IsNotNull(obj, id + " wrapper");
-            var s = obj.localScale;
-            Assert.AreEqual(s.x, s.y, 1e-5f, id + " uniform scale");
-            Assert.AreEqual(s.x, s.z, 1e-5f, id + " uniform scale");
+            Assert.That(w.max.y, Is.LessThanOrEqualTo(WorkshopView.WindowBottom + WorkshopView.WindowHeight + 1e-3f));
+            Assert.That(w.min.z, Is.GreaterThanOrEqualTo((float)RoomLayout.MaxZ - 0.15f - 1e-3f), "≤ 0.15 m into the room");
+            Assert.That(w.max.z, Is.LessThanOrEqualTo((float)RoomLayout.MaxZ + WorkshopView.WallThickness + 1e-3f), "inside the wall");
         }
 
         [Test]
-        public void Props_Load_AndTrashBallsSitOnTheBin()
+        public void Props_Load_AndTrashBallsSitInTheBin()
         {
             _rig = new WorkshopRig();
             var w = _rig.App.Workshop;
-            TestContext.WriteLine("props: " + w.PropCount);
-            // ORIGAMI-025 fix 1 (F-1): pencils and notepads removed from the desk. Expected 15 = nightstand, bedside lamp, rug, box,
-            // coat rack, small plant (6) + 7 book sets + oil lamp and brass jug (2), so the old bound of 10 still holds with margin.
-            Assert.That(w.PropCount, Is.GreaterThanOrEqualTo(10), "rug, bedside lamp, nightstand, box, coat rack, small plant, books, oil lamp, jug");
+            TestContext.WriteLine("props: " + w.PropCount + ", books: " + w.BookCount);
+            // ORIGAMI-028: oil lamp, jug, pocket watch, scissors, spectacles, lantern, two crates (models); books, rug, candle,
+            // chalkboard and bin are code-built.
+            foreach (var name in new[] { "OilLamp", "BrassJug", "PocketWatch", "Scissors", "Spectacles", "Lantern", "CrateCorner", "CrateShelf" })
+                Assert.IsNotNull(w.FindProp(name), name + " loaded");
+            Assert.AreEqual(8, w.PropCount);
+            Assert.Greater(w.BookCount, 30, "the bookshelf is filled with books");
             Assert.IsTrue(w.TryFurnitureBounds("trash", out var t));
             var ball = w.Ball(0).transform.position;
             Assert.That(ball.y, Is.InRange(t.max.y - 0.1f, t.max.y + 0.05f), "first ball at the rim");
@@ -158,32 +161,20 @@ namespace Origami.Tests.PlayMode.Workshop
         }
 
         [Test]
-        public void Window_GlassTintedByPropertyBlock_FollowsTheEveningToNightColour()
+        public void Window_EveningBandFades_WithTheSheetsUsedToday()
         {
             _rig = new WorkshopRig();
             var w = _rig.App.Workshop;
             _rig.Idle(0.02f);
-            Assert.AreEqual(2, w.GlassSlotCount, "one glass slot per casement");
-            var day = w.WindowColor;
-            AssertTint(w, day);
+            Assert.AreEqual(1f, w.DuskAlpha, 1e-4f, "no sheet used → full evening band (CONTENT §6.6)");
 
             _rig.Sit();
             Assert.IsTrue(_rig.Flow.TakeSheet().Accepted);
             _rig.Idle(0.02f);
-            var later = w.WindowColor;
-            Assert.AreNotEqual(day, later, "one sheet used → towards deep night");
-            AssertTint(w, later);
-        }
-
-        private static void AssertTint(WorkshopView w, Color expected)
-        {
-            for (int i = 0; i < w.GlassSlotCount; i++)
-            {
-                var c = w.GlassTint(i);
-                Assert.AreEqual(expected.r, c.r, 1e-3f, "glass " + i + " r");
-                Assert.AreEqual(expected.g, c.g, 1e-3f, "glass " + i + " g");
-                Assert.AreEqual(expected.b, c.b, 1e-3f, "glass " + i + " b");
-            }
+            Assert.AreEqual(0.8f, w.DuskAlpha, 1e-4f, "one of five sheets used → 0.8");
+            var band = w.transform.Find("DuskBand").GetComponent<MeshRenderer>().sharedMaterial;
+            Assert.AreEqual(0.8f, band.color.a, 1e-4f, "the band card's opacity");
+            Assert.IsNotNull(w.transform.Find("NightSky"), "the night sky card behind the window");
         }
 
         [Test]
@@ -217,7 +208,8 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.IsNotNull(go.transform.Find("TableTop"), "code table");
             Assert.IsNull(go.transform.Find("Table"));
             Assert.AreEqual(0, w.PropCount);
-            Assert.AreEqual(0, w.GlassSlotCount);
+            Assert.AreEqual(0, w.BookCount, "no code books without the bookshelf model");
+            Assert.AreEqual(0, w.LoadedModelKeys.Count, "nothing loaded from Resources");
             Assert.IsTrue(w.TryFurnitureBounds("table", out var tb));
             Assert.AreEqual(0.75f, tb.max.y, Tol);
             w.Refresh(null);
@@ -234,7 +226,7 @@ namespace Origami.Tests.PlayMode.Workshop
             _spawned.Add(parent);
             Assert.IsNull(ModelFit.Load(null));
             Assert.IsNull(ModelFit.Load(""));
-            Assert.IsNull(ModelFit.Spawn("Workshop/DoesNotExist", parent.transform, "X", FitSpec.Scale(1f), Vector3.zero, 0f));
+            Assert.IsNull(ModelFit.Spawn("Props/DoesNotExist", parent.transform, "X", FitSpec.Scale(1f), Vector3.zero, 0f));
             Assert.IsNull(ModelFit.Place(null, parent.transform, "X", FitSpec.Scale(1f), Vector3.zero, 0f));
             var empty = new GameObject("NoRenderer");
             _spawned.Add(empty);
@@ -254,7 +246,7 @@ namespace Origami.Tests.PlayMode.Workshop
             _spawned.Add(src);
             var child = new GameObject("Part");
             child.transform.SetParent(src.transform, false);
-            child.transform.localPosition = new Vector3(10f, 5f, -3f);   // pivot far from the mesh, like Kenney
+            child.transform.localPosition = new Vector3(10f, 5f, -3f);   // pivot far from the mesh
             child.AddComponent<MeshFilter>().sharedMesh = mesh;
             child.AddComponent<MeshRenderer>().sharedMaterial = mat;
             var parent = new GameObject("FitParent");

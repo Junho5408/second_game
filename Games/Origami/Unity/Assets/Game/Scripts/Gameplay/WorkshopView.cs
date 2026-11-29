@@ -12,33 +12,40 @@ using UnityEngine.Rendering;
 namespace Origami.Runtime.Gameplay
 {
     /// <summary>
-    /// The workshop room (C-193, CONTENT §6, D-130, ARCHITECTURE §7 and §14). ORIGAMI-025 turns the <b>desk corner</b> into the night
-    /// workshop vertical slice: code-built walls with a red-brick band (0–1.0 m) under old plaster (1.0–2.5 m, <c>_Color</c>
-    /// (1.00, 0.86, 0.64)) and a dark-wood moulding, a dark plank floor — all world-scaled UVs (<c>MeshFactory.Box(size, metresPerTile)</c>)
-    /// on clones of the generated Standard templates (<c>Materials.FromTemplate</c>, no <c>Shader.Find</c>); the CC0 desk and stool
-    /// (<see cref="ArtKeys.Desk"/>, <see cref="ArtKeys.Stool"/>) as the Core table/chair, the oil lamp (no shadow casting, review
-    /// ORIGAMI-024 N-3) with HDR glow cards at its flame and chimney, and the brass jug (desk tinted by <c>DeskTint</c>); the night lights of
-    /// <see cref="NightLights"/> (global quality/ambient settings included) and the global <see cref="PostVolume"/>.
-    /// The hero paper (critique C2): Paper-template materials with the fibre maps on the FoldTable sheet (applied once from
-    /// <see cref="Refresh"/>, see <see cref="ApplyPaperLook"/>) and the display pieces, and a soft contact-shadow card under the sheet.
-    /// The rest of the room keeps the ORIGAMI-019 Kenney models (bed, bookshelf, counter, door, window, trash, small props) until
-    /// 026b; the Kenney wainscot, potted plant and floor lamp are gone (the brick band and the desk corner replace them). The south
-    /// wall is still the 0.5 m band of the third-person days and there is no ceiling yet — the closed room is ORIGAMI-028.
-    /// No primitives, colliders or physics — collision and interaction stay Core <c>RoomMotion</c>/<c>Interaction</c>; the models
-    /// only change what is drawn. A furniture model that cannot be loaded is drawn with the previous code meshes instead.
+    /// The night workshop room (C-193, CONTENT §6.1–6.6, D-130, ARCHITECTURE §7 and §14; desk corner ORIGAMI-025, whole room ORIGAMI-028).
     /// <para>
-    /// <see cref="Refresh"/> shows the snapshot: display slot i shows <c>Display[i].Shape</c> (the sheet as the player folded
-    /// it, F-010 AC-06), the trash shows min(failures, 10) paper balls, the window sky goes from late evening to deep night with
-    /// the sheets used today (0–5): the unlit sky pane behind the window and the model's <c>glass</c> slot (MaterialPropertyBlock),
-    /// and the contact shadow follows the sheet's outline box.
-    /// No Update — <see cref="OrigamiApp"/> calls it.
+    /// <b>Closed room</b> (CONTENT §6.2): four full-height walls (brick band 0–1.0 m, old plaster above with <c>_Color</c>
+    /// <see cref="PlasterTint"/>, a dark moulding at 1.0 m), a dark-wood ceiling at 2.5 m with four N–S beams, a real window hole in the
+    /// north wall (dark-wood frame and mullions, the generated night sky with stars, moon and the evening band 0.6 m behind it,
+    /// a faint moonlight shaft), the code-built door in the south wall and the <b>fireplace</b> recessed into the west wall
+    /// (brick surround, stone hearth and mantel, sooty firebox, three logs on iron dogs, embers and three flickering flame cards).
+    /// All parts are world-UV boxes on clones of the generated Standard templates (<see cref="RoomKit"/>, <c>Materials.Textured</c>),
+    /// they overlap at the edges (no light leaks) and cast shadows.
     /// </para>
     /// <para>
-    /// First person (ORIGAMI-027, C-193): <see cref="TryGetTargetBounds"/> gives the world box of an interaction target from the
-    /// Core numbers (for the centre-dot ray), <see cref="SetHighlight"/>/<see cref="Highlighted"/> keep the highlighted target
-    /// (state only — its look belongs to the room task). The third-person door cut-away is gone.
+    /// <b>Furniture and props</b> (ASSETS.md "Night workshop", all CC0 of ORIGAMI-024/026, no Kenney/Quaternius key): desk and stool
+    /// (the Core table/chair), bookshelf (filled with code-built cloth books), counter (chest of drawers, top = the display slots),
+    /// day bed, the iron waste bin (code), the hanging counter lantern, two crates, the oil lamp + brass jug, pocket watch, scissors and
+    /// spectacles at the desk's back edge, the bedside candle on a wall shelf (code, brass maps), the chalkboard on the south wall
+    /// (code; its drawing is ORIGAMI-029's), the woven rug. Tints: desk <see cref="DeskTint"/>, bed <see cref="BedTint"/>, bookshelf
+    /// <see cref="BookshelfTint"/> (MaterialPropertyBlock <c>_Color</c>, no new material). A model that cannot be loaded is drawn
+    /// with the pre-019 code meshes instead (<see cref="LoadModels"/> = false in tests).
     /// </para>
-    /// Placement and visual decisions: <c>Scripts/Gameplay/README.md</c>, <c>Art/ASSETS.md</c> (desk-corner slice).
+    /// <para>
+    /// <b>Light</b>: <see cref="NightLights"/> (6 lights, 2 shadowed at the desk, fire and candle flicker in <see cref="Tick"/>),
+    /// HDR glow cards, the global <see cref="PostVolume"/> and one real-time reflection probe rendered <b>once</b> after the room is
+    /// built (<see cref="ReflectionRenderCount"/>; brass and glass reflect the room instead of black).
+    /// </para>
+    /// <para>
+    /// No primitives, colliders or physics — collision and interaction stay Core <c>RoomMotion</c>/<c>Interaction</c>; the art only
+    /// changes what is drawn (new props follow the CONTENT §6.1 rule: inside/over a furniture box, ≤ 0.15 m off a wall, or above 2.0 m).
+    /// <see cref="Refresh"/> shows the snapshot: display slot i shows <c>Display[i].Shape</c> (F-010 AC-06), the bin shows
+    /// min(failures, 10) paper balls, the evening band behind the window fades with the sheets used today (0–5), and the contact
+    /// shadow follows the sheet's outline box. The hero paper materials belong to <see cref="FoldTable"/> since ORIGAMI-028.
+    /// <see cref="SetHighlight"/> brightens the target's renderers (+25 %, towards #FFC27A, property block). <see cref="Tick"/>
+    /// advances the flicker clock (dt only, CODING_CONVENTION). No Update — <see cref="OrigamiApp"/> calls the view.
+    /// </para>
+    /// Placement and visual decisions: <c>Scripts/Gameplay/README.md</c>, lights: <c>Scripts/Systems/README.md</c>, <c>Art/ASSETS.md</c>.
     /// </summary>
     public sealed class WorkshopView : MonoBehaviour
     {
@@ -56,24 +63,67 @@ namespace Origami.Runtime.Gameplay
         /// <summary>Wall bands (CONTENT §6.5): brick 0–1.0, moulding at 1.0, plaster above.</summary>
         internal const float BrickHeight = 1.0f, MouldingHeight = 0.05f, MouldingDepth = 0.02f;
 
-        /// <summary>Window: two casement models, bottom 1.0 m, in front of the north wall; the sky pane behind them.</summary>
-        internal const float WindowBottom = 1.0f, WindowHeight = 1.0f, WindowFrameWidth = 0.564f, WindowInset = 0.03f;
+        internal const float WallThickness = 0.1f;
 
-        private const float WallThickness = 0.1f, SouthWallHeight = 0.5f;
+        /// <summary>Ceiling beams (CONTENT §6.2): 0.15 wide × 0.2 high, bottom at 2.3, N–S at these x.</summary>
+        internal static readonly float[] BeamX = { -2.7f, -0.9f, 0.9f, 2.7f };
+        internal const float BeamWidth = 0.15f, BeamHeight = 0.2f, BeamBottom = 2.3f;
+
+        /// <summary>Window hole in the north wall (CONTENT §6.2): x ∈ [−2.4, −1.2], y ∈ [1.0, 2.0]; frame strips 0.06.</summary>
+        internal const float WindowMinX = -2.4f, WindowMaxX = -1.2f, WindowBottom = 1.0f, WindowHeight = 1.0f, WindowFrame = 0.06f;
+
+        /// <summary>
+        /// Night sky card behind the window: 0.6 m outside the wall (CONTENT §6.6) and larger than the §6.6 2.0 × 1.6 so the void
+        /// never shows at grazing angles; the well between wall and card is dark sky colour.
+        /// </summary>
+        internal const float SkyDistance = 0.6f, SkyWidth = 3.2f, SkyHeight = 2.4f;
+
+        /// <summary>Moon (world) seen through the upper right of the window (the sky texture's disc + an HDR card for the bloom).</summary>
+        internal static readonly Vector3 MoonAt = new Vector3(-1.5f, 1.8f, 3.0f + WallThickness + SkyDistance - 0.01f);
+        internal const float MoonCardSize = 0.26f;
+
+        /// <summary>Fireplace (CONTENT §6.6): west wall, centre z −1.4, surround 1.4 × 1.2, opening 0.8 × 0.6, firebox 0.4 deep.</summary>
+        internal const float FireZ = -1.4f, SurroundWidth = 1.4f, SurroundHeight = 1.2f, OpeningWidth = 0.8f, OpeningHeight = 0.6f;
+        internal const float FireboxDepth = 0.4f, HearthTop = 0.06f, HearthDepth = 0.15f, MantelHeight = 1.2f, SurroundProud = 0.03f;
+
+        /// <summary>Door in the south wall (CONTENT §6.1): x ∈ [−3.5, −2.5], 2.1 high, leaf 0.05 thick, dark-wood frame 0.06.</summary>
+        internal const float DoorLeafDepth = 0.05f, DoorFrame = 0.06f, DoorFrameDepth = 0.06f;
+
+        /// <summary>Chalkboard on the south wall over the counter (CONTENT §6.7): centre, board size, front face z (for ORIGAMI-029's drawing).</summary>
+        internal static readonly Vector3 ChalkboardCentre = new Vector3(2.5f, 1.65f, -2.97f);
+        internal static readonly Vector2 ChalkboardSize = new Vector2(0.80f, 0.55f);
+        internal const float ChalkboardFaceZ = -2.98f;
+
+        /// <summary>Rug (CONTENT §6.5): centre (0, 0), 2.0 × 1.4, a thin box on the floor; dark-wood border 0.06.</summary>
+        internal static readonly Vector2 RugSize = new Vector2(2.0f, 1.4f);
+        internal const float RugTop = 0.012f, RugBorder = 0.06f;
+
+        /// <summary>Waste bin (code, iron): radius, height, rim.</summary>
+        internal const float BinRadius = 0.17f, BinHeight = 0.42f;
+
+        /// <summary>Bedside candle on its west-wall shelf (shelf top; the flame sits at <see cref="NightLights.CandlePosition"/> height).</summary>
+        internal static readonly Vector3 CandleAt = new Vector3(-3.93f, 1.12f, 2.7f);
+
         private const float BallRadius = 0.07f;
-        private const float GlassAlpha = 0.55f;
-        private const float PaperSmoothness = 0.1f, WoodSmoothness = 0.2f, StoneSmoothness = 0.05f;
+        private const float WoodSmoothness = 0.2f, StoneSmoothness = 0.05f, FabricSmoothness = 0.05f, BrassSmoothness = 0.55f;
 
         /// <summary>Contact shadow under the sheet: margin around its outline box (m), peak opacity, height above the desk top (m).</summary>
         internal const float ContactMargin = 0.025f, ContactAlpha = 0.55f, ContactLift = 0.00005f;
-        private const string GlassColorProperty = "_Color";
+        internal const string ColorProperty = "_Color";
 
-        // Surface tints (multiplied with the graded CC0 albedo maps; ASSETS.md "Surfaces and paper", CONTENT §6.5).
+        // Surface tints (multiplied with the graded CC0 albedo maps; ASSETS.md, CONTENT §6.5).
         internal static readonly Color PlasterTint = new Color(1.00f, 0.86f, 0.64f);   // DECISIONS 2026-11-29 (review 024 W-2)
         internal static readonly Color BrickTint = new Color(0.8f, 0.78f, 0.76f);       // "darker" brick
         internal static readonly Color FloorTint = new Color(0.95f, 0.78f, 0.62f);      // planks towards #2E170A–#57351C
         internal static readonly Color MouldingTint = new Color(0.62f, 0.42f, 0.28f);   // dark wood #2E170A
-        private static readonly Color ContactColor = new Color(0f, 0f, 0f, 1f);
+        /// <summary>Ceiling, beams, frames: DarkWood is saturated red-brown (sat 0.76); pulled to neutral so the lamps do not turn it orange (review 026 N-1).</summary>
+        internal static readonly Color DarkWoodTint = new Color(0.92f, 0.86f, 0.84f);
+        internal static readonly Color DoorTint = new Color(0.92f, 0.86f, 0.84f);
+        internal static readonly Color FireboxTint = new Color(0.35f, 0.33f, 0.30f);   // ASSETS.md: sooty, towards #090604
+        internal static readonly Color IronTint = new Color(0.45f, 0.42f, 0.40f);      // blackened iron (ASSETS.md)
+        internal static readonly Color RugTint = new Color(0.55f, 0.38f, 0.34f);       // dark red-brown (ASSETS.md)
+        internal static readonly Color ChalkboardTint = new Color(0.77f, 0.90f, 0.82f);
+        internal static readonly Color WaxColor = new Color(0xE9 / 255f, 0xE2 / 255f, 0xD0 / 255f);
 
         /// <summary>
         /// <c>_Color</c> of the desk model's materials (MaterialPropertyBlock, no new material): darker and less red than the graded
@@ -81,17 +131,24 @@ namespace Origami.Runtime.Gameplay
         /// </summary>
         internal static readonly Color DeskTint = new Color(0.80f, 0.74f, 0.70f);
 
+        /// <summary>Day bed: the brightest, coolest map → L ≈ 0.25, warmer (ASSETS.md, review 026 W-1).</summary>
+        internal static readonly Color BedTint = new Color(0.62f, 0.55f, 0.48f);
+
+        /// <summary>Bookshelf: cool grey wood → warm dark brown (ASSETS.md, review 026 W-2).</summary>
+        internal static readonly Color BookshelfTint = new Color(0.75f, 0.62f, 0.50f);
+
+        /// <summary>
+        /// Highlight of the interaction target (CONTENT §6.3 "밝기 +25 %" towards <c>#FFC27A</c>, C-193): base tint × this gain
+        /// (1.25 × lerp(white, #FFC27A, 0.35)).
+        /// </summary>
+        internal static readonly Color HighlightGain = new Color(1.25f, 1.145f, 1.02f, 1f);
+
         // Code-built fallback furniture colours (pre-019 meshes).
         private static readonly Color WoodColor = new Color(0.55f, 0.38f, 0.24f);
         private static readonly Color DarkWoodColor = new Color(0.4f, 0.27f, 0.17f);
         private static readonly Color BedColor = new Color(0.55f, 0.66f, 0.85f);
         private static readonly Color PillowColor = new Color(0.96f, 0.96f, 0.94f);
-        private static readonly Color TrashColor = new Color(0.45f, 0.48f, 0.5f);
         private static readonly Color BallColor = new Color(0.95f, 0.94f, 0.9f);
-        private static readonly Color DoorColor = new Color(0.47f, 0.32f, 0.2f);
-        // Window sky (CONTENT §6.6 night palette): late evening (0 sheets used, horizon #3A2A3F over #1C2A4A) → deep night #070B16.
-        private static readonly Color WindowEvening = new Color(0.17f, 0.15f, 0.25f);
-        private static readonly Color WindowNight = new Color(0x07 / 255f, 0x0B / 255f, 0x16 / 255f);
         private static readonly Color PaperFront = new Color(0.2f, 0.5f, 0.93f);
         private static readonly Color PaperBack = new Color(0.97f, 0.96f, 0.93f);
         private static readonly Color PaperEdge = new Color(0.12f, 0.13f, 0.2f, 0.6f);
@@ -100,12 +157,27 @@ namespace Origami.Runtime.Gameplay
             new Color(0.75f, 0.25f, 0.25f), new Color(0.25f, 0.5f, 0.3f), new Color(0.25f, 0.35f, 0.65f), new Color(0.8f, 0.65f, 0.25f),
         };
 
-        // Desk-corner props (ASSETS.md "Night workshop: desk-corner slice"): bottom centres (x, y, z) on the desk top.
+        // Desk-corner props (ASSETS.md): bottom centres (x, y, z) on the desk top.
         internal static readonly Vector3 OilLampAt = new Vector3(1.95f, DeskTop, 1.95f);
         internal const float OilLampHeight = 0.45f;
         private static readonly Vector3 BrassJugAt = new Vector3(2.17f, DeskTop, 1.95f);
+        private static readonly Vector3 PocketWatchAt = new Vector3(2.40f, DeskTop, 1.95f);
+        private static readonly Vector3 ScissorsAt = new Vector3(2.78f, DeskTop, 1.95f);
+        private static readonly Vector3 SpectaclesAt = new Vector3(3.02f, DeskTop, 1.97f);
 
-        // Glow cards (ARCHITECTURE §7: unlit HDR cards, colour × 2–6 → bloom): flame at the burner (y ≈ 1.03–1.05), chimney glass halo.
+        // Rest-of-room props (ASSETS.md "rest of the room").
+        private static readonly Vector3 BedAt = new Vector3(-3.07f, 0f, 2.0f);
+        private const float BedYaw = 90f;
+        internal static readonly Vector3 LanternAt = new Vector3(3.3f, 1.82f, -2.3f);
+        private const float LanternHandleTop = 2.35f;
+        private static readonly Vector3 CrateCornerAt = new Vector3(3.78f, 0f, -2.55f);
+        private static readonly Vector3 CrateShelfAt = new Vector3(0.25f, 2.0f, 2.75f);
+
+        /// <summary>Bookshelf shelf tops after the Box fit (ASSETS.md: 0.107 / 0.378 / 0.649 / 0.930 / 1.240 / 1.608 / 2.000).</summary>
+        internal static readonly float[] ShelfTops = { 0.107f, 0.378f, 0.649f, 0.930f, 1.240f, 1.608f, 2.000f };
+        private const float ShelfBoard = 0.03f, ShelfSide = 0.05f;
+
+        // Glow cards (ARCHITECTURE §7: unlit HDR cards, colour × 2–6 → bloom).
         internal static readonly Vector3 FlameAt = new Vector3(1.95f, 1.045f, 1.95f);
         private static readonly Vector2 FlameSize = new Vector2(0.022f, 0.045f);
         private static readonly Color FlameColor = new Color(3.0f, 1.9f, 0.9f, 1f);
@@ -116,39 +188,43 @@ namespace Origami.Runtime.Gameplay
         private static readonly Color LanternGlowColor = new Color(2.0f, 1.5f, 0.9f, 0.8f);
         private static readonly Vector2 CandleGlowSize = new Vector2(0.1f, 0.1f);
         private static readonly Color CandleGlowColor = new Color(1.8f, 1.2f, 0.6f, 0.6f);
+        private static readonly Vector2 CandleFlameSize = new Vector2(0.012f, 0.03f);
+        // Fire (CONTENT §6.4: three cards, outer #F57637 → centre #FDDD8E) and the embers under the logs.
+        private static readonly Color FireOuter = new Color(0xF5 / 255f * 2.4f, 0x76 / 255f * 2.4f, 0x37 / 255f * 2.4f, 0.75f);
+        private static readonly Color FireMiddle = new Color(2.9f, 1.6f, 0.6f, 0.8f);
+        private static readonly Color FireCentre = new Color(0xFD / 255f * 3.6f, 0xDD / 255f * 3.6f, 0x8E / 255f * 3.6f, 0.9f);
+        private static readonly Color EmberColor = new Color(2.2f, 0.7f, 0.18f, 0.9f);
+        private static readonly Color MoonCardColor = new Color(0xDD / 255f * 2.2f, 0xE6 / 255f * 2.2f, 0xF5 / 255f * 2.2f, 0.9f);
+        /// <summary>Moonlight shaft and floor pool (CONTENT §6.4: unlit, opacity ≤ 0.08, #8FA8D8).</summary>
+        internal const float MoonShaftAlpha = 0.06f, MoonPoolAlpha = 0.08f;
 
-        // Rest-of-room props (ASSETS.md legacy "Props"): positions are bottom centres (x, y, z).
-        private static readonly Vector3 NightstandAt = new Vector3(-2.2f, 0f, 2.78f);
-        private static readonly Vector3 RugAt = new Vector3(0f, 0f, 0.3f);
-        private static readonly Vector3 PaperBoxAt = new Vector3(3.75f, 0f, -2.75f);
-        private static readonly Vector3 CoatRackAt = new Vector3(-3.7f, 0f, -1.2f);
-        private const float SmallPlantX = 0.55f, BooksZ = 2.70f;
-
-        // Bookshelf shelf tops as fractions of the model height (native y 0.7 / 3.1 / 5.5 of 7.9) and the 3 bay centres.
-        private static readonly float[] ShelfFractions = { 0.7f / 7.9f, 3.1f / 7.9f, 5.5f / 7.9f };
-        private static readonly float[] BayOffsets = { -0.53f, 0f, 0.53f };
-
-        private readonly List<Mesh> _meshes = new List<Mesh>();
-        private readonly List<Material> _materials = new List<Material>();
-        private readonly List<Texture2D> _textures = new List<Texture2D>();
+        private RoomKit _kit;
         private readonly GameObject[] _slots = new GameObject[5];
         private readonly Mesh[] _slotMeshes = new Mesh[5];
         private readonly GameObject[] _balls = new GameObject[MaxTrashBalls];
         private readonly Dictionary<string, List<GameObject>> _furniture = new Dictionary<string, List<GameObject>>();
         private readonly Dictionary<string, bool> _usesModel = new Dictionary<string, bool>();
+        private readonly Dictionary<string, List<(Renderer renderer, Color baseTint)>> _tinted =
+            new Dictionary<string, List<(Renderer, Color)>>();
         private readonly List<GameObject> _props = new List<GameObject>();
-        private readonly List<(Renderer renderer, int index)> _glass = new List<(Renderer, int)>();
+        private readonly List<string> _loadedKeys = new List<string>();
         private readonly List<Light> _lights = new List<Light>();
+        private readonly List<NightLights.Spec> _lightSpecs = new List<NightLights.Spec>();
         private readonly List<GameObject> _glowCards = new List<GameObject>();
+        private readonly List<(Transform card, Vector3 scale, int phase)> _fireCards = new List<(Transform, Vector3, int)>();
+        private Transform _candleFlame;
+        private Vector3 _candleFlameScale;
         private MaterialPropertyBlock _mpb;
-        private Material _windowMat;
+        private Material _duskMat;
         private Material[] _paperMats;
         private Material _paperFront, _paperBack;
         private GameObject _contact;
         private Texture2D _softRound, _softSquare;
-        private Color _windowColor = WindowEvening;
+        private ReflectionProbe _probe;
+        private float _duskAlpha = 1f;
+        private float _flickerTime;
+        private string _tintedTarget;
         private bool _built;
-        private bool _paperLookApplied;
 
         /// <summary>Use the imported models (set before the component wakes, e.g. on an inactive GameObject; tests use false for the fallback).</summary>
         internal bool LoadModels { get; set; } = true;
@@ -156,11 +232,11 @@ namespace Origami.Runtime.Gameplay
         /// <summary>Display slots showing a piece after the last <see cref="Refresh"/>.</summary>
         public int DisplayedPieceCount { get; private set; }
 
-        /// <summary>Paper balls visible in the trash can (min(failures, 10)).</summary>
+        /// <summary>Paper balls visible in the waste bin (min(failures, 10)).</summary>
         public int TrashBallCount { get; private set; }
 
-        /// <summary>Window colour of the last Refresh (tests).</summary>
-        internal Color WindowColor => _windowColor;
+        /// <summary>Opacity of the evening band behind the window: 1 with no sheet used today → 0 after all 5 (CONTENT §6.6).</summary>
+        internal float DuskAlpha => _duskAlpha;
 
         /// <summary>Slot GameObject (tests): active when it shows a piece.</summary>
         internal GameObject Slot(int i) => i >= 0 && i < _slots.Length ? _slots[i] : null;
@@ -175,13 +251,27 @@ namespace Origami.Runtime.Gameplay
         /// <summary>The shadowed desk-lamp spot on the paper.</summary>
         internal Light DeskLamp { get; private set; }
 
+        /// <summary>The (unshadowed, flickering) fireplace point light.</summary>
+        internal Light FireLight { get; private set; }
+
         /// <summary>The runtime global post-processing volume.</summary>
         internal PostVolume Post { get; private set; }
 
-        /// <summary>Unlit HDR glow cards (flame, chimney, lantern, candle).</summary>
+        /// <summary>The room's reflection probe (rendered once).</summary>
+        internal ReflectionProbe Probe => _probe;
+
+        /// <summary>How many times the reflection probe was rendered (1 after the build, never again).</summary>
+        internal int ReflectionRenderCount { get; private set; }
+
+        /// <summary>Unlit HDR glow cards (lamp flame first, chimney, lantern, candle, fire, embers, moon).</summary>
         internal IReadOnlyList<GameObject> GlowCards => _glowCards;
 
-        /// <summary>Paper-template materials (front = coloured side, back = white side) shared by the FoldTable sheet and the display.</summary>
+        /// <summary>The three fire flame cards (flicker with the fire light).</summary>
+        internal int FireCardCount => _fireCards.Count;
+
+        internal Transform FireCard(int i) => i >= 0 && i < _fireCards.Count ? _fireCards[i].card : null;
+
+        /// <summary>Paper-template materials (front = coloured side, back = white side) of the display slots.</summary>
         internal Material PaperFrontMaterial => _paperFront;
 
         internal Material PaperBackMaterial => _paperBack;
@@ -189,23 +279,31 @@ namespace Origami.Runtime.Gameplay
         /// <summary>The soft contact-shadow card under the sheet (active only while a sheet is on the table).</summary>
         internal GameObject ContactShadow => _contact;
 
-        /// <summary>The FoldTable sheet renderers use the paper materials (after the first <see cref="Refresh"/> next to a FoldTable).</summary>
-        internal bool PaperLookApplied => _paperLookApplied;
+        /// <summary>Accumulated flicker time (seconds of <see cref="Tick"/>).</summary>
+        internal float FlickerTime => _flickerTime;
 
-        /// <summary>Glass material slots of the window models tinted by <see cref="Refresh"/>.</summary>
-        internal int GlassSlotCount => _glass.Count;
+        /// <summary>Every Resources model key this view loaded (tests: no removed legacy set).</summary>
+        internal IReadOnlyList<string> LoadedModelKeys => _loadedKeys;
+
+        /// <summary>Code-built books on the bookshelf (0 without the bookshelf model).</summary>
+        internal int BookCount { get; private set; }
 
         /// <summary>The interaction target highlighted by the last <see cref="SetHighlight"/> (null = none).</summary>
         public string Highlighted { get; private set; }
 
         /// <summary>
-        /// Highlights <paramref name="target"/> (an <c>InteractTargets</c> id; null or unknown = none). <c>table</c> means the table
-        /// and the chair. State only in ORIGAMI-027 — the warm look (C-193: MaterialPropertyBlock, no shared material edits) is the
-        /// room task's.
+        /// Highlights <paramref name="target"/> (an <c>InteractTargets</c> id; null or unknown = none; C-193): the target's renderers get
+        /// <c>_Color</c> = base tint × <see cref="HighlightGain"/> by MaterialPropertyBlock (no shared material changes); the previous
+        /// target gets its base tint back. <c>table</c> means the table and the chair. Called every frame — only a change touches renderers.
         /// </summary>
         public void SetHighlight(string target)
         {
             Highlighted = target != null && InteractTargets.IsValid(target) ? target : null;
+            if (Highlighted == _tintedTarget) return;
+            Build();
+            ApplyHighlight(_tintedTarget, false);
+            ApplyHighlight(Highlighted, true);
+            _tintedTarget = Highlighted;
         }
 
         /// <summary>
@@ -229,10 +327,10 @@ namespace Origami.Runtime.Gameplay
             return any;
         }
 
-        /// <summary>Core <c>RoomLayout</c> id of the chair (internal there).</summary>
-        internal const string ChairId = "chair";
+        /// <summary>Core <c>RoomLayout</c> ids (internal there).</summary>
+        internal const string ChairId = "chair", TrashId = "trash", WindowId = "window", DoorId = "door";
 
-        /// <summary>Decoration props that loaded (rug, lamps, plants, …).</summary>
+        /// <summary>Model props that loaded (oil lamp, jug, watch, scissors, spectacles, lantern, crates).</summary>
         internal int PropCount => _props.Count;
 
         /// <summary>Furniture <paramref name="id"/> (a <c>RoomLayout.Furniture</c> id) is drawn with its model (false = code meshes).</summary>
@@ -242,7 +340,7 @@ namespace Origami.Runtime.Gameplay
             return id != null && _usesModel.TryGetValue(id, out var m) && m;
         }
 
-        /// <summary>World bounds of everything drawn for furniture <paramref name="id"/> (window: frames only, no sky pane).</summary>
+        /// <summary>World bounds of everything drawn for furniture <paramref name="id"/> (window: frame and mullions, no sky).</summary>
         internal bool TryFurnitureBounds(string id, out Bounds bounds)
         {
             Build();
@@ -259,16 +357,27 @@ namespace Origami.Runtime.Gameplay
             return any;
         }
 
-        /// <summary>Current glass tint of slot <paramref name="i"/> (from its MaterialPropertyBlock; tests).</summary>
-        internal Color GlassTint(int i)
+        /// <summary>The <c>_Color</c> of the first renderer of furniture <paramref name="id"/> from its property block (tests; clear if none).</summary>
+        internal Color TintOf(string id)
         {
-            if (i < 0 || i >= _glass.Count || _glass[i].renderer == null) return Color.clear;
+            Build();
+            if (id == null || !_tinted.TryGetValue(id, out var list) || list.Count == 0 || list[0].renderer == null) return Color.clear;
             var mpb = new MaterialPropertyBlock();
-            _glass[i].renderer.GetPropertyBlock(mpb, _glass[i].index);
-            return mpb.GetColor(GlassColorProperty);
+            list[0].renderer.GetPropertyBlock(mpb);
+            return mpb.GetColor(ColorProperty);
         }
 
-        /// <summary>Shows display, trash and window of <paramref name="snapshot"/> (null → empty room).</summary>
+        /// <summary>The base (not highlighted) tint of furniture <paramref name="id"/>'s first renderer (tests).</summary>
+        internal Color BaseTintOf(string id)
+        {
+            Build();
+            return id != null && _tinted.TryGetValue(id, out var list) && list.Count > 0 ? list[0].baseTint : Color.clear;
+        }
+
+        /// <summary>The desk tint read back from the first desk renderer's property block (tests); clear when there is no desk model.</summary>
+        internal Color DeskTintApplied => UsesModel(InteractTargets.Table) ? TintOf(InteractTargets.Table) : Color.clear;
+
+        /// <summary>Shows display, bin and window of <paramref name="snapshot"/> (null → empty room).</summary>
         public void Refresh(GameSnapshot snapshot)
         {
             Build();
@@ -291,52 +400,41 @@ namespace Origami.Runtime.Gameplay
             TrashBallCount = balls;
 
             int used = snapshot == null ? 0 : Mathf.Clamp(RuleConstants.DailySheets - snapshot.SheetsLeft, 0, RuleConstants.DailySheets);
-            SetWindowColor(Color.Lerp(WindowEvening, WindowNight, used / (float)RuleConstants.DailySheets));
+            SetDusk(1f - used / (float)RuleConstants.DailySheets);
 
             UpdateContactShadow(snapshot?.Sheet?.State);
-            if (!_paperLookApplied && transform.parent != null)
-                ApplyPaperLook(transform.parent.GetComponentInChildren<FoldTable>(true));
         }
 
         /// <summary>
-        /// Gives the <paramref name="table"/>'s sheet renderers (FoldTable children "Static" and "Flap": submesh 0 = coloured front,
-        /// 1 = white back, 2 = edge shade) the Paper-template materials with the fibre maps, keeping the colours FoldTable chose
-        /// (critique C2). FoldTable itself is outside ORIGAMI-025's file scope, so the workshop swaps the two submesh materials once;
-        /// the swapped-out Lit materials stay owned (and destroyed) by FoldTable. Returns false (and changes nothing) when the table
-        /// or its renderers are missing.
+        /// Advances the flicker clock by <paramref name="dt"/> seconds (negative/NaN → 0) and applies it: fire and candle light
+        /// intensities (<see cref="NightLights.Spec.IntensityAt"/>), fire flame card heights/widths and the candle flame. Pure
+        /// function of the accumulated time with fixed seeds (no rule state, R-001). The owner calls it once per frame.
         /// </summary>
-        internal bool ApplyPaperLook(FoldTable table)
+        public void Tick(float dt)
         {
             Build();
-            if (table == null) return false;
-            bool any = false;
-            Material front = null, back = null;   // one pair shared by the static sheet and the folding flap
-            foreach (var r in table.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                if (r.name != SheetRendererStatic && r.name != SheetRendererFlap) continue;
-                var mats = r.sharedMaterials;
-                if (mats.Length < 3) continue;
-                if (front == null) front = PaperMaterial(mats[0] != null ? mats[0].color : PaperFront);
-                if (back == null) back = PaperMaterial(mats[1] != null ? mats[1].color : PaperBack);
-                r.sharedMaterials = new[] { front, back, mats[2] };
-                any = true;
-            }
-            if (any)
-            {
-                TablePaperFront = front;
-                TablePaperBack = back;
-            }
-            _paperLookApplied = any;
-            return any;
+            if (float.IsNaN(dt) || dt < 0f || float.IsInfinity(dt)) dt = 0f;
+            _flickerTime += dt;
+            if (_flickerTime > 3600f) _flickerTime -= 3600f;
+            ApplyFlicker();
         }
 
-        /// <summary>The paper materials given to the FoldTable sheet by <see cref="ApplyPaperLook"/> (null before).</summary>
-        internal Material TablePaperFront { get; private set; }
-
-        internal Material TablePaperBack { get; private set; }
-
-        /// <summary>Names of FoldTable's sheet renderers (FoldTable.EnsureBuilt).</summary>
-        internal const string SheetRendererStatic = "Static", SheetRendererFlap = "Flap";
+        private void ApplyFlicker()
+        {
+            for (int i = 0; i < _lights.Count; i++)
+                if (_lights[i] != null && _lightSpecs[i].Flicker > 0f) _lights[i].intensity = _lightSpecs[i].IntensityAt(_flickerTime);
+            for (int i = 0; i < _fireCards.Count; i++)
+            {
+                var (card, scale, phase) = _fireCards[i];
+                float s = Flicker.Sample(NightLights.FireSeed + phase, _flickerTime, NightLights.FireMinHz, NightLights.FireMaxHz);
+                card.localScale = new Vector3(scale.x * (1f + 0.06f * s), scale.y * (1f + NightLights.FireFlicker * s), 1f);
+            }
+            if (_candleFlame != null)
+            {
+                float s = Flicker.Sample(NightLights.CandleSeed, _flickerTime, NightLights.CandleMinHz, NightLights.CandleMaxHz);
+                _candleFlame.localScale = new Vector3(_candleFlameScale.x, _candleFlameScale.y * (1f + 2f * NightLights.CandleFlicker * s), 1f);
+            }
+        }
 
         /// <summary>Contact shadow = the sheet's outline box (table coordinates) + <see cref="ContactMargin"/>; hidden without a sheet.</summary>
         private void UpdateContactShadow(PaperState sheet)
@@ -372,20 +470,26 @@ namespace Origami.Runtime.Gameplay
             if (_built) return;
             _built = true;
             _mpb = new MaterialPropertyBlock();
+            _kit = new RoomKit(transform);
 
             BuildLights();
             Post = PostVolume.Create(transform);
-            _softRound = Track(SoftTexture("SoftRound", false));
-            _softSquare = Track(SoftTexture("SoftSquare", true));
+            _softRound = _kit.Track(SoftTexture("SoftRound", false));
+            _softSquare = _kit.Track(SoftTexture("SoftSquare", true));
 
-            var wood = Lit(WoodColor);
-            var dark = Lit(DarkWoodColor);
             BuildShell();
+            BuildWindow();
+            BuildDoor();
+            BuildFireplace();
 
+            var wood = _kit.Lit(WoodColor);
+            var dark = _kit.Lit(DarkWoodColor);
             foreach (var f in RoomLayout.Furniture)
             {
+                if (f.Id == TrashId || f.Id == WindowId || f.Id == DoorId) continue;   // code-built above / below in both modes
                 var parts = new List<GameObject>();
-                bool model = LoadModels && BuildFurnitureModel(f, parts);
+                Color tint = Color.white;
+                bool model = LoadModels && BuildFurnitureModel(f, parts, out tint);
                 if (!model)
                 {
                     foreach (var p in parts) ModelFit.DestroySafe(p);
@@ -394,32 +498,43 @@ namespace Origami.Runtime.Gameplay
                 }
                 _furniture[f.Id] = parts;
                 _usesModel[f.Id] = model;
+                RegisterTint(f.Id, parts, model ? tint : (Color?)null);
             }
+            _usesModel[TrashId] = _usesModel[WindowId] = _usesModel[DoorId] = false;
+            BuildBin();
             BuildTrashBalls();
+            BuildRug();
+            BuildChalkboard();
+            BuildCandle();
             if (LoadModels) BuildProps();
             BuildGlowCards();
             BuildContactShadow();
 
             // Display slots on the counter (paper scale 0.1, like the table), with the hero paper materials.
-            _paperFront = PaperMaterial(PaperFront);
-            _paperBack = PaperMaterial(PaperBack);
-            _paperMats = new[] { _paperFront, _paperBack, Unlit(Color.white) };
+            _paperFront = _kit.Track(Materials.PaperSheet(PaperFront));
+            _paperBack = _kit.Track(Materials.PaperSheet(PaperBack));
+            _paperMats = new[] { _paperFront, _paperBack, _kit.Unlit(Color.white) };
             for (int i = 0; i < _slots.Length; i++)
             {
                 var go = new GameObject("Slot" + (i + 1));
                 go.transform.SetParent(transform, false);
                 go.transform.localPosition = new Vector3(SlotX[i], CounterTop, SlotZ);
                 go.transform.localScale = Vector3.one * SlotScale;
-                var mesh = PaperMeshBuilder.NewMesh("Display" + (i + 1));
+                var mesh = _kit.Track(PaperMeshBuilder.NewMesh("Display" + (i + 1)));
                 _slotMeshes[i] = mesh;
-                _meshes.Add(mesh);
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var r = go.AddComponent<MeshRenderer>();
                 r.sharedMaterials = _paperMats;
                 go.SetActive(false);
                 _slots[i] = go;
             }
-            SetWindowColor(WindowEvening);
+            SetDusk(1f);
+            ApplyFlicker();
+
+            // Reflections (ARCHITECTURE §7): one real-time probe, rendered once now that the room and its lights exist.
+            _probe = NightLights.CreateReflectionProbe(transform);
+            _probe.RenderProbe();
+            ReflectionRenderCount++;
         }
 
         /// <summary>The night lights (<see cref="NightLights"/>) and the global quality/ambient settings (written only when they differ).</summary>
@@ -433,138 +548,389 @@ namespace Origami.Runtime.Gameplay
                 l.transform.localPosition = spec.Position;
                 l.transform.localRotation = spec.Rotation;
                 _lights.Add(l);
+                _lightSpecs.Add(spec);
                 if (spec.Name == NightLights.DeskLampName) DeskLamp = l;
+                if (spec.Name == NightLights.FireplaceName) FireLight = l;
             }
         }
 
-        // ---------------------------------------------------------------- room shell (walls, floor)
+        // ---------------------------------------------------------------- room shell
+
+        private Material _brick, _plaster, _moulding, _darkWood, _iron, _brass;
 
         /// <summary>
-        /// Floor (dark planks, 2.0 m per repeat) and walls: brick band 0–1.0 m (2.0 m per repeat), plaster 1.0–2.5 m (2.23 m), a dark
-        /// moulding at 1.0 m on the three tall walls. The south wall is a 0.5 m brick band (third-person camera side).
-        /// Boxes overlap at the corners (outer corners filled, no light leaks).
+        /// Floor (dark planks), ceiling and beams (dark wood), and the four walls as world-UV boxes (CONTENT §6.2/6.5): brick band
+        /// 0–1.0 m, plaster 1.0–2.5 m (<see cref="ArtKeys.OldPlasterTile"/> 2.0 m), dark moulding at 1.0 m — split around the window
+        /// hole (north) and the fireplace surround (west). North/south walls run past the corners (outer corners filled, no leaks).
         /// </summary>
         private void BuildShell()
         {
-            float w = (float)(RoomLayout.MaxX - RoomLayout.MinX), d = (float)(RoomLayout.MaxZ - RoomLayout.MinZ);
-            float h = (float)RoomLayout.WallHeight;
-            float t = WallThickness;
-            var floor = Surface(ArtKeys.DarkPlanksAlbedo, ArtKeys.DarkPlanksNormal, FloorTint, WoodSmoothness);
-            var brick = Surface(ArtKeys.RedBrickAlbedo, ArtKeys.RedBrickNormal, BrickTint, StoneSmoothness);
-            var plaster = Surface(ArtKeys.OldPlasterAlbedo, ArtKeys.OldPlasterNormal, PlasterTint, StoneSmoothness);
-            var moulding = Surface(ArtKeys.DarkPlanksAlbedo, ArtKeys.DarkPlanksNormal, MouldingTint, WoodSmoothness);
+            float minX = (float)RoomLayout.MinX, maxX = (float)RoomLayout.MaxX, minZ = (float)RoomLayout.MinZ, maxZ = (float)RoomLayout.MaxZ;
+            float w = maxX - minX, d = maxZ - minZ, h = (float)RoomLayout.WallHeight, t = WallThickness;
+            var floor = _kit.Surface(MaterialTemplate.Normal, FloorTint, ArtKeys.DarkPlanksAlbedo, ArtKeys.DarkPlanksNormal, WoodSmoothness);
+            _brick = _kit.Surface(MaterialTemplate.Normal, BrickTint, ArtKeys.RedBrickAlbedo, ArtKeys.RedBrickNormal, StoneSmoothness);
+            _plaster = _kit.Surface(MaterialTemplate.Normal, PlasterTint, ArtKeys.OldPlasterAlbedo, ArtKeys.OldPlasterNormal, StoneSmoothness);
+            _moulding = _kit.Surface(MaterialTemplate.Normal, MouldingTint, ArtKeys.DarkPlanksAlbedo, ArtKeys.DarkPlanksNormal, WoodSmoothness);
+            _darkWood = _kit.Surface(MaterialTemplate.Normal, DarkWoodTint, ArtKeys.DarkWoodAlbedo, ArtKeys.DarkWoodNormal, WoodSmoothness);
+            _iron = _kit.Surface(MaterialTemplate.Normal, IronTint, ArtKeys.WroughtIronAlbedo, ArtKeys.WroughtIronNormal, BrassSmoothness * 0.5f);
+            _brass = _kit.Surface(MaterialTemplate.MetalGloss, Color.white, ArtKeys.BrassAlbedo, ArtKeys.BrassNormal, BrassSmoothness,
+                ArtKeys.BrassMetalGloss);
 
-            UvBoxPart("Floor", new Vector3(w, t, d), new Vector3(0f, -t * 0.5f, 0f), floor, ArtKeys.DarkPlanksTile);
+            _kit.Box("Floor", new Vector3(w, t, d), new Vector3(0f, -t * 0.5f, 0f), floor, ArtKeys.DarkPlanksTile);
+            _kit.Box("Ceiling", new Vector3(w + 2f * t, t, d + 2f * t), new Vector3(0f, h + t * 0.5f, 0f), _darkWood, ArtKeys.DarkWoodTile);
+            for (int i = 0; i < BeamX.Length; i++)
+                _kit.BoxAlongZ("Beam" + (i + 1), new Vector3(BeamWidth, BeamHeight, d), new Vector3(BeamX[i], BeamBottom + BeamHeight * 0.5f, 0f),
+                    _darkWood, ArtKeys.DarkWoodTile);
 
-            float upper = h - BrickHeight;
-            float north = (float)RoomLayout.MaxZ + t * 0.5f, south = (float)RoomLayout.MinZ - t * 0.5f;
-            float west = (float)RoomLayout.MinX - t * 0.5f, east = (float)RoomLayout.MaxX + t * 0.5f;
-            var ns = new Vector3(w + 2 * t, 1f, t);
-            var ew = new Vector3(t, 1f, d);
-            WallBands("WallNorth", new Vector3(0f, 0f, north), ns, brick, plaster, upper);
-            WallBands("WallWest", new Vector3(west, 0f, 0f), ew, brick, plaster, upper);
-            WallBands("WallEast", new Vector3(east, 0f, 0f), ew, brick, plaster, upper);
-            UvBoxPart("WallSouth", new Vector3(w + 2 * t, SouthWallHeight, t), new Vector3(0f, SouthWallHeight * 0.5f, south), brick, ArtKeys.RedBrickTile);
+            float nIn = maxZ, nOut = maxZ + t, sIn = minZ, sOut = minZ - t, wIn = minX, wOut = minX - t, eIn = maxX, eOut = maxX + t;
+            float xa = minX - t, xb = maxX + t;
 
-            // Mouldings: a thin dark strip proud of the wall face at the brick/plaster line.
-            float my = BrickHeight;
-            float depth = t + 2f * MouldingDepth;
-            UvBoxPart("MouldingNorth", new Vector3(w, MouldingHeight, depth), new Vector3(0f, my, north), moulding, ArtKeys.DarkPlanksTile);
-            UvBoxPart("MouldingWest", new Vector3(depth, MouldingHeight, d), new Vector3(west, my, 0f), moulding, ArtKeys.DarkPlanksTile);
-            UvBoxPart("MouldingEast", new Vector3(depth, MouldingHeight, d), new Vector3(east, my, 0f), moulding, ArtKeys.DarkPlanksTile);
+            // North: window hole x ∈ [WindowMinX, WindowMaxX], y ∈ [1.0, 2.0].
+            float wTop = WindowBottom + WindowHeight;
+            WallX("WallNorthBrick", xa, xb, 0f, BrickHeight, nIn, nOut, _brick, ArtKeys.RedBrickTile);
+            WallX("WallNorthPlaster", xa, WindowMinX, BrickHeight, h, nIn, nOut, _plaster, ArtKeys.OldPlasterTile);
+            WallX("WallNorthPlasterEast", WindowMaxX, xb, BrickHeight, h, nIn, nOut, _plaster, ArtKeys.OldPlasterTile);
+            WallX("WallNorthPlasterOverWindow", WindowMinX, WindowMaxX, wTop, h, nIn, nOut, _plaster, ArtKeys.OldPlasterTile);
+            MouldingX("MouldingNorth", minX, WindowMinX, nIn);
+            MouldingX("MouldingNorthEast", WindowMaxX, maxX, nIn);
+
+            // South: full height (the door is set in front of it, BuildDoor).
+            WallX("WallSouthBrick", xa, xb, 0f, BrickHeight, sOut, sIn, _brick, ArtKeys.RedBrickTile);
+            WallX("WallSouthPlaster", xa, xb, BrickHeight, h, sOut, sIn, _plaster, ArtKeys.OldPlasterTile);
+            MouldingX("MouldingSouth", minX, maxX, sIn);
+
+            // East: plain.
+            WallZ("WallEastBrick", eIn, eOut, 0f, BrickHeight, minZ, maxZ, _brick, ArtKeys.RedBrickTile);
+            WallZ("WallEastPlaster", eIn, eOut, BrickHeight, h, minZ, maxZ, _plaster, ArtKeys.OldPlasterTile);
+            MouldingZ("MouldingEast", eIn, minZ, maxZ);
+
+            // West: around the fireplace surround z ∈ [FireZ ± SurroundWidth/2], y ∈ [0, SurroundHeight].
+            float s0 = FireZ - SurroundWidth * 0.5f, s1 = FireZ + SurroundWidth * 0.5f;
+            WallZ("WallWestBrick", wOut, wIn, 0f, BrickHeight, minZ, s0, _brick, ArtKeys.RedBrickTile);
+            WallZ("WallWestBrickNorth", wOut, wIn, 0f, BrickHeight, s1, maxZ, _brick, ArtKeys.RedBrickTile);
+            WallZ("WallWestPlaster", wOut, wIn, BrickHeight, h, minZ, s0, _plaster, ArtKeys.OldPlasterTile);
+            WallZ("WallWestPlasterNorth", wOut, wIn, BrickHeight, h, s1, maxZ, _plaster, ArtKeys.OldPlasterTile);
+            WallZ("WallWestPlasterOverFire", wOut, wIn, SurroundHeight, h, s0, s1, _plaster, ArtKeys.OldPlasterTile);
+            MouldingZ("MouldingWest", wIn, minZ, s0);
+            MouldingZ("MouldingWestNorth", wIn, s1, maxZ);
         }
 
-        /// <summary>One tall wall: brick box 0–<see cref="BrickHeight"/> and plaster box above (size.y ignored).</summary>
-        private void WallBands(string name, Vector3 at, Vector3 size, Material brick, Material plaster, float upper)
+        /// <summary>A wall box spanning x0..x1, y0..y1, z0..z1 (world-UV).</summary>
+        private GameObject WallX(string name, float x0, float x1, float y0, float y1, float z0, float z1, Material mat, float tile) =>
+            _kit.Box(name, new Vector3(x1 - x0, y1 - y0, Mathf.Abs(z1 - z0)), new Vector3((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f), mat, tile);
+
+        private GameObject WallZ(string name, float x0, float x1, float y0, float y1, float z0, float z1, Material mat, float tile) =>
+            _kit.Box(name, new Vector3(Mathf.Abs(x1 - x0), y1 - y0, z1 - z0), new Vector3((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f), mat, tile);
+
+        /// <summary>A moulding strip proud of a north/south wall face at <paramref name="face"/> z, from x0 to x1.</summary>
+        private void MouldingX(string name, float x0, float x1, float face) =>
+            _kit.BoxAlongX(name, new Vector3(x1 - x0, MouldingHeight, 2f * MouldingDepth), new Vector3((x0 + x1) * 0.5f, BrickHeight, face),
+                _moulding, ArtKeys.DarkPlanksTile);
+
+        private void MouldingZ(string name, float face, float z0, float z1) =>
+            _kit.BoxAlongZ(name, new Vector3(2f * MouldingDepth, MouldingHeight, z1 - z0), new Vector3(face, BrickHeight, (z0 + z1) * 0.5f),
+                _moulding, ArtKeys.DarkPlanksTile);
+
+        // ---------------------------------------------------------------- window and night sky
+
+        /// <summary>
+        /// The window: dark-wood frame lining the hole (proud 0.03 m), a cross of mullions, an inside sill board (0.12 m); behind it a
+        /// dark well and the unlit night sky card <see cref="SkyDistance"/> outside with the evening band card in front of it and the
+        /// moon's HDR card; a faint moonlight shaft and floor pool in the room (unlit, CONTENT §6.4). Parts are furniture "window".
+        /// </summary>
+        private void BuildWindow()
         {
-            UvBoxPart(name + "Brick", new Vector3(size.x, BrickHeight, size.z), new Vector3(at.x, BrickHeight * 0.5f, at.z), brick, ArtKeys.RedBrickTile);
-            UvBoxPart(name + "Plaster", new Vector3(size.x, upper, size.z), new Vector3(at.x, BrickHeight + upper * 0.5f, at.z), plaster, ArtKeys.OldPlasterTile);
+            float zIn = (float)RoomLayout.MaxZ, t = WallThickness, f = WindowFrame, y0 = WindowBottom, y1 = WindowBottom + WindowHeight;
+            float x0 = WindowMinX, x1 = WindowMaxX, cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
+            float depth = t + 0.03f, zc = zIn + t - depth * 0.5f;
+            var parts = new List<GameObject>
+            {
+                _kit.Box("WindowJambWest", new Vector3(f, WindowHeight, depth), new Vector3(x0 + f * 0.5f, cy, zc), _darkWood, ArtKeys.DarkWoodTile),
+                _kit.Box("WindowJambEast", new Vector3(f, WindowHeight, depth), new Vector3(x1 - f * 0.5f, cy, zc), _darkWood, ArtKeys.DarkWoodTile),
+                _kit.BoxAlongX("WindowHead", new Vector3(x1 - x0, f, depth), new Vector3(cx, y1 - f * 0.5f, zc), _darkWood, ArtKeys.DarkWoodTile),
+                _kit.BoxAlongX("WindowSill", new Vector3(x1 - x0, f, depth), new Vector3(cx, y0 + f * 0.5f, zc), _darkWood, ArtKeys.DarkWoodTile),
+                _kit.Box("WindowMullion", new Vector3(0.04f, WindowHeight - 2f * f, 0.04f), new Vector3(cx, cy, zIn + t * 0.5f), _darkWood, ArtKeys.DarkWoodTile),
+                _kit.BoxAlongX("WindowTransom", new Vector3(x1 - x0 - 2f * f, 0.04f, 0.04f), new Vector3(cx, cy + 0.1f, zIn + t * 0.5f), _darkWood, ArtKeys.DarkWoodTile),
+                _kit.BoxAlongX("WindowSillBoard", new Vector3(x1 - x0 + 0.16f, 0.05f, 0.12f), new Vector3(cx, y0 - 0.025f, zIn - 0.06f), _darkWood, ArtKeys.DarkWoodTile),
+            };
+            _furniture[WindowId] = parts;
+
+            // Outside: a well of dark sky colour from the wall's back face to the sky card, then the sky, the evening band and the moon.
+            float zBack = zIn + t, zSky = zBack + SkyDistance;
+            var well = NightSky.Top;
+            _kit.Card("SkyWellWest", new Vector2(SkyDistance, SkyHeight), new Vector3(cx - SkyWidth * 0.5f, cy, zBack + SkyDistance * 0.5f),
+                Quaternion.Euler(0f, 90f, 0f), well, null);
+            _kit.Card("SkyWellEast", new Vector2(SkyDistance, SkyHeight), new Vector3(cx + SkyWidth * 0.5f, cy, zBack + SkyDistance * 0.5f),
+                Quaternion.Euler(0f, 90f, 0f), well, null);
+            _kit.Card("SkyWellTop", new Vector2(SkyWidth, SkyDistance), new Vector3(cx, cy + SkyHeight * 0.5f, zBack + SkyDistance * 0.5f),
+                Quaternion.Euler(90f, 0f, 0f), well, null);
+            _kit.Card("SkyWellBottom", new Vector2(SkyWidth, SkyDistance), new Vector3(cx, cy - SkyHeight * 0.5f, zBack + SkyDistance * 0.5f),
+                Quaternion.Euler(90f, 0f, 0f), well, null);
+            var moonUv = new Vector2(0.5f + (MoonAt.x - cx) / SkyWidth, 0.5f + (MoonAt.y - cy) / SkyHeight);
+            var sky = _kit.Track(NightSky.CreateSky(moonUv));
+            _kit.Card("NightSky", new Vector2(SkyWidth, SkyHeight), new Vector3(cx, cy, zSky), Quaternion.Euler(0f, 180f, 0f), Color.white, sky);
+            var dusk = _kit.Card("DuskBand", new Vector2(SkyWidth, SkyHeight), new Vector3(cx, cy, zSky - 0.005f), Quaternion.Euler(0f, 180f, 0f),
+                Color.white, _kit.Track(NightSky.CreateDuskBand()));
+            _duskMat = dusk.GetComponent<MeshRenderer>().sharedMaterial;
+
+            // The moonlight shaft (CONTENT §6.4): moon elevation 35° from the north → the light travels (0, −sin35, −cos35).
+            float el = 35f * Mathf.Deg2Rad;
+            var dir = new Vector3(0f, -Mathf.Sin(el), -Mathf.Cos(el));
+            float floorZ = zIn - cy / Mathf.Tan(el);
+            float length = cy / Mathf.Sin(el);
+            var mid = new Vector3(cx, cy * 0.5f, (zIn + floorZ) * 0.5f);
+            var perp = Vector3.Cross(dir, Vector3.right).normalized;
+            var shaftRot = Quaternion.LookRotation(Vector3.right, perp);
+            var shaftColor = new Color(NightLights.MoonColor.r, NightLights.MoonColor.g, NightLights.MoonColor.b, MoonShaftAlpha);
+            // Local x of the card must follow the shaft: LookRotation(+x, perp) gives local y = perp, so local x = ±dir.
+            _kit.Card("MoonShaft", new Vector2(length, WindowHeight * Mathf.Cos(el)), mid, shaftRot, shaftColor, _softSquare);
+            float pool0 = zIn - y1 / Mathf.Tan(el), pool1 = zIn - y0 / Mathf.Tan(el);
+            var poolColor = new Color(NightLights.MoonColor.r, NightLights.MoonColor.g, NightLights.MoonColor.b, MoonPoolAlpha);
+            _kit.Card("MoonPool", new Vector2(x1 - x0, pool1 - pool0), new Vector3(cx, 0.002f, (pool0 + pool1) * 0.5f),
+                Quaternion.Euler(-90f, 0f, 0f), poolColor, _softSquare);
         }
 
-        /// <summary>A Normal-template clone with the albedo + OpenGL normal maps of a surface set (missing maps are skipped).</summary>
-        private Material Surface(string albedoKey, string normalKey, Color tint, float smoothness)
+        private void SetDusk(float alpha)
         {
-            var m = TrackMat(Materials.FromTemplate(MaterialTemplate.Normal, tint));
-            var albedo = Resources.Load<Texture2D>(albedoKey);
-            if (albedo != null) m.mainTexture = albedo;
-            var normal = Resources.Load<Texture2D>(normalKey);
-            if (normal != null && m.HasProperty(BumpMapProperty)) m.SetTexture(BumpMapProperty, normal);
-            if (m.HasProperty(GlossinessProperty)) m.SetFloat(GlossinessProperty, smoothness);
-            return m;
+            _duskAlpha = Mathf.Clamp01(alpha);
+            if (_duskMat != null) _duskMat.color = new Color(1f, 1f, 1f, _duskAlpha);
         }
 
-        /// <summary>A Paper-template clone (C-190/C-191): fibre detail albedo (mean 0.97) × <paramref name="color"/>, fibre normal map, smoothness 0.1.</summary>
-        private Material PaperMaterial(Color color)
+        // ---------------------------------------------------------------- door
+
+        /// <summary>
+        /// The door (CONTENT §6.1/6.5): a pine leaf 1.0 × 2.1 set in the south wall (the PineDoor map once across the leaf), a dark-wood
+        /// frame proud 0.06 m, a brass knob and two iron hinge straps. It never opens. Parts are furniture "door".
+        /// </summary>
+        private void BuildDoor()
         {
-            var m = TrackMat(Materials.FromTemplate(MaterialTemplate.Paper, color));
-            m.name = "Paper " + ColorUtility.ToHtmlStringRGB(color);
-            var albedo = Resources.Load<Texture2D>(ArtKeys.PaperFibreAlbedo);
-            if (albedo != null) m.mainTexture = albedo;
-            var normal = Resources.Load<Texture2D>(ArtKeys.PaperFibreNormal);
-            if (normal != null && m.HasProperty(BumpMapProperty)) m.SetTexture(BumpMapProperty, normal);
-            if (m.HasProperty(GlossinessProperty)) m.SetFloat(GlossinessProperty, PaperSmoothness);
-            return m;
+            FurnitureSpec spec = null;
+            foreach (var f in RoomLayout.Furniture)
+                if (f.Id == DoorId) spec = f;
+            float cx = spec != null ? (float)spec.Center.X : -3.0f, w = spec != null ? (float)spec.Width : 1.0f, h = spec != null ? (float)spec.Height : 2.1f;
+            float z = (float)RoomLayout.MinZ;
+            var pine = _kit.Surface(MaterialTemplate.Normal, DoorTint, ArtKeys.PineDoorAlbedo, ArtKeys.PineDoorNormal, WoodSmoothness);
+            pine.mainTextureScale = new Vector2(1f, 1f / h);   // Box UVs are metres / 1.0 → u 0..1 across, v 0..1 up the leaf
+            var parts = new List<GameObject>
+            {
+                _kit.Box("DoorLeaf", new Vector3(w, h, DoorLeafDepth), new Vector3(cx, h * 0.5f, z + DoorLeafDepth * 0.5f), pine, 1.0f),
+                _kit.Box("DoorJambWest", new Vector3(DoorFrame, h + DoorFrame, DoorFrameDepth),
+                    new Vector3(cx - w * 0.5f - DoorFrame * 0.5f, (h + DoorFrame) * 0.5f, z + DoorFrameDepth * 0.5f), _darkWood, ArtKeys.DarkWoodTile),
+                _kit.Box("DoorJambEast", new Vector3(DoorFrame, h + DoorFrame, DoorFrameDepth),
+                    new Vector3(cx + w * 0.5f + DoorFrame * 0.5f, (h + DoorFrame) * 0.5f, z + DoorFrameDepth * 0.5f), _darkWood, ArtKeys.DarkWoodTile),
+                _kit.BoxAlongX("DoorHead", new Vector3(w + 2f * DoorFrame, DoorFrame, DoorFrameDepth),
+                    new Vector3(cx, h + DoorFrame * 0.5f, z + DoorFrameDepth * 0.5f), _darkWood, ArtKeys.DarkWoodTile),
+            };
+            float face = z + DoorLeafDepth;
+            parts.Add(_kit.Cylinder("DoorKnob", 0.028f, 0.05f, new Vector3(cx + w * 0.5f - 0.1f, 1.0f, face), _brass, 0.3f,
+                Quaternion.Euler(90f, 0f, 0f), null, 16));
+            parts.Add(_kit.Box("DoorKnobPlate", new Vector3(0.05f, 0.14f, 0.006f), new Vector3(cx + w * 0.5f - 0.1f, 1.0f, face + 0.003f), _brass, 0.3f));
+            for (int i = 0; i < 2; i++)
+                parts.Add(_kit.BoxAlongX("DoorHinge" + (i + 1), new Vector3(0.32f, 0.045f, 0.006f),
+                    new Vector3(cx - w * 0.5f + 0.17f, i == 0 ? 0.35f : h - 0.35f, face + 0.003f), _iron, ArtKeys.WroughtIronTile));
+            _furniture[DoorId] = parts;
         }
 
-        internal const string BumpMapProperty = "_BumpMap", GlossinessProperty = "_Glossiness";
+        // ---------------------------------------------------------------- fireplace
+
+        /// <summary>
+        /// The fireplace (CONTENT §6.6) recessed into the west wall at z = <see cref="FireZ"/>: red-brick surround 1.4 × 1.2 proud
+        /// 0.03 m with the 0.8 × 0.6 opening; a sooty firebox 0.4 m behind the wall face (closed back, sides and top — no leak); the
+        /// stone hearth slab (also the firebox floor) and mantel shelf at 1.2 m, both ≤ 0.15 m into the room; iron fire dogs, three
+        /// bark logs, the ember card and three flame cards (outer → centre colours, flickering in <see cref="Tick"/>).
+        /// </summary>
+        private void BuildFireplace()
+        {
+            float face = (float)RoomLayout.MinX, back = face - WallThickness;
+            float z0 = FireZ - SurroundWidth * 0.5f, z1 = FireZ + SurroundWidth * 0.5f;
+            float o0 = FireZ - OpeningWidth * 0.5f, o1 = FireZ + OpeningWidth * 0.5f, oTop = HearthTop + OpeningHeight;
+            float sx0 = back, sx1 = face + SurroundProud, fb = face - FireboxDepth, side = 0.05f;
+            var stone = _kit.Surface(MaterialTemplate.Normal, Color.white, ArtKeys.HearthStoneAlbedo, ArtKeys.HearthStoneNormal, StoneSmoothness);
+            var soot = _kit.Surface(MaterialTemplate.Normal, FireboxTint, ArtKeys.FireboxBrickAlbedo, ArtKeys.FireboxBrickNormal, StoneSmoothness);
+            var bark = _kit.Surface(MaterialTemplate.Normal, Color.white, ArtKeys.LogBarkAlbedo, ArtKeys.LogBarkNormal, WoodSmoothness);
+
+            // Surround (red brick): two jambs and the lintel over the opening.
+            WallZ("FireSurroundSouth", sx0, sx1, 0f, SurroundHeight, z0, o0, _brick, ArtKeys.RedBrickTile);
+            WallZ("FireSurroundNorth", sx0, sx1, 0f, SurroundHeight, o1, z1, _brick, ArtKeys.RedBrickTile);
+            WallZ("FireSurroundLintel", sx0, sx1, oTop, SurroundHeight, o0, o1, _brick, ArtKeys.RedBrickTile);
+
+            // Firebox behind the wall face: back, sides, top (sooty brick), floor = the hearth slab.
+            WallZ("FireboxBack", fb - side, fb, 0f, oTop + 0.09f, o0 - side, o1 + side, soot, ArtKeys.FireboxBrickTile);
+            WallZ("FireboxSouth", fb - side, back, 0f, oTop + 0.09f, o0 - side, o0, soot, ArtKeys.FireboxBrickTile);
+            WallZ("FireboxNorth", fb - side, back, 0f, oTop + 0.09f, o1, o1 + side, soot, ArtKeys.FireboxBrickTile);
+            WallZ("FireboxTop", fb - side, back, oTop, oTop + 0.09f, o0 - side, o1 + side, soot, ArtKeys.FireboxBrickTile);
+            // The opening sides inside the wall thickness (the surround jambs' inner faces are brick; these darken the reveal).
+            WallZ("FireboxRevealSouth", back, sx1 - 0.001f, HearthTop, oTop, o0 - 0.002f, o0 + 0.001f, soot, ArtKeys.FireboxBrickTile);
+            WallZ("FireboxRevealNorth", back, sx1 - 0.001f, HearthTop, oTop, o1 - 0.001f, o1 + 0.002f, soot, ArtKeys.FireboxBrickTile);
+
+            // Hearth slab (into the room ≤ 0.15) and mantel shelf at 1.2.
+            WallZ("Hearth", fb - side, face + HearthDepth, 0f, HearthTop, o0 - 0.2f, o1 + 0.2f, stone, ArtKeys.HearthStoneTile);
+            WallZ("Mantel", back, face + HearthDepth, MantelHeight, MantelHeight + 0.06f, z0 - 0.1f, z1 + 0.1f, stone, ArtKeys.HearthStoneTile);
+
+            // Fire dogs (iron) and three logs (bark, lying along z).
+            float dogTop = HearthTop + 0.07f;
+            for (int i = 0; i < 2; i++)
+                _kit.Box("FireDog" + (i + 1), new Vector3(0.36f, 0.07f, 0.03f), new Vector3(face - 0.2f, HearthTop + 0.035f, FireZ + (i == 0 ? -0.22f : 0.22f)),
+                    _iron, ArtKeys.WroughtIronTile);
+            const float logR = 0.05f, logLen = 0.5f;
+            var logs = new[] { new Vector3(face - 0.27f, dogTop + logR, 0f), new Vector3(face - 0.13f, dogTop + logR, 0f), new Vector3(face - 0.2f, dogTop + 2.6f * logR, 0f) };
+            float[] yaws = { 0f, 4f, -12f };
+            for (int i = 0; i < logs.Length; i++)
+            {
+                var rot = Quaternion.Euler(0f, yaws[i], 0f) * Quaternion.Euler(90f, 0f, 0f);   // cylinder axis (y) → +z, then a little yaw
+                var start = new Vector3(logs[i].x, logs[i].y, FireZ) - rot * new Vector3(0f, logLen * 0.5f, 0f);
+                _kit.Cylinder("Log" + (i + 1), logR, logLen, start, bark, ArtKeys.LogBarkTile, rot, null, 12);
+            }
+
+            // Embers (flat, on the hearth under the logs) and the three flame cards (face +x into the room, double-sided shader).
+            var embers = _kit.Card("FireEmbers", new Vector2(0.42f, 0.62f), new Vector3(face - 0.2f, HearthTop + 0.004f, FireZ),
+                Quaternion.Euler(-90f, 0f, 0f), EmberColor, _softRound);
+            _glowCards.Add(embers);
+            AddFireCard("FireOuter", new Vector2(0.36f, 0.40f), face - 0.24f, dogTop + 0.02f, FireOuter, 0);
+            AddFireCard("FireMiddle", new Vector2(0.26f, 0.33f), face - 0.21f, dogTop + 0.03f, FireMiddle, 1);
+            AddFireCard("FireCentre", new Vector2(0.14f, 0.22f), face - 0.18f, dogTop + 0.04f, FireCentre, 2);
+        }
+
+        /// <summary>A flame card whose bottom edge stays at <paramref name="bottom"/> while it scales (pivot at the bottom).</summary>
+        private void AddFireCard(string name, Vector2 size, float x, float bottom, Color color, int phase)
+        {
+            var pivot = new GameObject(name);
+            pivot.transform.SetParent(transform, false);
+            pivot.transform.localPosition = new Vector3(x, bottom, FireZ);
+            pivot.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            pivot.transform.localScale = new Vector3(size.x, size.y, 1f);
+            _kit.Card(name + "Quad", Vector2.one, new Vector3(0f, 0.5f, 0f), Quaternion.identity, color, _softRound, pivot.transform);
+            _fireCards.Add((pivot.transform, pivot.transform.localScale, phase));
+            _glowCards.Add(pivot);
+        }
+
+        // ---------------------------------------------------------------- code-built props: bin, rug, chalkboard, candle
+
+        /// <summary>The waste bin (code, blackened iron; CONTENT §6.1 trash box 0.4 × 0.4 × 0.5): body + rim, furniture "trash".</summary>
+        private void BuildBin()
+        {
+            var f = Find(TrashId);
+            var at = f != null ? new Vector3((float)f.Center.X, 0f, (float)f.Center.Y) : new Vector3(3.6f, 0f, 0.6f);
+            var parts = new List<GameObject>
+            {
+                _kit.Cylinder("TrashCan", BinRadius, BinHeight - 0.02f, at, _iron, ArtKeys.WroughtIronTile),
+                _kit.Cylinder("TrashRim", BinRadius + 0.01f, 0.02f, at + Vector3.up * (BinHeight - 0.02f), _iron, ArtKeys.WroughtIronTile),
+            };
+            _furniture[TrashId] = parts;
+        }
+
+        /// <summary>Paper balls in the bin: the first row sits just under the rim (their tops show), the rest heaped above.</summary>
+        private void BuildTrashBalls()
+        {
+            var f = Find(TrashId);
+            float cx = f != null ? (float)f.Center.X : 3.6f, cz = f != null ? (float)f.Center.Y : 0.6f;
+            float baseY = BinHeight - BallRadius * 0.6f;
+            var ballMesh = _kit.Track(MeshFactory.Sphere(BallRadius, 10));
+            var ballMat = _kit.Track(Materials.FromTemplate(MaterialTemplate.Plain, BallColor));   // spheres have no UVs/tangents: no maps
+            for (int i = 0; i < _balls.Length; i++)
+            {
+                float a = i * 2.4f;
+                float rr = (i % 3) * 0.05f;
+                var pos = new Vector3(cx + Mathf.Cos(a) * rr, baseY + (i / 3) * 0.07f, cz + Mathf.Sin(a) * rr);
+                _balls[i] = _kit.Part("Ball" + i, ballMesh, ballMat, pos, Quaternion.identity);
+                _balls[i].SetActive(false);
+            }
+        }
+
+        /// <summary>The woven rug (CONTENT §6.5): weave box on a slightly larger dark-wood border, flat on the floor (walkable).</summary>
+        private void BuildRug()
+        {
+            var weave = _kit.Surface(MaterialTemplate.Normal, RugTint, ArtKeys.RugWeaveAlbedo, ArtKeys.RugWeaveNormal, FabricSmoothness);
+            _kit.Box("RugBorder", new Vector3(RugSize.x, RugTop - 0.004f, RugSize.y), new Vector3(0f, (RugTop - 0.004f) * 0.5f, 0f), _darkWood, ArtKeys.DarkWoodTile);
+            _kit.Box("Rug", new Vector3(RugSize.x - 2f * RugBorder, RugTop, RugSize.y - 2f * RugBorder), new Vector3(0f, RugTop * 0.5f, 0f), weave,
+                ArtKeys.RugWeaveTile);
+        }
+
+        /// <summary>
+        /// The chalkboard (CONTENT §6.7, ORIGAMI-029 draws on it): slate board <see cref="ChalkboardSize"/> (map once), dark-wood frame,
+        /// brass corners, on the south wall over the counter.
+        /// </summary>
+        private void BuildChalkboard()
+        {
+            var c = ChalkboardCentre;
+            float wallZ = (float)RoomLayout.MinZ;
+            var slate = _kit.Surface(MaterialTemplate.Normal, ChalkboardTint, ArtKeys.ChalkboardAlbedo, ArtKeys.ChalkboardNormal, 0.1f);
+            slate.mainTextureScale = new Vector2(1f / ChalkboardSize.x, 1f / ChalkboardSize.y);
+            float boardDepth = ChalkboardFaceZ - wallZ;
+            _kit.Box("Chalkboard", new Vector3(ChalkboardSize.x, ChalkboardSize.y, boardDepth), new Vector3(c.x, c.y, wallZ + boardDepth * 0.5f), slate, 1.0f);
+            const float fw = 0.04f, fd = 0.035f;
+            float fz = wallZ + fd * 0.5f, hw = ChalkboardSize.x * 0.5f, hh = ChalkboardSize.y * 0.5f;
+            _kit.BoxAlongX("ChalkboardFrameTop", new Vector3(ChalkboardSize.x + 2f * fw, fw, fd), new Vector3(c.x, c.y + hh + fw * 0.5f, fz), _darkWood, ArtKeys.DarkWoodTile);
+            _kit.BoxAlongX("ChalkboardFrameBottom", new Vector3(ChalkboardSize.x + 2f * fw, fw, fd), new Vector3(c.x, c.y - hh - fw * 0.5f, fz), _darkWood, ArtKeys.DarkWoodTile);
+            _kit.Box("ChalkboardFrameWest", new Vector3(fw, ChalkboardSize.y, fd), new Vector3(c.x - hw - fw * 0.5f, c.y, fz), _darkWood, ArtKeys.DarkWoodTile);
+            _kit.Box("ChalkboardFrameEast", new Vector3(fw, ChalkboardSize.y, fd), new Vector3(c.x + hw + fw * 0.5f, c.y, fz), _darkWood, ArtKeys.DarkWoodTile);
+            for (int i = 0; i < 4; i++)
+            {
+                float x = c.x + (i % 2 == 0 ? -1f : 1f) * (hw + fw * 0.5f), y = c.y + (i < 2 ? -1f : 1f) * (hh + fw * 0.5f);
+                _kit.Box("ChalkboardCorner" + (i + 1), new Vector3(0.05f, 0.05f, 0.006f), new Vector3(x, y, wallZ + fd + 0.003f), _brass, 0.3f);
+            }
+        }
+
+        /// <summary>
+        /// The bedside candle (ASSETS.md "code-built roles"): dark-wood wall shelf 0.25 × 0.12, brass dish + socket (BrassJug maps,
+        /// MetalGloss template), wax candle #E9E2D0, black wick; the flame and halo cards are added in <see cref="BuildGlowCards"/>.
+        /// </summary>
+        private void BuildCandle()
+        {
+            var a = CandleAt;
+            float wallX = (float)RoomLayout.MinX;
+            _kit.Box("CandleShelf", new Vector3(0.12f, 0.03f, 0.25f), new Vector3(wallX + 0.06f, a.y - 0.015f, a.z), _darkWood, ArtKeys.DarkWoodTile);
+            _kit.Box("CandleShelfBracket", new Vector3(0.02f, 0.10f, 0.03f), new Vector3(wallX + 0.01f, a.y - 0.08f, a.z), _darkWood, ArtKeys.DarkWoodTile);
+            _kit.Cylinder("CandleDish", 0.045f, 0.012f, a, _brass, 0.3f);
+            _kit.Cylinder("CandleSocket", 0.015f, 0.03f, a + Vector3.up * 0.012f, _brass, 0.3f);
+            var wax = _kit.Track(Materials.FromTemplate(MaterialTemplate.Plain, WaxColor));
+            if (wax.HasProperty(Materials.GlossinessProperty)) wax.SetFloat(Materials.GlossinessProperty, 0.3f);
+            _kit.Cylinder("Candle", 0.011f, 0.09f, a + Vector3.up * 0.042f, wax, 0.3f);
+            _kit.Cylinder("CandleWick", 0.0015f, 0.012f, a + Vector3.up * 0.132f, _kit.Lit(new Color(0.05f, 0.04f, 0.03f)), 0.3f, null, null, 6);
+        }
+
+        /// <summary>World position of the candle flame (top of the wick).</summary>
+        internal static Vector3 CandleFlameAt => CandleAt + Vector3.up * 0.15f;
 
         // ---------------------------------------------------------------- glow cards and contact shadow
 
-        /// <summary>Unlit HDR cards (ARCHITECTURE §7): the lamp flame and chimney halo, the counter lantern and the bedside candle.</summary>
+        /// <summary>Unlit HDR cards (ARCHITECTURE §7): lamp flame and chimney halo, the counter lantern, the candle flame + halo, the moon.</summary>
         private void BuildGlowCards()
         {
             GlowCard("LampFlame", FlameAt, FlameSize, FlameColor);
             GlowCard("LampChimneyGlow", ChimneyGlowAt, ChimneyGlowSize, ChimneyGlowColor);
-            foreach (var spec in NightLights.Lights)
-            {
-                if (spec.Name == NightLights.LanternName) GlowCard("LanternGlow", spec.Position, LanternGlowSize, LanternGlowColor);
-                if (spec.Name == NightLights.CandleName) GlowCard("CandleGlow", spec.Position, CandleGlowSize, CandleGlowColor);
-            }
+            GlowCard("LanternGlow", NightLights.LanternPosition, LanternGlowSize, LanternGlowColor);
+            var flame = GlowCard("CandleFlame", CandleFlameAt, CandleFlameSize, FlameColor);
+            _candleFlame = flame.transform;
+            _candleFlameScale = flame.transform.localScale;
+            GlowCard("CandleGlow", CandleFlameAt, CandleGlowSize, CandleGlowColor);
+            var moon = _kit.Card("MoonGlow", new Vector2(MoonCardSize, MoonCardSize), MoonAt, Quaternion.Euler(0f, 180f, 0f), MoonCardColor, _softRound);
+            _glowCards.Add(moon);
         }
 
         /// <summary>Two crossed quads (visible from every horizontal direction; the unlit shader draws both sides) with a soft round texture.</summary>
-        private void GlowCard(string name, Vector3 at, Vector2 size, Color color)
+        private GameObject GlowCard(string name, Vector3 at, Vector2 size, Color color)
         {
-            var mat = Unlit(color);
-            mat.mainTexture = _softRound;
-            var mesh = Track(MeshFactory.Quad(size));
             var root = new GameObject(name);
             root.transform.SetParent(transform, false);
             root.transform.localPosition = at;
             for (int i = 0; i < 2; i++)
-            {
-                var go = new GameObject(name + (i == 0 ? "Z" : "X"));
-                go.transform.SetParent(root.transform, false);
-                go.transform.localRotation = Quaternion.Euler(0f, i * 90f, 0f);
-                go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                var r = go.AddComponent<MeshRenderer>();
-                r.sharedMaterial = mat;
-                r.shadowCastingMode = ShadowCastingMode.Off;
-                r.receiveShadows = false;
-            }
+                _kit.Card(name + (i == 0 ? "Z" : "X"), size, Vector3.zero, Quaternion.Euler(0f, i * 90f, 0f), color, _softRound, root.transform);
             _glowCards.Add(root);
+            return root;
         }
 
         /// <summary>A unit quad lying on the desk (scaled by <see cref="UpdateContactShadow"/>): black, soft-edged, alpha ≤ <see cref="ContactAlpha"/>.</summary>
         private void BuildContactShadow()
         {
-            var mat = Unlit(new Color(ContactColor.r, ContactColor.g, ContactColor.b, ContactAlpha));
-            mat.mainTexture = _softSquare;
-            var go = new GameObject("PaperContactShadow");
-            go.transform.SetParent(transform, false);
-            go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);   // the quad's +z normal → +y
-            go.AddComponent<MeshFilter>().sharedMesh = Track(MeshFactory.Quad(Vector2.one));
-            var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = mat;
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            r.receiveShadows = false;
-            go.SetActive(false);
-            _contact = go;
+            _contact = _kit.Card("PaperContactShadow", Vector2.one, Vector3.zero, Quaternion.Euler(-90f, 0f, 0f),   // the quad's +z normal → +y
+                new Color(0f, 0f, 0f, ContactAlpha), _softSquare);
+            _contact.SetActive(false);
         }
 
         /// <summary>
         /// White texture whose alpha falls off smoothly to 0 at the border: round (glow cards) or square with the outer 25 % of each
-        /// side fading (contact shadow). Generated, no asset.
+        /// side fading (contact shadow, moonlight). Generated, no asset.
         /// </summary>
         private static Texture2D SoftTexture(string name, bool square)
         {
@@ -599,91 +965,53 @@ namespace Origami.Runtime.Gameplay
 
         // ---------------------------------------------------------------- furniture models
 
-        /// <summary>Fits the models for <paramref name="f"/> into <paramref name="parts"/>; false if any is missing.</summary>
-        private bool BuildFurnitureModel(FurnitureSpec f, List<GameObject> parts)
+        private static FurnitureSpec Find(string id)
+        {
+            foreach (var f in RoomLayout.Furniture)
+                if (f.Id == id) return f;
+            return null;
+        }
+
+        /// <summary>Loads <paramref name="key"/> through <see cref="ModelFit.Spawn"/> and records the key (tests: no legacy key).</summary>
+        private GameObject Spawn(string key, string name, FitSpec fit, Vector3 at, float yaw)
+        {
+            _loadedKeys.Add(key);
+            return ModelFit.Spawn(key, transform, name, fit, at, yaw);
+        }
+
+        /// <summary>Fits the models for <paramref name="f"/> into <paramref name="parts"/>; false if any is missing. <paramref name="tint"/> = base <c>_Color</c>.</summary>
+        private bool BuildFurnitureModel(FurnitureSpec f, List<GameObject> parts, out Color tint)
         {
             float cx = (float)f.Center.X, cz = (float)f.Center.Y;
             float w = (float)f.Width, d = (float)f.Depth, h = (float)f.Height;
             var at = new Vector3(cx, 0f, cz);
+            tint = Color.white;
             switch (f.Id)
             {
                 case "table":
-                {
                     // The CC0 desk fills the Core box per axis (ASSETS.md: scale (1.235, 0.938, 1.275), top = 0.75), tinted by DeskTint.
-                    if (!Add(parts, ModelFit.Spawn(ArtKeys.Desk, transform, "Table", FitSpec.Box(new Vector3(w, h, d)), at, 0f))) return false;
-                    TintRenderers(parts[0], DeskTint);
-                    return true;
-                }
+                    tint = DeskTint;
+                    return Add(parts, Spawn(ArtKeys.Desk, "Table", FitSpec.Box(new Vector3(w, h, d)), at, 0f));
                 case "chair":
                     // The stool (no backrest, never blocks the seated view): uniform Height(0.46), inside the 0.5 × 0.5 Core box.
-                    return Add(parts, ModelFit.Spawn(ArtKeys.Stool, transform, "Chair", FitSpec.Height(ChairHeight), at, 0f));
+                    return Add(parts, Spawn(ArtKeys.Stool, "Chair", FitSpec.Height(ChairHeight), at, 0f));
                 case "bookshelf":
                 {
-                    if (!Add(parts, ModelFit.Spawn(ArtKeys.Bookshelf, transform, "Bookshelf", FitSpec.Box(new Vector3(w, h, d)), at, 0f)))
-                        return false;
-                    BuildBooks(f, parts[0]);
+                    // Box(1.6, 2.0, 0.4) → scale (1.164, 0.969, 0.688); open front and back, filled with code-built books.
+                    tint = BookshelfTint;
+                    if (!Add(parts, Spawn(ArtKeys.Bookshelf, "Bookshelf", FitSpec.Box(new Vector3(w, h, d)), at, 0f))) return false;
+                    BuildBooks(parts[0]);
                     return true;
                 }
                 case "counter":
-                {
-                    // Two open display shelves side by side (ASSETS.md), each half the counter width; top = CounterTop.
-                    var size = new Vector3(w * 0.5f, h, d);
-                    return Add(parts, ModelFit.Spawn(ArtKeys.DisplayShelf, transform, "CounterWest", FitSpec.Box(size), new Vector3(cx - w * 0.25f, 0f, cz), 0f))
-                        && Add(parts, ModelFit.Spawn(ArtKeys.DisplayShelf, transform, "CounterEast", FitSpec.Box(size), new Vector3(cx + w * 0.25f, 0f, cz), 0f));
-                }
+                    // Chest of drawers, Box(2.0, 1.0, 0.6) → top = CounterTop (display slots), drawer fronts +z toward the room.
+                    return Add(parts, Spawn(ArtKeys.Counter, "Counter", FitSpec.Box(new Vector3(w, h, d)), at, 0f));
                 case "bed":
-                    // Uniform (ASSETS.md): footprint width 1.0, length 1.97; headboard at native +z = the north wall.
-                    return Add(parts, ModelFit.Spawn(ArtKeys.Bed, transform, "Bed", FitSpec.Inside(new Vector3(w, 0f, d)), at, 0f));
-                case "trash":
-                    // Uniform (DECISIONS 2026-11-28: the bin is not work furniture): 0.36 × 0.73 × 0.40.
-                    return Add(parts, ModelFit.Spawn(ArtKeys.TrashCan, transform, "TrashCan", FitSpec.Inside(new Vector3(w, 0f, d)), at, 0f));
-                case "window":
-                {
-                    float z = cz - WindowInset;
-                    for (int i = 0; i < 2; i++)
-                    {
-                        float x = cx + (i == 0 ? -0.5f : 0.5f) * WindowFrameWidth;
-                        if (!Add(parts, ModelFit.Spawn(ArtKeys.Window, transform, "Window" + (i + 1), FitSpec.Height(WindowHeight),
-                                new Vector3(x, WindowBottom, z), 0f)))
-                            return false;
-                    }
-                    BuildSkyPane(cx, cz, 2f * WindowFrameWidth);
-                    CollectGlass(parts);
-                    return true;
-                }
-                case "door":
-                    // Uniform, width 1.0 → 2.08 m high; depth centred on the south wall plane.
-                    return Add(parts, ModelFit.Spawn(ArtKeys.Door, transform, "Door", FitSpec.Inside(new Vector3(w, 0f, 0f)), at, 0f));
+                    // Day bed, Scale(1), yaw 90° (backrest → west wall), bottom centre (−3.07, 0, 2.0): inside the Core box.
+                    tint = BedTint;
+                    return Add(parts, Spawn(ArtKeys.Bed, "Bed", FitSpec.Scale(1f), BedAt, BedYaw));
                 default:
                     return false;
-            }
-        }
-
-        /// <summary>Sets <c>_Color</c> = <paramref name="tint"/> on every material slot of every renderer under <paramref name="root"/> (property block).</summary>
-        private void TintRenderers(GameObject root, Color tint)
-        {
-            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
-            {
-                _mpb.Clear();
-                r.GetPropertyBlock(_mpb);
-                _mpb.SetColor(GlassColorProperty, tint);
-                r.SetPropertyBlock(_mpb);
-            }
-            _mpb.Clear();
-        }
-
-        /// <summary>The desk tint read back from the first desk renderer's property block (tests); clear when there is no desk model.</summary>
-        internal Color DeskTintApplied
-        {
-            get
-            {
-                Build();
-                if (!UsesModel("table") || !_furniture.TryGetValue("table", out var parts) || parts.Count == 0) return Color.clear;
-                var r = parts[0].GetComponentInChildren<Renderer>(true);
-                if (r == null) return Color.clear;
-                var mpb = new MaterialPropertyBlock();
-                r.GetPropertyBlock(mpb);
-                return mpb.GetColor(GlassColorProperty);
             }
         }
 
@@ -694,126 +1022,137 @@ namespace Origami.Runtime.Gameplay
             return true;
         }
 
-        /// <summary>Books on the three lower shelves: one set per bay, a fixed pattern of gaps, turns and offsets.</summary>
-        private void BuildBooks(FurnitureSpec f, GameObject shelf)
+        /// <summary>Records the renderers of furniture <paramref name="id"/> with their base tint and applies it (null = the material colour, no block).</summary>
+        private void RegisterTint(string id, List<GameObject> parts, Color? tint)
+        {
+            var list = new List<(Renderer, Color)>();
+            foreach (var p in parts)
+                foreach (var r in p.GetComponentsInChildren<Renderer>(true))
+                {
+                    var baseTint = tint ?? (r.sharedMaterial != null ? r.sharedMaterial.color : Color.white);
+                    list.Add((r, baseTint));
+                    if (tint.HasValue) SetColor(r, baseTint);
+                }
+            _tinted[id] = list;
+        }
+
+        private void ApplyHighlight(string target, bool on)
+        {
+            if (target == null) return;
+            foreach (var id in target == InteractTargets.Table ? new[] { InteractTargets.Table, ChairId } : new[] { target })
+            {
+                if (!_tinted.TryGetValue(id, out var list)) continue;
+                foreach (var (r, baseTint) in list)
+                    if (r != null) SetColor(r, on ? Highlight(baseTint) : baseTint);
+            }
+        }
+
+        /// <summary>Base tint × <see cref="HighlightGain"/> (alpha kept).</summary>
+        internal static Color Highlight(Color baseTint) =>
+            new Color(baseTint.r * HighlightGain.r, baseTint.g * HighlightGain.g, baseTint.b * HighlightGain.b, baseTint.a);
+
+        private void SetColor(Renderer r, Color c)
+        {
+            _mpb.Clear();
+            r.GetPropertyBlock(_mpb);
+            _mpb.SetColor(ColorProperty, c);
+            r.SetPropertyBlock(_mpb);
+            _mpb.Clear();
+        }
+
+        /// <summary>
+        /// Books on the bookshelf (ASSETS.md: code-built boxes with the BookCloth maps): rows on the six shelves inside the side
+        /// boards, spines toward the room, a fixed pseudo-random pattern of widths, heights and gaps (seed 28), red and green cloth with
+        /// two darker variants; all books of one material are one combined mesh (4 draw calls).
+        /// </summary>
+        private void BuildBooks(GameObject shelf)
         {
             if (!ModelFit.TryWorldBounds(shelf, out var b)) return;
-            var prefab = ModelFit.Load(ArtKeys.Books);
-            if (prefab == null) return;
-            float cx = (float)f.Center.X;
-            int n = 0;
-            for (int s = 0; s < ShelfFractions.Length; s++)
+            var origin = transform.position;
+            float sy = b.size.y / ShelfTops[ShelfTops.Length - 1];
+            float x0 = b.min.x - origin.x + ShelfSide, x1 = b.max.x - origin.x - ShelfSide, front = b.min.z - origin.z;
+            var red = _kit.Surface(MaterialTemplate.Normal, Color.white, ArtKeys.BookClothRedAlbedo, ArtKeys.BookClothNormal, FabricSmoothness);
+            var green = _kit.Surface(MaterialTemplate.Normal, Color.white, ArtKeys.BookClothGreenAlbedo, ArtKeys.BookClothNormal, FabricSmoothness);
+            var redDark = _kit.Surface(MaterialTemplate.Normal, new Color(0.82f, 0.78f, 0.78f), ArtKeys.BookClothRedAlbedo, ArtKeys.BookClothNormal, FabricSmoothness);
+            var greenDark = _kit.Surface(MaterialTemplate.Normal, new Color(0.8f, 0.82f, 0.78f), ArtKeys.BookClothGreenAlbedo, ArtKeys.BookClothNormal, FabricSmoothness);
+            var mats = new[] { red, green, redDark, greenDark };
+            var boxes = new List<(Vector3, Vector3, float)>[4];
+            for (int i = 0; i < 4; i++) boxes[i] = new List<(Vector3, Vector3, float)>();
+
+            uint s = 28u;
+            int count = 0;
+            for (int shelfIndex = 0; shelfIndex < ShelfTops.Length - 1; shelfIndex++)
             {
-                float y = b.min.y + ShelfFractions[s] * b.size.y - transform.position.y;
-                for (int bay = 0; bay < BayOffsets.Length; bay++)
+                float top = ShelfTops[shelfIndex] * sy + b.min.y - origin.y;
+                float clear = (ShelfTops[shelfIndex + 1] - ShelfTops[shelfIndex]) * sy - ShelfBoard;
+                float fill = shelfIndex == ShelfTops.Length - 2 ? 0.45f : 0.85f;   // the top shelf half empty (the crate is above)
+                float x = x0 + 0.02f;
+                while (x < x1 - 0.03f)
                 {
-                    int k = s * BayOffsets.Length + bay;
-                    if (k % 4 == 3) continue;   // a gap now and then
-                    float x = cx + BayOffsets[bay] + ((k * 7) % 5 - 2) * 0.03f;
-                    var go = ModelFit.Place(prefab, transform, "Books" + (++n), FitSpec.Scale(0.2f), new Vector3(x, y, BooksZ), (k % 2) * 180f);
-                    AddProp(go);
-                }
-            }
-        }
-
-        private void BuildSkyPane(float cx, float cz, float width)
-        {
-            _windowMat = Unlit(WindowEvening);
-            // Just in front of the north wall, behind the glass (z = wall − 0.005).
-            BoxPart("WindowSky", new Vector3(width, WindowHeight, 0.005f), new Vector3(cx, WindowBottom + WindowHeight * 0.5f, cz - 0.005f), _windowMat);
-        }
-
-        private void CollectGlass(List<GameObject> windows)
-        {
-            foreach (var wgo in windows)
-                foreach (var r in wgo.GetComponentsInChildren<Renderer>(true))
-                {
-                    var mats = r.sharedMaterials;
-                    for (int i = 0; i < mats.Length; i++)
+                    if (Next(ref s) > fill)
                     {
-                        var m = mats[i];
-                        if (m != null && m.name.IndexOf(ArtKeys.WindowGlassMaterial, System.StringComparison.OrdinalIgnoreCase) >= 0)
-                            _glass.Add((r, i));
+                        x += 0.06f + 0.18f * Next(ref s);   // a gap
+                        continue;
+                    }
+                    int mat = (int)(Next(ref s) * 4f) % 4;
+                    int run = 2 + (int)(Next(ref s) * 5f);
+                    float groupH = clear * (0.62f + 0.28f * Next(ref s));
+                    for (int k = 0; k < run && x < x1 - 0.03f; k++)
+                    {
+                        float thick = 0.022f + 0.025f * Next(ref s);
+                        if (x + thick > x1) break;
+                        float hgt = Mathf.Min(groupH * (0.92f + 0.12f * Next(ref s)), clear - 0.01f);
+                        float depth = 0.15f + 0.05f * Next(ref s);
+                        var size = new Vector3(thick, hgt, depth);
+                        var centre = new Vector3(x + thick * 0.5f, top + hgt * 0.5f, front + 0.035f + depth * 0.5f);
+                        boxes[mat].Add((size, centre, 0f));
+                        x += thick + 0.002f;
+                        count++;
                     }
                 }
+            }
+            for (int i = 0; i < 4; i++)
+                if (boxes[i].Count > 0) _kit.CombinedBoxes("Books" + (i + 1), boxes[i], mats[i], ArtKeys.BookClothTile);
+            BookCount = count;
         }
 
-        private void SetWindowColor(Color c)
+        private static float Next(ref uint s)
         {
-            _windowColor = c;
-            if (_windowMat != null) _windowMat.color = c;
-            if (_glass.Count == 0) return;
-            var tint = new Color(c.r, c.g, c.b, GlassAlpha);
-            foreach (var (r, index) in _glass)
-            {
-                if (r == null) continue;
-                _mpb.Clear();
-                _mpb.SetColor(GlassColorProperty, tint);
-                r.SetPropertyBlock(_mpb, index);
-            }
-        }
-
-        /// <summary>Trash balls on top of whatever trash is drawn (model rim or code cylinder top).</summary>
-        private void BuildTrashBalls()
-        {
-            float cx = 0f, cz = 0f, top = 0.5f;
-            foreach (var f in RoomLayout.Furniture)
-                if (f.Id == "trash")
-                {
-                    cx = (float)f.Center.X;
-                    cz = (float)f.Center.Y;
-                    top = (float)f.Height;
-                }
-            bool model = UsesModel("trash");
-            if (model && TryFurnitureBounds("trash", out var b)) top = b.max.y - transform.position.y;
-            // Model (open bin): the first row sits just inside the rim. Code cylinder (closed top): on the lid, as before 019.
-            float baseY = model ? top - BallRadius * 0.6f : top + 0.03f;
-            var ballMesh = Track(MeshFactory.Sphere(BallRadius, 10));
-            var ballMat = Lit(BallColor);
-            for (int i = 0; i < _balls.Length; i++)
-            {
-                float a = i * 2.4f;
-                float rr = (i % 3) * 0.05f;
-                var pos = new Vector3(cx + Mathf.Cos(a) * rr, baseY + (i / 3) * 0.07f, cz + Mathf.Sin(a) * rr);
-                _balls[i] = MeshPart("Ball" + i, ballMesh, pos, ballMat);
-                _balls[i].SetActive(false);
-            }
+            s ^= s << 13;
+            s ^= s >> 17;
+            s ^= s << 5;
+            return (s & 0xFFFFFF) / (float)0x1000000;
         }
 
         // ---------------------------------------------------------------- props (decoration, not in Core)
 
         private void BuildProps()
         {
-            var nightstand = Prop(ArtKeys.Nightstand, "Nightstand", FitSpec.Scale(0.175f), NightstandAt, 0f);
-            float standTop = nightstand != null && ModelFit.TryWorldBounds(nightstand, out var nb) ? nb.max.y - transform.position.y : 0.46f;
-            var lampAt = new Vector3(NightstandAt.x, standTop, NightstandAt.z);
-            // The bedside lamp model stays (the bedside candle light of NightLights sits on it).
-            Prop(ArtKeys.LampTable, "LampTable", FitSpec.Scale(0.12f), lampAt, 0f);
-            Prop(ArtKeys.Rug, "Rug", FitSpec.Scale(0.15f), RugAt, 0f);
-            Prop(ArtKeys.Box, "PaperBox", FitSpec.Scale(0.15f), PaperBoxAt, 0f);
-            Prop(ArtKeys.CoatRack, "CoatRack", FitSpec.Height(1.7f), CoatRackAt, 0f);
-            if (UsesModel("bookshelf") && TryFurnitureBounds("bookshelf", out var sb))
-                Prop(ArtKeys.PlantSmall, "PlantSmall", FitSpec.Scale(0.2f), new Vector3(SmallPlantX, sb.max.y - transform.position.y, sb.center.z - transform.position.z), 0f);
             BuildDeskProps();
+            var lantern = Prop(ArtKeys.Lantern, "Lantern", FitSpec.Scale(1f), LanternAt, 0f, false);
+            if (lantern != null)
+                _kit.Cylinder("LanternRod", 0.006f, (float)RoomLayout.WallHeight - LanternHandleTop,
+                    new Vector3(LanternAt.x, LanternHandleTop, LanternAt.z), _iron, ArtKeys.WroughtIronTile, null, null, 8);
+            Prop(ArtKeys.Crate, "CrateCorner", FitSpec.Scale(1f), CrateCornerAt, 90f, true);
+            Prop(ArtKeys.Crate, "CrateShelf", FitSpec.Scale(0.8f), CrateShelfAt, 0f, true);
         }
 
         /// <summary>
-        /// Desk-corner props of the slice (ASSETS.md): oil lamp at the back-left corner (chimney top 1.20 under the desk-lamp spot,
-        /// casts no shadow so the spot inside it is not blocked — review ORIGAMI-024 N-3) and the brass jug next to it.
-        /// <c>PropsSmall/Pencils</c> (modern ballpoint pens) and <c>PropsSmall/Notepads</c> (yellow sticky block) are not placed:
-        /// both are single meshes whose out-of-period parts cannot be hidden (review ORIGAMI-025 F-1; period replacements in 024b).
-        /// Their keys and assets stay.
+        /// Desk props (ASSETS.md): oil lamp at the back-left corner (chimney top 1.20 under the desk-lamp spot, casts no shadow so the
+        /// spot inside it is not blocked — review ORIGAMI-024 N-3), brass jug next to it, and at the back edge (z ≥ 1.9) the pocket
+        /// watch, the scissors and the spectacles. <c>PropsSmall/Pencils</c> and <c>PropsSmall/Notepads</c> stay unplaced (review
+        /// ORIGAMI-025 F-1).
         /// </summary>
         private void BuildDeskProps()
         {
-            var lamp = Prop(ArtKeys.OilLamp, "OilLamp", FitSpec.Height(OilLampHeight), OilLampAt, 0f);
-            if (lamp != null)
-                foreach (var r in lamp.GetComponentsInChildren<Renderer>(true))
-                    r.shadowCastingMode = ShadowCastingMode.Off;
-            Prop(ArtKeys.BrassJug, "BrassJug", FitSpec.Scale(1f), BrassJugAt, 180f);
+            Prop(ArtKeys.OilLamp, "OilLamp", FitSpec.Height(OilLampHeight), OilLampAt, 0f, false);
+            Prop(ArtKeys.BrassJug, "BrassJug", FitSpec.Scale(1f), BrassJugAt, 180f, true);
+            Prop(ArtKeys.PocketWatch, "PocketWatch", FitSpec.Scale(1f), PocketWatchAt, 180f, true);
+            Prop(ArtKeys.Scissors, "Scissors", FitSpec.Scale(1f), ScissorsAt, 90f, true);
+            Prop(ArtKeys.Spectacles, "Spectacles", FitSpec.Scale(1f), SpectaclesAt, 180f, true);
         }
 
-        /// <summary>A desk-corner prop by name (tests), null when it did not load.</summary>
+        /// <summary>A prop by name (tests), null when it did not load.</summary>
         internal GameObject FindProp(string name)
         {
             Build();
@@ -822,15 +1161,13 @@ namespace Origami.Runtime.Gameplay
             return null;
         }
 
-        private GameObject Prop(string key, string name, FitSpec fit, Vector3 at, float yaw) =>
-            AddProp(ModelFit.Spawn(key, transform, name, fit, at, yaw));
-
-        private GameObject AddProp(GameObject go)
+        private GameObject Prop(string key, string name, FitSpec fit, Vector3 at, float yaw, bool shadows)
         {
+            var go = Spawn(key, name, fit, at, yaw);
             if (go == null) return null;
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
             {
-                r.shadowCastingMode = ShadowCastingMode.On;
+                r.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
                 r.receiveShadows = true;
             }
             _props.Add(go);
@@ -864,7 +1201,7 @@ namespace Origami.Runtime.Gameplay
                     for (int row = 0; row < 3; row++)
                         for (int i = 0; i < 4; i++)
                         {
-                            var mat = Lit(BookColors[(row + i) % BookColors.Length]);
+                            var mat = _kit.Lit(BookColors[(row + i) % BookColors.Length]);
                             float bx = cx - w * 0.5f + 0.25f + i * 0.36f;
                             parts.Add(BoxPart("Book" + row + i, new Vector3(0.24f, 0.32f, 0.06f), new Vector3(bx, 0.35f + row * 0.6f, cz - d * 0.5f - 0.03f), mat));
                         }
@@ -874,78 +1211,18 @@ namespace Origami.Runtime.Gameplay
                     break;
                 case "bed":
                     parts.Add(BoxPart("BedBase", new Vector3(w, h * 0.6f, d), new Vector3(cx, h * 0.3f, cz), dark));
-                    parts.Add(BoxPart("Blanket", new Vector3(w * 0.96f, h * 0.4f, d * 0.7f), new Vector3(cx, h * 0.8f, cz - d * 0.15f), Lit(BedColor)));
-                    parts.Add(BoxPart("Pillow", new Vector3(w * 0.7f, h * 0.3f, d * 0.18f), new Vector3(cx, h * 0.75f, cz + d * 0.38f), Lit(PillowColor)));
-                    break;
-                case "trash":
-                    parts.Add(CylPart("Trash", w * 0.5f, h, new Vector3(cx, 0f, cz), Lit(TrashColor)));
-                    break;
-                case "window":
-                    parts.Add(BoxPart("WindowFrame", new Vector3(w + 0.1f, h + 0.1f, 0.04f), new Vector3(cx, WindowBottom + h * 0.5f, cz - 0.02f), dark));
-                    _windowMat = Unlit(WindowEvening);
-                    BoxPart("Window", new Vector3(w, h, 0.02f), new Vector3(cx, WindowBottom + h * 0.5f, cz - 0.05f), _windowMat);
-                    break;
-                case "door":
-                    parts.Add(BoxPart("Door", new Vector3(w, h, 0.06f), new Vector3(cx, h * 0.5f, cz + 0.03f), Lit(DoorColor)));
+                    parts.Add(BoxPart("Blanket", new Vector3(w * 0.96f, h * 0.4f, d * 0.7f), new Vector3(cx, h * 0.8f, cz - d * 0.15f), _kit.Lit(BedColor)));
+                    parts.Add(BoxPart("Pillow", new Vector3(w * 0.7f, h * 0.3f, d * 0.18f), new Vector3(cx, h * 0.75f, cz + d * 0.38f), _kit.Lit(PillowColor)));
                     break;
             }
         }
 
-        private Material Lit(Color c) => TrackMat(Materials.Lit(c));
-
-        private Material Unlit(Color c) => TrackMat(Materials.Unlit(c));
-
-        private Material TrackMat(Material m)
-        {
-            _materials.Add(m);
-            return m;
-        }
-
-        private Mesh Track(Mesh m)
-        {
-            _meshes.Add(m);
-            return m;
-        }
-
-        private Texture2D Track(Texture2D t)
-        {
-            _textures.Add(t);
-            return t;
-        }
-
         private GameObject BoxPart(string name, Vector3 size, Vector3 center, Material mat) =>
-            MeshPart(name, Track(MeshFactory.Box(size)), center, mat);
-
-        private GameObject UvBoxPart(string name, Vector3 size, Vector3 center, Material mat, float metresPerTile) =>
-            MeshPart(name, Track(MeshFactory.Box(size, metresPerTile)), center, mat);
-
-        private GameObject CylPart(string name, float radius, float height, Vector3 bottom, Material mat) =>
-            MeshPart(name, Track(MeshFactory.Cylinder(radius, height)), bottom, mat);
-
-        private GameObject MeshPart(string name, Mesh mesh, Vector3 pos, Material mat)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(transform, false);
-            go.transform.localPosition = pos;
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = mat;
-            r.shadowCastingMode = ShadowCastingMode.On;
-            r.receiveShadows = true;
-            return go;
-        }
+            _kit.Part(name, _kit.Track(MeshFactory.Box(size)), mat, center, Quaternion.identity);
 
         private void OnDestroy()
         {
-            foreach (var m in _meshes)
-                if (m != null) Destroy(m);
-            foreach (var m in _materials)
-                if (m != null) Destroy(m);
-            foreach (var t in _textures)
-                if (t != null) Destroy(t);
-            _meshes.Clear();
-            _materials.Clear();
-            _textures.Clear();
+            _kit?.Dispose();
         }
     }
 }

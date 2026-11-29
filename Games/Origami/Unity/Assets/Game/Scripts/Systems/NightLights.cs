@@ -7,27 +7,31 @@ namespace Origami.Runtime.Systems
 {
     /// <summary>
     /// Night lighting of the workshop as data + the global render settings it needs (ARCHITECTURE §7 "조명 한도",
-    /// CONTENT_SPECS §6.4, ORIGAMI-025 desk-corner slice). <see cref="Lights"/> is the light table; <c>WorkshopView</c> creates
-    /// one <see cref="Light"/> per row with <see cref="Create"/> and calls <see cref="ApplyGlobalSettings"/> once.
+    /// CONTENT_SPECS §6.4; desk corner ORIGAMI-025, whole room ORIGAMI-028). <see cref="Lights"/> is the light table;
+    /// <c>WorkshopView</c> creates one <see cref="Light"/> per row with <see cref="Create"/>, calls <see cref="ApplyGlobalSettings"/>
+    /// once and renders the room's one <see cref="CreateReflectionProbe"/> once.
     /// <para>
-    /// Slice subset (6 real-time lights = <see cref="PixelLightCount"/>, 2 shadowed = <see cref="MaxShadowedLights"/>, both local):
-    /// the shadowed desk-lamp spot on the paper (shape of the light pool, the sheet's shadow), a shadowed warm "lamp glow" point at
-    /// the flame (the oil lamp is an open flame: it lights the wall behind the desk and the props, which the downward spot cannot;
-    /// its shadow keeps the floor under the desk dark — without it the unshadowed light would pass through the desk top), a weak
-    /// unshadowed moon, and the cheap unshadowed practicals of the rest of the room (counter lantern, bedside candle, teal accent
-    /// over the counter). The fireplace (planned as shadowed light 2, ARCHITECTURE §7) needs its hearth geometry and comes with
-    /// the whole room (026b): that task decides which of lamp glow / fireplace keeps the second shadow and which light gives way
-    /// so the count stays at 6.
+    /// <b>Whole room (ORIGAMI-028), 6 real-time lights = <see cref="PixelLightCount"/>, 2 shadowed = <see cref="MaxShadowedLights"/>,
+    /// both local and both at the desk:</b> the desk-lamp spot on the paper and the "lamp glow" point at the oil-lamp flame keep the
+    /// approved desk-corner look of ORIGAMI-025 unchanged (the glow's shadow keeps the floor under the desk dark — unshadowed, it
+    /// would light through the desk top). The <b>fireplace</b> point (the room's main light on the west side) is therefore
+    /// <b>unshadowed</b>: it stands in front of the firebox, the only furniture in its range is the bed and the door, and a third
+    /// shadowed point light would cost 6 more shadow passes. It flickers (±15 %, 0.5–2 Hz) like the bedside candle (±8 %, 1–3 Hz),
+    /// both from <see cref="Flicker"/> with fixed seeds. The counter lantern and the teal accent stay as in CONTENT §6.4.
+    /// The <b>moon has no Light</b> any more: at intensity 0.2 in this RP (see the intensity note) it added about the ambient
+    /// level (≈ 0.3 % linear) for a full directional slot; the window shows the moon (unlit disc + sky) and a faint unlit light
+    /// shaft instead (CONTENT §6.4 "빛줄기 판"). Decision table: <c>Scripts/Systems/README.md</c>.
     /// </para>
     /// <para>
     /// <b>Intensity note:</b> the built-in RP keeps <c>GraphicsSettings.lightsUseLinearIntensity = false</c> (no ProjectSettings
     /// change), so in the Linear player the light value is (colour × intensity) in gamma, converted to linear: intensity 2 is
-    /// ≈ 4.6× intensity 1. Small intensity steps therefore change the image a lot (see the tuning notes on the constants).
+    /// ≈ 4.6× intensity 1. Small intensity steps therefore change the image a lot (see the tuning notes on the constants), and
+    /// a ±15 % flicker of the value is ≈ ±35 % of the light.
     /// </para>
     /// Global settings (written only when they differ — several views share them in tests, review ORIGAMI-019 W-4):
-    /// <c>QualitySettings.pixelLightCount</c> 6, shadows All, resolution High, distance 12, 1 cascade; flat ambient
-    /// <see cref="Ambient"/> (#0A0806 ≈ 0.04); environment reflection <see cref="ReflectionIntensity"/> (the default sky
-    /// reflection would light a night room); fog off.
+    /// <c>QualitySettings.pixelLightCount</c> 6, shadows All, resolution High, distance 12, 1 cascade, real-time reflection probes
+    /// on; flat ambient <see cref="Ambient"/> (#0A0806 ≈ 0.04); environment reflection <see cref="ReflectionIntensity"/> (the
+    /// default sky reflection would light a night room — the room probe replaces it inside the room); fog off.
     /// </summary>
     public static class NightLights
     {
@@ -40,7 +44,7 @@ namespace Origami.Runtime.Systems
         /// <summary>Flat ambient #0A0806 (≈ 0.04, CONTENT §6.4).</summary>
         public static readonly Color Ambient = Hex(0x0A, 0x08, 0x06);
 
-        public const string DeskLampName = "DeskLamp", LampGlowName = "LampGlow", MoonName = "Moon";
+        public const string DeskLampName = "DeskLamp", LampGlowName = "LampGlow", FireplaceName = "Fireplace";
         public const string LanternName = "CounterLantern", CandleName = "BedCandle", AccentName = "TealAccent";
 
         /// <summary>Paper centre on the desk (FoldTable root, CONTENT §6.4 target of the desk lamp).</summary>
@@ -56,24 +60,48 @@ namespace Origami.Runtime.Systems
         /// <summary>
         /// Lamp glow at the flame (burner y ≈ 1.03–1.05, ASSETS.md OilLamp), soft shadows: the main fill of the desk corner (wall, desk, props).
         /// Range 3.5 m keeps a pool of light around the desk with the far walls dark (review ORIGAMI-025 F-3; 3.0 m would drop the desk
-    /// shot under mean 0.08). Desk shot too dark → raise <see cref="LampGlowIntensity"/> (2.0 → 2.2 ≈ +23 % light) or the range.
+        /// shot under mean 0.08). Desk shot too dark → raise <see cref="LampGlowIntensity"/> (2.0 → 2.2 ≈ +23 % light) or the range.
         /// </summary>
         public static readonly Vector3 LampGlowPosition = new Vector3(1.95f, 1.05f, 1.95f);
         public const float LampGlowIntensity = 2.0f, LampGlowRange = 3.5f;
 
-        /// <summary>Moon from the north window, 35° elevation, travelling south (forward = (0, −sin35, −cos35)).</summary>
-        public static readonly Quaternion MoonRotation = Quaternion.Euler(35f, 180f, 0f);
-        public const float MoonIntensity = 0.2f;
+        /// <summary>
+        /// Fireplace point (CONTENT §6.4/§6.6): in front of the firebox opening, west wall z −1.4. The main light of the west half
+        /// (door, walk start, bed shots). Too dark → <see cref="FireIntensity"/> +0.2 (≈ +25 %) or <see cref="FireRange"/>; too orange →
+        /// lower the intensity rather than the colour (the fire colour is the palette's).
+        /// </summary>
+        public static readonly Vector3 FirePosition = new Vector3(-3.85f, 0.45f, -1.4f);
+        public const float FireIntensity = 1.8f, FireRange = 6.0f, FireFlicker = 0.15f, FireMinHz = 0.5f, FireMaxHz = 2.0f;
+        public const int FireSeed = 6;
 
-        /// <summary>Colours of CONTENT §6.4.</summary>
-        public static readonly Color DeskLampColor = Hex(0xFF, 0xB3, 0x6B), FireColor = Hex(0xFF, 0xA5, 0x52),
-            LanternColor = Hex(0xFF, 0xC2, 0x7A), MoonColor = Hex(0x8F, 0xA8, 0xD8), AccentColor = Hex(0x6F, 0xB7, 0xC8);
+        /// <summary>Counter lantern (inside the hanging <c>Props/Lantern</c> glass, CONTENT §6.4). Counter shot too dark → +0.2.</summary>
+        public static readonly Vector3 LanternPosition = new Vector3(3.3f, 2.0f, -2.3f);
+        public const float LanternIntensity = 1.5f, LanternRange = 3.5f;
+
+        /// <summary>
+        /// Bedside candle on the west-wall shelf: CONTENT (−3.85, 0.95, 2.7) moved up 0.30 m (the §6.1 tolerance) to 1.25 so the
+        /// day bed's backrest (top 1.13, ORIGAMI-026 yaw 90°) does not hide the candle from the room. Bed shot too dark → +0.2.
+        /// </summary>
+        public static readonly Vector3 CandlePosition = new Vector3(-3.85f, 1.25f, 2.7f);
+        public const float CandleIntensity = 1.4f, CandleRange = 3.0f, CandleFlicker = 0.08f, CandleMinHz = 1f, CandleMaxHz = 3f;
+        public const int CandleSeed = 4;
+
+        /// <summary>Colours of CONTENT §6.4 (the moon colour stays for the window cards).</summary>
+        public static readonly Color DeskLampColor = Hex(0xFF, 0xB3, 0x6B), FireColor = Hex(0xFF, 0x8A, 0x3D),
+            CandleColor = Hex(0xFF, 0xA5, 0x52), LanternColor = Hex(0xFF, 0xC2, 0x7A), MoonColor = Hex(0x8F, 0xA8, 0xD8),
+            AccentColor = Hex(0x6F, 0xB7, 0xC8);
+
+        /// <summary>The room's reflection probe box (inside the walls, floor to ceiling) and its resolution.</summary>
+        public static readonly Vector3 ProbeCentre = new Vector3(0f, 1.25f, 0f), ProbeSize = new Vector3(8f, 2.5f, 6f);
+        public const int ProbeResolution = 128;
+        public const string ProbeName = "RoomReflectionProbe";
 
         /// <summary>One light of the table.</summary>
         public sealed class Spec
         {
             public Spec(string name, LightType type, Vector3 position, Quaternion rotation, Color color, float intensity,
-                float range, float spotAngle, bool shadows)
+                float range, float spotAngle, bool shadows, float flicker = 0f, float flickerMinHz = 0f, float flickerMaxHz = 0f,
+                int flickerSeed = 0)
             {
                 Name = name;
                 Type = type;
@@ -84,22 +112,38 @@ namespace Origami.Runtime.Systems
                 Range = range;
                 SpotAngle = spotAngle;
                 Shadows = shadows;
+                Flicker = flicker;
+                FlickerMinHz = flickerMinHz;
+                FlickerMaxHz = flickerMaxHz;
+                FlickerSeed = flickerSeed;
             }
 
             public string Name { get; }
             public LightType Type { get; }
-            /// <summary>World position (metres; also used for directional lights, where only the rotation matters).</summary>
+            /// <summary>World position (metres).</summary>
             public Vector3 Position { get; }
             public Quaternion Rotation { get; }
             public Color Color { get; }
+            /// <summary>Base intensity (the flicker multiplies it).</summary>
             public float Intensity { get; }
             public float Range { get; }
             public float SpotAngle { get; }
             /// <summary>Soft shadows with strength <see cref="ShadowStrength"/>.</summary>
             public bool Shadows { get; }
+            /// <summary>Flicker amplitude (fraction of <see cref="Intensity"/>, 0 = steady), frequency band and seed (<see cref="Systems.Flicker"/>).</summary>
+            public float Flicker { get; }
+            public float FlickerMinHz { get; }
+            public float FlickerMaxHz { get; }
+            public int FlickerSeed { get; }
+
+            /// <summary>Intensity at <paramref name="time"/> seconds (= <see cref="Intensity"/> when steady).</summary>
+            public float IntensityAt(float time) =>
+                Flicker > 0f ? Systems.Flicker.Scale(Intensity, Flicker, FlickerSeed, time, FlickerMinHz, FlickerMaxHz) : Intensity;
         }
 
         private static Quaternion Aim(Vector3 from, Vector3 to) => Quaternion.LookRotation(to - from, Vector3.up);
+
+        private static readonly Vector3 AccentPosition = new Vector3(2.5f, 2.45f, -1.9f);
 
         private static readonly IReadOnlyList<Spec> AllLights = new ReadOnlyCollection<Spec>(new[]
         {
@@ -107,15 +151,25 @@ namespace Origami.Runtime.Systems
                 DeskLampIntensity, DeskLampRange, DeskLampAngle, true),
             new Spec(LampGlowName, LightType.Point, LampGlowPosition, Quaternion.identity, DeskLampColor,
                 LampGlowIntensity, LampGlowRange, 0f, true),
-            new Spec(MoonName, LightType.Directional, new Vector3(-1.8f, 2.4f, 3.5f), MoonRotation, MoonColor, MoonIntensity, 0f, 0f, false),
-            new Spec(LanternName, LightType.Point, new Vector3(3.3f, 2.0f, -2.3f), Quaternion.identity, LanternColor, 1.4f, 3.5f, 0f, false),
-            new Spec(CandleName, LightType.Point, new Vector3(-2.2f, 0.95f, 2.6f), Quaternion.identity, FireColor, 0.8f, 2.5f, 0f, false),
-            new Spec(AccentName, LightType.Spot, new Vector3(2.5f, 2.45f, -1.9f), Aim(new Vector3(2.5f, 2.45f, -1.9f), new Vector3(2.5f, 1.0f, -2.3f)),
+            new Spec(FireplaceName, LightType.Point, FirePosition, Quaternion.identity, FireColor, FireIntensity, FireRange, 0f, false,
+                FireFlicker, FireMinHz, FireMaxHz, FireSeed),
+            new Spec(LanternName, LightType.Point, LanternPosition, Quaternion.identity, LanternColor, LanternIntensity, LanternRange, 0f, false),
+            new Spec(CandleName, LightType.Point, CandlePosition, Quaternion.identity, CandleColor, CandleIntensity, CandleRange, 0f, false,
+                CandleFlicker, CandleMinHz, CandleMaxHz, CandleSeed),
+            new Spec(AccentName, LightType.Spot, AccentPosition, Aim(AccentPosition, new Vector3(2.5f, 1.0f, -2.3f)),
                 AccentColor, 0.8f, 3.0f, 30f, false),
         });
 
         /// <summary>The light table (read-only, creation order).</summary>
         public static IReadOnlyList<Spec> Lights => AllLights;
+
+        /// <summary>The row named <paramref name="name"/>, null if none.</summary>
+        public static Spec Find(string name)
+        {
+            foreach (var s in AllLights)
+                if (s.Name == name) return s;
+            return null;
+        }
 
         /// <summary>Creates the light of <paramref name="spec"/> as a child of <paramref name="parent"/> (world pose kept).</summary>
         public static Light Create(Spec spec, Transform parent)
@@ -142,6 +196,37 @@ namespace Origami.Runtime.Systems
             return l;
         }
 
+        /// <summary>
+        /// The room's real-time reflection probe (ARCHITECTURE §7 "반사"; brass and glass were black without it, review ORIGAMI-025
+        /// W-1): box <see cref="ProbeSize"/> at <see cref="ProbeCentre"/> (local to <paramref name="parent"/>), box projection,
+        /// HDR, <see cref="ProbeResolution"/> px, refreshed <b>only by script</b> without time slicing, black background (the room
+        /// is closed). The caller renders it once after the room is built (<c>RenderProbe()</c>).
+        /// </summary>
+        public static ReflectionProbe CreateReflectionProbe(Transform parent)
+        {
+            var go = new GameObject(ProbeName);
+            if (parent != null) go.transform.SetParent(parent, false);
+            go.transform.localPosition = ProbeCentre;
+            var p = go.AddComponent<ReflectionProbe>();
+            p.mode = ReflectionProbeMode.Realtime;
+            p.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+            p.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            p.size = ProbeSize;
+            p.center = Vector3.zero;
+            p.boxProjection = true;
+            p.resolution = ProbeResolution;
+            p.hdr = true;
+            p.clearFlags = ReflectionProbeClearFlags.SolidColor;
+            p.backgroundColor = Color.black;
+            p.nearClipPlane = 0.05f;
+            p.farClipPlane = 12f;
+            p.shadowDistance = ShadowDistance;
+            p.intensity = 1f;
+            p.importance = 1;
+            p.blendDistance = 0.5f;
+            return p;
+        }
+
         /// <summary>Quality, ambient, reflection and fog settings of the night room (see the class remarks).</summary>
         public static void ApplyGlobalSettings()
         {
@@ -150,6 +235,7 @@ namespace Origami.Runtime.Systems
             if (QualitySettings.shadowResolution != ShadowResolution.High) QualitySettings.shadowResolution = ShadowResolution.High;
             if (!Mathf.Approximately(QualitySettings.shadowDistance, ShadowDistance)) QualitySettings.shadowDistance = ShadowDistance;
             if (QualitySettings.shadowCascades != 1) QualitySettings.shadowCascades = 1;
+            if (!QualitySettings.realtimeReflectionProbes) QualitySettings.realtimeReflectionProbes = true;
             if (RenderSettings.ambientMode != AmbientMode.Flat) RenderSettings.ambientMode = AmbientMode.Flat;
             if (RenderSettings.ambientLight != Ambient) RenderSettings.ambientLight = Ambient;
             if (!Mathf.Approximately(RenderSettings.reflectionIntensity, ReflectionIntensity)) RenderSettings.reflectionIntensity = ReflectionIntensity;

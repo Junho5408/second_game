@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using Origami.Runtime.Folding;
 using Origami.Runtime.Gameplay;
 using Origami.Runtime.Systems;
 using UnityEngine;
@@ -15,11 +16,12 @@ using Object = UnityEngine.Object;
 namespace Origami.Tests.PlayMode.Workshop
 {
     /// <summary>
-    /// ORIGAMI-025 desk-corner slice, configuration level (the look itself is judged from the CI screenshots): night lights
-    /// (count, types, shadowed lights, desk lamp aim, ambient, quality settings), the runtime post volume, template materials
-    /// (Runtime names = Editor <c>TemplateMaterials.All</c>, clones keep keywords, Fade alpha from the caller), the brick/plaster
-    /// walls and plank floor with world-scaled UVs, the desk props, the hero paper materials on the FoldTable sheet, the contact
-    /// shadow and the HDR capture format of <see cref="ShotTour"/>.
+    /// ORIGAMI-025 desk-corner slice (whole room: ORIGAMI-028), configuration level (the look itself is judged from the CI
+    /// screenshots): night lights (count, types, shadowed lights, desk lamp aim, fire, ambient, quality settings), the runtime post
+    /// volume, template materials (Runtime names = Editor <c>TemplateMaterials.All</c>, clones keep keywords, Fade alpha from the
+    /// caller), the brick/plaster walls and plank floor with world-scaled UVs, the desk props, the hero paper materials (owned by
+    /// FoldTable since ORIGAMI-028), the contact shadow and the HDR capture format of <see cref="ShotTour"/>. The closed room,
+    /// fireplace, reflection probe, flicker and highlight are in <see cref="WorkshopRoomTests"/>.
     /// </summary>
     // Template materials are generated before every run by the ArtImport test assembly; naming the setup here keeps them present
     // when only this fixture runs (resolved by name: the setup class lives in an Editor-only assembly).
@@ -44,7 +46,7 @@ namespace Origami.Tests.PlayMode.Workshop
         // ------------------------------------------------------------------ lights
 
         [Test]
-        public void Lights_SixRealtime_TwoShadowedLocalLampLights_WeakMoon_DarkAmbient_QualitySettings()
+        public void Lights_SixRealtime_TwoShadowedLocalDeskLights_UnshadowedFlickeringFire_DarkAmbient_QualitySettings()
         {
             _rig = new WorkshopRig();
             var w = _rig.App.Workshop;
@@ -55,31 +57,34 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.AreEqual(NightLights.PixelLightCount, lights.Count, "6 real-time lights (ARCHITECTURE §7)");
             Assert.AreEqual(lights.Count, w.GetComponentsInChildren<Light>(true).Length, "no other light in the workshop");
             Assert.AreEqual(2, lights.Count(l => l.type == LightType.Spot), "desk lamp + teal accent");
-            Assert.AreEqual(3, lights.Count(l => l.type == LightType.Point), "lamp glow, lantern, candle");
-            Assert.AreEqual(1, lights.Count(l => l.type == LightType.Directional), "moon");
+            Assert.AreEqual(4, lights.Count(l => l.type == LightType.Point), "lamp glow, fireplace, lantern, candle");
+            Assert.AreEqual(0, lights.Count(l => l.type == LightType.Directional), "ORIGAMI-028: the moon is cards only (sky, disc, shaft)");
             var shadowed = lights.Where(l => l.shadows != LightShadows.None).ToList();
-            Assert.That(shadowed.Count, Is.InRange(1, NightLights.MaxShadowedLights), "≤ 2 shadowed lights");
+            Assert.AreEqual(NightLights.MaxShadowedLights, shadowed.Count, "exactly 2 shadowed lights");
+            CollectionAssert.AreEquivalent(new[] { NightLights.DeskLampName, NightLights.LampGlowName }, shadowed.Select(l => l.name).ToArray(),
+                "the shadowed pair stays at the desk (approved ORIGAMI-025 look)");
             foreach (var l in shadowed)
             {
                 Assert.AreNotEqual(LightType.Directional, l.type, l.name + ": shadowed lights are local");
                 Assert.AreEqual(NightLights.ShadowStrength, l.shadowStrength, 1e-5f, l.name + " shadow strength");
+                Assert.AreEqual(LightRenderMode.ForcePixel, l.renderMode, l.name);
             }
 
             var lamp = w.DeskLamp;
             Assert.IsNotNull(lamp);
             Assert.AreEqual(LightShadows.Soft, lamp.shadows, "the desk lamp is the shadowed light on the paper");
-            Assert.AreEqual(LightRenderMode.ForcePixel, lamp.renderMode);
             var toPaper = NightLights.PaperCentre - lamp.transform.position;
             Assert.Less(Vector3.Angle(lamp.transform.forward, toPaper), 0.5f, "aimed at the paper centre");
             Assert.Less(toPaper.magnitude, lamp.range, "paper inside the range");
             Assert.That(lamp.spotAngle, Is.InRange(60f, 90f));
 
-            var moon = lights.First(l => l.type == LightType.Directional);
-            Assert.AreEqual(LightShadows.None, moon.shadows, "moon without shadows");
-            Assert.LessOrEqual(moon.intensity, 0.3f, "weak moon");
-            Assert.Less(moon.transform.forward.y, 0f, "moonlight goes down");
-            Assert.Less(moon.transform.forward.z, 0f, "from the north window southwards");
-            Assert.That(moon.color.b, Is.GreaterThan(moon.color.r), "cold");
+            var fire = w.FireLight;
+            Assert.IsNotNull(fire, "fireplace light");
+            Assert.AreEqual(LightType.Point, fire.type);
+            Assert.AreEqual(LightShadows.None, fire.shadows, "the fire is unshadowed (the 2 shadows stay at the desk)");
+            Assert.AreEqual(NightLights.FirePosition.ToString("F3"), fire.transform.position.ToString("F3"), "in front of the firebox (CONTENT §6.4)");
+            Assert.That(fire.color.r, Is.GreaterThan(fire.color.b), "warm");
+            Assert.That(fire.range, Is.GreaterThanOrEqualTo(5f), "lights the west half");
 
             Assert.AreEqual(AmbientMode.Flat, RenderSettings.ambientMode);
             var a = RenderSettings.ambientLight;
@@ -90,6 +95,7 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.AreEqual(ShadowResolution.High, QualitySettings.shadowResolution);
             Assert.AreEqual(NightLights.ShadowDistance, QualitySettings.shadowDistance, 1e-4f);
             Assert.AreEqual(1, QualitySettings.shadowCascades);
+            Assert.IsTrue(QualitySettings.realtimeReflectionProbes, "the room probe is real-time");
         }
 
         [Test]
@@ -119,14 +125,14 @@ namespace Origami.Tests.PlayMode.Workshop
         }
 
         [Test]
-        public void DeskProps_StandOnTheDeskTop_ClearOfTheSheet_NoModernClutter_DeskTinted()
+        public void DeskProps_StandOnTheDeskTop_ClearOfTheSheet_BackEdgeProps_NoModernClutter_DeskTinted()
         {
             _rig = new WorkshopRig();
             var w = _rig.App.Workshop;
             // Review ORIGAMI-025 F-1: the pencils (modern ballpoint pens) and notepads (yellow sticky block) are not placed.
             Assert.IsNull(w.FindProp("Pencils"), "no modern pens on the desk");
             Assert.IsNull(w.FindProp("Notepads"), "no yellow sticky block on the desk");
-            foreach (var name in new[] { "OilLamp", "BrassJug" })
+            foreach (var name in new[] { "OilLamp", "BrassJug", "PocketWatch", "Scissors", "Spectacles" })
             {
                 var p = w.FindProp(name);
                 Assert.IsNotNull(p, name + " loaded");
@@ -135,7 +141,20 @@ namespace Origami.Tests.PlayMode.Workshop
                 Assert.AreEqual(WorkshopView.DeskTop, b.min.y, 0.01f, name + " on the desk top");
                 bool overSheet = b.max.x > 2.4f && b.min.x < 2.6f && b.max.z > 1.5f && b.min.z < 1.7f;
                 Assert.IsFalse(overSheet, name + " must not overlap the 0.2 m sheet");
+                Assert.That(b.min.x, Is.GreaterThan(1.8f), name + " on the desk (x)");
+                Assert.That(b.max.x, Is.LessThan(3.2f), name + " on the desk (x)");
+                Assert.That(b.max.z, Is.LessThan(2.05f), name + " on the desk (z)");
             }
+            // CONTENT §6.7: watch, scissors and spectacles at the back edge (z ≥ 1.9), clear of the paper stack / desk book (029).
+            foreach (var name in new[] { "PocketWatch", "Scissors", "Spectacles" })
+            {
+                Assert.IsTrue(ModelFit.TryWorldBounds(w.FindProp(name), out var b));
+                Assert.That(b.min.z, Is.GreaterThanOrEqualTo(1.88f), name + " at the back edge");
+            }
+            // The OBJ scissors (ASSETS.md: re-scaled to a real 0.18 m, laid flat): long side along x after yaw 90°.
+            Assert.IsTrue(ModelFit.TryWorldBounds(w.FindProp("Scissors"), out var sc));
+            Assert.AreEqual(0.18f, sc.size.x, 0.03f, "scissors 0.18 m long");
+            Assert.Less(sc.size.y, 0.02f, "lying flat");
             Assert.IsTrue(w.UsesModel("table"), "Props/Desk");
             Assert.IsTrue(w.UsesModel("chair"), "Props/Stool");
 
@@ -143,7 +162,6 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.AreEqual(WorkshopView.DeskTint, w.DeskTintApplied, "desk _Color tint");
             Assert.Less(WorkshopView.DeskTint.r, 0.9f, "darker");
             Assert.Less(WorkshopView.DeskTint.r - WorkshopView.DeskTint.b, 0.2f, "not pushed further to red");
-            Assert.IsTrue(w.TryFurnitureBounds("table", out _));
             var mpb = new MaterialPropertyBlock();
             foreach (var r in w.transform.Find("Table").GetComponentsInChildren<Renderer>(true))
             {
@@ -151,6 +169,9 @@ namespace Origami.Tests.PlayMode.Workshop
                 Assert.AreEqual(WorkshopView.DeskTint, mpb.GetColor("_Color"), r.name + " tinted");
                 mpb.Clear();
             }
+            // ASSETS.md tints of the ORIGAMI-026 furniture (reviews 026 W-1/W-2).
+            Assert.AreEqual(WorkshopView.BedTint, w.TintOf("bed"), "bed _Color (0.62, 0.55, 0.48)");
+            Assert.AreEqual(WorkshopView.BookshelfTint, w.TintOf("bookshelf"), "bookshelf _Color (0.75, 0.62, 0.50)");
         }
 
         // ------------------------------------------------------------------ post volume
@@ -315,33 +336,30 @@ namespace Origami.Tests.PlayMode.Workshop
         // ------------------------------------------------------------------ paper
 
         [Test]
-        public void Paper_TableSheetUsesFibrePaperMaterials_FrontAndBackDiffer_ContactShadowFollowsTheSheet()
+        public void Paper_TableOwnsItsPaperMaterials_DisplayUsesPaperToo_ContactShadowFollowsTheSheet()
         {
             _rig = new WorkshopRig();
             var w = _rig.App.Workshop;
             _rig.Idle(0.02f);
-            Assert.IsTrue(w.PaperLookApplied, "the FoldTable sheet got the paper materials");
-            var front = w.TablePaperFront;
-            var back = w.TablePaperBack;
-            foreach (var m in new[] { front, back, w.PaperFrontMaterial, w.PaperBackMaterial })
+            // ORIGAMI-028 (DECISIONS 2026-11-29): FoldTable makes its own paper materials; the workshop no longer swaps them by renderer name.
+            Assert.IsNull(typeof(WorkshopView).GetMethod("ApplyPaperLook", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public),
+                "no renderer-name coupling left in WorkshopView");
+            var table = _rig.App.Table;
+            foreach (var m in new[] { table.PaperFrontMaterial, table.PaperBackMaterial, w.PaperFrontMaterial, w.PaperBackMaterial })
             {
                 Assert.IsNotNull(m);
                 Assert.AreEqual("Standard", m.shader.name, m.name + ": Paper template clone");
                 Assert.IsTrue(m.IsKeywordEnabled("_NORMALMAP"), m.name);
                 Assert.AreEqual("PaperFibre_Albedo", m.mainTexture != null ? m.mainTexture.name : null, m.name + " fibre albedo");
-                var bump = m.GetTexture(WorkshopView.BumpMapProperty);
+                var bump = m.GetTexture(Materials.BumpMapProperty);
                 Assert.AreEqual("PaperFibre_NormalGL", bump != null ? bump.name : null, m.name + " fibre normal");
-                Assert.AreEqual(0.1f, m.GetFloat(WorkshopView.GlossinessProperty), 1e-4f, m.name + " smoothness 0.1");
+                Assert.AreEqual(0.1f, m.GetFloat(Materials.GlossinessProperty), 1e-4f, m.name + " smoothness 0.1");
             }
-            Assert.AreNotEqual(front.color, back.color, "two-sided colour");
-            Assert.Greater(back.color.grayscale, 0.85f, "white back side stays the brightest surface");
-
-            var table = _rig.App.Table;
             foreach (var r in table.GetComponentsInChildren<MeshRenderer>(true))
             {
-                if (r.name != WorkshopView.SheetRendererStatic && r.name != WorkshopView.SheetRendererFlap) continue;
-                Assert.AreSame(front, r.sharedMaterials[0], r.name + " front submesh");
-                Assert.AreSame(back, r.sharedMaterials[1], r.name + " back submesh");
+                if (r.name != FoldTable.SheetRendererStatic && r.name != FoldTable.SheetRendererFlap) continue;
+                Assert.AreSame(table.PaperFrontMaterial, r.sharedMaterials[0], r.name + " front submesh");
+                Assert.AreSame(table.PaperBackMaterial, r.sharedMaterials[1], r.name + " back submesh");
             }
 
             Assert.IsFalse(w.ContactShadow.activeSelf, "no sheet → no contact shadow");
@@ -400,7 +418,7 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.AreEqual("Standard", m.shader.name, r.name + ": Normal template clone");
             Assert.IsTrue(m.IsKeywordEnabled("_NORMALMAP"), r.name);
             Assert.AreEqual(albedo, m.mainTexture != null ? m.mainTexture.name : null, r.name + " albedo");
-            var bump = m.GetTexture(WorkshopView.BumpMapProperty);
+            var bump = m.GetTexture(Materials.BumpMapProperty);
             Assert.AreEqual(normal, bump != null ? bump.name : null, r.name + " normal map");
             Assert.AreEqual(ShadowCastingMode.On, r.shadowCastingMode, r.name + " casts shadows (no light leaks)");
         }

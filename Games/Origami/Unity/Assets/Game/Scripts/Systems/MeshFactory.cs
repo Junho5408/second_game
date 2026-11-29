@@ -115,6 +115,45 @@ namespace Origami.Runtime.Systems
             return Finish("Cylinder", v, n, t);
         }
 
+        /// <summary>
+        /// Upright cylinder like <see cref="Cylinder(float, float, int)"/> with <b>world-scaled UVs</b> and tangents (ORIGAMI-028:
+        /// logs, bin, candle): side u = arc length / <paramref name="metresPerTile"/> (around), v = height / tile (up); caps planar
+        /// (x, z) / tile. Lay it on its side with a rotation for logs (v then runs along the log).
+        /// </summary>
+        public static Mesh Cylinder(float radius, float height, float metresPerTile, int segments = 24)
+        {
+            RequirePositive(radius, nameof(radius));
+            RequirePositive(height, nameof(height));
+            RequirePositive(metresPerTile, nameof(metresPerTile));
+            segments = Math.Max(3, segments);
+            var v = new List<Vector3>();
+            var n = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var t = new List<int>();
+            float around = 2f * Mathf.PI * radius / metresPerTile;
+            for (int i = 0; i <= segments; i++)
+            {
+                var d = Dir(i, segments);
+                float u = around * i / segments;
+                AddUv(v, n, uv, d * radius, d, u, 0f);
+                AddUv(v, n, uv, d * radius + Vector3.up * height, d, u, height / metresPerTile);
+            }
+            for (int i = 0; i < segments; i++)
+            {
+                int a = i * 2, b = a + 2, c = a + 3, top = a + 1;
+                t.Add(a); t.Add(c); t.Add(b);
+                t.Add(a); t.Add(top); t.Add(c);
+            }
+            int capStart = v.Count;
+            Cap(v, n, t, radius, height, segments, true);
+            Cap(v, n, t, radius, 0f, segments, false);
+            for (int i = capStart; i < v.Count; i++) uv.Add(new Vector2(v[i].x / metresPerTile, v[i].z / metresPerTile));
+            var m = Finish("CylinderUV", v, n, t);
+            m.SetUVs(0, uv);
+            m.RecalculateTangents();
+            return m;
+        }
+
         /// <summary>UV sphere centred on the origin (segments around, segments / 2 rings).</summary>
         public static Mesh Sphere(float radius, int segments = 16)
         {

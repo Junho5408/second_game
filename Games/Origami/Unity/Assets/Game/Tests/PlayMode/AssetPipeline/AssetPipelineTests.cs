@@ -9,20 +9,25 @@ namespace Origami.Tests.PlayMode.AssetPipeline
     /// ORIGAMI-017: proves the code-only import pipeline (gen_meta minimal metas + Editor/ArtImportRules) with the CC0
     /// samples in Art/_PipelineSample/Resources/_PipelineSample/ (credits: Art/_PipelineSample/CREDITS.md).
     /// ORIGAMI-019: the animated sample <c>_PipelineSample/CasualMale</c> was deleted (byte-identical duplicate, DECISIONS
-    /// 2026-11-28); the character checks now use the game's <c>Characters/Crafter</c> (the same file).
-    /// Checks: load from Resources, mesh + material present, materials use the built-in "Standard" shader (matte),
-    /// the animated character imports Legacy clips playable by the Animation component without an AnimatorController,
-    /// and sampling a clip at two explicit times moves bones. Everything is synchronous (<c>[Test]</c>, explicit
-    /// sample times) — nothing depends on frame timing.
+    /// 2026-11-28) and the character checks used the game's <c>Characters/Crafter</c>. ORIGAMI-028 (ARCHITECTURE §14.2: clean the
+    /// animation part up before the Crafter is deleted in ORIGAMI-032): the game has no animated model since first person
+    /// (ORIGAMI-027), so the skinned-mesh and Legacy-clip checks are removed with the Crafter; a future animated model (e.g. hands,
+    /// §14.6) brings its own test. The night-set model check (<see cref="NightSetModel_LoadsWithNamedStandardMaterials_AndImporterRules"/>)
+    /// replaces the character as the second model of this regression test.
+    /// Checks: load from Resources, mesh + material present, materials use the built-in "Standard" shader, the importer rules ran.
+    /// Everything is synchronous (<c>[Test]</c>) — nothing depends on frame timing.
     /// </summary>
     public class AssetPipelineTests
     {
         private const string ChairKey = "_PipelineSample/Chair";
-        private const string CharacterKey = "Characters/Crafter";
+        private const string NightModelKey = "Props/Desk";
         private const string TextureKey = "_PipelineSample/PaperSwatch";
         private const string SampleFolder = "Assets/Game/Art/_PipelineSample/Resources/_PipelineSample/";
         private const string TexturePath = SampleFolder + "PaperSwatch.png";
-        private const string CharacterFolder = "Assets/Game/Art/Characters/Resources/Characters/";
+        private const string NightModelPath = "Assets/Game/Art/Props/Resources/Props/Desk.fbx";
+
+        // ArtImportRules kind values for the night sets (C-196): "Wood_Desk" → wood, smoothness 0.2, metallic 0.
+        private const float WoodSmoothness = 0.2f;
 
         // Values forced by Editor/ArtImportRules (Version 2). They differ from Unity's import defaults
         // (smoothness from FBX shininess, e.g. 0.31; aniso 1; max size 2048), so passing proves the rules ran.
@@ -104,97 +109,29 @@ namespace Origami.Tests.PlayMode.AssetPipeline
         }
 
         [Test]
-        public void Character_LoadsWithSkinnedMeshBonesAndMaterials()
+        public void NightSetModel_LoadsWithNamedStandardMaterials_AndImporterRules()
         {
-            var go = Spawn(CharacterKey);
-            var skins = go.GetComponentsInChildren<SkinnedMeshRenderer>();
-            Assert.That(skins.Length, Is.GreaterThan(0), "character has no SkinnedMeshRenderer");
-            foreach (var s in skins)
+            var go = Spawn(NightModelKey);
+            var renderers = go.GetComponentsInChildren<MeshRenderer>(true);
+            Assert.That(renderers.Length, Is.GreaterThan(0), "desk has no MeshRenderer");
+            foreach (var r in renderers)
             {
-                Assert.IsNotNull(s.sharedMesh, "SkinnedMeshRenderer without mesh");
-                Assert.That(s.sharedMesh.vertexCount, Is.GreaterThan(0));
-                Assert.That(s.bones.Length, Is.GreaterThan(0), "skinned mesh without bones");
-                AssertMatteStandard(s.sharedMaterials, "character", CharacterFolder);
+                var mf = r.GetComponent<MeshFilter>();
+                Assert.IsNotNull(mf != null ? mf.sharedMesh : null, r.name + ": no mesh");
+                foreach (var m in r.sharedMaterials)
+                {
+                    Assert.IsNotNull(m, "empty material slot");
+                    Assert.AreEqual("Standard", m.shader.name, m.name + ": ArtImportRules sets the built-in Standard shader");
+                    Assert.AreEqual(0f, m.GetFloat("_Metallic"), 1e-4f, m.name + " metallic (wood)");
+                    Assert.AreEqual(WoodSmoothness, m.GetFloat("_Glossiness"), 1e-4f, m.name + " smoothness (wood kind)");
+                    Assert.IsTrue(m.IsKeywordEnabled("_NORMALMAP"), m.name + ": <Model>_NormalGL bound with its keyword");
+                    Assert.IsNotNull(m.mainTexture, m.name + ": <Model>_Albedo bound");
+                }
             }
-            AssertModelImporterRules(CharacterFolder + "Crafter.fbx");
+            AssertModelImporterRules(NightModelPath);
             var b = RendererBounds(go);
-            Assert.That(b.size.y, Is.GreaterThan(0f), "character bounds are empty: " + b);
-            TestContext.WriteLine($"Crafter bounds size (m, file scale): {b.size}, center {b.center}");
-        }
-
-        [Test]
-        public void Character_HasLegacyClipsOnAnimationComponent_WithoutAnimator()
-        {
-            var go = Spawn(CharacterKey);
-            var anim = go.GetComponent<Animation>();
-            Assert.IsNotNull(anim, "Legacy import should put an Animation component on the model root");
-            Assert.IsNull(go.GetComponentInChildren<Animator>(), "no Animator expected (Legacy, no AnimatorController)");
-            var names = ClipNames(anim);
-            TestContext.WriteLine("Clips: " + string.Join(", ", names));
-            Assert.That(names.Count, Is.GreaterThanOrEqualTo(2));
-            foreach (AnimationState state in anim)
-            {
-                Assert.IsTrue(state.clip.legacy, state.name + " is not a legacy clip");
-                Assert.That(state.clip.length, Is.GreaterThan(0f), state.name + " has zero length");
-            }
-            Assert.IsNotNull(FindClip(anim, "Walk"), "no Walk clip: " + string.Join(", ", names));
-            Assert.IsNotNull(FindClip(anim, "Idle"), "no Idle clip: " + string.Join(", ", names));
-        }
-
-        [Test]
-        public void Character_ClipNames_LoseArmaturePrefix()
-        {
-            var go = Spawn(CharacterKey);
-            var anim = go.GetComponent<Animation>();
-            Assert.IsNotNull(anim);
-            var names = ClipNames(anim);
-            CollectionAssert.Contains(names, "Walk", "ArtImportRules should rename \"CharacterArmature|Walk\" to \"Walk\"");
-            Assert.IsFalse(names.Any(n => n.Contains("|")), "clip names still contain '|': " + string.Join(", ", names));
-        }
-
-        [Test]
-        public void Character_SamplingWalkAtTwoTimes_MovesBones_ViaAnimationComponent()
-        {
-            var go = Spawn(CharacterKey);
-            var anim = go.GetComponent<Animation>();
-            Assert.IsNotNull(anim);
-            var walk = FindClip(anim, "Walk");
-            Assert.IsNotNull(walk, "no Walk clip");
-            var state = anim[walk];
-
-            // Runtime convention (CODING_CONVENTION "Art assets"): speed 0, time set from dt, Sample().
-            anim.Stop();
-            state.enabled = true;
-            state.weight = 1f;
-            state.speed = 0f;
-
-            state.time = 0.25f * state.length;
-            anim.Sample();
-            var a = Pose(go.transform);
-            state.time = 0.75f * state.length;
-            anim.Sample();
-            var b = Pose(go.transform);
-
-            AssertPoseChanged(a, b, "Animation.Sample");
-        }
-
-        [Test]
-        public void Character_ClipSampleAnimation_MovesBones()
-        {
-            var go = Spawn(CharacterKey);
-            var anim = go.GetComponent<Animation>();
-            Assert.IsNotNull(anim);
-            var walk = FindClip(anim, "Walk");
-            Assert.IsNotNull(walk, "no Walk clip");
-            var clip = anim[walk].clip;
-            anim.Stop();
-
-            clip.SampleAnimation(go, 0.25f * clip.length);
-            var a = Pose(go.transform);
-            clip.SampleAnimation(go, 0.75f * clip.length);
-            var b = Pose(go.transform);
-
-            AssertPoseChanged(a, b, "AnimationClip.SampleAnimation");
+            Assert.That(b.size.x > 0f && b.size.y > 0f && b.size.z > 0f, "desk bounds are empty: " + b);
+            TestContext.WriteLine($"Desk bounds size (m, file scale): {b.size}, center {b.center}");
         }
 
         [Test]
@@ -284,57 +221,5 @@ namespace Origami.Tests.PlayMode.AssetPipeline
         }
 
         private static string Describe(Object o) => o == null ? "null" : $"{o.GetType().Name} '{o.name}'";
-
-        private static List<string> ClipNames(Animation anim)
-        {
-            var names = new List<string>();
-            foreach (AnimationState s in anim) names.Add(s.name);
-            return names;
-        }
-
-        /// <summary>Clip state name equal to <paramref name="key"/> or ending in "|key" (robust to the rename rule).</summary>
-        private static string FindClip(Animation anim, string key)
-        {
-            foreach (AnimationState s in anim)
-            {
-                if (s.name == key || s.name.EndsWith("|" + key, System.StringComparison.Ordinal)) return s.name;
-            }
-            return null;
-        }
-
-        private static Dictionary<Transform, (Vector3 pos, Quaternion rot)> Pose(Transform root)
-        {
-            var pose = new Dictionary<Transform, (Vector3, Quaternion)>();
-            foreach (var t in root.GetComponentsInChildren<Transform>(true))
-            {
-                if (t != root) pose[t] = (t.localPosition, t.localRotation);
-            }
-            return pose;
-        }
-
-        private static void AssertPoseChanged(
-            Dictionary<Transform, (Vector3 pos, Quaternion rot)> a,
-            Dictionary<Transform, (Vector3 pos, Quaternion rot)> b,
-            string how)
-        {
-            var maxAngle = 0f;
-            var maxMove = 0f;
-            string bone = null;
-            foreach (var kv in a)
-            {
-                var other = b[kv.Key];
-                var angle = Quaternion.Angle(kv.Value.rot, other.rot);
-                var move = (kv.Value.pos - other.pos).magnitude;
-                if (angle > maxAngle)
-                {
-                    maxAngle = angle;
-                    bone = kv.Key.name;
-                }
-                maxMove = Mathf.Max(maxMove, move);
-            }
-            TestContext.WriteLine($"{how}: max bone rotation change {maxAngle:F2} deg ({bone}), max local move {maxMove:F4}");
-            Assert.That(maxAngle > 1f || maxMove > 1e-3f,
-                $"{how}: sampling Walk at 25% and 75% did not move any bone (max {maxAngle} deg, {maxMove})");
-        }
     }
 }

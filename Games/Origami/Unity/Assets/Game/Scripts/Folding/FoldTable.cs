@@ -130,6 +130,18 @@ namespace Origami.Runtime.Folding
         /// <summary>The yellow ball / green ring / red dashes were rendered in the last update (host guide shown, not animating).</summary>
         public bool GuideMarkersVisible { get; private set; }
 
+        /// <summary>
+        /// The sheet's materials (C-191, ORIGAMI-028): front = coloured side, back = white side — clones of the <c>Paper</c> template
+        /// with the fibre albedo/normal maps and smoothness 0.1 (<see cref="Materials.PaperSheet"/>), shared by the static sheet and the
+        /// folding flap, owned and destroyed by this table. Without the generated templates they fall back to <c>Materials.Lit</c>.
+        /// </summary>
+        public Material PaperFrontMaterial { get; private set; }
+
+        public Material PaperBackMaterial { get; private set; }
+
+        /// <summary>Names of the sheet renderers (static sheet, folding flap).</summary>
+        public const string SheetRendererStatic = "Static", SheetRendererFlap = "Flap";
+
         /// <summary>Vertex count of the static paper mesh (for tests).</summary>
         public int PaperVertexCount => _paperMesh != null ? _paperMesh.vertexCount : 0;
 
@@ -286,11 +298,15 @@ namespace Origami.Runtime.Folding
             root.transform.SetParent(_space, false);
             _paperRoot = root.transform;
 
-            var paperMats = new[] { Track(Materials.Lit(FrontColor)), Track(Materials.Lit(BackColor)), Track(Materials.Unlit(Color.white)) };
+            // The hero paper (ORIGAMI-028, moved here from WorkshopView, DECISIONS 2026-11-29): Paper-template clones with the fibre
+            // maps (C-190 Materials.PaperSheet) for the coloured front and white back submeshes; submesh 2 = the unlit edge shade.
+            PaperFrontMaterial = Track(Materials.PaperSheet(FrontColor));
+            PaperBackMaterial = Track(Materials.PaperSheet(BackColor));
+            var paperMats = new[] { PaperFrontMaterial, PaperBackMaterial, Track(Materials.Unlit(Color.white)) };
             _paperMesh = PaperMeshBuilder.NewMesh("PaperStatic");
-            MakeRenderer("Static", _paperRoot, _paperMesh, paperMats, true);
+            MakeRenderer(SheetRendererStatic, _paperRoot, _paperMesh, paperMats, true);
             _flapMesh = PaperMeshBuilder.NewMesh("PaperFlap");
-            _flapGo = MakeRenderer("Flap", _paperRoot, _flapMesh, paperMats, true);
+            _flapGo = MakeRenderer(SheetRendererFlap, _paperRoot, _flapMesh, paperMats, true);
             _flapGo.SetActive(false);
             _creaseMesh = PaperMeshBuilder.NewMesh("Creases");
             MakeRenderer("Creases", _paperRoot, _creaseMesh, new[] { Track(Materials.Unlit(Color.white)) }, false);

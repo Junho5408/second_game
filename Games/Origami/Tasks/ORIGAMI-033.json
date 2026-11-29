@@ -2,7 +2,8 @@
   "acceptance_criteria": [
     "ARCHITECTURE §7·C-190 등에 실제 조명·후처리 값(Scripts/Systems/README 표) 반영, 0.5초→0.6초(ARCHITECTURE.md:128), 그림자 조명 배분 결정 기록",
     "025·027·028에서 생긴 공개 API 차이 반영",
-    "코드 변경 없음"
+    "코드 변경 없음",
+    "QA 030 O-1: 반복 소리(amb_*)는 OnPreprocessAudio로 DecompressOnLoad 지정해 Unity 안에서도 이음새 시험이 실제로 돌게; ARCHITECTURE §14.10·C-197의 작업 번호(029→030/031) 정정; '코드 변경 없음' 항목은 Editor 가져오기 규칙만 예외"
   ],
   "agent": "architect",
   "base_commit": null,
@@ -12,7 +13,8 @@
   ],
   "description": "",
   "file_scope": [
-    "Games/Origami/Docs/tech/"
+    "Games/Origami/Docs/tech/",
+    "Games/Origami/Unity/Assets/Game/Editor/"
   ],
   "notes": [],
   "priority": "high",

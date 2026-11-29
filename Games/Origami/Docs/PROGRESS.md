@@ -72,5 +72,5 @@
 | ORIGAMI-025 책상 구석 시험 장면 | developer | COMPLETED — 리뷰 1회 반려 후 통과, CI 46236803971: desk 0.084·seated 0.201·종이 0.725 (strict 통과), 사용자에게 스크린샷 전달 |
 | ORIGAMI-026 방 전체 에셋 | content-designer | 진행 |
 | ORIGAMI-027 1인칭 | developer | 진행 |
-| ORIGAMI-030 효과음 에셋 | content-designer | 진행 |
+| ORIGAMI-030 효과음 에셋 | content-designer | COMPLETED — 15종 28개 0.54MB, 변형 간 음량 ≤0.42dB, CI AudioSet 31+1 미검증 |
 | ORIGAMI-028 방 전체 밤 공방 · 029 월드 UI · 031 소리 연결 · 032 옛 에셋 삭제 · 033 문서 | | 대기 |

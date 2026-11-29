@@ -1,6 +1,6 @@
 # Origami 코딩 규칙 (v2)
 
-> 담당: architect · 갱신 ORIGAMI-008 (v1: ORIGAMI-002), ORIGAMI-017(아트 에셋 규칙), ORIGAMI-023(1인칭·밤 공방: 재질·조명·소리·테스트 배치·ShotTour 예외·예산), ORIGAMI-033(구현 동기화: 작업 번호, 방 부품·조명 규칙, 소리 가져오기 규칙). 계획 때의 작업 이름과 실제 ID의 대응은 ARCHITECTURE §13.1. v1 규칙 중 그대로 유효한 것은 그대로 두고 v2 모듈·수치 규칙을 더했다.
+> 담당: architect · 갱신 ORIGAMI-008 (v1: ORIGAMI-002), ORIGAMI-017(아트 에셋 규칙), ORIGAMI-023(1인칭·밤 공방: 재질·조명·소리·테스트 배치·ShotTour 예외·예산), ORIGAMI-033(구현 동기화: 작업 번호, 방 부품·조명 규칙, 소리 가져오기 규칙), ORIGAMI-036(GUI 화면 크기 규칙 = `GuiLayout`, 월드 색 `#C0301C`, 소리·애니메이션 문구를 코드에 맞춤). 계획 때의 작업 이름과 실제 ID의 대응은 ARCHITECTURE §13.1. v1 규칙 중 그대로 유효한 것은 그대로 두고 v2 모듈·수치 규칙을 더했다.
 
 ## Core (Assets/Game/Core)
 
@@ -54,7 +54,7 @@
 
 - 네임스페이스 = 폴더: `Origami.Runtime.Systems`, `.Folding`, `.Book`, `.Gameplay`, `.UI`, `.World`(029), `.Audio`(031), 루트 `Origami.Runtime`(Bootstrap). 새 폴더도 `Scripts/Origami.Runtime.asmdef` 하나가 컴파일한다(asmdef 추가 없음).
 - 게임 규칙·화면 전이·문구는 Core에 있다. Runtime은 입력 읽기, 그리기, 애니메이션, 카메라만. 버튼 핸들러는 `ScreenFlow` 메서드(또는 `BookPanel.Click…`)만 부른다.
-- **Update는 `OrigamiApp` 하나.** 다른 컴포넌트는 `ProcessFrame`/`Tick`/`Refresh`/`Observe`를 공개하고 `OrigamiApp`이 정해진 순서로 부른다(C-193). 시간은 인자 `dt`로만 받는다(`Time.deltaTime`을 읽는 곳은 `OrigamiApp.Update` 한 곳). 불꽃·촛불 흔들림도 `dt` 누적 시간 + 고정 시드 함수.
+- **Update는 `OrigamiApp` 하나.** 다른 컴포넌트는 `ProcessFrame`/`Tick`/`Refresh`/`Observe`를 공개하고 `OrigamiApp`이 정해진 순서로 부른다(C-193; `WorldProps`는 `WorkshopView.Tick` 안에서, 029). 시간은 인자 `dt`로만 받는다(`Time.deltaTime`을 읽는 곳은 `OrigamiApp.Update` 한 곳). 불꽃·촛불 흔들림도 `dt` 누적 시간 + 고정 시드 함수.
 - **예외 — `Systems/ShotTour`**(CI 스크린숏 디버그 도구, C-198, ARCHITECTURE §2·A2-29): 자체 코루틴(`StartCoroutine`)으로 돌고, 프레임 시간 측정에만 `Time.unscaledDeltaTime`을 읽고, Systems에 있으면서 Gameplay(`OrigamiApp` 내부 훅, `CameraRig`, `FoldTable`)를 참조한다. 이 세 가지는 `ShotTour`에만 허용되며 다른 코드가 따라 하지 않는다. 게임 상태는 공개 `ScreenFlow` 명령으로만 만든다(`DebugApplyState`).
 - **OnGUI는 `OrigamiGui` 하나.** 다른 UI 컴포넌트는 `Draw(Rect)`만 공개한다.
 - 입력: 레거시 Input Manager만(`Input.GetKey/GetKeyDown/GetMouseButton*/mousePosition/mouseScrollDelta/GetAxisRaw("Mouse X"/"Mouse Y")`, `Application.isFocused`), 읽는 곳은 `InputReader` 한 곳. 커서 잠금 결정은 `CursorPolicy.Locked` 하나, 적용(`Cursor.lockState`)은 `CursorPolicy.Apply` 하나. `com.unity.inputsystem` 쓰지 않음. 읽기(`Read`)와 처리(`ProcessFrame(InputFrame, dt)`)를 분리해 테스트는 처리만 호출한다.
@@ -64,15 +64,15 @@
 - Unity 객체 null 검사는 `!= null`(가짜 null 주의). public 프로퍼티는 진짜 null로 정규화.
 - 로그(`Debug.LogError`/`LogException`)를 정상 경로에서 내지 않는다(PlayMode 테스트가 실패함 — v1 리뷰 W-5). 대체 경로(글꼴·셰이더 없음)는 조용히 기본값으로. 템플릿 재질·소리 파일이 없을 때는 `LogWarning` 한 번만(오류 아님).
 - 조명·품질: 실시간 빛은 `NightLights`(025·028)의 빛 표(`Lights`) 한 곳에서 만들고 한도를 지킨다 — 빛 6개, 그림자 있는 빛 ≤ 2(지금은 둘 다 책상, A2-30), 방향광 없음, `QualitySettings.pixelLightCount = 6`, `shadowDistance = 12`, `shadowResolution = High`, 안개 금지(ARCHITECTURE §7). 빛을 더하려면 표의 행을 바꾸고(개수 6 유지) 시험·§7 표를 같이 고친다. 세기는 `lightsUseLinearIntensity = false` 기준(Linear 플레이어에서 ≈ (색 × 세기)^2.2)이라 0.2 단위로 조정하고 CI 플레이어 스크린숏으로 확인한다. 흔들림은 `Flicker`(고정 시드)만, 시간은 `WorkshopView.Tick(dt)` 누적. 전역 렌더 설정은 값이 다를 때만 쓴다. 후처리 볼륨은 `PostVolume` 한 곳(레이어 0, `Camera.main`의 `PostProcessLayer` 재사용).
-- 소리: `AudioSource`는 `SoundBoard`만 만든다. 일회성 소리는 `SoundBoard.Play` 하나로(요청 기록 = 테스트 근거, C-197). 소리는 규칙 상태를 읽기만 한다.
+- 소리: `AudioSource`·`AudioListener`는 `SoundBoard`만 만든다. 일회성 소리는 `SoundBoard.Play`(책 펴기·닫기의 고정 변형은 내부 `PlayVariant`) 경로 하나로(요청 기록 = 테스트 근거, C-197). 크기는 `SoundIds.PlayVolume`(표 크기 × 파일 크기 보정)만. 소리는 규칙 상태를 읽기만 하고, 새 신호를 만들지 않고 공개 상태 변화(`IsAnimating` 등)를 관찰한다.
 - `Vec2`(double) ↔ `Vector2/Vector3`(float) 변환은 경계 한 곳(헬퍼)에서. Core로 돌려보내는 좌표는 Runtime에서 반올림하지 않는다.
 
 ## UI (IMGUI)
 
 - v1 결정 A-2 유지: **IMGUI(`OnGUI`)**. 문자열은 `Refresh`에서 미리 만들고 `OnGUI`는 그리기와 버튼만.
 - `GUIStyle`/`Font`는 `OnGUI` 안에서 지연 생성. 한글 글꼴 `KoreanFont.Get(size)`(v1 파일 그대로, 수정 금지).
-- 화면 좌표·크기·색은 private 상수이며 계약이 아니다. 기준 해상도 1280×720, `GUI.matrix` 배율 허용. 책은 앉음에서 화면 왼쪽 45%, 책장에서 전체. 예외로 계약에 적힌 값: 걷기 HUD = 동전 + 돈 한 줄(금색 `#F9CA20`), 가운데 점 4/8 px @1080p(C-194).
-- 방 안 글자(월드 UI)는 숫자·"×"·"."·아이콘만, 코드로 그린 `Texture2D`. 한국어는 IMGUI 패널에만(C-195, CONTENT §6.7).
+- 화면 좌표·크기·색은 private/internal 상수이며 계약이 아니다. **화면 크기 규칙은 `GuiLayout` 하나**(ORIGAMI-034, C-194): GUI 단위 = 화면 높이의 1/720(`GuiLayout.RefHeight` = 720, `Scale` = min(높이 / 720, 폭 / `MinWidth` 960) — 4:3보다 좁을 때만 폭 기준), `GUI.matrix` 균등 배율로 적용. 고정 기준 해상도 상자(옛 1280×720)는 쓰지 않는다 — GUI 공간은 화면 전체(높이 ≥ 720, 폭 ≥ 960)이고 모든 상자는 화면 가장자리에 붙인다. 글은 자르지 않고 `GuiLayout.Wrap`으로 줄을 바꾼다. 새 위치·크기는 `GuiLayout`의 순수 함수로 더한다(`OnGUI` 안에서 직접 계산하지 않음). 책은 앉음에서 화면 왼쪽 45 %(`GuiLayout.BookFraction`), 책장에서 여백 안 전체. 예외로 계약에 적힌 값: 걷기 HUD = 동전 + 돈 한 줄(금색 `#F9CA20`), 가운데 점 4/8 px × 화면 높이/1080(화면 픽셀, `GUI.matrix` 밖, C-194).
+- 방 안 글자(월드 UI)는 숫자·"×"·"."·아이콘만, 코드로 그린 `Texture2D`. 한국어는 IMGUI 패널에만(C-195, CONTENT §6.7). 색은 `World/WorldPalette` 한 곳: 잉크 `#2E170A`, 달력의 빨강 `#661710`(`RedInk`; 책상 책 천은 그 쪽으로 맞춘 색 보정), **가격표 인기 숫자 = 밝은 주홍 `#C0301C`(`PopularRed`) + 2 px 밑줄**(DECISIONS 2026-11-29 가격표 색 행, ORIGAMI-034). 카드 밝기도 `WorldPalette` 상수.
 - 도해·실루엣 그림은 `DiagramRaster`가 만든 `Texture2D`만(외부 이미지 없음). 쪽·보유 상태별 캐시.
 
 ## PlayMode 테스트 (Assets/Game/Tests/PlayMode)
@@ -99,7 +99,7 @@
 - 텍스처: 항상 Default 형식(노멀맵 이름 규칙 제외)·Texture2D·Sprite 아님 — 2D UI용 스프라이트는 Art가 아니라 코드로 만든다. 그대로 `Resources.Load<Texture2D>`. 노멀·`_MetalGloss`는 선형, 나머지 sRGB.
 - 머티리얼: 모델 안에 묻힘(추출 금지), "Standard", **재질마다** 이름으로 종류(나무 0.2 · 돌 0.05 · 천 0.05 · 종이 0.1 · 금속 0.55/금속 0.8 · 유리 0.9 + Fade · 기본 0.15)를 정하고 맵 유무대로 `_NORMALMAP`/`_METALLICGLOSSMAP`(`ArtImportRules`, `OnPreprocessMaterialDescription` + `OnPostprocessModel`). 옛 세트는 metallic 0·smoothness 0.15 고정. 재질 이름이 종류를 못 맞히면 그 이름의 낱말을 고치지 말고 `ArtImportRules`의 낱말 목록을 바꾸는 architect 작업을 요청한다. 런타임은 `Shader.Find`로 모델 셰이더를 찾지 않는다. 색은 `MaterialPropertyBlock`, 새 머티리얼이 필요하면 `new Material(sharedMaterial)` 복사 후 `OnDestroy`에서 파괴. 로드한 프리팹·공유 머티리얼·메시는 수정·파괴 금지. `RenderSettings.fog` 금지(§14.5).
 - 크기: 원본 배율에 기대지 않는다. `ModelFit`이 렌더러 경계로 맞춘다 — 작업 높이가 있는 가구는 축별 배율(평균에서 ±40% 넘으면 균등), 소품·문·창문은 균등, 바닥 가운데 정렬(§14.7). 충돌·상호작용은 계속 Core 상자 수학. Collider 없음.
-- 애니메이션: Legacy `Animation`. `playAutomatically = false`, 상태 `speed = 0`, `Tick(dt)`에서 `state.time` 진행 후 `anim.Sample()`(A2-17). 클립은 짧은 이름(`"Walk"`, `"Idle"`)으로 찾는다. Animator·AnimatorController·Playables 쓰지 않음.
+- 애니메이션: 지금 게임 코드에는 애니메이션 모델이 없다(1인칭, ORIGAMI-027에서 `CharacterView`·`CharacterClips` 삭제, ARCHITECTURE §14.6). 다시 넣으면 Legacy `Animation`: `playAutomatically = false`, 상태 `speed = 0`, `Tick(dt)`에서 `state.time` 진행 후 `anim.Sample()`(A2-17), 클립은 짧은 이름으로 찾는다. Animator·AnimatorController·Playables 쓰지 않음.
 - 저장: **Git LFS 쓰지 않음** — 일반 git 블롭(`.gitattributes`에서 `binary`). 에셋·파일당 ≤ 3 MB, 작업 트리 ≤ 50 MB를 커밋 전에 `du -b`로 확인. `git lfs ls-files`는 비어 있어야 한다(DECISIONS 2026-11-28).
 
 ## 공통

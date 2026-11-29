@@ -9,7 +9,7 @@
 | 결정 | 내용 |
 |---|---|
 | 관찰 | 이전 `Observe`와 비교(스냅샷·`LastSheetChange`·`PendingSettlement`·테이블 애니메이션). 거부된 명령은 상태가 그대로라 소리 0(R-019). 새 런(Reset)·`DebugApplyState`(`Rebaseline`) 직후 첫 관찰은 기준값만 |
-| 접기 끝 | `FoldTable`에 애니메이션 끝 일련번호가 없어(C-191 대기) 공개 상태로 판단: Folded/Creased 수락 → 대기, `IsAnimating`이 거짓인 첫 관찰에서 요청. 테이블 끌기는 0.4/0.6초 뒤, 흐름에 직접 낸 접기(애니메이션 없음)는 바로. 새 변화가 애니메이션을 끊으면 대기 소리를 먼저 낸다 |
+| 접기 끝 | `FoldTable`에 애니메이션 끝 일련번호가 없어(C-191: 만들지 않기로 함, ORIGAMI-036 반영) 공개 상태로 판단: Folded/Creased 수락 → 대기, `IsAnimating`이 거짓인 첫 관찰에서 요청. 테이블 끌기는 0.4/0.6초 뒤, 흐름에 직접 낸 접기(애니메이션 없음)는 바로. 새 변화가 애니메이션을 끊으면 대기 소리를 먼저 낸다 |
 | 책 | 펴기 = `book_1`(bookOpen), 닫기 = `book_2`(bookClose) — 차례 돌림 대신 파일 내용에 맞춤 |
 | 동전 | `OwnedModelIds` 증가 1당 1번. 정산 = 새 `PendingSettlement` → `sleep` + `Lines.Count`번을 0.12초 간격으로 `Tick`에서 |
 | 기록 크기 | `Requests`는 최근 `MaxRequests`(4096)개만, `TotalRequests`는 전체 수(리뷰 W-1) |
@@ -19,7 +19,7 @@
 
 | id | 표 | 파일 (dBFS) | 재생 |
 |---|---|---|---|
-| amb_room / amb_fire | 0.20 / 0.70 | (반복) | 0.20 / 0.70 |
+| amb_room / amb_fire | 0.20 / 0.70 | (반복, 12 s / 24 s) | 0.20 / 0.70 |
 | step | 0.35 | −22 | 0.441 |
 | chair, paper_take, paper_unfold, book, sleep | 0.50, 0.50, 0.50, 0.50, 0.40 | −20 | 그대로 |
 | paper_fold, paper_crease | 0.60 | −20 | 0.60 |
@@ -29,4 +29,5 @@
 | coin | 0.60 | −23.5 | 0.898 |
 
 일시정지 덮개(PauseMenu·ConfirmNewRun) 동안 모든 소스 크기 × 0.3(`MasterVolume`). 플레이테스트(F-014 AC-06)로 조정한다.
+창 포커스를 잃어도 코드는 소리를 멈추지 않지만, 실제로 계속 들리는지는 `runInBackground`(ProjectSettings 없음 = Unity 기본값)에 달려 있어 미검증이다(리뷰 031 W-4, 플레이테스트 항목).
 시험: `Tests/PlayMode/Audio/SoundBoardTests.cs`(요청 기록 + AudioSource 설정, 오디오 장치 불필요).

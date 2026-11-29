@@ -6,7 +6,7 @@
     "No file outside Docs/tech and the listed READMEs changed; verify_core passes"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "d777dd64f437d7cf50ee7a467fdffd8ea80e6115",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-031"
@@ -20,11 +20,18 @@
     "Games/Origami/Unity/Assets/Game/Scripts/UI/README.md",
     "Games/Origami/Unity/Assets/Game/Scripts/World/README.md"
   ],
-  "notes": [],
+  "notes": [
+    "Docs only (8f0891d). verify_core 735/735 PASS, check_scope OK. Open: DECISIONS row 75 says seated close = book-screen '닫기' button; code has the right-column '책' toggle button (no 닫기 in seated) — docs follow code.",
+    "QA pass: all 4 AC verified by grep; verify_core 735/735; check_meta OK"
+  ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "core-tests": "pass",
+    "qa": "pass",
+    "review": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-036",
   "title": "최종 기술 문서·README 동기화 (코드 실제 값)",
   "verification": [

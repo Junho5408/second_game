@@ -208,6 +208,7 @@ namespace Origami.Runtime.Gameplay
             // (6) aim and highlight, (7) room.
             UpdateAim();
             RefreshWorkshop();
+            _workshop.Tick(dt);
 
             // (9) cursor, GUI.
             ApplyCursor();

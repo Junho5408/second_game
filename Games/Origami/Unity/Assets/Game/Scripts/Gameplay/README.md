@@ -39,7 +39,7 @@ Core(`RoomLayout`)의 충돌·상호작용 상자는 그대로다. 새 소품은
 | 소품(모델) | 책상 뒤 끝(z ≥ 1.9): 등잔 (1.95, 1.95), 놋쇠 단지 (2.17, 1.95), 회중시계 (2.40, 1.95) 요 180, 가위 (2.78, 1.95) 요 90(0.18 m, x 방향), 안경 (3.02, 1.97) 요 180. 판매대 등불 `Props/Lantern` (3.3, 1.82, −2.3) + 천장까지 쇠막대. 상자 `Props/Crate` 남동 구석 (3.78, 0, −2.55) 요 90, 책장 위 (0.25, 2.0, 2.75) Scale(0.8). 연필·메모장은 배치하지 않음(025 F-1) |
 | 소품(코드) | 러그 (0, 0) 2.0 × 1.4(DarkWood 테 0.06 + `RugWeave` × (0.55, 0.38, 0.34), 높이 0.012), 칠판 (2.5, 1.65) 0.80 × 0.55 남쪽 벽(`Chalkboard` × (0.77, 0.90, 0.82), DarkWood 틀, 놋쇠 모서리, 앞면 z = −2.98 — 그림은 029), 침대 촛불: 서쪽 벽 선반 0.25 × 0.12 윗면 1.12, 놋쇠 접시·꽂이, 밀랍 초 r 0.011 × 0.09, 심지, 불꽃 1.27 |
 | 반사 | 방 상자 반사 탐침 1개, 방을 다 만든 뒤 한 번 렌더(`ReflectionRenderCount` = 1) — 놋쇠(단지·등잔·시계·손잡이)가 방을 비춤 |
-| 흔들림 | `Tick(dt)`가 누적 시간으로 벽난로·촛불 세기와 불꽃 카드 크기를 바꿈(고정 시드, 규칙 상태와 무관). **`OrigamiApp.ProcessFrame` 7단계에서 `Workshop.Tick(dt)`를 부르는 한 줄이 필요** — `OrigamiApp.cs`는 이 작업 범위 밖이라 Orchestrator가 다음 작업에서 연결(그 전까지는 기본 세기로 고정) |
+| 흔들림 | `Tick(dt)`가 누적 시간으로 벽난로·촛불 세기와 불꽃 카드 크기를 바꿈(고정 시드, 규칙 상태와 무관). `OrigamiApp.ProcessFrame` 7단계(`RefreshWorkshop()` 다음)에서 `Workshop.Tick(dt)`를 부른다 |
 | 종이 재질 | `FoldTable`이 자기 시트 재질을 만든다(`Materials.PaperSheet`, DECISIONS 2026-11-29). `WorkshopView`의 렌더러 이름 결합(`ApplyPaperLook`)은 삭제. 진열 칸도 `PaperSheet` |
 | 옛 아트 | Kenney·Crafter·옛 표면 키는 `ArtKeys`·테스트 어디에도 없음(`WorkshopView.LoadedModelKeys` 시험). 019 표 아래 내용은 기록용 |
 

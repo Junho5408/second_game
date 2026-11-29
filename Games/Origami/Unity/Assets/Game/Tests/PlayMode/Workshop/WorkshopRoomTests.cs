@@ -253,6 +253,26 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.AreEqual(before, w.FlickerTime, 1e-6f, "negative/NaN dt counts as 0");
         }
 
+        [Test]
+        public void ProcessFrame_DrivesTheFlicker_WithItsDt()
+        {
+            _rig = new WorkshopRig();
+            var w = _rig.App.Workshop;
+            float t0 = w.FlickerTime;
+            var fire = NightLights.Find(NightLights.FireplaceName);
+            var seen = new HashSet<float>();
+            for (int i = 0; i < 50; i++)
+            {
+                _rig.Frame(new InputFrame());
+                seen.Add(w.FireLight.intensity);
+            }
+            Assert.AreEqual(50 * WorkshopRig.Dt, w.FlickerTime - t0, 1e-3f, "OrigamiApp.ProcessFrame step 7 calls Workshop.Tick(dt)");
+            Assert.AreEqual(fire.IntensityAt(w.FlickerTime), w.FireLight.intensity, 1e-5f, "fire follows the accumulated time");
+            Assert.Greater(seen.Count, 10, "the fire changes from frame to frame");
+            _rig.Frame(new InputFrame(), float.NaN);
+            Assert.AreEqual(50 * WorkshopRig.Dt, w.FlickerTime - t0, 1e-3f, "NaN dt counts as 0");
+        }
+
         // ------------------------------------------------------------------ highlight
 
         [Test]

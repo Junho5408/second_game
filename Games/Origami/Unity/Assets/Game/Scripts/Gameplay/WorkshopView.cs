@@ -6,6 +6,7 @@ using Origami.Core.Game;
 using Origami.Core.Room;
 using Origami.Runtime.Folding;
 using Origami.Runtime.Systems;
+using Origami.Runtime.World;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -27,7 +28,7 @@ namespace Origami.Runtime.Gameplay
     /// (the Core table/chair), bookshelf (filled with code-built cloth books), counter (chest of drawers, top = the display slots),
     /// day bed, the iron waste bin (code), the hanging counter lantern, two crates, the oil lamp + brass jug, pocket watch, scissors and
     /// spectacles at the desk's back edge, the bedside candle on a wall shelf (code, brass maps), the chalkboard on the south wall
-    /// (code; its drawing is ORIGAMI-029's), the woven rug. Tints: desk <see cref="DeskTint"/>, bed <see cref="BedTint"/>, bookshelf
+    /// (code; the chalk drawing is <see cref="WorldProps"/>' <c>BoardView</c>), the woven rug. Tints: desk <see cref="DeskTint"/>, bed <see cref="BedTint"/>, bookshelf
     /// <see cref="BookshelfTint"/> (MaterialPropertyBlock <c>_Color</c>, no new material). A model that cannot be loaded is drawn
     /// with the pre-019 code meshes instead (<see cref="LoadModels"/> = false in tests).
     /// </para>
@@ -44,6 +45,8 @@ namespace Origami.Runtime.Gameplay
     /// shadow follows the sheet's outline box. The hero paper materials belong to <see cref="FoldTable"/> since ORIGAMI-028.
     /// <see cref="SetHighlight"/> brightens the target's renderers (+25 %, towards #FFC27A, property block). <see cref="Tick"/>
     /// advances the flicker clock (dt only, CODING_CONVENTION). No Update — <see cref="OrigamiApp"/> calls the view.
+    /// ORIGAMI-029: the child <see cref="WorldProps"/> (calendar, paper stack, desk book, price tags, chalk drawing, C-195) is
+    /// shown by <see cref="Refresh"/> and driven by <see cref="Tick"/> with the owning app's flow, table pointer and camera.
     /// </para>
     /// Placement and visual decisions: <c>Scripts/Gameplay/README.md</c>, lights: <c>Scripts/Systems/README.md</c>, <c>Art/ASSETS.md</c>.
     /// </summary>
@@ -230,6 +233,25 @@ namespace Origami.Runtime.Gameplay
         private string _tintedTarget;
         private bool _built;
         private bool _flickerFrozen;
+
+        private WorldProps _world;
+        private OrigamiApp _app;
+        private bool _worldBound;
+
+        /// <summary>
+        /// The room's information props (C-195, ORIGAMI-029): calendar, paper stack, desk book, price tags, chalk drawing — a child
+        /// <c>WorldProps</c> object. <see cref="Refresh"/> shows the snapshot on them; <see cref="Tick"/> drives their frame (paper
+        /// avoidance, desk-book click, tag pop-in) with the owning app's flow, table pointer and camera. Without an owning
+        /// <see cref="OrigamiApp"/> (stand-alone view in tests) they only show snapshots.
+        /// </summary>
+        public WorldProps WorldProps
+        {
+            get
+            {
+                Build();
+                return _world;
+            }
+        }
 
         /// <summary>Use the imported models (set before the component wakes, e.g. on an inactive GameObject; tests use false for the fallback).</summary>
         internal bool LoadModels { get; set; } = true;
@@ -424,20 +446,57 @@ namespace Origami.Runtime.Gameplay
             SetDusk(1f - used / (float)RuleConstants.DailySheets);
 
             UpdateContactShadow(snapshot?.Sheet?.State);
+
+            BindWorld();
+            _world.Show(snapshot);
         }
 
         /// <summary>
         /// Advances the flicker clock by <paramref name="dt"/> seconds (negative/NaN → 0) and applies it: fire and candle light
         /// intensities (<see cref="NightLights.Spec.IntensityAt"/>), fire flame card heights/widths and the candle flame. Pure
-        /// function of the accumulated time with fixed seeds (no rule state, R-001). The owner calls it once per frame.
+        /// function of the accumulated time with fixed seeds (no rule state, R-001). The owner calls it once per frame, after the
+        /// table (C-193 step 7); it then runs the <see cref="WorldProps"/> frame with the same dt (ORIGAMI-029).
         /// </summary>
         public void Tick(float dt)
         {
             Build();
+            float worldDt = float.IsNaN(dt) || dt < 0f ? 0f : dt;   // the props move even while the flicker is frozen (shots)
             if (float.IsNaN(dt) || dt < 0f || float.IsInfinity(dt) || _flickerFrozen) dt = 0f;
             _flickerTime += dt;
             if (_flickerTime > 3600f) _flickerTime -= 3600f;
             ApplyFlicker();
+            TickWorld(worldDt);
+        }
+
+        /// <summary>
+        /// Connects the world props to the owning app once its flow and table exist (World does not know Gameplay, ARCHITECTURE §2:
+        /// the view passes the flow and the table, C-195 <c>Bind</c>).
+        /// </summary>
+        private void BindWorld()
+        {
+            if (_worldBound) return;
+            if (_app == null) _app = GetComponentInParent<OrigamiApp>();
+            if (_app == null) return;
+            var table = _app.Table;
+            if (table == null) return;
+            _world.Bind(_app.Flow, table);
+            _worldBound = true;
+        }
+
+        /// <summary>World-prop frame (C-195 step 7, after the table): the table's pointer of this frame and the rig camera.</summary>
+        private void TickWorld(float dt)
+        {
+            BindWorld();
+            if (_worldBound && _app != null)
+            {
+                var table = _app.Table;
+                var rig = _app.CameraRig;
+                _world.Refresh(table != null ? table.LastPointer : default, rig != null ? rig.Camera : null, dt);
+            }
+            else
+            {
+                _world.Refresh(default, null, dt);
+            }
         }
 
         private void ApplyFlicker()
@@ -533,6 +592,11 @@ namespace Origami.Runtime.Gameplay
             BuildCandle();
             if (LoadModels) BuildProps();
             BuildContactShadow();
+
+            // Information props (C-195, ORIGAMI-029): own child, own meshes/materials/textures.
+            var world = new GameObject("WorldProps");
+            world.transform.SetParent(transform, false);
+            _world = world.AddComponent<WorldProps>();
 
             // Display slots on the counter (paper scale 0.1, like the table), with the hero paper materials.
             _paperFront = _kit.Track(Materials.PaperSheet(PaperFront));

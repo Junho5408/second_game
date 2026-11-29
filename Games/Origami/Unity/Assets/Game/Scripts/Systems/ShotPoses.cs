@@ -15,6 +15,7 @@ namespace Origami.Runtime.Systems
     /// ORIGAMI-027 (first person): <c>walk_start</c> = the eye at the start position (−1.6, 1.55, 0.0) looking east, level — what
     /// the player sees first. Standing shots also place the invisible body under the eye (see <see cref="ShotTour"/>).
     /// ORIGAMI-028: <c>fireplace</c> (west wall, flames and hearth) and <c>door_inside</c> (the pine door and its frame from the room).
+    /// ORIGAMI-029: <c>calendar</c> — the start eye (−1.6, 1.55, 0.0) looking at the wall calendar (3.99, 1.5, 0.0) on day 4.
     /// </para>
     /// Names are file names (<c>&lt;name&gt;.png</c>); <c>studio/scripts/check_shots.py</c> treats a name containing "seated" as the
     /// paper view and pairs <c>X</c> with <c>X_nopost</c>.
@@ -91,6 +92,8 @@ namespace Origami.Runtime.Systems
             // ORIGAMI-028 (review W-1): the west-wall fireplace and the door from inside the room.
             new Pose("fireplace", new Vector3(-1.6f, EyeHeight, -1.4f), new Vector3(-4.0f, 0.7f, -1.4f)),
             new Pose("door_inside", new Vector3(-2.0f, EyeHeight, -0.8f), new Vector3(-3.0f, 1.0f, -3.0f)),
+            // ORIGAMI-029 (C-198 "calendar wall"): the start eye looking at the east-wall calendar on day 4 (X on 1–3, circle on 4).
+            new Pose("calendar", new Vector3(-1.6f, EyeHeight, 0.0f), new Vector3(3.99f, 1.5f, 0.0f), day: 4),
         });
 
         /// <summary>The tour in order (read-only).</summary>

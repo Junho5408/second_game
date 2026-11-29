@@ -40,5 +40,8 @@ namespace Origami.Runtime.UI
         public const string Book = "책";
         public const string StandUp = "일어나기";
         public const string SkipGuide = "가이드 끄기";
+
+        // F-013 walk hint, second line (Runtime text, C-194; moved here from OrigamiGui — review ORIGAMI-027 W-1).
+        public const string LookHint = "마우스: 둘러보기";
     }
 }

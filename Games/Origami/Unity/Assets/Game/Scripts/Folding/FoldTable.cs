@@ -151,6 +151,75 @@ namespace Origami.Runtime.Folding
         /// <summary>Reason of the last release that did not fold (toast), None after a successful fold or a new drag.</summary>
         public FoldError LastError { get; private set; }
 
+        /// <summary>
+        /// The pointer of the last <see cref="ProcessFrame"/> (ORIGAMI-029): the world props read it after the table so the desk-book
+        /// click sees the same press and the table's drag decision of that frame (C-191 "grab first").
+        /// </summary>
+        internal PointerFrame LastPointer { get; private set; }
+
+        /// <summary>Highest layer of the sheet shown (0 without a sheet) — the height <see cref="ScreenToPaper"/> intersects.</summary>
+        internal int TopLayer
+        {
+            get
+            {
+                EnsureBuilt();
+                return _state != null ? _state.MaxLayer() : 0;
+            }
+        }
+
+        /// <summary>
+        /// Paper point → world (C-191, ORIGAMI-023): the <see cref="SetTablePose"/> root + local (x, <c>LayerTop(layer)</c>, y) ×
+        /// <see cref="PaperScale"/>. Pure transform maths (no renderer bounds).
+        /// </summary>
+        public Vector3 PaperToWorld(Vector2 paperPoint, int layer = 0)
+        {
+            EnsureBuilt();
+            return _space.TransformPoint(new Vector3(paperPoint.x, PaperMeshBuilder.LayerTop(Math.Max(0, layer)), paperPoint.y));
+        }
+
+        /// <summary>
+        /// World AABB of the paper as drawn (C-191): the facet corners (<c>Facet.World</c>) of the sheet, plus — while an animation
+        /// plays — its start shape (moving + static facets), and while a valid drag preview is shown its result (<c>Moved</c>), from
+        /// the bottom of the lowest layer to the top of the highest. False without a sheet. The caller adds its margin (C-195).
+        /// </summary>
+        public bool TryGetPaperWorldBounds(out Bounds bounds)
+        {
+            EnsureBuilt();
+            bounds = default;
+            double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
+            int minL = int.MaxValue, maxL = int.MinValue;
+            void Add(IReadOnlyList<Facet> facets)
+            {
+                if (facets == null) return;
+                for (int i = 0; i < facets.Count; i++)
+                {
+                    var f = facets[i];
+                    if (f.Layer < minL) minL = f.Layer;
+                    if (f.Layer > maxL) maxL = f.Layer;
+                    foreach (var p in f.World)
+                    {
+                        if (p.X < minX) minX = p.X;
+                        if (p.X > maxX) maxX = p.X;
+                        if (p.Y < minY) minY = p.Y;
+                        if (p.Y > maxY) maxY = p.Y;
+                    }
+                }
+            }
+            if (_state != null) Add(_state.Facets);
+            if (_anim != null)
+            {
+                Add(_anim.Moving);
+                Add(_anim.Static);
+            }
+            if (_gesture != null && _plan != null && _plan.Valid) Add(_plan.Moved);
+            if (minX > maxX || minL > maxL) return false;
+            var a = _space.TransformPoint(new Vector3((float)minX, PaperMeshBuilder.LayerBottom(Math.Max(0, minL)), (float)minY));
+            var b = _space.TransformPoint(new Vector3((float)maxX, PaperMeshBuilder.LayerTop(Math.Max(0, maxL)), (float)maxY));
+            bounds = new Bounds(a, Vector3.zero);
+            bounds.Encapsulate(b);
+            return true;
+        }
+
         // ------------------------------------------------------------------ public API
 
         /// <summary>Connects the host (null = disconnect). Cancels any drag/animation and shows the host's sheet at once.</summary>
@@ -183,6 +252,7 @@ namespace Origami.Runtime.Folding
         public void ProcessFrame(PointerFrame pointer, float dt)
         {
             EnsureBuilt();
+            LastPointer = pointer;
             if (float.IsNaN(dt) || dt < 0f) dt = 0f;
             if (float.IsInfinity(dt)) dt = TimeWrap;
             _time += dt;

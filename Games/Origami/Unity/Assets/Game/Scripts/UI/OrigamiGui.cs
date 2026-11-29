@@ -25,7 +25,19 @@ namespace Origami.Runtime.UI
     /// First person (ORIGAMI-027, C-194): the centre dot while <c>app.CrosshairVisible</c> — diameter 4 × Screen.height / 1080 px,
     /// <c>#E9E7E1</c> at opacity 0.8; 8 × Screen.height / 1080 px <c>#F9CA20</c> while <c>app.CrosshairOnTarget</c> — drawn at the
     /// exact screen centre in screen pixels (outside the GUI.matrix scaling), right after the HUD. The walk hint gets the second
-    /// line <see cref="LookHint"/>. The HUD text itself is unchanged here (coin + money is a later task).
+    /// line <see cref="WorkshopTexts.LookHint"/>.
+    /// </para>
+    /// <para>
+    /// ORIGAMI-029 (C-194, F-013 AC-03): the HUD is a coin icon + the money number at the bottom left (gold <c>#F9CA20</c>, dark
+    /// shadow) — walking and seated, no overlay (<see cref="HudMoneyText"/>). Day, sheets left and the popular model are not on the
+    /// screen any more (the calendar, the paper stack, the chalkboard and the price tags show them, C-195); the seated
+    /// "접은 횟수 N · 자국 N" line stays at the top right. Panels, buttons and the toast use the code-built
+    /// <see cref="WorkshopSkin"/> (walnut, brass border, off-white text, Korean font). Juice (values in <c>Scripts/UI/README.md</c>):
+    /// the money pops (and the coin spins once when it grew) when it changed since the HUD last showed it; while the settlement is
+    /// open the room behind it fades to black (<see cref="NightFadeSeconds"/>), and after "다음 날" the new morning fades in from
+    /// black (<see cref="WakeFadeSeconds"/>). The fades start only from a settlement a frame refresh actually showed, so the CI
+    /// shot hook (which sleeps inside one call) never darkens a shot. Review ORIGAMI-027 W-3: each frame refresh re-applies the
+    /// app's cursor lock when <c>Cursor.lockState</c> no longer matches it (Unity released the lock behind our back).
     /// </para>
     /// </summary>
     public sealed class OrigamiGui : MonoBehaviour, IAppView
@@ -34,14 +46,21 @@ namespace Origami.Runtime.UI
         internal const float RefWidth = 1280f, RefHeight = 720f;
         internal const float SeatedBookWidth = RefWidth * 0.45f;
 
-        private const int FontSize = 20, SmallFontSize = 18, TitleFontSize = 26;
+        private const int FontSize = 20, SmallFontSize = 18, TitleFontSize = 26, MoneyFontSize = 30;
         private const float Margin = 16f, LineHeight = 26f, ButtonHeight = 38f, ButtonGap = 6f;
         private const float HudWidth = 330f, SideButtonWidth = 200f;
         private const float PanelWidth = 640f, PanelMinHeight = 220f;
         private const float ToastWidth = 680f, ToastHeight = 44f, ToastY = 560f;
+        private const float CoinSize = 34f, MoneyHeight = 44f;
 
-        /// <summary>Second walk-hint line (F-013, Runtime text; C-194 places it in WorkshopTexts, which is outside ORIGAMI-027's scope).</summary>
-        internal const string LookHint = "마우스: 둘러보기";
+        /// <summary>Money pop (s), its extra scale at the peak, and the coin turns while the money grows (juice, not in the design docs).</summary>
+        internal const float MoneyPopSeconds = 0.35f, MoneyPopScale = 0.25f;
+
+        /// <summary>Settlement: the room behind the panel darkens from the normal backdrop to black in this time (s).</summary>
+        internal const float NightFadeSeconds = 0.6f;
+
+        /// <summary>After the settlement closes: the new morning fades in from black in this time (s).</summary>
+        internal const float WakeFadeSeconds = 1.0f;
 
         /// <summary>Centre dot diameters at 1080 px screen height, and its colours (F-003 AC-05).</summary>
         internal const float CrosshairDiameter1080 = 4f, CrosshairTargetDiameter1080 = 8f;
@@ -51,8 +70,7 @@ namespace Origami.Runtime.UI
 
         private static readonly IReadOnlyList<string> NoLines = new ReadOnlyCollection<string>(new string[0]);
         private static readonly Color Backdrop = new Color(0f, 0f, 0f, 0.55f);
-        private static readonly Color BoxColor = new Color(0.08f, 0.09f, 0.12f, 0.78f);
-        private static readonly Color ToastColor = new Color(0.12f, 0.1f, 0.06f, 0.88f);
+        private static readonly Color MoneyShadow = new Color(0f, 0f, 0f, 0.75f);
 
         /// <summary>Where the screen currently shows the book.</summary>
         internal enum BookPlacement { None, Left, Full }
@@ -73,6 +91,7 @@ namespace Origami.Runtime.UI
         private OrigamiApp _app;
         private IReadOnlyList<string> _visible = NoLines;
         private readonly List<string> _hudLines = new List<string>();
+        private readonly List<string> _cornerLines = new List<string>();
         private readonly List<string> _hintLines = new List<string>();
         private readonly List<string> _panelLines = new List<string>();
         private readonly List<GuiButton> _sideButtons = new List<GuiButton>();
@@ -87,9 +106,52 @@ namespace Origami.Runtime.UI
         private BookPlacement _book;
         private float _scale = 1f;
         private bool _crosshair, _crosshairOnTarget;
-        private Texture2D _dot;
+        private Texture2D _dot, _coin;
+        private string _money = "";
+        private int _moneyShown;
+        private float _popLeft;
+        private bool _popUp;
+        private float _night, _wake;
+        private bool _sawSettlement;
 
-        private GUIStyle _label, _small, _title, _button, _toastStyle;
+        private GUIStyle _label, _small, _title, _button, _toastStyle, _box, _moneyStyle;
+
+        /// <summary>
+        /// The number next to the coin at the bottom left (C-194): walking or seated with no overlay → the money (e.g. "20"),
+        /// otherwise "".
+        /// </summary>
+        public string HudMoneyText => _money;
+
+        /// <summary>The money pop is playing (0..1 progress), −1 when idle.</summary>
+        internal float MoneyPopProgress => _popLeft > 0f ? 1f - _popLeft / MoneyPopSeconds : -1f;
+
+        /// <summary>The coin spins with the pop (the money grew).</summary>
+        internal bool CoinSpinning => _popLeft > 0f && _popUp;
+
+        /// <summary>
+        /// Black drawn over the room now: during the settlement the backdrop alpha (0.55 → 1 over <see cref="NightFadeSeconds"/>),
+        /// after it the morning fade (1 → 0 over <see cref="WakeFadeSeconds"/>), otherwise 0.
+        /// </summary>
+        internal float SleepFadeAlpha
+        {
+            get
+            {
+                if (_app != null && _app.Flow.Overlay == Overlay.Settlement) return Mathf.Lerp(Backdrop.a, 1f, Smooth(_night));
+                return _wake > 0f ? Smooth(_wake / WakeFadeSeconds) : 0f;
+            }
+        }
+
+        /// <summary>The cursor lock was re-applied by the GUI (review 027 W-3) this many times (tests).</summary>
+        internal int CursorReapplyCount { get; private set; }
+
+        /// <summary>Review ORIGAMI-027 W-3: the real cursor no longer matches the wanted lock.</summary>
+        internal static bool CursorDrifted(bool wantLocked, CursorLockMode actual) => wantLocked != (actual == CursorLockMode.Locked);
+
+        private static float Smooth(float k)
+        {
+            k = Mathf.Clamp01(k);
+            return k * k * (3f - 2f * k);
+        }
 
         /// <summary>Screen texts of the last <see cref="Refresh"/> (HUD, prompt, hints, toast, overlay) — for tests.</summary>
         public IReadOnlyList<string> VisibleLines => _visible;
@@ -154,14 +216,27 @@ namespace Origami.Runtime.UI
             app.View = this;
             _seenMessage = app.Flow.Message.Serial;
             _seenChange = app.Flow.LastSheetChange.Serial;
-            Refresh(0f);
+            _moneyShown = app.Flow.Snapshot.Money;
+            _popLeft = 0f;
+            _night = _wake = 0f;
+            _sawSettlement = false;
+            Rebuild(0f, false);
         }
 
-        /// <summary>Rebuilds texts and buttons and advances the toast timer by dt (NaN/negative → 0).</summary>
-        public void Refresh(float dt)
+        /// <summary>
+        /// Rebuilds texts and buttons and advances the toast, money-pop and fade timers by dt (NaN/negative → 0). Called once per frame
+        /// at the end of <c>OrigamiApp.ProcessFrame</c>.
+        /// </summary>
+        public void Refresh(float dt) => Rebuild(dt, true);
+
+        /// <summary>
+        /// The model rebuild. <paramref name="frame"/> = the once-per-frame refresh (timers, settlement → morning detection, cursor
+        /// guard); false for the extra rebuilds after Bind and button clicks.
+        /// </summary>
+        private void Rebuild(float dt, bool frame)
         {
             if (_app == null) return;
-            if (float.IsNaN(dt) || dt < 0f) dt = 0f;
+            if (float.IsNaN(dt) || dt < 0f || float.IsInfinity(dt)) dt = 0f;
             var flow = _app.Flow;
             var s = flow.Snapshot;
             UpdateToast(flow, dt);
@@ -170,9 +245,21 @@ namespace Origami.Runtime.UI
             var mode = s.Mode;
             var lines = new List<string>();
 
+            // HUD (C-194): the money number only; the seated fold/crease line stays (top right). No day / sheets / popular lines.
             _hudLines.Clear();
-            if (mode == WorkshopMode.Walking || mode == WorkshopMode.Seated) _hudLines.AddRange(GameTexts.Hud(s).Lines);
+            _cornerLines.Clear();
+            bool hud = overlay == Overlay.None && (mode == WorkshopMode.Walking || mode == WorkshopMode.Seated);
+            _money = hud ? s.Money.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+            if (hud)
+            {
+                _hudLines.Add(_money);
+                if (mode == WorkshopMode.Seated && s.Sheet != null)
+                    foreach (var line in GameTexts.Hud(s).Lines)
+                        if (line.StartsWith(FoldCountPrefix, StringComparison.Ordinal)) _cornerLines.Add(line);
+                _hudLines.AddRange(_cornerLines);
+            }
             lines.AddRange(_hudLines);
+            if (frame) UpdateJuice(flow, s, hud, dt);
 
             _hintLines.Clear();
             if (overlay == Overlay.None)
@@ -182,7 +269,7 @@ namespace Origami.Runtime.UI
                 if (flow.WalkHintVisible)
                 {
                     _hintLines.Add(GameTexts.WalkHint);
-                    _hintLines.Add(LookHint);
+                    _hintLines.Add(WorkshopTexts.LookHint);
                 }
                 if (flow.TakeSheetHintVisible) _hintLines.Add(GameTexts.TakeSheetHint);
                 if (flow.PostTutorialHintVisible) _hintLines.Add(GameTexts.PostTutorialHint);
@@ -209,6 +296,45 @@ namespace Origami.Runtime.UI
             _crosshairOnTarget = _app.CrosshairOnTarget;
 
             _visible = new ReadOnlyCollection<string>(lines.ToArray());
+            if (frame) GuardCursor();
+        }
+
+        /// <summary>Start of the seated fold/crease HUD line of Core <c>GameTexts.Hud</c> ("접은 횟수 N · 자국 N").</summary>
+        private const string FoldCountPrefix = "접은 횟수";
+
+        /// <summary>Money pop and the sleep fades (frame refresh only).</summary>
+        private void UpdateJuice(ScreenFlow flow, GameSnapshot s, bool hud, float dt)
+        {
+            if (_popLeft > 0f) _popLeft = Mathf.Max(0f, _popLeft - dt);
+            if (hud && s.Money != _moneyShown)
+            {
+                _popUp = s.Money > _moneyShown;
+                _popLeft = MoneyPopSeconds;
+                _moneyShown = s.Money;
+            }
+
+            bool settlement = flow.Overlay == Overlay.Settlement;
+            if (_wake > 0f) _wake = Mathf.Max(0f, _wake - dt);
+            if (settlement)
+            {
+                _night = Mathf.Min(1f, _night + dt / NightFadeSeconds);
+                _wake = 0f;
+            }
+            else
+            {
+                if (_sawSettlement && flow.Overlay == Overlay.None) _wake = WakeFadeSeconds;
+                _night = 0f;
+            }
+            _sawSettlement = settlement;
+        }
+
+        /// <summary>Review ORIGAMI-027 W-3: re-applies the app's lock when Unity changed <c>Cursor.lockState</c> behind our back.</summary>
+        private void GuardCursor()
+        {
+            bool want = _app.CursorLocked;
+            if (!CursorDrifted(want, Cursor.lockState)) return;
+            CursorPolicy.Apply(want);
+            CursorReapplyCount++;
         }
 
         /// <summary>
@@ -238,7 +364,7 @@ namespace Origami.Runtime.UI
         private bool Click(GuiButton b)
         {
             b.Click();
-            Refresh(0f);
+            Rebuild(0f, false);
             return true;
         }
 
@@ -246,7 +372,9 @@ namespace Origami.Runtime.UI
         {
             if (_app != null && ReferenceEquals(_app.View, this)) _app.View = null;
             if (_dot != null) Destroy(_dot);
+            if (_coin != null) Destroy(_coin);
             _dot = null;
+            _coin = null;
         }
 
         // ------------------------------------------------------------------ model
@@ -382,7 +510,10 @@ namespace Origami.Runtime.UI
         private void OnGUI()
         {
             if (_app == null) return;
-            EnsureStyles();
+            var oldSkin = GUI.skin;
+            var skin = WorkshopSkin.Get();
+            GUI.skin = skin;
+            EnsureStyles(skin);
             var e = Event.current;
             bool repaint = e != null && e.type == EventType.Repaint;
             if (repaint)
@@ -399,12 +530,13 @@ namespace Origami.Runtime.UI
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
             try
             {
-                if (DrawAll(repaint)) Refresh(0f);
+                if (DrawAll(repaint)) Rebuild(0f, false);
             }
             finally
             {
                 GUI.color = oldColor;
                 GUI.matrix = oldMatrix;
+                GUI.skin = oldSkin;
             }
             if (repaint) DrawCount++;
         }
@@ -412,12 +544,16 @@ namespace Origami.Runtime.UI
         /// <summary>Draws in the C-194 order. Returns true after a button click (the lists are stale → refresh, stop drawing).</summary>
         private bool DrawAll(bool repaint)
         {
-            var s = _app.Flow.Snapshot;
+            var flow = _app.Flow;
+            var s = flow.Snapshot;
             bool bookLeft = _book == BookPlacement.Left;
 
-            // 1. HUD + hints.
-            float hudX = s.Mode == WorkshopMode.Seated ? RefWidth - Margin - HudWidth : Margin;
-            if (_hudLines.Count > 0) DrawBoxLines(new Rect(hudX, Margin, HudWidth, 0f), _hudLines, _label, repaint);
+            // 0. Morning fade from black (after the settlement), under every text.
+            if (flow.Overlay == Overlay.None && _wake > 0f) DrawFill(new Rect(0f, 0f, RefWidth, RefHeight), new Color(0f, 0f, 0f, SleepFadeAlpha));
+
+            // 1. HUD: coin + money at the bottom left; the seated fold line at the top right. Then the hints.
+            if (_money.Length > 0) DrawMoney(bookLeft ? SeatedBookWidth + Margin : Margin);
+            if (_cornerLines.Count > 0) DrawBoxLines(new Rect(RefWidth - Margin - HudWidth, Margin, HudWidth, 0f), _cornerLines, _label, repaint);
             if (_hintLines.Count > 0)
             {
                 float x = s.Mode == WorkshopMode.Seated ? (bookLeft ? SeatedBookWidth + Margin : Margin) : (RefWidth - 640f) * 0.5f;
@@ -429,11 +565,11 @@ namespace Origami.Runtime.UI
             // 1b. Centre dot (screen pixels, independent of the GUI.matrix scale).
             if (_crosshair) DrawCrosshair(repaint);
 
-            // 2. Side buttons (seated column under the HUD; bookshelf: close at the top right over the book).
+            // 2. Side buttons (seated column under the HUD corner; bookshelf: close at the top right over the book).
             if (_sideButtons.Count > 0)
             {
                 float x = RefWidth - Margin - SideButtonWidth;
-                float y = s.Mode == WorkshopMode.Seated ? Margin + (LineHeight + 2f) * _hudLines.Count + 30f : Margin;
+                float y = s.Mode == WorkshopMode.Seated ? Margin + (LineHeight + 2f) * _cornerLines.Count + 30f : Margin;
                 for (int i = 0; i < _sideButtons.Count; i++)
                 {
                     var r = new Rect(x, y + i * (ButtonHeight + ButtonGap), SideButtonWidth, ButtonHeight);
@@ -467,7 +603,7 @@ namespace Origami.Runtime.UI
             {
                 var m = Event.current.mousePosition;
                 var r = new Rect(m.x + 18f, m.y + 12f, 220f, LineHeight + 4f);
-                DrawFill(r, BoxColor);
+                GUI.Box(r, GUIContent.none, _box);
                 GUI.Label(r, cursor, _small);
             }
 
@@ -475,21 +611,22 @@ namespace Origami.Runtime.UI
             if (_toast.Length > 0)
             {
                 var r = new Rect((RefWidth - ToastWidth) * 0.5f, ToastY, ToastWidth, ToastHeight);
-                DrawFill(r, ToastColor);
+                GUI.Box(r, GUIContent.none, _box);
                 GUI.Label(r, _toast, _toastStyle);
             }
 
-            // 6. Overlay panel.
+            // 6. Overlay panel (the settlement backdrop fades to black, F-011 juice).
             if (_panelButtons.Count > 0 || _panelLines.Count > 0)
             {
                 var full = new Rect(0f, 0f, RefWidth, RefHeight);
                 if (repaint) _hits.Add(full);
-                DrawFill(full, Backdrop);
+                float backdrop = flow.Overlay == Overlay.Settlement ? SleepFadeAlpha : Backdrop.a;
+                DrawFill(full, new Color(0f, 0f, 0f, backdrop));
                 float titleH = _panelTitle.Length > 0 ? 40f : 0f;
                 float h = Mathf.Max(PanelMinHeight, 32f + titleH + _panelLines.Count * LineHeight + 16f + ButtonHeight + 24f);
                 h = Mathf.Min(h, RefHeight - Margin * 2f);
                 var panel = new Rect((RefWidth - PanelWidth) * 0.5f, (RefHeight - h) * 0.5f, PanelWidth, h);
-                DrawFill(panel, BoxColor);
+                GUI.Box(panel, GUIContent.none, _box);
                 float y = panel.y + 16f;
                 if (titleH > 0f)
                 {
@@ -516,10 +653,38 @@ namespace Origami.Runtime.UI
             return false;
         }
 
+        /// <summary>Coin icon + money in gold with a dark shadow at the bottom left; pops (and the coin spins once) after a change.</summary>
+        private void DrawMoney(float x)
+        {
+            if (_coin == null) _coin = CoinTexture();
+            float pop = 1f, spin = 1f;
+            if (_popLeft > 0f)
+            {
+                float k = 1f - _popLeft / MoneyPopSeconds;
+                pop = 1f + MoneyPopScale * Mathf.Sin(k * Mathf.PI);
+                if (_popUp) spin = Mathf.Max(0.08f, Mathf.Abs(Mathf.Cos(k * Mathf.PI * 2f)));
+            }
+            float size = CoinSize * pop;
+            float cy = RefHeight - Margin - MoneyHeight * 0.5f;
+            float cx = x + CoinSize * 0.5f;
+            var old = GUI.color;
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(cx - size * spin * 0.5f, cy - size * 0.5f, size * spin, size), _coin, ScaleMode.StretchToFill, true);
+            GUI.color = old;
+            _moneyStyle.fontSize = Mathf.RoundToInt(MoneyFontSize * pop);
+            var r = new Rect(x + CoinSize + 10f, cy - MoneyHeight * 0.5f * pop, 200f, MoneyHeight * pop);
+            var shadow = new Rect(r.x + 2f, r.y + 2f, r.width, r.height);
+            var gold = _moneyStyle.normal.textColor;
+            _moneyStyle.normal.textColor = MoneyShadow;
+            GUI.Label(shadow, _money, _moneyStyle);
+            _moneyStyle.normal.textColor = gold;
+            GUI.Label(r, _money, _moneyStyle);
+        }
+
         private void DrawBoxLines(Rect r, List<string> lines, GUIStyle style, bool hit)
         {
             r.height = 12f + lines.Count * (LineHeight + 2f);
-            DrawFill(r, BoxColor);
+            GUI.Box(r, GUIContent.none, _box);
             if (hit) _hits.Add(r);
             float y = r.y + 6f;
             foreach (var line in lines)
@@ -568,6 +733,44 @@ namespace Origami.Runtime.UI
             return tex;
         }
 
+        /// <summary>
+        /// The HUD coin (64 px, anti-aliased): dark-gold rim, gold #F9CA20 face, an inner ring and a highlight — the same look as the
+        /// coin on the price tags.
+        /// </summary>
+        internal static Texture2D CoinTexture()
+        {
+            const int n = 64;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false)
+            {
+                name = "HudCoin",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.DontSave,
+            };
+            var gold = CrosshairTargetColor;
+            var rim = new Color(0x8A / 255f, 0x62 / 255f, 0x10 / 255f, 1f);
+            var shine = new Color(1f, 0.945f, 0.72f, 1f);
+            var px = new Color[n * n];
+            float c = n * 0.5f, R = n * 0.5f - 1f;
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = x + 0.5f - c, dy = y + 0.5f - c, d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.Clamp01(R - d + 0.5f);
+                    Color col = d > R * 0.84f ? rim : gold;
+                    if (Mathf.Abs(d - R * 0.58f) < R * 0.06f) col = rim;
+                    float hx = dx + R * 0.32f, hy = dy - R * 0.32f;
+                    if (hx * hx + hy * hy < R * R * 0.025f) col = shine;
+                    col.a = a;
+                    px[y * n + x] = col;
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply(false, false);
+            return tex;
+        }
+
         private static void DrawFill(Rect r, Color c)
         {
             var old = GUI.color;
@@ -576,26 +779,19 @@ namespace Origami.Runtime.UI
             GUI.color = old;
         }
 
-        /// <summary>GUI.skin is only valid inside OnGUI, so the styles and the OS font (A-5) are created lazily here.</summary>
-        private void EnsureStyles()
+        /// <summary>Styles from the workshop skin (built lazily inside OnGUI; the skin already carries the Korean font, A-5).</summary>
+        private void EnsureStyles(GUISkin skin)
         {
-            if (_label != null) return;
-            var font = KoreanFont.Get(FontSize);
-            _label = new GUIStyle(GUI.skin.label) { fontSize = FontSize, wordWrap = false, clipping = TextClipping.Clip };
-            _label.normal.textColor = Color.white;
+            if (_label != null && _box != null && _box.normal.background != null) return;
+            _label = new GUIStyle(skin.label) { fontSize = FontSize, wordWrap = false, clipping = TextClipping.Clip, padding = new RectOffset(0, 0, 0, 0) };
             _small = new GUIStyle(_label) { fontSize = SmallFontSize, alignment = TextAnchor.MiddleCenter };
-            _title = new GUIStyle(_label) { fontSize = TitleFontSize, fontStyle = FontStyle.Bold };
+            _title = new GUIStyle(WorkshopSkin.Title) { fontSize = TitleFontSize, padding = new RectOffset(0, 0, 0, 0) };
             _toastStyle = new GUIStyle(_label) { alignment = TextAnchor.MiddleCenter };
             _toastStyle.normal.textColor = new Color(1f, 0.92f, 0.7f);
-            _button = new GUIStyle(GUI.skin.button) { fontSize = SmallFontSize };
-            if (font != null)
-            {
-                _label.font = font;
-                _small.font = font;
-                _title.font = font;
-                _toastStyle.font = font;
-                _button.font = font;
-            }
+            _button = new GUIStyle(skin.button) { fontSize = SmallFontSize };
+            _box = new GUIStyle(skin.box);
+            _moneyStyle = new GUIStyle(_label) { fontSize = MoneyFontSize, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+            _moneyStyle.normal.textColor = WorkshopSkin.Gold;
         }
     }
 }

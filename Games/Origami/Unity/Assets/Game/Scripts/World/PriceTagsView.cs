@@ -1,0 +1,190 @@
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using Origami.Core.Economy;
+using Origami.Core.Game;
+using Origami.Runtime.Systems;
+using UnityEngine;
+
+namespace Origami.Runtime.World
+{
+    /// <summary>
+    /// Price tags at the front of the counter (C-195, CONTENT §6.7, F-010 AC-06): one 0.07 × 0.045 folded card leaning 60° in
+    /// front of each displayed piece (slot i at x = 1.7 + 0.4 i, y 1.0, z −2.05), none for an empty slot. Top row: a coin icon and
+    /// today's sale price <c>Pricing.SalePrice(ModelId, Grade, Day)</c> (red #661710 when the popular ×1.5 applies, else ink);
+    /// bottom row: 1–3 brass stars of the grade. Digits and icons only. Rebuilt when the <c>Display</c> reference or the day changes
+    /// (the frame after <c>Finish</c>; after the settlement 0 tags). A new tag pops in (scale <see cref="PopFrom"/> → 1 in
+    /// <see cref="PopSeconds"/>, smoothstep — the short "sale" juice, dt from <see cref="Tick"/>).
+    /// </summary>
+    public sealed class PriceTagsView : MonoBehaviour
+    {
+        public const int SlotCount = 5;
+        public const float FirstSlotX = 1.7f, SlotSpacing = 0.4f, TagY = 1.0f, TagZ = -2.05f;
+        public const float TagWidth = 0.07f, TagHeight = 0.045f, TagLeanDegrees = 60f;
+
+        /// <summary>Pop-in of a new tag (not in the design docs; Scripts/World/README.md).</summary>
+        public const float PopSeconds = 0.2f, PopFrom = 0.6f;
+
+        internal const int TexWidth = 112, TexHeight = 72;
+
+        private static readonly IReadOnlyList<string> NoTexts = new ReadOnlyCollection<string>(new string[0]);
+
+        private RoomKit _kit;
+        private readonly GameObject[] _tags = new GameObject[SlotCount];
+        private readonly MeshRenderer[] _renderers = new MeshRenderer[SlotCount];
+        private readonly float[] _age = new float[SlotCount];
+        private readonly int[] _keys = new int[SlotCount];
+        private readonly Dictionary<int, Texture2D> _textures = new Dictionary<int, Texture2D>();
+        private IReadOnlyList<DisplayedPiece> _shownDisplay;
+        private int _shownDay;
+        private bool _built;
+
+        /// <summary>Tags standing (= displayed pieces, max 5).</summary>
+        public int TagCount { get; private set; }
+
+        /// <summary>Price number of each standing tag, slot order.</summary>
+        public IReadOnlyList<string> Texts { get; private set; } = NoTexts;
+
+        /// <summary>Stars (1–3) of each standing tag.</summary>
+        public IReadOnlyList<int> Stars { get; private set; } = new ReadOnlyCollection<int>(new int[0]);
+
+        /// <summary>The tag's price includes the popular ×1.5 (number drawn red).</summary>
+        public IReadOnlyList<bool> PopularPrice { get; private set; } = new ReadOnlyCollection<bool>(new bool[0]);
+
+        /// <summary>World centre of slot <paramref name="i"/>'s tag (tests), zero when out of range.</summary>
+        internal Vector3 TagCentre(int i)
+        {
+            Build();
+            return i >= 0 && i < SlotCount ? _renderers[i].transform.position : Vector3.zero;
+        }
+
+        /// <summary>The tag of slot i is drawn (active).</summary>
+        internal bool TagVisible(int i) => i >= 0 && i < SlotCount && _tags[i] != null && _tags[i].activeSelf;
+
+        /// <summary>Current pop scale of slot i (1 = settled).</summary>
+        internal float TagScale(int i) => i >= 0 && i < SlotCount && _tags[i] != null ? _tags[i].transform.localScale.x : 0f;
+
+        /// <summary>Texture of slot i's tag (tests).</summary>
+        internal Texture2D TagTexture(int i) =>
+            i >= 0 && i < SlotCount && _renderers[i] != null ? _renderers[i].sharedMaterial.mainTexture as Texture2D : null;
+
+        /// <summary>Shows the display of <paramref name="snapshot"/> (null → no tags). Rebuilds only when Display or Day changed.</summary>
+        public void Show(GameSnapshot snapshot)
+        {
+            Build();
+            var display = snapshot?.Display;
+            int day = snapshot != null ? snapshot.Day : 0;
+            if (ReferenceEquals(display, _shownDisplay) && day == _shownDay && _shownDisplay != null) return;
+            _shownDisplay = display;
+            _shownDay = day;
+
+            var texts = new List<string>();
+            var stars = new List<int>();
+            var popular = new List<bool>();
+            int count = display == null ? 0 : Mathf.Min(display.Count, SlotCount);
+            for (int i = 0; i < SlotCount; i++)
+            {
+                var piece = i < count ? display[i] : null;
+                if (piece == null)
+                {
+                    _tags[i].SetActive(false);
+                    _keys[i] = -1;
+                    continue;
+                }
+                int price = Pricing.SalePrice(piece.ModelId, piece.Grade, day);
+                int star = Mathf.Clamp((int)piece.Grade, 1, 3);
+                bool pop = snapshot.PopularModelId == piece.ModelId;
+                int key = (price * 4 + star) * 2 + (pop ? 1 : 0);
+                if (!_textures.TryGetValue(key, out var tex) || tex == null)
+                {
+                    tex = Render(price, star, pop);
+                    _textures[key] = tex;
+                }
+                _renderers[i].sharedMaterial.mainTexture = tex;
+                if (!_tags[i].activeSelf || _keys[i] != key)
+                {
+                    _age[i] = 0f;
+                    _tags[i].transform.localScale = Vector3.one * PopFrom;
+                }
+                _keys[i] = key;
+                _tags[i].SetActive(true);
+                texts.Add(price.ToString(CultureInfo.InvariantCulture));
+                stars.Add(star);
+                popular.Add(pop);
+            }
+            TagCount = texts.Count;
+            Texts = new ReadOnlyCollection<string>(texts);
+            Stars = new ReadOnlyCollection<int>(stars);
+            PopularPrice = new ReadOnlyCollection<bool>(popular);
+        }
+
+        /// <summary>Advances the pop-in of new tags by dt (NaN/negative → 0).</summary>
+        public void Tick(float dt)
+        {
+            Build();
+            if (float.IsNaN(dt) || dt < 0f) dt = 0f;
+            for (int i = 0; i < SlotCount; i++)
+            {
+                if (!_tags[i].activeSelf || _age[i] >= PopSeconds) continue;
+                _age[i] = float.IsInfinity(dt) ? PopSeconds : Mathf.Min(PopSeconds, _age[i] + dt);
+                float k = _age[i] / PopSeconds;
+                k = k * k * (3f - 2f * k);
+                _tags[i].transform.localScale = Vector3.one * Mathf.Lerp(PopFrom, 1f, k);
+            }
+        }
+
+        /// <summary>A tag texture: coin + price (red when popular) over 1–3 brass stars (caller owns it).</summary>
+        internal static Texture2D Render(int price, int stars, bool popular)
+        {
+            var c = new WorldCanvas(TexWidth, TexHeight, WorldPalette.Paper);
+            c.Frame(0, 0, TexWidth, TexHeight, 2, WorldPalette.InkFaint);
+            string text = Mathf.Max(0, price).ToString(CultureInfo.InvariantCulture);
+            double scale = 4;
+            double w = WorldGlyphs.TextWidth(text, scale);
+            double coinR = 11, gap = 6;
+            double left = (TexWidth - (coinR * 2 + gap + w)) * 0.5;
+            WorldGlyphs.Coin(c, left + coinR, 52, coinR);
+            WorldGlyphs.DrawText(c, text, left + coinR * 2 + gap, 52 + WorldGlyphs.Rows * scale * 0.5, scale, popular ? WorldPalette.RedInk : WorldPalette.Ink);
+            stars = Mathf.Clamp(stars, 1, 3);
+            const double spacing = 26, r = 10;
+            double x0 = TexWidth * 0.5 - (stars - 1) * spacing * 0.5;
+            for (int i = 0; i < stars; i++) WorldGlyphs.Star(c, x0 + i * spacing, 18, r, WorldPalette.Brass, WorldPalette.Ink);
+            return c.ToTexture("PriceTag" + text);
+        }
+
+        private void Awake() => Build();
+
+        private void Build()
+        {
+            if (_built) return;
+            _built = true;
+            _kit = new RoomKit(transform);
+            float lean = TagLeanDegrees * Mathf.Deg2Rad;
+            var normal = new Vector3(0f, Mathf.Cos(lean), Mathf.Sin(lean));    // faces the room (+z) and up
+            var up = new Vector3(0f, Mathf.Sin(lean), -Mathf.Cos(lean));       // leans back towards the wall
+            var rot = Quaternion.LookRotation(normal, up);
+            for (int i = 0; i < SlotCount; i++)
+            {
+                // Pivot at the bottom edge (pops in from the counter), card centre above it.
+                var pivot = new GameObject("PriceTag" + (i + 1));
+                pivot.transform.SetParent(transform, false);
+                pivot.transform.localPosition = new Vector3(FirstSlotX + SlotSpacing * i, TagY + 0.001f, TagZ);
+                var card = _kit.Card("PriceTagCard" + (i + 1), new Vector2(TagWidth, TagHeight), up * (TagHeight * 0.5f), rot,
+                    WorldPalette.Grey(WorldPalette.TagBrightness), null, pivot.transform);
+                _renderers[i] = card.GetComponent<MeshRenderer>();
+                _keys[i] = -1;
+                _age[i] = PopSeconds;
+                pivot.SetActive(false);
+                _tags[i] = pivot;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var t in _textures.Values)
+                if (t != null) Destroy(t);
+            _textures.Clear();
+            _kit?.Dispose();
+        }
+    }
+}

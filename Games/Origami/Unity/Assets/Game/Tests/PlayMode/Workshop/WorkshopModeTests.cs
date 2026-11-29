@@ -270,7 +270,7 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.Less(Vector3.Distance(new Vector3(-1.6f, 1.55f, 0f), t.position), 0.05f, "camera at the morning eye");
             Assert.AreEqual(0f, Mathf.DeltaAngle(90f, t.eulerAngles.y), 1f);
             Assert.AreEqual(0f, Mathf.DeltaAngle(0f, t.eulerAngles.x), 1f);
-            Assert.IsTrue(_rig.Shows("2일차 / 7"));
+            Assert.AreEqual(2, _rig.App.Workshop.WorldProps.Calendar.ShownDay, "day 2 on the wall calendar (ORIGAMI-029)");
         }
 
         [Test]
@@ -367,14 +367,14 @@ namespace Origami.Tests.PlayMode.Workshop
             _rig.Idle(0.1f);
             Assert.IsTrue(_rig.Shows(GameTexts.WalkHint));
             Assert.IsTrue(_rig.Shows("마우스: 둘러보기"), "second walk-hint line (F-013)");
-            Assert.AreEqual("마우스: 둘러보기", OrigamiGui.LookHint);
+            Assert.AreEqual("마우스: 둘러보기", WorkshopTexts.LookHint);
             _rig.Sit();
             Assert.IsFalse(_rig.Shows(GameTexts.WalkHint));
-            Assert.IsFalse(_rig.Shows(OrigamiGui.LookHint));
+            Assert.IsFalse(_rig.Shows(WorkshopTexts.LookHint));
             Assert.IsTrue(_rig.Shows(GameTexts.TakeSheetHint), "first sheet hint while seated");
             _rig.Stand();
             Assert.IsFalse(_rig.Shows(GameTexts.WalkHint));
-            Assert.IsFalse(_rig.Shows(OrigamiGui.LookHint));
+            Assert.IsFalse(_rig.Shows(WorkshopTexts.LookHint));
         }
 
         [Test]

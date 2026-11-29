@@ -40,8 +40,10 @@ namespace Origami.Tests.PlayMode.Workshop
             // Morning: start position, walk hint.
             _rig.Idle(0.1f);
             Assert.IsTrue(_rig.Shows(GameTexts.WalkHint));
-            Assert.IsTrue(_rig.Shows("1일차 / 7"));
-            Assert.IsTrue(_rig.Shows("돈 20원"));
+            // ORIGAMI-029 (F-013 AC-03): the HUD is coin + money; the day is on the wall calendar.
+            Assert.AreEqual("20", _rig.Gui.HudMoneyText);
+            Assert.IsTrue(_rig.Shows("20"));
+            Assert.AreEqual(1, app.Workshop.WorldProps.Calendar.ShownDay);
 
             // Walk forward (W, facing east) to the table and sit with E.
             Assert.IsTrue(app.CursorLocked, "first person: mouse = look");
@@ -126,8 +128,11 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.AreEqual(5, _rig.Snap.SheetsLeft);
             Assert.AreEqual(-1.6f, app.CharacterPosition.x, 0.05f);
             Assert.AreEqual(0.0f, app.CharacterPosition.y, 0.05f);
-            Assert.IsTrue(_rig.Shows("2일차 / 7"));
-            Assert.IsTrue(_rig.Shows("오늘의 인기: 집"));
+            // ORIGAMI-029: day on the calendar, the popular model on the chalkboard (no HUD lines for them).
+            Assert.AreEqual(2, app.Workshop.WorldProps.Calendar.ShownDay);
+            Assert.AreEqual(ModelIds.House, app.Workshop.WorldProps.Board.ShownModelId);
+            Assert.IsFalse(_rig.Shows("2일차 / 7"));
+            Assert.AreEqual((20 + settlement.Total).ToString(), _rig.Gui.HudMoneyText);
         }
 
         [UnityTest]

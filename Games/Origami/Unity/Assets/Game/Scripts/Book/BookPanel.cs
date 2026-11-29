@@ -27,10 +27,11 @@ namespace Origami.Runtime.Book
         private const float Pad = 12f, FooterHeight = 46f, TitleHeight = 34f, ButtonHeight = 38f, Gap = 6f;
         private const int TitleFontSize = 20, TextFontSize = 15, ButtonFontSize = 16, SmallFontSize = 13;
 
-        private static readonly Color CoverColor = new Color(0.42f, 0.27f, 0.18f, 0.96f);
-        private static readonly Color PaperColor = new Color(0.98f, 0.96f, 0.90f, 1f);
-        private static readonly Color InkColor = new Color(0.16f, 0.14f, 0.12f, 1f);
+        // ORIGAMI-029 skin (C-194/C-192 "스킨만"): walnut cover with a brass border, pages in the paper panel colour #E9E2D0, ink #2E170A.
+        internal static readonly Color PaperColor = WorkshopSkin.PaperPanel;
+        internal static readonly Color InkColor = WorkshopSkin.Ink;
         private static readonly Color SealedInkColor = new Color(0.45f, 0.40f, 0.36f, 1f);
+        private static readonly Color PageEdgeColor = new Color(0x57 / 255f, 0x35 / 255f, 0x1C / 255f, 0.6f);
         private static readonly string[] NoIds = new string[0];
 
         private readonly Dictionary<int, Texture2D> _textures = new Dictionary<int, Texture2D>();
@@ -38,7 +39,7 @@ namespace Origami.Runtime.Book
         private bool _prepared;
         private int _preparedPage, _preparedMask, _preparedMoney;
 
-        private GUIStyle _titleStyle, _textStyle, _buttonStyle, _smallStyle, _sealedStyle;
+        private GUIStyle _titleStyle, _textStyle, _buttonStyle, _smallStyle, _sealedStyle, _coverStyle;
 
         /// <summary>Left page of the last <see cref="Prepare"/> (null before the first Prepare or without a host).</summary>
         public BookPage LeftPage { get; private set; }
@@ -172,10 +173,7 @@ namespace Origami.Runtime.Book
             if (LeftView == null) return;
             EnsureStyles();
 
-            var oldColor = GUI.color;
-            GUI.color = CoverColor;
-            GUI.DrawTexture(area, Texture2D.whiteTexture);
-            GUI.color = oldColor;
+            GUI.Box(area, GUIContent.none, _coverStyle);
 
             float pageW = Mathf.Max(10f, (area.width - Pad * 3f) * 0.5f);
             float pageH = Mathf.Max(10f, area.height - Pad * 2f - FooterHeight);
@@ -197,6 +195,8 @@ namespace Origami.Runtime.Book
         private void DrawPage(BookPageView view, Rect r)
         {
             var oldColor = GUI.color;
+            GUI.color = PageEdgeColor;
+            GUI.DrawTexture(new Rect(r.x - 1f, r.y - 1f, r.width + 2f, r.height + 2f), Texture2D.whiteTexture);
             GUI.color = PaperColor;
             GUI.DrawTexture(r, Texture2D.whiteTexture);
             GUI.color = oldColor;
@@ -251,16 +251,22 @@ namespace Origami.Runtime.Book
             }
         }
 
-        /// <summary>GUI.skin is only valid inside OnGUI, so styles (and the OS font, A-5) are created lazily here.</summary>
+        /// <summary>
+        /// Styles from the code-built <see cref="WorkshopSkin"/> (ORIGAMI-029): ink labels on the paper pages, walnut/brass buttons
+        /// and cover, the Korean OS font (A-5). Created lazily inside OnGUI.
+        /// </summary>
         private void EnsureStyles()
         {
-            if (_titleStyle != null) return;
+            if (_titleStyle != null && _coverStyle != null && _coverStyle.normal.background != null) return;
+            var skin = WorkshopSkin.Get();
             var font = KoreanFont.Get(TextFontSize);
-            _titleStyle = new GUIStyle(GUI.skin.label) { fontSize = TitleFontSize, fontStyle = FontStyle.Bold, wordWrap = true };
-            _textStyle = new GUIStyle(GUI.skin.label) { fontSize = TextFontSize, wordWrap = true };
-            _smallStyle = new GUIStyle(GUI.skin.label) { fontSize = SmallFontSize, alignment = TextAnchor.MiddleCenter };
-            _sealedStyle = new GUIStyle(GUI.skin.label) { fontSize = TitleFontSize, wordWrap = true, alignment = TextAnchor.MiddleCenter };
-            _buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = ButtonFontSize, wordWrap = true };
+            var label = new GUIStyle(skin.label) { padding = new RectOffset(0, 0, 0, 0), alignment = TextAnchor.UpperLeft };
+            _titleStyle = new GUIStyle(label) { fontSize = TitleFontSize, fontStyle = FontStyle.Bold, wordWrap = true };
+            _textStyle = new GUIStyle(label) { fontSize = TextFontSize, wordWrap = true };
+            _smallStyle = new GUIStyle(label) { fontSize = SmallFontSize, alignment = TextAnchor.MiddleCenter };
+            _sealedStyle = new GUIStyle(label) { fontSize = TitleFontSize, wordWrap = true, alignment = TextAnchor.MiddleCenter };
+            _buttonStyle = new GUIStyle(skin.button) { fontSize = ButtonFontSize, wordWrap = true };
+            _coverStyle = new GUIStyle(skin.box);
             foreach (var s in new[] { _titleStyle, _textStyle, _smallStyle, _sealedStyle })
             {
                 s.normal.textColor = InkColor;

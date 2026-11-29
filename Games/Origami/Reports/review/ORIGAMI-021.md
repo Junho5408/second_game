@@ -112,3 +112,66 @@ Related, not a renumbering: tests and docs that cite ACs whose meaning changed a
 
 ## Required for re-review
 C-1 and C-2. The W items are optional but cheap, and they live in the same files.
+
+---
+
+## Re-review (fix pass 1)
+
+- Diff: `git diff 262edb3 a2484e5 -- Games/Origami/Docs/design/` (fix commit a2484e5; CONTENT_SPECS +6/−6, FEATURE_SPECS +8/−6, GAME_DESIGN +3/−3)
+- Result: **APPROVED_WITH_WARNINGS**
+
+### Objective checks (re-run)
+| Check | Result |
+|---|---|
+| `check_scope.py Origami ORIGAMI-021` | `OK` |
+| [Core] lines with their section heading, b5001fe vs a2484e5, per design file | FEATURE_SPECS: all 81 old lines identical. The only added match is the "수정 3차" header note. GAME_DESIGN: header note only. CONTENT_SPECS and GAME_RULES: 0 matches |
+| GAME_RULES.md, balance_check.py | untouched (`git diff --stat` is empty) |
+| CONTENT_SPECS rule rows | the cumulative hunks are still only in §6. The fix touched only prose and the §6.7 book and stack rows. Furniture boxes, interaction points, start position and radius are unchanged |
+| `verify_core.sh Origami` | PASS, 735/735 |
+
+### Earlier findings
+| ID | Status | Evidence |
+|---|---|---|
+| C-1 | **fixed** | The book moved to (2.28, 0.765, 1.6) and the stack to (2.72, 0.76, 1.6), tag at z 1.47. 16:9 is the reference aspect in F-007 AC-06, F-013 AC-03 and §6.7 ("테스트는 카메라 화면비를 16/9로 정한다"), and the docs state that 4:3 is not guaranteed. The seated camera pose is stated. My projection: tag x 0.944 at 16:9 and 0.907 at 16:10; book x 0.124 at 16:9 and 0.155 at 16:10. These match the doc. The x of both props is now fixed (excluded from the ±0.05 adjustment) |
+| C-2 | **fixed** | Row `종료 \| 풀림 \| 풀림` added. AC-08 now says "12칸(모드 6 × 덮개 2)", which matches `WorkshopMode` |
+| W-1 | **fixed** | Collision is now cited as CONTENT §6.1/§6.3 plus Core `RoomMotion`, and speed as WALK_SPEED. R-003 is kept only as "(모드)", which is correct. The same fix is in GAME_DESIGN and presentation decision 6 |
+| W-2 | **fixed** | The wording now states the eye guarantee: ≥ 0.15 m from props, more than the 0.1 m near clip. It also admits that the invisible body may overlap props |
+| W-3 | **fixed** | "안내 문구(…)와 거부 문구 줄을 빼면 … 돈 숫자 1줄뿐", and the example lists the walk-hint lines |
+| W-4 | **fixed** | The lock depends only on mode and overlay, so it is locked from the frame `Stand` is accepted. AC-08 now tests that look input during the 0.6 s blend is ignored (±0.01°) and is applied after the blend. This is consistent with F-003 AC-06 |
+| W-5 | **addressed** | A note under F-014's acceptance criteria hands the verification method to the architect (023): a sound-request log plus AudioSource settings, with no loudness measurement. It is fine as a pointer; 023 must pick it up |
+
+### New concern (Orchestrator): folded paper vs. the desk stack and book
+
+**Facts:**
+- The sheet is local [−1, 1]² × `PaperScale` 0.1, so 0.20 m with half-size 0.10 m, centred at (2.5, 0.75, 1.6).
+- Core accepts any fold whose line crosses the paper (`FoldPlanner` rejects only `LineOutsidePaper` and too-short drags). The drop point may lie off the paper.
+- The Runtime draws the paper in paper coordinates with no re-centring (`FoldTable`, `PaperMeshBuilder`).
+
+**Reach:** the reach is much larger than √2 × half-size.
+- Reflecting the left edge across a line at local x = s puts it at 2s + 1. A fold line at s = 0.2 already reaches world x 2.64; s = 0.5 reaches 2.70; s = 0.9 reaches 2.78.
+- A corner folded across a line near the opposite corner reaches about local 4.2, or 0.42 m diagonally.
+- Repeated "fold the big part over" moves can walk the paper further. Folding is non-expansive, so the folded shape's diameter stays ≤ 0.283 m, but its position is not pinned.
+
+**Overlap:** the stack now spans x [2.62, 2.82] and y 0.75 to 0.78, and the book spans x [2.205, 2.355] and is 0.03 thick.
+- An ordinary exploratory fold (drag the left edge 4 cm past the right edge) already pushes paper into the stack. The paper will clip through the stack and book, and z-fight with the stack's top sheets.
+- The old ±0.28 placement (stack from x 2.68) had the same problem a few centimetres later. This is not a regression caused by the fix.
+
+**Would a raised or offset placement solve it?** No static placement does.
+- To clear a single fold, a prop must be ≥ about 0.30 m from the paper centre along x, or further on the diagonals. At the seated pose, x 2.80 at z 1.6 is still on screen (0.919 at 16:9), but that is not enough for diagonal or repeated folds.
+- Moving the props back to z 1.95 puts them off the top of the screen (viewport y ≈ 1.03). At z 1.85 they are on screen (y 0.91) but still inside the reach of a diagonal fold.
+- Raising them on a stand does not work either. A flap rotating through its 180° fold animation rises as high as its own width (0.1 to 0.3 m), so a stand would have to sit above the paper's working space and would block the view.
+
+**Judgment:** this is a presentation gap, not a rule or acceptance-criteria defect. The default-state ACs (no sheet, or a fresh sheet) are deterministic and pass at 16:9 and 16:10, so it does not block QA of this design task. It does need a defined behaviour before the world-UI implementation (027, `PaperStackView`/`DeskBookView`).
+
+### W-6 (warning, follow-up before 027): define the paper–prop overlap behaviour and the click precedence
+- Where: CONTENT_SPECS §6.7 (book and stack rows) and FEATURE_SPECS F-007 AC-06 (clicking the book model).
+- Problem: folded paper can cover the stack and book (see above). The design defines neither what the props do then, nor which wins when a press lands where paper covers the book (`OpenBook` or a fold grab).
+- Impact: visible clipping and z-fighting on the hero object, which runs against critique C2 (paper is the cleanest surface). It also leaves F-007 AC-06 ambiguous for presses on the book under the paper.
+- Recommended fix: two sentences in the design (game-designer), or fold them into the 023/027 specs.
+  1. "접힌 종이의 현재 경계 상자(위에서 본 모습, +0.01m)가 종이 더미·책과 겹치면 그 소품은 겹치지 않을 때까지 바깥쪽(x)으로 미끄러져 비킨다(책상 끝 x 1.875 / 3.1까지, 0.15초). 그래도 겹치면 그 소품을 숨긴다. 수용 기준의 뷰포트 검사는 종이가 없거나 처음 꺼낸 종이 상태에서 한다." Alternatively: fade to 0.3 alpha instead of sliding. Sliding keeps the count readable more often.
+  2. "누른 곳에 종이(잡기 판정)가 있으면 종이가 우선하고 책은 열리지 않는다."
+
+  Both are deterministic, use bounds only (no physics) and change no rules.
+
+### Verdict
+C-1, C-2 and W-1 to W-4 are resolved, and W-5 is handed to 023 as intended. [Core] lines and all rule values remain byte-identical. **APPROVED_WITH_WARNINGS**: W-6 should be placed into 023 or 027 (or a small design touch) before `PaperStackView`/`DeskBookView` are implemented. The renumbering and retargeting list in the first review still applies.

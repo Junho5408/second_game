@@ -56,7 +56,7 @@ Owner: content-designer. Asset table with Resource keys, sizes and placement: `A
 | `Surfaces/Resources/Surfaces/OldPlaster_NormalGL.jpg` | P2 | `plastered_wall_02_nor_gl_1k.jpg` | 65,769 | 1024 → 512²; Lanczos resize + renormalise, JPEG q90 (not graded) | 2026-11-29 (ORIGAMI-024) |
 | `Surfaces/Resources/Surfaces/DarkPlanks_Albedo.jpg` | P3 | `dark_wooden_planks_diff_1k.jpg (1024², 2 m)` | 49,819 | 1024 → 512² Lanczos; shared grade (×0.85 value, −15 % saturation, ±3 % tileable value noise, seed 24), JPEG q90 | 2026-11-29 (ORIGAMI-024) |
 | `Surfaces/Resources/Surfaces/DarkPlanks_NormalGL.jpg` | P3 | `dark_wooden_planks_nor_gl_1k.jpg` | 40,079 | 1024 → 512²; Lanczos resize + renormalise, JPEG q90 (not graded) | 2026-11-29 (ORIGAMI-024) |
-| `Paper/Resources/Paper/PaperFibre_Albedo.jpg` | A3 | `Paper003_1K-JPG_Color.jpg` | 11,511 | 1024 → 512² Lanczos; shared grade (×0.85 value, −15 % saturation, ±3 % tileable value noise, seed 24), JPEG q90 | 2026-11-29 (ORIGAMI-024) |
+| `Paper/Resources/Paper/PaperFibre_Albedo.jpg` | A3 | `Paper003_1K-JPG_Color.jpg` | 13,522 | 1024 → 512² Lanczos; grade **exception** (DECISIONS 2026-11-29, review W-3): −15 % saturation and ±3 % tileable value noise (seed 24) but no ×0.85, then rescaled to a mean of 0.97 (detail map; about 3 % of texels clip at 1.0), JPEG q90. Re-baked once in the ORIGAMI-024 fix pass, replacing the 11,511 B first bake (which stays in git history) | 2026-11-29 (ORIGAMI-024) |
 | `Paper/Resources/Paper/PaperFibre_NormalGL.jpg` | A3 | `Paper003_1K-JPG_NormalGL.jpg` | 18,702 | 1024 → 512²; Lanczos resize + renormalise, JPEG q90 (not graded) | 2026-11-29 (ORIGAMI-024) |
 | `Props/Resources/Props/Desk.fbx` | P4 | `wooden_table_02_1k.fbx (28,284 B)` | 20,828 | **edited**: material `wooden_table_02` → `Wood_Desk`; materials renamed, opaque `DiffuseColor` 0.8 → 1.0 (no second darkening on top of the grade), Texture/Video nodes (broken `Y:\Poly Haven\…` paths, EXR refs) and their connections removed, Definitions counts updated; geometry, UVs, normals untouched. Written by a binary-FBX re-serialiser verified byte-identical on 15 unedited Poly Haven FBX files | 2026-11-29 (ORIGAMI-024) |
 | `Props/Resources/Props/Desk_Albedo.jpg` | P4 | `wooden_table_02_diff_1k.jpg` | 54,380 | 1024 → 512²; shared grade (×0.85 value, −15 % saturation, ±3 % tileable value noise, seed 24), JPEG q90 | 2026-11-29 (ORIGAMI-024) |
@@ -84,9 +84,9 @@ Owner: content-designer. Asset table with Resource keys, sizes and placement: `A
 - Rules: **≤ 3 MB per asset** (a model with all of its maps, or one texture set) and therefore per file; textures by size class
   (Surfaces 1024 cap, Paper/Props 512, PropsSmall 256); JPG maps only (no EXR). Art + audio in the working tree ≤ 50 MB; the
   night-workshop plan (ORIGAMI-024 … 030) adds ≤ 30 MB to git history.
-- ORIGAMI-024 (desk-corner slice) adds **1,685,356 B** in 28 files (largest `Props/OilLamp_MetalGloss.png` 334,942 B; largest
+- ORIGAMI-024 (desk-corner slice, after the fix-pass paper re-bake) adds **1,687,367 B** in 28 files (largest `Props/OilLamp_MetalGloss.png` 334,942 B; largest
   asset `Props/OilLamp` 664,196 B with its maps), each committed once (all resizing/grading done in scratch). Art in the working
-  tree is now **3,876,896 B** (≈ 3.9 MB). Licence evidence (`api.polyhaven.com/info/<id>` JSON for P1–P9, ambientCG
+  tree is now **3,878,907 B** (≈ 3.9 MB). The build tools are in `Art/Tools~/` (README: rebuild steps, grade parameters). Licence evidence (`api.polyhaven.com/info/<id>` JSON for P1–P9, ambientCG
   `full_json` for A3) was kept in the task scratch for the reviewer, not committed.
 - Measured before ORIGAMI-024 (ORIGAMI-023): the files listed above total **2,191,540 B** (≈ 2.2 MB, `git ls-files … | xargs du -cb`, excluding `.meta`/`.md`;
   2,216,741 B with them). Largest file `Characters/Crafter.fbx` 1,612,396 B. The duplicate `_PipelineSample/CasualMale.fbx`

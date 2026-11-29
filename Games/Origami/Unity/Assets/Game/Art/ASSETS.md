@@ -12,9 +12,11 @@ ORIGAMI-028 deletes it.
 
 **Style.** Poly Haven / ambientCG CC0 PBR sources, picked for a simple, chunky silhouette (low tri counts, no ornate scans),
 all at one texel density (about 230–256 px/m on surfaces, 256–512 px textures on props) and run through **one shared grade
-pass** before commit (scratch, Pillow, fixed seed 24): value ×0.85, saturation −15 %, tileable value noise ±3 % (two octaves,
+pass** before commit (Pillow, fixed seed 24, tools and rebuild steps in `Art/Tools~/README.md`): value ×0.85, saturation −15 %, tileable value noise ±3 % (two octaves,
 6 and 24 cells per texture). Normal maps are not graded; they were resized with Lanczos and renormalised. Normal maps are
-OpenGL (+Y, Poly Haven `nor_gl`, ambientCG `NormalGL`). No EXR, no roughness/AO/height files; roughness was used only to bake
+OpenGL (+Y, Poly Haven `nor_gl`, ambientCG `NormalGL`). **One exception, the hero paper** (DECISIONS 2026-11-29,
+review W-3): `PaperFibre_Albedo` skips the ×0.85 and is rescaled to a mean of 0.97, so it is a detail map that does not
+darken the sheet colours (saturation −15 % and the noise still apply). No EXR, no roughness/AO/height files; roughness was used only to bake
 `_MetalGloss` (R = G = B = metallic, A = 1 − roughness) for the two brass props.
 
 **How the maps bind (ArtImportRules, C-196).** Each model has one or two embedded materials named `<Kind>_<Thing>`
@@ -30,7 +32,8 @@ model: build their materials with `Materials.FromTemplate` (`Normal` for walls/f
 **Units and pivots.** All six FBX files are Poly Haven Blender exports: Y-up, `UnitScaleFactor` 1 (cm) with the mesh in metres
 under a ×100 node scale, so with `useFileScale` they import at **real size in metres**, pivot at the bottom centre (min y = 0).
 The sizes below are the expected `Renderer.bounds` at scale 1 (checked by `Tests/PlayMode/ArtSet`, ±15 %). Still place them
-with `ModelFit` (ARCHITECTURE §14.7). "Long × short" is the horizontal footprint; for every model the long side lies along x.
+with `ModelFit` (ARCHITECTURE §14.7). "Long × short" is the horizontal footprint; the long side lies along x for every
+model except `PropsSmall/Notepads`, whose A4 pad is portrait: 0.210 (x) × 0.290 (z), long side along z.
 
 ### Models
 
@@ -55,14 +58,14 @@ A brass magnifier and scissors (§6.7 "back edge of the desk") are left for 024b
 | Keys | Source | Size | Covers (one texture repeat) | Use (CONTENT §6.2/6.5) | Graded mean colour |
 |---|---|---|---|---|---|
 | `Surfaces/RedBrick_Albedo`, `Surfaces/RedBrick_NormalGL` | Poly Haven `red_brick_03` (1 m tile) | 512² | **2.0 × 2.0 m** (2 × 2 copies of the 1 m source, then 1024 → 512: 256 px/m) | lower wall band y 0–1.0 on all four walls. World-scaled UVs: u = wall length / 2.0, v = height / 2.0 (the 1 m band uses v 0–0.5). Brick courses are horizontal in the image | `#584741` (darken further with `_Color` if needed) |
-| `Surfaces/OldPlaster_Albedo`, `Surfaces/OldPlaster_NormalGL` | Poly Haven `plastered_wall_02` | 512² | **2.23 × 2.23 m** (230 px/m) | upper wall y 1.0–2.5: u = length / 2.23, v = height / 2.23. Faint vertical board seams in the source | `#9D968C`, neutral grey-beige: tint `_Color` toward `#C19E6F` (§6.5) |
+| `Surfaces/OldPlaster_Albedo`, `Surfaces/OldPlaster_NormalGL` | Poly Haven `plastered_wall_02` | 512² | **2.23 × 2.23 m** (230 px/m) | upper wall y 1.0–2.5: u = length / 2.23, v = height / 2.23. Faint vertical board seams in the source | `#9D968C`, neutral grey-beige. Keep the texture neutral and give the hue with `_Color` ≈ **(1.00, 0.86, 0.64)** (DECISIONS 2026-11-29, review W-2). Do **not** set `_Color` to `#C19E6F` itself: that multiplies the albedo and darkens the wall by about 40 %. The §6.5 colour is the lit target, reached through the lamp light |
 | `Surfaces/DarkPlanks_Albedo`, `Surfaces/DarkPlanks_NormalGL` | Poly Haven `dark_wooden_planks` | 512² | **2.0 × 2.0 m** (256 px/m) | floor (8 × 6 m → tiling (4, 3)); also usable for the wall moulding / beams until a trim texture exists. Planks run along u (image horizontal), so map u to x (east–west) | `#453E36` |
-| `Paper/PaperFibre_Albedo`, `Paper/PaperFibre_NormalGL` | ambientCG `Paper003` | 512² | no physical size in the source; suggest **one repeat per sheet** (~0.2 m) | the hero folding paper and the desk paper stack: albedo multiplies the existing front/back colours (vertex colour or `_Color`), normal adds the fibre | `#BDBDBD` (neutral grey-white after the shared ×0.85; the sheet colours carry the hue) |
+| `Paper/PaperFibre_Albedo`, `Paper/PaperFibre_NormalGL` | ambientCG `Paper003` | 512² | no physical size in the source; suggest **one repeat per sheet** (~0.2 m) | the hero folding paper and the desk paper stack: albedo multiplies the existing front/back colours (vertex colour or `_Color`), normal adds the fibre | `#F7F7F7` (mean 0.97, grey-scale detail map: grade exception, no ×0.85; the sheet colours carry the hue and stay almost unchanged, e.g. `#E9E2D0` → about `#E2DBCA`) |
 
 All 22 textures and 6 models are listed in `Tests/PlayMode/ArtSet/DeskCornerArtTests.cs`. Budget (ARCHITECTURE §14.8): the slice
-adds **1,685,356 B** (28 files; the largest is `OilLamp_MetalGloss.png`, 334,942 B). Per asset: Desk 113,931 B, Stool
+adds **1,687,367 B** (28 files; the largest is `OilLamp_MetalGloss.png`, 334,942 B). Per asset: Desk 113,931 B, Stool
 141,424 B, OilLamp 664,196 B, Notepads 35,346 B, BrassJug 176,589 B, Pencils 184,199 B, RedBrick 165,828 B, OldPlaster
-83,732 B, DarkPlanks 89,898 B, PaperFibre 30,213 B: all far under the 3 MB per-asset cap.
+83,732 B, DarkPlanks 89,898 B, PaperFibre 32,224 B: all far under the 3 MB per-asset cap.
 
 ---
 

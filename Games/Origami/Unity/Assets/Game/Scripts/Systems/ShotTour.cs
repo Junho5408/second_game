@@ -79,6 +79,7 @@ namespace Origami.Runtime.Systems
             public bool post;
             public int frames;
             public float meanFrameMs;
+            public int display;   // ORIGAMI-029: finished pieces asked on the counter display (Pose.Display)
         }
 
         /// <summary>The <see cref="ReportFile"/> content (JsonUtility-serialisable).</summary>
@@ -306,7 +307,8 @@ namespace Origami.Runtime.Systems
 
         private void ApplyPose(ShotPoses.Pose pose, Entry entry)
         {
-            entry.state = _app.DebugApplyState(pose.Seated, pose.Sheet, pose.Day);
+            entry.display = pose.Display;
+            entry.state = _app.DebugApplyState(pose.Seated, pose.Sheet, pose.Day, pose.Display);   // ORIGAMI-029 W-2: price tags in the shots
             if (!pose.Seated && !pose.SeatedCamera)
             {
                 // First person (ORIGAMI-027): the invisible body stands under the shot's eye and looks the same way, so the

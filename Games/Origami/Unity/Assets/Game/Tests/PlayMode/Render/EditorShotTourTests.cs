@@ -74,6 +74,12 @@ namespace Origami.Tests.Render
                 TestContext.WriteLine(msg);
                 Assert.Less(m.Magenta, 0.05f, shot.name + ": magenta = missing shader");
                 Assert.Greater(m.StdDev, 0.005f, shot.name + ": not a blank image");
+                if (shot.name == "counter")
+                {
+                    // ORIGAMI-029 W-2: the tour applies Pose.Display (3 finished pieces → price tags in the counter shot).
+                    Assert.AreEqual(3, shot.display, "counter: display pieces asked");
+                    StringAssert.Contains("display 3", shot.state, "counter: DebugApplyState put 3 pieces on the display");
+                }
                 if (shot.name == "desk") deskCorner = m.Ratio;
                 if (shot.name == "desk_nopost") nopostCorner = m.Ratio;
             }

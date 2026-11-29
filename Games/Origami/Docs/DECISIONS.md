@@ -72,3 +72,5 @@
 | 2026-11-29 | 월드 UI(029): WorldProps는 OrigamiApp이 아니라 WorkshopView 아래(app.Workshop.WorldProps), 책상 책 클릭 광선은 PaperToWorld 기반(PointerFrame.ScreenPosition 없이), 연출 값은 Scripts/UI·World README. 계약(C-191/C-193/C-195) 반영은 다음 문서 정리에서 | ORIGAMI-029 범위 제약 | Orchestrator |
 | 2026-11-29 | F-007 AC-06: 책이 열려 있을 때 책상 책 클릭으로 닫기는 책 화면이 책상 책을 가리지 않을 때만. 닫기의 기본 수단은 B·Esc. AC 문구 정정은 다음 기획 문서 정리에서 | 리뷰 ORIGAMI-029 W-3 | Orchestrator |
 | 2026-11-29 | 029 범위에 OrigamiApp.cs 추가: DebugApplyState에 판매대 진열 작품 옵션(가격표가 CI 스크린샷에 보이게)만 | 리뷰 ORIGAMI-029 W-2 | Orchestrator |
+| 2026-11-29 | 책 닫기 정정: 앉아 있을 때는 B 또는 책 화면 '닫기' 버튼, 책장에서 읽을 때는 Esc·E·B (앉아서 Esc는 일시정지) | ORIGAMI-035 확인(ScreenFlow 실제 동작) | Orchestrator |
+| 2026-11-29 | 종이학 장식(벽난로 위 2개, 들보에 매단 3개)·창틀 청록 테두리 빛은 정보 없는 장식이라 마무리 다듬기 작업에서 선택 구현(종이 공방 분위기에 도움되면 넣음) | ORIGAMI-035 보고 | Orchestrator |

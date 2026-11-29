@@ -6,7 +6,7 @@
     "QA 030 O-1: 반복 소리(amb_*)는 OnPreprocessAudio로 DecompressOnLoad 지정해 Unity 안에서도 이음새 시험이 실제로 돌게; ARCHITECTURE §14.10·C-197의 작업 번호(029→030/031) 정정; '코드 변경 없음' 항목은 Editor 가져오기 규칙만 예외"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "f1a6ebda6c116c035646d58475b76e8a35a474db",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-028"
@@ -16,11 +16,20 @@
     "Games/Origami/Docs/tech/",
     "Games/Origami/Unity/Assets/Game/Editor/"
   ],
-  "notes": [],
+  "notes": [
+    "Docs/tech synced with 025/027/028; Editor/AudioImportRules (amb_* DecompressOnLoad, Version 1). No EditMode test: no Editor test asmdef in scope; CI evidence = AudioSet LoopsAreSeamless Pass instead of Inconclusive.",
+    "review: CHANGES_REQUESTED — F-1 INTERFACE_CONTRACTS index table (C-190..C-198 task column) still planned numbers; see Reports/review/ORIGAMI-033.md",
+    "fix pass 1: 계약 개요 표 작업 번호 7칸",
+    "fix pass 1: overview table task numbers + remaining planned-number leftovers",
+    "re-review fix pass 1: APPROVED_WITH_WARNINGS (F-1 resolved; W-1 IsLoopPath test optional)"
+  ],
   "priority": "high",
-  "result": {},
-  "retry_count": 0,
-  "status": "ASSIGNED",
+  "result": {
+    "changed": "docs+AudioImportRules",
+    "review": "pass"
+  },
+  "retry_count": 1,
+  "status": "QA",
   "task_id": "ORIGAMI-033",
   "title": "밤 공방 후 기술 문서 동기화",
   "verification": [

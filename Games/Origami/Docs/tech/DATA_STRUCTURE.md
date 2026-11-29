@@ -200,16 +200,16 @@
 
 ### D-131 표현 전용 배치 (Runtime 상수 — Core 아님, ORIGAMI-023)
 
-밤 공방의 빛·소품·소리 위치는 규칙 상태가 아니므로 Core에 넣지 않고 Runtime 상수로 둔다(값의 정본은 CONTENT_SPECS, 계약은 C-193/C-195/C-197).
+밤 공방의 빛·소품·소리 위치는 규칙 상태가 아니므로 Core에 넣지 않고 Runtime 상수로 둔다(값의 정본은 CONTENT_SPECS, 계약은 C-190/C-193/C-195/C-197). 작업 번호는 실제 ID(ORIGAMI-033 정정, ARCHITECTURE §13.1).
 
 | 무엇 | 값의 정본 | 둘 곳 (구현 작업) |
 |---|---|---|
-| 빛 6개(종류·위치·색·세기·범위·그림자·흔들림), 환경광 `#0A0806` | CONTENT §6.4 | `Scripts/Systems/NightLights.cs` (026a/026b) |
-| 벽·천장·들보·창 구멍·벽난로·창밖 하늘 | CONTENT §6.2·§6.6 | `Scripts/Gameplay/WorkshopView.cs` (026a/026b) |
+| 빛 6개(종류·위치·색·세기·범위·그림자·흔들림), 환경광 `#0A0806` | CONTENT §6.4 → 구현 값은 ARCHITECTURE §7 표(세기·벽난로 그림자·달빛이 다름, A2-30) | `Scripts/Systems/NightLights.cs` (025/028) |
+| 벽·천장·들보·창 구멍·벽난로·창밖 하늘 | CONTENT §6.2·§6.6 (하늘 카드 3.2 × 2.4, 촛불 y 1.25 — DECISIONS 2026-11-29) | `Scripts/Gameplay/WorkshopView.cs` + `Systems/RoomKit`·`NightSky` (025/028) |
 | 표면 질감·매끄러움·팔레트 | CONTENT §6.5 | 템플릿 복제 시 값(C-190), 가져온 모델은 `ArtImportRules` 종류 표 |
-| 달력·종이 더미·책상 책·가격표·칠판 위치와 크기 | CONTENT §6.7 | `Scripts/World/*View.cs` (027) |
-| 효과음 15개(반복/일회, 2D/3D, 크기, 변형 수, 언제) | CONTENT §6.9 | `Scripts/Audio/SoundIds.cs` (030) — 표를 그대로 옮기고 표 테스트로 대조 |
-| 눈높이 1.55, FOV 60/50, 피치 ±80, 전환 0.6초, 시작·일어선 시선 | FEATURE_SPECS F-002/F-003, GAME_DESIGN 표현 결정 2·3 | `CameraRig`/`OrigamiApp` 상수 (025) |
+| 달력·종이 더미·책상 책·가격표·칠판 위치와 크기 | CONTENT §6.7 | `Scripts/World/*View.cs` (029) |
+| 효과음 15개(반복/일회, 2D/3D, 크기, 변형 수, 언제) | CONTENT §6.9 | `Scripts/Audio/SoundIds.cs` (031) — 표를 그대로 옮기고 표 테스트로 대조 |
+| 눈높이 1.55, FOV 60/50, 피치 ±80, 전환 0.6초, 시작·일어선 시선 | FEATURE_SPECS F-002/F-003, GAME_DESIGN 표현 결정 2·3 | `CameraRig`/`OrigamiApp` 상수 (027) |
 
 - 위치는 content-designer가 CONTENT §6.1/§6.7의 허용 범위(±0.3 / ±0.05) 안에서 조정할 수 있다. 새 소품은 Core 장애물(`Obstacles`)을 늘리지 않는다(CONTENT §6.1 새 소품 규칙).
 

@@ -33,7 +33,8 @@
     "re-review fix pass 1: CHANGES_REQUESTED - door 0.049, door_rt 0.052, bed_rt 0.056 < 0.06; FireRange 8.0, CandleRange 3.5 (review F-1')",
     "fix pass 2(마지막 재시도): door 샷 0.049 → FireRange 8·CandleRange 3.5, 부족하면 PostExposure+0.25 & LampGlow 1.85; DoorTint, 불꽃 모양, 장작·손잡이 색",
     "re-review fix pass 2: CHANGES_REQUESTED - PlayMode fail (Flame texture not readable in test, WorkshopRoomTests.cs:190) -> build and player shots skipped; fix FlameTexture(keepReadable) (review F-5)",
-    "Orchestrator: developer 재시도 한도 도달. 원인 분석 = 새 시험이 GPU 전용 텍스처를 GetPixel로 읽음(외형·조명 문제 아님). 한 줄 수정이라 architect에게 재배정: FlameTexture(keepReadable) + 시험 호출 변경, 값은 그대로"
+    "Orchestrator: developer 재시도 한도 도달. 원인 분석 = 새 시험이 GPU 전용 텍스처를 GetPixel로 읽음(외형·조명 문제 아님). 한 줄 수정이라 architect에게 재배정: FlameTexture(keepReadable) + 시험 호출 변경, 값은 그대로",
+    "architect fix (F-5): FlameTexture(keepReadable=false) + test uses readable copy; _GlossMapScale -> Materials.GlossMapScaleProperty; no light/tint/exposure/pose values changed"
   ],
   "priority": "high",
   "result": {
@@ -41,7 +42,7 @@
     "review": "fail"
   },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-028",
   "title": "방 전체 밤 공방 (닫힌 방·벽난로·조명 6개·반사·모든 소품)",
   "verification": [

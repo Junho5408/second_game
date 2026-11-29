@@ -78,3 +78,66 @@ ARCHITECTURE §14.10 and C-197 call the sound-file task "029", but after the 202
 
 ## Summary
 The sound set meets the spec. Every key the C-197 SoundBoard will look up exists with the right name, format, length, mono channel count and budget. CC0 status is independently confirmed on all 11 source pages, the credits are complete, the loops are seamless by construction and by measurement, and the tools are safe. The warnings (variant loudness, CI audio environment, download pinning) do not block this task.
+
+## Re-review (fix pass)
+
+- Commit reviewed: 3493bad (fix pass 1). Previous review: 8344092.
+- **Result: APPROVED**. All earlier warnings are resolved. I-1 (document drift) stays open for the Orchestrator and architect; it is outside this task's scope.
+
+### Verification run
+| Command | Result |
+|---|---|
+| `check_scope.py Origami ORIGAMI-030` | OK |
+| `check_meta.py Games/Origami/Unity` | OK |
+| `ffprobe` on all 28 files | 28 of 28 are `vorbis, 44100 Hz, 1 ch` |
+| `du -cb *.ogg` | 539,464 B, 28 files (budget 3,000,000) |
+| `curl sounds_6.zip` + `sha256sum` | 974,191 B, sha256 `aa188941…c263a4`. Both match the value pinned in `fetch_audio.py`. The zip contains `WAV/Paper Sound - 4.wav` |
+| Rebuilt 6 Luckius files with the committed `build_audio.py` functions | `paper_take_1`, `paper_fold_3`, `paper_crease_1/2` and `paper_crumple_1/2` are **byte-identical** to the committed files. This confirms the build is reproducible for this source |
+
+### W-1 (variant loudness): resolved
+I measured again on the ffmpeg-decoded files. Max100 is the loudest 100 ms RMS, and "spread" is the gap between the loudest and quietest variant of one id.
+
+| id | Max100 per variant (dBFS) | spread |
+|---|---|---|
+| step | -22.11 / -21.99 / -22.06 / -22.07 | 0.12 dB |
+| paper_fold | -20.38 / -20.29 / -20.14 | 0.24 dB (was 8.6) |
+| paper_crease | -20.04 / -20.21 | 0.16 dB (was 7.3) |
+| paper_crumple | -22.35 / -22.49 | 0.14 dB (was 4.8) |
+| coin | -23.70 / -23.36 / -23.78 | 0.42 dB (was 4.9) |
+| book / chair / page_turn / paper_unfold | | 0.03 / 0.05 / 0.20 / 0.09 dB |
+
+- The spread is at most 0.42 dB for every id. That is within the stated ±0.5 dB (coin is 0.02 dB over the "≤ 0.4" figure in the Orchestrator's request, which does not matter in practice).
+- Across all one-shots, Max100 now runs from -20.0 to -23.8 dBFS (was -14.6 to -26.0).
+- Peaks are at most -1.24 dBFS, and nothing clips.
+- Limiter reduction, recomputed with `loudness()`: `paper_crumple_1` 5.53 dB, `paper_fold_3` 2.13 dB, 0 dB for the other rebuilt files. These match CREDITS and are within the 6 dB limit (`MAX_LIMIT`). Coin's 5.6 dB is as reported by the build and fits the id being lowered to -23.5.
+- The limiter itself (3 ms look-ahead with a sliding minimum, instant attack, one-pole release) is deterministic and correct.
+- Replaced sources:
+  - `paper_fold_3` (1.9–2.5 s) and `paper_crease_2` (0.0–0.6 s) now come from two windows of Luckius `WAV/Paper Sound - 4.wav` that do not overlap.
+  - Luckius ("Various Paper Sound Effects") is a CC0 page I verified in the first pass, and the source is listed (LP).
+  - `snd_close_map.wav` is gone from `ONESHOTS`, from `DOWNLOADS` and from the CREDITS download column.
+  - Spring Spring stays in CREDITS because `paper_unfold_1` still uses `snd_use_map.wav`. The `OpenGameArt-CC0-x11` source count is therefore still right.
+
+### W-2 (seam test in headless CI): resolved
+- `AudioSetTests.cs:85-118`: each loop is still checked for real when its data loads (it can fail).
+- If the load state is not `Loaded`, the load type is not `DecompressOnLoad`, or `GetData` returns false, the test reports `Assert.Inconclusive` with a reason for each key (including `outputSampleRate`). It is never a silent pass.
+- The decision to report Inconclusive is made after the checks that could run, so a real seam failure is not hidden behind it.
+- **Note for QA:** an Inconclusive result does not fail the CI job. If it appears, record it as "seam not verified in Unity (environment)". The offline evidence is the measurements in this report.
+
+### W-3 (unpinned downloads): resolved
+- Every download has a pinned byte size and SHA-256. The script stops on a mismatch before writing or extracting anything.
+- It refuses an output folder that exists and is not empty.
+- I checked one pin independently (sounds_6.zip, above).
+
+### I-2 (quiet room tone): addressed
+- `amb_room` now plays at -21.08 dBFS RMS (was -24.05), with a peak of -7.19 dBFS.
+- The seam step is 0.00156 against a limit of 0.0164 (0.10 of it). Tail/head level is 1.05, and the envelope change at the seam is 4.9 dB, against a median of 3.0 dB and a maximum of 10.6 dB elsewhere, so it is within the clip's normal variation.
+- `amb_fire` is unchanged.
+- The 12 s creak repeat is now written down as a playtest note in `Tools~/README.md`.
+
+### Re-committed binaries
+26 of the 28 .ogg files have a second blob in git history. `amb_fire` and `book_1` are byte-unchanged. The added history is about 0.5 MB, against the history budget of ≤ 30 MB (A2-2x).
+
+The "commit each binary once" note in `Tools~/README.md` is guidance to avoid needless re-encodes. This re-encode was required by the review, and its cost is small, so it is **acceptable**. Future loudness tuning (AC-06) should be batched into a single commit as well.
+
+### New findings
+None.

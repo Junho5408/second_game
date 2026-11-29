@@ -8,7 +8,7 @@
     "리뷰 027 메모: '마우스: 둘러보기' 문구를 WorkshopTexts로 이동(W-1), 커서 잠금이 밖에서 풀리면 Cursor.lockState 불일치 시 다시 적용(W-3), INTERFACE_CONTRACTS·ARCHITECTURE의 '025 캐릭터 제거' 표기는 033에서"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "f1a6ebda6c116c035646d58475b76e8a35a474db",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-028"
@@ -27,7 +27,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "ORIGAMI-029",
   "title": "월드 UI(달력·종이 더미·가격표·칠판·책상 책) + 동전 HUD + 연출",
   "verification": [

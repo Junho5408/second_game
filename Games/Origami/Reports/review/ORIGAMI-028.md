@@ -1,0 +1,203 @@
+# Review ORIGAMI-028: whole night workshop (closed room, fireplace, 6 lights, reflection probe, CC0 props)
+
+**Result: CHANGES_REQUESTED** (status → FIX_REQUIRED)
+
+The code is clean and in scope. Unity CI is green: compile, EditMode, PlayMode and the Windows build all pass. The desk corner
+still matches the approved look. But **acceptance criterion 4 is not met**: 4 of the 6 player shots (door, walk_start, counter, bed)
+fail the strict screenshot check because their mean brightness is under 0.06. The fix is mostly light tuning (values below), plus making
+the screenshot flicker deterministic.
+
+Reviewed: commits ce7ddcd, fd1dacf, 3ecbe1f (plus the status commit 6717c5a), diffed against base d513a1a. Branch `claude/serene-fermat-4bwjlo`.
+
+## CI evidence (head 3ecbe1f)
+
+- `unity` run **46243426515** (push, headSha 3ecbe1f691ea…): detect ✓, `unity (Origami)` ✓, `screenshots (Origami)` ✓ (job success; the strict check fails when I run it locally, see below).
+- EditMode: 798 total, 798 passed, 0 failed.
+- PlayMode: 336 total, 333 passed, 0 failed, 3 inconclusive. All 3 are the known ones: `WorkshopSmokeTests.OnGui_DrawsTheBookWithBookPanelDraw`,
+  `WorkshopSmokeTests.OnGui_DrawsTheCentreDotWhileWalking_WithoutErrors` and `AudioSetTests.LoopsAreSeamless`.
+- New/changed suites all pass: WorkshopRoomTests 9/9, FoldTablePaperMaterialTests 3/3, WorkshopNightTests 11/11, WorkshopArtTests 8/8,
+  WorkshopAssetsTests 47/47, AssetPipelineTests 3/3. The first-person suites (WorkshopMovementTests, WorkshopModeTests, WorkshopCursorTests) have no failures.
+- Logs: `error CS` / `warning CS` = 0 in editmode/playmode/combine logs. `player.log` (48 lines) has no exception, no missing shader
+  and no template warning.
+- `NoLegacyArt_OnlyNightSetKeysAreLoaded` output: `loaded: Props/Desk, Props/Stool, Props/Bookshelf, Props/Counter, Props/Bed,
+  Props/OilLamp, PropsSmall/BrassJug, PropsSmall/PocketWatch, PropsSmall/Scissors, PropsSmall/Spectacles, Props/Lantern, Props/Crate, Props/Crate`.
+  No Kenney or Crafter key is loaded.
+- Artifacts are in the scratchpad `ci13/` folder (Origami-test-results, Origami-screenshots/{player,editor}, contact_sheet.png, Origami-editor-shots).
+
+Local:
+- `bash studio/scripts/verify_core.sh Origami`: PASS (735/735).
+- `python3 studio/scripts/check_meta.py Games/Origami/Unity`: OK.
+- `python3 -m pytest studio/tests -q`: 62 passed.
+- `python3 studio/scripts/check_scope.py Origami ORIGAMI-028`: OK. The scope was widened to the Gameplay README and the single
+  `_workshop.Tick(dt)` line in OrigamiApp.cs. The diff of OrigamiApp.cs is exactly that one line.
+- Core diff (`Assets/Game/Core`, `Core*`): empty, so the Core boxes are unchanged.
+
+## Shot metrics: `check_shots.py --strict` on player/ → exit 1
+
+| shot | mean | vignette | paper | magenta | strict | 025 QA (approved) |
+|---|---|---|---|---|---|---|
+| door | **0.037** | 0.20 | - | 0.0 % | **FAIL** mean < 0.06 | 0.041 |
+| walk_start | **0.049** | 0.30 | - | 0.0 % | **FAIL** | - |
+| desk | 0.079 | 0.17 | - | 0.0 % | ok (≈ 0.08 ✓) | 0.084 |
+| seated | 0.231 | 0.09 | **0.771** | 0.0 % | ok (paper ≥ 0.6 ✓) | 0.201 / 0.725 |
+| counter | **0.046** | 0.35 | - | 0.0 % | **FAIL** | 0.059 |
+| bed | **0.038** | 0.78 | - | 0.0 % | **FAIL** (vignette 0.78 just under 0.8) | 0.023 |
+| desk_nopost | 0.158 | 0.54 | - | 0.0 % | ok (post visible: vignette 0.17/0.54) | |
+| desk_deferred / seated_deferred | 0.081 / 0.231 | | 0.772 | | ok (= forward) | |
+
+The `_rt` variants give the same verdicts: door_rt 0.033, walk_start_rt 0.049, counter_rt 0.045 and bed_rt 0.030 fail.
+
+I also measured each shot with PIL: share of pixels with L < 20/255, and share with L > 200/255. The ForgeTax reference is 36–72 % dark.
+- door: 86 % dark, 0.16 % bright
+- bed: 86 % dark
+- walk_start: 77 % dark
+- counter: 76 % dark
+- desk: 65 % dark (inside the reference)
+- seated: 14 % dark, 4.5 % bright (the paper)
+
+So the room shots are darker than the reference, not only than our threshold.
+
+## Look assessment (I opened door, walk_start, desk, seated, counter, bed and the contact sheet)
+
+**Desk (0.079): keeps the approved look.** It has the same warm near-black frame, the same bloomed lamp flame, readable brick and the
+dark floor and under-desk area. The brass lamp body and the jug now show highlights from the room probe instead of black, so the 025
+W-1 problem is fixed. Watch, scissors and spectacles sit on the back edge. None float, none are oversized, and they do not clutter
+the desk. The side of the CC0 bookshelf at the left edge reads as a dark ladder, which is acceptable.
+
+**Seated (0.231, paper 0.771): ok.** The paper is the clear hero, with fibre texture and the normal map visible (the FoldTable-owned
+Paper template material works). The frame is 15 % brighter than in the approved 025 QA (0.201). It is still inside 0.08–0.35, but
+the room probe now adds reflections to the glossy red-orange desk. Optional: `NightLights.ProbeIntensity` 1.0 → 0.8 (W-3).
+
+**Whole room (door, walk_start): right mood, too dark, reads as a closed room.**
+- The closed room works. The ceiling and dark beams frame the top of door and walk_start, and the south wall is full height.
+  There are no leaks or holes, and no sky shows anywhere except through the window.
+- The window works well: night-blue gradient sky, stars, a moon disc with soft bloom, a cross mullion and a real hole in the wall.
+- The moon shaft and floor pool are faint (pool L ≈ 0.068). In door, though, the pool is the most noticeable thing in the lower half,
+  and it reads a little like a stage spotlight. In bed, the camera is only 0.4 m from the shaft's plane (x = −1.8), so the shaft turns
+  into a wide diagonal band across the right half of the frame. This is the ugliest element in the set (W-2).
+- **The fireplace is not visible in any shot.** Every pose looks north, east or at the bed, and the firebox is on the west wall
+  behind them. Its glow shows only as an orange wash on the plaster near the north-west corner in door. Criterion 1 (fireplace,
+  flickering flame cards) is therefore only verified by tests, not visually (W-1).
+- Furniture fit and scale look right. The stool and desk are in proportion, the chest-of-drawers counter is grounded, the lantern
+  hangs from a rod to the ceiling, and the crate sits on top of the bookshelf. I saw no floating or clipping prop.
+- The bookshelf books are almost invisible. They are black in door, because the shelf is lit only by the far lamp glow.
+- Texture: the plaster shows a visibly repeating row of small dark blotches at about y 1.8 (2 m tile) along the east and north walls
+  in walk_start and door. This is minor (N-1). I saw no stretching on walls, beams or the door frame (world-UV boxes are correct).
+- N-1 (orange cast on DarkWood/PineDoor): ceiling and beams read dark brown to near black with only a faint warm sheen on the beam
+  undersides, so no orange cast. The **PineDoor is not in any shot** (the door pose looks away from the door), so it cannot be judged.
+- **Bed (0.038): the weakest shot.** The day bed reads as a black sofa, with the quilt at L ≈ 0.027. The candle shelf and flame
+  are nice and are no longer hidden by the backrest (the candle-raise decision works), but the candle lights only the wall corner.
+- **Counter (0.046):** the drawer fronts face away from the lantern's direct light. The lantern hangs at z −2.3, only 0.1 m in front
+  of the drawer fronts and 1 m above the top, so they get grazing light only. The top and chalkboard read fine, but the lower half is black.
+
+## Code review (checklist)
+
+1. **Spec / AC:**
+   - Criteria 1 (room, fireplace, 6 lights, ≤ 2 shadowed, probe once), 2 (no Kenney/Crafter keys; ArtKeys and tests moved),
+     3 (paper material in FoldTable, renderer-name coupling removed; contact-shadow card) and 6 (OldPlasterTile 2.0, bed/rug
+     `_Color`, code-built candle with BrassJug maps + wax #E9E2D0, watch/scissors/spectacles placed) are implemented and tested.
+   - Criterion 5 (CI) passes.
+   - **Criterion 4 fails (F-1).**
+2. **Architecture:**
+   - No `UnityEngine` in Core, and Core is unchanged.
+   - Lights stay in a data table (`NightLights.Lights`): 6 lights, 2 shadowed, both local at the desk; the fireplace is unshadowed and the moon has no Light (DECISIONS 2026-11-29).
+   - Globals are written only when they differ. Fog is off.
+   - The probe is ViaScripting, has no time slicing and is rendered once (`ReflectionRenderCount`, tested).
+   - No new `Shader.Find`: models use template clones (`Materials.Textured` / `PaperSheet`). The only `Shader.Find` calls are the
+     existing `Lit`/`Unlit` fallbacks in Materials.cs.
+   - No physics and no primitives (MeshFactory/RoomKit only).
+3. **Boundaries:**
+   - FoldTable owns and destroys its paper materials (`Track`).
+   - WorkshopView no longer touches FoldTable renderers.
+   - `RoomKit` owns all generated meshes, materials and textures and disposes them in `OnDestroy`. `CombinedBoxes` destroys its temp meshes.
+4. **Null / invalid input:**
+   - `Tick` clamps NaN, negative and infinite dt.
+   - `Flicker.Sample` handles non-finite time and swapped bands.
+   - Missing models fall back to code meshes, and missing maps are skipped.
+5. **Performance:**
+   - Books are one combined mesh per material (4 draws). The probe renders once at 128 px.
+   - The flicker writes 2 light intensities and 4 transforms per frame, which is negligible.
+6. **Duplication:** WorkshopView's `Next` xorshift duplicates `Flicker.Next`. It is a trivial private helper (N-2).
+7. **Regressions:**
+   - The first-person, mode and cursor suites pass.
+   - AssetPipelineTests lost 4 Crafter animation tests (skinned mesh, legacy clips, clip names, bone sampling). This is justified:
+     the game has had no animated model since 027 (first person), ARCHITECTURE §14.2 / critique E1 require retargeting before the
+     Crafter is deleted, and the remaining character test is rewritten for a night-set model. I accept this as not weakening the
+     tests: the behaviour no longer exists.
+   - `Tests/EditMode/ArtImport/ArtImportRulesTests.cs` (out of scope) still names `Art/Workshop/…` and `Art/Characters/…` paths, but only
+     as strings fed to the path-rule function. These tests keep passing after ORIGAMI-032 deletes the files, so no blocker.
+8. **Tests:** sufficient for the code. The visual criteria depend on CI shots (F-1, W-1).
+
+## Findings
+
+### F-1 (High, blocks criterion 4): door, walk_start, counter and bed fail the strict mean threshold
+- **Where:** `Scripts/Systems/NightLights.cs` (FireIntensity, LanternIntensity, CandleIntensity) and `Scripts/Gameplay/WorkshopView.cs` (`BedTint`).
+- **Problem:** the means are door 0.037, walk_start 0.049, counter 0.046 and bed 0.038; all must be ≥ 0.06. `check_shots.py --strict`
+  exits 1. Dark-pixel shares are 76–86 %, against 36–72 % in the ForgeTax reference.
+- **Impact:** criterion 4 is not met, and the room outside the desk reads as almost black.
+- **Fix:** use only lights whose range does not reach the desk, so desk (0.079) and seated (0.231) stay as they are. Intensity is
+  gamma here, so light ∝ intensity^2.2.
+  1. `NightLights.FireIntensity` **1.8 → 2.4** (fire light ×1.9). Keep `FireRange` 6.0: the paper is 7 m from the fire.
+     This fixes door and walk_start.
+  2. `NightLights.LanternIntensity` **1.5 → 2.0** (×1.9). The lantern is 4.2 m from the paper centre, outside its 3.5 m range.
+     This fixes counter and helps walk_start.
+  3. `NightLights.CandleIntensity` **1.4 → 1.8** (×1.7), and `WorkshopView.BedTint` **(0.62, 0.55, 0.48) → (0.75, 0.67, 0.58)**,
+     the ASSETS.md upper suggestion (×1.2). This fixes bed. Keep the bed vignette ≤ 0.8: it is 0.78 now, and a brighter bed centre lowers it.
+  4. Aim for ≥ 0.07 so there is margin against flicker (F-2).
+  5. If door or bed are still < 0.06 after one CI round, choose one of:
+     - `FloorTint` (0.95, 0.78, 0.62) → (1.0, 0.86, 0.72). The floor is the largest black area. Re-check that desk stays ≈ 0.08.
+     - `PostVolume.PostExposure` +0.25 EV **together with** `LampGlowIntensity` 2.0 → 1.85, so the desk stays ≈ 0.08.
+     Do not raise the ambient (#0A0806): that lifts the desk and seated shots too.
+
+### F-2 (Medium): shot brightness depends on frame timing because of the flicker
+- **Where:** `OrigamiApp.ProcessFrame` → `WorkshopView.Tick(Time.deltaTime)`, and `Scripts/Systems/ShotTour.cs`.
+- **Problem:** the flicker clock follows real `dt`. On WARP the frames take 300–700 ms (`meanFrameMs`), so at capture time the fire
+  and candle can be anywhere in ±15 % / ±8 % of intensity. That is about ±35 % / ±18 % of the light (gamma).
+- **Impact:** door, walk_start and bed metrics can change between CI runs with no code change, so a strict threshold can flip at random.
+- **Fix:** let ShotTour put the flicker at a fixed time before each capture, so fire and candle are at base intensity in every shot.
+  Two ways:
+  - an internal `WorkshopView.SetFlickerTime(float t)` that sets `_flickerTime` and calls `ApplyFlicker`, with ShotTour picking a
+    t where `Flicker.Sample` ≈ 0 for both seeds;
+  - an internal flag that makes `Tick` ignore dt during the tour.
+  Add a PlayMode test that two captures with different dt histories get the same light intensities.
+
+### W-1 (Medium, verification gap): the fireplace and the door are in no screenshot
+- **Where:** `Scripts/Systems/ShotPoses.cs`.
+- **Problem:** no pose sees the west-wall fireplace (criterion 1's main new feature) or the PineDoor (026 N-1 tint).
+- **Fix:** add a `fireplace` pose, e.g. eye at (−1.6, 1.55, −1.4) looking at (−4.0, 0.7, −1.4). Then either aim the door pose's
+  return view at the door, or add `door_inside` from (−2.0, 1.55, −0.8) to (−3.0, 1.0, −3.0). Both must pass strict. With fire 2.4
+  the fireplace shot will be bright; check that the flame cards are not clipped white. Bloom threshold is 1.5, and the cards are HDR up to 3.6.
+
+### W-2 (Low, look): the moon shaft card turns into a wide band when seen edge-on near its plane
+- **Where:** `WorkshopView.BuildWindow`, `MoonShaft` (one vertical quad at x = −1.8).
+- **Problem:** the bed pose stands 0.4 m from the plane, and the shaft covers the right half of the frame as a flat diagonal band.
+  In door, the floor pool is the brightest thing in the lower half.
+- **Fix:** make the shaft two narrow crossed cards (0.6 × the current width each) or lower `MoonShaftAlpha` 0.06 → 0.035. Lower
+  `MoonPoolAlpha` 0.08 → 0.05.
+
+### W-3 (Low): seated is 15 % brighter than the approved 025 value
+- **Where:** `NightLights.ProbeIntensity` 1.0.
+- **Problem:** seated is 0.231 now and was 0.201 in 025 QA (the paper went 0.725 → 0.771). This comes from the probe reflection on
+  the glossy desk. It is still in band, but the task asks for "≈ 0.20".
+- **Fix (optional, if the orchestrator wants 025 exactly):** `ProbeIntensity` **0.8**. Brass stays reflective.
+
+### N-1 (Low): plaster blotch repetition
+- **Problem:** a row of identical dark marks repeats every 2 m at about y 1.8 on the long walls (walk_start, door).
+- **Fix:** later, offset `mainTextureOffset` per wall (e.g. +0.37 u on the east wall, +0.61 u on the north wall). Not a blocker.
+
+### N-2 (Low): duplicate xorshift helper
+- **Problem:** `WorkshopView.Next` duplicates `Flicker.Next`.
+- **Fix:** make one `internal static` in Systems and reuse it. Optional.
+
+## Checks requested by the orchestrator
+
+| check | result |
+|---|---|
+| Core boxes unchanged | yes (empty Core diff) |
+| first-person tests | pass (0 failures in Workshop Movement/Mode/Cursor) |
+| no Kenney/Crafter key loaded or in ArtKeys/tests | yes: loaded list above; ArtKeys `RemovedSetPrefixes` tested; only path-rule strings in out-of-scope EditMode ArtImport tests |
+| ≤ 6 lights / ≤ 2 shadowed local | 6 / 2 (desk spot + lamp glow), tested |
+| probe rendered once | yes (`ReflectionRenderCount` == 1, tested) |
+| no Shader.Find for model shaders | yes |
+| no fog | yes (`ApplyGlobalSettings`) |
+| test counts | EditMode 798/798; PlayMode 333 + 3 known inconclusive / 336 |

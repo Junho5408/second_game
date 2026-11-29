@@ -1,0 +1,89 @@
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using UnityEngine;
+
+namespace Origami.Runtime.Systems
+{
+    /// <summary>
+    /// The CI screenshot tour as data (ORIGAMI-022, critique B1/E3): one row per shot, in tour order. <see cref="ShotTour"/> reads
+    /// only this table, so later tasks (025 first person, 026 room, 027 calendar wall) change poses here and nowhere else — serially,
+    /// one task at a time. World metres: x east, z north, y up (room x −4..4, z −3..3, walls 2.5 m; Core <c>RoomLayout</c>).
+    /// <para>
+    /// Base tour (critique "문·책상·앉은 접기·판매대·침대"): door, desk, seated fold view (pose from
+    /// <c>FoldTable.GetSeatedCameraPose</c>), counter, bed (day 2: proves the date hook). Spike variants: the desk without
+    /// post-processing (proves PPv2 changes the image), and desk + seated in the Deferred path (critique A6 comparison).
+    /// </para>
+    /// Names are file names (<c>&lt;name&gt;.png</c>); <c>studio/scripts/check_shots.py</c> treats a name containing "seated" as the
+    /// paper view and pairs <c>X</c> with <c>X_nopost</c>.
+    /// </summary>
+    public static class ShotPoses
+    {
+        /// <summary>Standing eye height (first person, design 021: 1.55 m).</summary>
+        public const float EyeHeight = 1.55f;
+
+        /// <summary>Vertical field of view of the tour (critique C4: 60° vertical; the tour does not use the rig's FOV).</summary>
+        public const float FieldOfView = 60f;
+
+        /// <summary>One shot of the tour.</summary>
+        public sealed class Pose
+        {
+            public Pose(string name, Vector3 position, Vector3 lookAt, bool seated = false, bool sheet = false, int day = 1,
+                bool seatedCamera = false, bool post = true, bool deferred = false)
+            {
+                Name = name;
+                Position = position;
+                LookAt = lookAt;
+                Seated = seated;
+                Sheet = sheet;
+                Day = day;
+                SeatedCamera = seatedCamera;
+                Post = post;
+                Deferred = deferred;
+            }
+
+            /// <summary>File-safe name ([a-z0-9_]).</summary>
+            public string Name { get; }
+
+            /// <summary>Camera position (ignored when <see cref="SeatedCamera"/>).</summary>
+            public Vector3 Position { get; }
+
+            /// <summary>Point the camera looks at (ignored when <see cref="SeatedCamera"/>).</summary>
+            public Vector3 LookAt { get; }
+
+            /// <summary>Game state: seated at the table (else walking).</summary>
+            public bool Seated { get; }
+
+            /// <summary>Game state: a sheet on the table (only when seated).</summary>
+            public bool Sheet { get; }
+
+            /// <summary>Game state: day of the run (1..7).</summary>
+            public int Day { get; }
+
+            /// <summary>Camera pose from <c>FoldTable.GetSeatedCameraPose</c> (the fold view) instead of Position/LookAt.</summary>
+            public bool SeatedCamera { get; }
+
+            /// <summary>Post-processing on (false = the camera's PostProcessLayer is disabled for this shot).</summary>
+            public bool Post { get; }
+
+            /// <summary>Render with <c>RenderingPath.DeferredShading</c> (else Forward).</summary>
+            public bool Deferred { get; }
+        }
+
+        private static readonly Vector3 TableTop = new Vector3(2.5f, 0.8f, 1.6f);
+
+        private static readonly IReadOnlyList<Pose> AllPoses = new ReadOnlyCollection<Pose>(new[]
+        {
+            new Pose("door", new Vector3(-2.9f, EyeHeight, -2.5f), new Vector3(1.0f, 0.9f, 1.2f)),
+            new Pose("desk", new Vector3(2.5f, EyeHeight, 0.15f), TableTop),
+            new Pose("seated", Vector3.zero, Vector3.zero, seated: true, sheet: true, seatedCamera: true),
+            new Pose("counter", new Vector3(2.5f, EyeHeight, -0.8f), new Vector3(2.5f, 1.0f, -2.3f)),
+            new Pose("bed", new Vector3(-1.4f, EyeHeight, 0.4f), new Vector3(-3.0f, 0.5f, 2.0f), day: 2),
+            new Pose("desk_nopost", new Vector3(2.5f, EyeHeight, 0.15f), TableTop, post: false),
+            new Pose("desk_deferred", new Vector3(2.5f, EyeHeight, 0.15f), TableTop, deferred: true),
+            new Pose("seated_deferred", Vector3.zero, Vector3.zero, seated: true, sheet: true, seatedCamera: true, deferred: true),
+        });
+
+        /// <summary>The tour in order (read-only).</summary>
+        public static IReadOnlyList<Pose> All => AllPoses;
+    }
+}

@@ -31,6 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       games: ${{ steps.games.outputs.games }}
+      shot_games: ${{ steps.games.outputs.shot_games }}
       has_license: ${{ steps.lic.outputs.has_license }}
     steps:
       - uses: actions/checkout@v4
@@ -69,6 +70,10 @@ jobs:
           fi
           echo "games=$games"
           echo "games=$games" >> "$GITHUB_OUTPUT"
+          # Games with a ShotTour (CI screenshots, ORIGAMI-022); the others never start a Windows runner.
+          shot_games=$(python3 studio/scripts/check_shots.py --games-with-tour "$games")
+          echo "shot_games=$shot_games"
+          echo "shot_games=$shot_games" >> "$GITHUB_OUTPUT"
 
   skipped:
     needs: detect
@@ -128,6 +133,14 @@ jobs:
           name: ${{ matrix.game }}-test-results
           path: test-results
 
+      # PlayMode RenderTexture shots of games with a ShotTour (ORIGAMI-022); nothing for the others.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.game }}-editor-shots
+          path: ${{ env.PROJECT_PATH }}/CIShots/editor
+          if-no-files-found: ignore
+
       - name: Windows build
         uses: game-ci/unity-builder@v4
         with:
@@ -143,3 +156,85 @@ jobs:
         with:
           name: ${{ matrix.game }}-windows-build
           path: build/StandaloneWindows64
+
+  # ORIGAMI-022: run the real Windows player under WARP (GitHub's Windows runners have no GPU; D3D11 falls back to the
+  # Microsoft Basic Render Driver) with our own argument -origami-shots, then a report-only pixel check (check_shots.py).
+  # Only games with a ShotTour; no Unity licence needed. Windows minutes bill 2x on private repos.
+  screenshots:
+    needs: [detect, unity]
+    if: ${{ !cancelled() && needs.detect.outputs.has_license == 'true' && needs.detect.outputs.shot_games != '[]' && needs.detect.outputs.shot_games != '' }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        game: ${{ fromJSON(needs.detect.outputs.shot_games) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: studio/scripts
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.game }}-windows-build
+          path: player
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: ${{ matrix.game }}-editor-shots
+          path: shots/editor
+
+      - name: Player shot tour (D3D11 / WARP)
+        shell: pwsh
+        env:
+          GAME: ${{ matrix.game }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Join-Path $PWD "player\$($env:GAME).exe"
+          if (-not (Test-Path $exe)) { Get-ChildItem player | ForEach-Object FullName; throw "player not found: $exe" }
+          $out = Join-Path $PWD 'shots\player'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $log = Join-Path $PWD 'shots\player.log'
+          $argv = @('-screen-fullscreen', '0', '-screen-width', '1280', '-screen-height', '720', '-force-d3d11',
+                    '-logFile', $log, '-origami-shots', $out)
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process -FilePath $exe -ArgumentList $argv -PassThru
+          $null = $p.Handle   # keeps ExitCode readable after exit
+          if ($p.WaitForExit(300000)) { $code = $p.ExitCode } else { $p.Kill(); $code = 'killed after 300 s' }
+          $secs = [int]$sw.Elapsed.TotalSeconds
+          $text = if (Test-Path $log) { Get-Content $log -Raw } else { '' }
+          $d3d11 = $text -match 'Direct3D 11'
+          $warp = $text -match 'Basic Render Driver'
+          $pngs = @(Get-ChildItem $out -Filter *.png -ErrorAction SilentlyContinue).Count
+          Write-Host "exit=$code seconds=$secs pngs=$pngs d3d11=$d3d11 warp=$warp"
+          if ($text) { $text -split "`n" | Select-String -Pattern 'Direct3D|Renderer:|Vendor:|\[ShotTour\]|Exception|Error' | Select-Object -First 80 | ForEach-Object { $_.Line } }
+          @(
+            "## $env:GAME player shots",
+            "",
+            "exit code ``$code``, $secs s, $pngs PNG, Direct3D 11 in log: **$d3d11**, Basic Render Driver (WARP) in log: **$warp**",
+            ""
+          ) | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          if (-not $warp) { Write-Host "::warning::player log has no 'Basic Render Driver' line (not WARP?)" }
+          if (-not $d3d11) { throw "player log has no 'Direct3D 11' line" }
+          if ("$code" -ne '0') { throw "player exited with $code" }
+          if ($pngs -eq 0) { throw "no screenshots written" }
+
+      - uses: actions/setup-python@v5
+        if: always()
+        with:
+          python-version: "3.12"
+
+      - name: Check shots (report-only)
+        if: always()
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check --quiet pillow==13.0.0
+          python studio/scripts/check_shots.py shots/player shots/editor --summary $env:GITHUB_STEP_SUMMARY --json shots/metrics.json --contact-sheet shots/contact_sheet.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.game }}-screenshots
+          path: shots

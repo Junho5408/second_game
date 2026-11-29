@@ -1,4 +1,6 @@
+using System.Text;
 using Origami.Core.Catalog;
+using Origami.Core.Economy;
 using Origami.Core.Game;
 using Origami.Core.Room;
 using Origami.Core.Screens;
@@ -21,6 +23,8 @@ namespace Origami.Runtime.Gameplay
     /// ORIGAMI-019 adds view-only steps that do not touch Core: after (3) <c>Character.Tick(dt, speed)</c> (Legacy clips,
     /// speed = metres walked this frame / dt) and <c>Workshop.UpdateCutaway</c> (door), after (5) the seated camera cut-away
     /// of the character model.
+    /// ORIGAMI-022 adds two internal debug/CI hooks for <c>Systems/ShotTour</c>: <see cref="CameraRigSuspended"/> (skip step 5) and
+    /// <see cref="DebugApplyState"/> (reach a given state through the public <c>ScreenFlow</c> commands).
     /// Tests call ProcessFrame directly with a fixed dt (A2-5).
     /// </para>
     /// </summary>
@@ -98,6 +102,13 @@ namespace Origami.Runtime.Gameplay
         /// <summary>Mouse position of the previous <see cref="InputReader.Read"/> (right-drag delta).</summary>
         internal Vector2? LastMouse { get; set; }
 
+        /// <summary>
+        /// Debug/CI hook (ORIGAMI-022 <c>ShotTour</c>, critique B1): while true, <see cref="ProcessFrame"/> skips
+        /// <c>CameraRig.Tick</c> (step 5) so a tool can own the camera pose; the seated cut-away then uses the camera's real position.
+        /// Default false. Not used by gameplay.
+        /// </summary>
+        internal bool CameraRigSuspended { get; set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Init()
         {
@@ -159,11 +170,116 @@ namespace Origami.Runtime.Gameplay
             // (4) table, (5) camera, (6) room.
             // Outside the seated mode the pointer is not passed on (no orbit/zoom of the seated view while walking).
             _table.ProcessFrame(flow.Snapshot.Mode == WorkshopMode.Seated ? frame.Pointer : new PointerFrame(), dt);
-            _rig.Tick(dt);
-            _character.ApplyCameraCutaway(_rig.Position);
+            if (!CameraRigSuspended) _rig.Tick(dt);
+            var cam = _rig.Camera;
+            _character.ApplyCameraCutaway(CameraRigSuspended && cam != null ? cam.transform.position : _rig.Position);
             RefreshWorkshop();
 
             View?.Refresh(dt);
+        }
+
+        /// <summary>
+        /// Debug/CI hook (ORIGAMI-022 <c>ShotTour</c>, critique B1): drives the flow <b>only through its public commands</b> to
+        /// "overlays closed, day <paramref name="day"/>, seated or walking, a sheet on the table or not, book closed", then applies the
+        /// mode change to the view at once (character position, room, table without animation). Never throws; a step Core rejects
+        /// is skipped (e.g. no money for a sheet). Lower day than the current one, or an ended run → new run first. Day is clamped to
+        /// 1..<see cref="RuleConstants.TotalDays"/>. Returns a one-line trace of the commands (for the CI log). Not used by gameplay.
+        /// </summary>
+        internal string DebugApplyState(bool seated, bool sheet, int day)
+        {
+            Build();
+            var f = _flow;
+            var log = new StringBuilder();
+            day = Mathf.Clamp(day, 1, RuleConstants.TotalDays);
+
+            DebugCloseOverlays(log);
+            if (f.Snapshot.IsEnded || day < f.Snapshot.Day)
+            {
+                DebugToWalking(log);
+                if (!f.Snapshot.IsEnded)
+                {
+                    f.OpenPause();
+                    f.RequestNewRun();
+                }
+                f.ConfirmNewRun();
+                log.Append("newRun ");
+            }
+            for (int guard = 0; f.Snapshot.Day < day && !f.Snapshot.IsEnded && guard < RuleConstants.TotalDays * 2; guard++)
+            {
+                if (f.Snapshot.Sheet != null)
+                {
+                    // The bed is refused while a sheet lies on the table.
+                    DebugToWalking(log);
+                    DebugNote(log, "sit", f.Interact(InteractTargets.Table));
+                    DebugNote(log, "discard", f.Discard());
+                }
+                DebugToWalking(log);
+                DebugNote(log, "bed", f.Interact(InteractTargets.Bed));
+                DebugNote(log, "sleep", f.Sleep(true));
+                DebugCloseOverlays(log);
+            }
+            SyncMode();   // day / run change first (morning position), then the mode change below (chair)
+
+            if (seated)
+            {
+                if (f.Snapshot.Mode != WorkshopMode.Seated)
+                {
+                    DebugToWalking(log);
+                    DebugNote(log, "sit", f.Interact(InteractTargets.Table));
+                }
+                if (f.Snapshot.Mode == WorkshopMode.Seated)
+                {
+                    if (f.Snapshot.BookOpen) DebugNote(log, "closeBook", f.CloseBook());
+                    if (sheet && f.Snapshot.Sheet == null) DebugNote(log, "take", f.TakeSheet());
+                    else if (!sheet && f.Snapshot.Sheet != null) DebugNote(log, "discard", f.Discard());
+                }
+            }
+            else
+            {
+                DebugToWalking(log);
+            }
+            DebugCloseOverlays(log);
+
+            SyncMode();
+            _character.SetPose(_position, _yaw, f.Snapshot.Mode == WorkshopMode.Seated, 0f);
+            _workshop.UpdateCutaway(_position);
+            RefreshWorkshop();
+            _table.FinishAnimationNow();
+            var s = f.Snapshot;
+            log.Append($"=> day {s.Day} mode {s.Mode} sheet {(s.Sheet != null)} overlay {f.Overlay}");
+            return log.ToString();
+        }
+
+        private void DebugCloseOverlays(StringBuilder log)
+        {
+            var f = _flow;
+            for (int i = 0; i < 4 && f.Overlay != Overlay.None; i++)
+            {
+                log.Append("close:").Append(f.Overlay).Append(' ');
+                switch (f.Overlay)
+                {
+                    case Overlay.Settlement: f.AcknowledgeSettlement(); break;
+                    case Overlay.Result: f.ConfirmNewRun(); break;
+                    default: f.ClosePause(); break;
+                }
+            }
+        }
+
+        private void DebugToWalking(StringBuilder log)
+        {
+            var f = _flow;
+            switch (f.Snapshot.Mode)
+            {
+                case WorkshopMode.Seated: DebugNote(log, "stand", f.StandUp()); break;
+                case WorkshopMode.Bookshelf: DebugNote(log, "closeShelf", f.CloseBook()); break;
+                case WorkshopMode.Counter: DebugNote(log, "closeCounter", f.CloseCounter()); break;
+                case WorkshopMode.SleepConfirm: DebugNote(log, "noSleep", f.Sleep(false)); break;
+            }
+        }
+
+        private static void DebugNote(StringBuilder log, string step, CommandResult r)
+        {
+            log.Append(step).Append('=').Append(r.Accepted ? "ok" : r.Reason.ToString()).Append(' ');
         }
 
         /// <summary>Places the character (tests, layout). Yaw in degrees.</summary>

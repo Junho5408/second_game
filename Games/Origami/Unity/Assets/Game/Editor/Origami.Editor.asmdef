@@ -1,7 +1,7 @@
 {
     "name": "Origami.Editor",
     "rootNamespace": "",
-    "references": ["Origami.Runtime", "Origami.Core"],
+    "references": ["Origami.Runtime", "Origami.Core", "Unity.Postprocessing.Runtime"],
     "includePlatforms": ["Editor"],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

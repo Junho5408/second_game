@@ -1,7 +1,7 @@
 {
     "name": "Origami.Runtime",
     "rootNamespace": "Origami.Runtime",
-    "references": ["Origami.Core"],
+    "references": ["Origami.Core", "Unity.Postprocessing.Runtime"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

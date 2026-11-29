@@ -1,0 +1,14 @@
+{
+    "name": "Origami.Tests.EditMode.Render",
+    "rootNamespace": "Origami.Tests.Render",
+    "references": ["Origami.Editor", "Origami.Runtime", "Origami.Core", "Unity.Postprocessing.Runtime", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

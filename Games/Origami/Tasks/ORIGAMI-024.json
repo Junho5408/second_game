@@ -4,7 +4,8 @@
     "Poly Haven은 api.polyhaven.com/files의 1k JPG(diff/nor_gl/rough)만, EXR 금지, 일반 User-Agent; 원본은 스크래치에서만 크기 조정·공통 색 보정 후 저장소에 한 번만 커밋; 023의 이름·크기 규칙 준수",
     "CREDITS.md에 작가·출처·라이선스 URL(api.polyhaven.com/info 근거), ASSETS.md에 Resource 키·실제 크기·놓을 위치",
     "Tests/PlayMode/ArtSet/: 새 키 모두 로드·Renderer 있음·크기 범위; check_meta OK; Unity CI 컴파일·EditMode·PlayMode 통과",
-    "Art/ASSETS.md의 옛 'C-195' 인용을 C-196으로(리뷰 023 W-2); 재질 이름은 종류가 분명하게(예: Wood_, Brick_, Brass_, Glass_, Paper_) — 분류기가 이름으로 매끄러움을 정함(리뷰 023 N-1), 모델마다 자기 노멀맵 짝을 맞출 것"
+    "Art/ASSETS.md의 옛 'C-195' 인용을 C-196으로(리뷰 023 W-2); 재질 이름은 종류가 분명하게(예: Wood_, Brick_, Brass_, Glass_, Paper_) — 분류기가 이름으로 매끄러움을 정함(리뷰 023 N-1), 모델마다 자기 노멀맵 짝을 맞출 것",
+    "리뷰 후속(DECISIONS 2026-11-29): 에셋 가공 도구를 Art/Tools~/에 README와 함께 보관, PaperFibre_Albedo를 평균 0.95–1.0으로 다시 굽기(×0.85 예외), ASSETS.md 회벽 색조 문구·Notepads 긴 변 문구 정정"
   ],
   "agent": "content-designer",
   "base_commit": "0c0d051673b460fe997c77c7cf814d434dd9d1e2",
@@ -19,7 +20,8 @@
   ],
   "notes": [
     "Slice set: Surfaces RedBrick/OldPlaster/DarkPlanks, Paper/PaperFibre, Props Desk(wooden_table_02)/Stool(chinese_stool)/OilLamp, PropsSmall Notepads/BrassJug/Pencils; tests Tests/PlayMode/ArtSet/DeskCornerArtTests.cs; Unity CI pending (unity-compile/editmode/playmode). Licence evidence (PH /info JSON) in session scratch assets24/licence/.",
-    "review: APPROVED_WITH_WARNINGS (Reports/review/ORIGAMI-024.md; CI 46231736247 green, ArtSet 35/35; W-1 store art tools in repo before 024b, W-2 plaster hue-only tint, W-3 paper fibre mean 0.75)"
+    "review: APPROVED_WITH_WARNINGS (Reports/review/ORIGAMI-024.md; CI 46231736247 green, ArtSet 35/35; W-1 store art tools in repo before 024b, W-2 plaster hue-only tint, W-3 paper fibre mean 0.75)",
+    "Orchestrator: 리뷰 W-1/W-3/W-2/N-1 반영 후 재리뷰(사용자 스크린샷 전 종이 밝기)"
   ],
   "priority": "high",
   "result": {
@@ -27,8 +29,8 @@
     "commit": "4dc2551",
     "review": "pass"
   },
-  "retry_count": 0,
-  "status": "QA",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "ORIGAMI-024",
   "title": "책상 구석 시험 장면 에셋 (CC0, 밤 공방 스타일)",
   "verification": [

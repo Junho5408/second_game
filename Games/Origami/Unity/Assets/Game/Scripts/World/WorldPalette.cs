@@ -19,7 +19,7 @@ namespace Origami.Runtime.World
         public static readonly Color32 Clear = new Color32(0, 0, 0, 0);
 
         /// <summary>Unlit brightness of the calendar (far, on the dim east wall).</summary>
-        public const float CalendarBrightness = 0.45f;
+        public const float CalendarBrightness = 0.38f;   // review 029 W-4 (was 0.45)
 
         /// <summary>Unlit brightness of the price tags (under the counter lantern).</summary>
         public const float TagBrightness = 0.5f;

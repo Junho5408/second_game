@@ -1,6 +1,7 @@
 using System.Text;
 using Origami.Core.Catalog;
 using Origami.Core.Economy;
+using Origami.Core.Folding;
 using Origami.Core.Game;
 using Origami.Core.Room;
 using Origami.Core.Screens;
@@ -269,17 +270,22 @@ namespace Origami.Runtime.Gameplay
         /// mode change to the view at once (body position, camera without a blend, room, table without animation). Never throws; a
         /// step Core rejects is skipped (e.g. no money for a sheet). Lower day than the current one, or an ended run → new run first.
         /// Day is clamped to 1..<see cref="RuleConstants.TotalDays"/>. Returns a one-line trace of the commands (for the CI log).
+        /// ORIGAMI-029 (review W-2): <paramref name="displayPieces"/> (0..5, default 0) finished pieces on today's counter display —
+        /// while fewer are shown: sit, clear the table, take a sheet and fold an owned model by its catalogue steps (★3), finish —
+        /// so the price tags and the counter appear in the CI shots. More pieces than asked → new run first. Stops when Core refuses.
         /// Not used by gameplay.
         /// </summary>
-        internal string DebugApplyState(bool seated, bool sheet, int day)
+        internal string DebugApplyState(bool seated, bool sheet, int day, int displayPieces = 0)
         {
             Build();
             var f = _flow;
             var log = new StringBuilder();
             day = Mathf.Clamp(day, 1, RuleConstants.TotalDays);
+            displayPieces = Mathf.Clamp(displayPieces, 0, RuleConstants.DailySheets);
 
             DebugCloseOverlays(log);
-            if (f.Snapshot.IsEnded || day < f.Snapshot.Day)
+            bool tooMany = displayPieces > 0 && f.Snapshot.Day == day && f.Snapshot.Display.Count > displayPieces;
+            if (f.Snapshot.IsEnded || day < f.Snapshot.Day || tooMany)
             {
                 DebugToWalking(log);
                 if (!f.Snapshot.IsEnded)
@@ -305,6 +311,7 @@ namespace Origami.Runtime.Gameplay
                 DebugCloseOverlays(log);
             }
             SyncMode();   // day / run change first (morning position), then the mode change below (chair)
+            DebugFillDisplay(log, displayPieces);
 
             if (seated)
             {
@@ -331,8 +338,51 @@ namespace Origami.Runtime.Gameplay
             RefreshWorkshop();
             _table.FinishAnimationNow();
             var s = f.Snapshot;
-            log.Append($"=> day {s.Day} mode {s.Mode} sheet {(s.Sheet != null)} overlay {f.Overlay}");
+            log.Append($"=> day {s.Day} mode {s.Mode} sheet {(s.Sheet != null)} display {s.Display.Count} overlay {f.Overlay}");
             return log.ToString();
+        }
+
+        /// <summary>Debug/CI (review 029 W-2): folds owned models (catalogue steps) and finishes them until the display shows <paramref name="pieces"/>.</summary>
+        private void DebugFillDisplay(StringBuilder log, int pieces)
+        {
+            var f = _flow;
+            for (int guard = 0; f.Snapshot.Display.Count < pieces && guard < RuleConstants.DailySheets * 2; guard++)
+            {
+                if (f.Snapshot.Mode != WorkshopMode.Seated)
+                {
+                    DebugToWalking(log);
+                    DebugNote(log, "sit", f.Interact(InteractTargets.Table));
+                    if (f.Snapshot.Mode != WorkshopMode.Seated) return;
+                }
+                if (f.Snapshot.BookOpen) DebugNote(log, "closeBook", f.CloseBook());
+                if (f.Snapshot.Sheet != null) DebugNote(log, "discard", f.Discard());
+                var take = f.TakeSheet();
+                DebugNote(log, "take", take);
+                if (!take.Accepted) return;
+                var owned = f.Snapshot.OwnedModelIds;
+                string id = owned != null && owned.Count > 0 ? owned[f.Snapshot.Display.Count % owned.Count] : ModelIds.Plane;
+                var model = ModelCatalog.Find(id);
+                if (model == null) return;
+                bool ok = true;
+                foreach (var step in model.Steps)
+                {
+                    CommandResult r;
+                    switch (step.Kind)
+                    {
+                        case FoldStepKind.Crease: r = f.Crease(step.Grab, step.Drop, step.Layers); break;
+                        case FoldStepKind.Flip: r = f.Flip(); break;
+                        default: r = f.Fold(step.Grab, step.Drop, step.Mountain, step.Layers); break;
+                    }
+                    if (!r.Accepted)
+                    {
+                        DebugNote(log, "fold:" + id, r);
+                        ok = false;
+                        break;
+                    }
+                }
+                if (!ok) return;
+                DebugNote(log, "finish:" + id, f.Finish());
+            }
         }
 
         private void DebugCloseOverlays(StringBuilder log)

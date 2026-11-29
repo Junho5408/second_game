@@ -17,6 +17,7 @@ namespace Origami.Runtime.World
         public static readonly Vector3 Size = new Vector3(0.15f, 0.03f, 0.21f);
 
         private static readonly Color ClothTint = new Color(0.78f, 0.62f, 0.60f);   // red book cloth towards #661710
+        private static readonly Color BrassTint = new Color(0.94f, 0.87f, 0.63f);   // #EFDDA1-ish, plain metal
         private static readonly Color PageTint = new Color(0.88f, 0.85f, 0.78f);
 
         private RoomKit _kit;
@@ -81,7 +82,10 @@ namespace Origami.Runtime.World
             _kit = new RoomKit(transform);
             var cloth = _kit.Surface(MaterialTemplate.Normal, ClothTint, ArtKeys.BookClothRedAlbedo, ArtKeys.BookClothNormal, 0.05f);
             var pages = _kit.Surface(MaterialTemplate.Plain, PageTint, ArtKeys.BookPagesAlbedo, null, 0.05f);
-            var brass = _kit.Surface(MaterialTemplate.MetalGloss, Color.white, ArtKeys.BrassAlbedo, ArtKeys.BrassNormal, 0.55f, ArtKeys.BrassMetalGloss);
+            // Plain brass without maps (review 029 W-4: the jug's brass map smeared on the 2 cm caps).
+            var brass = _kit.Track(Materials.FromTemplate(MaterialTemplate.Plain, BrassTint));
+            if (brass.HasProperty("_Metallic")) brass.SetFloat("_Metallic", 0.8f);
+            if (brass.HasProperty(Materials.GlossinessProperty)) brass.SetFloat(Materials.GlossinessProperty, 0.55f);
 
             var c = HomeCentre;
             float board = 0.004f, spine = 0.008f;

@@ -196,8 +196,10 @@ namespace Origami.Runtime.Folding
                     var f = facets[i];
                     if (f.Layer < minL) minL = f.Layer;
                     if (f.Layer > maxL) maxL = f.Layer;
-                    foreach (var p in f.World)
+                    var w = f.World;   // index loop: no boxed enumerator per frame (review 029 W-1)
+                    for (int k = 0; k < w.Count; k++)
                     {
+                        var p = w[k];
                         if (p.X < minX) minX = p.X;
                         if (p.X > maxX) maxX = p.X;
                         if (p.Y < minY) minY = p.Y;

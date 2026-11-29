@@ -35,8 +35,9 @@ namespace Origami.Runtime.Systems
         public sealed class Pose
         {
             public Pose(string name, Vector3 position, Vector3 lookAt, bool seated = false, bool sheet = false, int day = 1,
-                bool seatedCamera = false, bool post = true, bool deferred = false)
+                bool seatedCamera = false, bool post = true, bool deferred = false, int display = 0)
             {
+                Display = display;
                 Name = name;
                 Position = position;
                 LookAt = lookAt;
@@ -74,6 +75,9 @@ namespace Origami.Runtime.Systems
 
             /// <summary>Render with <c>RenderingPath.DeferredShading</c> (else Forward).</summary>
             public bool Deferred { get; }
+
+            /// <summary>Finished pieces on the counter display (0..5, ORIGAMI-029 review W-2: price tags in the shots).</summary>
+            public int Display { get; }
         }
 
         private static readonly Vector3 TableTop = new Vector3(2.5f, 0.8f, 1.6f);
@@ -83,7 +87,7 @@ namespace Origami.Runtime.Systems
             new Pose("door", new Vector3(-2.9f, EyeHeight, -2.5f), new Vector3(1.0f, 0.9f, 1.2f)),
             new Pose("desk", new Vector3(2.5f, EyeHeight, 0.15f), TableTop),
             new Pose("seated", Vector3.zero, Vector3.zero, seated: true, sheet: true, seatedCamera: true),
-            new Pose("counter", new Vector3(2.5f, EyeHeight, -0.8f), new Vector3(2.5f, 1.0f, -2.3f)),
+            new Pose("counter", new Vector3(2.5f, EyeHeight, -0.8f), new Vector3(2.5f, 1.0f, -2.3f), display: 3),   // 029 W-2: tags
             new Pose("bed", new Vector3(-1.4f, EyeHeight, 0.4f), new Vector3(-3.0f, 0.5f, 2.0f), day: 2),
             new Pose("desk_nopost", new Vector3(2.5f, EyeHeight, 0.15f), TableTop, post: false),
             new Pose("desk_deferred", new Vector3(2.5f, EyeHeight, 0.15f), TableTop, deferred: true),

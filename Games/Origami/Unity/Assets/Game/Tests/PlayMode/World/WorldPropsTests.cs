@@ -394,6 +394,25 @@ namespace Origami.Tests.PlayMode.WorldTests
         // ------------------------------------------------------------------ C-198
 
         [Test]
+        public void DebugApplyState_DisplayPieces_PutsTagsOnTheCounter_ForTheCounterShot()
+        {
+            var trace = _rig.App.DebugApplyState(false, false, 1, 3);
+            TestContext.WriteLine(trace);
+            Assert.AreEqual(3, _rig.Snap.Display.Count, trace);
+            Assert.AreEqual(WorkshopMode.Walking, _rig.Mode);
+            Assert.AreEqual(Overlay.None, _rig.Flow.Overlay);
+            Assert.AreEqual(3, W.PriceTags.TagCount, "tags shown at once");
+            Assert.AreEqual(3, _rig.App.Workshop.DisplayedPieceCount);
+            _rig.App.DebugApplyState(false, false, 1, 3);
+            Assert.AreEqual(3, _rig.Snap.Display.Count, "idempotent");
+            _rig.App.DebugApplyState(false, false, 1, 1);
+            Assert.AreEqual(1, _rig.Snap.Display.Count, "fewer → new run first");
+            _rig.App.DebugApplyState(false, false, 2);
+            Assert.AreEqual(0, W.PriceTags.TagCount, "the night sold them");
+            Assert.AreEqual(3, ShotPoses.All.First(p => p.Name == "counter").Display, "the counter shot asks for 3 pieces");
+        }
+
+        [Test]
         public void ShotPoses_HaveTheCalendarWallRow_AndKeepTheEarlierRows()
         {
             var names = ShotPoses.All.Select(p => p.Name).ToArray();

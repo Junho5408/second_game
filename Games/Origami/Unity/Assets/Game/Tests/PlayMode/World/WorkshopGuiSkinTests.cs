@@ -137,8 +137,11 @@ namespace Origami.Tests.PlayMode.WorldTests
             Assert.AreEqual(-1f, _rig.Gui.MoneyPopProgress, "short: done after " + OrigamiGui.MoneyPopSeconds + " s");
 
             // A sale: the pop waits under the settlement overlay and plays when the HUD is back.
-            _rig.Ref(ModelIds.Plane);
+            Assert.IsTrue(_rig.Flow.Discard().Accepted, "clear the bought sheet before the sale");
+            _rig.Ref(ModelIds.Plane);   // 18 → 16 (sheet), sold tonight for 13 → 29
+            Assert.AreEqual(16, _rig.Snap.Money);
             _rig.Night();
+            Assert.AreEqual(29, _rig.Snap.Money);
             Assert.AreEqual(Overlay.None, _rig.Flow.Overlay);
             Assert.GreaterOrEqual(_rig.Gui.MoneyPopProgress, 0f, "pop after the night's sales");
             Assert.IsTrue(_rig.Gui.CoinSpinning, "the coin spins when the money grew");

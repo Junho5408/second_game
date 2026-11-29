@@ -21,6 +21,9 @@ namespace Origami.Runtime.World
         /// <summary>Texture size (pixels, same aspect as the card).</summary>
         internal const int TexWidth = 448, TexHeight = 352;
 
+        /// <summary>Cell number glyph cell size in pixels (5 × 7 glyph → 30 × 42 px; review 029 W-4, was 4).</summary>
+        internal const int DigitScale = 6;
+
         private const float GridX0 = 14f, GridX1 = 434f, GridY0 = 12f, GridTopGap = 10f;
 
         private RoomKit _kit;
@@ -99,7 +102,7 @@ namespace Origami.Runtime.World
             {
                 var r = CellRect(cell);
                 c.Frame(r.xMin, r.yMin, r.xMax, r.yMax, 2, WorldPalette.InkFaint);
-                WorldGlyphs.DrawText(c, cell.ToString(System.Globalization.CultureInfo.InvariantCulture), r.xMin + 9, r.yMax - 9, 4,
+                WorldGlyphs.DrawText(c, cell.ToString(System.Globalization.CultureInfo.InvariantCulture), r.xMin + 9, r.yMax - 9, DigitScale,
                     WorldPalette.Ink);
                 if (cell < day)
                 {

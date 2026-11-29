@@ -16,7 +16,7 @@ namespace Origami.Runtime.Gameplay
     /// (1.00, 0.86, 0.64)) and a dark-wood moulding, a dark plank floor — all world-scaled UVs (<c>MeshFactory.Box(size, metresPerTile)</c>)
     /// on clones of the generated Standard templates (<c>Materials.FromTemplate</c>, no <c>Shader.Find</c>); the CC0 desk and stool
     /// (<see cref="ArtKeys.Desk"/>, <see cref="ArtKeys.Stool"/>) as the Core table/chair, the oil lamp (no shadow casting, review
-    /// ORIGAMI-024 N-3) with HDR glow cards at its flame and chimney, notepads, brass jug and pencils; the night lights of
+    /// ORIGAMI-024 N-3) with HDR glow cards at its flame and chimney, and the brass jug (desk tinted by <c>DeskTint</c>); the night lights of
     /// <see cref="NightLights"/> (global quality/ambient settings included) and the global <see cref="PostVolume"/>.
     /// The hero paper (critique C2): Paper-template materials with the fibre maps on the FoldTable sheet (applied once from
     /// <see cref="Refresh"/>, see <see cref="ApplyPaperLook"/>) and the display pieces, and a soft contact-shadow card under the sheet.
@@ -73,6 +73,12 @@ namespace Origami.Runtime.Gameplay
         internal static readonly Color MouldingTint = new Color(0.62f, 0.42f, 0.28f);   // dark wood #2E170A
         private static readonly Color ContactColor = new Color(0f, 0f, 0f, 1f);
 
+        /// <summary>
+        /// <c>_Color</c> of the desk model's materials (MaterialPropertyBlock, no new material): darker and less red than the graded
+        /// CC0 albedo, which filled the seated view in saturated red-orange under the lamp (review ORIGAMI-025 F-2, 024 N-2 "×0.8").
+        /// </summary>
+        internal static readonly Color DeskTint = new Color(0.80f, 0.74f, 0.70f);
+
         // Code-built fallback furniture colours (pre-019 meshes).
         private static readonly Color WoodColor = new Color(0.55f, 0.38f, 0.24f);
         private static readonly Color DarkWoodColor = new Color(0.4f, 0.27f, 0.17f);
@@ -95,9 +101,7 @@ namespace Origami.Runtime.Gameplay
         // Desk-corner props (ASSETS.md "Night workshop: desk-corner slice"): bottom centres (x, y, z) on the desk top.
         internal static readonly Vector3 OilLampAt = new Vector3(1.95f, DeskTop, 1.95f);
         internal const float OilLampHeight = 0.45f;
-        private static readonly Vector3 NotepadsAt = new Vector3(2.98f, DeskTop, 1.88f);
         private static readonly Vector3 BrassJugAt = new Vector3(2.17f, DeskTop, 1.95f);
-        private static readonly Vector3 PencilsAt = new Vector3(2.55f, DeskTop, 1.96f);
 
         // Glow cards (ARCHITECTURE §7: unlit HDR cards, colour × 2–6 → bloom): flame at the burner (y ≈ 1.03–1.05), chimney glass halo.
         internal static readonly Vector3 FlameAt = new Vector3(1.95f, 1.045f, 1.95f);
@@ -587,8 +591,12 @@ namespace Origami.Runtime.Gameplay
             switch (f.Id)
             {
                 case "table":
-                    // The CC0 desk fills the Core box per axis (ASSETS.md: scale (1.235, 0.938, 1.275), top = 0.75).
-                    return Add(parts, ModelFit.Spawn(ArtKeys.Desk, transform, "Table", FitSpec.Box(new Vector3(w, h, d)), at, 0f));
+                {
+                    // The CC0 desk fills the Core box per axis (ASSETS.md: scale (1.235, 0.938, 1.275), top = 0.75), tinted by DeskTint.
+                    if (!Add(parts, ModelFit.Spawn(ArtKeys.Desk, transform, "Table", FitSpec.Box(new Vector3(w, h, d)), at, 0f))) return false;
+                    TintRenderers(parts[0], DeskTint);
+                    return true;
+                }
                 case "chair":
                     // The stool (no backrest, never blocks the seated view): uniform Height(0.46), inside the 0.5 × 0.5 Core box.
                     return Add(parts, ModelFit.Spawn(ArtKeys.Stool, transform, "Chair", FitSpec.Height(ChairHeight), at, 0f));
@@ -631,6 +639,34 @@ namespace Origami.Runtime.Gameplay
                     return Add(parts, ModelFit.Spawn(ArtKeys.Door, transform, "Door", FitSpec.Inside(new Vector3(w, 0f, 0f)), at, 0f));
                 default:
                     return false;
+            }
+        }
+
+        /// <summary>Sets <c>_Color</c> = <paramref name="tint"/> on every material slot of every renderer under <paramref name="root"/> (property block).</summary>
+        private void TintRenderers(GameObject root, Color tint)
+        {
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                _mpb.Clear();
+                r.GetPropertyBlock(_mpb);
+                _mpb.SetColor(GlassColorProperty, tint);
+                r.SetPropertyBlock(_mpb);
+            }
+            _mpb.Clear();
+        }
+
+        /// <summary>The desk tint read back from the first desk renderer's property block (tests); clear when there is no desk model.</summary>
+        internal Color DeskTintApplied
+        {
+            get
+            {
+                Build();
+                if (!UsesModel("table") || !_furniture.TryGetValue("table", out var parts) || parts.Count == 0) return Color.clear;
+                var r = parts[0].GetComponentInChildren<Renderer>(true);
+                if (r == null) return Color.clear;
+                var mpb = new MaterialPropertyBlock();
+                r.GetPropertyBlock(mpb);
+                return mpb.GetColor(GlassColorProperty);
             }
         }
 
@@ -761,8 +797,10 @@ namespace Origami.Runtime.Gameplay
 
         /// <summary>
         /// Desk-corner props of the slice (ASSETS.md): oil lamp at the back-left corner (chimney top 1.20 under the desk-lamp spot,
-        /// casts no shadow so the spot inside it is not blocked — review ORIGAMI-024 N-3), notepads back-right, brass jug next to
-        /// the lamp, pencils at the back edge (z ≥ 1.88, clear of the sheet and the info items of C-195).
+        /// casts no shadow so the spot inside it is not blocked — review ORIGAMI-024 N-3) and the brass jug next to it.
+        /// <c>PropsSmall/Pencils</c> (modern ballpoint pens) and <c>PropsSmall/Notepads</c> (yellow sticky block) are not placed:
+        /// both are single meshes whose out-of-period parts cannot be hidden (review ORIGAMI-025 F-1; period replacements in 024b).
+        /// Their keys and assets stay.
         /// </summary>
         private void BuildDeskProps()
         {
@@ -770,9 +808,7 @@ namespace Origami.Runtime.Gameplay
             if (lamp != null)
                 foreach (var r in lamp.GetComponentsInChildren<Renderer>(true))
                     r.shadowCastingMode = ShadowCastingMode.Off;
-            Prop(ArtKeys.Notepads, "Notepads", FitSpec.Scale(1f), NotepadsAt, 0f);
             Prop(ArtKeys.BrassJug, "BrassJug", FitSpec.Scale(1f), BrassJugAt, 180f);
-            Prop(ArtKeys.Pencils, "Pencils", FitSpec.Scale(1f), PencilsAt, 0f);
         }
 
         /// <summary>A desk-corner prop by name (tests), null when it did not load.</summary>

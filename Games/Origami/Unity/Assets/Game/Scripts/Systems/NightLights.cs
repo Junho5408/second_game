@@ -51,14 +51,15 @@ namespace Origami.Runtime.Systems
         /// the lamp renderers also cast no shadows). Too dark/bright paper → change <see cref="DeskLampIntensity"/> in 0.2 steps.
         /// </summary>
         public static readonly Vector3 DeskLampPosition = new Vector3(1.95f, 1.22f, 1.95f);
-        public const float DeskLampIntensity = 1.6f, DeskLampRange = 3.0f, DeskLampAngle = 70f;
+        public const float DeskLampIntensity = 1.4f, DeskLampRange = 3.0f, DeskLampAngle = 70f;
 
         /// <summary>
         /// Lamp glow at the flame (burner y ≈ 1.03–1.05, ASSETS.md OilLamp), soft shadows: the main fill of the desk corner (wall, desk, props).
-        /// Desk shot too dark → raise <see cref="LampGlowIntensity"/> (1.8 → 2.0 ≈ +25 % light) or its range.
+        /// Range 3.5 m keeps a pool of light around the desk with the far walls dark (review ORIGAMI-025 F-3; 3.0 m would drop the desk
+    /// shot under mean 0.08). Desk shot too dark → raise <see cref="LampGlowIntensity"/> (2.0 → 2.2 ≈ +23 % light) or the range.
         /// </summary>
         public static readonly Vector3 LampGlowPosition = new Vector3(1.95f, 1.05f, 1.95f);
-        public const float LampGlowIntensity = 1.8f, LampGlowRange = 5.0f;
+        public const float LampGlowIntensity = 2.0f, LampGlowRange = 3.5f;
 
         /// <summary>Moon from the north window, 35° elevation, travelling south (forward = (0, −sin35, −cos35)).</summary>
         public static readonly Quaternion MoonRotation = Quaternion.Euler(35f, 180f, 0f);

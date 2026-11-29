@@ -44,7 +44,7 @@ namespace Origami.Tests.PlayMode.Workshop
         // ------------------------------------------------------------------ lights
 
         [Test]
-        public void Lights_SixRealtime_OneShadowedLocalLamp_WeakMoon_DarkAmbient_QualitySettings()
+        public void Lights_SixRealtime_TwoShadowedLocalLampLights_WeakMoon_DarkAmbient_QualitySettings()
         {
             _rig = new WorkshopRig();
             var w = _rig.App.Workshop;
@@ -119,11 +119,14 @@ namespace Origami.Tests.PlayMode.Workshop
         }
 
         [Test]
-        public void DeskProps_StandOnTheDeskTop_ClearOfTheSheet()
+        public void DeskProps_StandOnTheDeskTop_ClearOfTheSheet_NoModernClutter_DeskTinted()
         {
             _rig = new WorkshopRig();
             var w = _rig.App.Workshop;
-            foreach (var name in new[] { "OilLamp", "Notepads", "BrassJug", "Pencils" })
+            // Review ORIGAMI-025 F-1: the pencils (modern ballpoint pens) and notepads (yellow sticky block) are not placed.
+            Assert.IsNull(w.FindProp("Pencils"), "no modern pens on the desk");
+            Assert.IsNull(w.FindProp("Notepads"), "no yellow sticky block on the desk");
+            foreach (var name in new[] { "OilLamp", "BrassJug" })
             {
                 var p = w.FindProp(name);
                 Assert.IsNotNull(p, name + " loaded");
@@ -135,6 +138,19 @@ namespace Origami.Tests.PlayMode.Workshop
             }
             Assert.IsTrue(w.UsesModel("table"), "Props/Desk");
             Assert.IsTrue(w.UsesModel("chair"), "Props/Stool");
+
+            // Review ORIGAMI-025 F-2: the desk is darkened and pulled away from red by a property-block tint on every renderer.
+            Assert.AreEqual(WorkshopView.DeskTint, w.DeskTintApplied, "desk _Color tint");
+            Assert.Less(WorkshopView.DeskTint.r, 0.9f, "darker");
+            Assert.Less(WorkshopView.DeskTint.r - WorkshopView.DeskTint.b, 0.2f, "not pushed further to red");
+            Assert.IsTrue(w.TryFurnitureBounds("table", out _));
+            var mpb = new MaterialPropertyBlock();
+            foreach (var r in w.transform.Find("Table").GetComponentsInChildren<Renderer>(true))
+            {
+                r.GetPropertyBlock(mpb);
+                Assert.AreEqual(WorkshopView.DeskTint, mpb.GetColor("_Color"), r.name + " tinted");
+                mpb.Clear();
+            }
         }
 
         // ------------------------------------------------------------------ post volume

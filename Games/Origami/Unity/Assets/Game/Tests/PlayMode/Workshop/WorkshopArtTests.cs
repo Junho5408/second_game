@@ -148,7 +148,9 @@ namespace Origami.Tests.PlayMode.Workshop
             _rig = new WorkshopRig();
             var w = _rig.App.Workshop;
             TestContext.WriteLine("props: " + w.PropCount);
-            Assert.That(w.PropCount, Is.GreaterThanOrEqualTo(10), "rug, bedside lamp, nightstand, box, coat rack, small plant, books, desk props");
+            // ORIGAMI-025 fix 1 (F-1): pencils and notepads removed from the desk. Expected 15 = nightstand, bedside lamp, rug, box,
+            // coat rack, small plant (6) + 7 book sets + oil lamp and brass jug (2), so the old bound of 10 still holds with margin.
+            Assert.That(w.PropCount, Is.GreaterThanOrEqualTo(10), "rug, bedside lamp, nightstand, box, coat rack, small plant, books, oil lamp, jug");
             Assert.IsTrue(w.TryFurnitureBounds("trash", out var t));
             var ball = w.Ball(0).transform.position;
             Assert.That(ball.y, Is.InRange(t.max.y - 0.1f, t.max.y + 0.05f), "first ball at the rim");

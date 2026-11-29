@@ -94,6 +94,9 @@ namespace Origami.Runtime.Systems
         /// <summary>The room's reflection probe box (inside the walls, floor to ceiling) and its resolution.</summary>
         public static readonly Vector3 ProbeCentre = new Vector3(0f, 1.25f, 0f), ProbeSize = new Vector3(8f, 2.5f, 6f);
         public const int ProbeResolution = 128;
+
+        /// <summary>Probe intensity. Desk/seated shots brighter than approved (wood reflecting the lit corner) → lower to 0.6–0.8.</summary>
+        public const float ProbeIntensity = 1f;
         public const string ProbeName = "RoomReflectionProbe";
 
         /// <summary>One light of the table.</summary>
@@ -221,7 +224,7 @@ namespace Origami.Runtime.Systems
             p.nearClipPlane = 0.05f;
             p.farClipPlane = 12f;
             p.shadowDistance = ShadowDistance;
-            p.intensity = 1f;
+            p.intensity = ProbeIntensity;
             p.importance = 1;
             p.blendDistance = 0.5f;
             return p;

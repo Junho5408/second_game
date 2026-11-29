@@ -263,7 +263,7 @@ namespace Origami.Runtime.Gameplay
         /// <summary>How many times the reflection probe was rendered (1 after the build, never again).</summary>
         internal int ReflectionRenderCount { get; private set; }
 
-        /// <summary>Unlit HDR glow cards (lamp flame first, chimney, lantern, candle, fire, embers, moon).</summary>
+        /// <summary>Unlit HDR glow cards (lamp flame first, chimney, lantern, candle flame + halo, moon, then embers and the fire cards).</summary>
         internal IReadOnlyList<GameObject> GlowCards => _glowCards;
 
         /// <summary>The three fire flame cards (flicker with the fire light).</summary>
@@ -476,6 +476,7 @@ namespace Origami.Runtime.Gameplay
             Post = PostVolume.Create(transform);
             _softRound = _kit.Track(SoftTexture("SoftRound", false));
             _softSquare = _kit.Track(SoftTexture("SoftSquare", true));
+            BuildGlowCards();   // first, so GlowCards[0] is the desk-lamp flame
 
             BuildShell();
             BuildWindow();
@@ -507,7 +508,6 @@ namespace Origami.Runtime.Gameplay
             BuildChalkboard();
             BuildCandle();
             if (LoadModels) BuildProps();
-            BuildGlowCards();
             BuildContactShadow();
 
             // Display slots on the counter (paper scale 0.1, like the table), with the hero paper materials.

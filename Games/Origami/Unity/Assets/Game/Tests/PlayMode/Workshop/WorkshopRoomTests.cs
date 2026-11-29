@@ -318,7 +318,7 @@ namespace Origami.Tests.PlayMode.Workshop
             foreach (var r in w.GetComponentsInChildren<Renderer>(true))
             {
                 assets.AddRange(r.sharedMaterials.Where(m => m != null));
-                foreach (var m in r.sharedMaterials.Where(m => m != null && m.mainTexture != null)) assets.Add(m.mainTexture);
+                foreach (var m in r.sharedMaterials.Where(m => m != null && m.HasProperty("_MainTex") && m.mainTexture != null)) assets.Add(m.mainTexture);
                 var mf = r.GetComponent<MeshFilter>();
                 if (mf != null && mf.sharedMesh != null) assets.Add(mf.sharedMesh);
             }

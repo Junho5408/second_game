@@ -57,3 +57,4 @@
 | 2026-11-29 | 파티클 모듈은 넣지 않는다: 불꽃·먼지·연기는 코드로 움직이는 unlit 카드로 만든다(패키지 변경 없음) | 리뷰 ORIGAMI-022 W-8, 비판 A11 | Orchestrator |
 | 2026-11-29 | 분위기 판정은 플레이어(Windows) 스크린샷 기준. 에디터 RT 스크린샷(Gamma, 8비트)은 참고용 — 025에서 RT 촬영을 HDR로 바꾸고, 엄격한 기준은 player 샷에만 | 리뷰 ORIGAMI-022 W-1·W-2 | Orchestrator |
 | 2026-11-29 | 기술 결정 A2-20~A2-29(ARCHITECTURE §12) 채택: 빌드/테스트 전 생성 Standard 템플릿 재질 5종 복제, 재질별 가져오기 규칙(유리=Fade, 이름 기반 맵·키워드), 세트 폴더별 텍스처 등급·JPG만, 1인칭 수치(눈 1.55·FOV 60/50·피치 ±80·0.6초), CursorPolicy 순수 함수, Bounds.IntersectRay 선택, 예산(작업 트리 ≤50MB·히스토리 추가 ≤30MB·에셋/파일 ≤3MB·효과음 ≤3MB), 효과음은 Core 상태 변화 관찰+요청 기록, 책상 소품은 밀기→숨김, ShotTour 예외 | ORIGAMI-023 | architect |
+| 2026-11-29 | 후속 메모: 1인칭 구현 작업은 CursorLocked를 키 처리·모드 동기화 뒤에 계산(같은 프레임 잠금/해제, 리뷰 023 W-3); ARCHITECTURE.md:128의 0.5초→0.6초는 다음 문서 정리에서 | 리뷰 ORIGAMI-023 | Orchestrator |

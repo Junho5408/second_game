@@ -3,7 +3,8 @@
     "책상 구석 시험용 최소 세트: 벽(벽돌 아랫단+회벽 윗단) 질감, 어두운 나무 바닥 질감, 단순한 나무 책상(예: Poly Haven WoodenTable_01), 의자, 책상 램프(예: vintage_oil_lamp), 종이 결 질감(ambientCG Paper003), 작은 소품 2–3개 — 단순한 실루엣만(화려한·고폴리 스캔 제외)",
     "Poly Haven은 api.polyhaven.com/files의 1k JPG(diff/nor_gl/rough)만, EXR 금지, 일반 User-Agent; 원본은 스크래치에서만 크기 조정·공통 색 보정 후 저장소에 한 번만 커밋; 023의 이름·크기 규칙 준수",
     "CREDITS.md에 작가·출처·라이선스 URL(api.polyhaven.com/info 근거), ASSETS.md에 Resource 키·실제 크기·놓을 위치",
-    "Tests/PlayMode/ArtSet/: 새 키 모두 로드·Renderer 있음·크기 범위; check_meta OK; Unity CI 컴파일·EditMode·PlayMode 통과"
+    "Tests/PlayMode/ArtSet/: 새 키 모두 로드·Renderer 있음·크기 범위; check_meta OK; Unity CI 컴파일·EditMode·PlayMode 통과",
+    "Art/ASSETS.md의 옛 'C-195' 인용을 C-196으로(리뷰 023 W-2); 재질 이름은 종류가 분명하게(예: Wood_, Brick_, Brass_, Glass_, Paper_) — 분류기가 이름으로 매끄러움을 정함(리뷰 023 N-1), 모델마다 자기 노멀맵 짝을 맞출 것"
   ],
   "agent": "content-designer",
   "base_commit": null,

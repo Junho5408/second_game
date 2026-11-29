@@ -1,0 +1,31 @@
+{
+  "acceptance_criteria": [
+    "CONTENT §6.9 효과음 15개(방 소리·벽난로 불·발소리·종이 접기/자국/뒤집기·구기기·동전·책장 넘김·문/침대 등) CC0(OpenGameArt 등, 페이지마다 라이선스 확인)",
+    "ARCHITECTURE §14.10 규칙(형식·폴더·키·크기), 전체 ≤3MB, Audio/CREDITS.md에 출처·작가·라이선스, 반복 소리는 끊김 없이",
+    "Tests/PlayMode/AudioSet: 모든 키 로드·길이·채널 범위, Unity CI 통과"
+  ],
+  "agent": "content-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-025"
+  ],
+  "description": "",
+  "file_scope": [
+    "Games/Origami/Unity/Assets/Game/Audio/",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/AudioSet/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "ORIGAMI-030",
+  "title": "효과음 에셋 (CC0, 3MB 이하)",
+  "verification": [
+    "review",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode"
+  ]
+}

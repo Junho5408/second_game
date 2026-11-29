@@ -1,0 +1,40 @@
+{
+  "acceptance_criteria": [
+    "C-195: 벽 달력(지난 날 X·오늘 동그라미·7일째 별), 책상 종이 더미(±0.22m, 숫자 태그), 책상 책(B·클릭 → 책 화면, 종이 잡기 우선), 진열 칸 가격표(숫자·동전·별), 칠판(오늘의 인기 실루엣·×1.5), 접힌 종이와 겹치면 밖으로 밀기→숨기기",
+    "걷는 중 HUD = 동전 아이콘+돈만(F-013 AC-03), 나머지 정보는 방 물건으로; 코드로 만든 GUISkin(호두색 패널·황동 테두리·한글 KoreanFont)",
+    "연출: 잠자기 화면 어두워짐, 판매·동전 짧은 애니메이션(설계 문서에 없는 값은 Gameplay README에 기록)",
+    "F-007 AC-06, F-010 AC-06, F-011 AC-07, F-013 AC-03/05 테스트(16:9), ShotPoses에 '달력 벽' 포즈, 스크린샷 strict 통과",
+    "Unity CI 컴파일·EditMode·PlayMode·빌드 통과"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-028"
+  ],
+  "description": "",
+  "file_scope": [
+    "Games/Origami/Unity/Assets/Game/Scripts/World/",
+    "Games/Origami/Unity/Assets/Game/Scripts/UI/",
+    "Games/Origami/Unity/Assets/Game/Scripts/Book/BookPanel.cs",
+    "Games/Origami/Unity/Assets/Game/Scripts/Gameplay/WorkshopView.cs",
+    "Games/Origami/Unity/Assets/Game/Scripts/Folding/FoldTable.cs",
+    "Games/Origami/Unity/Assets/Game/Scripts/Systems/ShotPoses.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-029",
+  "title": "월드 UI(달력·종이 더미·가격표·칠판·책상 책) + 동전 HUD + 연출",
+  "verification": [
+    "review",
+    "core-tests",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build"
+  ]
+}

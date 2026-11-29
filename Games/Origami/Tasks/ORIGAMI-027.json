@@ -1,0 +1,40 @@
+{
+  "acceptance_criteria": [
+    "C-193 그대로: 시선 기준 WASD(Runtime 변환 후 Core RoomMotion.Step 그대로), 마우스 시선(피치 ±80, 감도 하나), 눈높이 1.55, FOV 60 걷기/50 앉음, 흔들림 없음, 0.6초 smoothstep 앉기/일어서기, 전환 중 시선 입력 무시",
+    "CursorPolicy.Locked(mode, overlay) 순수 함수 + 30칸 진리표 테스트, 키 처리·모드 동기화 뒤 같은 프레임에 계산(리뷰 023 W-3), InputFrame.Unfocused로 포커스 잃음 처리(F-002 AC-09)",
+    "화면 가운데 점(4px #E9E7E1) + Bounds.IntersectRay로 대상 강조(금색 8px), 상호작용 대상 선택은 기존 거리 규칙(R-004), F-003 AC-05 시험 위치는 서쪽(DECISIONS)",
+    "CharacterView·CharacterClips 삭제(캐릭터 모델 로드 안 함), OrigamiApp.Character 제거, ShotTour/ShotPoses가 1인칭 카메라로 동작",
+    "F-002 AC-01..09, F-003 AC-05..07 PlayMode 테스트(프레임 타이밍 비의존, 16:9 기준), 기존 Workshop 테스트를 1인칭에 맞게 갱신(옛 F-013 AC-03 이름 → AC-04 등), Core 변경 없음(git diff로 확인)",
+    "Unity CI 컴파일·EditMode·PlayMode·빌드 통과, 스크린샷 투어 정상"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-025"
+  ],
+  "description": "",
+  "file_scope": [
+    "Games/Origami/Unity/Assets/Game/Scripts/Gameplay/",
+    "Games/Origami/Unity/Assets/Game/Scripts/UI/OrigamiGui.cs",
+    "Games/Origami/Unity/Assets/Game/Scripts/Systems/ShotTour.cs",
+    "Games/Origami/Unity/Assets/Game/Scripts/Systems/ShotPoses.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Workshop/",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Render/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "ORIGAMI-027",
+  "title": "1인칭 이동·시선·상호작용 (캐릭터 제거)",
+  "verification": [
+    "review",
+    "core-tests",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build"
+  ]
+}

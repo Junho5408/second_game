@@ -1,0 +1,32 @@
+{
+  "acceptance_criteria": [
+    "방 나머지 역할 에셋: 침대(단순한 실루엣), 책장, 판매대/진열장, 판매대 등불(유리 Fade), 촛대·초, 벽난로 재료(벽돌·쇠 장식 등 코드 조립용), 러그, 상자, 칠판(인기 작품), 책(단순), 가위·확대경 등 시대 소품 2–3, 문·창틀 재질 — 단순한 실루엣·한 텍셀 밀도·공통 색 보정 (Docs/research artdir-plan/critique, DECISIONS 2026-11-29, CONTENT §6, ARCHITECTURE §7/§14)",
+    "회벽 OldPlaster의 세로 이음선 문제 해결(이음 없는 CC0 질감으로 교체 또는 재가공, 리뷰 025 W-2)",
+    "Art/Tools~ 도구로 가공(README 갱신), 에셋/파일 ≤3MB, 작업 트리 ≤50MB, JPG만, CREDITS·ASSETS(키·실제 크기·배치: CONTENT §6.1–6.7) 갱신",
+    "Tests/PlayMode/ArtSet에 새 키 테스트(로드·크기·재질 이름·키워드·유리 Fade), Unity CI 컴파일·EditMode·PlayMode 통과"
+  ],
+  "agent": "content-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-025"
+  ],
+  "description": "",
+  "file_scope": [
+    "Games/Origami/Unity/Assets/Game/Art/",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/ArtSet/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "ORIGAMI-026",
+  "title": "방 전체 에셋 (CC0, 밤 공방 스타일) + 회벽 질감 교체",
+  "verification": [
+    "review",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode"
+  ]
+}

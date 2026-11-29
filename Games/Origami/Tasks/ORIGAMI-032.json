@@ -1,0 +1,31 @@
+{
+  "acceptance_criteria": [
+    "이 작업이 Art/Workshop(Kenney)·Art/Characters(Crafter)·쓰지 않는 Surfaces 옛 질감 삭제를 명시적으로 허가",
+    "남은 Resources 키가 지운 파일을 참조하지 않음(ArtKeys grep + Unity CI PlayMode)",
+    "CREDITS·ASSETS 정리, check_meta OK, 작업 트리 크기 보고",
+    "스크린샷이 031과 같음(평균 밝기 ±0.01)"
+  ],
+  "agent": "content-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-031"
+  ],
+  "description": "",
+  "file_scope": [
+    "Games/Origami/Unity/Assets/Game/Art/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-032",
+  "title": "옛 에셋 삭제 (Kenney 가구·Crafter 캐릭터)",
+  "verification": [
+    "review",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build"
+  ]
+}

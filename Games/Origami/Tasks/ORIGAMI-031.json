@@ -1,0 +1,35 @@
+{
+  "acceptance_criteria": [
+    "C-197 SoundBoard: Core 상태 변화 관찰로 요청, 모든 요청 기록, 수락된 명령에만 소리(R-019), 접기 소리는 FoldTable 애니메이션 끝, 발소리 0.7m마다, 반복 소리(방·불) 3D 감쇠",
+    "F-014 AC-01..05 테스트(요청 기록 + AudioSource 설정, 오디오 장치 없는 CI)",
+    "Unity CI 컴파일·EditMode·PlayMode·빌드 통과"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-029",
+    "ORIGAMI-030"
+  ],
+  "description": "",
+  "file_scope": [
+    "Games/Origami/Unity/Assets/Game/Scripts/Audio/",
+    "Games/Origami/Unity/Assets/Game/Scripts/Gameplay/OrigamiApp.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Audio/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-031",
+  "title": "효과음 연결 (SoundBoard, 요청 기록)",
+  "verification": [
+    "review",
+    "core-tests",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build"
+  ]
+}

@@ -1,0 +1,6 @@
+# ORIGAMI-026: material renamed for ArtImportRules (metal kind); maps are bound by name
+newmtl Iron_Scissors
+Kd 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+d 1.000000
+illum 2

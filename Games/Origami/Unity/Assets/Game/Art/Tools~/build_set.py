@@ -19,7 +19,7 @@ def surface(pid, name, tile=False, size=512):
     save_jpg(G.resize_normal(n, size), f'{OUT}/Surfaces/Resources/Surfaces/{name}_NormalGL.jpg', q=90)
 
 surface('red_brick_03', 'RedBrick', tile=True)
-surface('plastered_wall_02', 'OldPlaster')
+surface('painted_plaster_wall', 'OldPlaster')  # ORIGAMI-026: replaces plastered_wall_02 (vertical board seams, review 025 W-2)
 surface('dark_wooden_planks', 'DarkPlanks')
 
 # Paper (hero, 512): grade exception — no x0.85, mean rescaled to 0.97 (detail map, review ORIGAMI-024 W-3)

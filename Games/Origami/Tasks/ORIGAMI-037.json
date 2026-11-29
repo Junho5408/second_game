@@ -17,14 +17,15 @@
   ],
   "notes": [
     "CONTENT §6.7 가격표 #C0301C+밑줄(2px/3px, 비인기 잉크 #2E170A), §6.5 팔레트 추가; 달력·책상 책 #661710 유지(CalendarView/DeskBookView 확인). F-007 AC-06 닫기 수단 정정(ScreenFlow.ProcessKey·OrigamiApp 확인)",
-    "review: CHANGES_REQUESTED — F-1 앉음에는 '닫기' 버튼 없음(OrigamiGui.BuildSideButtons: 닫기=Bookshelf만, 앉음은 '책' ToggleBook)"
+    "review: CHANGES_REQUESTED — F-1 앉음에는 '닫기' 버튼 없음(OrigamiGui.BuildSideButtons: 닫기=Bookshelf만, 앉음은 '책' ToggleBook)",
+    "fix1: F-1 — AC-06·수정 5차 앉음 닫기 = B 또는 오른쪽 '책' 버튼(ToggleBook), 책장 = Esc·E·B 또는 '닫기' 버튼. GAME_DESIGN.md:129 '앉음에서는 B·닫기 버튼'도 같은 오류(범위 밖, Orchestrator 정정 필요)"
   ],
   "priority": "medium",
   "result": {
     "review": "fail"
   },
   "retry_count": 1,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-037",
   "title": "기획 문서 마지막 정리 (가격표 색·책 닫기 문구)",
   "verification": [

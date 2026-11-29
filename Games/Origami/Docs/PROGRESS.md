@@ -73,10 +73,17 @@
 | ORIGAMI-026 방 전체 에셋 | content-designer | COMPLETED — 모델 8 + 코드 조립용 질감, +4.2MB, CI 46240206344 RoomArt 57/57 |
 | ORIGAMI-028 방 전체 밤 공방 | developer→architect | COMPLETED — 리뷰 3회 수정(밝기·시험) 후 통과, CI 46247282877: 플레이어 샷 8종 strict 통과, PlayMode 335+3 미검증, 빌드 성공 |
 | ORIGAMI-029 월드 UI | developer | COMPLETED — CI 46251786865: PlayMode 363+2 미검증, 플레이어 샷 12종 strict 통과, HUD 동전+돈만 |
-| ORIGAMI-031 소리 연결 · 034 GUI 크기 맞춤 · 035 기획 문서 동기화 | developer·developer·game-designer | 병렬 진행 |
 | ORIGAMI-033 기술 문서 동기화 | architect | COMPLETED — 문서=코드, 반복 소리 DecompressOnLoad → CI 46249633800 이음새 시험 Passed |
 | ORIGAMI-027 1인칭 | developer | COMPLETED — CI 46240206344: PlayMode 302+3 미검증, 빌드·스크린샷 성공, 캐릭터 제거 |
 | ORIGAMI-030 효과음 에셋 | content-designer | COMPLETED — 15종 28개 0.54MB, 변형 간 음량 ≤0.42dB, CI AudioSet 31+1 미검증 |
-| ORIGAMI-028 방 전체 밤 공방 · 029 월드 UI · 031 소리 연결 · 032 옛 에셋 삭제 · 033 문서 | | 대기 |
+| ORIGAMI-031 소리 연결 | developer | COMPLETED — 리뷰 1회 반려(시험 준비) 후 통과, CI 46255570051: SoundBoard 22/22, PlayMode 395+2 미검증, 청취자 1개 |
+| ORIGAMI-034 GUI 화면 크기 맞춤·줄바꿈 | developer | COMPLETED — CI 46255570051: GuiLayout 10/10, 가격표 인기 값 빨강 #C0301C+밑줄 |
+| ORIGAMI-035 기획 문서 동기화 | game-designer | COMPLETED |
+| ORIGAMI-032 옛 에셋 삭제 | content-designer | COMPLETED — Kenney·Crafter·옛 질감 21개(2.1MB) 삭제, Art 8.7→6.4MB, CI 46258216949: EditMode 798/798, PlayMode 395+2 미검증, 샷 12종 밝기 차 ≤0.0043, 빌드 성공 |
+| ORIGAMI-036 기술 문서·README 최종 동기화 | architect | COMPLETED — C-191/193/194/195/197/198 = 코드 |
+| ORIGAMI-037 기획 문서 마지막 정리 | game-designer | COMPLETED — 리뷰 1회 반려(앉음 닫기 버튼 없음) 후 통과 |
+| ORIGAMI-038 GAME_DESIGN 책 닫기 문구 | game-designer | COMPLETED |
 
 - ORIGAMI-035 기획 문서 동기화: COMPLETED (QA PASS, [Core] 불변). 남은 문구 정리(F-007 AC-06 "B·Esc" 표현, CONTENT §6.7 가격표 색, CODING_CONVENTION 기준 해상도, Systems README 달빛 값)는 마지막 문서 정리에서.
+- 마무리(2026-11-29): 모든 작업 COMPLETED. 최종 빌드: Actions run 46258216949 → artifact `Origami-windows-build`. 보류(동작 영향 없음): ArtImportRules LegacySets 정리, CREDITS 크기 숫자, OrigamiApp 8단계 주석, 장식 종이학·창 청록 테두리(선택 연출).
+- 사용자 플레이테스트 대기: 한글 표시, 화면 그리기(OnGUI 2건 CI 미검증), 손맛, 1인칭 멀미, 소리 크기·거슬림(F-014 AC-06), 책만 보고 접기, 창 비활성 시 소리.

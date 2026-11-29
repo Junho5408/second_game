@@ -69,3 +69,4 @@
 | 2026-11-29 | 방 전체(028): 그림자 조명 2개는 책상 스포트+램프 불빛 유지(승인된 책상 분위기 보존), 벽난로는 그림자 없음. 달은 Light 없이 하늘·달 카드·빛줄기 카드로(조명 6개 유지). 침대 촛불 y 1.25로(등받이에 가림). 하늘 카드 3.2×2.4. 종이 재질은 FoldTable 안에서 생성(이전 임시 결합 제거) | ORIGAMI-028 | Orchestrator |
 | 2026-11-29 | strict 밝기 기준은 플레이어 화면 샷(이름에 _rt 없는 것)에만 적용. _rt(렌더 텍스처 복사본)는 참고용 | 이전 결정(분위기 판정은 플레이어 샷) 명확화, 리뷰 ORIGAMI-028 재검토 | Orchestrator |
 | 2026-11-29 | ORIGAMI-028: developer 재시도 한도(2) 도달 → 원인 분석 결과 실패는 새 시험이 GPU 전용(Apply makeNoLongerReadable) 텍스처를 읽은 것뿐. 조명·외형 문제 아님. architect에게 재배정해 시험 가능 옵션(FlameTexture(keepReadable))만 고치고 값은 그대로 다시 CI | CLAUDE.md 실패 처리(재시도 한도 후 원인 분석·재배정) | Orchestrator |
+| 2026-11-29 | 월드 UI(029): WorldProps는 OrigamiApp이 아니라 WorkshopView 아래(app.Workshop.WorldProps), 책상 책 클릭 광선은 PaperToWorld 기반(PointerFrame.ScreenPosition 없이), 연출 값은 Scripts/UI·World README. 계약(C-191/C-193/C-195) 반영은 다음 문서 정리에서 | ORIGAMI-029 범위 제약 | Orchestrator |

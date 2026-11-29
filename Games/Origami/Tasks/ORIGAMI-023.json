@@ -4,7 +4,10 @@
     "ARCHITECTURE §14 갱신: 텍셀 밀도 128–256px/m·소품 256–512px·JPG만(EXR 금지), 공통 색 보정 단계, 예산 재측정 후 결정(작업 트리 ≤50MB·이번 계획으로 히스토리 추가 ≤30MB, 파일당 한도 통일), 빌드 시 생성 Standard 템플릿 재질(노멀·금속광택·Fade·종이)로 변형 유지·런타임 복제, 발광 = unlit HDR 카드, 조명 한도(그림자 로컬 2개·pixelLightCount 6·shadowDistance≈12), 안개 없음, PPv2 볼륨 소유, 효과음 폴더 규칙; ORIGAMI-020 항목 반영",
     "ArtImportRules: 노멀 접미사(_NormalGL/_nor_gl/_Normal/_nrm), 이름 규칙으로 알베도·노멀 연결 + EnableKeyword(_NORMALMAP), 다중 재질 FBX 재질별 규칙, 크기 등급별 maxTextureSize, 재질 종류별 매끄러움/금속, 유리 = Fade 템플릿",
     "StudioBuild(또는 Editor 스크립트)가 템플릿 재질을 빌드 시 Resources에 생성; Editor 전용 asmdef의 Tests/EditMode/ArtImport에서 규칙별 테스트(작은 생성 텍스처), 기존 AssetPipeline 테스트 통과",
-    "Unity CI 컴파일·EditMode·PlayMode 통과"
+    "Unity CI 컴파일·EditMode·PlayMode 통과",
+    "책상 소품과 접힌 종이 겹침 규칙(DECISIONS 2026-11-29: 바깥으로 밀기→흐리기/숨기기, 종이 위 누름은 접기 우선)을 C-195 계약에 반영 (리뷰 ORIGAMI-021 W-6)",
+    "F-014 효과음 검증 방법 결정: 소리 요청 기록(로그) 훅 + AudioSource 설정 테스트, 헤드리스 CI에서 가능하게 (리뷰 ORIGAMI-021 W-5)",
+    "ARCHITECTURE §7/§8 물리 모듈 서술 정정(모듈은 있으나 Physics API 금지 유지), ShotTour 관련 CODING_CONVENTION 예외(자체 코루틴·unscaledDeltaTime·Systems→Gameplay 참조) 기록, 옛 F-013 AC-03 인용(ARCHITECTURE.md:254 등) 갱신 (ORIGAMI-022 보고, 리뷰 ORIGAMI-021)"
   ],
   "agent": "architect",
   "base_commit": null,

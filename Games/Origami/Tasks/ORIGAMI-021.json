@@ -1,0 +1,28 @@
+{
+  "acceptance_criteria": [
+    "GAME_DESIGN '시점과 공간'을 1인칭(캐릭터 모델 없음)·밤의 등불 공방으로 다시 씀 (Docs/research/2026-11-29-artdir-plan.md + -critique.md(Corrected decision list 우선), DECISIONS 2026-11-29)",
+    "F-002 개정: 시선 기준 WASD, 마우스 시선, 세로 FOV 60°, 눈높이 1.55m, 위아래 ±80°, 흔들림·지연 없음, 커서 잠금 규칙 표(모드×덮개), AC-02/03/04/04b 재표현·AC-06 교체",
+    "F-003 AC-05: 화면 가운데 점 + 바라보는 대상 강조(1.2m 규칙 유지), AC-06 일어서는 위치 그대로; 앉기 = 0.6초 부드러운 시점 이동",
+    "새/개정 AC: F-007 AC-06 책상 위 책 → 책 화면, F-010 AC-06 가격표, F-011 AC-07 칠판(오늘의 인기), F-013 AC-03 걷는 중 화면 정보는 동전+돈만·날짜/종이/인기는 방 안 물건(벽 달력 X표·오늘 동그라미, 책상 종이 더미)",
+    "CONTENT_SPECS §6 개정: 닫힌 방(남쪽 벽·천장·창 구멍·창밖 밤하늘), 조명 목록(책상 램프·벽난로·판매대 등불·침대 촛불·약한 달빛·청록 강조), 표면 목록, 벽난로, 효과음 목록(불·방 소리·종이·동전·발소리), 월드 글자는 숫자·아이콘만",
+    "[Core] 태그 AC는 글자 하나 바뀌지 않음(리뷰어가 git diff로 확인). 게임 규칙·수치 변경 없음"
+  ],
+  "agent": "game-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [],
+  "description": "",
+  "file_scope": [
+    "Games/Origami/Docs/design/"
+  ],
+  "notes": [],
+  "priority": "critical",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "ORIGAMI-021",
+  "title": "1인칭 밤 공방 기획 개정 (시점·공간·월드 UI)",
+  "verification": [
+    "review"
+  ]
+}

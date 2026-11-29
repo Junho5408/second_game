@@ -57,3 +57,16 @@
 ### 3D 에셋 빌드 (2026-11-28)
 - 빌드: Actions run 46096898759 → artifact `Origami-windows-build`
 - 사용자 플레이테스트 대기: 전체 분위기·색, 창 유리 투명도, 앉은 자세·발 뜸(약 0.2m), 문 근처 가림 처리, 걷기 발 미끄러짐 + 기존 항목(화면 그리기, 한글, 책만 보고 접기, 손맛)
+
+## 2026-11-29 — ForgeTax 느낌으로 (1인칭·밤의 등불 공방)
+
+사용자: "아직도 분위기·캐릭터가 허접" + 참고작 ForgeTax. 선택: 1인칭, 밤 공방. 조사: Docs/research/.
+
+| 작업 | 담당 | 결과 |
+|---|---|---|
+| ORIGAMI-020 문서 정리 | architect | CANCELLED (023에 합침) |
+| ORIGAMI-021 1인칭 밤 공방 기획 | game-designer | 진행 |
+| ORIGAMI-022 렌더 시험 + CI 스크린샷 | architect | 진행 |
+| ORIGAMI-023 계약·가져오기 규칙·템플릿 재질 | architect | 대기 |
+| ORIGAMI-024 책상 구석 에셋 | content-designer | 대기 |
+| ORIGAMI-025 책상 구석 시험 장면 | developer | 대기 → 사용자 스크린샷 확인 |

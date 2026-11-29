@@ -16,11 +16,13 @@
     "Games/Origami/Docs/tech/",
     "Games/Origami/Unity/Assets/Game/Art/CREDITS.md"
   ],
-  "notes": [],
+  "notes": [
+    "ORIGAMI-023에 합침(DECISIONS 2026-11-29)"
+  ],
   "priority": "low",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "CANCELLED",
   "task_id": "ORIGAMI-020",
   "title": "아트 적용 후 기술 문서 정리",
   "verification": [

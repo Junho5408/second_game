@@ -1,0 +1,45 @@
+{
+  "acceptance_criteria": [
+    "com.unity.postprocessing 3.5.4 고정, asmdef 참조 추가(Runtime·Editor·PlayMode 테스트, Editor 전용 새 Tests/EditMode/Render asmdef — 공용 EditMode asmdef는 건드리지 않음), ProjectVersion.txt 그대로 (Docs/research/2026-11-29-artdir-plan.md + -critique.md(Corrected decision list 우선) A2·A8)",
+    "색 공간: 6000.3 기본값을 CI 로그로 먼저 확인, Gamma면 StudioBuild.Build에서 Linear로(InitializeOnLoad 금지), HDR 켬; 안개 없음; Deferred vs Forward를 시험하고 결과 기록 (A3·A4·A6)",
+    "StudioBuild가 생성 장면에 PostProcessLayer(+SMAA, 리소스 초기화)가 달린 Main Camera를 만들고, 런타임은 Camera.main의 레이어/리소스를 재사용 (A7)",
+    "ShotTour: 우리 전용 인자(-origami-shots <dir>)일 때만 동작, 포즈 목록은 ShotPoses 데이터 파일(문·책상·앉은 접기·판매대·침대), 카메라 리그를 끄고 OrigamiApp 디버그 훅으로 상태(앉기·종이·날짜·덮개 닫힘) 설정, 렌더 프레임 수로 대기, 180초 시간 제한 (B1·B2·B4)",
+    "스크린샷 CI: 먼저 Linux PlayMode 실행의 graphicsDeviceType 확인 → Null이 아니면 PlayMode에서 RenderTexture로 촬영해 아티팩트로; 실제 플레이어 화면(IMGUI 포함)은 Windows 러너에서 빌드를 받아 WARP로 촬영(로그에 Direct3D 11 + Basic Render Driver 확인), 아티팩트 '<G>-screenshots'; ShotTour 없는 게임은 건너뜀 (B2·B3)",
+    "check_shots.py(+pytest): 마젠타 5% 초과, 평균 밝기 0.06–0.35 밖, 비네트 비율 >0.8, 앉은 장면 종이 영역 <0.30 — 이번 작업에서는 경고만(026부터 차단); 최소 QuickVolume(Bloom+Vignette)로 시험 장면에 효과가 보이고 마젠타 없음",
+    "EditMode 설정 테스트(색 공간·빌드 카메라 레이어·리소스), 픽셀 테스트는 그래픽 장치 Null이면 Ignore; CI 시간 증가 측정·보고(목표 +5분 이내), DECISIONS용 결정·대안(실패 2회 시 OnRenderImage 직접 셰이더) 보고",
+    "Unity CI 컴파일·EditMode·PlayMode·Windows 빌드 통과 + 스크린샷 아티팩트 생성"
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [],
+  "description": "",
+  "file_scope": [
+    "Games/Origami/Unity/Packages/manifest.json",
+    "Games/Origami/Unity/Packages/packages-lock.json",
+    "Games/Origami/Unity/Assets/Game/Editor/",
+    "Games/Origami/Unity/Assets/Game/Scripts/Origami.Runtime.asmdef",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Origami.Tests.PlayMode.asmdef",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Render/",
+    "Games/Origami/Unity/Assets/Game/Scripts/Systems/ShotTour.cs",
+    "Games/Origami/Unity/Assets/Game/Scripts/Systems/ShotPoses.cs",
+    "Games/Origami/Unity/Assets/Game/Scripts/Gameplay/OrigamiApp.cs",
+    ".github/workflows/unity.yml",
+    "studio/scripts/check_shots.py",
+    "studio/tests/test_check_shots.py"
+  ],
+  "notes": [],
+  "priority": "critical",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "ORIGAMI-022",
+  "title": "렌더 시험: PPv2·색 공간·HDR·빌드 카메라 + CI 스크린샷",
+  "verification": [
+    "review",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build"
+  ]
+}

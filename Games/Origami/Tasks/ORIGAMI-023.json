@@ -1,0 +1,36 @@
+{
+  "acceptance_criteria": [
+    "INTERFACE_CONTRACTS: C-193 1인칭(InputFrame.Look, CameraRig 눈높이 1.55·FOV 60, CursorPolicy.Locked(mode, overlay) 진리표, 대상 선택 Bounds.IntersectRay, CharacterView 제거, ShotPoses 데이터 계약), C-191 FoldTable.PaperToWorld, C-194 걷는 중 HUD = 동전+돈, C-195 월드 소품 보기(달력·종이 더미·가격표·칠판·책상 책)는 기존 Core 읽기 API만; C-180·C-192 API 변경 없음 (Docs/research/2026-11-29-artdir-plan.md + -critique.md(Corrected decision list 우선))",
+    "ARCHITECTURE §14 갱신: 텍셀 밀도 128–256px/m·소품 256–512px·JPG만(EXR 금지), 공통 색 보정 단계, 예산 재측정 후 결정(작업 트리 ≤50MB·이번 계획으로 히스토리 추가 ≤30MB, 파일당 한도 통일), 빌드 시 생성 Standard 템플릿 재질(노멀·금속광택·Fade·종이)로 변형 유지·런타임 복제, 발광 = unlit HDR 카드, 조명 한도(그림자 로컬 2개·pixelLightCount 6·shadowDistance≈12), 안개 없음, PPv2 볼륨 소유, 효과음 폴더 규칙; ORIGAMI-020 항목 반영",
+    "ArtImportRules: 노멀 접미사(_NormalGL/_nor_gl/_Normal/_nrm), 이름 규칙으로 알베도·노멀 연결 + EnableKeyword(_NORMALMAP), 다중 재질 FBX 재질별 규칙, 크기 등급별 maxTextureSize, 재질 종류별 매끄러움/금속, 유리 = Fade 템플릿",
+    "StudioBuild(또는 Editor 스크립트)가 템플릿 재질을 빌드 시 Resources에 생성; Editor 전용 asmdef의 Tests/EditMode/ArtImport에서 규칙별 테스트(작은 생성 텍스처), 기존 AssetPipeline 테스트 통과",
+    "Unity CI 컴파일·EditMode·PlayMode 통과"
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-021",
+    "ORIGAMI-022"
+  ],
+  "description": "",
+  "file_scope": [
+    "Games/Origami/Docs/tech/",
+    "Games/Origami/Unity/Assets/Game/Editor/",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/ArtImport/",
+    "Games/Origami/Unity/Assets/Game/Art/CREDITS.md"
+  ],
+  "notes": [],
+  "priority": "critical",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-023",
+  "title": "1인칭·밤 조명 계약, 가져오기 규칙, 템플릿 재질 (ORIGAMI-020 포함)",
+  "verification": [
+    "review",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode"
+  ]
+}

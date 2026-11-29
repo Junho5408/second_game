@@ -1,0 +1,39 @@
+{
+  "acceptance_criteria": [
+    "책상 구석을 024 에셋으로 꾸밈: 벽·바닥(세계 기준 UV), 책상·의자·램프·소품; 템플릿 재질 복제 사용(Shader.Find 금지); 나머지 방은 아직 그대로여도 됨",
+    "밤 조명 일부: 어두운 주변광(≈0.04), 종이를 비추는 그림자 있는 책상 램프 스포트, 약한 달빛, 발광 카드(램프 갓); 그림자 설정(거리≈12, 해상도 High)",
+    "PostVolume(런타임): ACES, Bloom, Vignette, AO ≤0.5(또는 끔) — 022 결과 따름",
+    "종이(주인공) 재질: 종이 결 질감, 앞/뒤 다른 색, 접은 선 어둡게, 책상에 닿는 부드러운 그림자; 접기 기능·테스트 변화 없음",
+    "스크린샷(책상·앉은 접기 포즈)이 차단 기준 통과: 마젠타 <5%, 평균 밝기 0.06–0.35, 비네트 ≤0.8, 앉은 장면 종이 영역 ≥0.30",
+    "기존 PlayMode 테스트 모두 통과, Unity CI 컴파일·EditMode·PlayMode·빌드 통과; 끝나면 Orchestrator가 사용자에게 스크린샷 확인 요청"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-024"
+  ],
+  "description": "",
+  "file_scope": [
+    "Games/Origami/Unity/Assets/Game/Scripts/Gameplay/WorkshopView.cs",
+    "Games/Origami/Unity/Assets/Game/Scripts/Systems/",
+    "Games/Origami/Unity/Assets/Game/Scripts/Folding/PaperMeshBuilder.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Workshop/",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/FoldTable/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-025",
+  "title": "책상 구석 시험 장면 (밤 조명·후처리·종이 재질) — 사용자 확인용",
+  "verification": [
+    "review",
+    "core-tests",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build"
+  ]
+}

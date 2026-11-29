@@ -22,7 +22,8 @@
     "Games/Origami/Unity/Assets/Game/Scripts/Folding/FoldTable.cs",
     "Games/Origami/Unity/Assets/Game/Scripts/Systems/ShotPoses.cs",
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/",
-    "Games/Origami/Unity/Assets/Game/Scripts/Gameplay/OrigamiApp.cs"
+    "Games/Origami/Unity/Assets/Game/Scripts/Gameplay/OrigamiApp.cs",
+    "Games/Origami/Unity/Assets/Game/Scripts/Systems/ShotTour.cs"
   ],
   "notes": [
     "World props driven from WorkshopView (OrigamiApp.cs/InputReader.cs/PointerFrame.cs outside scope): app.Workshop.WorldProps instead of OrigamiApp.WorldProps; desk-book ray = camera -> FoldTable.PaperToWorld(PaperPoint, TopLayer) instead of PointerFrame.ScreenPosition. Juice/skin values in Scripts/UI/README.md and Scripts/World/README.md (Gameplay/README.md outside scope). Cursor re-apply (027 W-3) in OrigamiGui frame refresh. Runtime type-checked locally against Unity API stubs only; Unity compile/tests pending CI.",

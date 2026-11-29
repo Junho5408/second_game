@@ -16,7 +16,9 @@
     "Games/Origami/Unity/Assets/Game/Scripts/UI/",
     "Games/Origami/Unity/Assets/Game/Scripts/Book/BookPanel.cs",
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/World/",
-    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Workshop/"
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Workshop/",
+    "Games/Origami/Unity/Assets/Game/Scripts/World/WorldPalette.cs",
+    "Games/Origami/Unity/Assets/Game/Scripts/World/PriceTagsView.cs"
   ],
   "notes": [
     "Price-tag red (criterion 3) lives in Scripts/World (out of scope): proposed change reported to Orchestrator"

@@ -188,3 +188,85 @@ pass.
 ## Status
 
 FIX_REQUIRED (`review=fail`): R-1 blocks CI. W-1 and W-4 can go in the same fix pass.
+
+## Re-review (fix pass 1)
+
+- Date: 2026-11-29. Commits: e4611a1 (fix) and 6d4b3f9 (ShotTour passes `Pose.Display`). The orchestrator widened the scope in 12e46b3 and 5e22221 to cover the `OrigamiApp.cs` debug hook and `ShotTour.cs`.
+- CI: run **46251786865**, head 6d4b3f9.
+- **Result: APPROVED_WITH_WARNINGS**
+
+### Fix check
+
+| Item | Change | Verdict |
+|---|---|---|
+| R-1 | `WorkshopGuiSkinTests.cs`: `Discard` before `Ref(plane)`, plus asserts for money 16 → 29 | fixed; the test passes in CI |
+| W-1 | `FoldTable.TryGetPaperWorldBounds`: index loop over `f.World` | fixed |
+| W-2 | `OrigamiApp.DebugApplyState(…, displayPieces)` → `DebugFillDisplay` uses only public `ScreenFlow` commands (`Interact`, `CloseBook`, `Discard`, `TakeSheet`, `Fold`/`Crease`/`Flip` by catalogue steps, `Finish`). Too many pieces → new run first. Guard loop of 10. `Pose.Display`; the `counter` row asks for 3. `ShotTour` passes it on and records `display` in shots.json. Tests: `DebugApplyState_DisplayPieces_…` and the counter check in `EditorShotTourTests` | fixed. Trace: `counter … finish:plane=ok … display 3` |
+| W-4 | Calendar brightness 0.38, cell digit scale 6, desk-book brass caps in plain brass without maps (README updated) | fixed; visible in the shots |
+
+Other checks:
+- `check_scope.py Origami ORIGAMI-029` → OK (scope includes `OrigamiApp.cs` and `ShotTour.cs`).
+- Core diff since f1a6ebd is still empty.
+- `verify_core.sh` → PASS 735/735. `check_meta.py` → OK. `pytest studio/tests` → 62 passed.
+
+### CI (run 46251786865)
+
+| Job / step | Result |
+|---|---|
+| `unity (Origami)`: compile + EditMode | 798/798 Passed |
+| PlayMode | 365 total: 363 passed, 0 failed, 2 inconclusive (only the known `OnGui_DrawsTheBookWithBookPanelDraw` and `OnGui_DrawsTheCentreDotWhileWalking_WithoutErrors`) |
+| Windows build | success |
+| `screenshots (Origami)` | success. Player tour status ok on D3D11 / WARP at 1024×720, 12 shots |
+
+### `check_shots.py --strict` on the player screen shots (no `_rt`), exit 0
+
+| shot | mean | before (ci16) | vignette | paper | verdict |
+|---|---|---|---|---|---|
+| door | **0.064** | 0.064 | 0.11 | - | ok. Unchanged, so the props did not darken it (margin 0.004 to 0.06) |
+| walk_start | 0.081 | 0.083 | 0.08 | - | ok |
+| calendar (new) | 0.085 | - | 0.08 | - | ok |
+| desk | 0.085 | 0.083 | 0.09 | - | ok |
+| desk_deferred | 0.088 | 0.085 | 0.09 | - | ok |
+| desk_nopost | 0.159 | 0.153 | 0.55 | - | ok |
+| seated | 0.252 | 0.232 | 0.11 | 0.759 | ok. The paper is still the brightest large surface |
+| seated_deferred | 0.257 | 0.232 | 0.11 | 0.772 | ok |
+| counter | 0.126 | 0.114 | 0.23 | - | ok |
+| bed | 0.090 | 0.092 | 0.12 | - | ok |
+| fireplace | 0.163 | 0.163 | 0.14 | - | ok |
+| door_inside | 0.156 | 0.156 | 0.24 | - | ok |
+
+Magenta is 0 % in every shot. Post vs no-post vignette on the desk: 0.09 vs 0.55, so the vignette is visible.
+
+### Look (player shots I opened: walk_start, calendar, desk, seated, counter, door, plus a 4× crop of the counter tags)
+
+- **HUD:**
+  - Every walking shot shows only the coin and the gold money with its shadow ("20"; "14" in counter after buying 3 sheets).
+  - Walk hints, "E: …" prompts and the post-tutorial or result toast appear only in the walnut/brass panel, which F-013 allows.
+  - Seated adds only "접은 횟수 0 · 자국 0" and the walnut/brass buttons. No day, sheets or popular lines anywhere (compare the ci16 seated shot with its 5-line HUD).
+  - The skin reads warm and matches the room.
+- **Calendar (calendar = day 4, walk_start and door = day 1):**
+  - X X X and a circle on 4 read clearly from the start eye.
+  - The cell numbers are now legible.
+  - At 0.38 the card sits in the lantern-lit wall without glowing. It is still a little brighter than the plaster, which is fine for an information object.
+- **Desk:** the closed red book and the paper stack with the "5" tag are at the right scale. The brass caps are now clean plain brass, with no smeared texture.
+- **Seated:**
+  - The "4" tag is crisp and inked.
+  - The book and stack frame the hero sheet at 1024×720. The book is partly cut at the left edge on this wider-than-4:3 screen, which is expected because CONTENT guarantees only 16:9 and 16:10.
+  - The paper stays the brightest surface.
+- **Counter:**
+  - Three price tags stand in front of the pieces. The 4× crop shows "13" and "13" in dark red (plane, popular on day 1) and "12" in ink (house), each with a coin and ★★★ in brass.
+  - The tags are legible at 1.5 m and do not glow.
+  - The board's chalk plane silhouette and "×1.5" read well. That fits the ForgeTax-like mood.
+
+### Remaining warnings (non-blocking)
+
+- **W-3 (spec, open):** clicking the desk book to close an open book is impossible at 16:9, because the book panel covers the model. The orchestrator or game-designer should reword F-007 AC-06 or accept this.
+- **W-5 (docs, open):** sync C-191, C-193, C-195 and C-198 (ownership, `PaperToWorld` ray, `DebugApplyState(displayPieces)`, `Pose.Display`) in the next doc task.
+- **W-7 (new, minor, existing behaviour):** on non-16:9 screens (the CI player runs at 1024×720), the GUI is scaled by width, so the "bottom-left" coin/money and the hint panel sit at about 76 % of the screen height instead of the bottom.
+  - Long single-line texts are clipped at the right: the post-tutorial hint "…책장에서 E" in the calendar shot, and the guide line in the seated shot (the guide line was already clipped in ci16).
+  - Fix in a follow-up UI task: anchor the HUD to the real screen bottom (`Screen.height / scale`), and give long hint/guide lines word-wrap or a wider box.
+- **W-8 (look, optional):** the popular red `#661710` on the price tags is close to the ink colour at viewing distance. A brighter red, or underlining the number, would make "popular" stand out more.
+
+### Status
+
+QA (`review=pass`).

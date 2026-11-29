@@ -21,15 +21,16 @@
     "Games/Origami/Unity/Assets/Game/Scripts/World/PriceTagsView.cs"
   ],
   "notes": [
-    "Price-tag red (criterion 3) lives in Scripts/World (out of scope): proposed change reported to Orchestrator"
+    "Price-tag red (criterion 3) lives in Scripts/World (out of scope): proposed change reported to Orchestrator",
+    "Orchestrator: 병합 전 W-1(단어 중간 끊김)·W-2(매 프레임 할당)·W-3 정리"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
     "review": "pass"
   },
-  "retry_count": 0,
-  "status": "QA",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "ORIGAMI-034",
   "title": "IMGUI 화면 크기 맞춤·긴 문구 줄바꿈",
   "verification": [

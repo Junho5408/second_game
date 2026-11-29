@@ -1,0 +1,26 @@
+{
+  "acceptance_criteria": [
+    "GAME_DESIGN book-closing wording matches F-007 AC-06 and OrigamiGui.BuildSideButtons / ScreenFlow.ProcessKeys",
+    "Only GAME_DESIGN.md changed"
+  ],
+  "agent": "game-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-037"
+  ],
+  "description": "GAME_DESIGN.md:129 says seated closes with 'B·닫기 버튼' and repeats '기본 수단은 B·Esc'. Correct to match FEATURE_SPECS F-007 AC-06 (as fixed in ORIGAMI-037) and DECISIONS last 책 닫기 정정 2 row: seated = B or the right-side '책' button (no close button on the book screen); bookshelf = Esc/E/B or '닫기'; seated Esc only cancels a drag. Grep the file for any other book-closing claim.",
+  "file_scope": [
+    "Games/Origami/Docs/design/GAME_DESIGN.md"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "ORIGAMI-038",
+  "title": "GAME_DESIGN 책 닫기 문구 정정",
+  "verification": [
+    "review"
+  ]
+}

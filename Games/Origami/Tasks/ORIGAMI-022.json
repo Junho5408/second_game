@@ -10,7 +10,7 @@
     "Unity CI 컴파일·EditMode·PlayMode·Windows 빌드 통과 + 스크린샷 아티팩트 생성"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "b5001fe54991e1c0c7127219e1453412e73776cc",
   "deliverables": [],
   "dependencies": [],
   "description": "",
@@ -28,11 +28,16 @@
     "studio/scripts/check_shots.py",
     "studio/tests/test_check_shots.py"
   ],
-  "notes": [],
+  "notes": [
+    "Spike committed; CI (push by Orchestrator) must show: [StudioBuild] colorSpace/scene camera lines, [RenderSetupTests]/[EditorShotTourTests] device lines, [ShotTour] env lines in shots/player.log, artifacts Origami-editor-shots + Origami-screenshots. Editor PlayMode test lives in Tests/EditMode/Render/PlayModeShots (PlayMode asmdef) because Tests/PlayMode/Render is outside the scope."
+  ],
   "priority": "critical",
-  "result": {},
+  "result": {
+    "ci": "pending",
+    "commit": "4756e2e"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-022",
   "title": "렌더 시험: PPv2·색 공간·HDR·빌드 카메라 + CI 스크린샷",
   "verification": [

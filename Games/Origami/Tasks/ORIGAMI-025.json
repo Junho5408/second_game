@@ -11,7 +11,7 @@
     "리뷰 024 메모: 램프 렌더러 그림자 끄거나 조명을 1–2cm 올려 자기 그림자 방지(N-3); 회벽 _Color≈(1.00,0.86,0.64); 스크린샷에서 볼펜·노란 메모지·붉은 책상 색(×0.8) 판단(N-2)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "2c8d2c5fef4cb89ca7c250b4d25b381bb57dd044",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-024"
@@ -28,7 +28,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "ORIGAMI-025",
   "title": "책상 구석 시험 장면 (밤 조명·후처리·종이 재질) — 사용자 확인용",
   "verification": [

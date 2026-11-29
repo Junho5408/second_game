@@ -24,11 +24,15 @@
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Workshop/",
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/FoldTable/"
   ],
-  "notes": [],
+  "notes": [
+    "desk-corner slice: NightLights (spot 1.6 + shadowed lamp glow 1.8/5m, moon 0.2, lantern, candle, teal; ambient #0A0806; pixelLightCount 6, shadows All/High/12/1 cascade), PostVolume (ACES, +0.5 EV, temp +10, sat -10, bloom 1.5/1.5/0.5, vignette 0.4/0.4 #090604, SAO 0.3); paper materials swapped onto FoldTable renderers by WorkshopView (FoldTable.cs out of scope); exposure tuned from an offline estimate, needs CI shots"
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-025",
   "title": "책상 구석 시험 장면 (밤 조명·후처리·종이 재질) — 사용자 확인용",
   "verification": [

@@ -12,7 +12,7 @@
     "ShotTour(Systems→Gameplay 참조) 예외를 ARCHITECTURE에 기록하거나 위치 정리, Tests/EditMode/Render/PlayModeShots의 PlayMode asmdef를 Tests/PlayMode/Render/로 이동(.meta 유지) — 리뷰 ORIGAMI-022 W-3·W-4"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "ddade44fb99442e4c62f8986ffcc2054765c1931",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-021",
@@ -31,7 +31,7 @@
   "priority": "critical",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "ORIGAMI-023",
   "title": "1인칭·밤 조명 계약, 가져오기 규칙, 템플릿 재질 (ORIGAMI-020 포함)",
   "verification": [

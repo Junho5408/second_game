@@ -5,7 +5,7 @@
     "Only the two design files changed"
   ],
   "agent": "game-designer",
-  "base_commit": null,
+  "base_commit": "d777dd64f437d7cf50ee7a467fdffd8ea80e6115",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-031"
@@ -15,11 +15,13 @@
     "Games/Origami/Docs/design/CONTENT_SPECS.md",
     "Games/Origami/Docs/design/FEATURE_SPECS.md"
   ],
-  "notes": [],
+  "notes": [
+    "CONTENT §6.7 가격표 #C0301C+밑줄(2px/3px, 비인기 잉크 #2E170A), §6.5 팔레트 추가; 달력·책상 책 #661710 유지(CalendarView/DeskBookView 확인). F-007 AC-06 닫기 수단 정정(ScreenFlow.ProcessKey·OrigamiApp 확인)"
+  ],
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-037",
   "title": "기획 문서 마지막 정리 (가격표 색·책 닫기 문구)",
   "verification": [

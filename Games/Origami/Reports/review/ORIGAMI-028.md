@@ -201,3 +201,115 @@ the room probe now adds reflections to the glossy red-orange desk. Optional: `Ni
 | no Shader.Find for model shaders | yes |
 | no fog | yes (`ApplyGlobalSettings`) |
 | test counts | EditMode 798/798; PlayMode 333 + 3 known inconclusive / 336 |
+
+## Re-review (fix pass 1)
+
+**Result: CHANGES_REQUESTED** (status → FIX_REQUIRED). Almost everything is fixed, and the fireplace and door now look good. One
+player shot still fails, so criterion 4 is still open: **door 0.049**. `door_rt` (0.052) and `bed_rt` (0.056) also fail the strict
+check on the player folder.
+
+Reviewed: commit 3c5d19e (fix) and a647bd9 (status) at head a647bd9. Scope: `check_scope.py Origami ORIGAMI-028` → OK.
+
+### What was fixed
+| finding | fix | verdict |
+|---|---|---|
+| F-1 | Fire 1.8 → 3.0, Lantern 1.5 → 2.3, Candle 1.4 → 2.0, BedTint (0.75, 0.67, 0.58), FloorTint (1.0, 0.86, 0.72) | walk_start, counter and bed now pass; door still fails |
+| F-2 | `WorkshopView.FlickerFrozen`, set by ShotTour for the whole tour and cleared at the end; test `FrozenFlicker_SameLightForDifferentDtHistories_AtTheBaseValues` (different dt histories, base intensities, clock stopped and resumed) | fixed |
+| W-1 | poses `fireplace` (−1.6, eye, −1.4) → (−4.0, 0.7, −1.4) and `door_inside` (−2.0, eye, −0.8) → (−3.0, 1.0, −3.0); asserted in the test | fixed |
+| W-2 | MoonShaftAlpha 0.035, MoonPoolAlpha 0.05 | fixed: the band in bed is now a faint haze, and the door pool is subtle |
+| W-3 | ProbeIntensity 0.8 | harmless, but **seated stays 0.231**, identical to the previous run. My guess that the probe caused it was wrong; see W-3' |
+| N-1 | four plaster materials with their own offsets, tested | fixed: no repeated blotch row in walk_start or door |
+| N-2 | `Flicker.Next` is internal and shared by WorkshopView and NightSky | fixed |
+
+The code is clean.
+- `FlickerFrozen` calls `Build()` and applies the change at once.
+- `Tick` leaves the clock alone while frozen.
+- ShotTour guards with `_app.Workshop != null`.
+- The 4 plaster materials are owned by RoomKit, so there is no leak.
+
+### CI evidence: `unity` run 46245345149 (push, headSha a647bd9f9a6a…)
+- detect ✓, `unity (Origami)` ✓, `screenshots (Origami)` ✓.
+- EditMode: 798 of 798 passed.
+- PlayMode: 335 of 338 passed, 0 failed, 3 inconclusive. These are the known three: OnGui ×2 and `AudioSetTests.LoopsAreSeamless`.
+- The two new tests (`FrozenFlicker_…`, `Plaster_EachWallHasItsOwnTextureOffset`) pass.
+- `error CS` / `warning CS` = 0. No exception in `player.log`.
+- Artifacts are in the scratchpad `ci14/` folder.
+
+### Shot metrics: `check_shots.py --strict` on player/ → **exit 1**
+
+| shot | mean | vignette | paper | dark < 20/255 | strict | before (ci13) |
+|---|---|---|---|---|---|---|
+| door | **0.049** | 0.24 | - | 83 % | **FAIL** | 0.037 |
+| door_rt | **0.052** | 0.10 | - | 81 % | **FAIL** | 0.033 |
+| walk_start | 0.072 | 0.23 | - | 73 % | ok | 0.049 |
+| desk | 0.079 | 0.18 | - | - | ok (≈ 0.08 ✓) | 0.079 |
+| seated | 0.231 | 0.09 | 0.771 | - | ok (paper ≥ 0.6 ✓) | 0.231 |
+| counter | 0.093 | 0.25 | - | 62 % | ok | 0.046 |
+| bed | 0.066 | 0.33 | - | 74 % | ok (just above 0.06) | 0.038 |
+| bed_rt | **0.056** | 0.14 | - | 81 % | **FAIL** | 0.030 |
+| fireplace | 0.127 | 0.17 | - | 31 % | ok | new |
+| door_inside | 0.111 | 0.30 | - | 33 % | ok | new |
+
+All other shots pass: walk_start_rt 0.072, counter_rt 0.097, fireplace_rt 0.117, door_inside_rt 0.112, the desk and seated variants,
+and desk_nopost (vignette post/nopost 0.18 / 0.56). Magenta is 0 % everywhere.
+
+### Look (I opened all player shots: door, walk_start, desk, seated, counter, bed, fireplace, door_inside, plus the contact sheet)
+- **Desk / seated: unchanged and approved.** Desk is the same frame at 0.079. Seated is the same at 0.231 with paper 0.771.
+- **Fireplace: good, the best new view.**
+  - The red-brick surround with its recessed sooty opening, the stone hearth and the dark mantel read clearly.
+  - The bloomed fire sits on the logs and fire dogs, and a warm pool spreads over the floor planks with readable grain. Nothing floats or clips.
+  - Weak points: the flame reads as one round glow, not tongues of flame. The three flame cards merge under bloom 1.5. The logs look
+    pale or bleached, because the fire light hits them from the front. Both are acceptable for now (N-3).
+- **door_inside: the pine leaf, dark frame, hinge straps and fireplace corner read well**, and the closed room is convincing.
+  - **N-1 orange cast: present.** I measured the door leaf at RGB (0.27, 0.07, 0.03) and the plaster beside it at (0.41, 0.15, 0.05).
+    The door and the wall are nearly the same saturated red-orange, so the door separates from the wall mostly by brightness.
+    The cause: with `lightsUseLinearIntensity = false` the fire colour #FF8A3D becomes about (1, 0.25, 0.05) in linear, whatever the
+    intensity. Raising the intensity made the area brighter, not redder.
+  - The brass knob shows as a pale cream lump (bright specular from the fire) rather than brass.
+  - The ceiling and beams (DarkWood) are dark brown, with no orange cast.
+- **walk_start / counter / bed: they now read.**
+  - walk_start: the lantern pool on the east wall and the ceiling beams are visible.
+  - counter: the top and chalkboard are lit; the drawer fronts are still dark (grazing light), which is acceptable.
+  - bed: the quilt, pillow and frame are visible under the raised candle. The moon shaft is now a soft haze.
+- **door (still 0.049):** this pose looks north-east, away from the fireplace, the candle and the door. The bottom third (floor, L 0.018)
+  and top quarter (ceiling, L 0.034) are black. The floor there is about 2.4 m from the fire. Built-in point attenuation is about
+  1/(1 + 25·(d/r)²), so at range 6 that floor gets only about 0.2 of the fire, versus about 0.6 at the 0.9 m floor in the fireplace shot.
+
+### Findings
+
+#### F-1' (High, blocks criterion 4): door 0.049 / door_rt 0.052 / bed_rt 0.056 < 0.06
+- **Fix:** raise **range** rather than intensity. Range lifts the far floor and the north wall, and does not add to the orange of the
+  near walls. Intensity is gamma, so a bigger value makes the near area brighter still.
+  1. `NightLights.FireRange` **6.0 → 8.0**. Keep FireIntensity 3.0.
+     - Floor at 2.4 m: attenuation about 0.20 → 0.31.
+     - North wall at about 4.5 m: about 0.07 → 0.11.
+     - The paper centre is 7.0 m from the fire (d/r 0.875, attenuation about 0.04 and fading to 0). **Re-check that desk stays
+       0.075–0.09 and seated 0.20–0.25.** If desk goes above 0.09, use 7.5.
+  2. `NightLights.CandleRange` **3.0 → 3.5** for bed_rt. The candle is 6.4 m from the paper, so the desk is safe.
+  3. If door is still below 0.06 after that round, use one of:
+     - `PostVolume.PostExposure` +0.25 EV together with `LampGlowIntensity` 2.0 → 1.85, so the desk stays about 0.08.
+     - An orchestrator decision to aim the `door` pose slightly left, e.g. lookAt (0.0, 0.9, 1.6), so the fire-lit north-west corner
+       is in frame. This changes the CI pose, not the game, and should be recorded in DECISIONS.
+- Target ≥ 0.065 so there is a margin.
+
+#### W-4 (Low, look, N-1 follow-up): door and wall are the same saturated orange near the fire
+- **Where:** `WorkshopView.DoorTint` (0.92, 0.86, 0.84).
+- **Fix:** move it toward neutral-cool, (0.80, 0.80, 0.88). The pine then reads browner against the orange plaster.
+- Optional design change (not for this task, since the palette belongs to the game-designer): give the fire light colour a little
+  more green, e.g. #FF9A50. In this RP's gamma light mode, #FF8A3D gives a linear R/B of about 21.
+
+#### W-3' (Info): seated 0.231 is not caused by the probe
+- **Evidence:** seated was identical with ProbeIntensity 1.0 and 0.8, so my earlier guess was wrong.
+- **Verdict:** it is inside the band, paper 0.771 ≥ 0.6, and the frame looks like the approved one. I accept it. ProbeIntensity 0.8 can stay.
+
+#### N-3 (Low, look): fire flame and logs
+- **Problem:** the flame reads as one round glow, and the logs look bleached.
+- **Fix later (polish):** narrower, taller flame cards with a pointed texture instead of `_softRound`, and a darker LogBark tint, about (0.6, 0.55, 0.5).
+
+#### N-4 (Low): the door knob reads as a pale lump
+- **Fix:** lower the brass smoothness for the knob, or give it a darker brass tint, about (0.7, 0.6, 0.45).
+
+### Local checks (re-run)
+- `verify_core.sh Origami`: PASS.
+- `check_meta.py`: OK.
+- `pytest studio/tests`: 62 passed.

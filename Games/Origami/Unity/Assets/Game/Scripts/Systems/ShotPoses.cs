@@ -12,6 +12,8 @@ namespace Origami.Runtime.Systems
     /// Base tour (critique "문·책상·앉은 접기·판매대·침대"): door, desk, seated fold view (pose from
     /// <c>FoldTable.GetSeatedCameraPose</c>), counter, bed (day 2: proves the date hook). Spike variants: the desk without
     /// post-processing (proves PPv2 changes the image), and desk + seated in the Deferred path (critique A6 comparison).
+    /// ORIGAMI-027 (first person): <c>walk_start</c> = the eye at the start position (−1.6, 1.55, 0.0) looking east, level — what
+    /// the player sees first. Standing shots also place the invisible body under the eye (see <see cref="ShotTour"/>).
     /// </para>
     /// Names are file names (<c>&lt;name&gt;.png</c>); <c>studio/scripts/check_shots.py</c> treats a name containing "seated" as the
     /// paper view and pairs <c>X</c> with <c>X_nopost</c>.
@@ -21,7 +23,10 @@ namespace Origami.Runtime.Systems
         /// <summary>Standing eye height (first person, design 021: 1.55 m).</summary>
         public const float EyeHeight = 1.55f;
 
-        /// <summary>Vertical field of view of the tour (critique C4: 60° vertical; the tour does not use the rig's FOV).</summary>
+        /// <summary>
+        /// Vertical field of view of the standing shots (critique C4: 60° = the first-person walking FOV). The fold-view shots
+        /// (<see cref="Pose.SeatedCamera"/>) use the rig's seated FOV (50°) since ORIGAMI-027.
+        /// </summary>
         public const float FieldOfView = 60f;
 
         /// <summary>One shot of the tour.</summary>
@@ -81,6 +86,7 @@ namespace Origami.Runtime.Systems
             new Pose("desk_nopost", new Vector3(2.5f, EyeHeight, 0.15f), TableTop, post: false),
             new Pose("desk_deferred", new Vector3(2.5f, EyeHeight, 0.15f), TableTop, deferred: true),
             new Pose("seated_deferred", Vector3.zero, Vector3.zero, seated: true, sheet: true, seatedCamera: true, deferred: true),
+            new Pose("walk_start", new Vector3(-1.6f, EyeHeight, 0.0f), new Vector3(-0.6f, EyeHeight, 0.0f)),
         });
 
         /// <summary>The tour in order (read-only).</summary>

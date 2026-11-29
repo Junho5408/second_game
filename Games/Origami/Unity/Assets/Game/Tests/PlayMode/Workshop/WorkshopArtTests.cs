@@ -13,10 +13,10 @@ namespace Origami.Tests.PlayMode.Workshop
 {
     /// <summary>
     /// ORIGAMI-019 (desk/stool and night lights: ORIGAMI-025): the CC0 models in the workshop. Furniture models fill the Core <c>RoomLayout</c> boxes (ASSETS.md fits,
-    /// DECISIONS 2026-11-28 scale rule), the window glass is tinted by MaterialPropertyBlock, the door cut-away, lighting,
-    /// the Crafter's measured height/front, Idle↔Walk by movement, SitDown on the chair seat, and the code-mesh fallback.
+    /// DECISIONS 2026-11-28 scale rule), the window glass is tinted by MaterialPropertyBlock, lighting, and the code-mesh fallback.
+    /// ORIGAMI-027 (first person) removed the character model tests (CharacterView/CharacterClips deleted) and the door cut-away test.
     /// Everything runs through synchronous <see cref="OrigamiApp.ProcessFrame"/> calls with dt 0.02 (no frame timing).
-    /// Native sizes, measured fronts and sit numbers are printed for the report.
+    /// Native sizes are printed for the report.
     /// </summary>
     public class WorkshopArtTests
     {
@@ -187,23 +187,7 @@ namespace Origami.Tests.PlayMode.Workshop
         }
 
         [Test]
-        public void Door_IsCutAway_WhileTheCharacterStandsBehindIt()
-        {
-            _rig = new WorkshopRig();
-            var w = _rig.App.Workshop;
-            _rig.Idle(0.02f);
-            Assert.IsFalse(w.DoorCutaway, "start position (−1.6, 0)");
-            _rig.Place(-3.0, -2.5);
-            Assert.IsTrue(w.DoorCutaway, "character right behind the door");
-            _rig.Idle(0.02f);
-            Assert.IsTrue(w.DoorCutaway);
-            _rig.Hold(1f, 0f, 1f);   // east, away from the door
-            Assert.IsFalse(w.DoorCutaway);
-            Assert.IsTrue(w.UsesModel("door"));
-        }
-
-        [Test]
-        public void Lighting_NightDeskLamp_NoFog_SeatedCharacterDoesNotShadowThePaper()
+        public void Lighting_NightDeskLamp_NoFog()
         {
             // ORIGAMI-025: the warm daylight sun and trilight ambient are replaced by the night lights (WorkshopNightTests checks the table).
             _rig = new WorkshopRig();
@@ -215,150 +199,6 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.That(lamp.color.r, Is.GreaterThanOrEqualTo(lamp.color.b), "warm");
             Assert.AreEqual(AmbientMode.Flat, RenderSettings.ambientMode);
             Assert.IsFalse(RenderSettings.fog, "no fog (ARCHITECTURE §14.5)");
-
-            // Seated: no bone of the character lies between the desk lamp and the paper square (table centre ± 0.1 m + margin).
-            _rig.Sit();
-            var character = _rig.App.Character;
-            Assert.IsTrue(character.UsesModel);
-            _rig.Idle(character.Animation[ArtKeys.ClipSitDown].length + 0.2f);
-            var paper = new Vector3(2.5f, 0.75f, 1.6f);
-            var l = lamp.transform.position;
-            foreach (var t in character.Model.GetComponentsInChildren<Transform>())
-            {
-                var p = t.position;
-                if (p.y <= paper.y || p.y >= l.y || t.name.StartsWith("PoleTarget", System.StringComparison.Ordinal)) continue;   // IK helpers, not drawn
-                var d = (p - l).normalized;
-                var hit = p + d * ((p.y - paper.y) / -d.y);
-                bool onPaper = Mathf.Abs(hit.x - paper.x) < 0.15f && Mathf.Abs(hit.z - paper.z) < 0.15f;
-                Assert.IsFalse(onPaper, $"{t.name} at {p.ToString("F2")} shadows the paper at {hit.ToString("F2")}");
-            }
-        }
-
-        // ------------------------------------------------------------------ character
-
-        [Test]
-        public void Character_IsTheCrafter_FittedTo1_6m_FrontMeasured()
-        {
-            _rig = new WorkshopRig();
-            var c = _rig.App.Character;
-            Assert.IsTrue(c.UsesModel, "Characters/Crafter loaded");
-            Assert.IsNotNull(c.Animation);
-            TestContext.WriteLine($"Crafter native height {c.NativeHeight:F3} ({c.HeightSource}), head_end {c.HeadNativeHeight:F3}, scale {c.ModelScale:F5}, front yaw {c.FrontYaw} " +
-                $"(measured {c.FrontMeasured}), walk clip ground speed {c.ClipGroundSpeed:F2} m/s, idle hips {c.IdleHips.ToString("F3")}, " +
-                $"sit hips {c.SitHips.ToString("F3")}, sit offset {c.SitOffset.ToString("F3")}");
-            Assert.AreEqual((float)RoomLayout.CharacterHeight, c.NativeHeight * c.ModelScale, 1e-3f);
-            Assert.AreEqual(0f, Mathf.Repeat(c.FrontYaw, 90f), 1e-3f, "front snapped to 90°");
-            // Review ORIGAMI-019 F-1: a degenerate scale (0.00487 from the 100x imported localBounds) must not pass again.
-            // Crafter.fbx: mesh 3.33 units tall, Head_end 2.77, so the scale is ~0.48 and the mesh top / Head_end ratio ~1.2.
-            Assert.That(c.ModelScale, Is.InRange(0.3f, 0.7f), "scale of a ~3.3-unit model fitted to 1.6 m");
-            Assert.That(c.NativeHeight / c.HeadNativeHeight, Is.InRange(CharacterView.MinTopToHead, CharacterView.MaxTopToHead), "mesh top vs head bone");
-            // Stylised big-head proportions: the hips are at ~27 % of the height (FBX bind pose 0.90 of 3.33 units), so ~0.43 m.
-            Assert.That(c.IdleHips.y, Is.InRange(0.3f, 1.0f), "standing hips height");
-            Assert.That(c.ClipGroundSpeed, Is.InRange(0.3f, 3.0f), "walk ground speed measured from the foot travel");
-            Assert.AreNotEqual(CharacterClips.DefaultClipGroundSpeed, c.ClipGroundSpeed, "measured, not the default");
-            foreach (var smr in c.Model.GetComponentsInChildren<SkinnedMeshRenderer>())
-                Assert.IsTrue(smr.updateWhenOffscreen, "bounds recomputed from the pose (imported localBounds are 100x)");
-
-            _rig.Idle(0.1f);
-            var head = c.HeadBoneTransform;
-            Assert.IsNotNull(head, "Head_end / Head bone");
-            Assert.That(head.position.y, Is.InRange(1.1f, 1.6f), "standing Head_end of a 1.6 m character (top of the hair 1.6)");
-
-            // Facing: the character looks east at the start (yaw 90); the toes point east.
-            var foot = FindBone(c.Model.transform, "Foot.L");
-            var toe = FindBone(c.Model.transform, "Foot.L_end");
-            if (foot != null && toe != null)
-            {
-                var dir = toe.position - foot.position;
-                dir.y = 0f;
-                Assert.That(Vector3.Dot(dir.normalized, Vector3.right), Is.GreaterThan(0.5f), "toes point the facing direction (east)");
-            }
-        }
-
-        [Test]
-        public void Character_SwitchesIdleToWalkAndBack_WithMovement_ShortCrossfade()
-        {
-            _rig = new WorkshopRig();
-            var c = _rig.App.Character;
-            _rig.Idle(0.1f);
-            Assert.AreEqual(ArtKeys.ClipIdle, c.CurrentClip);
-            Assert.AreEqual(0f, c.WalkWeight, 1e-6f);
-
-            _rig.Hold(0f, 1f, 0.02f);   // one frame north
-            Assert.AreEqual(WorkshopRig.Dt / 0.15f, c.WalkWeight, 1e-4f, "cross-fade starts");
-            _rig.Hold(0f, 1f, 0.4f);
-            Assert.AreEqual(ArtKeys.ClipWalk, c.CurrentClip);
-            Assert.AreEqual(1f, c.WalkWeight, 1e-6f);
-            Assert.AreEqual(0f, Quaternion.Angle(c.transform.rotation, Quaternion.Euler(0f, 0f, 0f)), 0.01f, "faces north (move direction)");
-            Assert.IsTrue(c.Animation[ArtKeys.ClipWalk].enabled);
-            Assert.AreEqual(0f, c.Animation[ArtKeys.ClipWalk].speed, "time is driven from dt, not by the engine");
-
-            _rig.Idle(0.3f);
-            Assert.AreEqual(ArtKeys.ClipIdle, c.CurrentClip);
-            Assert.AreEqual(0f, c.WalkWeight, 1e-6f);
-            Assert.IsFalse(c.Animation[ArtKeys.ClipWalk].enabled);
-        }
-
-        [Test]
-        public void Character_WalkPose_IsDeterministicFromDt()
-        {
-            _rig = new WorkshopRig();
-            var other = new WorkshopRig();
-            try
-            {
-                for (int i = 0; i < 17; i++)
-                {
-                    _rig.Frame(new InputFrame { Move = new Vector2(1f, 0f) });
-                    other.Frame(new InputFrame { Move = new Vector2(1f, 0f) });
-                }
-                var a = FindBone(_rig.App.Character.Model.transform, "Foot.L");
-                var b = FindBone(other.App.Character.Model.transform, "Foot.L");
-                Assert.IsNotNull(a);
-                Assert.AreEqual(a.localRotation, b.localRotation, "same dt sequence → same pose");
-                Assert.AreEqual(_rig.App.Character.Animation[ArtKeys.ClipWalk].time, other.App.Character.Animation[ArtKeys.ClipWalk].time, 1e-6f);
-            }
-            finally
-            {
-                other.Destroy();
-            }
-        }
-
-        [Test]
-        public void Character_SitsDownOnTheChairSeat_AndStandsUpToIdle()
-        {
-            _rig = new WorkshopRig();
-            var c = _rig.App.Character;
-            _rig.Sit();
-            Assert.AreEqual(WorkshopMode.Seated, _rig.Mode);
-            _rig.Idle(0.02f);
-            Assert.AreEqual(ArtKeys.ClipSitDown, c.CurrentClip);
-            float len = c.Animation[ArtKeys.ClipSitDown].length;
-            _rig.Idle(len + 0.5f);
-            Assert.AreEqual(len, c.Animation[ArtKeys.ClipSitDown].time, 1e-4f, "last frame held");
-            Assert.IsTrue(c.Animation[ArtKeys.ClipSitDown].enabled);
-
-            var hips = c.HipsBoneTransform;
-            Assert.IsNotNull(hips, "Hips bone");
-            TestContext.WriteLine($"seated hips {hips.position.ToString("F3")}, sit offset {c.SitOffset.ToString("F3")}, raw sit hips {c.SitHips.ToString("F3")}");
-            Assert.That(Mathf.Abs(c.SitOffset.y), Is.LessThanOrEqualTo(0.35f), "the sit correction is an adjustment, not a lift");
-            Assert.AreEqual(WorkshopView.ChairSeatHeight + CharacterView.HipAboveSeat, hips.position.y, 0.03f, "hips rest on the 0.46 m stool seat");
-            var chair = RoomLayout.ChairPosition;
-            Assert.AreEqual((float)chair.X, hips.position.x, 0.05f);
-            Assert.AreEqual((float)chair.Y - CharacterView.SeatBack, hips.position.z, 0.05f);
-
-            // The folding view (camera 0.44 m from the paper) is not inside the model; a camera at the hips hides it.
-            Assert.IsFalse(c.CameraCutaway, "default seated view");
-            c.ApplyCameraCutaway(hips.position);
-            Assert.IsTrue(c.CameraCutaway);
-            foreach (var r in c.Model.GetComponentsInChildren<Renderer>()) Assert.AreEqual(ShadowCastingMode.ShadowsOnly, r.shadowCastingMode);
-            c.ApplyCameraCutaway(hips.position + new Vector3(0f, 0f, 3f));
-            Assert.IsFalse(c.CameraCutaway);
-
-            _rig.Key(GameKeys.StandUp);
-            Assert.AreEqual(WorkshopMode.Walking, _rig.Mode);
-            Assert.AreEqual(ArtKeys.ClipIdle, c.CurrentClip);
-            Assert.IsFalse(c.Animation[ArtKeys.ClipSitDown].enabled);
-            Assert.AreEqual(Vector3.zero, c.transform.Find("Body").localPosition, "no sit offset when standing");
         }
 
         // ------------------------------------------------------------------ fallback
@@ -371,13 +211,7 @@ namespace Origami.Tests.PlayMode.Workshop
             go.SetActive(false);
             var w = go.AddComponent<WorkshopView>();
             w.LoadModels = false;
-            var cgo = new GameObject("FallbackCharacter");
-            _spawned.Add(cgo);
-            cgo.SetActive(false);
-            var c = cgo.AddComponent<CharacterView>();
-            c.LoadModel = false;
             go.SetActive(true);
-            cgo.SetActive(true);
 
             foreach (var f in RoomLayout.Furniture) Assert.IsFalse(w.UsesModel(f.Id), f.Id);
             Assert.IsNotNull(go.transform.Find("TableTop"), "code table");
@@ -388,17 +222,8 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.AreEqual(0.75f, tb.max.y, Tol);
             w.Refresh(null);
             Assert.AreEqual(0, w.DisplayedPieceCount);
-            w.UpdateCutaway(new Vector2(-3f, -2.5f));
-            Assert.IsTrue(w.DoorCutaway);
-
-            Assert.IsFalse(c.UsesModel);
-            Assert.IsNull(c.CurrentClip);
-            c.SetPose(new Vector2(1f, 1f), 90f, false, 0.5f);
-            c.Tick(0.02f, 3f);
-            c.SetPose(new Vector2(2.5f, 0.8f), 0f, true, 0f);
-            c.Tick(0.02f, 0f);
-            Assert.IsTrue(c.Sitting);
-            Assert.IsNotNull(cgo.transform.Find("Body/Head"), "code figure");
+            Assert.IsTrue(w.TryGetTargetBounds("table", out var target), "target boxes come from Core, not the renderers");
+            Assert.AreEqual(0.75f, target.max.y, 1e-5f);
             LogAssert.NoUnexpectedReceived();
         }
 
@@ -462,13 +287,6 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.AreEqual(0.25f, h.transform.localScale.y, 1e-5f);
             Assert.AreEqual(Vector3.zero, h.transform.GetChild(0).localPosition, "origin anchor keeps the model's own origin on the target");
             LogAssert.NoUnexpectedReceived();
-        }
-
-        private static Transform FindBone(Transform root, string name)
-        {
-            foreach (var t in root.GetComponentsInChildren<Transform>(true))
-                if (t.name == name) return t;
-            return null;
         }
     }
 }

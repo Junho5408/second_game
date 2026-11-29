@@ -43,8 +43,9 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.IsTrue(_rig.Shows("1일차 / 7"));
             Assert.IsTrue(_rig.Shows("돈 20원"));
 
-            // Walk east (D) to the table and sit with E.
-            _rig.Hold(1f, 0f, 1.2f);
+            // Walk forward (W, facing east) to the table and sit with E.
+            Assert.IsTrue(app.CursorLocked, "first person: mouse = look");
+            _rig.Hold(0f, 1f, 1.2f);
             Assert.AreEqual(2.0f, app.CharacterPosition.x, 0.15f);
             Assert.AreEqual(InteractTargets.Table, app.InteractCandidate);
             Assert.IsTrue(_rig.Shows("E: 앉기"));
@@ -93,7 +94,11 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.AreEqual(WorkshopMode.Walking, _rig.Mode);
             Assert.AreEqual(2.5f, app.CharacterPosition.x, 0.05f);
             Assert.AreEqual(0.2f, app.CharacterPosition.y, 0.05f);
-            _rig.Hold(-1f, 0f, 1.5f);   // x 2.5 → −2.0
+            _rig.FinishBlend();         // 0.6 s stand-up blend (input ignored meanwhile)
+            _rig.Look(90f, 0f);         // south → west
+            _rig.Hold(0f, 1f, 1.5f);    // x 2.5 → −2.0
+            _rig.Look(90f, 0f);         // west → north (270 + 90 wraps to 0)
+            Assert.AreEqual(0f, app.CharacterYaw, 0.01f);
             _rig.Hold(0f, 1f, 0.5f);    // z 0.2 → 1.7
             Assert.AreEqual(InteractTargets.Bed, app.InteractCandidate);
             Assert.IsTrue(_rig.Shows("E: 잠자기"));
@@ -139,7 +144,7 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.IsNotNull(app.Table);
             Assert.IsNotNull(app.Book);
             Assert.IsNotNull(app.Workshop);
-            Assert.IsNotNull(app.Character);
+            Assert.IsNull(app.transform.Find("Character"), "first person: no character object (ORIGAMI-027)");
             Assert.IsNotNull(app.CameraRig);
             Assert.IsNotNull(Camera.main, "a main camera exists");
             Assert.IsNotNull(GameObject.Find(Origami.Runtime.Bootstrap.RootName));
@@ -167,6 +172,27 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.IsTrue(_rig.Gui.BookDrawn, "BookPanel.Draw ran inside OnGUI");
             Assert.IsNotNull(_rig.App.Book.LeftPage, "Draw prepared the spread");
             Assert.AreEqual(0, _rig.App.Book.LeftPage.Index);
+        }
+
+        [UnityTest]
+        public IEnumerator OnGui_DrawsTheCentreDotWhileWalking_WithoutErrors()
+        {
+            // F-003 AC-05 (ORIGAMI-027): the dot is really drawn by OnGUI (in screen pixels) while walking, not while seated.
+            _rig = new WorkshopRig();
+            _rig.Idle(0.02f);
+            Assert.IsTrue(_rig.Gui.CrosshairShown);
+            int start = _rig.Gui.DrawCount;
+            for (int i = 0; i < 60 && _rig.Gui.DrawCount <= start; i++) yield return null;
+            if (_rig.Gui.DrawCount <= start)
+                Assert.Inconclusive("OnGUI was not called in this environment (batch mode without repaint)");
+            Assert.Greater(_rig.Gui.CrosshairDrawCount, 0, "dot drawn in a repaint");
+
+            _rig.Sit();
+            int dots = _rig.Gui.CrosshairDrawCount;
+            int draws = _rig.Gui.DrawCount;
+            for (int i = 0; i < 60 && _rig.Gui.DrawCount <= draws + 1; i++) yield return null;
+            Assert.AreEqual(dots, _rig.Gui.CrosshairDrawCount, "no dot while seated");
+            LogAssert.NoUnexpectedReceived();
         }
 
         private static int CountRuntimeApps()

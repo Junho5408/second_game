@@ -10,20 +10,31 @@ namespace Origami.Runtime.Gameplay
     /// </summary>
     public static class InputReader
     {
+        /// <summary>Degrees per mouse axis unit (legacy "Mouse X"/"Mouse Y" ≈ pixels × 0.1). One fixed value, no settings (F-002).</summary>
+        public const float LookSensitivity = 2.0f;
+
+        private const string MouseX = "Mouse X", MouseY = "Mouse Y";
+        private static bool s_noMouseAxes;
+
         /// <summary>
-        /// Reads this frame's input for <paramref name="app"/>. The paper point comes from <c>app.Table.ScreenToPaper</c> with the
-        /// rig's camera; the right-drag delta is the mouse movement since the previous call for this app. Null app → empty frame.
+        /// Reads this frame's input for <paramref name="app"/>. Move = view-relative WASD/arrows, Look = mouse axes ×
+        /// <see cref="LookSensitivity"/> only while <c>app.CursorLocked</c> (the lock of the previous frame; else 0),
+        /// Unfocused = <c>!Application.isFocused</c> (then Move/Look stay 0). The paper point comes from
+        /// <c>app.Table.ScreenToPaper</c> with the rig's camera; the right-drag delta is the mouse movement since the previous call
+        /// for this app. Null app → empty frame.
         /// </summary>
         public static InputFrame Read(OrigamiApp app)
         {
             var frame = new InputFrame();
             if (app == null) return frame;
 
-            if (Application.isFocused)
+            frame.Unfocused = !Application.isFocused;
+            if (!frame.Unfocused)
             {
                 float x = Axis(KeyCode.D, KeyCode.RightArrow) - Axis(KeyCode.A, KeyCode.LeftArrow);
                 float y = Axis(KeyCode.W, KeyCode.UpArrow) - Axis(KeyCode.S, KeyCode.DownArrow);
                 frame.Move = new Vector2(x, y);
+                if (app.CursorLocked) frame.Look = ReadLook();
             }
 
             var keys = GameKeys.None;
@@ -67,6 +78,22 @@ namespace Origami.Runtime.Gameplay
             p.OverGui = view != null && view.PointerOverGui(mouse);
             frame.Pointer = p;
             return frame;
+        }
+
+        /// <summary>Mouse axes × sensitivity; (0, 0) if the project has no "Mouse X"/"Mouse Y" axes (warned once, never throws).</summary>
+        private static Vector2 ReadLook()
+        {
+            if (s_noMouseAxes) return Vector2.zero;
+            try
+            {
+                return new Vector2(Input.GetAxis(MouseX), Input.GetAxis(MouseY)) * LookSensitivity;
+            }
+            catch (System.ArgumentException e)
+            {
+                s_noMouseAxes = true;
+                Debug.LogWarning("[Origami] mouse look disabled: " + e.Message);
+                return Vector2.zero;
+            }
         }
 
         private static float Axis(KeyCode a, KeyCode b) => Input.GetKey(a) || Input.GetKey(b) ? 1f : 0f;

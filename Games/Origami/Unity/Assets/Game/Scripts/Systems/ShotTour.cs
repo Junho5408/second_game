@@ -20,7 +20,8 @@ namespace Origami.Runtime.Systems
     /// <para>
     /// <b>Tour:</b> for each <see cref="ShotPoses.All"/> row: drive the game state with <c>OrigamiApp.DebugApplyState</c>
     /// (seated, sheet, day, overlays closed), with <c>OrigamiApp.CameraRigSuspended</c> set so the rig does not move the camera,
-    /// place <c>Camera.main</c>, wait a number of <b>rendered frames</b> (<see cref="FirstPoseFrames"/>, then <see cref="PoseFrames"/>),
+    /// place the first-person body under a standing shot's eye (<c>OrigamiApp.SetCharacterPose</c>, ORIGAMI-027), place
+    /// <c>Camera.main</c> (FOV 60 standing, the rig's seated FOV 50 for the fold view), wait a number of <b>rendered frames</b> (<see cref="FirstPoseFrames"/>, then <see cref="PoseFrames"/>),
     /// then save <c>&lt;name&gt;.png</c> (the real screen incl. IMGUI, <c>ScreenCapture</c>, player only) and <c>&lt;name&gt;_rt.png</c>
     /// (camera rendered into a <see cref="Width"/>×<see cref="Height"/> <b>HDR</b> RenderTexture (<see cref="CaptureFormat"/>), so
     /// bloom sees values above 1 as on the HDR screen camera, then blitted to an 8-bit sRGB texture and saved; no IMGUI —
@@ -305,10 +306,31 @@ namespace Origami.Runtime.Systems
         private void ApplyPose(ShotPoses.Pose pose, Entry entry)
         {
             entry.state = _app.DebugApplyState(pose.Seated, pose.Sheet, pose.Day);
+            if (!pose.Seated && !pose.SeatedCamera)
+            {
+                // First person (ORIGAMI-027): the invisible body stands under the shot's eye and looks the same way, so the
+                // interaction candidate, highlight and centre dot of the shot belong to that view.
+                BodyPose(pose, out var xz, out float yaw, out float pitch);
+                _app.SetCharacterPose(xz, yaw, pitch);
+            }
             _cam.renderingPath = pose.Deferred ? RenderingPath.DeferredShading : RenderingPath.Forward;
             entry.path = _cam.renderingPath.ToString();
             if (_layer != null) _layer.enabled = pose.Post;
             PlaceCamera(pose);
+        }
+
+        /// <summary>
+        /// Floor (x, z), yaw (0 = north, 90 = east) and pitch (+ = up) of a standing shot: the body under <c>Position</c> looking at
+        /// <c>LookAt</c> (degrees; a vertical or zero direction keeps yaw 0).
+        /// </summary>
+        internal static void BodyPose(ShotPoses.Pose pose, out Vector2 xz, out float yaw, out float pitch)
+        {
+            var dir = pose.LookAt - pose.Position;
+            float flat = new Vector2(dir.x, dir.z).magnitude;
+            xz = new Vector2(pose.Position.x, pose.Position.z);
+            yaw = flat > 1e-6f ? Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg : 0f;
+            if (yaw < 0f) yaw += 360f;
+            pitch = dir.sqrMagnitude > 1e-12f ? Mathf.Atan2(dir.y, flat) * Mathf.Rad2Deg : 0f;
         }
 
         private void PlaceCamera(ShotPoses.Pose pose)
@@ -316,10 +338,12 @@ namespace Origami.Runtime.Systems
             Vector3 pos;
             Quaternion rot;
             float near;
+            float fov = ShotPoses.FieldOfView;
             if (pose.SeatedCamera && _app.Table != null)
             {
                 _app.Table.GetSeatedCameraPose(out pos, out rot);
                 near = CameraRig.SeatedNearClip;
+                fov = CameraRig.SeatedFieldOfView;   // the game's fold view (ORIGAMI-027)
             }
             else
             {
@@ -329,7 +353,7 @@ namespace Origami.Runtime.Systems
                 near = CameraRig.WalkNearClip;
             }
             _cam.transform.SetPositionAndRotation(pos, rot);
-            _cam.fieldOfView = ShotPoses.FieldOfView;
+            _cam.fieldOfView = fov;
             _cam.nearClipPlane = near;
             _cam.farClipPlane = 60f;
         }

@@ -12,20 +12,23 @@ namespace Origami.Runtime.Gameplay
 {
     /// <summary>
     /// Root of the v2 game (C-193, ARCHITECTURE §4): sole owner of the <see cref="ScreenFlow"/> and the only <c>Update</c>.
-    /// Children (created in <c>Awake</c>): <see cref="WorkshopView"/>, <see cref="CharacterView"/>, <see cref="FoldTable"/>,
-    /// <see cref="BookPanel"/>, <see cref="CameraRig"/>. The GUI (<c>OrigamiGui</c>, the only <c>OnGUI</c>) sits on the same
-    /// GameObject and registers itself with <c>OrigamiGui.Bind</c>.
+    /// Children (created in <c>Awake</c>): <see cref="WorkshopView"/>, <see cref="FoldTable"/>, <see cref="BookPanel"/>,
+    /// <see cref="CameraRig"/>. First person since ORIGAMI-027: there is no character model — the player is an invisible body at
+    /// <see cref="CharacterPosition"/> (Core radius 0.3) whose eyes are the camera. The GUI (<c>OrigamiGui</c>, the only
+    /// <c>OnGUI</c>) sits on the same GameObject and registers itself with <c>OrigamiGui.Bind</c>.
     /// <para>
-    /// <see cref="ProcessFrame"/> order (C-193): (1) keys → <c>Flow.ProcessKeys</c> unless a drag is in progress without an
-    /// overlay, (2) mode changes move the character (seat → chair, stand up → (2.5, 0.2) facing south, new day / new run →
-    /// start position facing east), (3) walking without overlay → <c>RoomMotion.Step</c>, (4) <c>Table.ProcessFrame</c> (the pointer only while seated),
-    /// (5) <c>CameraRig.Tick</c>, (6) <c>Workshop.Refresh</c> when the snapshot reference changed, then the GUI refresh.
-    /// ORIGAMI-019 adds view-only steps that do not touch Core: after (3) <c>Character.Tick(dt, speed)</c> (Legacy clips,
-    /// speed = metres walked this frame / dt) and <c>Workshop.UpdateCutaway</c> (door), after (5) the seated camera cut-away
-    /// of the character model.
-    /// ORIGAMI-022 adds two internal debug/CI hooks for <c>Systems/ShotTour</c>: <see cref="CameraRigSuspended"/> (skip step 5) and
+    /// <see cref="ProcessFrame"/> order (C-193): (0) no focus → move/look 0 and the cursor unlocked this frame; (1) keys →
+    /// <c>Flow.ProcessKeys</c> unless a drag is in progress without an overlay; (2) mode changes move the body (seat → chair and the
+    /// 0.6 s sit blend, stand up → (2.5, 0.2) facing south and the stand blend, new day / new run → start position facing east, camera
+    /// at once), then <see cref="CursorLocked"/> = !Unfocused ∧ <see cref="CursorPolicy.Locked"/> of the mode/overlay <b>after</b> the
+    /// keys and the mode sync (same-frame lock/unlock, review ORIGAMI-023 W-3); (3) walking without overlay, blend or focus loss:
+    /// look (only while locked) then the view-relative move → <c>RoomMotion.Step</c>; (4) <c>Table.ProcessFrame</c> (the pointer only
+    /// while seated); (5) <c>CameraRig.Tick</c>; (6) aim: highlight of <see cref="InteractCandidate"/> and
+    /// <see cref="CrosshairOnTarget"/> (<c>Bounds.IntersectRay</c>, no physics); (7) <c>Workshop.Refresh</c> when the snapshot
+    /// reference changed; (9) <see cref="CursorPolicy.Apply"/> when the lock changed, then the GUI refresh.
+    /// ORIGAMI-022 internal debug/CI hooks for <c>Systems/ShotTour</c>: <see cref="CameraRigSuspended"/> (skip step 5) and
     /// <see cref="DebugApplyState"/> (reach a given state through the public <c>ScreenFlow</c> commands).
-    /// Tests call ProcessFrame directly with a fixed dt (A2-5).
+    /// Tests call ProcessFrame directly with a fixed dt (A2-5) and never use <see cref="InputReader"/>.
     /// </para>
     /// </summary>
     /// <remarks>
@@ -37,27 +40,30 @@ namespace Origami.Runtime.Gameplay
     {
         public const string ObjectName = "[Origami]";
 
+        /// <summary>Pitch range [−80, 80] degrees (F-002).</summary>
+        public const float PitchLimit = 80f;
+
+        /// <summary>Largest distance (m) at which the centre ray still turns the dot gold (F-003 AC-05).</summary>
+        public const float AimDistance = 3.0f;
+
         /// <summary>Yaw (degrees) for east / south / north (0 = north +z, 90 = east +x).</summary>
         internal const float YawEast = 90f, YawSouth = 180f, YawNorth = 0f;
-
-        /// <summary>Walk bob phase advance per metre walked (radians).</summary>
-        private const float PhasePerMetre = 5f;
 
         private static OrigamiApp s_instance;
 
         private ScreenFlow _flow;
         private FoldTable _table;
         private BookPanel _book;
-        private CharacterView _character;
         private CameraRig _rig;
         private WorkshopView _workshop;
         private Vector2 _position;
         private float _yaw = YawEast;
-        private float _walkPhase;
+        private float _pitch;
         private WorkshopMode _lastMode;
         private int _lastDay;
         private int _lastChangeSerial;
         private GameSnapshot _shownSnapshot;
+        private bool? _appliedLock;
         private bool _built;
 
         /// <summary>The runtime instance created by <see cref="EnsureInstance"/>; null (real null) if none or destroyed.</summary>
@@ -75,17 +81,22 @@ namespace Origami.Runtime.Gameplay
 
         public FoldTable Table => Built(() => _table);
         public BookPanel Book => Built(() => _book);
-        public CharacterView Character => Built(() => _character);
         public CameraRig CameraRig => Built(() => _rig);
         public WorkshopView Workshop => Built(() => _workshop);
 
-        /// <summary>World (x, z) of the character.</summary>
+        /// <summary>World floor (x, z) of the invisible body (the name is kept for test compatibility).</summary>
         public Vector2 CharacterPosition => _position;
 
-        /// <summary>Degrees, 0 = north (+z), 90 = east (+x).</summary>
+        /// <summary>Look yaw in degrees [0, 360), 0 = north (+z), 90 = east (+x).</summary>
         public float CharacterYaw => _yaw;
 
-        /// <summary>While walking (no overlay): <c>Interaction.Nearest</c> of the character position; otherwise null.</summary>
+        /// <summary>Look pitch in degrees [−80, 80], + = up.</summary>
+        public float CharacterPitch => _pitch;
+
+        /// <summary>The cursor lock of the last <see cref="ProcessFrame"/>: !frame.Unfocused ∧ <see cref="CursorPolicy.Locked"/>(mode, overlay).</summary>
+        public bool CursorLocked { get; private set; }
+
+        /// <summary>While walking (no overlay): <c>Interaction.Nearest</c> of the body position (R-004, any look direction); otherwise null.</summary>
         public string InteractCandidate
         {
             get
@@ -96,6 +107,25 @@ namespace Origami.Runtime.Gameplay
             }
         }
 
+        /// <summary>The centre dot is shown: walking with no overlay (F-003 AC-05).</summary>
+        public bool CrosshairVisible
+        {
+            get
+            {
+                var flow = Flow;
+                return flow.Overlay == Overlay.None && flow.Snapshot.Mode == WorkshopMode.Walking;
+            }
+        }
+
+        /// <summary>
+        /// After the last <see cref="ProcessFrame"/>: there is a candidate and the centre ray meets its box
+        /// (<see cref="WorkshopView.TryGetTargetBounds"/>) within <see cref="AimDistance"/> (or starts inside it).
+        /// </summary>
+        public bool CrosshairOnTarget { get; private set; }
+
+        /// <summary>Metres the body really moved in step 3 of the last frame (footsteps, C-197).</summary>
+        internal float WalkedLastFrame { get; private set; }
+
         /// <summary>The registered screen layer (OrigamiGui), null if none.</summary>
         internal IAppView View { get; set; }
 
@@ -104,7 +134,7 @@ namespace Origami.Runtime.Gameplay
 
         /// <summary>
         /// Debug/CI hook (ORIGAMI-022 <c>ShotTour</c>, critique B1): while true, <see cref="ProcessFrame"/> skips
-        /// <c>CameraRig.Tick</c> (step 5) so a tool can own the camera pose; the seated cut-away then uses the camera's real position.
+        /// <c>CameraRig.Tick</c> (step 5) so a tool can own the camera pose; the aim ray then uses the camera's real pose.
         /// Default false. Not used by gameplay.
         /// </summary>
         internal bool CameraRigSuspended { get; set; }
@@ -136,54 +166,109 @@ namespace Origami.Runtime.Gameplay
             return s_instance;
         }
 
-        /// <summary>One frame (see the class remarks). Negative/NaN dt counts as 0.</summary>
+        /// <summary>One frame (see the class remarks). Negative/NaN dt counts as 0; NaN/infinite move or look components count as 0.</summary>
         public void ProcessFrame(InputFrame frame, float dt)
         {
             Build();
             if (float.IsNaN(dt) || dt < 0f) dt = 0f;
             var flow = _flow;
 
+            // (0) focus.
+            bool unfocused = frame.Unfocused;
+            var move = unfocused ? Vector2.zero : Finite(frame.Move);
+            var look = unfocused ? Vector2.zero : Finite(frame.Look);
+
             // (1) keys (Esc while dragging cancels the drag in the table instead).
             if (!(flow.Overlay == Overlay.None && _table.IsDragging)) flow.ProcessKeys(frame.Keys, InteractCandidate);
 
-            // (2) mode changes.
+            // (2) mode changes, then the lock of this frame's mode/overlay.
             SyncMode();
+            CursorLocked = !unfocused && CursorPolicy.Locked(flow.Snapshot.Mode, flow.Overlay);
 
-            // (3) walking.
-            float speed = 0f;
-            if (flow.Snapshot.Mode == WorkshopMode.Walking && flow.Overlay == Overlay.None)
+            // (3) walking: look, then the view-relative move.
+            WalkedLastFrame = 0f;
+            if (flow.Snapshot.Mode == WorkshopMode.Walking && flow.Overlay == Overlay.None && !_rig.Blending && !unfocused)
             {
-                var move = frame.Move;
-                if (float.IsNaN(move.x) || float.IsInfinity(move.x)) move.x = 0f;
-                if (float.IsNaN(move.y) || float.IsInfinity(move.y)) move.y = 0f;
+                if (CursorLocked)
+                {
+                    _yaw = WrapYaw(_yaw + look.x);
+                    _pitch = Mathf.Clamp(_pitch + look.y, -PitchLimit, PitchLimit);
+                }
+                var world = ViewToWorld(move, _yaw);
                 var before = _position;
-                _position = WorldConvert.ToVector2(RoomMotion.Step(WorldConvert.ToVec2(_position), WorldConvert.ToVec2(move), dt));
-                float walked = (_position - before).magnitude;
-                if (move.sqrMagnitude > 1e-6f) _yaw = Mathf.Atan2(move.x, move.y) * Mathf.Rad2Deg;
-                _walkPhase = walked > 0f ? (_walkPhase + walked * PhasePerMetre) % (2f * Mathf.PI) : 0f;
-                speed = dt > 0f ? walked / dt : 0f;
+                _position = WorldConvert.ToVector2(RoomMotion.Step(WorldConvert.ToVec2(_position), WorldConvert.ToVec2(world), dt));
+                WalkedLastFrame = (_position - before).magnitude;
             }
-            _character.SetPose(_position, _yaw, flow.Snapshot.Mode == WorkshopMode.Seated, _walkPhase);
-            _character.Tick(dt, speed);
-            _workshop.UpdateCutaway(_position);
 
-            // (4) table, (5) camera, (6) room.
+            // (4) table, (5) camera.
             // Outside the seated mode the pointer is not passed on (no orbit/zoom of the seated view while walking).
             _table.ProcessFrame(flow.Snapshot.Mode == WorkshopMode.Seated ? frame.Pointer : new PointerFrame(), dt);
             if (!CameraRigSuspended) _rig.Tick(dt);
-            var cam = _rig.Camera;
-            _character.ApplyCameraCutaway(CameraRigSuspended && cam != null ? cam.transform.position : _rig.Position);
+
+            // (6) aim and highlight, (7) room.
+            UpdateAim();
             RefreshWorkshop();
 
+            // (9) cursor, GUI.
+            ApplyCursor();
             View?.Refresh(dt);
+        }
+
+        /// <summary>
+        /// View-relative move (x = right, y = forward) → world (x, z) for <paramref name="yawDegrees"/>:
+        /// forward = (sin ψ, cos ψ), right = (cos ψ, −sin ψ). Length is kept (Core normalises lengths above 1).
+        /// </summary>
+        internal static Vector2 ViewToWorld(Vector2 move, float yawDegrees)
+        {
+            float r = yawDegrees * Mathf.Deg2Rad;
+            float s = Mathf.Sin(r), c = Mathf.Cos(r);
+            return new Vector2(move.x * c + move.y * s, -move.x * s + move.y * c);
+        }
+
+        /// <summary>Degrees wrapped to [0, 360); NaN/infinity → 0.</summary>
+        internal static float WrapYaw(float yaw)
+        {
+            if (float.IsNaN(yaw) || float.IsInfinity(yaw)) return 0f;
+            yaw %= 360f;
+            if (yaw < 0f) yaw += 360f;
+            return yaw >= 360f ? 0f : yaw;
+        }
+
+        private static Vector2 Finite(Vector2 v)
+        {
+            if (float.IsNaN(v.x) || float.IsInfinity(v.x)) v.x = 0f;
+            if (float.IsNaN(v.y) || float.IsInfinity(v.y)) v.y = 0f;
+            return v;
+        }
+
+        private void UpdateAim()
+        {
+            string candidate = InteractCandidate;
+            _workshop.SetHighlight(candidate);
+            bool on = false;
+            if (candidate != null && _workshop.TryGetTargetBounds(candidate, out var bounds))
+            {
+                var cam = _rig.Camera;
+                var ray = CameraRigSuspended && cam != null ? new Ray(cam.transform.position, cam.transform.forward) : _rig.CentreRay;
+                on = bounds.Contains(ray.origin) || (bounds.IntersectRay(ray, out float distance) && distance <= AimDistance);
+            }
+            CrosshairOnTarget = on;
+        }
+
+        private void ApplyCursor()
+        {
+            if (_appliedLock == CursorLocked) return;
+            _appliedLock = CursorLocked;
+            CursorPolicy.Apply(CursorLocked);
         }
 
         /// <summary>
         /// Debug/CI hook (ORIGAMI-022 <c>ShotTour</c>, critique B1): drives the flow <b>only through its public commands</b> to
         /// "overlays closed, day <paramref name="day"/>, seated or walking, a sheet on the table or not, book closed", then applies the
-        /// mode change to the view at once (character position, room, table without animation). Never throws; a step Core rejects
-        /// is skipped (e.g. no money for a sheet). Lower day than the current one, or an ended run → new run first. Day is clamped to
-        /// 1..<see cref="RuleConstants.TotalDays"/>. Returns a one-line trace of the commands (for the CI log). Not used by gameplay.
+        /// mode change to the view at once (body position, camera without a blend, room, table without animation). Never throws; a
+        /// step Core rejects is skipped (e.g. no money for a sheet). Lower day than the current one, or an ended run → new run first.
+        /// Day is clamped to 1..<see cref="RuleConstants.TotalDays"/>. Returns a one-line trace of the commands (for the CI log).
+        /// Not used by gameplay.
         /// </summary>
         internal string DebugApplyState(bool seated, bool sheet, int day)
         {
@@ -241,8 +326,7 @@ namespace Origami.Runtime.Gameplay
             DebugCloseOverlays(log);
 
             SyncMode();
-            _character.SetPose(_position, _yaw, f.Snapshot.Mode == WorkshopMode.Seated, 0f);
-            _workshop.UpdateCutaway(_position);
+            _rig.Snap();   // a debug state never blends
             RefreshWorkshop();
             _table.FinishAnimationNow();
             var s = f.Snapshot;
@@ -282,14 +366,16 @@ namespace Origami.Runtime.Gameplay
             log.Append(step).Append('=').Append(r.Accepted ? "ok" : r.Reason.ToString()).Append(' ');
         }
 
-        /// <summary>Places the character (tests, layout). Yaw in degrees.</summary>
-        public void SetCharacterPosition(Vector2 xz, float yaw)
+        /// <summary>Places the body (tests, layout) with pitch 0. Yaw in degrees (wrapped to [0, 360)).</summary>
+        public void SetCharacterPosition(Vector2 xz, float yaw) => SetCharacterPose(xz, yaw, 0f);
+
+        /// <summary>Places the body and the look (tests, layout, ShotTour). Yaw wrapped to [0, 360), pitch clamped to ±80 (NaN → 0).</summary>
+        public void SetCharacterPose(Vector2 xz, float yaw, float pitch)
         {
             Build();
-            _position = xz;
-            _yaw = yaw;
-            _character.SetPose(_position, _yaw, Flow.Snapshot.Mode == WorkshopMode.Seated, 0f);
-            _workshop.UpdateCutaway(_position);
+            _position = Finite(xz);
+            _yaw = WrapYaw(yaw);
+            _pitch = float.IsNaN(pitch) ? 0f : Mathf.Clamp(pitch, -PitchLimit, PitchLimit);
         }
 
         private void Update()
@@ -305,6 +391,7 @@ namespace Origami.Runtime.Gameplay
         private void OnDestroy()
         {
             if (s_instance == this) s_instance = null;
+            if (_appliedLock == true) CursorPolicy.Apply(false);   // never leave the editor/player cursor locked behind
         }
 
         /// <summary>Builds if needed, then the child component normalised to a real null.</summary>
@@ -325,7 +412,6 @@ namespace Origami.Runtime.Gameplay
             _ = ModelCatalog.Recognition;
 
             _workshop = Child<WorkshopView>("Workshop");
-            _character = Child<CharacterView>("Character");
             _table = Child<FoldTable>(FoldTable.ObjectName);
             _table.Bind(new FoldHostAdapter(_flow));
             _book = Child<BookPanel>("BookPanel");
@@ -336,10 +422,11 @@ namespace Origami.Runtime.Gameplay
             var s = _flow.Snapshot;
             _position = WorldConvert.ToVector2(RoomLayout.StartPosition);
             _yaw = YawEast;
+            _pitch = 0f;
             _lastMode = s.Mode;
             _lastDay = s.Day;
             _lastChangeSerial = _flow.LastSheetChange.Serial;
-            _character.SetPose(_position, _yaw, false, 0f);
+            CursorLocked = CursorPolicy.Locked(s.Mode, _flow.Overlay);
             RefreshWorkshop();
         }
 
@@ -360,10 +447,10 @@ namespace Origami.Runtime.Gameplay
 
             if (reset || s.Day != _lastDay)
             {
-                // New day (settlement) or new run: morning position (F-003 AC-07, D-130).
+                // New day (settlement) or new run: morning position, eyes level, camera at once (F-003 AC-07, D-130).
                 _position = WorldConvert.ToVector2(RoomLayout.StartPosition);
                 _yaw = YawEast;
-                _walkPhase = 0f;
+                _pitch = 0f;
                 _rig.Snap();
             }
             else if (s.Mode != _lastMode)
@@ -371,15 +458,17 @@ namespace Origami.Runtime.Gameplay
                 if (s.Mode == WorkshopMode.Seated)
                 {
                     _position = WorldConvert.ToVector2(RoomLayout.ChairPosition);
-                    _yaw = YawNorth;   // facing the table (north of the chair)
+                    _yaw = YawNorth;   // facing the table (north of the chair); the camera blends to the fold view
+                    _pitch = 0f;
                 }
                 else if (_lastMode == WorkshopMode.Seated)
                 {
                     _position = WorldConvert.ToVector2(RoomLayout.StandUpPosition);
                     _yaw = YawSouth;
+                    _pitch = 0f;
                 }
-                _walkPhase = 0f;
             }
+            _rig.SetSeated(s.Mode == WorkshopMode.Seated);
             _lastMode = s.Mode;
             _lastDay = s.Day;
         }

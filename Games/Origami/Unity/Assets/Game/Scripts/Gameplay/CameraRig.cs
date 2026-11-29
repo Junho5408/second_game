@@ -4,24 +4,28 @@ using UnityEngine;
 namespace Origami.Runtime.Gameplay
 {
     /// <summary>
-    /// Walking follow camera and the seated transition (C-193, F-002 AC-06, F-003 AC-06, ARCHITECTURE §6–7, A2-14).
+    /// First-person eye camera and the 0.6 s sit/stand blend (C-193, F-002 AC-06, F-003 AC-06, ARCHITECTURE §6–7).
     /// <para>
     /// The camera is obtained lazily on the first <see cref="Tick"/> (review ORIGAMI-008 N-2): <c>Camera.main</c> (the
-    /// Bootstrap camera, made perspective here) or, if there is none, a new camera tagged MainCamera — so the order of the
-    /// AfterSceneLoad hooks does not matter. The rig keeps its own pose (<see cref="Position"/>/<see cref="Rotation"/>) and copies
-    /// it to the camera, so tests can check the pose without a camera.
+    /// Bootstrap / build-scene camera, made perspective here) or, if there is none, a new camera tagged MainCamera — so the order of
+    /// the AfterSceneLoad hooks does not matter. The rig keeps its own pose (<see cref="Position"/>/<see cref="Rotation"/>/
+    /// <see cref="FieldOfView"/>) and copies it to the camera, so tests can check the pose without a camera.
     /// </para>
-    /// Walking: target = character + <see cref="WalkOffset"/>, fixed look direction from the offset to the head
-    /// (<see cref="LookOffset"/>), position += (target − position)·(1 − e^(−8·dt)); no rotation by input.
-    /// Seated: a <see cref="SitTransition"/> (0.5 s) smoothstep from the pose at the moment of sitting to
-    /// <c>FoldTable.GetSeatedCameraPose</c>, then exactly that pose. No own Update — <see cref="OrigamiApp"/> calls <see cref="Tick"/>.
+    /// <para>
+    /// Walking (no blend): position = (x, <see cref="EyeHeight"/>, z) of the invisible body <b>exactly</b> (no follow, lag or bob),
+    /// rotation = <c>Quaternion.Euler(−pitch, yaw, 0)</c> (roll 0), FOV <see cref="WalkFieldOfView"/>, near clip <see cref="WalkNearClip"/>.
+    /// Seated: <c>FoldTable.GetSeatedCameraPose</c> (read every frame, so the seated orbit/zoom keep working) with FOV
+    /// <see cref="SeatedFieldOfView"/>. A mode change between the two starts a blend of <see cref="BlendDuration"/> seconds from
+    /// the pose and FOV at that moment to the live target: s = smoothstep(t / 0.6) = 3u² − 2u³ for the position (Lerp), the rotation
+    /// (Slerp) and the FOV (Lerp); near clip <see cref="SeatedNearClip"/> from the start of a blend until a stand-up blend ends.
+    /// New day / new run (<see cref="Snap"/>) jumps without a blend. No own Update — <see cref="OrigamiApp"/> calls <see cref="Tick"/>.
+    /// </para>
     /// </summary>
     public sealed class CameraRig : MonoBehaviour
     {
-        public static readonly Vector3 WalkOffset = new Vector3(0f, 6.0f, -5.5f), LookOffset = new Vector3(0f, 0.8f, 0f);
-        public const float FollowSharpness = 8f, SitTransition = 0.5f, WalkNearClip = 0.1f, SeatedNearClip = 0.01f;
+        public const float EyeHeight = 1.55f, WalkFieldOfView = 60f, SeatedFieldOfView = 50f, BlendDuration = 0.6f;
+        public const float WalkNearClip = 0.1f, SeatedNearClip = 0.01f;
 
-        private const float FieldOfView = 50f;
         private const float FarClip = 60f;
         private static readonly Color Background = new Color(0.11f, 0.12f, 0.16f);
 
@@ -30,23 +34,40 @@ namespace Origami.Runtime.Gameplay
         private bool _ownsCamera;
         private bool _hasPose;
         private bool _seated;
-        private float _sitTime;
-        private Vector3 _sitFromPos;
-        private Quaternion _sitFromRot = Quaternion.identity;
+        private bool _blending;
+        private float _blendTime;
+        private Vector3 _fromPos;
+        private Quaternion _fromRot = Quaternion.identity;
+        private float _fromFov = WalkFieldOfView;
 
-        /// <summary>Transition finished: the rig is at the folding view.</summary>
-        public bool InSeatedView => _seated && _sitTime >= SitTransition;
+        /// <summary>Seated and the sit blend has finished: the rig is at the folding view.</summary>
+        public bool InSeatedView => _seated && !_blending;
+
+        /// <summary>A 0.6 s sit or stand-up blend is in progress (move/look input is ignored meanwhile).</summary>
+        public bool Blending => _blending;
+
+        /// <summary>
+        /// Ray through the screen centre after the last Tick: origin = the rig position, direction = its forward (the same line as
+        /// <c>Camera.ViewportPointToRay(0.5, 0.5)</c>, but independent of the camera object and its near plane).
+        /// </summary>
+        public Ray CentreRay => new Ray(Position, Rotation * Vector3.forward);
 
         /// <summary>Current pose of the rig (world).</summary>
         internal Vector3 Position { get; private set; }
 
         internal Quaternion Rotation { get; private set; } = Quaternion.identity;
 
+        /// <summary>Vertical field of view the rig applies (60 walking, 50 seated, blended in between).</summary>
+        internal float FieldOfView { get; private set; } = WalkFieldOfView;
+
+        /// <summary>Seconds into the current blend (0 when none).</summary>
+        internal float BlendTime => _blending ? _blendTime : 0f;
+
         /// <summary>The controlled camera (null before the first Tick unless set with <see cref="UseCamera"/>).</summary>
         internal Camera Camera => _camera != null ? _camera : null;
 
-        /// <summary>Near clip plane the rig applies (walking 0.1, seated 0.01).</summary>
-        internal float NearClip => _seated ? SeatedNearClip : WalkNearClip;
+        /// <summary>Near clip plane the rig applies (walking 0.1; seated and during any blend 0.01).</summary>
+        internal float NearClip => _seated || _blending ? SeatedNearClip : WalkNearClip;
 
         internal void Bind(OrigamiApp app)
         {
@@ -61,10 +82,36 @@ namespace Origami.Runtime.Gameplay
             if (camera != null) Setup(camera);
         }
 
-        /// <summary>Next Tick jumps straight to the walking target (teleport: new day, new run).</summary>
+        /// <summary>
+        /// Teleport (new day, new run, debug states): any blend ends and the next Tick jumps straight to the target of the current mode.
+        /// </summary>
         internal void Snap()
         {
             _hasPose = false;
+            _blending = false;
+            _blendTime = 0f;
+            _seated = _app != null && _app.Flow.Snapshot.Mode == WorkshopMode.Seated;
+        }
+
+        /// <summary>
+        /// Tells the rig whether the player sits (called by <see cref="OrigamiApp"/> in the frame the mode changes, so
+        /// <see cref="Blending"/> is already true in that frame; <see cref="Tick"/> calls it as well). A change starts a blend from the
+        /// current pose; no change does nothing.
+        /// </summary>
+        internal void SetSeated(bool seated)
+        {
+            if (seated == _seated) return;
+            _seated = seated;
+            if (!_hasPose)
+            {
+                _blending = false;   // nothing drawn yet: jump
+                return;
+            }
+            _blending = true;
+            _blendTime = 0f;
+            _fromPos = Position;
+            _fromRot = Rotation;
+            _fromFov = FieldOfView;
         }
 
         /// <summary>One frame (dt seconds, NaN/negative → 0). See the class remarks.</summary>
@@ -74,57 +121,53 @@ namespace Origami.Runtime.Gameplay
             if (_app == null) return;
             EnsureCamera();
 
-            bool seated = _app.Flow.Snapshot.Mode == WorkshopMode.Seated;
-            if (seated && !_seated)
+            SetSeated(_app.Flow.Snapshot.Mode == WorkshopMode.Seated);
+            Target(out var pos, out var rot, out var fov);
+            if (_blending)
             {
-                _seated = true;
-                _sitTime = 0f;
-                _sitFromPos = _hasPose ? Position : WalkTarget();
-                _sitFromRot = _hasPose ? Rotation : WalkRotation;
-            }
-            else if (!seated && _seated)
-            {
-                _seated = false;
-            }
-
-            if (_seated)
-            {
-                _sitTime = Mathf.Min(SitTransition, _sitTime + dt);
-                var table = _app.Table;
-                Vector3 pos;
-                Quaternion rot;
-                if (table != null) table.GetSeatedCameraPose(out pos, out rot);
-                else
+                _blendTime = Mathf.Min(BlendDuration, _blendTime + dt);
+                float u = BlendDuration <= 0f ? 1f : Mathf.Clamp01(_blendTime / BlendDuration);
+                float s = u * u * (3f - 2f * u);
+                Position = Vector3.Lerp(_fromPos, pos, s);
+                Rotation = Quaternion.Slerp(_fromRot, rot, s);
+                FieldOfView = Mathf.Lerp(_fromFov, fov, s);
+                if (u >= 1f)
                 {
-                    pos = WalkTarget();
-                    rot = WalkRotation;
+                    _blending = false;
+                    _blendTime = 0f;
                 }
-                float k = SitTransition <= 0f ? 1f : Mathf.Clamp01(_sitTime / SitTransition);
-                k = k * k * (3f - 2f * k);
-                Position = Vector3.Lerp(_sitFromPos, pos, k);
-                Rotation = Quaternion.Slerp(_sitFromRot, rot, k);
-            }
-            else if (!_hasPose)
-            {
-                Position = WalkTarget();
-                Rotation = WalkRotation;
             }
             else
             {
-                float f = 1f - Mathf.Exp(-FollowSharpness * dt);
-                Position += (WalkTarget() - Position) * f;
-                Rotation = Quaternion.Slerp(Rotation, WalkRotation, f);
+                Position = pos;
+                Rotation = rot;
+                FieldOfView = fov;
             }
             _hasPose = true;
             Apply();
         }
 
-        private static Quaternion WalkRotation => Quaternion.LookRotation(LookOffset - WalkOffset, Vector3.up);
-
-        private Vector3 WalkTarget()
+        /// <summary>Eye pose of a body at <paramref name="xz"/> looking at yaw/pitch (degrees).</summary>
+        internal static void EyePose(Vector2 xz, float yaw, float pitch, out Vector3 position, out Quaternion rotation)
         {
-            var c = _app.CharacterPosition;
-            return new Vector3(c.x, 0f, c.y) + WalkOffset;
+            position = new Vector3(xz.x, EyeHeight, xz.y);
+            rotation = Quaternion.Euler(-pitch, yaw, 0f);
+        }
+
+        private void Target(out Vector3 pos, out Quaternion rot, out float fov)
+        {
+            if (_seated)
+            {
+                var table = _app.Table;
+                if (table != null)
+                {
+                    table.GetSeatedCameraPose(out pos, out rot);
+                    fov = SeatedFieldOfView;
+                    return;
+                }
+            }
+            EyePose(_app.CharacterPosition, _app.CharacterYaw, _app.CharacterPitch, out pos, out rot);
+            fov = _seated ? SeatedFieldOfView : WalkFieldOfView;
         }
 
         private void EnsureCamera()
@@ -149,7 +192,7 @@ namespace Origami.Runtime.Gameplay
         private static void Setup(Camera cam)
         {
             cam.orthographic = false;
-            cam.fieldOfView = FieldOfView;
+            cam.fieldOfView = WalkFieldOfView;
             cam.farClipPlane = FarClip;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Background;
@@ -160,6 +203,7 @@ namespace Origami.Runtime.Gameplay
             if (_camera == null) return;
             var t = _camera.transform;
             t.SetPositionAndRotation(Position, Rotation);
+            _camera.fieldOfView = FieldOfView;
             _camera.nearClipPlane = NearClip;
         }
 

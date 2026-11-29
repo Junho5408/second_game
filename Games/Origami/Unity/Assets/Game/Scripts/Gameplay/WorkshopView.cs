@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Origami.Core.Catalog;
 using Origami.Core.Economy;
 using Origami.Core.Folding;
 using Origami.Core.Game;
@@ -22,7 +23,7 @@ namespace Origami.Runtime.Gameplay
     /// <see cref="Refresh"/>, see <see cref="ApplyPaperLook"/>) and the display pieces, and a soft contact-shadow card under the sheet.
     /// The rest of the room keeps the ORIGAMI-019 Kenney models (bed, bookshelf, counter, door, window, trash, small props) until
     /// 026b; the Kenney wainscot, potted plant and floor lamp are gone (the brick band and the desk corner replace them). The south
-    /// wall stays 0.5 m high while the gameplay camera is third person.
+    /// wall is still the 0.5 m band of the third-person days and there is no ceiling yet — the closed room is ORIGAMI-028.
     /// No primitives, colliders or physics — collision and interaction stay Core <c>RoomMotion</c>/<c>Interaction</c>; the models
     /// only change what is drawn. A furniture model that cannot be loaded is drawn with the previous code meshes instead.
     /// <para>
@@ -30,8 +31,12 @@ namespace Origami.Runtime.Gameplay
     /// it, F-010 AC-06), the trash shows min(failures, 10) paper balls, the window sky goes from late evening to deep night with
     /// the sheets used today (0–5): the unlit sky pane behind the window and the model's <c>glass</c> slot (MaterialPropertyBlock),
     /// and the contact shadow follows the sheet's outline box.
-    /// <see cref="UpdateCutaway"/> hides the tall door (shadows only) while the character stands behind it as seen from the
-    /// walking camera. No Update — <see cref="OrigamiApp"/> calls both.
+    /// No Update — <see cref="OrigamiApp"/> calls it.
+    /// </para>
+    /// <para>
+    /// First person (ORIGAMI-027, C-193): <see cref="TryGetTargetBounds"/> gives the world box of an interaction target from the
+    /// Core numbers (for the centre-dot ray), <see cref="SetHighlight"/>/<see cref="Highlighted"/> keep the highlighted target
+    /// (state only — its look belongs to the room task). The third-person door cut-away is gone.
     /// </para>
     /// Placement and visual decisions: <c>Scripts/Gameplay/README.md</c>, <c>Art/ASSETS.md</c> (desk-corner slice).
     /// </summary>
@@ -53,9 +58,6 @@ namespace Origami.Runtime.Gameplay
 
         /// <summary>Window: two casement models, bottom 1.0 m, in front of the north wall; the sky pane behind them.</summary>
         internal const float WindowBottom = 1.0f, WindowHeight = 1.0f, WindowFrameWidth = 0.564f, WindowInset = 0.03f;
-
-        /// <summary>Door cut-away: hidden while the character is within this x distance of the door and south of this z.</summary>
-        internal const float DoorCutawayHalfWidth = 1.1f, DoorCutawayZ = -1.0f;
 
         private const float WallThickness = 0.1f, SouthWallHeight = 0.5f;
         private const float BallRadius = 0.07f;
@@ -136,7 +138,6 @@ namespace Origami.Runtime.Gameplay
         private readonly Dictionary<string, bool> _usesModel = new Dictionary<string, bool>();
         private readonly List<GameObject> _props = new List<GameObject>();
         private readonly List<(Renderer renderer, int index)> _glass = new List<(Renderer, int)>();
-        private readonly List<Renderer> _doorRenderers = new List<Renderer>();
         private readonly List<Light> _lights = new List<Light>();
         private readonly List<GameObject> _glowCards = new List<GameObject>();
         private MaterialPropertyBlock _mpb;
@@ -194,8 +195,42 @@ namespace Origami.Runtime.Gameplay
         /// <summary>Glass material slots of the window models tinted by <see cref="Refresh"/>.</summary>
         internal int GlassSlotCount => _glass.Count;
 
-        /// <summary>The door is hidden (shadows only) by <see cref="UpdateCutaway"/>.</summary>
-        internal bool DoorCutaway { get; private set; }
+        /// <summary>The interaction target highlighted by the last <see cref="SetHighlight"/> (null = none).</summary>
+        public string Highlighted { get; private set; }
+
+        /// <summary>
+        /// Highlights <paramref name="target"/> (an <c>InteractTargets</c> id; null or unknown = none). <c>table</c> means the table
+        /// and the chair. State only in ORIGAMI-027 — the warm look (C-193: MaterialPropertyBlock, no shared material edits) is the
+        /// room task's.
+        /// </summary>
+        public void SetHighlight(string target)
+        {
+            Highlighted = target != null && InteractTargets.IsValid(target) ? target : null;
+        }
+
+        /// <summary>
+        /// World box of an interaction target from the Core numbers (<c>RoomLayout.Furniture</c> floor box × 0..<c>Height</c>, not the
+        /// renderers, so it does not change with the models). <c>table</c> = the table box ∪ the chair box. Null or unknown → false.
+        /// </summary>
+        public bool TryGetTargetBounds(string target, out Bounds bounds)
+        {
+            bounds = default;
+            if (target == null || !InteractTargets.IsValid(target)) return false;
+            bool any = false;
+            foreach (var f in RoomLayout.Furniture)
+            {
+                if (f.Id != target && !(target == InteractTargets.Table && f.Id == ChairId)) continue;
+                var b = new Bounds(new Vector3((float)f.Center.X, (float)f.Height * 0.5f, (float)f.Center.Y),
+                    new Vector3((float)f.Width, (float)f.Height, (float)f.Depth));
+                if (!any) bounds = b;
+                else bounds.Encapsulate(b);
+                any = true;
+            }
+            return any;
+        }
+
+        /// <summary>Core <c>RoomLayout</c> id of the chair (internal there).</summary>
+        internal const string ChairId = "chair";
 
         /// <summary>Decoration props that loaded (rug, lamps, plants, …).</summary>
         internal int PropCount => _props.Count;
@@ -330,23 +365,6 @@ namespace Origami.Runtime.Gameplay
             _contact.SetActive(true);
         }
 
-        /// <summary>
-        /// Door cut-away for the walking camera (south of the room, looking north): the 2.08 m door stands on the 0.5 m south
-        /// wall line and would hide the character behind it, so it only casts shadows while the character is near it.
-        /// </summary>
-        public void UpdateCutaway(Vector2 characterXZ)
-        {
-            Build();
-            var door = DoorSpec();
-            bool hide = door != null
-                && Mathf.Abs(characterXZ.x - (float)door.Center.X) < DoorCutawayHalfWidth
-                && characterXZ.y < DoorCutawayZ;
-            if (hide == DoorCutaway) return;
-            DoorCutaway = hide;
-            foreach (var r in _doorRenderers)
-                if (r != null) r.shadowCastingMode = hide ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
-        }
-
         private void Awake() => Build();
 
         private void Build()
@@ -381,7 +399,6 @@ namespace Origami.Runtime.Gameplay
             if (LoadModels) BuildProps();
             BuildGlowCards();
             BuildContactShadow();
-            CollectDoorRenderers();
 
             // Display slots on the counter (paper scale 0.1, like the table), with the hero paper materials.
             _paperFront = PaperMaterial(PaperFront);
@@ -635,7 +652,7 @@ namespace Origami.Runtime.Gameplay
                     return true;
                 }
                 case "door":
-                    // Uniform, width 1.0 → 2.08 m high; depth centred on the south wall plane. See UpdateCutaway.
+                    // Uniform, width 1.0 → 2.08 m high; depth centred on the south wall plane.
                     return Add(parts, ModelFit.Spawn(ArtKeys.Door, transform, "Door", FitSpec.Inside(new Vector3(w, 0f, 0f)), at, 0f));
                 default:
                     return false;
@@ -734,21 +751,6 @@ namespace Origami.Runtime.Gameplay
                 _mpb.SetColor(GlassColorProperty, tint);
                 r.SetPropertyBlock(_mpb, index);
             }
-        }
-
-        private FurnitureSpec DoorSpec()
-        {
-            foreach (var f in RoomLayout.Furniture)
-                if (f.Id == "door") return f;
-            return null;
-        }
-
-        private void CollectDoorRenderers()
-        {
-            _doorRenderers.Clear();
-            if (!_furniture.TryGetValue("door", out var parts)) return;
-            foreach (var p in parts)
-                if (p != null) _doorRenderers.AddRange(p.GetComponentsInChildren<Renderer>(true));
         }
 
         /// <summary>Trash balls on top of whatever trash is drawn (model rim or code cylinder top).</summary>

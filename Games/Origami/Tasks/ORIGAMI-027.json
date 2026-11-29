@@ -8,7 +8,7 @@
     "Unity CI 컴파일·EditMode·PlayMode·빌드 통과, 스크린샷 투어 정상"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "ba2d25cab0cbc983684a2f1379335449b2707395",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-025"
@@ -22,11 +22,17 @@
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Workshop/",
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Render/"
   ],
-  "notes": [],
+  "notes": [
+    "1st person implemented; Unity CI pending after merge. Open: south wall 0.5m/no ceiling (028), highlight state only (look in 028), LookHint const in OrigamiGui (WorkshopTexts out of scope), Core RoomMotionTests names (D/A) untouched (out of scope)",
+    "review: APPROVED_WITH_WARNINGS (W-1 LookHint location, W-2 south wall/ceiling = 028, W-3 lock re-apply, W-4 OnGUI inconclusive/CI evidence, W-5 lock-frame mouse jump playtest)"
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass",
+    "review": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "QA",
   "task_id": "ORIGAMI-027",
   "title": "1인칭 이동·시선·상호작용 (캐릭터 제거)",
   "verification": [

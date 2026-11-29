@@ -14,10 +14,17 @@ namespace Origami.Tests.PlayMode.Workshop
     /// <summary>
     /// An independent <see cref="OrigamiApp"/> + <see cref="OrigamiGui"/> (not the runtime singleton) with its own camera, driven
     /// only by synchronous <see cref="OrigamiApp.ProcessFrame"/> calls with a fixed dt (CODING_CONVENTION PlayMode rules, A2-5).
+    /// The test camera's aspect is fixed to 16:9 (the reference aspect of the viewport ACs), so no test depends on the Game view
+    /// size. First person (ORIGAMI-027): <see cref="Hold"/> is view-relative (x = right, y = forward), <see cref="Look"/> feeds
+    /// look degrees, and <see cref="Stand"/>/<see cref="SitAndSettle"/> wait for the 0.6 s blend (move/look are ignored during it).
     /// </summary>
     internal sealed class WorkshopRig
     {
         public const float Dt = 0.02f;
+        public const float Aspect = 16f / 9f;
+
+        /// <summary>Frames that certainly cover the 0.6 s sit/stand blend (0.62 s).</summary>
+        public const int BlendFrames = 31;
 
         public readonly GameObject Root;
         public readonly OrigamiApp App;
@@ -35,6 +42,7 @@ namespace Origami.Tests.PlayMode.Workshop
             {
                 _cameraGo = new GameObject("TestCamera");
                 Camera = _cameraGo.AddComponent<Camera>();
+                Camera.aspect = Aspect;
                 App.CameraRig.UseCamera(Camera);
             }
         }
@@ -57,17 +65,41 @@ namespace Origami.Tests.PlayMode.Workshop
             for (int i = 0; i < n; i++) Frame(new InputFrame());
         }
 
-        /// <summary>Holds a move input for <paramref name="seconds"/> in frames of 0.02 s.</summary>
+        /// <summary>Idles over the whole sit/stand blend (<see cref="BlendFrames"/> frames).</summary>
+        public void FinishBlend()
+        {
+            for (int i = 0; i < BlendFrames; i++) Frame(new InputFrame());
+        }
+
+        /// <summary>Holds a view-relative move (x = right, y = forward) for <paramref name="seconds"/> in frames of 0.02 s.</summary>
         public void Hold(float x, float y, float seconds)
         {
             int n = Mathf.RoundToInt(seconds / Dt);
             for (int i = 0; i < n; i++) Frame(new InputFrame { Move = new Vector2(x, y) });
         }
 
+        /// <summary>One frame with look input (Δyaw°, Δpitch°).</summary>
+        public void Look(float yaw, float pitch) => Frame(new InputFrame { Look = new Vector2(yaw, pitch) });
+
         /// <summary>One frame with <paramref name="keys"/> pressed.</summary>
         public void Key(GameKeys keys) => Frame(new InputFrame { Keys = keys });
 
-        public void Place(double x, double z, float yaw = 90f) => App.SetCharacterPosition(new Vector2((float)x, (float)z), yaw);
+        public void Place(double x, double z, float yaw = 90f, float pitch = 0f) =>
+            App.SetCharacterPose(new Vector2((float)x, (float)z), yaw, pitch);
+
+        /// <summary>Q, then waits for the stand-up blend (the body is at (2.5, 0.2) facing south).</summary>
+        public void Stand()
+        {
+            Key(GameKeys.StandUp);
+            FinishBlend();
+        }
+
+        /// <summary><see cref="Sit"/>, then waits for the sit blend (camera at the fold view).</summary>
+        public void SitAndSettle()
+        {
+            Sit();
+            FinishBlend();
+        }
 
         /// <summary>Stand 0.5 m south of the chair point and press E (F-003).</summary>
         public void Sit()

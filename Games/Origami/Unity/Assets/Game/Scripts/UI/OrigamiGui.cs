@@ -21,6 +21,12 @@ namespace Origami.Runtime.UI
     /// </para>
     /// Toast: a new non-empty <c>Flow.Message</c> (rejections, recognition results) or a released drag whose fold was invalid
     /// (<c>Table.LastError</c>) shows for 2 s; a new run (<c>SheetChangeKind.Reset</c>) clears it (review ORIGAMI-011 N-2).
+    /// <para>
+    /// First person (ORIGAMI-027, C-194): the centre dot while <c>app.CrosshairVisible</c> — diameter 4 × Screen.height / 1080 px,
+    /// <c>#E9E7E1</c> at opacity 0.8; 8 × Screen.height / 1080 px <c>#F9CA20</c> while <c>app.CrosshairOnTarget</c> — drawn at the
+    /// exact screen centre in screen pixels (outside the GUI.matrix scaling), right after the HUD. The walk hint gets the second
+    /// line <see cref="LookHint"/>. The HUD text itself is unchanged here (coin + money is a later task).
+    /// </para>
     /// </summary>
     public sealed class OrigamiGui : MonoBehaviour, IAppView
     {
@@ -33,6 +39,15 @@ namespace Origami.Runtime.UI
         private const float HudWidth = 330f, SideButtonWidth = 200f;
         private const float PanelWidth = 640f, PanelMinHeight = 220f;
         private const float ToastWidth = 680f, ToastHeight = 44f, ToastY = 560f;
+
+        /// <summary>Second walk-hint line (F-013, Runtime text; C-194 places it in WorkshopTexts, which is outside ORIGAMI-027's scope).</summary>
+        internal const string LookHint = "마우스: 둘러보기";
+
+        /// <summary>Centre dot diameters at 1080 px screen height, and its colours (F-003 AC-05).</summary>
+        internal const float CrosshairDiameter1080 = 4f, CrosshairTargetDiameter1080 = 8f;
+        internal static readonly Color CrosshairColor = new Color(0xE9 / 255f, 0xE7 / 255f, 0xE1 / 255f, 0.8f);
+        internal static readonly Color CrosshairTargetColor = new Color(0xF9 / 255f, 0xCA / 255f, 0x20 / 255f, 1f);
+        private const int DotTextureSize = 32;
 
         private static readonly IReadOnlyList<string> NoLines = new ReadOnlyCollection<string>(new string[0]);
         private static readonly Color Backdrop = new Color(0f, 0f, 0f, 0.55f);
@@ -71,6 +86,8 @@ namespace Origami.Runtime.UI
         private bool _wasDragging;
         private BookPlacement _book;
         private float _scale = 1f;
+        private bool _crosshair, _crosshairOnTarget;
+        private Texture2D _dot;
 
         private GUIStyle _label, _small, _title, _button, _toastStyle;
 
@@ -92,6 +109,25 @@ namespace Origami.Runtime.UI
 
         /// <summary>The book was drawn with BookPanel.Draw in the last OnGUI pass.</summary>
         internal bool BookDrawn { get; private set; }
+
+        /// <summary>The centre dot is drawn (last <see cref="Refresh"/>: <c>app.CrosshairVisible</c>).</summary>
+        internal bool CrosshairShown => _crosshair;
+
+        /// <summary>The dot is in its gold "on target" form (last <see cref="Refresh"/>).</summary>
+        internal bool CrosshairGold => _crosshair && _crosshairOnTarget;
+
+        /// <summary>Colour of the dot as drawn now.</summary>
+        internal Color CrosshairDrawColor => CrosshairGold ? CrosshairTargetColor : CrosshairColor;
+
+        /// <summary>Screen rect (GUI pixels, y down) of the dot for a screen of <paramref name="width"/>×<paramref name="height"/>: centred, diameter × height / 1080.</summary>
+        internal static Rect CrosshairRect(float width, float height, bool onTarget)
+        {
+            float d = (onTarget ? CrosshairTargetDiameter1080 : CrosshairDiameter1080) * height / 1080f;
+            return new Rect(width * 0.5f - d * 0.5f, height * 0.5f - d * 0.5f, d, d);
+        }
+
+        /// <summary>Number of OnGUI repaints that drew the dot (tests).</summary>
+        internal int CrosshairDrawCount { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Init()
@@ -143,7 +179,11 @@ namespace Origami.Runtime.UI
             {
                 string prompt = GameTexts.InteractPrompt(_app.InteractCandidate);
                 if (prompt.Length > 0) _hintLines.Add(prompt);
-                if (flow.WalkHintVisible) _hintLines.Add(GameTexts.WalkHint);
+                if (flow.WalkHintVisible)
+                {
+                    _hintLines.Add(GameTexts.WalkHint);
+                    _hintLines.Add(LookHint);
+                }
                 if (flow.TakeSheetHintVisible) _hintLines.Add(GameTexts.TakeSheetHint);
                 if (flow.PostTutorialHintVisible) _hintLines.Add(GameTexts.PostTutorialHint);
                 var sheet = s.Sheet;
@@ -165,6 +205,8 @@ namespace Origami.Runtime.UI
                 : mode == WorkshopMode.Bookshelf ? BookPlacement.Full
                 : mode == WorkshopMode.Seated && s.BookOpen ? BookPlacement.Left
                 : BookPlacement.None;
+            _crosshair = _app.CrosshairVisible;
+            _crosshairOnTarget = _app.CrosshairOnTarget;
 
             _visible = new ReadOnlyCollection<string>(lines.ToArray());
         }
@@ -203,6 +245,8 @@ namespace Origami.Runtime.UI
         private void OnDestroy()
         {
             if (_app != null && ReferenceEquals(_app.View, this)) _app.View = null;
+            if (_dot != null) Destroy(_dot);
+            _dot = null;
         }
 
         // ------------------------------------------------------------------ model
@@ -382,6 +426,9 @@ namespace Origami.Runtime.UI
                 DrawBoxLines(new Rect(x, y, Mathf.Max(200f, w), 0f), _hintLines, _label, false);
             }
 
+            // 1b. Centre dot (screen pixels, independent of the GUI.matrix scale).
+            if (_crosshair) DrawCrosshair(repaint);
+
             // 2. Side buttons (seated column under the HUD; bookshelf: close at the top right over the book).
             if (_sideButtons.Count > 0)
             {
@@ -480,6 +527,45 @@ namespace Origami.Runtime.UI
                 GUI.Label(new Rect(r.x + 10f, y, r.width - 20f, LineHeight), line, style);
                 y += LineHeight + 2f;
             }
+        }
+
+        private void DrawCrosshair(bool repaint)
+        {
+            if (_dot == null) _dot = DotTexture();
+            var oldMatrix = GUI.matrix;
+            var old = GUI.color;
+            GUI.matrix = Matrix4x4.identity;
+            GUI.color = CrosshairDrawColor;
+            GUI.DrawTexture(CrosshairRect(Screen.width, Screen.height, CrosshairGold), _dot, ScaleMode.StretchToFill, true);
+            GUI.color = old;
+            GUI.matrix = oldMatrix;
+            if (repaint) CrosshairDrawCount++;
+        }
+
+        /// <summary>White anti-aliased disc (alpha = coverage) tinted by GUI.color.</summary>
+        private static Texture2D DotTexture()
+        {
+            var tex = new Texture2D(DotTextureSize, DotTextureSize, TextureFormat.RGBA32, false)
+            {
+                name = "CrosshairDot",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.DontSave,
+            };
+            var px = new Color32[DotTextureSize * DotTextureSize];
+            float r = DotTextureSize * 0.5f;
+            for (int y = 0; y < DotTextureSize; y++)
+            {
+                for (int x = 0; x < DotTextureSize; x++)
+                {
+                    float dx = x + 0.5f - r, dy = y + 0.5f - r;
+                    float a = Mathf.Clamp01(r - Mathf.Sqrt(dx * dx + dy * dy));
+                    px[y * DotTextureSize + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                }
+            }
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            return tex;
         }
 
         private static void DrawFill(Rect r, Color c)

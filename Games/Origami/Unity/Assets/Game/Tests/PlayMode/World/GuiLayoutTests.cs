@@ -228,6 +228,85 @@ namespace Origami.Tests.PlayMode.WorldTests
         }
 
         [Test]
+        public void Wrap_Balancing_NeverSplitsAWordThatFits_Review034W1()
+        {
+            Func<string, float> one = s => s.Length;
+            // The review case: balancing used to give ["AAAAA", "AAA B"].
+            CollectionAssert.AreEqual(new[] { "AAAAAAAA", "B" }, GuiLayout.Wrap("AAAAAAAA B", 8f, one));
+            // Korean with spaces: the long word stays whole, the rest balances around it.
+            CollectionAssert.AreEqual(new[] { "가나다라마바사아", "자" }, GuiLayout.Wrap("가나다라마바사아 자", 8f, one));
+            // Only a word wider than the max width is broken inside.
+            CollectionAssert.AreEqual(new[] { "가나다", "라마바", "사" }, GuiLayout.Wrap("가나다라마바사", 3f, one));
+            Assert.AreEqual(8f, GuiLayout.WidestFittingWord("AAAAAAAA B", 8f, one));
+            Assert.AreEqual(1f, GuiLayout.WidestFittingWord("AAAAAAAAA B", 8f, one), "a too-wide word does not count");
+        }
+
+        [Test]
+        public void Wrap_EveryLineIsMadeOfWholeWords_ForTheRealTexts()
+        {
+            var texts = HintTexts();
+            texts.Add("(−0.3,−0.3)(꼭짓점 C에서 가운데 선까지 접어요)");   // the review's real-world split case
+            foreach (var screen in Screens)
+            {
+                var space = GuiLayout.Space(screen.x, screen.y);
+                var widths = new[]
+                {
+                    GuiLayout.BoxInnerWidth(GuiLayout.HintBoxWidth(space, true, true, GuiLayout.CornerMaxWidth, 0f)),
+                    GuiLayout.BoxInnerWidth(GuiLayout.HintBoxWidth(space, true, false, GuiLayout.CornerMaxWidth, 0f)),
+                    GuiLayout.BoxInnerWidth(GuiLayout.HintWidth),
+                };
+                foreach (var text in texts)
+                foreach (float inner in widths)
+                {
+                    var words = new HashSet<string>(text.Replace('\n', ' ').Split(' '));
+                    foreach (var line in GuiLayout.Wrap(text, inner, Measure))
+                    foreach (var piece in line.Split(' '))
+                    {
+                        if (words.Contains(piece)) continue;
+                        // A piece of a broken word: allowed only when its word is wider than the box.
+                        bool fromTooWide = false;
+                        foreach (var w in words)
+                            if (w.Contains(piece) && Measure(w) > inner) fromTooWide = true;
+                        Assert.IsTrue(fromTooWide, Name(screen) + ": \"" + piece + "\" of \"" + text + "\" split inside a word that fits " + inner);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void WrappedText_RecomputesOnlyWhenTextStyleOrWidthChange_Review034W2()
+        {
+            var cache = new WrappedText();
+            var style = new object();
+            var texts = new List<string> { GameTexts.PostTutorialHint, WorkshopTexts.LookHint };
+            Func<string, float> measure = Measure;
+            cache.SetTexts(texts, style, measure);
+            var a = cache.Wrap(300f);
+            Assert.AreEqual(1, cache.MeasureCount);
+            Assert.AreEqual(1, cache.WrapCount);
+            Assert.AreEqual(Measure(GameTexts.PostTutorialHint), cache.Widest, Eps);
+            for (int i = 0; i < 5; i++)   // OnGUI events of an unchanged frame
+            {
+                cache.SetTexts(new List<string> { GameTexts.PostTutorialHint, WorkshopTexts.LookHint }, style, measure);
+                Assert.AreSame(a, cache.Wrap(300f));
+            }
+            Assert.AreEqual(1, cache.MeasureCount, "same texts (equal strings) → not re-measured");
+            Assert.AreEqual(1, cache.WrapCount, "same width → not re-wrapped");
+            cache.Wrap(500f);
+            Assert.AreEqual(2, cache.WrapCount, "new width (screen size) → re-wrapped");
+            Assert.AreEqual(1, cache.MeasureCount);
+            texts[1] = GameTexts.WalkHint;
+            cache.SetTexts(texts, style, measure);
+            cache.Wrap(500f);
+            Assert.AreEqual(2, cache.MeasureCount, "new text → re-measured");
+            Assert.AreEqual(3, cache.WrapCount, "new text → re-wrapped");
+            cache.SetTexts(texts, new object(), measure);
+            Assert.AreEqual(3, cache.MeasureCount, "new style → re-measured");
+            cache.SetText("", style, measure);
+            Assert.AreEqual(0, cache.Wrap(500f).Count, "empty text → no lines");
+        }
+
+        [Test]
         public void EstimateWidth_HangulIsOneEm_AsciiNarrower()
         {
             Assert.AreEqual(20f, GuiLayout.EstimateWidth("가", 20), Eps);

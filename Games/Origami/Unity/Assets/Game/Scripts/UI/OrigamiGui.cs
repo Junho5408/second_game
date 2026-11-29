@@ -113,6 +113,14 @@ namespace Origami.Runtime.UI
         private bool _sawSettlement;
 
         private GUIStyle _label, _small, _title, _button, _toastStyle, _box, _moneyStyle;
+        private Func<string, float> _measureLabel, _measureSmall, _measureTitle;
+
+        // Review 034 W-2: wrapped/measured text per box, recomputed only when the text, the style or the width changes.
+        private readonly WrappedText _cornerText = new WrappedText(), _hintText = new WrappedText(), _toastText = new WrappedText();
+        private readonly WrappedText _panelText = new WrappedText(), _titleText = new WrappedText(), _cursorText = new WrappedText();
+
+        /// <summary>Wrap computations of the hint box so far (tests: unchanged text is not re-wrapped per OnGUI event).</summary>
+        internal int HintWrapCount => _hintText.WrapCount;
 
         /// <summary>
         /// The number next to the coin at the bottom left (C-194): walking or seated with no overlay → the money (e.g. "20"),
@@ -549,7 +557,6 @@ namespace Origami.Runtime.UI
             var s = flow.Snapshot;
             bool bookLeft = _book == BookPlacement.Left;
             bool seated = s.Mode == WorkshopMode.Seated;
-            var measure = GuiLayout.MeasureWith(_label);
 
             // 0. Morning fade from black (after the settlement), under every text.
             if (flow.Overlay == Overlay.None && _wake > 0f) DrawFill(GuiLayout.Full(space), new Color(0f, 0f, 0f, SleepFadeAlpha));
@@ -557,21 +564,22 @@ namespace Origami.Runtime.UI
             // 1. HUD: coin + money at the bottom left; the seated fold line at the top right. Then the hints (wrapped, never clipped).
             if (_money.Length > 0) DrawMoney(GuiLayout.MoneyRect(space, bookLeft));
             float cornerW = 0f;
+            int cornerRows = 0;
             if (_cornerLines.Count > 0)
             {
-                float widest = 0f;
-                foreach (var line in _cornerLines) widest = Mathf.Max(widest, measure(line));
-                cornerW = GuiLayout.CornerWidth(widest);
-                var corner = GuiLayout.WrapAll(_cornerLines, GuiLayout.BoxInnerWidth(cornerW), measure);
-                DrawBoxLines(GuiLayout.CornerRect(space, cornerW, corner.Count), corner, _label, repaint);
+                _cornerText.SetTexts(_cornerLines, _label, _measureLabel);
+                cornerW = GuiLayout.CornerWidth(_cornerText.Widest);
+                var corner = _cornerText.Wrap(GuiLayout.BoxInnerWidth(cornerW));
+                cornerRows = corner.Count;
+                DrawBoxLines(GuiLayout.CornerRect(space, cornerW, cornerRows), corner, _label, repaint);
             }
             float hintTop = space.y;
             if (_hintLines.Count > 0)
             {
-                float widest = 0f;
-                foreach (var line in _hintLines) widest = Mathf.Max(widest, measure(line));
+                _hintText.SetTexts(_hintLines, _label, _measureLabel);
+                float widest = _hintText.Widest;
                 float w = GuiLayout.HintBoxWidth(space, seated, bookLeft, cornerW, widest);
-                var hint = GuiLayout.WrapAll(_hintLines, GuiLayout.BoxInnerWidth(w), measure);
+                var hint = _hintText.Wrap(GuiLayout.BoxInnerWidth(w));
                 var r = GuiLayout.HintRect(space, seated, bookLeft, cornerW, widest, hint.Count);
                 if (!seated) hintTop = r.y;
                 DrawBoxLines(r, hint, _label, false);
@@ -583,7 +591,7 @@ namespace Origami.Runtime.UI
             // 2. Side buttons (seated column under the HUD corner; bookshelf: close at the top right over the book).
             for (int i = 0; i < _sideButtons.Count; i++)
             {
-                var r = GuiLayout.SideButton(space, seated, _cornerLines.Count, i);
+                var r = GuiLayout.SideButton(space, seated, cornerRows, i);   // wrapped rows (review 034 W-3)
                 if (repaint) _hits.Add(r);
                 if (GUI.Button(r, _sideButtons[i].Label, _button))
                 {
@@ -610,7 +618,8 @@ namespace Origami.Runtime.UI
             if (!string.IsNullOrEmpty(cursor) && Event.current != null)
             {
                 var m = Event.current.mousePosition;
-                float cw = Mathf.Max(220f, GuiLayout.MeasureWith(_small)(cursor) + 20f);
+                _cursorText.SetText(cursor, _small, _measureSmall);
+                float cw = Mathf.Max(220f, _cursorText.Widest + 20f);
                 var r = new Rect(m.x + 18f, m.y + 12f, cw, GuiLayout.LineHeight + 4f);
                 GUI.Box(r, GUIContent.none, _box);
                 GUI.Label(r, cursor, _small);
@@ -620,7 +629,8 @@ namespace Origami.Runtime.UI
             if (_toast.Length > 0)
             {
                 float inner = GuiLayout.ToastBoxWidth(space) - GuiLayout.ToastPadX * 2f;
-                var toast = GuiLayout.Wrap(_toast, inner, measure);
+                _toastText.SetText(_toast, _label, _measureLabel);
+                var toast = _toastText.Wrap(inner);
                 var r = GuiLayout.ToastRect(space, toast.Count, hintTop);
                 GUI.Box(r, GUIContent.none, _box);
                 float ty = r.y + (r.height - toast.Count * (GuiLayout.LineHeight + GuiLayout.LineGap)) * 0.5f;
@@ -639,8 +649,10 @@ namespace Origami.Runtime.UI
                 float backdrop = flow.Overlay == Overlay.Settlement ? SleepFadeAlpha : Backdrop.a;
                 DrawFill(full, new Color(0f, 0f, 0f, backdrop));
                 float inner = GuiLayout.PanelBoxWidth(space) - GuiLayout.PanelPadX * 2f;
-                var lines = GuiLayout.WrapAll(_panelLines, inner, measure);
-                var title = _panelTitle.Length > 0 ? GuiLayout.Wrap(_panelTitle, inner, GuiLayout.MeasureWith(_title)) : new List<string>();
+                _panelText.SetTexts(_panelLines, _label, _measureLabel);
+                var lines = _panelText.Wrap(inner);
+                _titleText.SetText(_panelTitle, _title, _measureTitle);
+                var title = _titleText.Wrap(inner);   // "" → no lines
                 // A wrapped title takes the room of its extra lines from the body lines.
                 var panel = GuiLayout.PanelRect(space, title.Count > 0, lines.Count + Mathf.Max(0, title.Count - 1) * 2);
                 GUI.Box(panel, GUIContent.none, _box);
@@ -702,7 +714,7 @@ namespace Origami.Runtime.UI
         }
 
         /// <summary>A walnut box with already wrapped lines (r.height = <see cref="GuiLayout.BoxHeight"/> of the lines).</summary>
-        private void DrawBoxLines(Rect r, List<string> lines, GUIStyle style, bool hit)
+        private void DrawBoxLines(Rect r, IReadOnlyList<string> lines, GUIStyle style, bool hit)
         {
             GUI.Box(r, GUIContent.none, _box);
             if (hit) _hits.Add(r);
@@ -812,6 +824,9 @@ namespace Origami.Runtime.UI
             _box = new GUIStyle(skin.box);
             _moneyStyle = new GUIStyle(_label) { fontSize = MoneyFontSize, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
             _moneyStyle.normal.textColor = WorkshopSkin.Gold;
+            _measureLabel = GuiLayout.MeasureWith(_label);
+            _measureSmall = GuiLayout.MeasureWith(_small);
+            _measureTitle = GuiLayout.MeasureWith(_title);
         }
     }
 }

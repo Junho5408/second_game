@@ -189,7 +189,12 @@ namespace Origami.Runtime.UI
         {
             if (style == null) return s => EstimateWidth(s, WorkshopSkin.FontSize);
             int size = style.fontSize > 0 ? style.fontSize : WorkshopSkin.FontSize;
-            return s => Mathf.Max(style.CalcSize(new GUIContent(s)).x, EstimateWidth(s, size));
+            var content = new GUIContent();   // reused: one allocation per style, not per call (review 034 W-2)
+            return s =>
+            {
+                content.text = s;
+                return Mathf.Max(style.CalcSize(content).x, EstimateWidth(s, size));
+            };
         }
 
         /// <summary>
@@ -197,15 +202,17 @@ namespace Origami.Runtime.UI
         /// "\n" always breaks; lines break at spaces (the space is dropped); a word wider than the line breaks between characters.
         /// null/empty → no lines. Every character except the dropped break spaces is kept, in order. The lines are
         /// <b>balanced</b>: the narrowest width that still gives the same number of lines is used, so a wrapped hint does not leave a
-        /// lone last word ("… 책장에서" / "E").
+        /// lone last word ("… 책장에서" / "E"). Balancing never goes narrower than the widest word that fits
+        /// <paramref name="maxWidth"/> (review 034 W-1): a word is broken between characters only when it alone is wider than
+        /// <paramref name="maxWidth"/>.
         /// </summary>
         public static List<string> Wrap(string text, float maxWidth, Func<string, float> measure)
         {
             if (measure == null) throw new ArgumentNullException(nameof(measure));
             var best = Greedy(text, maxWidth, measure);
             if (best.Count < 2 || !(maxWidth > 0f) || float.IsInfinity(maxWidth)) return best;
-            float lo = maxWidth / best.Count * 0.5f, hi = maxWidth;
-            for (int i = 0; i < 10; i++)
+            float lo = Mathf.Max(maxWidth / best.Count * 0.5f, WidestFittingWord(text, maxWidth, measure)), hi = maxWidth;
+            for (int i = 0; i < 10 && lo < hi; i++)
             {
                 float mid = (lo + hi) * 0.5f;
                 var lines = Greedy(text, mid, measure);
@@ -217,6 +224,21 @@ namespace Origami.Runtime.UI
                 else lo = mid;
             }
             return best;
+        }
+
+        /// <summary>Width of the widest space/newline-separated word of <paramref name="text"/> that is not wider than <paramref name="maxWidth"/>.</summary>
+        internal static float WidestFittingWord(string text, float maxWidth, Func<string, float> measure)
+        {
+            float widest = 0f;
+            if (string.IsNullOrEmpty(text)) return widest;
+            foreach (var paragraph in text.Split('\n'))
+            foreach (var word in paragraph.Split(' '))
+            {
+                if (word.Length == 0) continue;
+                float w = measure(word);
+                if (w <= maxWidth && w > widest) widest = w;
+            }
+            return widest;
         }
 
         /// <summary>First-fit line breaking (see <see cref="Wrap"/>).</summary>
@@ -261,6 +283,80 @@ namespace Origami.Runtime.UI
             if (texts == null) return result;
             foreach (var t in texts) result.AddRange(Wrap(t, maxWidth, measure));
             return result;
+        }
+    }
+
+    /// <summary>
+    /// Cache of one box's wrapped text (review 034 W-2): the measured widest text and the wrapped lines are recomputed only when
+    /// the texts, the measuring style (style-key identity) or the wrap width change — so the per-event OnGUI passes (Layout,
+    /// Repaint, mouse) of unchanged text measure nothing and allocate nothing.
+    /// </summary>
+    internal sealed class WrappedText
+    {
+        private readonly List<string> _texts = new List<string>();
+        private readonly List<string> _lines = new List<string>();
+        private readonly string[] _single = new string[1];
+        private object _styleKey;
+        private Func<string, float> _measure;
+        private float _width = float.NaN;
+        private bool _measured, _wrapped;
+
+        /// <summary>Widest unwrapped text of the last <see cref="SetTexts"/> (measure units).</summary>
+        public float Widest { get; private set; }
+
+        /// <summary>Wrapped lines of the last <see cref="Wrap"/>.</summary>
+        public IReadOnlyList<string> Lines => _lines;
+
+        /// <summary>Wraps actually computed (tests: cache hits do not count).</summary>
+        public int WrapCount { get; private set; }
+
+        /// <summary>Measurements actually computed (tests: cache hits do not count).</summary>
+        public int MeasureCount { get; private set; }
+
+        /// <summary>Sets the texts and the measure (style identity <paramref name="styleKey"/>); re-measures only on a change.</summary>
+        public void SetTexts(IReadOnlyList<string> texts, object styleKey, Func<string, float> measure)
+        {
+            if (measure == null) throw new ArgumentNullException(nameof(measure));
+            if (_measured && ReferenceEquals(styleKey, _styleKey) && Same(texts)) return;
+            _texts.Clear();
+            if (texts != null) _texts.AddRange(texts);
+            _styleKey = styleKey;
+            _measure = measure;
+            float widest = 0f;
+            foreach (var t in _texts) widest = Mathf.Max(widest, string.IsNullOrEmpty(t) ? 0f : measure(t));
+            Widest = widest;
+            _measured = true;
+            _wrapped = false;
+            MeasureCount++;
+        }
+
+        /// <summary>One text (toast, title).</summary>
+        public void SetText(string text, object styleKey, Func<string, float> measure)
+        {
+            _single[0] = text ?? "";
+            SetTexts(_single, styleKey, measure);
+        }
+
+        /// <summary>Wraps the texts to <paramref name="maxWidth"/> (<see cref="GuiLayout.Wrap"/> of each); re-wraps only on a change.</summary>
+        public IReadOnlyList<string> Wrap(float maxWidth)
+        {
+            if (!_measured) return _lines;
+            if (_wrapped && maxWidth == _width) return _lines;
+            _lines.Clear();
+            foreach (var t in _texts) _lines.AddRange(GuiLayout.Wrap(t, maxWidth, _measure));
+            _width = maxWidth;
+            _wrapped = true;
+            WrapCount++;
+            return _lines;
+        }
+
+        private bool Same(IReadOnlyList<string> texts)
+        {
+            int n = texts != null ? texts.Count : 0;
+            if (n != _texts.Count) return false;
+            for (int i = 0; i < n; i++)
+                if (!string.Equals(texts[i], _texts[i], StringComparison.Ordinal)) return false;
+            return true;
         }
     }
 }

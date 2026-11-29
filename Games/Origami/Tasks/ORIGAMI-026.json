@@ -21,16 +21,21 @@
     "review: CHANGES_REQUESTED — F-1 Spectacles bottom at y=-0.0231 (single-root FBX lift lost), RoomArtTests 56/57 in CI 46239396601; W-1/W-2 bed/bookshelf tint guidance",
     "fix pass 1: F-1 안경 바닥 높이(기하에 굽기), W-1 침대·W-2 책장 색 안내",
     "fix 1: Spectacles lift baked into vertices (fbxedit offset), CREDITS/ASSETS wording, W-1/W-2 tint guidance",
-    "re-review fix 1: APPROVED_WITH_WARNINGS; CI 46240206344 success (RoomArtTests 57/57, PlayMode 302/305 + 3 inconclusive from 027/030/known, build + shots ok)"
+    "re-review fix 1: APPROVED_WITH_WARNINGS; CI 46240206344 success (RoomArtTests 57/57, PlayMode 302/305 + 3 inconclusive from 027/030/known, build + shots ok)",
+    "QA PASS: 4/4 criteria; CI 46240206344 EditMode 798/798, PlayMode 302/305 (+3 inconclusive, not 026), RoomArtTests 57/57; plaster seam col max 0.0189->0.0037"
   ],
   "priority": "high",
   "result": {
     "commit": "f49f1db",
     "fix1": "28a4c58",
-    "review": "pass"
+    "qa": "pass",
+    "review": "pass",
+    "unity-compile": "pass",
+    "unity-editmode": "pass",
+    "unity-playmode": "pass"
   },
   "retry_count": 1,
-  "status": "QA",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-026",
   "title": "방 전체 에셋 (CC0, 밤 공방 스타일) + 회벽 질감 교체",
   "verification": [

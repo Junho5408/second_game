@@ -77,3 +77,5 @@
 | 2026-11-29 | 정정: 앉아 있을 때 Esc는 책·일시정지와 무관(접기 끌기 취소에만 쓰임). 일시정지는 걷는 중 Esc. 바로 위 행의 "앉아서 Esc는 일시정지"는 틀림 | 리뷰 ORIGAMI-035 W-2(코드 확인) | Orchestrator |
 | 2026-11-29 | 가격표 인기 숫자 색 #661710 → 밝은 주홍 #C0301C(+밑줄 선택), 달력·책 표지의 #661710은 그대로. CONTENT §6.7 반영은 다음 기획 문서 정리에서 | 리뷰 ORIGAMI-029 W-8, ORIGAMI-034 | Orchestrator |
 | 2026-11-29 | 소리 연결(031): SoundBoard는 앱 오브젝트의 컴포넌트(기존 자식 목록 시험 유지), 벽난로 3D 소리는 Workshop 아래 자식, 접기 소리 끝 시점은 FoldTable.IsAnimating으로 판단(새 신호 없이), 책 열기/닫기 소리 고정, 디버그 상태 전환은 Rebaseline으로 무음, 일시정지 중 볼륨 ×0.3. C-197 반영은 다음 문서 정리 | ORIGAMI-031 범위 제약 | Orchestrator |
+| 2026-11-29 | 책 닫기 정정 2 (75행 대체): 앉아 있을 때 닫기 = B 또는 오른쪽 버튼 줄의 "책" 버튼(ToggleBook). 책 화면에는 닫기 버튼이 없다. 책장 읽기 = Esc·E·B 또는 "닫기" 버튼. 앉아서 Esc는 끌던 접기 취소만 | 리뷰 ORIGAMI-036 W-1·ORIGAMI-037 F-1 (OrigamiGui.BuildSideButtons) | Orchestrator |
+| 2026-11-29 | 옛 에셋 삭제 후 남은 정리(ArtImportRules LegacySets의 Workshop/Characters, ARCHITECTURE 390행 역사 언급, CREDITS 크기 숫자, OrigamiApp 8단계 주석)는 동작에 영향이 없어 보류 | 리뷰 ORIGAMI-032 W-1·I-1, ORIGAMI-036 W-3 | Orchestrator |

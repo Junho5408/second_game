@@ -28,15 +28,16 @@
     "desk-corner slice: NightLights (spot 1.6 + shadowed lamp glow 1.8/5m, moon 0.2, lantern, candle, teal; ambient #0A0806; pixelLightCount 6, shadows All/High/12/1 cascade), PostVolume (ACES, +0.5 EV, temp +10, sat -10, bloom 1.5/1.5/0.5, vignette 0.4/0.4 #090604, SAO 0.3); paper materials swapped onto FoldTable renderers by WorkshopView (FoldTable.cs out of scope); exposure tuned from an offline estimate, needs CI shots",
     "review: CHANGES_REQUESTED - look fixes F-1 (remove pens/yellow sticky props), F-2 (desk tint 0.80/0.74/0.70 + temp +5), F-3 (LampGlow range 3.0/int 2.0); code + CI 46235638780 green",
     "fix pass 1: F-1 펜·노란 메모 소품 제거, F-2 책상 색·온도, F-3 램프 불빛 범위",
-    "fix 1: F-1 pens/notepads removed, F-2 desk tint (0.80,0.74,0.70) + temp +5 + lamp 1.4, F-3 glow 2.0/3.5m, README value table"
+    "fix 1: F-1 pens/notepads removed, F-2 desk tint (0.80,0.74,0.70) + temp +5 + lamp 1.4, F-3 glow 2.0/3.5m, README value table",
+    "re-review fix 1: APPROVED_WITH_WARNINGS (CI 46236803971: desk 0.084, seated 0.201, paper 0.725; F-1..F-3 resolved)"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "ORIGAMI-025",
   "title": "책상 구석 시험 장면 (밤 조명·후처리·종이 재질) — 사용자 확인용",
   "verification": [

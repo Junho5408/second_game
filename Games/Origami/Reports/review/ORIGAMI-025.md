@@ -159,3 +159,77 @@ missing models. On the counter, the lantern glow and the teal accent are barely 
 - `/tmp/claude-0/-home-user-second-game/636884ad-8c21-5cae-9861-9592d708d5ff/scratchpad/ci9/shots/player/desk.png`
 - `/tmp/claude-0/-home-user-second-game/636884ad-8c21-5cae-9861-9592d708d5ff/scratchpad/ci9/shots/player/seated.png`
 - `/tmp/claude-0/-home-user-second-game/636884ad-8c21-5cae-9861-9592d708d5ff/scratchpad/ci9/shots/contact_sheet.png`
+
+## Re-review (fix pass 1)
+
+- Fix commit 3702d18 (CI head 08cc353). Scope `check_scope.py Origami ORIGAMI-025` → `OK`.
+- **Result: APPROVED_WITH_WARNINGS** → QA.
+
+### CI evidence: `unity` run **46236803971** (push, head 08cc353)
+- All jobs succeeded: `unity (Origami)` and `screenshots (Origami)`.
+- EditMode: 798/798 passed.
+- PlayMode: 197 total, 196 passed, 0 failed, 1 inconclusive (the known `WorkshopSmokeTests.OnGui_DrawsTheBookWithBookPanelDraw`).
+- Windows build: `Build Finished, Result: Success`.
+- Shot tour: `rtFormat=DefaultHDR postVolume=True volumeLayer=0`.
+
+### `check_shots.py --strict` (player): before → after
+
+| shot | mean | vignette | paper | magenta | strict |
+|---|---|---|---|---|---|
+| **desk** | 0.108 → **0.084** | 0.21 → 0.25 | - | 0 % | ok |
+| desk_rt | 0.101 → 0.077 | 0.11 | - | 0 % | ok |
+| desk_nopost | 0.201 → 0.169 | 0.66 → 0.72 | - | 0 % | ok |
+| **seated** | 0.259 → **0.201** | 0.11 → 0.08 | 0.759 → **0.725** | 0 % | ok |
+| seated_rt | 0.240 → 0.172 | 0.05 | 0.667 → 0.621 | 0 % | ok |
+| counter | 0.071 → 0.059 | 0.17 | - | 0 % | mean below 0.06 (out of slice) |
+| door | 0.051 → 0.041 | 0.20 | - | 0 % | mean below 0.06 (out of slice) |
+| bed | 0.026 → 0.023 | 0.54 | - | 0 % | mean below 0.06 (out of slice) |
+
+PIL measurements:
+- desk: 60.6 % of pixels have L < 20, 0.14 % have L > 200, mean RGB (0.15, 0.07, 0.03). This is inside the ForgeTax range (36–72 % / 0.0–0.4 %).
+- seated: mean RGB (0.32, 0.17, 0.11), against (0.42, 0.22, 0.13) before.
+
+### Fix check
+- **F-1 resolved.** The Pencils and Notepads props are no longer placed; the keys and assets stay. In seated.png the pens and the
+  yellow block are gone. A test asserts that both are absent.
+- **F-2 resolved.** The desk gets a MaterialPropertyBlock `_Color` of (0.80, 0.74, 0.70) on every renderer, and a test checks the
+  applied tint. Temperature is +5 and `DeskLampIntensity` is 1.4.
+  - The seated mean is **0.201**, inside the 0.19–0.22 target, and the paper is **0.725** (at least 0.6).
+  - The desk now reads as dark red-brown wood rather than saturated orange.
+- **F-3 resolved.** The lamp glow is 2.0 with a 3.5 m range (3.0 m was not used because the estimate put the desk mean under 0.08,
+  which the original fix allowed). The desk mean is **0.084**, at least 0.08.
+  - The right-hand plaster and the far walls fall off into darkness more clearly. The light is now a pool around the lamp.
+- **W-3 addressed.** `Scripts/Systems/README.md` now has a table of the final light and post values, the doc deviations and the
+  reasons. The Orchestrator or architect still needs to carry it into CONTENT §6.4 and ARCHITECTURE §7.
+- **N-2 addressed.** The test name was fixed.
+
+### Look
+- **desk.png** is still the best frame and is now closer to the reference:
+  - Most of the frame is warm black.
+  - Light falls off from the lamp across the brick and the plaster.
+  - The flame bloom is a small hot spot.
+  - There are no out-of-period props.
+- **seated.png** reads well:
+  - The paper is clearly the hero, with fibre visible and not blown out, under a slightly peach lamp tint.
+  - The desk is a darker, less saturated wood with a deep vignette edge.
+  - There is no clutter.
+
+### Remaining warnings (not blocking)
+- **W-5**: The desk top is now bare apart from the lamp and the jug. Period replacements (quill and inkwell, a paper stack, and the
+  §6.7 info items) are for 024b and 027.
+- **W-6**: The counter shot dropped to 0.059, just under the 0.06 limit, because the glow range is shorter. It is out of this slice,
+  like bed and door, and belongs to 026b's strict check (with the fireplace and lantern balance).
+- **W-7**: desk_rt is 0.077, a little under the 0.08 target. The screen shot is the gate (DECISIONS: the player screen shot is the
+  standard).
+  - If the user finds the desk too dark: next values are `LampGlowIntensity` **2.2**, range **4.0**. That should give a desk mean of
+    about 0.10 and lift the counter to about 0.065.
+  - If the user finds the seated view too bright: `DeskLampIntensity` **1.2**. That should give a seated mean of about 0.18 and paper
+    of about 0.65.
+- W-1 (black brass jug, waiting for 026b's reflection probe), W-2 (seams in the plaster texture, 024b) and W-4 (bed/door,
+  026b) remain open.
+- Cosmetic: the indentation of one doc-comment line in `NightLights.cs` (the LampGlow summary) is off.
+
+### Local artifacts (run 46236803971)
+- `/tmp/claude-0/-home-user-second-game/636884ad-8c21-5cae-9861-9592d708d5ff/scratchpad/ci10/shots/player/desk.png`
+- `/tmp/claude-0/-home-user-second-game/636884ad-8c21-5cae-9861-9592d708d5ff/scratchpad/ci10/shots/player/seated.png`
+- `/tmp/claude-0/-home-user-second-game/636884ad-8c21-5cae-9861-9592d708d5ff/scratchpad/ci10/shots/contact_sheet.png`

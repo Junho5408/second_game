@@ -23,14 +23,16 @@
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Render/"
   ],
   "notes": [
-    "1st person implemented; Unity CI pending after merge. Open: south wall 0.5m/no ceiling (028), highlight state only (look in 028), LookHint const in OrigamiGui (WorkshopTexts out of scope), Core RoomMotionTests names (D/A) untouched (out of scope)"
+    "1st person implemented; Unity CI pending after merge. Open: south wall 0.5m/no ceiling (028), highlight state only (look in 028), LookHint const in OrigamiGui (WorkshopTexts out of scope), Core RoomMotionTests names (D/A) untouched (out of scope)",
+    "review: APPROVED_WITH_WARNINGS (W-1 LookHint location, W-2 south wall/ceiling = 028, W-3 lock re-apply, W-4 OnGUI inconclusive/CI evidence, W-5 lock-frame mouse jump playtest)"
   ],
   "priority": "high",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "ORIGAMI-027",
   "title": "1인칭 이동·시선·상호작용 (캐릭터 제거)",
   "verification": [

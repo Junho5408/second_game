@@ -14,6 +14,12 @@ namespace Origami.Runtime.World
         public static readonly Color32 Ink = new Color32(0x2E, 0x17, 0x0A, 255);
         public static readonly Color32 InkFaint = new Color32(0x2E, 0x17, 0x0A, 90);
         public static readonly Color32 RedInk = new Color32(0x66, 0x17, 0x10, 255);
+
+        /// <summary>
+        /// Popular price on the price tags (ORIGAMI-034, review 029 W-8): a brighter vermilion #C0301C so "popular" does not read as
+        /// ink at viewing distance. The calendar and the book cover keep <see cref="RedInk"/>.
+        /// </summary>
+        public static readonly Color32 PopularRed = new Color32(0xC0, 0x30, 0x1C, 255);
         public static readonly Color32 Brass = new Color32(0xEF, 0xDD, 0xA1, 255);
         public static readonly Color32 Chalk = new Color32(0xE9, 0xE7, 0xE1, 255);
         public static readonly Color32 Clear = new Color32(0, 0, 0, 0);

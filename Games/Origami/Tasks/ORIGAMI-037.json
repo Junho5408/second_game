@@ -1,0 +1,28 @@
+{
+  "acceptance_criteria": [
+    "CONTENT §6.7 popular price-tag colour reads #C0301C + underline, matching WorldProps code",
+    "F-007 AC-06 closing keys match DECISIONS and OrigamiApp input handling",
+    "Only the two design files changed"
+  ],
+  "agent": "game-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-031"
+  ],
+  "description": "Design doc follow-ups: CONTENT_SPECS §6.7 price tag popular colour #C0301C with underline (DECISIONS row), keep #661710 for calendar/book where it is the real value — check code; FEATURE_SPECS F-007 AC-06 book-closing wording = seated B or panel close button, bookshelf Esc/E/B, seated Esc only cancels a drag. Docs only.",
+  "file_scope": [
+    "Games/Origami/Docs/design/CONTENT_SPECS.md",
+    "Games/Origami/Docs/design/FEATURE_SPECS.md"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-037",
+  "title": "기획 문서 마지막 정리 (가격표 색·책 닫기 문구)",
+  "verification": [
+    "review"
+  ]
+}

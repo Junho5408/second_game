@@ -313,3 +313,79 @@ and desk_nopost (vignette post/nopost 0.18 / 0.56). Magenta is 0 % everywhere.
 - `verify_core.sh Origami`: PASS.
 - `check_meta.py`: OK.
 - `pytest studio/tests`: 62 passed.
+
+## Re-review (fix pass 2)
+
+**Result: CHANGES_REQUESTED** (status → FIX_REQUIRED). This blocks on CI, not on the look. One new PlayMode assertion fails, so the
+Windows build and the player shot tour were **skipped**. There are no player screen shots, so I could not run the strict check or
+judge the player look for this pass.
+
+Reviewed: commit cc2d836 (fix) and ea722b4 (status) at head ea722b4. Scope check → OK. The applied DECISIONS row says strict applies
+only to player screen shots (no `_rt` in the name); `_rt` shots are reference.
+
+### CI evidence: `unity` run 46246579084 (push, headSha ea722b4da9c3…), conclusion **failure**
+- `unity (Origami)`: the step "Unity tests (EditMode + PlayMode)" failed, and "Windows build" was **skipped**.
+- `screenshots (Origami)`: "download-artifact" (the player build) failed, "Player shot tour" was **skipped**, and "Check shots" failed because there were no PNGs.
+- EditMode: 798 of 798 passed.
+- **PlayMode: 338 total, 334 passed, 1 FAILED, 3 inconclusive** (the inconclusives are the known OnGui ×2 and AudioSet seam).
+- Failed test: `WorkshopRoomTests.Fireplace_RecessedIntoTheWestWall_HearthAndMantelAtMost15cmIntoTheRoom`, at
+  `WorkshopRoomTests.cs:190`:
+  `UnityException: Texture 'Flame' is not readable, the texture memory can not be accessed from scripts.`
+- Artifacts are in the scratchpad `ci15/` folder: Origami-test-results and Origami-editor-shots. There are no player shots and no build.
+
+### F-5 (High, blocks unity-playmode / unity-build / criterion 4): the flame-texture test reads a non-readable texture
+- **Where:** `Scripts/Gameplay/WorkshopView.cs` `FlameTexture()` ends with `tex.Apply(false, true)`. The second argument,
+  `makeNoLongerReadable = true`, frees the CPU copy. `Tests/PlayMode/Workshop/WorkshopRoomTests.cs:190` then calls `flame.GetPixel(...)`.
+- **Problem:** the production code is correct (a GPU-only texture is right for runtime). The test cannot read that texture back.
+- **Impact:** PlayMode fails. Because the build and the player tour depend on the tests, there are no player shots, so criterion 4
+  cannot be verified at all.
+- **Fix (one change, no look change):** give the generator a readable option for the test only:
+  `internal static Texture2D FlameTexture(bool keepReadable = false)` with `tex.Apply(false, !keepReadable);`,
+  and in the test `var flame = WorkshopView.FlameTexture(true);`.
+  Alternatively, move the alpha formula into a pure `internal static float FlameAlpha(float u, float v)`, test that, and have `FlameTexture` call it.
+  Do not change any light, tint or exposure value in that commit, so the next CI run measures exactly this pass's look.
+
+### Code review of the pass-2 changes (otherwise fine)
+- The light values match the request:
+  - FireRange 7.5. The paper is 7.03 m from the fire, at the edge of the attenuation.
+  - CandleRange 3.5.
+  - `PostVolume.PostExposure` 0.5 → 0.75, compensated by LampGlow 2.0 → 1.85 and DeskLamp 1.4 → 1.3.
+- DoorTint (0.80, 0.80, 0.88), LogTint (0.6, 0.55, 0.5), knob material (MetalGloss template, KnobTint (0.7, 0.6, 0.45), smoothness
+  0.35, `_GlossMapScale` set only if the property exists). The knob material is owned by RoomKit.
+- Pointed flame cards: taller and narrower sizes, plus a generated teardrop alpha texture tracked by the kit.
+- Tests were added for the tints, the knob smoothness and the flame proportions. Only the `GetPixel` part is broken.
+- Minor: `"_GlossMapScale"` is a string literal, where the other property names are constants in `Materials`. Not a blocker.
+
+### Reference only: editor `_rt` shots (Gamma editor; not the player look, not judged by strict)
+I compared the editor shots of this run with the previous pass's editor shots (ci14) to estimate the direction of change:
+
+| editor shot | ci14 | ci15 | ratio |
+|---|---|---|---|
+| door_rt | 0.015 | 0.021 | ×1.40 |
+| desk_rt | 0.027 | 0.030 | ×1.11 |
+| seated_rt | 0.152 (paper 0.456) | 0.156 (paper 0.462) | ×1.03 |
+| walk_start_rt | 0.022 | 0.027 | ×1.23 |
+| counter_rt | 0.033 | 0.041 | ×1.24 |
+| bed_rt | 0.019 | 0.031 | ×1.63 |
+| fireplace_rt | 0.051 | 0.073 | ×1.43 |
+| door_inside_rt | 0.034 | 0.057 | ×1.68 |
+
+If the player shots scale similarly (this is unverified; the editor uses Gamma colour space and a different exposure response):
+- door: about 0.049 × 1.4 ≈ 0.069, passing.
+- desk: about 0.079 × 1.11 ≈ 0.088, still roughly the approved level but at the upper edge.
+- seated: about 0.24.
+
+**If after the test fix door misses narrowly** (0.055–0.06), the single change is `NightLights.FireIntensity` **3.0 → 3.3**
+(fire light ×1.23; no effect on the desk, which is at the edge of the 7.5 m range).
+**If desk lands above 0.09**, the single change is `NightLights.LampGlowIntensity` 1.85 → 1.75.
+
+Visually, in the editor reference:
+- `fireplace_rt` shows a proper pointed flame tongue rising from the logs, and the logs now read as dark bark rather than bleached (N-3 fixed).
+- `door_inside_rt` shows a browner door against the plaster and a small dark brass knob instead of the pale lump (W-4 and N-4 look fixed).
+
+All of this must be confirmed on the player screen shots.
+
+### Local checks
+- `verify_core.sh Origami`: PASS.
+- `check_meta.py`: OK.
+- `pytest studio/tests`: 62 passed.

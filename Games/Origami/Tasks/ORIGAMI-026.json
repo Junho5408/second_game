@@ -18,15 +18,16 @@
   ],
   "notes": [
     "47 new art files (4,210,899 B) + re-sourced OldPlaster (painted_plaster_wall, seamless); RoomArtTests added; Unity CI pending. Follow-up outside scope: ArtKeys.OldPlasterTile 2.23 -> 2.0",
-    "review: CHANGES_REQUESTED — F-1 Spectacles bottom at y=-0.0231 (single-root FBX lift lost), RoomArtTests 56/57 in CI 46239396601; W-1/W-2 bed/bookshelf tint guidance"
+    "review: CHANGES_REQUESTED — F-1 Spectacles bottom at y=-0.0231 (single-root FBX lift lost), RoomArtTests 56/57 in CI 46239396601; W-1/W-2 bed/bookshelf tint guidance",
+    "fix pass 1: F-1 안경 바닥 높이(기하에 굽기), W-1 침대·W-2 책장 색 안내"
   ],
   "priority": "high",
   "result": {
     "commit": "f49f1db",
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "ORIGAMI-026",
   "title": "방 전체 에셋 (CC0, 밤 공방 스타일) + 회벽 질감 교체",
   "verification": [

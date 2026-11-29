@@ -27,7 +27,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "ORIGAMI-028",
   "title": "방 전체 밤 공방 (닫힌 방·벽난로·조명 6개·반사·모든 소품)",
   "verification": [

@@ -183,3 +183,48 @@ I viewed all albedos side by side.
 
 ## Status
 APPROVED_WITH_WARNINGS → task set to **QA** (`review=pass`). W-1 should be scheduled before 024b starts. W-2 and W-3 should be resolved before or at the 026a user screenshot check.
+
+## Re-review (fix pass)
+
+- Fix commit `0c2ef91` (HEAD `cb9ce43`); reviewed 2026-11-29.
+- **Result: APPROVED** (W-1, W-2, W-3 and N-1 resolved; N-2/N-3 remain notes for 026a, plus N-4 below).
+
+### Verification
+
+| Command / evidence | Result |
+|---|---|
+| `check_scope.py Origami ORIGAMI-024` | `OK` |
+| `check_meta.py Games/Origami/Unity` | `OK` (`Tools~` needs no metas) |
+| CI `unity` run **46232730167** (push, head `cb9ce43`, contains `0c2ef91`) | success. EditMode 798/798. PlayMode 182 passed + 1 inconclusive (the same environmental `OnGui_DrawsTheBookWithBookPanelDraw`). **DeskCornerArtTests 35/35**. Windows build `Result: Success`, `errors=0`. Screenshots job OK. No `error CS` |
+| New paper JPG in CI | `PaperFibre_Albedo.jpg` was re-imported in the tests job and the build job with the same GUID `1cb3c983…` and no warnings. It loads as 512×512 DXT1 with Repeat and 10 mips |
+| `Tools~` in CI | It is not mentioned anywhere in the run log, so Unity ignored the `~` folder. Nothing was imported or built from it |
+| Independent rebuild | I ran `python3 -I Art/Tools~/build_set.py` on the scratch sources (`assets24/ph`, Paper003 Color/NormalGL) into a new empty folder. All **28/28** outputs are byte-identical (`cmp`) to the committed files, including all six edited FBX. The README's reproducibility claim holds |
+
+### Items
+
+- **W-1, tools in the repo: resolved.**
+  - `Art/Tools~/` holds README plus nine scripts: fetch, fbxbin, fbxedit, fbxinfo, fbxdump, grade, build_set, preview and roundtrip.
+  - None of them has a `.meta`. No `__pycache__` is committed (`.gitignore` has `__pycache__/`), and no licence JSON is committed.
+  - The README documents the order and parameters of the grade, the seed, the safety rules (`-I`, an empty scratch folder for downloads, licence evidence kept in scratch), the rebuild commands and the steps for adding a 024b asset.
+  - The folder is inside the task's `Art/` scope.
+  - Placing it under `Assets/…/Tools~` instead of `Docs/` is fine, because Unity ignores `~` folders (confirmed by CI).
+- **W-3, hero paper: resolved.**
+  - The re-measured mean is **0.970** (old bake 0.744, source 0.875).
+  - The image is still pure grey; the source is grey, so the −15 % saturation step has no effect, as expected.
+  - Relative fibre contrast is kept: the luminance sd/mean is 1.66 % against 1.68 % in the old bake, so the noise and detail survive.
+  - The file history has 2 commits: the first bake in `4dc2551` and this re-bake in `0c2ef91`. That is the one unavoidable extra blob of 13,522 B, and CREDITS records it.
+  - CREDITS, ASSETS and the README exception agree with DECISIONS 2026-11-29 (W-3 row). The budget is updated to 1,687,367 B in 28 files.
+- **W-2, plaster wording: resolved.**
+  - ASSETS now says to keep the texture neutral and use `_Color` ≈ (1.00, 0.86, 0.64).
+  - It explicitly warns against using `#C19E6F` as `_Color`.
+  - This matches the DECISIONS W-2 row.
+- **N-1: resolved.** ASSETS now says the long side lies along x except for Notepads, which is 0.210 (x) × 0.290 (z) with the long side along z. This matches CI.
+
+### New note
+- **N-4 (Note): about 6 % of paper texels are clipped.**
+  - **Where:** `Paper/PaperFibre_Albedo.jpg`.
+  - **Problem:** about 6.4 % of texels have luminance ≥ 0.995 after the rescale to mean 0.97. CREDITS and the README say "about 3 % … clip at 1.0".
+  - **Impact:** fibre detail is slightly flattened in the brightest spots. It is invisible at desk distance, and the normal map carries the fibre anyway.
+  - **Recommendation:** no change is needed. If it is re-baked for another reason, a target mean of about 0.95, which the DECISIONS range allows, would avoid the clipping. Correct the "about 3 %" figure in the next edit of the CREDITS row.
+
+Status → **QA** (`review=pass`).

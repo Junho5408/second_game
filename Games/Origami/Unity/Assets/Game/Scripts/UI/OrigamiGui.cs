@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using Origami.Core.Boss;
 using Origami.Core.Economy;
 using Origami.Core.Folding;
 using Origami.Core.Game;
@@ -9,6 +10,7 @@ using Origami.Core.Screens;
 using Origami.Core.Story;
 using Origami.Core.Texts;
 using Origami.Runtime.Book;
+using Origami.Runtime.Boss;
 using Origami.Runtime.Gameplay;
 using Origami.Runtime.World;
 using UnityEngine;
@@ -68,6 +70,13 @@ namespace Origami.Runtime.UI
     /// sheets left (<see cref="HudShowsBossSheets"/>); lamps and the guest's HP are shown by the room (C-399). The boss night uses the
     /// seated layout: the fold/crease corner line, the side buttons of Seated without 「일어서기」 and the guide skip, the book on
     /// the left when open.
+    /// </para>
+    /// <para>
+    /// ORIGAMI-054 fix (review W-1, DECISIONS "보스 HUD 인셋"): the window is outside the boss fold view, so in phase 1 (no overlay,
+    /// the boss not over) the HUD also shows the current demand as a small copy of the window plate at the bottom right
+    /// (<see cref="BossInsetRect"/>, under the side buttons, right of the paper) — the same <c>ModelCatalog.ReferenceState</c>
+    /// outline as the plate (<c>BossView.RasterPlate</c>: dark plate, moonlit rim). Hidden in phase 2 (the window plate is hidden
+    /// too). <see cref="BossInsetModelId"/> is the model shown (null = hidden).
     /// </para>
     /// </summary>
     public sealed class OrigamiGui : MonoBehaviour, IAppView
@@ -146,6 +155,8 @@ namespace Origami.Runtime.UI
         private Texture2D _dot, _coin, _paper;
         private string _money = "";
         private bool _bossHud;
+        private Texture2D _inset;
+        private string _insetTextureId;
         private int _moneyShown;
         private float _popLeft;
         private bool _popUp;
@@ -174,6 +185,35 @@ namespace Origami.Runtime.UI
         /// room objects (C-399), not HUD text.
         /// </summary>
         internal bool HudShowsBossSheets => _bossHud;
+
+        /// <summary>Boss HUD inset size (GUI units): the side-button column width, the window plate's 1.1 : 0.9 shape; texture pixels.</summary>
+        internal const float BossInsetWidth = GuiLayout.SideButtonWidth, BossInsetPad = 6f;
+        internal const int BossInsetTextureWidth = 176, BossInsetTextureHeight = 144;
+        internal const float BossInsetMarginPx = 12f, BossInsetRimPx = 3f;
+
+        /// <summary>
+        /// ORIGAMI-054 (review W-1): the demand shown by the boss HUD inset — <c>Boss.CurrentDemandId</c> in boss phase 1 with no
+        /// overlay and the boss not over; null otherwise (phase 2, overlays, every other mode).
+        /// </summary>
+        internal string BossInsetModelId { get; private set; }
+
+        /// <summary>The inset picture (<c>BossView.RasterPlate</c> of <see cref="BossInsetModelId"/>), rebuilt only when the demand changes.</summary>
+        internal Texture2D BossInsetTexture => BossInsetModelId != null ? _inset : null;
+
+        /// <summary>Repaints that drew the inset (tests).</summary>
+        internal int BossInsetDrawCount { get; private set; }
+
+        /// <summary>
+        /// The boss HUD inset at the bottom right of the GUI <paramref name="space"/>: the side-button column's width and right edge,
+        /// bottom edge = screen bottom − margin. The seated buttons (≤ 7 under a 2-row corner box) end above it and the paper
+        /// (centred) stays left of the column on every screen of at least 960 × 720 GUI units (tests: BossHudInsetTests).
+        /// </summary>
+        internal static Rect BossInsetRect(Vector2 space)
+        {
+            float w = BossInsetWidth;
+            float h = BossInsetPad * 2f + (w - BossInsetPad * 2f) * BossView.PlateSize.y / BossView.PlateSize.x;
+            return new Rect(space.x - GuiLayout.Margin - w, space.y - GuiLayout.Margin - h, w, h);
+        }
 
         /// <summary>The money pop is playing (0..1 progress), −1 when idle.</summary>
         internal float MoneyPopProgress => _popLeft > 0f ? 1f - _popLeft / MoneyPopSeconds : -1f;
@@ -374,6 +414,7 @@ namespace Origami.Runtime.UI
             }
             lines.AddRange(_hudLines);
             if (frame) UpdateJuice(flow, s, hud, dt);
+            UpdateBossInset(s);
 
             _hintLines.Clear();
             if (overlay == Overlay.None)
@@ -412,6 +453,27 @@ namespace Origami.Runtime.UI
 
             _visible = new ReadOnlyCollection<string>(lines.ToArray());
             if (frame) GuardCursor();
+        }
+
+        /// <summary>ORIGAMI-054 (review W-1): the inset shows the current demand in phase 1; its picture follows the demand.</summary>
+        private void UpdateBossInset(GameSnapshot s)
+        {
+            var boss = s.Boss;
+            BossInsetModelId = _bossHud && boss != null && boss.Phase == BossPhase.Demands && !boss.IsOver ? boss.CurrentDemandId : null;
+            if (BossInsetModelId == null || BossInsetModelId == _insetTextureId) return;
+            if (_inset == null)
+            {
+                _inset = new Texture2D(BossInsetTextureWidth, BossInsetTextureHeight, TextureFormat.RGBA32, false)
+                {
+                    name = "BossDemandInset",
+                    wrapMode = TextureWrapMode.Clamp,
+                    filterMode = FilterMode.Bilinear,
+                    hideFlags = HideFlags.DontSave,
+                };
+            }
+            _inset.SetPixels32(BossView.RasterPlate(BossInsetModelId, BossInsetTextureWidth, BossInsetTextureHeight, BossInsetMarginPx, BossInsetRimPx));
+            _inset.Apply(false, false);
+            _insetTextureId = BossInsetModelId;
         }
 
         /// <summary>Start of the settlement's quota line in Core <c>GameTexts.SettlementLines</c> (C-370: "빚 Q원 냄 → …", "빚 Q원 — 모자람 …").</summary>
@@ -492,6 +554,9 @@ namespace Origami.Runtime.UI
             if (_dot != null) Destroy(_dot);
             if (_coin != null) Destroy(_coin);
             if (_paper != null) Destroy(_paper);
+            if (_inset != null) Destroy(_inset);
+            _inset = null;
+            _insetTextureId = null;
             _dot = null;
             _coin = null;
             _paper = null;
@@ -797,6 +862,23 @@ namespace Origami.Runtime.UI
                     _sideButtons[i].Click();
                     return true;
                 }
+            }
+
+            // 2b. Boss HUD inset (ORIGAMI-054, review W-1): the current demand's window plate at the bottom right, phase 1 only.
+            if (BossInsetModelId != null && _inset != null)
+            {
+                var r = BossInsetRect(space);
+                if (repaint)
+                {
+                    _hits.Add(r);
+                    BossInsetDrawCount++;
+                }
+                GUI.Box(r, GUIContent.none, _box);
+                var old = GUI.color;
+                GUI.color = Color.white;
+                GUI.DrawTexture(new Rect(r.x + BossInsetPad, r.y + BossInsetPad, r.width - BossInsetPad * 2f, r.height - BossInsetPad * 2f),
+                    _inset, ScaleMode.StretchToFill, false);
+                GUI.color = old;
             }
 
             // 3. Book.

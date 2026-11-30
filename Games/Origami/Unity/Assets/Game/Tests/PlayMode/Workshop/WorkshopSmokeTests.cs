@@ -35,7 +35,7 @@ namespace Origami.Tests.PlayMode.Workshop
         {
             _rig = new WorkshopRig();
             var app = _rig.App;
-            Assert.AreEqual("2.0.0", GameInfo.Version);
+            Assert.AreEqual("3.0.0", GameInfo.Version);
 
             // Morning: start position, walk hint.
             _rig.Idle(0.1f);

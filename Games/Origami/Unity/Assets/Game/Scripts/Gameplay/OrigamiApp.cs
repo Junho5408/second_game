@@ -503,34 +503,11 @@ namespace Origami.Runtime.Gameplay
                     DebugNote(log, "sit", f.Interact(InteractTargets.Table));
                     if (f.Snapshot.Mode != WorkshopMode.Seated) return;
                 }
-                if (f.Snapshot.BookOpen) DebugNote(log, "closeBook", f.CloseBook());
                 if (f.Snapshot.Sheet != null) DebugNote(log, "discard", f.Discard());
-                var take = f.TakeSheet();
-                DebugNote(log, "take", take);
-                if (!take.Accepted) return;
                 var owned = f.Snapshot.OwnedModelIds;
                 string id = owned != null && owned.Count > 0 ? owned[f.Snapshot.Display.Count % owned.Count] : ModelIds.Plane;
-                var model = ModelCatalog.Find(id);
-                if (model == null) return;
-                bool ok = true;
-                foreach (var step in model.Steps)
-                {
-                    CommandResult r;
-                    switch (step.Kind)
-                    {
-                        case FoldStepKind.Crease: r = f.Crease(step.Grab, step.Drop, step.Layers); break;
-                        case FoldStepKind.Flip: r = f.Flip(); break;
-                        default: r = f.Fold(step.Grab, step.Drop, step.Mountain, step.Layers); break;
-                    }
-                    if (!r.Accepted)
-                    {
-                        DebugNote(log, "fold:" + id, r);
-                        ok = false;
-                        break;
-                    }
-                }
-                if (!ok) return;
-                DebugNote(log, "finish:" + id, f.Finish());
+                if (!DebugFoldAndFinish(log, id)) return;   // review 054 W-4: one fold-by-steps loop
+                log.Append("finish:").Append(id).Append("=ok ");
             }
         }
 
@@ -691,7 +668,6 @@ namespace Origami.Runtime.Gameplay
         }
 
         private void RefreshWorkshop()
-
         {
             var s = _flow.Snapshot;
             if (ReferenceEquals(s, _shownSnapshot)) return;

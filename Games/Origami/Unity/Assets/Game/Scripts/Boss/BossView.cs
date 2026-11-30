@@ -472,6 +472,76 @@ namespace Origami.Runtime.Boss
             return outp;
         }
 
+        /// <summary>
+        /// The window plate as a picture (ORIGAMI-054 fix, review W-1 — the boss HUD inset): <paramref name="width"/> ×
+        /// <paramref name="height"/> pixels (row 0 = bottom, x right = the plate seen from the room) of the same
+        /// <c>ModelCatalog.ReferenceState</c> outline the plate shows — the facets fitted by <see cref="Fit"/> (margin
+        /// <paramref name="marginPx"/>, no rotation), the plate colour <see cref="PlateColor"/> everywhere except the moonlit rim
+        /// (<see cref="RimColor"/>: the facets grown by <paramref name="rimPx"/> minus the facets, as <see cref="BuildSilhouette"/>).
+        /// 3 × 3 samples per pixel. Unknown / empty model or a non-positive size → only the plate colour (or an empty array).
+        /// </summary>
+        internal static Color32[] RasterPlate(string modelId, int width, int height, float marginPx, float rimPx)
+        {
+            if (width <= 0 || height <= 0) return new Color32[0];
+            var px = new Color32[width * height];
+            Color32 plate = PlateColor, rimCol = RimColor;
+            for (int i = 0; i < px.Length; i++) px[i] = plate;
+            PaperState state = null;
+            try { state = modelId != null ? ModelCatalog.ReferenceState(modelId) : null; }
+            catch (Exception) { state = null; }
+            if (state == null) return px;
+            Fit(state, new Vector2(width, height), marginPx, out float scale, out Vector2 offset);
+            if (!(scale > 0f)) return px;
+            var fills = new List<Vector2[]>();
+            var rims = new List<Vector2[]>();
+            foreach (var f in state.Facets)
+            {
+                int n = f.World.Count;
+                if (n < 3) continue;
+                var pts = new Vector2[n];
+                for (int i = 0; i < n; i++) pts[i] = offset + scale * new Vector2((float)f.World[i].X, (float)f.World[i].Y);
+                fills.Add(pts);
+                rims.Add(Grow(pts, rimPx));
+            }
+            const int S = 3;
+            float hx = width * 0.5f, hy = height * 0.5f;
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    int rimHits = 0;
+                    for (int sy = 0; sy < S; sy++)
+                        for (int sx = 0; sx < S; sx++)
+                        {
+                            var p = new Vector2(x + (sx + 0.5f) / S - hx, y + (sy + 0.5f) / S - hy);
+                            if (InsideAny(rims, p) && !InsideAny(fills, p)) rimHits++;
+                        }
+                    if (rimHits > 0) px[y * width + x] = Color32.Lerp(plate, rimCol, rimHits / (float)(S * S));
+                }
+            return px;
+        }
+
+        private static bool InsideAny(List<Vector2[]> polys, Vector2 p)
+        {
+            foreach (var poly in polys)
+                if (InsideConvex(poly, p)) return true;
+            return false;
+        }
+
+        /// <summary>Point in a convex polygon of either winding (edges count as inside).</summary>
+        internal static bool InsideConvex(Vector2[] poly, Vector2 p)
+        {
+            int n = poly.Length, sign = 0;
+            for (int i = 0; i < n; i++)
+            {
+                var a = poly[i];
+                var b = poly[(i + 1) % n];
+                float c = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+                if (c > 1e-6f) { if (sign < 0) return false; sign = 1; }
+                else if (c < -1e-6f) { if (sign > 0) return false; sign = -1; }
+            }
+            return true;
+        }
+
         private static Vector2 OutNormal(Vector2 a, Vector2 b, float sign)
         {
             var e = b - a;

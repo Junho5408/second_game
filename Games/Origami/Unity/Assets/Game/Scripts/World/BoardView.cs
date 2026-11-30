@@ -1,21 +1,19 @@
 using System;
 using System.Globalization;
-using Origami.Core.Book;
 using Origami.Core.Catalog;
 using Origami.Core.Economy;
-using Origami.Runtime.Book;
 using Origami.Runtime.Systems;
 using UnityEngine;
 
 namespace Origami.Runtime.World
 {
     /// <summary>
-    /// The chalk drawing on the chalkboard over the counter (C-195, CONTENT §6.7, F-011 AC-07): today's popular model's finished
-    /// silhouette — the same picture as the book cover (<c>BookPages.Get(CoverPage(id), no pages).Cover</c> →
-    /// <c>DiagramRaster.RenderShape(…, grey: false, 256)</c>) turned into chalk (outline strokes opaque, the paper area as a light
-    /// chalk shading) — and "×1.5" on its right (built from <c>RuleConstants.PopularPct</c>). No letters. Drawn whether or not the
-    /// player owns the model; redrawn only when the popular model changes (the frame the new day starts). The board itself is
-    /// <c>WorkshopView</c>'s (front face z = −2.98); this card sits 2 mm in front of it, unlit chalk with alpha.
+    /// The chalk drawing on the chalkboard over the counter (C-395, CONTENT §6.7, F-011 AC-08): today's popular <b>book</b> as an
+    /// icon — a book spine outline with its shelf number 1–6 (<c>BookDefinition.Order</c>) — and "×1.5" on its right (built from
+    /// <c>RuleConstants.PopularPct</c>), both in chalk white. No letters. Drawn whether or not the player owns the book; day 13 (no
+    /// popular book, <c>PopularBookId</c> null) leaves the board empty. Redrawn only when the popular book changes (the frame the new
+    /// day starts). The board itself is <c>WorkshopView</c>'s (front face z = −2.98); this card sits 2 mm in front of it, unlit chalk
+    /// with alpha.
     /// </summary>
     public sealed class BoardView : MonoBehaviour
     {
@@ -25,21 +23,32 @@ namespace Origami.Runtime.World
         public static readonly Vector3 BoardCentre = new Vector3(2.5f, 1.65f, -2.97f);
         public static readonly Vector2 DrawingSize = new Vector2(0.74f, 0.49f);
 
-        internal const int TexWidth = 384, TexHeight = 256, SilhouetteSize = 256;
-        private const int ShapeBox = 220, ShapeLeft = 14;
+        internal const int TexWidth = 384, TexHeight = 256;
+
+        /// <summary>The spine icon: centre x, width and height (texture px), stroke and digit cell size.</summary>
+        internal const int SpineCentreX = 110, SpineWidth = 84, SpineHeight = 210, SpineStroke = 8, SpineDigitScale = 9;
+
+        /// <summary>Left edge (px) of the "×1.5" area.</summary>
+        internal const int TextLeft = 230;
 
         private RoomKit _kit;
         private MeshRenderer _card;
         private Texture2D _tex;
         private bool _built;
 
-        /// <summary>Model id drawn (today's popular), null before the first Show.</summary>
-        public string ShownModelId { get; private set; }
+        /// <summary>Book drawn (today's popular), null before the first Show and on day 13 (empty board).</summary>
+        public string ShownBookId { get; private set; }
+
+        /// <summary>The number on the spine icon ("1".."6"); "" when the board is empty.</summary>
+        public string BookNumberText { get; private set; } = "";
+
+        /// <summary>The board shows nothing (day 13 / unknown book).</summary>
+        public bool IsEmpty => BookNumberText.Length == 0;
 
         /// <summary>The multiplier written next to the drawing ("×1.5").</summary>
         public string MultiplierText => Multiplier(RuleConstants.PopularPct);
 
-        /// <summary>Times the drawing was rebuilt (tests: only on a new popular model).</summary>
+        /// <summary>Times the drawing was rebuilt (tests: only on a new popular book).</summary>
         internal int DrawCount { get; private set; }
 
         /// <summary>The chalk texture (tests).</summary>
@@ -63,65 +72,41 @@ namespace Origami.Runtime.World
             return "×" + whole.ToString(CultureInfo.InvariantCulture) + (tenth != 0 ? "." + tenth.ToString(CultureInfo.InvariantCulture) : "");
         }
 
-        /// <summary>Draws <paramref name="modelId"/> (unknown/null → only the multiplier). No-op when it is already shown.</summary>
-        public void Show(string modelId)
+        /// <summary>Draws <paramref name="bookId"/> (null/unknown → an empty board). No-op when it is already shown.</summary>
+        public void Show(string bookId)
         {
             Build();
-            if (_tex != null && modelId == ShownModelId) return;
+            if (_tex != null && string.Equals(bookId, ShownBookId, StringComparison.Ordinal)) return;
             var old = _tex;
-            _tex = Render(modelId);
+            _tex = Render(bookId);
             _card.sharedMaterial.mainTexture = _tex;
             if (old != null) Destroy(old);
-            ShownModelId = modelId;
+            ShownBookId = bookId;
+            BookNumberText = NumberOf(bookId);
             DrawCount++;
         }
 
-        /// <summary>The chalk drawing of <paramref name="modelId"/> on a transparent card (caller owns it).</summary>
-        internal static Texture2D Render(string modelId)
+        /// <summary>Shelf number "1".."6" of a shelf book; "" for null, BOSS and unknown IDs.</summary>
+        internal static string NumberOf(string bookId)
         {
-            var c = new WorldCanvas(TexWidth, TexHeight, WorldPalette.Clear);
-            Texture2D shape = null;
-            try
-            {
-                if (ModelCatalog.IndexOf(modelId) >= 0)
-                {
-                    var cover = BookPages.Get(BookLayout.CoverPage(modelId), Array.Empty<string>()).Cover;
-                    if (cover != null && cover.Silhouette != null)
-                        shape = DiagramRaster.RenderShape(cover.Silhouette, cover.RotationDeg, false, SilhouetteSize);
-                }
-                if (shape != null) Chalk(c, shape);
-            }
-            finally
-            {
-                if (shape != null) Destroy(shape);
-            }
-            string mult = Multiplier(RuleConstants.PopularPct);
-            double textLeft = ShapeLeft + ShapeBox;
-            WorldGlyphs.DrawCentred(c, mult, (textLeft + TexWidth) * 0.5, TexHeight * 0.5, 6, WorldPalette.Chalk);
-            return c.ToTexture("Chalk_" + (modelId ?? "none"));
+            if (!BookIds.IsShelfBook(bookId)) return "";
+            var b = BookCatalog.Find(bookId);
+            return b == null ? "" : b.Order.ToString(CultureInfo.InvariantCulture);
         }
 
-        /// <summary>
-        /// Copies the book picture into the left square as chalk: background (≈ <c>DiagramRaster.Background</c>) → transparent,
-        /// dark edge/crease pixels → opaque chalk, the coloured paper area → chalk at 45 % (a filled-in chalk shape).
-        /// </summary>
-        private static void Chalk(WorldCanvas c, Texture2D shape)
+        /// <summary>The chalk drawing of <paramref name="bookId"/> on a transparent card (caller owns it); empty for no book.</summary>
+        internal static Texture2D Render(string bookId)
         {
-            var bg = DiagramRaster.Background;
-            float y0 = (TexHeight - ShapeBox) * 0.5f;
-            for (int y = 0; y < ShapeBox; y++)
+            var c = new WorldCanvas(TexWidth, TexHeight, WorldPalette.Clear);
+            string number = NumberOf(bookId);
+            if (number.Length > 0)
             {
-                for (int x = 0; x < ShapeBox; x++)
-                {
-                    var p = (Color32)shape.GetPixelBilinear((x + 0.5f) / ShapeBox, (y + 0.5f) / ShapeBox);
-                    int diff = Math.Max(Math.Abs(p.r - bg.r), Math.Max(Math.Abs(p.g - bg.g), Math.Abs(p.b - bg.b)));
-                    if (diff < 24) continue;
-                    float luma = (0.2126f * p.r + 0.7152f * p.g + 0.0722f * p.b) / 255f;
-                    byte a = luma < 0.35f ? (byte)255 : (byte)115;
-                    var chalk = WorldPalette.Chalk;
-                    c.Put(ShapeLeft + x, Mathf.RoundToInt(y0) + y, new Color32(chalk.r, chalk.g, chalk.b, a));
-                }
+                WorldGlyphs.Spine(c, SpineCentreX, TexHeight * 0.5, SpineWidth, SpineHeight, number, SpineDigitScale, SpineStroke,
+                    WorldPalette.Chalk);
+                string mult = Multiplier(RuleConstants.PopularPct);
+                WorldGlyphs.DrawCentred(c, mult, (TextLeft + TexWidth) * 0.5, TexHeight * 0.5, 6, WorldPalette.Chalk);
             }
+            return c.ToTexture("Chalk_" + (bookId ?? "none"));
         }
 
         private void Awake() => Build();

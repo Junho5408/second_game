@@ -6,6 +6,15 @@ IMGUI(OnGUI) 기반 UI 코드 (A-2, C-194, ORIGAMI-014).
 - `WorkshopTexts` — F-003/F-013 고정 대화상자·버튼 문구(명세 그대로) + 걷기 안내 둘째 줄 "마우스: 둘러보기"(리뷰 027 W-1)
 - `KoreanFont` — v1 그대로(수정 금지)
 
+## v3 덮개 (C-394, ORIGAMI-051 = T10 최소 — T11이 모양을 완성)
+
+- 이야기(`Overlay.Story`): 종이 카드(`WorkshopSkin.Paper` 상자 + 잉크 글자) = `StoryCatalog.Find(CurrentBeatId).Text`(S10이면 제목
+  `LastPageTitle`) + 닫기 안내 `WorkshopTexts.StoryCloseHint` "E / Esc: 닫기" + "닫기" 버튼(`AcknowledgeStory`). E·Esc는 Core 키 표(C-371).
+  시험 훅 `StoryCardShown`, `StoryText`.
+- 편지(`Overlay.Letters`, 문 E): 제목 "편지", `LetterIds`마다 버튼(S1 "첫 편지", 영수증 "영수증 n") → `SelectLetter`, 고른 글 표시, "닫기".
+- 결과: 버튼 = `GameTexts.ResultButtons`(첫 버튼 = Enter, A3-17: `CanRestore`면 `RestoreChapter`, 아니면 `ConfirmNewRun`; "처음부터" = `ConfirmNewRun`).
+- 안내 = `GameTexts.InteractPrompt(후보, Day)`(문 "E: 편지 보기", 13일 테이블 "E: 마지막 밤", 13일 침대 없음).
+
 ## HUD (ORIGAMI-029, F-013 AC-03)
 
 - 걷기·앉음 ∧ 덮개 없음: 왼쪽 아래 동전 아이콘(코드 텍스처 64 px, 화면 34 px) + 돈 숫자(금색, 30 px, 그림자 (2, 2) 검정 75 %). `HudMoneyText`.

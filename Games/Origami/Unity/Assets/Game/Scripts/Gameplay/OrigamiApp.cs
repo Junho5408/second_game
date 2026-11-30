@@ -13,7 +13,7 @@ using UnityEngine;
 namespace Origami.Runtime.Gameplay
 {
     /// <summary>
-    /// Root of the v2 game (C-193, ARCHITECTURE §4): sole owner of the <see cref="ScreenFlow"/> and the only <c>Update</c>.
+    /// Root of the game (C-193, v3 C-393, ARCHITECTURE §4): sole owner of the <see cref="ScreenFlow"/> and the only <c>Update</c>.
     /// Children (created in <c>Awake</c>): <see cref="WorkshopView"/>, <see cref="FoldTable"/>, <see cref="BookPanel"/>,
     /// <see cref="CameraRig"/>; <see cref="SoundBoard"/> (ORIGAMI-031) is a component on this GameObject.
     /// First person since ORIGAMI-027: there is no character model — the player is an invisible body at
@@ -104,14 +104,17 @@ namespace Origami.Runtime.Gameplay
         /// <summary>The cursor lock of the last <see cref="ProcessFrame"/>: !frame.Unfocused ∧ <see cref="CursorPolicy.Locked"/>(mode, overlay).</summary>
         public bool CursorLocked { get; private set; }
 
-        /// <summary>While walking (no overlay): <c>Interaction.Nearest</c> of the body position (R-004, any look direction); otherwise null.</summary>
+        /// <summary>
+        /// While walking (no overlay): <c>Interaction.Nearest(position, Snapshot.Day)</c> of the body (R-004 v3, C-393: the door is a
+        /// candidate, the bed is not on day 13; any look direction); otherwise null.
+        /// </summary>
         public string InteractCandidate
         {
             get
             {
                 var flow = Flow;
                 if (flow.Overlay != Overlay.None || flow.Snapshot.Mode != WorkshopMode.Walking) return null;
-                return Interaction.Nearest(WorldConvert.ToVec2(_position));
+                return Interaction.Nearest(WorldConvert.ToVec2(_position), flow.Snapshot.Day);
             }
         }
 
@@ -281,8 +284,9 @@ namespace Origami.Runtime.Gameplay
         /// "overlays closed, day <paramref name="day"/>, seated or walking, a sheet on the table or not, book closed", then applies the
         /// mode change to the view at once (body position, camera without a blend, room, table without animation). Never throws; a
         /// step Core rejects is skipped (e.g. no money for a sheet). Lower day than the current one, or an ended run → new run first.
-        /// Day is clamped to 1..<see cref="RuleConstants.TotalDays"/>. Returns a one-line trace of the commands (for the CI log).
-        /// ORIGAMI-029 (review W-2): <paramref name="displayPieces"/> (0..5, default 0) finished pieces on today's counter display —
+        /// Day is clamped to 1..<see cref="RuleConstants.BossDay"/> (v3: a quota night the run cannot pay ends it — the trace says so).
+        /// Returns a one-line trace of the commands (for the CI log).
+        /// ORIGAMI-029 (review W-2): <paramref name="displayPieces"/> (0..6, default 0) finished pieces on today's counter display —
         /// while fewer are shown: sit, clear the table, take a sheet and fold an owned model by its catalogue steps (★3), finish —
         /// so the price tags and the counter appear in the CI shots. More pieces than asked → new run first. Stops when Core refuses.
         /// Not used by gameplay.
@@ -292,7 +296,7 @@ namespace Origami.Runtime.Gameplay
             Build();
             var f = _flow;
             var log = new StringBuilder();
-            day = Mathf.Clamp(day, 1, RuleConstants.TotalDays);
+            day = Mathf.Clamp(day, 1, RuleConstants.BossDay);
             displayPieces = Mathf.Clamp(displayPieces, 0, RuleConstants.DailySheets);
 
             DebugCloseOverlays(log);
@@ -307,8 +311,9 @@ namespace Origami.Runtime.Gameplay
                 }
                 f.ConfirmNewRun();
                 log.Append("newRun ");
+                DebugCloseOverlays(log);   // the S1 letter of the new run
             }
-            for (int guard = 0; f.Snapshot.Day < day && !f.Snapshot.IsEnded && guard < RuleConstants.TotalDays * 2; guard++)
+            for (int guard = 0; f.Snapshot.Day < day && !f.Snapshot.IsEnded && guard < RuleConstants.BossDay * 2; guard++)
             {
                 if (f.Snapshot.Sheet != null)
                 {
@@ -401,13 +406,16 @@ namespace Origami.Runtime.Gameplay
         private void DebugCloseOverlays(StringBuilder log)
         {
             var f = _flow;
-            for (int i = 0; i < 4 && f.Overlay != Overlay.None; i++)
+            // v3: settlement → receipts (story) → result; a new run opens the S1 letter again — up to 8 steps.
+            for (int i = 0; i < 8 && f.Overlay != Overlay.None; i++)
             {
                 log.Append("close:").Append(f.Overlay).Append(' ');
                 switch (f.Overlay)
                 {
                     case Overlay.Settlement: f.AcknowledgeSettlement(); break;
                     case Overlay.Result: f.ConfirmNewRun(); break;
+                    case Overlay.Story: f.AcknowledgeStory(); break;
+                    case Overlay.Letters: f.CloseLetters(); break;
                     default: f.ClosePause(); break;
                 }
             }

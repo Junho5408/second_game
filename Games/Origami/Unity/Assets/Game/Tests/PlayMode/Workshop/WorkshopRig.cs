@@ -1,3 +1,4 @@
+using NUnit.Framework;
 using Origami.Core.Catalog;
 using Origami.Core.Folding;
 using Origami.Core.Game;
@@ -17,6 +18,9 @@ namespace Origami.Tests.PlayMode.Workshop
     /// The test camera's aspect is fixed to 16:9 (the reference aspect of the viewport ACs), so no test depends on the Game view
     /// size. First person (ORIGAMI-027): <see cref="Hold"/> is view-relative (x = right, y = forward), <see cref="Look"/> feeds
     /// look degrees, and <see cref="Stand"/>/<see cref="SitAndSettle"/> wait for the 0.6 s blend (move/look are ignored during it).
+    /// v3 (ARCHITECTURE §15.9, ORIGAMI-051): a new run opens the S1 letter overlay (A3-16); the rig closes it at construction
+    /// (<c>ackStory</c> = true, the default — no frame is run) so the v2-era tests start walking; F-015 tests pass false.
+    /// <see cref="CloseStories"/> closes any story overlay (receipts after a quota night, S1 after a new run).
     /// </summary>
     internal sealed class WorkshopRig
     {
@@ -32,12 +36,17 @@ namespace Origami.Tests.PlayMode.Workshop
         public readonly Camera Camera;
         private readonly GameObject _cameraGo;
 
-        public WorkshopRig(bool ownCamera = true)
+        public WorkshopRig(bool ownCamera = true, bool ackStory = true)
         {
             Root = new GameObject("[OrigamiTest]");
             App = Root.AddComponent<OrigamiApp>();
             Gui = Root.AddComponent<OrigamiGui>();
             Gui.Bind(App);
+            if (ackStory)
+            {
+                Assert.AreEqual(Overlay.Story, App.Flow.Overlay, "a new run opens the S1 letter (A3-16)");
+                App.Flow.AcknowledgeStory();
+            }
             if (ownCamera)
             {
                 _cameraGo = new GameObject("TestCamera");
@@ -58,6 +67,18 @@ namespace Origami.Tests.PlayMode.Workshop
         }
 
         public void Frame(InputFrame f, float dt = Dt) => App.ProcessFrame(f, dt);
+
+        /// <summary>While a story card is open, E closes it (one frame each); returns how many were closed.</summary>
+        public int CloseStories()
+        {
+            int n = 0;
+            for (int guard = 0; guard < 8 && App.Flow.Overlay == Overlay.Story; guard++)
+            {
+                Key(GameKeys.Interact);
+                n++;
+            }
+            return n;
+        }
 
         public void Idle(float seconds)
         {

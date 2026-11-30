@@ -71,7 +71,8 @@ namespace Origami.Runtime.Audio
         private int _serial;
         private bool _bookVisible;
         private int _bookPage;
-        private int _owned;
+        private string _bookId;
+        private int _bookCost;
         private int _display;
         private int _failures;
         private SettlementResult _settlement;
@@ -184,14 +185,15 @@ namespace Origami.Runtime.Audio
             }
             if (_armedSheetSound != null && (_table == null || !_table.IsAnimating)) FlushArmed();
 
-            // Book: open/close (variant 1 = open, 2 = close, matching the files), page turns while it stays open.
+            // Book: open/close (variant 1 = open, 2 = close, matching the files), page turns while it stays open; another book
+            // picked on the spine row (v3, C-392) opens like a book.
             bool bookVisible = s.BookVisible;
             if (bookVisible != _bookVisible) PlayVariant(SoundIds.Book, bookVisible ? 1 : 2);
+            else if (bookVisible && !string.Equals(s.CurrentBookId, _bookId, System.StringComparison.Ordinal)) PlayVariant(SoundIds.Book, 1);
             else if (bookVisible && s.BookPage != _bookPage) Play(SoundIds.PageTurn);
 
-            // Coins: one per page bought.
-            int owned = Len(s.OwnedModelIds);
-            for (int i = _owned; i < owned; i++) Play(SoundIds.Coin);
+            // Coins (C-397 v3): one per accepted BuyBook — the total book cost grew (a whole book per purchase).
+            if (s.TotalBookCost > _bookCost) Play(SoundIds.Coin);
 
             // Sleep(yes) accepted: a new settlement object → sleep now, one coin per sold piece every CoinInterval (Tick).
             if (settlement != null && !ReferenceEquals(settlement, _settlement))
@@ -406,7 +408,8 @@ namespace Origami.Runtime.Audio
             _serial = change.Serial;
             _bookVisible = s.BookVisible;
             _bookPage = s.BookPage;
-            _owned = Len(s.OwnedModelIds);
+            _bookId = s.CurrentBookId;
+            _bookCost = s.TotalBookCost;
             _display = Len(s.Display);
             _failures = s.FailureCount;
             _settlement = settlement;

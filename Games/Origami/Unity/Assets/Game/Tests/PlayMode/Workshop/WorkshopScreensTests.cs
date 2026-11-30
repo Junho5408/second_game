@@ -1,18 +1,19 @@
+using System.Linq;
 using NUnit.Framework;
 using Origami.Core.Catalog;
-using Origami.Core.Economy;
+using Origami.Core.Endings;
 using Origami.Core.Folding;
 using Origami.Core.Game;
 using Origami.Core.Geometry;
-using Origami.Core.Recognition;
 using Origami.Core.Screens;
 using Origami.Core.Texts;
 
 namespace Origami.Tests.PlayMode.Workshop
 {
     /// <summary>
-    /// ORIGAMI-014: counter display and trash (F-010 AC-06), counter screen (F-011 AC-07), result screen (F-012 AC-09), toasts
-    /// (F-013 2 s, rejected book purchase — review ORIGAMI-013 W-3, cleared on a new run — review ORIGAMI-011 N-2).
+    /// ORIGAMI-014 / v3 ORIGAMI-051: counter display and trash (F-010 AC-07), counter screen (F-011 AC-08), the result screen of a
+    /// failed quota (BAD-1, its buttons = <c>GameTexts.ResultButtons</c>, Enter = RestoreChapter, A3-17), toasts (F-013 2 s,
+    /// rejected book purchase — review ORIGAMI-013 W-3, cleared on a new run — review ORIGAMI-011 N-2).
     /// </summary>
     public class WorkshopScreensTests
     {
@@ -61,11 +62,12 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.IsTrue(f.Interact(InteractTargets.Bed).Accepted);
             Assert.IsTrue(f.Sleep(true).Accepted);
             f.AcknowledgeSettlement();
+            while (f.Overlay == Overlay.Story) f.AcknowledgeStory();   // quota receipts (A3-16)
             _rig.Idle(0.02f);
         }
 
         [Test]
-        public void F010_AC06_DisplayShowsFoldedShapesInSlotOrder_TrashShowsFailures()
+        public void F010_AC07_DisplayShowsFoldedShapesInSlotOrder_TrashShowsFailures()
         {
             _rig.Sit();
             Ref(ModelIds.House);
@@ -94,7 +96,7 @@ namespace Origami.Tests.PlayMode.Workshop
         }
 
         [Test]
-        public void F010_AC06_TrashBallsCapAt10()
+        public void F010_AC07_TrashBallsCapAt10()
         {
             _rig.Sit();
             for (int i = 0; i < 5; i++) Waste();
@@ -111,7 +113,7 @@ namespace Origami.Tests.PlayMode.Workshop
         }
 
         [Test]
-        public void F011_AC07_CounterShowsPopularPricesAndTotal()
+        public void F011_AC08_CounterShowsPopularBookPricesAndTotal()
         {
             _rig.Sit();
             Ref(ModelIds.House);
@@ -122,11 +124,14 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.AreEqual(WorkshopMode.Counter, _rig.Mode);
             foreach (var line in GameTexts.CounterLines(_rig.Snap)) Assert.IsTrue(_rig.Shows(line), line);
             Assert.IsTrue(_rig.Shows("1일차 판매대"));
-            Assert.IsTrue(_rig.Shows("오늘의 인기: 종이비행기"));
-            int total = Pricing.SalePrice(ModelIds.House, Grade.Star3, 1) + Pricing.SalePrice(ModelIds.Plane, Grade.Star3, 1);
-            Assert.IsTrue(_rig.Shows("합계 예상 " + total + "원"));
+            Assert.IsTrue(_rig.Shows("오늘의 인기: " + GameTexts.BookTitle(BookIds.B1)), "today's popular book (R-015 day 1)");
+            int total = _rig.Snap.Display.Sum(p => p.Price);
+            Assert.AreEqual(18 + 13, total, "house ★3 18 + plane ★3 13 (popular B1, k = 1 each)");
+            Assert.IsTrue(_rig.Shows("합계 예상 " + total + "원"), "the same values as the price tags");
+            Assert.AreEqual(BookIds.B1, _rig.Gui.CounterPopularBookId, "the popular book's icon on the counter screen");
             Assert.IsTrue(_rig.Gui.Press("닫기"));
             Assert.AreEqual(WorkshopMode.Walking, _rig.Mode);
+            Assert.IsNull(_rig.Gui.CounterPopularBookId);
             _rig.Key(GameKeys.Interact);
             Assert.AreEqual(WorkshopMode.Counter, _rig.Mode);
             _rig.Key(GameKeys.Escape);
@@ -134,37 +139,67 @@ namespace Origami.Tests.PlayMode.Workshop
         }
 
         [Test]
-        public void F012_AC09_ResultShowsEndingAndRecords_EnterStartsANewRun()
+        public void F012_QuotaFailed_ResultShowsBad1AndRecords_ButtonsFromCore_EnterRestoresChapter1()
         {
-            for (int day = 1; day <= 7; day++)
+            for (int day = 1; day <= 3; day++)
             {
                 _rig.Place(-1.5, 1.5);
                 _rig.Key(GameKeys.Interact);
                 Assert.AreEqual(WorkshopMode.SleepConfirm, _rig.Mode, "day " + day);
                 _rig.Key(GameKeys.Enter);
                 Assert.AreEqual(Overlay.Settlement, _rig.Flow.Overlay);
-                if (day < 7) _rig.Key(GameKeys.Enter);
+                if (day < 3) _rig.Key(GameKeys.Enter);
             }
-            Assert.IsTrue(_rig.Snap.IsEnded);
+            Assert.IsTrue(_rig.Snap.IsEnded, "F-001 AC-03: night 3, 20 < 30");
+            Assert.AreEqual(Origami.Core.Economy.RunEndReason.QuotaFailed, _rig.Snap.EndReason);
             Assert.AreEqual("결과 보기", _rig.Gui.PanelButtons[0].Label);
-            Assert.IsTrue(_rig.Shows("7일이 모두 지났어요"));
+            Assert.IsTrue(_rig.Shows("빚 30원 — 모자람 10원"), "F-011 AC-09 failed quota line");
+            foreach (var line in GameTexts.SettlementLines(_rig.Flow.PendingSettlement)) Assert.IsTrue(_rig.Shows(line), line);
             _rig.Key(GameKeys.Enter);
-            Assert.AreEqual(Overlay.Result, _rig.Flow.Overlay);
-            Assert.IsTrue(_rig.Shows("빈손"), "E-01 name (CONTENT §8)");
-            Assert.IsTrue(_rig.Shows("종이는 다 떨어졌지만, 종이접기는 취미로 남았다."), "E-01 text (CONTENT §8)");
+            Assert.AreEqual(Overlay.Result, _rig.Flow.Overlay, "no receipt after a failed quota");
+            var bad1 = EndingCatalog.Find(EndingIds.Debt);
+            Assert.IsTrue(_rig.Shows(bad1.DisplayName), "BAD-1 name (CONTENT §8)");
+            Assert.IsTrue(_rig.Shows(bad1.Text), "BAD-1 text (CONTENT §8)");
+            foreach (var line in GameTexts.ResultLines(_rig.Snap)) Assert.IsTrue(_rig.Shows(line), line);
             Assert.IsTrue(_rig.Shows("최종 돈 20원"));
             Assert.IsTrue(_rig.Shows("실패 0"));
-            Assert.IsTrue(_rig.Shows("종이비행기: ★3 0 · ★2 0 · ★1 0"));
             Assert.IsTrue(_rig.Shows("총 판매액 0원"));
             Assert.IsTrue(_rig.Shows("총 종이값 0원"));
             Assert.IsTrue(_rig.Shows("총 책값 0원"));
-            Assert.AreEqual("새로 시작", _rig.Gui.PanelButtons[0].Label);
+            CollectionAssert.AreEqual(GameTexts.ResultButtons(_rig.Snap).ToArray(), _rig.Gui.PanelButtons.Select(b => b.Label).ToArray(),
+                "result buttons = Core (BAD-1: retry chapter 1, from the start)");
+            Assert.AreEqual(2, _rig.Gui.PanelButtons.Count);
 
-            _rig.Key(GameKeys.Enter);
+            _rig.Place(0.5, 1.0, 200f);   // somewhere else: the retry puts the body back at the start pose
+            _rig.Key(GameKeys.Enter);    // = the first button (A3-17): RestoreChapter
             Assert.AreEqual(Overlay.None, _rig.Flow.Overlay);
             Assert.IsFalse(_rig.Snap.IsEnded);
             Assert.AreEqual(1, _rig.Snap.Day);
+            Assert.AreEqual(1, _rig.Snap.RetryCount, "F-012 AC-03");
             Assert.AreEqual(-1.6f, _rig.App.CharacterPosition.x, 0.05f);
+            Assert.AreEqual(0.0f, _rig.App.CharacterPosition.y, 0.05f);
+            Assert.AreEqual(90f, _rig.App.CharacterYaw, 0.01f);
+        }
+
+        [Test]
+        public void F012_ResultFromTheStartButton_StartsANewRun_WithTheS1Letter()
+        {
+            for (int day = 1; day <= 3; day++)
+            {
+                Assert.IsTrue(_rig.Flow.Interact(InteractTargets.Bed).Accepted);
+                Assert.IsTrue(_rig.Flow.Sleep(true).Accepted);
+                _rig.Flow.AcknowledgeSettlement();
+            }
+            _rig.Idle(0.02f);
+            Assert.AreEqual(Overlay.Result, _rig.Flow.Overlay);
+            Assert.IsTrue(_rig.Gui.Press("처음부터"));
+            Assert.AreEqual(0, _rig.Snap.RetryCount, "a new run");
+            Assert.AreEqual(Overlay.Story, _rig.Flow.Overlay, "the new run opens the S1 letter (A3-16)");
+            _rig.Idle(0.02f);
+            Assert.IsTrue(_rig.Gui.StoryCardShown);
+            _rig.CloseStories();
+            Assert.AreEqual(Overlay.None, _rig.Flow.Overlay);
+            Assert.AreEqual(1, _rig.Snap.Day);
             Assert.IsTrue(_rig.Shows(GameTexts.WalkHint), "fresh run");
         }
 
@@ -213,20 +248,23 @@ namespace Origami.Tests.PlayMode.Workshop
             _rig.Place(0.0, 1.5);
             _rig.Key(GameKeys.Interact);
             Assert.AreEqual(WorkshopMode.Bookshelf, _rig.Mode);
-            _rig.App.Book.ClickBuy(ModelIds.Dog);   // 50원 > 20원
+            _rig.App.Book.Prepare();
+            _rig.App.Book.ClickSpine(BookIds.B2);   // the B2 spine → OpenBook(B2): its locked cover
+            Assert.AreEqual(BookIds.B2, _rig.Snap.CurrentBookId);
+            _rig.App.Book.ClickBuy();               // 30원 > 20원 (F-008 AC-01)
             _rig.Idle(0.02f);
             Assert.AreEqual(20, _rig.Snap.Money);
+            CollectionAssert.DoesNotContain(_rig.Snap.OwnedBookIds, BookIds.B2);
             string text = GameTexts.RejectMessage(RejectReason.NotEnoughMoney, FoldError.None);
             Assert.AreEqual("돈이 모자라요", text);
             Assert.AreEqual(text, _rig.Gui.Toast);
             Assert.IsTrue(_rig.Shows(text));
 
-            _rig.App.Book.ClickBuy(ModelIds.Tulip);   // 20원 = 20원 → accepted
+            _rig.App.Book.ClickSpine(BookIds.B1);
+            _rig.App.Book.ClickBuy();               // B1 is owned: AlreadyOwned before the money (F-008 AC-03)
             _rig.Idle(0.02f);
-            CollectionAssert.Contains(_rig.Snap.OwnedModelIds, ModelIds.Tulip);
-            _rig.App.Book.ClickBuy(ModelIds.Tulip);
-            _rig.Idle(0.02f);
-            Assert.AreEqual("이미 가진 페이지예요", _rig.Gui.Toast);
+            Assert.AreEqual(GameTexts.RejectMessage(RejectReason.AlreadyOwned, FoldError.None), _rig.Gui.Toast);
+            Assert.AreEqual(20, _rig.Snap.Money);
         }
 
         [Test]

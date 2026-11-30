@@ -15,7 +15,7 @@ using UnityEngine.TestTools;
 namespace Origami.Tests.PlayMode.Workshop
 {
     /// <summary>
-    /// ORIGAMI-014 full-connection smoke test: one day through the real components (keys, walking, the folding table with drags,
+    /// ORIGAMI-014 full-connection smoke test (v3 values, ORIGAMI-051): one day through the real components (keys, walking, the folding table with drags,
     /// GUI texts, workshop display, camera) — sit → the 6 tutorial steps by mouse drags → finish → sleep → settlement — driven
     /// only by <see cref="OrigamiApp.ProcessFrame"/> with dt 0.02. Plus the runtime hook and a real OnGUI pass with the book.
     /// </summary>
@@ -117,7 +117,7 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.IsTrue(settlement.Lines[0].Popular);
             foreach (var line in GameTexts.SettlementLines(settlement)) Assert.IsTrue(_rig.Shows(line), line);
             Assert.IsTrue(_rig.Shows("1일차 정산"));
-            Assert.IsTrue(_rig.Shows("내일의 인기: 집"));
+            Assert.IsTrue(_rig.Shows("내일의 인기: " + GameTexts.BookTitle(BookIds.B2)), "R-015 day 2 = B2");
             Assert.AreEqual(20 + settlement.Total, _rig.Snap.Money);
             Assert.AreEqual(0, app.Workshop.DisplayedPieceCount, "the display was sold");
 
@@ -125,13 +125,14 @@ namespace Origami.Tests.PlayMode.Workshop
             _rig.Key(GameKeys.Enter);
             Assert.AreEqual(Overlay.None, _rig.Flow.Overlay);
             Assert.AreEqual(2, _rig.Snap.Day);
-            Assert.AreEqual(5, _rig.Snap.SheetsLeft);
+            Assert.AreEqual(Origami.Core.Economy.RuleConstants.DailySheets, _rig.Snap.SheetsLeft);
+            Assert.AreEqual(6, app.Workshop.WorldProps.PaperStack.SheetCount, "six sheets on the desk (v3)");
             Assert.AreEqual(-1.6f, app.CharacterPosition.x, 0.05f);
             Assert.AreEqual(0.0f, app.CharacterPosition.y, 0.05f);
-            // ORIGAMI-029: day on the calendar, the popular model on the chalkboard (no HUD lines for them).
+            // ORIGAMI-029 / v3: day on the calendar, the popular book on the chalkboard (no HUD lines for them).
             Assert.AreEqual(2, app.Workshop.WorldProps.Calendar.ShownDay);
-            Assert.AreEqual(ModelIds.House, app.Workshop.WorldProps.Board.ShownModelId);
-            Assert.IsFalse(_rig.Shows("2일차 / 7"));
+            Assert.AreEqual(BookIds.B2, app.Workshop.WorldProps.Board.ShownBookId);
+            Assert.IsFalse(_rig.Shows("2일차 / 12"));
             Assert.AreEqual((20 + settlement.Total).ToString(), _rig.Gui.HudMoneyText);
         }
 
@@ -166,7 +167,9 @@ namespace Origami.Tests.PlayMode.Workshop
             _rig.Key(GameKeys.Interact);
             Assert.AreEqual(WorkshopMode.Bookshelf, _rig.Mode);
             Assert.AreEqual(OrigamiGui.BookPlacement.Full, _rig.Gui.Book);
-            _rig.App.Book.ClickBuy(ModelIds.Dog);   // rejected → toast drawn over the book
+            _rig.App.Book.Prepare();
+            _rig.App.Book.ClickSpine(BookIds.B2);   // the locked B2 cover
+            _rig.App.Book.ClickBuy();               // 30 > 20: rejected → toast drawn over the book
             _rig.Idle(0.02f);
             Assert.AreEqual("돈이 모자라요", _rig.Gui.Toast);
 

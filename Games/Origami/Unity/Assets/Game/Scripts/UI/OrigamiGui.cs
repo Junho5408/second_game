@@ -4,7 +4,9 @@ using System.Collections.ObjectModel;
 using Origami.Core.Folding;
 using Origami.Core.Game;
 using Origami.Core.Screens;
+using Origami.Core.Story;
 using Origami.Core.Texts;
+using Origami.Runtime.Book;
 using Origami.Runtime.Gameplay;
 using UnityEngine;
 
@@ -40,6 +42,15 @@ namespace Origami.Runtime.UI
     /// black (<see cref="WakeFadeSeconds"/>). The fades start only from a settlement a frame refresh actually showed, so the CI
     /// shot hook (which sleeps inside one call) never darkens a shot. Review ORIGAMI-027 W-3: each frame refresh re-applies the
     /// app's cursor lock when <c>Cursor.lockState</c> no longer matches it (Unity released the lock behind our back).
+    /// </para>
+    /// <para>
+    /// v3 (C-394, ORIGAMI-051 = T10 minimum): the Story overlay is a paper card (<see cref="WorkshopSkin.Paper"/>, ink text) with
+    /// <c>StoryCatalog.Find(CurrentBeatId).Text</c> (S10 under the title <c>LastPageTitle</c>) and the close hint
+    /// <see cref="WorkshopTexts.StoryCloseHint"/> — E / Esc close it through <c>ScreenFlow.ProcessKeys</c>, the "닫기" button through
+    /// <c>AcknowledgeStory</c>. The Letters overlay lists <c>LetterIds</c> as buttons (→ <c>SelectLetter</c>) and shows the picked
+    /// letter (T11 finishes its look). The result buttons are <c>GameTexts.ResultButtons</c>: the first one = Enter (A3-17,
+    /// <c>RestoreChapter</c> while <c>CanRestore</c>, else <c>ConfirmNewRun</c>), "처음부터" = <c>ConfirmNewRun</c>. Prompts use
+    /// <c>GameTexts.InteractPrompt(candidate, Day)</c>.
     /// </para>
     /// </summary>
     public sealed class OrigamiGui : MonoBehaviour, IAppView
@@ -96,6 +107,9 @@ namespace Origami.Runtime.UI
         private readonly List<GuiButton> _panelButtons = new List<GuiButton>();
         private readonly List<Rect> _hits = new List<Rect>();
         private string _panelTitle = "";
+        private bool _storyCard;
+        private string _storyText = "";
+        private string _counterBook;
         private string _toast = "";
         private float _toastLeft;
         private int _seenMessage;
@@ -112,7 +126,7 @@ namespace Origami.Runtime.UI
         private float _night, _wake;
         private bool _sawSettlement;
 
-        private GUIStyle _label, _small, _title, _button, _toastStyle, _box, _moneyStyle;
+        private GUIStyle _label, _inkLabel, _small, _title, _button, _toastStyle, _box, _moneyStyle;
         private Func<string, float> _measureLabel, _measureSmall, _measureTitle;
 
         // Review 034 W-2: wrapped/measured text per box, recomputed only when the text, the style or the width changes.
@@ -167,6 +181,18 @@ namespace Origami.Runtime.UI
 
         /// <summary>Title of the open overlay panel, "" when none.</summary>
         internal string PanelTitle => _panelTitle;
+
+        /// <summary>The panel is the Story paper card (C-394).</summary>
+        internal bool StoryCardShown => _storyCard;
+
+        /// <summary>Text of the story card on screen; "" when none.</summary>
+        internal string StoryText => _storyText;
+
+        /// <summary>
+        /// F-011 AC-08: the counter screen draws today's popular book as a spine icon (book colour + shelf number) at the top right
+        /// of the panel; null when the counter is not shown or there is no popular book (day 13).
+        /// </summary>
+        internal string CounterPopularBookId => _counterBook;
 
         internal IReadOnlyList<GuiButton> SideButtons => _sideButtons;
         internal IReadOnlyList<GuiButton> PanelButtons => _panelButtons;
@@ -270,7 +296,7 @@ namespace Origami.Runtime.UI
             _hintLines.Clear();
             if (overlay == Overlay.None)
             {
-                string prompt = GameTexts.InteractPrompt(_app.InteractCandidate);
+                string prompt = GameTexts.InteractPrompt(_app.InteractCandidate, s.Day);
                 if (prompt.Length > 0) _hintLines.Add(prompt);
                 if (flow.WalkHintVisible)
                 {
@@ -437,8 +463,46 @@ namespace Origami.Runtime.UI
             _panelTitle = "";
             _panelLines.Clear();
             _panelButtons.Clear();
+            _storyCard = false;
+            _storyText = "";
+            _counterBook = null;
             switch (flow.Overlay)
             {
+                case Overlay.Story:
+                {
+                    var beat = StoryCatalog.Find(flow.CurrentBeatId);
+                    _storyCard = true;
+                    _storyText = beat != null ? beat.Text : "";
+                    if (beat != null && beat.Id == StoryBeatIds.S10) _panelTitle = StoryCatalog.LastPageTitle;
+                    if (_storyText.Length > 0) _panelLines.Add(_storyText);
+                    _panelLines.Add(WorkshopTexts.StoryCloseHint);
+                    _panelButtons.Add(new GuiButton(WorkshopTexts.Close, flow.AcknowledgeStory));
+                    return;
+                }
+                case Overlay.Letters:
+                {
+                    _panelTitle = WorkshopTexts.LettersTitle;
+                    var ids = flow.LetterIds;
+                    var picked = StoryCatalog.Find(flow.SelectedLetterId);
+                    if (picked != null)
+                    {
+                        _storyCard = true;
+                        _storyText = picked.Text;
+                        _panelLines.Add(picked.Text);
+                    }
+                    else
+                    {
+                        _panelLines.Add(ids.Count > 0 ? WorkshopTexts.LettersPick : WorkshopTexts.LettersNone);
+                    }
+                    _panelLines.Add(WorkshopTexts.StoryCloseHint);
+                    for (int i = 0; i < ids.Count; i++)
+                    {
+                        string id = ids[i];
+                        _panelButtons.Add(new GuiButton(WorkshopTexts.LetterLabel(id, i), () => flow.SelectLetter(id)));
+                    }
+                    _panelButtons.Add(new GuiButton(WorkshopTexts.Close, flow.CloseLetters));
+                    return;
+                }
                 case Overlay.Settlement:
                     if (flow.PendingSettlement != null) _panelLines.AddRange(GameTexts.SettlementLines(flow.PendingSettlement));
                     _panelButtons.Add(new GuiButton(s.IsEnded ? WorkshopTexts.ShowResult : WorkshopTexts.NextDay, flow.AcknowledgeSettlement));
@@ -462,6 +526,7 @@ namespace Origami.Runtime.UI
             switch (s.Mode)
             {
                 case WorkshopMode.Counter:
+                    _counterBook = s.PopularBookId;
                     _panelLines.AddRange(GameTexts.CounterLines(s));
                     _panelButtons.Add(new GuiButton(WorkshopTexts.Close, () => flow.CloseCounter()));
                     return;
@@ -477,10 +542,17 @@ namespace Origami.Runtime.UI
             }
         }
 
+        /// <summary>Result lines + the <c>GameTexts.ResultButtons</c> (first = Enter, A3-17): retry → RestoreChapter, "처음부터" → NewRun.</summary>
         private void AddResult(ScreenFlow flow, GameSnapshot s)
         {
             _panelLines.AddRange(GameTexts.ResultLines(s));
-            _panelButtons.Add(new GuiButton(WorkshopTexts.NewRun, flow.ConfirmNewRun));
+            var labels = GameTexts.ResultButtons(s);
+            for (int i = 0; i < labels.Count; i++)
+            {
+                bool retry = i == 0 && labels.Count > 1 && s.CanRestore;
+                _panelButtons.Add(new GuiButton(labels[i], retry ? (Action)(() => flow.RestoreChapter()) : flow.ConfirmNewRun));
+            }
+            if (_panelButtons.Count == 0) _panelButtons.Add(new GuiButton(WorkshopTexts.NewRun, flow.ConfirmNewRun));
         }
 
         private void BuildSideButtons(ScreenFlow flow, GameSnapshot s)
@@ -649,13 +721,15 @@ namespace Origami.Runtime.UI
                 float backdrop = flow.Overlay == Overlay.Settlement ? SleepFadeAlpha : Backdrop.a;
                 DrawFill(full, new Color(0f, 0f, 0f, backdrop));
                 float inner = GuiLayout.PanelBoxWidth(space) - GuiLayout.PanelPadX * 2f;
-                _panelText.SetTexts(_panelLines, _label, _measureLabel);
+                var lineStyle = _storyCard ? _inkLabel : _label;   // C-394: the story card is paper with ink text
+                _panelText.SetTexts(_panelLines, lineStyle, _measureLabel);
                 var lines = _panelText.Wrap(inner);
                 _titleText.SetText(_panelTitle, _title, _measureTitle);
                 var title = _titleText.Wrap(inner);   // "" → no lines
                 // A wrapped title takes the room of its extra lines from the body lines.
                 var panel = GuiLayout.PanelRect(space, title.Count > 0, lines.Count + Mathf.Max(0, title.Count - 1) * 2);
-                GUI.Box(panel, GUIContent.none, _box);
+                GUI.Box(panel, GUIContent.none, _storyCard ? WorkshopSkin.Paper : _box);
+                if (_counterBook != null) DrawSpineIcon(new Rect(panel.xMax - 16f - 30f, panel.y + 14f, 30f, 60f), _counterBook);
                 float y = panel.y + 16f;
                 foreach (var t in title)
                 {
@@ -664,7 +738,7 @@ namespace Origami.Runtime.UI
                 }
                 foreach (var line in lines)
                 {
-                    GUI.Label(new Rect(panel.x + GuiLayout.PanelPadX, y, inner, GuiLayout.LineHeight), line, _label);
+                    GUI.Label(new Rect(panel.x + GuiLayout.PanelPadX, y, inner, GuiLayout.LineHeight), line, lineStyle);
                     y += GuiLayout.LineHeight;
                 }
                 float gap = GuiLayout.ButtonGap;
@@ -803,6 +877,16 @@ namespace Origami.Runtime.UI
             return tex;
         }
 
+        /// <summary>The popular book's spine icon on the counter screen: the book colour with its shelf number (F-011 AC-08).</summary>
+        private void DrawSpineIcon(Rect r, string bookId)
+        {
+            var book = Origami.Core.Catalog.BookCatalog.Find(bookId);
+            if (book == null) return;
+            DrawFill(new Rect(r.x - 1f, r.y - 1f, r.width + 2f, r.height + 2f), WorkshopSkin.Brass);
+            DrawFill(r, BookColors.Of(bookId));
+            GUI.Label(r, book.Order.ToString(System.Globalization.CultureInfo.InvariantCulture), _small);
+        }
+
         private static void DrawFill(Rect r, Color c)
         {
             var old = GUI.color;
@@ -817,6 +901,8 @@ namespace Origami.Runtime.UI
             if (_label != null && _box != null && _box.normal.background != null) return;
             _label = new GUIStyle(skin.label) { fontSize = FontSize, wordWrap = false, clipping = TextClipping.Clip, padding = new RectOffset(0, 0, 0, 0) };
             _small = new GUIStyle(_label) { fontSize = SmallFontSize, alignment = TextAnchor.MiddleCenter };
+            _inkLabel = new GUIStyle(_label);
+            _inkLabel.normal.textColor = WorkshopSkin.Ink;
             _title = new GUIStyle(WorkshopSkin.Title) { fontSize = TitleFontSize, padding = new RectOffset(0, 0, 0, 0) };
             _toastStyle = new GUIStyle(_label) { alignment = TextAnchor.MiddleCenter };
             _toastStyle.normal.textColor = new Color(1f, 0.92f, 0.7f);

@@ -14,7 +14,7 @@ namespace Origami.Tests.PlayMode.WorldTests
     /// Game steps of the FEATURE_SPECS common notation for the world-prop tests (ORIGAMI-029), driven through the public
     /// <see cref="ScreenFlow"/> commands of a <see cref="WorkshopRig"/> app, then one app frame (dt 0.02) so the views refresh:
     /// <c>Ref(id)</c> (catalogue steps, ★3), <c>Var(dy)</c> (house roof by hand: dy 0.06 → ★2, 0.15 → ★1) and <c>Night</c>
-    /// (stand → bed → Enter → settlement → Enter).
+    /// (stand → bed → Enter → settlement → Enter → receipt card closed with E).
     /// </summary>
     internal static class WorldRigSteps
     {
@@ -50,7 +50,10 @@ namespace Origami.Tests.PlayMode.WorldTests
             rig.Frame(new Origami.Runtime.Gameplay.InputFrame());
         }
 
-        /// <summary>Stand up if seated, sleep at the bed, acknowledge the settlement: the next morning (or the result screen on day 7).</summary>
+        /// <summary>
+        /// Stand up if seated, sleep at the bed, acknowledge the settlement, then close the quota receipt card (S3·S5·S7·S8, v3 A3-16)
+        /// if one opened: the next morning (or the result screen when the run ended).
+        /// </summary>
         public static void Night(this WorkshopRig rig)
         {
             if (rig.Mode == WorkshopMode.Seated) rig.Stand();
@@ -60,6 +63,7 @@ namespace Origami.Tests.PlayMode.WorldTests
             rig.Key(GameKeys.Enter);
             Assert.AreEqual(Overlay.Settlement, rig.Flow.Overlay);
             rig.Key(GameKeys.Enter);
+            rig.CloseStories();
         }
 
         /// <summary>Viewport point of <paramref name="world"/> through the rig camera.</summary>

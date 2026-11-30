@@ -100,10 +100,10 @@
 | ORIGAMI-044 (T3) 책 카탈로그 | developer | COMPLETED — 책 7권·B1 4작품 27쪽, 시험 +84, 리뷰 W 1(표지 문구 머리말 → DECISIONS) |
 | ORIGAMI-045 (T4) 장·할당량·포화·정산·엔딩·이야기 표 | developer | COMPLETED — 가격 표 24×18 전부 대조, 시험 +105; 병합 후 dotnet 924/924 |
 | ORIGAMI-046 (T5) v3 Core 전환 | developer | COMPLETED — CI 46365407776: 컴파일 OK, EditMode 1029/1029; PlayMode 255/397(§15.10 예정된 빨강: PaperStackView 6장 124, Book shim 16, 기타 2 → 051/054) — 리뷰 APPROVED_WITH_WARNINGS, QA Core PASS(AC 21개 재연, 다시 하기 6→4·9→7), dotnet 966/966; 삭제 시험 대체표 `Docs/research/2026-11-30-ORIGAMI-046-deleted-tests.md` |
-| ORIGAMI-047 (T6) 보스·등불 기름·용 | developer | AWAITING_UNITY — 리뷰 반려 2회(범위 밖 시험 파일 → 범위 확장), 4차 APPROVED, QA Core PASS |
+| ORIGAMI-047 (T6) 보스·등불 기름·용 | developer | COMPLETED — CI 46376441262 컴파일·EditMode 1200/1200 — 리뷰 반려 2회(범위 밖 시험 파일 → 범위 확장), 4차 APPROVED, QA Core PASS |
 | ORIGAMI-048 (T7) B2·B3 7작품 | developer | COMPLETED — 범위 밖 옛 시험(B3 2쪽=강아지)을 047이 고친 뒤 재리뷰·QA 통과 |
 | ORIGAMI-049 (T8) B4·B5 8작품 | developer | COMPLETED — 192쌍 일치도 대조 |
-| ORIGAMI-051 (T10) 책장·가격표·달력·6장 화면 | developer | AWAITING_UNITY |
+| ORIGAMI-051 (T10) 책장·가격표·달력·6장 화면 | developer | FIX_REQUIRED — CI 46376441262 PlayMode 411/415(실패 2: 저녁 띠 시험 5장 기준, 달력 오늘 테두리가 측정 영역 침범 + OnGUI 미검증 2) |
 | ORIGAMI-050, 052..055 | 각 담당 | BACKLOG — T5 전환 → T6∥T7∥T8∥T10 → T9·T11 → T13 → T12 → T14 QA |
 
 - 수치(balance_check): 할당량 여유 ×3.52/×3.85/×1.92/×1.88, 보스 승률 86.8%(기름 97.3%), 플레이 약 124분(83~175).

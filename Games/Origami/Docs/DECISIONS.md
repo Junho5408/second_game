@@ -109,3 +109,4 @@
 | 2026-11-30 | 「마지막 쪽 — 용」은 9자, 이야기·엔딩 문구 합계 536자(예산 600 안). GAME_RULES R-024·INTERFACE_CONTRACTS C-340의 '8자·535자'는 다음 문서 동기화 작업에서 정정, 코드 주석은 046에서 | 리뷰 045 W-1, 동작 영향 없음 | Orchestrator |
 | 2026-11-30 | `RunEndReason.Completed` 삭제는 046에서 047(T6)로 이월, 047 범위에 RunEndReason.cs·GT/Endings/EndingRulesTests.cs 추가 | 046 범위 밖 시험 파일이 사용; T6은 엔딩 시험을 어차피 다룸(046 리뷰 W-1) | Orchestrator |
 | 2026-11-30 | 046 Core 열린 선택: 파산 끝은 새날 종이 6장 유지, 할당량 실패 끝은 정산한 날 종이 유지; RunSetup은 중복·미보유·모르는·음수 판매 기록 거부; 이야기 대기열은 다른 덮개가 없을 때만 열림(영수증은 AcknowledgeSettlement 뒤) | C-350이 비워 둔 부분, 규칙과 충돌 없음(리뷰 통과) | developer → Orchestrator 승인 |
+| 2026-11-30 | ARCHITECTURE.md:212 저녁 띠 '1 − 쓴 종이/5' → '/DailySheets(6)' 정정은 다음 architect 문서 동기화(C-340 8/535 정정과 함께) | 코드는 이미 DailySheets 사용(051 QA) | Orchestrator |

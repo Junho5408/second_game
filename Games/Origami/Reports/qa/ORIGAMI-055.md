@@ -89,3 +89,17 @@ Details, steps and evidence for each bug are in the track reports.
 | artifact 15372107380 `metrics.json` | `boss_window` vignette 1.658, warning present |
 | `python3 studio/scripts/check_meta.py Games/Origami/Unity` | OK |
 | `python3 studio/scripts/check_scope.py Origami ORIGAMI-055 --role qa` | OK |
+
+## 7. Post-review QA pass (task in QA)
+
+- Review `Reports/review/ORIGAMI-055.md`: **APPROVED_WITH_WARNINGS**. W-1 (about 31 s of dotnet runtime) has the reviewer's recommendation
+  "no change needed now; check the EditMode duration in the CI run", so the EditMode step time will be checked when the CI result is read.
+  W-2 (duplicated median table/helpers) is optional maintenance. It does not change behaviour, so the test files were not touched in this pass.
+  W-3 is a spec note for game-designer (GAME_RULES R-025) and does not belong in a test file.
+- Re-run on HEAD `be30af8`: `bash studio/scripts/verify_core.sh Origami` → Passed 1258, Failed 0, `== Origami: PASS ==`;
+  `check_meta.py Games/Origami/Unity` → OK.
+- BUG-055-gates-1: ORIGAMI-058 (`aae622c`, a check_shots vignette exemption for `boss_window`) has been committed and reviewed, but it is not
+  COMPLETED. AC-3 "screenshots strict" depends on it. The CI judgement must use a run that also contains the ORIGAMI-058 commits.
+- **Status: QA → AWAITING_UNITY**, with `unity-compile / unity-editmode / unity-playmode / unity-build = pending`. The Orchestrator should push and then run
+  `unity.yml` with `game=Origami` on a commit that contains `be30af8` (or later). After that run, QA reads the CI result, runs `check_shots.py --strict` on the
+  player shots, and settles the task.

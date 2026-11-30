@@ -26,10 +26,11 @@
   "priority": "critical",
   "result": {
     "commit": "6fc7615",
-    "docs": "ARCHITECTURE §15, INTERFACE_CONTRACTS C-320..C-399, DATA_STRUCTURE D-310..D-370, CODING_CONVENTION v3"
+    "docs": "ARCHITECTURE §15, INTERFACE_CONTRACTS C-320..C-399, DATA_STRUCTURE D-310..D-370, CODING_CONVENTION v3",
+    "review": "fail"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "ORIGAMI-042",
   "title": "v3 기술 문서: 책 카탈로그·할당량·스냅샷·스토리·보스·엔딩 인터페이스",
   "verification": [

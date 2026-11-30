@@ -3,7 +3,9 @@
     "Scripted full-run Core tests: median hand reaches GOOD; weak hand hits BAD-1 at Q3; rushed hand at Q2; RestoreChapter restores the exact state; boss win and loss; TRUE ending path",
     "balance_check.py all v3 modes ALL PASS; check_content_tables.py --fresh OK",
     "Unity CI run containing unity (Origami) with all commits: compile, EditMode, PlayMode (only known inconclusive allowed), Windows build, screenshots strict",
-    "Playtime estimate from scripted runs reported against the 2-hour target; Finish performance with 25 references measured once"
+    "Playtime estimate from scripted runs reported against the 2-hour target; Finish performance with 25 references measured once",
+    "ARCHITECTURE §15.9 handover: v3 shadow-model fuzz (random legal/illegal command sequences vs an independent model of GAME_RULES; rejected commands leave the snapshot unchanged; determinism) and v3 spec QA transcription tests",
+    "Screenshots: run studio check_shots.py --strict locally on the CI player shots (the workflow step is report-only) and report the result"
   ],
   "agent": "qa-engineer",
   "base_commit": null,
@@ -23,7 +25,7 @@
   "priority": "critical",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "ORIGAMI-055",
   "title": "v3 전체 QA: 12일 전체 런 시나리오·결말 4종·다시 하기·판정 관문·Unity CI 전체",
   "verification": [

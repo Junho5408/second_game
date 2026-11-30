@@ -108,7 +108,7 @@
 | ORIGAMI-053 (T13) 효과음 hit·lamp_out, 책 색 | content-designer | COMPLETED — CI 46384796176: PlayMode 416 + 2 OnGUI 미검증, AudioSet 35/35, 빌드 15360059842 |
 | ORIGAMI-052 (T11) 편지·영수증·결과 화면·다시 하기·기름 + shim 삭제 | developer | COMPLETED — 범위 문제로 리뷰 반려 후 해소, CI 버그 1(편지 기준점) 수정, CI 46392863716: EditMode 1228/1228, PlayMode 434 + 2 OnGUI 미검증, 빌드 15363849837 |
 | ORIGAMI-056 기술 문서 동기화 | architect | COMPLETED — shim 삭제·C-340 536자·저녁 띠 /DailySheets·A3-19/A3-20 |
-| ORIGAMI-054 (T12) 보스 밤 연출 | developer | FIX_REQUIRED — 범위(버전 시험) + 보스 요구 HUD 인셋 추가 |
+| ORIGAMI-054 (T12) 보스 밤 연출 | developer | COMPLETED — 범위 2회·CI 버그 1(샷 날짜 범위) 수정, CI 46405288765: EditMode 1278/1278, PlayMode 450 + 3 OnGUI 미검증, 빌드 15372221981, 보스 샷 2장·HUD 인셋 확인 |
 | ORIGAMI-055 전체 QA | qa-engineer | BACKLOG | BACKLOG — T5 전환 → T6∥T7∥T8∥T10 → T9·T11 → T13 → T12 → T14 QA |
 
 - 수치(balance_check): 할당량 여유 ×3.52/×3.85/×1.92/×1.88, 보스 승률 86.8%(기름 97.3%), 플레이 약 124분(83~175).

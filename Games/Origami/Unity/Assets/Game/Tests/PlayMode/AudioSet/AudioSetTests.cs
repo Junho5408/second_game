@@ -10,7 +10,8 @@ using UnityEngine.TestTools;
 namespace Origami.Tests.PlayMode.AudioSet
 {
     /// <summary>
-    /// ORIGAMI-030: the sound set (CONTENT_SPECS §6.9, ARCHITECTURE §14.10, Audio/CREDITS.md). Every key loads from
+    /// ORIGAMI-030 (v3 set: ORIGAMI-053 adds `hit` ×2 and `lamp_out` ×1): the sound set (CONTENT_SPECS §6.9,
+    /// ARCHITECTURE §14.10, Audio/CREDITS.md). Every key loads from
     /// Resources as an AudioClip that is mono 44.1 kHz with a length in range; the two loops are at least 10 s long and
     /// run from the last sample into the first without a click; the folder holds exactly these files, ≤ 3 MB in total,
     /// each listed in Audio/CREDITS.md. Keys are written out here (not taken from SoundIds, which the sound-wiring task
@@ -23,7 +24,7 @@ namespace Origami.Tests.PlayMode.AudioSet
         {
             ("amb_room", 0), ("amb_fire", 0), ("step", 4), ("chair", 2), ("paper_take", 1), ("paper_fold", 3),
             ("paper_crease", 2), ("paper_flip", 1), ("paper_unfold", 2), ("paper_crumple", 2), ("finish_chime", 1),
-            ("book", 2), ("page_turn", 2), ("coin", 3), ("sleep", 1),
+            ("book", 2), ("page_turn", 2), ("coin", 3), ("sleep", 1), ("hit", 2), ("lamp_out", 1),
         };
 
         public const int Frequency = 44100;
@@ -47,18 +48,20 @@ namespace Origami.Tests.PlayMode.AudioSet
         }
 
         [Test]
-        public void ListHas15IdsAnd28Files()
+        public void ListHas17IdsAnd31Files()
         {
-            Assert.AreEqual(15, Sounds.Length);
+            Assert.AreEqual(17, Sounds.Length);
             Assert.AreEqual(2, LoopKeys.Count());
-            Assert.AreEqual(26, OneShotKeys.Count());
+            Assert.AreEqual(29, OneShotKeys.Count());
+            Assert.AreEqual(31, AllKeys.Count());
+            Assert.AreEqual(AllKeys.Count(), AllKeys.Distinct().Count(), "duplicate key");
         }
 
         [Test, TestCaseSource(nameof(OneShotKeys))]
         public void OneShotLoadsMonoInRange(string key)
         {
             var clip = Load(key);
-            Assert.AreEqual(1, clip.channels, "channels");
+            Assert.AreEqual(1, clip.channels, "channels (lamp_out is a 3D sound and must be mono)");
             Assert.AreEqual(Frequency, clip.frequency, "frequency");
             Assert.That(clip.length, Is.InRange(OneShotMin, OneShotMax), "length (s)");
             Assert.Greater(clip.samples, 0);

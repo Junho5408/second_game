@@ -1,6 +1,6 @@
 # QA ORIGAMI-053: v3 content: `hit`/`lamp_out` sounds, book colours, book descriptions
 
-Result: **PASS (local)**. Status: **AWAITING_UNITY** (`unity-playmode=pending`). There is one known PlayMode blocker (BUG-ORIGAMI-053-1).
+Result: **PASS (local)**. Status: **AWAITING_UNITY** (`unity-playmode=pending`). BUG-ORIGAMI-053-1 is fixed in the test file by QA (pass 2 below). CI still has to run it.
 Commits tested: 920e466, 9c5b96d (review 8512e43) · branch claude/serene-fermat-4bwjlo · QA date 2026-11-30
 
 ## Commands run
@@ -27,7 +27,7 @@ Commits tested: 920e466, 9c5b96d (review 8512e43) · branch claude/serene-fermat
 | 1i | Book descriptions equal CONTENT and `V3_TEXT`, meaning unchanged | PASS | descriptions were not changed: the diff touches only the 6 hex literals in Core. `check_content_tables --fresh` OK |
 | 1j | Core tests still pass | PASS | 1172/1172 |
 | 2 | check_scope OK; verify_core PASS; `.meta` present | PASS | implementer scope OK (review report). verify_core and check_meta above |
-| - | `unity-playmode` | PENDING | CI not run. It is expected to fail until BUG-ORIGAMI-053-1 is fixed |
+| - | `unity-playmode` | PENDING | CI not run. The test list was updated in pass 2 (BUG-ORIGAMI-053-1 fixed in the test) |
 
 ## Bugs
 ### BUG-ORIGAMI-053-1: PlayMode audio-set test still expects the v2 set (Medium)
@@ -39,10 +39,27 @@ Commits tested: 920e466, 9c5b96d (review 8512e43) · branch claude/serene-fermat
 - Actual: `Tests/PlayMode/AudioSet/AudioSetTests.cs` `Sounds` still lists 15 ids. `FolderHoldsExactlyTheSetWithinBudget` does `CollectionAssert.AreEqual(expected 28 names, actual 31 names)`, so it fails. `ListHas15IdsAnd28Files` keeps passing with stale counts. The new files also escape the mono/length checks in `OneShotLoadsMonoInRange` and the credits check.
 - Evidence: source inspection of lines 22-27 and 147-156. The folder listing shows 31 `.ogg` files. This was also flagged in the task notes and as review W-1.
 - Reproducibility: deterministic (by code reading; CI has not run it yet).
+- Status: **fixed in the test file (QA pass 2)**, waiting for CI.
 - Fix: add `("hit", 2), ("lamp_out", 1)` and update the counts to 17 / 2 / 29. This is a Tests/PlayMode file. QA did not edit it now because the ORIGAMI-051 CI run is in progress and Tests/PlayMode must not be touched. The Orchestrator should have it updated (by QA or T12/ORIGAMI-054) before running unity.yml for this task.
 
 ## Tests added
-None. The fix needed is in Tests/PlayMode, which is frozen during the ORIGAMI-051 CI run.
+None in pass 1 (Tests/PlayMode was frozen during the ORIGAMI-051 CI run). See pass 2.
+
+## Pass 2 (2026-11-30): BUG-ORIGAMI-053-1 test update
+Changed only `Unity/Assets/Game/Tests/PlayMode/AudioSet/AudioSetTests.cs`. No other Tests/PlayMode file was touched (ORIGAMI-052 owns Workshop/World/Audio/Book).
+- `Sounds` gets `("hit", 2), ("lamp_out", 1)`, which matches CONTENT §6.9 rows 753-754 (variant counts 2 / 1).
+- `ListHas15IdsAnd28Files` is renamed to `ListHas17IdsAnd31Files`. It asserts 17 ids, 2 loops and 29 one-shots. It also gets two new checks: `AllKeys` = 31, and no duplicate key. No assertion was removed or loosened.
+- The new keys `hit_1`, `hit_2` and `lamp_out_1` now go through these checks:
+  - `OneShotLoadsMonoInRange` (TestCaseSource): mono, 44.1 kHz, 0.1-2.0 s. The channel message now says lamp_out is 3D and must be mono.
+  - `FolderHoldsExactlyTheSetWithinBudget`: exact 31-name set, ≤ 3 MB.
+  - `EveryFileIsCreditedAsCc0`.
+- Every expectation was checked against the real files with a script that parses the edited `Sounds` list:
+  - Key list: 17 ids / 2 loops / 29 one-shots / 31 keys.
+  - The expected file set equals the 31 `.ogg` files in `Audio/Resources/Audio/` (exact match), 561,361 B in total.
+  - All 31 keys appear in `Audio/CREDITS.md` as `` `<key>.ogg` ``.
+  - `ffprobe`: all 29 one-shots are 44,100 Hz, 1 ch, 0.151-1.460 s (hit_1 0.250, hit_2 0.210, lamp_out_1 0.760). The loops are 12.0 s and 24.0 s, mono, which is in 10-30 s.
+  - The importer `.meta` of the new files matches the existing ones apart from the GUID.
+- Local compile: the file was compiled alone against the CI player DLLs (`ci12` Origami-windows-build `Managed/`) + NUnit 3.14 + the UnityTest stub, netstandard2.1 / C# 9 → 0 warnings, 0 errors. This compile is not a Unity run. `unity-playmode` stays pending until CI runs it.
 
 ## Untested areas
 - Subjective sound character ("종이 찢어지듯", "불꽃이 훅 꺼지는"). Only the metrics and processing notes were checked.

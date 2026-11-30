@@ -4,7 +4,7 @@
     "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)"
   ],
   "agent": "content-designer",
-  "base_commit": null,
+  "base_commit": "bf530d32993fb0e0a0a600b27aa21b2a0ed85836",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-050"
@@ -17,11 +17,15 @@
     "Games/Origami/Docs/design/balance_check.py",
     "V3_TEXT"
   ],
-  "notes": [],
+  "notes": [
+    "hit_1/hit_2/lamp_out_1 added (CC0 LP/RS/RD/PF, total 561,361 B); 7 distinct book colours (owned luma>=0.357 vs locked<=0.21); descriptions unchanged. OPEN: Tests/PlayMode/AudioSet/AudioSetTests.cs (T12 scope) still lists 15 ids/28 files and checks the folder holds exactly those files -> will fail in unity-playmode until T12 adds (hit,2),(lamp_out,1)."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "commit": "920e466"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-053",
   "title": "v3 콘텐츠: 효과음 `hit`·`lamp_out`, 책 색, 책 설명 다듬기",
   "verification": [

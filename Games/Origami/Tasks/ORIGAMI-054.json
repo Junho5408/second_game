@@ -39,15 +39,20 @@
     "review: moved to REVIEW by code-reviewer (developer stopped at scope blocker)",
     "review r1 CHANGES_REQUESTED: only B-1 GameInfo.Version 3.0.0 blocked by RoomLayoutTests.cs scope (scope blocker); warnings W-1..W-5 in Reports/review/ORIGAMI-054.md",
     "fix r1: Version 3.0.0 (+RoomLayoutTests/GameInfoTests/WorkshopSmokeTests), boss HUD inset (OrigamiGui.BossInsetRect bottom-right, BossView.RasterPlate) + PlayMode BossHudInsetTests, W-4 fixed",
-    "review r2 APPROVED_WITH_WARNINGS: B-1 resolved, HUD inset AC met; W-6 DECISIONS row for inset, W-7 ARCHITECTURE:268 version (056), W-2/W-3/W-5 open"
+    "review r2 APPROVED_WITH_WARNINGS: B-1 resolved, HUD inset AC met; W-6 DECISIONS row for inset, W-7 ARCHITECTURE:268 version (056), W-2/W-3/W-5 open",
+    "qa r1: local checks pass (verify_core 1166/1166, check_meta OK, core/rt/pm/rd 0 errors vs CI DLLs), no bugs; QA test BossQaTests (A3-18 pause in boss night) added; unity-* pending CI"
   ],
   "priority": "critical",
   "result": {
     "core-tests": "pass",
-    "review": "pass"
+    "review": "pass",
+    "unity-build": "pending",
+    "unity-compile": "pending",
+    "unity-editmode": "pending",
+    "unity-playmode": "pending"
   },
   "retry_count": 1,
-  "status": "QA",
+  "status": "AWAITING_UNITY",
   "task_id": "ORIGAMI-054",
   "title": "v3 Runtime: 보스 밤 연출 (창 그림자·등불 꺼짐·HP 조각·용의 몸·새벽빛·13일 덧문)",
   "verification": [

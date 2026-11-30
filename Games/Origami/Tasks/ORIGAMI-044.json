@@ -27,15 +27,17 @@
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Book/BookPagesV3Tests.cs"
   ],
   "notes": [
-    "verify_core 819/819 PASS (baseline 735), check_meta OK, check_scope OK. Techniques of plane/house/dog/tulip/cicada = CONTENT §1 overview without the 'v2 그대로(…):' prefix (assumption). Temporary book colours (T13 finalises)."
+    "verify_core 819/819 PASS (baseline 735), check_meta OK, check_scope OK. Techniques of plane/house/dog/tulip/cicada = CONTENT §1 overview without the 'v2 그대로(…):' prefix (assumption). Temporary book colours (T13 finalises).",
+    "QA PASS: verify_core 819/819, check_meta OK, all AC pass, no bugs (Reports/qa/ORIGAMI-044.md)"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
+    "qa": "pass",
     "review": "pass"
   },
   "retry_count": 0,
-  "status": "QA",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-044",
   "title": "v3 Core: 책 카탈로그·책 쪽 (추가만)",
   "verification": [

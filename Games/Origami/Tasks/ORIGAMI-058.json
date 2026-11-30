@@ -5,7 +5,7 @@
     "Usage docstring updated; other games' behaviour unchanged"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "0827f144a5ba2d9ae20d78bf5d097de0a1c907da",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-054"
@@ -14,11 +14,15 @@
   "file_scope": [
     "studio/scripts/check_shots.py"
   ],
-  "notes": [],
+  "notes": [
+    "VIGNETTE_EXEMPT={'boss_window'} (exact stem, vignette only); missing DIR: strict exit 2, report-only exit 0 if all missing; --json/--contact-sheet parents created; OSError on outputs -> exit 2"
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "review": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "QA",
   "task_id": "ORIGAMI-058",
   "title": "check_shots: 어두운 중심 샷(boss_window) vignette 예외 + 샷 폴더 없을 때 오류 처리",
   "verification": [

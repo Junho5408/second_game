@@ -93,3 +93,53 @@ Unity EditMode, PlayMode and build were not run here. They are left to CI (unity
 ## Status
 
 REVIEW → QA (`review=pass`).
+
+---
+
+# Round 3: BUG-ORIGAMI-054-1 fix (c057872)
+
+- Branch: claude/serene-fermat-4bwjlo. This round reviews c057872, after the Orchestrator scope change 8e7bb0b that added `Tests/EditMode/Render/RenderSetupTests.cs`.
+- **Result: APPROVED_WITH_WARNINGS.** The fix is correct and minimal, and it does not weaken the test. Warnings W-2, W-3, W-5, W-6 and W-7 from round 2 are still open. There is one new minor warning, W-8.
+
+## Verification run by the reviewer
+
+| Command | Result |
+|---|---|
+| `python3 studio/scripts/check_scope.py Origami ORIGAMI-054` | `OK` |
+| `bash studio/scripts/verify_core.sh Origami` | `== Origami: PASS ==` (Core.Tests 1215/1215) |
+| `python3 studio/scripts/check_meta.py Games/Origami/Unity` | `OK` |
+
+Unity EditMode was not run here; CI decides the unity-* items. The developer's note says an extracted copy of the test passes against the CI DLLs, and the old bound reproduces the CI failure. The reviewer did not rerun that.
+
+## Change
+
+`Tests/EditMode/Render/RenderSetupTests.cs` changed by 5 lines (+), 1 line (-), in `ShotPoses_CoverTheFiveViews_WithValidRows`:
+
+- **Bound.** `Is.InRange(1, 7)` → `Is.InRange(1, RuleConstants.BossDay)`.
+  - The value comes from a Core constant, as the acceptance criterion prefers.
+  - The Render EditMode asmdef already referenced `Origami.Core`, so no asmdef change was needed. Only `using Origami.Core.Economy;` was added.
+- **New check 1.** `Day == BossDay` ⇒ the name starts with `boss_`.
+- **New check 2.** The name starts with `boss_` ⇒ `Day == BossDay`. This goes further than the criterion: it pins the boss rows to the boss day in both directions.
+
+## Assessment
+
+- **Is the change limited to the boss day?** Yes.
+  - Day 13 is now accepted only for `boss_*` rows.
+  - Days 0 and below, and days 14 and above, are still rejected.
+  - The upper bound also allows days 8..12 for non-boss rows. These are valid v3 work days: `RuleConstants.WorkDays = 12`, "v3 run length: 12 work days ... and the boss night on day 13". The old `7` was the v2 run length, so allowing 8..12 corrects a stale bound. It does not loosen the test.
+- **Current data passes.**
+  - `ShotPoses.All` has `bed` on day 2, `calendar` on day 4, all other rows on default day 1, and `boss_window` and `boss_dragon` on day 13.
+  - Names are ASCII and regex-validated, so `StartsWith` without an explicit `StringComparison` is safe here.
+- **Scope.** The only code file in the commit is `RenderSetupTests.cs`, which is in `file_scope`. The task file changes are limited to status and notes.
+- **Regression.** None. The change is test-only, and the other assertions are unchanged.
+
+## New warning (non-blocking)
+
+- **W-8: duplicate boss-day constant.**
+  - Where: `Scripts/Systems/ShotPoses.cs:95` has `private const int BossDay = 13;`, which duplicates `Origami.Core.Economy.RuleConstants.BossDay`.
+  - Impact: if the run length changes, the two values can drift apart. The test would catch the drift (check 2 fails), so the risk is low.
+  - Fix: in a later touch of `ShotPoses.cs`, use `RuleConstants.BossDay`. Runtime already references Core. This is optional and was not part of the BUG-054-1 fix.
+
+## Status
+
+REVIEW → QA (`review=pass`). `unity-editmode` still has to be re-verified by a CI `unity` run that includes c057872.

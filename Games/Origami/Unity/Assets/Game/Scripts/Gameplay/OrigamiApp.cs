@@ -1,4 +1,5 @@
 using System.Text;
+using Origami.Core.Boss;
 using Origami.Core.Catalog;
 using Origami.Core.Economy;
 using Origami.Core.Folding;
@@ -33,6 +34,12 @@ namespace Origami.Runtime.Gameplay
     /// ORIGAMI-022 internal debug/CI hooks for <c>Systems/ShotTour</c>: <see cref="CameraRigSuspended"/> (skip step 5) and
     /// <see cref="DebugApplyState"/> (reach a given state through the public <c>ScreenFlow</c> commands).
     /// Tests call ProcessFrame directly with a fixed dt (A2-5) and never use <see cref="InputReader"/>.
+    /// </para>
+    /// <para>
+    /// v3 T12 (C-393, ORIGAMI-054): the boss night (mode Boss, entered by the day-13 table E through <c>ProcessKeys</c>) is handled
+    /// like Seated (<see cref="SitsAtTable"/>): body at the chair, the same 0.6 s blend to the fold view, the table gets the pointer,
+    /// the cursor is free; there is no stand-up. Leaving it for the result moves the body to the stand-up point — facing the opened
+    /// door (<see cref="DoorPoint"/>, the dawn light) after a won night. The book's BOSS spine follows <c>Snapshot.BossPageAvailable</c>.
     /// </para>
     /// </summary>
     /// <remarks>
@@ -213,7 +220,7 @@ namespace Origami.Runtime.Gameplay
 
             // (4) table, (5) camera.
             // Outside the seated mode the pointer is not passed on (no orbit/zoom of the seated view while walking).
-            _table.ProcessFrame(flow.Snapshot.Mode == WorkshopMode.Seated ? frame.Pointer : new PointerFrame(), dt);
+            _table.ProcessFrame(SitsAtTable(flow.Snapshot.Mode) ? frame.Pointer : new PointerFrame(), dt);
             if (!CameraRigSuspended) _rig.Tick(dt);
 
             // (6) aim and highlight, (7) room.
@@ -230,6 +237,12 @@ namespace Origami.Runtime.Gameplay
             ApplyCursor();
             View?.Refresh(dt);
         }
+
+        /// <summary>
+        /// The body sits at the table: Seated, or the boss night (v3 C-393, T12 — the boss mode is the seated fold view, the same
+        /// 0.6 s blend, the same table pointer; there is no stand-up).
+        /// </summary>
+        public static bool SitsAtTable(WorkshopMode mode) => mode == WorkshopMode.Seated || mode == WorkshopMode.Boss;
 
         /// <summary>
         /// View-relative move (x = right, y = forward) → world (x, z) for <paramref name="yawDegrees"/>:
@@ -289,6 +302,8 @@ namespace Origami.Runtime.Gameplay
         /// ORIGAMI-029 (review W-2): <paramref name="displayPieces"/> (0..6, default 0) finished pieces on today's counter display —
         /// while fewer are shown: sit, clear the table, take a sheet and fold an owned model by its catalogue steps (★3), finish —
         /// so the price tags and the counter appear in the CI shots. More pieces than asked → new run first. Stops when Core refuses.
+        /// v3 T12 (C-198 boss rows): <paramref name="day"/> 13 goes through <see cref="DebugBossState"/> — the scripted 12-day run to
+        /// the boss eve, and when <paramref name="seated"/> the boss night with <paramref name="displayPieces"/> (0..4) ★3 demand hits.
         /// Not used by gameplay.
         /// </summary>
         internal string DebugApplyState(bool seated, bool sheet, int day, int displayPieces = 0)
@@ -300,6 +315,11 @@ namespace Origami.Runtime.Gameplay
             displayPieces = Mathf.Clamp(displayPieces, 0, RuleConstants.DailySheets);
 
             DebugCloseOverlays(log);
+            if (day == RuleConstants.BossDay)
+            {
+                DebugBossState(log, seated, sheet, displayPieces);
+                return DebugFinish(log);
+            }
             bool tooMany = displayPieces > 0 && f.Snapshot.Day == day && f.Snapshot.Display.Count > displayPieces;
             if (f.Snapshot.IsEnded || day < f.Snapshot.Day || tooMany)
             {
@@ -349,15 +369,126 @@ namespace Origami.Runtime.Gameplay
                 DebugToWalking(log);
             }
             DebugCloseOverlays(log);
+            return DebugFinish(log);
+        }
 
+        /// <summary>Applies the reached state to the view at once and ends the trace ("=> day … overlay …" + the boss state if any).</summary>
+        private string DebugFinish(StringBuilder log)
+        {
+            var f = _flow;
             SyncMode();
             _rig.Snap();   // a debug state never blends
             RefreshWorkshop();
+            _workshop.Boss.SettleNow();   // T12: lamps at their level, no scrap still falling in a shot
             _table.FinishAnimationNow();
             _sound.Rebaseline();   // a debug jump makes no sounds
             var s = f.Snapshot;
             log.Append($"=> day {s.Day} mode {s.Mode} sheet {(s.Sheet != null)} display {s.Display.Count} overlay {f.Overlay}");
+            if (s.Boss != null) log.Append($" boss {s.Boss.Phase} hp {s.Boss.Hp} lamps {s.Boss.Lamps} sheets {s.Boss.SheetsLeft}");
             return log.ToString();
+        }
+
+        /// <summary>Work days of the day-13 debug run: B1 days 1–5, then (after buying B6 on the morning of day 6) B6 days 6–12.</summary>
+        private static readonly string[] DebugB1Day =
+            { ModelIds.House, ModelIds.Plane, ModelIds.Envelope, ModelIds.Hat, ModelIds.House, ModelIds.Plane };
+
+        private static readonly string[] DebugB6Day =
+            { ModelIds.Cicada, ModelIds.Tulip, ModelIds.Cicada, ModelIds.Tulip, ModelIds.House, ModelIds.Plane };
+
+        /// <summary>
+        /// Debug/CI (T12 boss shots, C-198 <c>boss_window</c>/<c>boss_dragon</c>): day 13. A run that is not on its boss eve (or whose
+        /// boss night cannot reach the asked state) starts again and plays the 12 work days by script (six ★3 pieces a day, every quota
+        /// paid — the same script as the PlayMode boss tests). Walking = the boss eve. Seated = the boss night (<c>StartBoss</c>, S9
+        /// closed) after <paramref name="hits"/> (0..4) ★3 hits on the demands (4 = HP 0 → phase 2, S10 closed), then a boss sheet on
+        /// the table or not. Stops where Core refuses.
+        /// </summary>
+        private void DebugBossState(StringBuilder log, bool seated, bool sheet, int hits)
+        {
+            var f = _flow;
+            hits = Mathf.Clamp(hits, 0, 4);
+            var s = f.Snapshot;
+            bool eve = !s.IsEnded && s.Day == RuleConstants.BossDay && s.Boss == null;
+            bool night = !s.IsEnded && s.Boss != null && !s.Boss.IsOver && seated && s.Boss.Hits <= hits;
+            if (!eve && !night)
+            {
+                DebugToWalking(log);
+                if (!f.Snapshot.IsEnded)
+                {
+                    f.OpenPause();
+                    f.RequestNewRun();
+                }
+                f.ConfirmNewRun();
+                log.Append("newRun ");
+                DebugCloseOverlays(log);
+                for (int d = 1; d < RuleConstants.BossDay && !f.Snapshot.IsEnded; d++)
+                {
+                    if (d == 6)
+                    {
+                        DebugNote(log, "shelf", f.Interact(InteractTargets.Bookshelf));
+                        DebugNote(log, "buyB6", f.BuyBook(BookIds.B6));
+                        DebugNote(log, "closeShelf", f.CloseBook());
+                    }
+                    DebugNote(log, "sit", f.Interact(InteractTargets.Table));
+                    foreach (var id in d <= 5 ? DebugB1Day : DebugB6Day) DebugFoldAndFinish(log, id);
+                    DebugToWalking(log);
+                    DebugNote(log, "bed", f.Interact(InteractTargets.Bed));
+                    DebugNote(log, "sleep", f.Sleep(true));
+                    DebugCloseOverlays(log);
+                }
+            }
+            SyncMode();   // the run / day change first (morning position), then the boss mode below (chair)
+            if (!seated)
+            {
+                DebugToWalking(log);
+                return;
+            }
+            if (f.Snapshot.Boss == null) DebugNote(log, "startBoss", f.StartBoss());
+            DebugCloseOverlays(log);
+            for (int guard = 0; guard < 8; guard++)
+            {
+                var boss = f.Snapshot.Boss;
+                if (boss == null || boss.IsOver || boss.Phase != BossPhase.Demands || boss.Hits >= hits) break;
+                if (f.Snapshot.Sheet != null) DebugNote(log, "discard", f.Discard());
+                if (!DebugFoldAndFinish(log, boss.CurrentDemandId)) break;
+                DebugCloseOverlays(log);   // S10 after the last hit
+            }
+            var b = f.Snapshot.Boss;
+            if (b == null || b.IsOver) return;
+            if (sheet && f.Snapshot.Sheet == null) DebugNote(log, "take", f.TakeSheet());
+            else if (!sheet && f.Snapshot.Sheet != null) DebugNote(log, "discard", f.Discard());
+        }
+
+        /// <summary>Debug: takes a sheet, folds <paramref name="id"/> by its catalogue steps (★3) and finishes it. False when Core refused a step.</summary>
+        private bool DebugFoldAndFinish(StringBuilder log, string id)
+        {
+            var f = _flow;
+            var model = ModelCatalog.Find(id);
+            if (model == null) return false;
+            if (f.Snapshot.BookOpen) DebugNote(log, "closeBook", f.CloseBook());
+            var take = f.TakeSheet();
+            if (!take.Accepted)
+            {
+                DebugNote(log, "take", take);
+                return false;
+            }
+            foreach (var step in model.Steps)
+            {
+                CommandResult r;
+                switch (step.Kind)
+                {
+                    case FoldStepKind.Crease: r = f.Crease(step.Grab, step.Drop, step.Layers); break;
+                    case FoldStepKind.Flip: r = f.Flip(); break;
+                    default: r = f.Fold(step.Grab, step.Drop, step.Mountain, step.Layers); break;
+                }
+                if (!r.Accepted)
+                {
+                    DebugNote(log, "fold:" + id, r);
+                    return false;
+                }
+            }
+            var finish = f.Finish();
+            if (!finish.Accepted) DebugNote(log, "finish:" + id, finish);
+            return finish.Accepted;
         }
 
         /// <summary>Debug/CI (review 029 W-2): folds owned models (catalogue steps) and finishes them until the display shows <paramref name="pieces"/>.</summary>
@@ -372,34 +503,11 @@ namespace Origami.Runtime.Gameplay
                     DebugNote(log, "sit", f.Interact(InteractTargets.Table));
                     if (f.Snapshot.Mode != WorkshopMode.Seated) return;
                 }
-                if (f.Snapshot.BookOpen) DebugNote(log, "closeBook", f.CloseBook());
                 if (f.Snapshot.Sheet != null) DebugNote(log, "discard", f.Discard());
-                var take = f.TakeSheet();
-                DebugNote(log, "take", take);
-                if (!take.Accepted) return;
                 var owned = f.Snapshot.OwnedModelIds;
                 string id = owned != null && owned.Count > 0 ? owned[f.Snapshot.Display.Count % owned.Count] : ModelIds.Plane;
-                var model = ModelCatalog.Find(id);
-                if (model == null) return;
-                bool ok = true;
-                foreach (var step in model.Steps)
-                {
-                    CommandResult r;
-                    switch (step.Kind)
-                    {
-                        case FoldStepKind.Crease: r = f.Crease(step.Grab, step.Drop, step.Layers); break;
-                        case FoldStepKind.Flip: r = f.Flip(); break;
-                        default: r = f.Fold(step.Grab, step.Drop, step.Mountain, step.Layers); break;
-                    }
-                    if (!r.Accepted)
-                    {
-                        DebugNote(log, "fold:" + id, r);
-                        ok = false;
-                        break;
-                    }
-                }
-                if (!ok) return;
-                DebugNote(log, "finish:" + id, f.Finish());
+                if (!DebugFoldAndFinish(log, id)) return;   // review 054 W-4: one fold-by-steps loop
+                log.Append("finish:").Append(id).Append("=ok ");
             }
         }
 
@@ -530,22 +638,33 @@ namespace Origami.Runtime.Gameplay
             }
             else if (s.Mode != _lastMode)
             {
-                if (s.Mode == WorkshopMode.Seated)
+                if (SitsAtTable(s.Mode) && !SitsAtTable(_lastMode))
                 {
                     _position = WorldConvert.ToVector2(RoomLayout.ChairPosition);
                     _yaw = YawNorth;   // facing the table (north of the chair); the camera blends to the fold view
                     _pitch = 0f;
                 }
-                else if (_lastMode == WorkshopMode.Seated)
+                else if (SitsAtTable(_lastMode) && !SitsAtTable(s.Mode))
                 {
                     _position = WorldConvert.ToVector2(RoomLayout.StandUpPosition);
-                    _yaw = YawSouth;
+                    // T12: after a won boss night the body turns to the opened door and its dawn light (C-393, CONTENT §6.10).
+                    _yaw = s.EndReason == RunEndReason.BossWon ? YawTowards(_position, DoorPoint) : YawSouth;
                     _pitch = 0f;
                 }
             }
-            _rig.SetSeated(s.Mode == WorkshopMode.Seated);
+            _rig.SetSeated(SitsAtTable(s.Mode));
             _lastMode = s.Mode;
             _lastDay = s.Day;
+        }
+
+        /// <summary>Floor point in front of the door the won body looks at (the dawn light, CONTENT §6.10 (−3.0, −3.0)).</summary>
+        internal static readonly Vector2 DoorPoint = new Vector2(-3.0f, -2.9f);
+
+        /// <summary>Yaw (degrees, 0 = north, 90 = east) from <paramref name="from"/> to <paramref name="to"/> (x, z).</summary>
+        internal static float YawTowards(Vector2 from, Vector2 to)
+        {
+            var d = to - from;
+            return d.sqrMagnitude < 1e-12f ? 0f : WrapYaw(Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg);
         }
 
         private void RefreshWorkshop()

@@ -536,13 +536,13 @@ namespace Origami.Tests.PlayMode.Audio
         [Test]
         public void SoundIds_TableAndKeys()
         {
-            Assert.AreEqual(15, SoundIds.All.Count);
-            Assert.AreEqual(15, SoundIds.All.Distinct().Count());
+            Assert.AreEqual(17, SoundIds.All.Count, "v3 (C-397): + hit, lamp_out");
+            Assert.AreEqual(17, SoundIds.All.Distinct().Count());
             var variants = new Dictionary<string, int>
             {
                 { "amb_room", 1 }, { "amb_fire", 1 }, { "step", 4 }, { "chair", 2 }, { "paper_take", 1 }, { "paper_fold", 3 },
                 { "paper_crease", 2 }, { "paper_flip", 1 }, { "paper_unfold", 2 }, { "paper_crumple", 2 }, { "finish_chime", 1 },
-                { "book", 2 }, { "page_turn", 2 }, { "coin", 3 }, { "sleep", 1 },
+                { "book", 2 }, { "page_turn", 2 }, { "coin", 3 }, { "sleep", 1 }, { "hit", 2 }, { "lamp_out", 1 },
             };
             CollectionAssert.AreEqual(variants.Keys.ToList(), SoundIds.All.ToList(), "CONTENT §6.9 order");
             foreach (var kv in variants)
@@ -566,6 +566,14 @@ namespace Origami.Tests.PlayMode.Audio
             Assert.AreEqual(0.60f * Mathf.Pow(10f, 3.5f / 20f), SoundIds.PlayVolume(SoundIds.Coin), 1e-4f);
             Assert.AreEqual(0.35f * Mathf.Pow(10f, 2f / 20f), SoundIds.PlayVolume(SoundIds.Step), 1e-4f);
             Assert.AreEqual(0.50f, SoundIds.PlayVolume(SoundIds.Chair), 1e-6f);
+            // v3 (CONTENT §6.9, ORIGAMI-053 files at −20 dBFS): hit 0.60, lamp_out 0.70; only lamp_out is a 3D one-shot (1–8 m).
+            Assert.AreEqual(0.60f, SoundIds.PlayVolume(SoundIds.Hit), 1e-6f);
+            Assert.AreEqual(0.70f, SoundIds.PlayVolume(SoundIds.LampOut), 1e-6f);
+            Assert.IsTrue(SoundIds.IsSpatial(SoundIds.LampOut));
+            Assert.IsFalse(SoundIds.IsSpatial(SoundIds.Hit));
+            Assert.IsFalse(SoundIds.IsLoop(SoundIds.LampOut));
+            Assert.AreEqual(1f, SoundIds.LampOutMinDistance);
+            Assert.AreEqual(8f, SoundIds.LampOutMaxDistance);
         }
 
         [Test]

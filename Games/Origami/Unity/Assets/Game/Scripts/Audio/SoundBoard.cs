@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Origami.Core.Game;
 using Origami.Core.Screens;
 using Origami.Runtime.Folding;
+using Origami.Runtime.Systems;
 using UnityEngine;
 
 namespace Origami.Runtime.Audio
@@ -33,6 +34,14 @@ namespace Origami.Runtime.Audio
     /// the door's list (<c>SelectedLetterId</c>, T11). The S1 letter a new run opens (at the first observation after <see cref="Bind"/>
     /// and after a sheet-change Reset, e.g.「처음부터」) is such a story card too: one <c>paper_unfold</c> on top of the base values
     /// (review 052 W-1, F-014 "이야기 덮개가 열릴 때"). A debug jump (<see cref="Rebaseline"/>) stays silent.
+    /// </para>
+    /// <para>
+    /// v3 T12 (C-397, F-014 AC-04b, ORIGAMI-054): the boss night. <c>chair</c> also for Walking → Boss (the day-13 table E sits
+    /// down). <c>hit</c> once when <c>Boss.Hp</c> fell (a demand hit, whatever its ★); <c>lamp_out</c> once per lamp lost
+    /// (<c>Boss.Lamps</c> fell) on the 3D source of that lamp (<see cref="LampOutSource"/>: 0 fireplace, 1 counter lantern, 2 bedside
+    /// candle at <c>NightLights.LampPosition</c>, Linear 1–8 m). A sheet removed in the boss night has no display / failure count to
+    /// compare (Core keeps them, R-025), so the flow's new message tells: a recognition line of a piece (or the dragon ★1 info) →
+    /// <c>finish_chime</c>, a crumpled sheet's line → <c>paper_crumple</c>, no new message (Discard) → <c>paper_crumple</c>.
     /// </para>
     /// </summary>
     /// <remarks>
@@ -88,6 +97,10 @@ namespace Origami.Runtime.Audio
         private string _letter;
         private int _display;
         private int _failures;
+        private int _bossHp = -1, _bossLamps = -1;
+        private int _messageSerial;
+        private readonly AudioSource[] _lampOut = new AudioSource[NightLights.LampCount];
+        private Transform _loopParent;
         private SettlementResult _settlement;
 
         /// <summary>The last (up to <see cref="MaxRequests"/>) one-shot requests since <see cref="ClearRequests"/> (loops not logged), oldest first.</summary>
@@ -178,8 +191,8 @@ namespace Origami.Runtime.Audio
                 }
             }
 
-            // Chair: Walking ↔ Seated.
-            if ((_mode == WorkshopMode.Walking && s.Mode == WorkshopMode.Seated) ||
+            // Chair: Walking ↔ Seated, and Walking → Boss (T12: the day-13 table E sits down; the boss night has no stand-up).
+            if ((_mode == WorkshopMode.Walking && (s.Mode == WorkshopMode.Seated || s.Mode == WorkshopMode.Boss)) ||
                 (_mode == WorkshopMode.Seated && s.Mode == WorkshopMode.Walking))
                 Play(SoundIds.Chair);
 
@@ -196,7 +209,8 @@ namespace Origami.Runtime.Audio
                     case SheetChangeKind.Undone:
                     case SheetChangeKind.Unfolded: Play(SoundIds.PaperUnfold); break;
                     case SheetChangeKind.Removed:
-                        if (Len(s.Display) > _display) Play(SoundIds.FinishChime);
+                        if (_mode == WorkshopMode.Boss) Play(BossRemovedSound());
+                        else if (Len(s.Display) > _display) Play(SoundIds.FinishChime);
                         else if (s.FailureCount > _failures) Play(SoundIds.PaperCrumple);
                         break;
                 }
@@ -209,6 +223,15 @@ namespace Origami.Runtime.Audio
             if (bookVisible != _bookVisible) PlayVariant(SoundIds.Book, bookVisible ? 1 : 2);
             else if (bookVisible && !string.Equals(s.CurrentBookId, _bookId, System.StringComparison.Ordinal)) PlayVariant(SoundIds.Book, 1);
             else if (bookVisible && s.BookPage != _bookPage) Play(SoundIds.PageTurn);
+
+            // Boss night (C-397 T12): one hit when the guest's HP fell, one lamp_out (3D, at that lamp) per lamp lost.
+            var boss = s.Boss;
+            if (boss != null && _bossHp >= 0)
+            {
+                if (boss.Hp < _bossHp) Play(SoundIds.Hit);
+                for (int lost = _bossLamps; lost > boss.Lamps && lost > 0; lost--)
+                    PlayLampOut(NightLights.LampCount - lost);   // lamps 3 → 2 puts out lamp 0 (the fireplace), 2 → 1 lamp 1, 1 → 0 lamp 2
+            }
 
             // Coins (C-397 v3): one per accepted BuyBook — the total book cost grew (a whole book per purchase) — and (T11) one per
             // accepted BuyLampOil (the total oil cost grew).
@@ -295,6 +318,33 @@ namespace Origami.Runtime.Audio
             return null;
         }
 
+        /// <summary>
+        /// The 3D source of the <c>lamp_out</c> of boss lamp <paramref name="lampIndex"/> (0 fireplace, 1 counter lantern, 2 bedside
+        /// candle; C-397): at <c>NightLights.LampPosition</c>, spatial blend 1, Linear, <see cref="SoundIds.LampOutMinDistance"/>–
+        /// <see cref="SoundIds.LampOutMaxDistance"/> m, under the loop parent of <see cref="Bind"/> (created on first use).
+        /// </summary>
+        /// <exception cref="System.ArgumentOutOfRangeException">lampIndex ∉ 0..2.</exception>
+        public AudioSource LampOutSource(int lampIndex)
+        {
+            EnsureBuilt();
+            var at = NightLights.LampPosition(lampIndex);   // validates the index
+            if (_lampOut[lampIndex] != null) return _lampOut[lampIndex];
+            var go = new GameObject("LampOutSound" + lampIndex);
+            go.transform.SetParent(_loopParent != null ? _loopParent : transform, false);
+            go.transform.position = at;
+            var src = go.AddComponent<AudioSource>();
+            src.playOnAwake = false;
+            src.loop = false;
+            src.spatialBlend = 1f;
+            src.rolloffMode = AudioRolloffMode.Linear;
+            src.minDistance = SoundIds.LampOutMinDistance;
+            src.maxDistance = SoundIds.LampOutMaxDistance;
+            src.dopplerLevel = 0f;
+            src.volume = MasterVolume;
+            _lampOut[lampIndex] = src;
+            return src;
+        }
+
         /// <summary>The 2D source all one-shots are played on (volume = <see cref="MasterVolume"/>).</summary>
         internal AudioSource OneShotSource
         {
@@ -361,6 +411,7 @@ namespace Origami.Runtime.Audio
         {
             EnsureBuilt();
             if (_fire != null) return _fire;
+            _loopParent = parent;
             var go = new GameObject(FireObjectName);
             go.transform.SetParent(parent != null ? parent : transform, false);
             go.transform.position = FirePosition;
@@ -373,6 +424,8 @@ namespace Origami.Runtime.Audio
         private void OnDestroy()
         {
             if (_fire != null && _fire.gameObject != gameObject) Destroy(_fire.gameObject);
+            foreach (var src in _lampOut)
+                if (src != null && src.gameObject != gameObject) Destroy(src.gameObject);
         }
 
         private AudioSource MakeLoop(GameObject go, string id, bool spatial)
@@ -404,15 +457,45 @@ namespace Origami.Runtime.Audio
             return clip;
         }
 
-        private void PlayVariant(string id, int variant)
+        private void PlayVariant(string id, int variant) => PlayOn(_oneShot, id, variant);
+
+        /// <summary>One <c>lamp_out</c> on the 3D source of <paramref name="lampIndex"/> (logged like every one-shot).</summary>
+        private void PlayLampOut(int lampIndex)
+        {
+            if (lampIndex < 0 || lampIndex >= NightLights.LampCount) return;
+            int n = SoundIds.Variants(SoundIds.LampOut);
+            _nextVariant.TryGetValue(SoundIds.LampOut, out int next);
+            int v = next % n + 1;
+            _nextVariant[SoundIds.LampOut] = v;
+            PlayOn(LampOutSource(lampIndex), SoundIds.LampOut, v);
+        }
+
+        /// <summary>
+        /// A sheet removed in the boss night: the flow's new message says what it was (see the class remarks) — a piece (recognition
+        /// line not starting with <see cref="CrumpledLinePrefix"/>, or the dragon ★1 info) chimes, anything else crumples.
+        /// </summary>
+        private string BossRemovedSound()
+        {
+            var m = _flow.Message;
+            if (m.Serial == _messageSerial) return SoundIds.PaperCrumple;   // Discard: no recognition line
+            if (m.Kind == MessageKind.Info) return SoundIds.FinishChime;   // dragon ★1 "아직 모자라" (still a piece)
+            if (m.Kind == MessageKind.Recognition && !m.Text.StartsWith(CrumpledLinePrefix, System.StringComparison.Ordinal))
+                return SoundIds.FinishChime;
+            return SoundIds.PaperCrumple;
+        }
+
+        /// <summary>Start of Core <c>GameTexts.RecognitionLine</c> for a crumpled sheet (C-370 "구겨진 종이 …").</summary>
+        private const string CrumpledLinePrefix = "구겨진 종이";
+
+        private void PlayOn(AudioSource source, string id, int variant)
         {
             bool played = false;
             if (variant > 0)
             {
                 var clip = Load(ClipKey(id, variant));
-                if (clip != null && _oneShot != null)
+                if (clip != null && source != null)
                 {
-                    _oneShot.PlayOneShot(clip, SoundIds.PlayVolume(id));
+                    source.PlayOneShot(clip, SoundIds.PlayVolume(id));
                     played = true;
                 }
             }
@@ -445,6 +528,9 @@ namespace Origami.Runtime.Audio
             _display = Len(s.Display);
             _failures = s.FailureCount;
             _settlement = settlement;
+            _bossHp = s.Boss != null ? s.Boss.Hp : -1;
+            _bossLamps = s.Boss != null ? s.Boss.Lamps : -1;
+            _messageSerial = _flow != null ? _flow.Message.Serial : 0;
         }
 
         private static int Len<T>(IReadOnlyList<T> list) => list != null ? list.Count : 0;
@@ -469,6 +555,8 @@ namespace Origami.Runtime.Audio
             if (_oneShot != null) _oneShot.volume = MasterVolume;
             if (_room != null) _room.volume = SoundIds.PlayVolume(SoundIds.AmbRoom) * MasterVolume;
             if (_fire != null) _fire.volume = SoundIds.PlayVolume(SoundIds.AmbFire) * MasterVolume;
+            foreach (var src in _lampOut)
+                if (src != null) src.volume = MasterVolume;
         }
     }
 }

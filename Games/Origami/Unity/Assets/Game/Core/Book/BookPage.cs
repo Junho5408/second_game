@@ -31,7 +31,7 @@ namespace Origami.Core.Book
             NoteBeatId = noteBeatId;
         }
 
-        /// <summary>[T3] The book of this page (the v2 shim <c>Get(int, …)</c> returns B1 pages).</summary>
+        /// <summary>[T3] The book of this page.</summary>
         public string BookId { get; }
 
         public int Index { get; }

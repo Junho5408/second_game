@@ -88,13 +88,20 @@ namespace Origami.Runtime.World
             _shownOnce = true;
             _shown = snapshot;
             Calendar.Show(snapshot != null ? snapshot.Day : 1, snapshot != null ? snapshot.QuotasPaidCount : 0);
-            PaperStack.Show(snapshot != null ? snapshot.SheetsLeft : 0);
+            PaperStack.Show(StackSheets(snapshot));
             PriceTags.Show(snapshot);
             Shelf.Show(snapshot?.OwnedBookIds);
             DeskBook.Show(snapshot?.CurrentBookId);
             if (snapshot != null) Board.Show(snapshot.PopularBookId);
             StoryProps.Show(snapshot);
         }
+
+        /// <summary>
+        /// Sheets on the desk stack (C-395): today's <c>SheetsLeft</c>; from the boss night on (T12, <c>Boss</c> not null) the boss
+        /// sheets left (0..11, oil included). Null → 0.
+        /// </summary>
+        public static int StackSheets(GameSnapshot snapshot) =>
+            snapshot == null ? 0 : snapshot.Boss != null ? snapshot.Boss.SheetsLeft : snapshot.SheetsLeft;
 
         /// <summary>One frame (see the class remarks). <paramref name="camera"/> = the rig camera (null → no book click). dt NaN/negative → 0.</summary>
         public void Refresh(PointerFrame pointer, Camera camera, float dt)

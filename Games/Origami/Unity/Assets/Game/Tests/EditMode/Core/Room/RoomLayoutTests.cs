@@ -178,10 +178,10 @@ namespace Origami.Tests.Room
         }
 
         [Test]
-        public void GameInfo_IsVersion2()
+        public void GameInfo_IsVersion3()
         {
-            // GameInfo.cs is in this task's scope (ARCHITECTURE §10: value only → "2.0.0").
-            Assert.AreEqual("2.0.0", GameInfo.Version);
+            // ARCHITECTURE §10 / §15.8 T12: v3 → "3.0.0".
+            Assert.AreEqual("3.0.0", GameInfo.Version);
             Assert.AreEqual("Origami", GameInfo.Name);
         }
     }

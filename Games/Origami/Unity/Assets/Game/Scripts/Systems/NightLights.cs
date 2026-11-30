@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using UnityEngine;
@@ -32,9 +33,20 @@ namespace Origami.Runtime.Systems
     /// <c>QualitySettings.pixelLightCount</c> 6, shadows All, resolution High, distance 12, 1 cascade, real-time reflection probes
     /// on; flat ambient <see cref="Ambient"/> (#0A0806 ≈ 0.04); environment reflection <see cref="ReflectionIntensity"/> (the
     /// default sky reflection would light a night room — the room probe replaces it inside the room); fog off.
+    /// <para>
+    /// <b>v3 boss lamps (C-399 "NightLights 보완", ORIGAMI-054 = T12):</b> the three lamps that are the boss night's lives are the
+    /// fireplace (lamp 0), the counter lantern (lamp 1) and the bedside candle (lamp 2) — the order they go out (CONTENT §6.10;
+    /// the desk lamp never goes out). An <b>instance</b> of this class wraps the room's six <see cref="Light"/>s (created by
+    /// <c>WorkshopView</c>) and keeps one level 0..1 per lamp: <see cref="SetLampLevel"/> multiplies the lamp's light intensity
+    /// (base or flicker, <see cref="Apply"/>) and its glow cards (<see cref="AddLampCard"/>; the flickering flame cards read
+    /// <see cref="LampLevel"/> in <c>WorkshopView</c>). It never adds or removes a light: 6 lights / 2 shadowed stay (A2-30).
+    /// The 1 s fade is driven by <c>BossView.Tick</c>.
+    /// </para>
     /// </summary>
-    public static class NightLights
+    public sealed class NightLights
     {
+        /// <summary>Boss lamps (lives): 0 fireplace, 1 counter lantern, 2 bedside candle (C-399).</summary>
+        public const int LampCount = 3;
         public const int PixelLightCount = 6;
         public const int MaxShadowedLights = 2;
         public const float ShadowDistance = 12f;
@@ -232,6 +244,128 @@ namespace Origami.Runtime.Systems
             p.importance = 1;
             p.blendDistance = 0.5f;
             return p;
+        }
+
+        private static readonly string[] LampNames = { FireplaceName, LanternName, CandleName };
+
+        /// <summary>Light-table name of boss lamp <paramref name="lampIndex"/> (0 Fireplace, 1 CounterLantern, 2 BedCandle).</summary>
+        /// <exception cref="ArgumentOutOfRangeException">lampIndex ∉ 0..2.</exception>
+        public static string LampLightName(int lampIndex)
+        {
+            CheckLamp(lampIndex);
+            return LampNames[lampIndex];
+        }
+
+        /// <summary>World position of boss lamp <paramref name="lampIndex"/> (its light; the <c>lamp_out</c> sound plays there, C-397).</summary>
+        /// <exception cref="ArgumentOutOfRangeException">lampIndex ∉ 0..2.</exception>
+        public static Vector3 LampPosition(int lampIndex) => Find(LampLightName(lampIndex)).Position;
+
+        private static void CheckLamp(int lampIndex)
+        {
+            if (lampIndex < 0 || lampIndex >= LampCount)
+                throw new ArgumentOutOfRangeException(nameof(lampIndex), lampIndex, "boss lamp 0..2");
+        }
+
+        // ------------------------------------------------------------------ instance: the room's lights + lamp levels
+
+        private readonly Light[] _lights;
+        private readonly int[] _lampLight = new int[LampCount];
+        private readonly float[] _levels = { 1f, 1f, 1f };
+        private readonly List<(int lamp, Transform card, Vector3 scale)> _cards = new List<(int, Transform, Vector3)>();
+        private float _time;
+        private bool _frozen;
+
+        /// <summary>
+        /// Wraps the room's lights, in <see cref="Lights"/> table order (entry i = row i; missing or null entries are skipped). Every
+        /// lamp level starts at 1.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">lights is null.</exception>
+        public NightLights(IReadOnlyList<Light> lights)
+        {
+            if (lights == null) throw new ArgumentNullException(nameof(lights));
+            _lights = new Light[AllLights.Count];
+            for (int i = 0; i < _lights.Length && i < lights.Count; i++) _lights[i] = lights[i];
+            for (int lamp = 0; lamp < LampCount; lamp++)
+            {
+                _lampLight[lamp] = -1;
+                for (int i = 0; i < AllLights.Count; i++)
+                    if (AllLights[i].Name == LampNames[lamp]) _lampLight[lamp] = i;
+            }
+        }
+
+        /// <summary>Level 0..1 of boss lamp <paramref name="lampIndex"/> (1 = burning as in the table, 0 = out).</summary>
+        /// <exception cref="ArgumentOutOfRangeException">lampIndex ∉ 0..2.</exception>
+        public float LampLevel(int lampIndex)
+        {
+            CheckLamp(lampIndex);
+            return _levels[lampIndex];
+        }
+
+        /// <summary>
+        /// Sets boss lamp <paramref name="lampIndex"/> (0 fireplace, 1 counter lantern, 2 bedside candle) to <paramref name="level"/>
+        /// (clamped to 0..1, NaN → 0) and applies it at once: the light's intensity = its base (or flicker) value × level, its glow
+        /// cards scaled by the level and hidden at 0. No light is created, removed or re-shadowed (C-399).
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">lampIndex ∉ 0..2.</exception>
+        public void SetLampLevel(int lampIndex, float level)
+        {
+            CheckLamp(lampIndex);
+            level = float.IsNaN(level) ? 0f : Mathf.Clamp01(level);
+            _levels[lampIndex] = level;
+            int li = _lampLight[lampIndex];
+            if (li >= 0) ApplyLight(li);
+            foreach (var (lamp, card, scale) in _cards)
+                if (lamp == lampIndex) ApplyCard(card, scale, level);
+        }
+
+        /// <summary>Level multiplier of light-table row <paramref name="lightIndex"/>: the lamp level for the 3 boss lamps, else 1.</summary>
+        public float LevelOfLight(int lightIndex)
+        {
+            for (int lamp = 0; lamp < LampCount; lamp++)
+                if (_lampLight[lamp] == lightIndex) return _levels[lamp];
+            return 1f;
+        }
+
+        /// <summary>
+        /// A glow card of boss lamp <paramref name="lampIndex"/> (its current local scale is the level-1 scale): scaled by the level and
+        /// inactive at level 0. Null card → nothing.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">lampIndex ∉ 0..2.</exception>
+        public void AddLampCard(int lampIndex, Transform card)
+        {
+            CheckLamp(lampIndex);
+            if (card == null) return;
+            _cards.Add((lampIndex, card, card.localScale));
+            ApplyCard(card, card.localScale, _levels[lampIndex]);
+        }
+
+        /// <summary>
+        /// Writes every light's intensity for flicker time <paramref name="time"/> s: steady rows (or <paramref name="frozen"/>) at the
+        /// table intensity, flickering rows at <see cref="Spec.IntensityAt"/>, each × <see cref="LevelOfLight"/>. Called by the room
+        /// every frame (<c>WorkshopView.Tick</c>).
+        /// </summary>
+        public void Apply(float time, bool frozen)
+        {
+            _time = time;
+            _frozen = frozen;
+            for (int i = 0; i < _lights.Length; i++) ApplyLight(i);
+        }
+
+        private void ApplyLight(int i)
+        {
+            var l = _lights[i];
+            if (l == null) return;
+            var spec = AllLights[i];
+            float baseValue = _frozen || spec.Flicker <= 0f ? spec.Intensity : spec.IntensityAt(_time);
+            l.intensity = baseValue * LevelOfLight(i);
+        }
+
+        private static void ApplyCard(Transform card, Vector3 scale, float level)
+        {
+            if (card == null) return;
+            card.localScale = scale * level;
+            bool on = level > 0f;
+            if (card.gameObject.activeSelf != on) card.gameObject.SetActive(on);
         }
 
         /// <summary>Quality, ambient, reflection and fog settings of the night room (see the class remarks).</summary>

@@ -90,7 +90,7 @@ namespace Origami.Runtime.Gameplay
             _hasPose = false;
             _blending = false;
             _blendTime = 0f;
-            _seated = _app != null && _app.Flow.Snapshot.Mode == WorkshopMode.Seated;
+            _seated = _app != null && OrigamiApp.SitsAtTable(_app.Flow.Snapshot.Mode);
         }
 
         /// <summary>
@@ -121,7 +121,7 @@ namespace Origami.Runtime.Gameplay
             if (_app == null) return;
             EnsureCamera();
 
-            SetSeated(_app.Flow.Snapshot.Mode == WorkshopMode.Seated);
+            SetSeated(OrigamiApp.SitsAtTable(_app.Flow.Snapshot.Mode));   // v3 T12: the boss night is the seated fold view (C-393)
             Target(out var pos, out var rot, out var fov);
             if (_blending)
             {

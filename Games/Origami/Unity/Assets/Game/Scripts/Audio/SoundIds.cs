@@ -4,14 +4,19 @@ using System.Collections.Generic;
 namespace Origami.Runtime.Audio
 {
     /// <summary>
-    /// The 15 sound ids of CONTENT_SPECS §6.9 (C-197) with their variant count and table volume, plus the per-id play volume
-    /// that evens out the file levels of ORIGAMI-030 (<see cref="PlayVolume"/>).
+    /// The 17 sound ids of CONTENT_SPECS §6.9 (C-197; v3 C-397 adds <see cref="Hit"/> and <see cref="LampOut"/>, ORIGAMI-054) with
+    /// their variant count and table volume, plus the per-id play volume that evens out the file levels of ORIGAMI-030
+    /// (<see cref="PlayVolume"/>). <see cref="LampOut"/> is the only 3D one-shot (<see cref="IsSpatial"/>, at the lamp going out).
     /// </summary>
     public static class SoundIds
     {
         public const string AmbRoom = "amb_room", AmbFire = "amb_fire", Step = "step", Chair = "chair", PaperTake = "paper_take",
             PaperFold = "paper_fold", PaperCrease = "paper_crease", PaperFlip = "paper_flip", PaperUnfold = "paper_unfold",
-            PaperCrumple = "paper_crumple", FinishChime = "finish_chime", Book = "book", PageTurn = "page_turn", Coin = "coin", Sleep = "sleep";
+            PaperCrumple = "paper_crumple", FinishChime = "finish_chime", Book = "book", PageTurn = "page_turn", Coin = "coin", Sleep = "sleep",
+            Hit = "hit", LampOut = "lamp_out";
+
+        /// <summary>3D distances of <see cref="LampOut"/> (CONTENT §6.9: 최소 1m·최대 8m, Linear like the fire loop).</summary>
+        public const float LampOutMinDistance = 1f, LampOutMaxDistance = 8f;
 
         /// <summary>Reference loudness (dBFS, loudest 100 ms RMS "Max100") the table volumes are meant for: most one-shot files.</summary>
         public const float ReferenceLevelDb = -20f;
@@ -53,11 +58,13 @@ namespace Origami.Runtime.Audio
             new Row(PageTurn, 2, 0.45f, -20f, false),
             new Row(Coin, 3, 0.60f, -23.5f, false),
             new Row(Sleep, 1, 0.40f, -20f, false),
+            new Row(Hit, 2, 0.60f, -20f, false),        // v3 (ORIGAMI-053 files: Max100 −20 dBFS)
+            new Row(LampOut, 1, 0.70f, -20f, false),    // v3, mono, played in 3D at the lamp
         };
 
         private static readonly string[] AllIds = Array.ConvertAll(Rows, r => r.Id);
 
-        /// <summary>All 15 ids in CONTENT §6.9 table order.</summary>
+        /// <summary>All 17 ids in CONTENT §6.9 table order.</summary>
         public static IReadOnlyList<string> All => AllIds;
 
         /// <summary>Variant count of the table (loops 1); unknown/null id → 0.</summary>
@@ -68,6 +75,9 @@ namespace Origami.Runtime.Audio
 
         /// <summary>True for the two loops (<see cref="AmbRoom"/>, <see cref="AmbFire"/>).</summary>
         public static bool IsLoop(string id) => TryFind(id, out var r) && r.Loop;
+
+        /// <summary>True only for <see cref="LampOut"/>: a one-shot played by a 3D source at the lamp that goes out (C-397).</summary>
+        public static bool IsSpatial(string id) => id == LampOut;
 
         /// <summary>Loudness the id's files were built to (dBFS Max100, CREDITS); unknown id → <see cref="ReferenceLevelDb"/>.</summary>
         public static float FileLevelDb(string id) => TryFind(id, out var r) ? r.FileLevelDb : ReferenceLevelDb;

@@ -11,5 +11,12 @@ namespace Origami.Tests
         {
             Assert.AreEqual("Origami", GameInfo.Name);
         }
+
+        [Test]
+        public void VersionIsV3()
+        {
+            // ARCHITECTURE §15.9: v3 → "3.0.0".
+            Assert.AreEqual("3.0.0", GameInfo.Version);
+        }
     }
 }

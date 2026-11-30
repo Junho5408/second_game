@@ -6,7 +6,7 @@
     "N-1: D-312 test item threshold < 0.81 matches §15.8; N-2: T5 T3-defect allowance lists every T3 file"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "62123144cf9769e5ab8b1e41c92b6e3350880a17",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-042"
@@ -15,11 +15,13 @@
   "file_scope": [
     "Games/Origami/Docs/tech/"
   ],
-  "notes": [],
+  "notes": [
+    "BUG-042-1/2/3, N-1, N-2 fixed in Docs/tech; verify_core 735/735, check_meta OK, check_scope OK"
+  ],
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-043",
   "title": "v3 기술 문서 정정: D-320 다시 하기 시험 예·T3 책 파일·shim 소비자·잔여 nit",
   "verification": [

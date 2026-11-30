@@ -20,6 +20,12 @@ namespace Origami.Tests.Render
     /// magenta (missing shader), and the PPv2 vignette darkens the corners of the desk shot compared with <c>desk_nopost</c>.
     /// Brightness and the other check_shots.py metrics are report-only in this task.
     /// </para>
+    /// <para>
+    /// v3 (ORIGAMI-054 = T12): the counter pose is day 1 with 3 pieces on the six-slot v3 counter (the debug hook folds B1 models;
+    /// "display 3" in the state line); the two boss rows (C-399) are reached through the scripted 12-day run: <c>boss_window</c> =
+    /// the boss night in phase 1 ("mode Boss" … "boss Demands hp 12 lamps 3"), <c>boss_dragon</c> = 4 ★3 hits later in phase 2
+    /// ("boss Dragon hp 0").
+    /// </para>
     /// </summary>
     // Template materials (ARCHITECTURE §14.5): the ArtImport test assembly already generates them before every run (assembly-level
     // PrebuildSetup); naming the setup here as well keeps them present when only this fixture is run. Resolved by name because the
@@ -76,9 +82,23 @@ namespace Origami.Tests.Render
                 Assert.Greater(m.StdDev, 0.005f, shot.name + ": not a blank image");
                 if (shot.name == "counter")
                 {
-                    // ORIGAMI-029 W-2: the tour applies Pose.Display (3 finished pieces → price tags in the counter shot).
+                    // ORIGAMI-029 W-2: the tour applies Pose.Display (3 finished pieces → price tags in the counter shot); v3: day 1
+                    // of the 12-night run, walking, the six-slot counter.
                     Assert.AreEqual(3, shot.display, "counter: display pieces asked");
+                    StringAssert.Contains("=> day 1 mode Walking", shot.state, "counter: the v3 day-1 morning");
                     StringAssert.Contains("display 3", shot.state, "counter: DebugApplyState put 3 pieces on the display");
+                }
+                if (shot.name == "boss_window")
+                {
+                    // T12 (C-399): the boss night, phase 1 — the demand shadow on the window plate, 12 scraps, 3 lamps.
+                    StringAssert.Contains("=> day 13 mode Boss", shot.state, "boss_window: the boss night");
+                    StringAssert.Contains("boss Demands hp 12 lamps 3", shot.state, "boss_window: phase 1, nothing lost");
+                }
+                if (shot.name == "boss_dragon")
+                {
+                    // T12 (C-399): 4 ★3 hits → HP 0 → phase 2 (the shadow gone, the dragon body in the window).
+                    StringAssert.Contains("=> day 13 mode Boss", shot.state, "boss_dragon: still the boss night");
+                    StringAssert.Contains("boss Dragon hp 0 lamps 3", shot.state, "boss_dragon: phase 2");
                 }
                 if (shot.name == "desk") deskCorner = m.Ratio;
                 if (shot.name == "desk_nopost") nopostCorner = m.Ratio;

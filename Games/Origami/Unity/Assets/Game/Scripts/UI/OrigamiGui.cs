@@ -63,6 +63,12 @@ namespace Origami.Runtime.UI
     /// "영수증 · Q원" + the sentence) and on day 13 the "기름 사기(100)" button → <c>ScreenFlow.BuyLampOil</c> until the oil is
     /// bought (F-016 AC-08). Walking on the boss eve shows <c>GameTexts.BossEveHint</c> while <c>BossEveHintVisible</c>.
     /// </para>
+    /// <para>
+    /// v3 T12 (C-394 boss HUD, ORIGAMI-054): in the boss night (mode Boss, no overlay) the money place shows a paper icon and the boss
+    /// sheets left (<see cref="HudShowsBossSheets"/>); lamps and the guest's HP are shown by the room (C-399). The boss night uses the
+    /// seated layout: the fold/crease corner line, the side buttons of Seated without 「일어서기」 and the guide skip, the book on
+    /// the left when open.
+    /// </para>
     /// </summary>
     public sealed class OrigamiGui : MonoBehaviour, IAppView
     {
@@ -137,8 +143,9 @@ namespace Origami.Runtime.UI
         private BookPlacement _book;
         private float _scale = 1f;
         private bool _crosshair, _crosshairOnTarget;
-        private Texture2D _dot, _coin;
+        private Texture2D _dot, _coin, _paper;
         private string _money = "";
+        private bool _bossHud;
         private int _moneyShown;
         private float _popLeft;
         private bool _popUp;
@@ -160,6 +167,13 @@ namespace Origami.Runtime.UI
         /// otherwise "".
         /// </summary>
         public string HudMoneyText => _money;
+
+        /// <summary>
+        /// v3 T12 (C-394 boss HUD): the boss night (mode Boss, no overlay) shows the boss sheets left next to a paper icon in the money
+        /// place — <see cref="HudMoneyText"/> is then that number (e.g. "9"), the money is not shown. Lamps and the guest's HP are
+        /// room objects (C-399), not HUD text.
+        /// </summary>
+        internal bool HudShowsBossSheets => _bossHud;
 
         /// <summary>The money pop is playing (0..1 progress), −1 when idle.</summary>
         internal float MoneyPopProgress => _popLeft > 0f ? 1f - _popLeft / MoneyPopSeconds : -1f;
@@ -344,12 +358,16 @@ namespace Origami.Runtime.UI
             // HUD (C-194): the money number only; the seated fold/crease line stays (top right). No day / sheets / popular lines.
             _hudLines.Clear();
             _cornerLines.Clear();
-            bool hud = overlay == Overlay.None && (mode == WorkshopMode.Walking || mode == WorkshopMode.Seated);
-            _money = hud ? s.Money.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+            // T12 (C-394): the boss night shows the boss sheets left (paper icon) in the money place.
+            _bossHud = overlay == Overlay.None && mode == WorkshopMode.Boss && s.Boss != null;
+            bool hud = overlay == Overlay.None && (mode == WorkshopMode.Walking || mode == WorkshopMode.Seated) || _bossHud;
+            _money = !hud ? ""
+                : _bossHud ? s.Boss.SheetsLeft.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                : s.Money.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (hud)
             {
                 _hudLines.Add(_money);
-                if (mode == WorkshopMode.Seated && s.Sheet != null)
+                if (OrigamiApp.SitsAtTable(mode) && s.Sheet != null)
                     foreach (var line in GameTexts.Hud(s).Lines)
                         if (line.StartsWith(FoldCountPrefix, StringComparison.Ordinal)) _cornerLines.Add(line);
                 _hudLines.AddRange(_cornerLines);
@@ -387,7 +405,7 @@ namespace Origami.Runtime.UI
             BuildSideButtons(flow, s);
             _book = overlay != Overlay.None ? BookPlacement.None
                 : mode == WorkshopMode.Bookshelf ? BookPlacement.Full
-                : mode == WorkshopMode.Seated && s.BookOpen ? BookPlacement.Left
+                : OrigamiApp.SitsAtTable(mode) && s.BookOpen ? BookPlacement.Left
                 : BookPlacement.None;
             _crosshair = _app.CrosshairVisible;
             _crosshairOnTarget = _app.CrosshairOnTarget;
@@ -406,7 +424,7 @@ namespace Origami.Runtime.UI
         private void UpdateJuice(ScreenFlow flow, GameSnapshot s, bool hud, float dt)
         {
             if (_popLeft > 0f) _popLeft = Mathf.Max(0f, _popLeft - dt);
-            if (hud && s.Money != _moneyShown)
+            if (hud && !_bossHud && s.Money != _moneyShown)
             {
                 _popUp = s.Money > _moneyShown;
                 _popLeft = MoneyPopSeconds;
@@ -473,8 +491,10 @@ namespace Origami.Runtime.UI
             if (_app != null && ReferenceEquals(_app.View, this)) _app.View = null;
             if (_dot != null) Destroy(_dot);
             if (_coin != null) Destroy(_coin);
+            if (_paper != null) Destroy(_paper);
             _dot = null;
             _coin = null;
+            _paper = null;
         }
 
         // ------------------------------------------------------------------ model
@@ -669,7 +689,8 @@ namespace Origami.Runtime.UI
                 _sideButtons.Add(new GuiButton(WorkshopTexts.Close, () => flow.CloseBook()));
                 return;
             }
-            if (s.Mode != WorkshopMode.Seated) return;
+            if (!OrigamiApp.SitsAtTable(s.Mode)) return;
+            bool boss = s.Mode == WorkshopMode.Boss;   // T12 (C-393): the folding keys of Seated, no stand-up, no guide
             var sheet = s.Sheet;
             if (sheet == null)
             {
@@ -684,6 +705,7 @@ namespace Origami.Runtime.UI
                 _sideButtons.Add(new GuiButton(WorkshopTexts.Flip, () => flow.Flip()));
             }
             _sideButtons.Add(new GuiButton(WorkshopTexts.Book, () => flow.ToggleBook()));
+            if (boss) return;
             _sideButtons.Add(new GuiButton(WorkshopTexts.StandUp, () => flow.StandUp()));
             if (sheet != null && sheet.GuideVisible) _sideButtons.Add(new GuiButton(WorkshopTexts.SkipGuide, () => flow.SkipGuide()));
         }
@@ -733,7 +755,7 @@ namespace Origami.Runtime.UI
             var flow = _app.Flow;
             var s = flow.Snapshot;
             bool bookLeft = _book == BookPlacement.Left;
-            bool seated = s.Mode == WorkshopMode.Seated;
+            bool seated = OrigamiApp.SitsAtTable(s.Mode);
 
             // 0. Morning fade from black (after the settlement), under every text.
             if (flow.Overlay == Overlay.None && _wake > 0f) DrawFill(GuiLayout.Full(space), new Color(0f, 0f, 0f, SleepFadeAlpha));
@@ -865,12 +887,17 @@ namespace Origami.Runtime.UI
             return false;
         }
 
-        /// <summary>Coin icon + money in gold with a dark shadow at the bottom left; pops (and the coin spins once) after a change.</summary>
+        /// <summary>
+        /// Coin icon + money in gold with a dark shadow at the bottom left; pops (and the coin spins once) after a change. In the boss
+        /// night (T12) the icon is a paper sheet and the number the boss sheets left.
+        /// </summary>
         private void DrawMoney(Rect block)
         {
             const float CoinSize = GuiLayout.CoinSize, MoneyHeight = GuiLayout.MoneyHeight;
             float x = block.x;
             if (_coin == null) _coin = CoinTexture();
+            if (_bossHud && _paper == null) _paper = PaperIconTexture();
+            var icon = _bossHud ? _paper : _coin;
             float pop = 1f, spin = 1f;
             if (_popLeft > 0f)
             {
@@ -883,7 +910,7 @@ namespace Origami.Runtime.UI
             float cx = x + CoinSize * 0.5f;
             var old = GUI.color;
             GUI.color = Color.white;
-            GUI.DrawTexture(new Rect(cx - size * spin * 0.5f, cy - size * 0.5f, size * spin, size), _coin, ScaleMode.StretchToFill, true);
+            GUI.DrawTexture(new Rect(cx - size * spin * 0.5f, cy - size * 0.5f, size * spin, size), icon, ScaleMode.StretchToFill, true);
             GUI.color = old;
             _moneyStyle.fontSize = Mathf.RoundToInt(MoneyFontSize * pop);
             var r = new Rect(x + CoinSize + GuiLayout.MoneyGap, cy - MoneyHeight * 0.5f * pop, 200f, MoneyHeight * pop);
@@ -977,6 +1004,48 @@ namespace Origami.Runtime.UI
                     float hx = dx + R * 0.32f, hy = dy - R * 0.32f;
                     if (hx * hx + hy * hy < R * R * 0.025f) col = shine;
                     col.a = a;
+                    px[y * n + x] = col;
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply(false, false);
+            return tex;
+        }
+
+        /// <summary>
+        /// The boss HUD's paper icon (T12, 64 px): an off-white sheet <c>#E9E2D0</c> with a thin ink border and a folded top-right corner.
+        /// </summary>
+        internal static Texture2D PaperIconTexture()
+        {
+            const int n = 64;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false)
+            {
+                name = "HudPaper",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.DontSave,
+            };
+            var paper = new Color(0xE9 / 255f, 0xE2 / 255f, 0xD0 / 255f, 1f);
+            var ink = new Color(0x2E / 255f, 0x17 / 255f, 0x0A / 255f, 1f);
+            var fold = new Color(0.78f, 0.74f, 0.64f, 1f);
+            var px = new Color[n * n];
+            const int x0 = 10, x1 = 54, y0 = 4, y1 = 60, corner = 14;
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    var col = Color.clear;
+                    bool inside = x >= x0 && x < x1 && y >= y0 && y < y1;
+                    int dx = x1 - 1 - x, dy = y1 - 1 - y;   // distance from the top-right corner (y up)
+                    if (inside && dx + dy >= corner)
+                    {
+                        bool border = x < x0 + 2 || x >= x1 - 2 || y < y0 + 2 || y >= y1 - 2 || dx + dy < corner + 2;
+                        col = border ? ink : paper;
+                    }
+                    else if (inside && dx < corner && dy < corner && dx + dy < corner && x >= x1 - corner && y >= y1 - corner)
+                    {
+                        col = fold;   // the folded-over corner
+                    }
                     px[y * n + x] = col;
                 }
             }

@@ -24,8 +24,8 @@ namespace Origami.Runtime.Gameplay
         /// <summary>The table sheet, null if none.</summary>
         public PaperState Sheet => _flow.Snapshot.Sheet?.State;
 
-        /// <summary>Mode Seated ∧ no overlay.</summary>
-        public bool InputEnabled => _flow.Snapshot.Mode == WorkshopMode.Seated && _flow.Overlay == Overlay.None;
+        /// <summary>Mode Seated or Boss (v3 C-393: folding in the boss night) ∧ no overlay.</summary>
+        public bool InputEnabled => OrigamiApp.SitsAtTable(_flow.Snapshot.Mode) && _flow.Overlay == Overlay.None;
 
         /// <summary>The tutorial guide step while <c>Sheet.GuideVisible</c>.</summary>
         public bool TryGetGuide(out FoldTableGuide guide)

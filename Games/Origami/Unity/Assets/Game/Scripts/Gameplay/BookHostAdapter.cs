@@ -11,8 +11,8 @@ namespace Origami.Runtime.Gameplay
     /// becomes the flow's Reject message, which the GUI shows as a toast over the book (review ORIGAMI-013 W-3).
     /// </summary>
     /// <remarks>
-    /// <see cref="BossPageAvailable"/> is false until the boss phase 2 state is public (ORIGAMI-047 / T6 adds it to the snapshot; the
-    /// boss presentation task wires it here) — before the boss night Core refuses <c>OpenBook(BOSS)</c> anyway (NotAvailable).
+    /// <see cref="BossPageAvailable"/> = <c>Snapshot.BossPageAvailable</c> (T12, ORIGAMI-054): boss phase 2 while the night is on, so
+    /// the spine row shows BOSS (F-016 AC-11); otherwise Core refuses <c>OpenBook(BOSS)</c> anyway (NotAvailable).
     /// </remarks>
     internal sealed class BookHostAdapter : IBookHost
     {
@@ -26,7 +26,7 @@ namespace Origami.Runtime.Gameplay
         public string CurrentBookId => _flow.Snapshot.CurrentBookId;
         public int CurrentPage => _flow.Snapshot.BookPage;
         public IReadOnlyList<string> OwnedBookIds => _flow.Snapshot.OwnedBookIds;
-        public bool BossPageAvailable => false;
+        public bool BossPageAvailable => _flow.Snapshot.BossPageAvailable;
         public int Money => _flow.Snapshot.Money;
         public QuotaInfo NextQuota => _flow.Snapshot.NextQuota;
         public void OpenBook(string bookId) => _flow.OpenBook(bookId);

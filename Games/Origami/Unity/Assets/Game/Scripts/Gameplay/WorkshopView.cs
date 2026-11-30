@@ -4,6 +4,7 @@ using Origami.Core.Economy;
 using Origami.Core.Folding;
 using Origami.Core.Game;
 using Origami.Core.Room;
+using Origami.Runtime.Boss;
 using Origami.Runtime.Folding;
 using Origami.Runtime.Systems;
 using Origami.Runtime.World;
@@ -47,6 +48,13 @@ namespace Origami.Runtime.Gameplay
     /// advances the flicker clock (dt only, CODING_CONVENTION). No Update — <see cref="OrigamiApp"/> calls the view.
     /// ORIGAMI-029: the child <see cref="WorldProps"/> (calendar, paper stack, desk book, price tags, chalk drawing, C-195) is
     /// shown by <see cref="Refresh"/> and driven by <see cref="Tick"/> with the owning app's flow, table pointer and camera.
+    /// </para>
+    /// <para>
+    /// v3 T12 (ORIGAMI-054, C-393/C-399): the room owns the <see cref="NightLamps"/> instance (lamp levels of the boss night: the
+    /// fireplace, the counter lantern and the bedside candle with their glow and flame cards — the 6 lights stay), the child
+    /// <see cref="Boss"/> view (window silhouette, HP scraps, dragon body, dawn; bound to the owning app's flow and ticked in
+    /// <see cref="Tick"/>) and the window's lattice shutter: closed on days 1–12, open from the morning of day 13 (F-015 AC-07,
+    /// CONTENT §6.1 "창문" — not an E target).
     /// </para>
     /// Placement and visual decisions: <c>Scripts/Gameplay/README.md</c>, lights: <c>Scripts/Systems/README.md</c>, <c>Art/ASSETS.md</c>.
     /// </summary>
@@ -240,6 +248,45 @@ namespace Origami.Runtime.Gameplay
         private WorldProps _world;
         private OrigamiApp _app;
         private bool _worldBound;
+        private NightLights _night;
+        private BossView _boss;
+        private bool _bossBound;
+        private Transform _shutterWest, _shutterEast;
+        private bool _shutterOpen;
+
+        /// <summary>Lattice shutter leaves (CONTENT §6.1 "창살 덧문"): 2 leaves hinged at the outer window edges, just outside the wall.</summary>
+        internal const float ShutterLeafWidth = 0.58f, ShutterBar = 0.04f, ShutterDepth = 0.03f, ShutterOpenYaw = 90f;
+
+        /// <summary>Boss lamp indices (C-399): 0 fireplace, 1 counter lantern, 2 bedside candle.</summary>
+        internal const int FireLamp = 0, LanternLamp = 1, CandleLamp = 2;
+
+        /// <summary>The window's lattice shutter is open (day 13, F-015 AC-07); closed on days 1–12 and without a snapshot.</summary>
+        internal bool ShutterOpen => _shutterOpen;
+
+        /// <summary>The two shutter leaf pivots (west, east) — closed: yaw 0; open: ∓<see cref="ShutterOpenYaw"/> (swung outwards).</summary>
+        internal Transform ShutterWest => _shutterWest;
+
+        internal Transform ShutterEast => _shutterEast;
+
+        /// <summary>The boss night's lamp levels over the room's lights (C-399 <c>NightLights</c> instance; levels 1 outside the boss).</summary>
+        internal NightLights NightLamps
+        {
+            get
+            {
+                Build();
+                return _night;
+            }
+        }
+
+        /// <summary>The boss presentation (C-399): child of this view, bound to the owning app's flow and the <see cref="NightLamps"/>.</summary>
+        internal BossView Boss
+        {
+            get
+            {
+                Build();
+                return _boss;
+            }
+        }
 
         /// <summary>
         /// The room's information props (C-195, ORIGAMI-029): calendar, paper stack, desk book, price tags, chalk drawing — a child
@@ -449,6 +496,7 @@ namespace Origami.Runtime.Gameplay
             SetDusk(1f - used / (float)RuleConstants.DailySheets);
 
             UpdateContactShadow(snapshot?.Sheet?.State);
+            SetShutter(snapshot != null && snapshot.Day == RuleConstants.BossDay);
 
             BindWorld();
             _world.Show(snapshot);
@@ -469,6 +517,8 @@ namespace Origami.Runtime.Gameplay
             if (_flickerTime > 3600f) _flickerTime -= 3600f;
             ApplyFlicker();
             TickWorld(worldDt);
+            BindWorld();
+            _boss.Tick(worldDt);   // lamp fades, falling scraps (C-399 "WorkshopView.Tick 안에서"; the lights apply next frame)
         }
 
         /// <summary>
@@ -477,9 +527,15 @@ namespace Origami.Runtime.Gameplay
         /// </summary>
         private void BindWorld()
         {
-            if (_worldBound) return;
+            if (_worldBound && _bossBound) return;
             if (_app == null) _app = GetComponentInParent<OrigamiApp>();
             if (_app == null) return;
+            if (!_bossBound)
+            {
+                _boss.Bind(_app.Flow, _night);
+                _bossBound = true;
+            }
+            if (_worldBound) return;
             var table = _app.Table;
             if (table == null) return;
             _world.Bind(_app.Flow, table);
@@ -502,23 +558,79 @@ namespace Origami.Runtime.Gameplay
             }
         }
 
+        /// <summary>
+        /// Flicker × boss lamp level (C-399): every light through <see cref="NightLights.Apply"/>; the fire flame cards × lamp 0's level
+        /// and the candle flame × lamp 2's level (hidden at 0).
+        /// </summary>
         private void ApplyFlicker()
         {
             bool frozen = _flickerFrozen;
-            for (int i = 0; i < _lights.Count; i++)
-                if (_lights[i] != null && _lightSpecs[i].Flicker > 0f)
-                    _lights[i].intensity = frozen ? _lightSpecs[i].Intensity : _lightSpecs[i].IntensityAt(_flickerTime);
+            _night.Apply(_flickerTime, frozen);
+            float fireLevel = _night.LampLevel(FireLamp), candleLevel = _night.LampLevel(CandleLamp);
             for (int i = 0; i < _fireCards.Count; i++)
             {
                 var (card, scale, phase) = _fireCards[i];
                 float s = frozen ? 0f : Flicker.Sample(NightLights.FireSeed + phase, _flickerTime, NightLights.FireMinHz, NightLights.FireMaxHz);
-                card.localScale = new Vector3(scale.x * (1f + 0.06f * s), scale.y * (1f + NightLights.FireFlicker * s), 1f);
+                card.localScale = new Vector3(scale.x * (1f + 0.06f * s), scale.y * (1f + NightLights.FireFlicker * s), 1f) * fireLevel;
+                SetActive(card.gameObject, fireLevel > 0f);
             }
             if (_candleFlame != null)
             {
                 float s = frozen ? 0f : Flicker.Sample(NightLights.CandleSeed, _flickerTime, NightLights.CandleMinHz, NightLights.CandleMaxHz);
-                _candleFlame.localScale = new Vector3(_candleFlameScale.x, _candleFlameScale.y * (1f + 2f * NightLights.CandleFlicker * s), 1f);
+                _candleFlame.localScale = new Vector3(_candleFlameScale.x, _candleFlameScale.y * (1f + 2f * NightLights.CandleFlicker * s), 1f) *
+                                          candleLevel;
+                SetActive(_candleFlame.gameObject, candleLevel > 0f);
             }
+        }
+
+        private static void SetActive(GameObject go, bool on)
+        {
+            if (go.activeSelf != on) go.SetActive(on);
+        }
+
+        /// <summary>Opens (day 13) or closes (days 1–12) the lattice shutter at once (no animation: it is already open in the morning).</summary>
+        private void SetShutter(bool open)
+        {
+            _shutterOpen = open;
+            if (_shutterWest == null) return;
+            _shutterWest.localRotation = Quaternion.Euler(0f, open ? -ShutterOpenYaw : 0f, 0f);
+            _shutterEast.localRotation = Quaternion.Euler(0f, open ? ShutterOpenYaw : 0f, 0f);
+        }
+
+        /// <summary>
+        /// The window's lattice shutter (CONTENT §6.1 "창살 덧문"): two dark-wood leaves outside the wall (frame + 2 vertical and 3
+        /// horizontal bars, the night sky shows through the lattice), hinged at the outer window edges. Closed = flat over the hole;
+        /// open = swung 90° outwards into the sky well. Not part of the "window" furniture (bounds/highlight unchanged).
+        /// </summary>
+        private void BuildShutter()
+        {
+            float zHinge = (float)RoomLayout.MaxZ + WallThickness + ShutterDepth * 0.5f + 0.005f;
+            float h = WindowHeight, cy = WindowBottom + h * 0.5f;
+            _shutterWest = ShutterLeaf("ShutterWest", new Vector3(WindowMinX, cy, zHinge), 1f, h);
+            _shutterEast = ShutterLeaf("ShutterEast", new Vector3(WindowMaxX, cy, zHinge), -1f, h);
+            SetShutter(false);
+        }
+
+        /// <summary>One leaf: a pivot at the hinge; its lattice runs along <paramref name="dir"/> · x from the hinge.</summary>
+        private Transform ShutterLeaf(string name, Vector3 hinge, float dir, float h)
+        {
+            var pivot = new GameObject(name).transform;
+            pivot.SetParent(transform, false);
+            pivot.localPosition = hinge;
+            float w = ShutterLeafWidth, b = ShutterBar, d = ShutterDepth;
+            float cx = dir * w * 0.5f;
+            var bars = new List<(Vector3 size, Vector3 centre)>
+            {
+                (new Vector3(b, h, d), new Vector3(dir * b * 0.5f, 0f, 0f)),
+                (new Vector3(b, h, d), new Vector3(dir * (w - b * 0.5f), 0f, 0f)),
+                (new Vector3(w, b, d), new Vector3(cx, h * 0.5f - b * 0.5f, 0f)),
+                (new Vector3(w, b, d), new Vector3(cx, -h * 0.5f + b * 0.5f, 0f)),
+            };
+            for (int i = 1; i <= 2; i++) bars.Add((new Vector3(b * 0.5f, h, d * 0.6f), new Vector3(dir * w * i / 3f, 0f, 0f)));
+            for (int i = 1; i <= 3; i++) bars.Add((new Vector3(w, b * 0.5f, d * 0.6f), new Vector3(cx, -h * 0.5f + h * i / 4f, 0f)));
+            for (int i = 0; i < bars.Count; i++)
+                _kit.Box(name + "Bar" + i, bars[i].size, bars[i].centre, _darkWood, ArtKeys.DarkWoodTile, pivot);
+            return pivot;
         }
 
         /// <summary>Contact shadow = the sheet's outline box (table coordinates) + <see cref="ContactMargin"/>; hidden without a sheet.</summary>
@@ -566,6 +678,7 @@ namespace Origami.Runtime.Gameplay
 
             BuildShell();
             BuildWindow();
+            BuildShutter();
             BuildDoor();
             BuildFireplace();
 
@@ -600,6 +713,11 @@ namespace Origami.Runtime.Gameplay
             var world = new GameObject("WorldProps");
             world.transform.SetParent(transform, false);
             _world = world.AddComponent<WorldProps>();
+
+            // Boss night presentation (C-399, T12): own child, own meshes/materials; bound to the app's flow in BindWorld.
+            var boss = new GameObject("Boss");
+            boss.transform.SetParent(transform, false);
+            _boss = boss.AddComponent<BossView>();
 
             // Display slots on the counter (paper scale 0.1, like the table), with the hero paper materials.
             _paperFront = _kit.Track(Materials.PaperSheet(PaperFront));
@@ -643,6 +761,7 @@ namespace Origami.Runtime.Gameplay
                 if (spec.Name == NightLights.DeskLampName) DeskLamp = l;
                 if (spec.Name == NightLights.FireplaceName) FireLight = l;
             }
+            _night = new NightLights(_lights);   // C-399: boss lamp levels over these 6 lights (none added or removed)
         }
 
         // ---------------------------------------------------------------- room shell
@@ -894,6 +1013,7 @@ namespace Origami.Runtime.Gameplay
             var embers = _kit.Card("FireEmbers", new Vector2(0.42f, 0.62f), new Vector3(face - 0.2f, HearthTop + 0.004f, FireZ),
                 Quaternion.Euler(-90f, 0f, 0f), EmberColor, _softRound);
             _glowCards.Add(embers);
+            _night.AddLampCard(FireLamp, embers.transform);
             AddFireCard("FireOuter", new Vector2(0.26f, 0.46f), face - 0.24f, dogTop + 0.02f, FireOuter, 0);
             AddFireCard("FireMiddle", new Vector2(0.19f, 0.38f), face - 0.21f, dogTop + 0.03f, FireMiddle, 1);
             AddFireCard("FireCentre", new Vector2(0.10f, 0.26f), face - 0.18f, dogTop + 0.04f, FireCentre, 2);
@@ -1007,11 +1127,11 @@ namespace Origami.Runtime.Gameplay
         {
             GlowCard("LampFlame", FlameAt, FlameSize, FlameColor);
             GlowCard("LampChimneyGlow", ChimneyGlowAt, ChimneyGlowSize, ChimneyGlowColor);
-            GlowCard("LanternGlow", NightLights.LanternPosition, LanternGlowSize, LanternGlowColor);
+            _night.AddLampCard(LanternLamp, GlowCard("LanternGlow", NightLights.LanternPosition, LanternGlowSize, LanternGlowColor).transform);
             var flame = GlowCard("CandleFlame", CandleFlameAt, CandleFlameSize, FlameColor);
             _candleFlame = flame.transform;
             _candleFlameScale = flame.transform.localScale;
-            GlowCard("CandleGlow", CandleFlameAt, CandleGlowSize, CandleGlowColor);
+            _night.AddLampCard(CandleLamp, GlowCard("CandleGlow", CandleFlameAt, CandleGlowSize, CandleGlowColor).transform);
             var moon = _kit.Card("MoonGlow", new Vector2(MoonCardSize, MoonCardSize), MoonAt, Quaternion.Euler(0f, 180f, 0f), MoonCardColor, _softRound);
             _glowCards.Add(moon);
         }

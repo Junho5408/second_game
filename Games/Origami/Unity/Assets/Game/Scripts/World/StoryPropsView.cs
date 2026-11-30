@@ -244,14 +244,16 @@ namespace Origami.Runtime.World
 
             // Door letter: a lit paper slab and the wax dot on top.
             _letter = new GameObject("StoryLetter");
+            // The container sits at LetterCentre (PartPosition("letter") = its world centre); parts are local to it.
             _letter.transform.SetParent(transform, false);
+            _letter.transform.localPosition = LetterCentre;
             var paper = _kit.Lit(LetterPaper);
-            NoShadow(_kit.Box("StoryLetterPaper", new Vector3(LetterSize.x, LetterThickness, LetterSize.y), LetterCentre, paper, 1f,
+            NoShadow(_kit.Box("StoryLetterPaper", new Vector3(LetterSize.x, LetterThickness, LetterSize.y), Vector3.zero, paper, 1f,
                 _letter.transform));
             NoShadow(_kit.Box("StoryLetterFold", new Vector3(LetterSize.x * 0.96f, 0.001f, 0.004f),
-                LetterCentre + new Vector3(0f, LetterThickness * 0.5f + 0.0005f, -LetterSize.y * 0.12f), _kit.Lit(LetterFold), 1f,
+                new Vector3(0f, LetterThickness * 0.5f + 0.0005f, -LetterSize.y * 0.12f), _kit.Lit(LetterFold), 1f,
                 _letter.transform));
-            NoShadow(_kit.Cylinder("StoryLetterSeal", SealRadius, 0.002f, LetterCentre + new Vector3(0f, LetterThickness * 0.5f, 0f),
+            NoShadow(_kit.Cylinder("StoryLetterSeal", SealRadius, 0.002f, new Vector3(0f, LetterThickness * 0.5f, 0f),
                 _kit.Lit(SealRed), 0.3f, null, _letter.transform, 16));
 
             // Counter receipt: an unlit number card lying on the counter.

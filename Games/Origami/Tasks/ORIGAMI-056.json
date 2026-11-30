@@ -1,0 +1,27 @@
+{
+  "acceptance_criteria": [
+    "INTERFACE_CONTRACTS C-120/C-350/C-351/C-371 and ARCHITECTURE §15.6 no longer list the deleted shims as current members (history note allowed)",
+    "C-340 LastPageTitle 9 characters, story text total 536; ARCHITECTURE evening band = 1 − used/DailySheets",
+    "Decision recorded for W-2 (quota-line emphasis via text prefix vs a Core flag) and W-3 (Runtime-only labels, C-394 '등불 기름 100' wording): contract text matches the implemented UI or a follow-up task is named"
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-052"
+  ],
+  "description": "Sync Docs/tech with code after ORIGAMI-046..053. Sources: Reports/review/ORIGAMI-045.md W-1, ORIGAMI-046 W-3, Reports/qa/ORIGAMI-047-051 (ARCHITECTURE:212), Reports/review/ORIGAMI-052.md W-2..W-4.",
+  "file_scope": [
+    "Games/Origami/Docs/tech/"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-056",
+  "title": "v3 기술 문서 동기화: shim 삭제 반영·C-340 9자/536자·저녁 띠 /DailySheets·Runtime 문구 결정",
+  "verification": [
+    "review"
+  ]
+}

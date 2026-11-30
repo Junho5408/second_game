@@ -111,3 +111,5 @@
 | 2026-11-30 | 046 Core 열린 선택: 파산 끝은 새날 종이 6장 유지, 할당량 실패 끝은 정산한 날 종이 유지; RunSetup은 중복·미보유·모르는·음수 판매 기록 거부; 이야기 대기열은 다른 덮개가 없을 때만 열림(영수증은 AcknowledgeSettlement 뒤) | C-350이 비워 둔 부분, 규칙과 충돌 없음(리뷰 통과) | developer → Orchestrator 승인 |
 | 2026-11-30 | ARCHITECTURE.md:212 저녁 띠 '1 − 쓴 종이/5' → '/DailySheets(6)' 정정은 다음 architect 문서 동기화(C-340 8/535 정정과 함께) | 코드는 이미 DailySheets 사용(051 QA) | Orchestrator |
 | 2026-11-30 | 튤립·매미는 자석 적용 후 ★3·일치도 1.0±0.01만 요구(튤립 99%), 용의 24종 중 최근접은 새 또는 물고기(0.632 vs 0.630 거의 동점) 허용 | v2 리터럴 고정(CONTENT C-1); AC-07은 '구겨진 종이'만 요구(050 리뷰 W-1/W-2) | Orchestrator |
+| 2026-11-30 | ORIGAMI-052: 재시도 한도(2)를 범위 문제(V3ShimTests 삭제)만으로 소진 → Orchestrator가 범위 확장 후 담당을 orchestrator로 바꿔 상태만 REVIEW로 넘김(코드 변경 없음). 남은 정리(ShimAssert 삭제, BookPage 주석, Audio README)는 054로, 문서 동기화는 새 작업 056(architect) | 개발자에게 고칠 것이 없었음; 같은 파일을 만지는 054가 맡는 것이 범위상 맞음 | Orchestrator |
+| 2026-11-30 | 앞으로 작업 범위 밖 파일이 막으면 리뷰 루프를 돌리지 않고 즉시 Orchestrator가 범위를 판정 | 047·048·052에서 같은 범위 문제로 리뷰 회차를 헛씀 | Orchestrator |

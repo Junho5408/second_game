@@ -2,7 +2,8 @@
   "acceptance_criteria": [
     "C-399·C-393(보스 카메라·입력)·C-394(보스 HUD)·C-397(`hit`·`lamp_out`) 그대로. F-016 AC-11, F-003 AC-09의 13일 테이블 E → 보스 모드(T11이 띄운 \"E: 마지막 밤\" 안내에서), F-014 AC-04b, F-015 AC-07의 13일 덧문, `GameInfo.Version` \"3.0.0\". 빛 6개·그림자 2 유지(등불은 세기만), 잘라 낼 수 있는 용의 몸(브리프 자르기 순서 3)",
     "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)",
-    "Render/EditorShotTourTests counter pose updated for v3 (failure since T5: \"DebugApplyState put 3 pieces on the display\")"
+    "Render/EditorShotTourTests counter pose updated for v3 (failure since T5: \"DebugApplyState put 3 pieces on the display\")",
+    "Leftovers from ORIGAMI-052 review: delete unused GT/Game/ShimAssert.cs (+.meta); remove the BookPage.cs doc comment mentioning the deleted Get(int,…) shim (comment only); Scripts/Audio/README.md mentions the S1 paper_unfold on boot/new run (W-4, W-5)"
   ],
   "agent": "developer",
   "base_commit": null,
@@ -26,7 +27,10 @@
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Audio/",
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/AudioSet/",
     "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Workshop/",
-    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Render/EditorShotTourTests.cs"
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Render/EditorShotTourTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Game/ShimAssert.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Game/ShimAssert.cs.meta",
+    "Games/Origami/Unity/Assets/Game/Core/Book/BookPage.cs"
   ],
   "notes": [],
   "priority": "critical",

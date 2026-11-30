@@ -40,7 +40,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "ORIGAMI-052",
   "title": "v3 Runtime: 문 편지·영수증·비늘·결과 화면·다시 하기·판매대 기름 + shim 삭제",
   "verification": [

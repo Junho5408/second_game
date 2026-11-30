@@ -41,7 +41,8 @@
     "review r1 BLOCKED: only B-1 scope (V3ShimTests.cs deletion outside file_scope, deletion itself correct) — Orchestrator: extend file_scope and re-review; no code change needed. Warnings W-1..W-4 in Reports/review/ORIGAMI-052.md",
     "fix r1: W-1 SoundBoard plays paper_unfold once for the S1 letter at boot (first Observe after Bind) and after a Reset new run; debug Rebaseline stays silent (+ PlayMode tests). W-3 oil button aligned to CONTENT spelling '기름 사기(100)'. B-1 needs Orchestrator: extend file_scope with GT/Game/V3ShimTests.cs (+ShimAssert.cs); check_scope still lists V3ShimTests.cs(+.meta) only. W-2 (Core GameTexts quota line), W-4 (ShimAssert, BookPage.cs comment, INTERFACE_CONTRACTS) and Scripts/Audio/README.md row 11 (now says new run is base-only) are outside file_scope — follow-up.",
     "review r2 BLOCKED: only B-1 scope again (file_scope not extended; V3ShimTests.cs deletion is correct). W-1, W-3 fixed. Orchestrator: extend file_scope with V3ShimTests.cs (+ShimAssert.cs, Scripts/Audio/README.md for W-5) and re-review; expected APPROVED_WITH_WARNINGS. No developer code change needed.",
-    "fix r2: no developer-fixable finding. B-1 (V3ShimTests.cs(+.meta) deletion) and W-5 (Scripts/Audio/README.md line 11) are outside file_scope and per review r2 need an Orchestrator file_scope extension (add GT/Game/V3ShimTests.cs, GT/Game/ShimAssert.cs, Scripts/Audio/README.md), then re-review; no code changed. verify_core PASS 1165/1165, check_meta OK, Obsolete in Core 0; check_scope still lists only V3ShimTests.cs(+.meta)."
+    "fix r2: no developer-fixable finding. B-1 (V3ShimTests.cs(+.meta) deletion) and W-5 (Scripts/Audio/README.md line 11) are outside file_scope and per review r2 need an Orchestrator file_scope extension (add GT/Game/V3ShimTests.cs, GT/Game/ShimAssert.cs, Scripts/Audio/README.md), then re-review; no code changed. verify_core PASS 1165/1165, check_meta OK, Obsolete in Core 0; check_scope still lists only V3ShimTests.cs(+.meta).",
+    "review r3 BLOCKED: B-1 scope only (file_scope still not extended; V3ShimTests.cs deletion correct). No code changed since r2. Orchestrator: extend file_scope (V3ShimTests.cs, ShimAssert.cs, Scripts/Audio/README.md) and re-review; do NOT bounce to developer (retry limit reached, nothing to fix)."
   ],
   "priority": "high",
   "result": {
@@ -49,7 +50,7 @@
     "review": "fail"
   },
   "retry_count": 2,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "ORIGAMI-052",
   "title": "v3 Runtime: 문 편지·영수증·비늘·결과 화면·다시 하기·판매대 기름 + shim 삭제",
   "verification": [

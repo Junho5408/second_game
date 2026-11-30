@@ -1,0 +1,33 @@
+{
+  "acceptance_criteria": [
+    "ARCHITECTURE.md: v3 module map (Catalog/BookCatalog, Run/Quota, Economy saturation+popular book, Snapshot/RestoreChapter, Story, Boss, Endings) with dependency direction; v2 modules to replace or migrate listed",
+    "INTERFACE_CONTRACTS.md: signatures and rejection orders for every new/changed Core command (BuyBook, OpenBook, StartBoss, BuyLampOil, RestoreChapter, Night/quota, boss commands) matching GAME_RULES exactly; each contract cites its R-/F- id",
+    "DATA_STRUCTURE.md: BookDefinition/ModelDefinition, run state, snapshot contents (what is restored exactly), StoryBeat flags, BossState, ending records; how the 25 model sequences from CONTENT are encoded",
+    "Implementation plan section: exact file_scope per implementation task T3..T13 with no overlap for parallel pairs (T3∥T4), order, and a migration plan for existing tests that hard-code 7 days / 5 models / 44 pages (which files, what changes, no test silently deleted)",
+    "CODING_CONVENTION.md updated only where v3 needs it; Core stays netstandard2.1/C# 9 without UnityEngine"
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [
+    "Games/Origami/Docs/tech/*.md"
+  ],
+  "dependencies": [
+    "ORIGAMI-039",
+    "ORIGAMI-040",
+    "ORIGAMI-041"
+  ],
+  "description": "Docs/tech v3 per brief §10 T2 and the v3 design docs (GAME_RULES R-001..R-026, FEATURE F-001..F-016, CONTENT §1-§9). Define Core module boundaries, interface contracts and data structures so T3 (BookCatalog/BuyBook) and T4 (12 days/quotas/saturation/snapshots) can run in parallel with disjoint file scopes.",
+  "file_scope": [
+    "Games/Origami/Docs/tech/"
+  ],
+  "notes": [],
+  "priority": "critical",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-042",
+  "title": "v3 기술 문서: 책 카탈로그·할당량·스냅샷·스토리·보스·엔딩 인터페이스",
+  "verification": [
+    "review"
+  ]
+}

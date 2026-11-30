@@ -87,3 +87,15 @@
 - ORIGAMI-035 기획 문서 동기화: COMPLETED (QA PASS, [Core] 불변). 남은 문구 정리(F-007 AC-06 "B·Esc" 표현, CONTENT §6.7 가격표 색, CODING_CONVENTION 기준 해상도, Systems README 달빛 값)는 마지막 문서 정리에서.
 - 마무리(2026-11-29): 모든 작업 COMPLETED. 최종 빌드: Actions run 46258216949 → artifact `Origami-windows-build`. 보류(동작 영향 없음): ArtImportRules LegacySets 정리, CREDITS 크기 숫자, OrigamiApp 8단계 주석, 장식 종이학·창 청록 테두리(선택 연출).
 - 사용자 플레이테스트 대기: 한글 표시, 화면 그리기(OnGUI 2건 CI 미검증), 손맛, 1인칭 멀미, 소리 크기·거슬림(F-014 AC-06), 책만 보고 접기, 창 비활성 시 소리.
+
+## v3 (2026-11-30) — 규칙 개편: 12밤+보스, 할당량, 책 6권 24종+용, 스토리, 엔딩 4종
+
+| 작업 | 담당 | 상태 |
+|---|---|---|
+| ORIGAMI-039 v3 기획(규칙·기능·스토리·엔딩) | game-designer | COMPLETED — QA 1회 실패(F-008 AC-05 규칙 모순 등), 041이 수정 담당 후 재리뷰·재QA 통과 |
+| ORIGAMI-040 v3 콘텐츠·판정 검증·수치 | game-designer | COMPLETED — balance_check v3 전 모드 ALL PASS, 표 41/41 일치 |
+| ORIGAMI-041 039↔040 대조 정리 | game-designer | COMPLETED — 리뷰 반려 1회(R1/R2), [Core] AC 전체 재계산 후 통과, 735/735 |
+| ORIGAMI-042 v3 기술 문서 | architect | BACKLOG → 진행 |
+
+- 수치(balance_check): 할당량 여유 ×3.52/×3.85/×1.92/×1.88, 보스 승률 86.8%(기름 97.3%), 플레이 약 124분(83~175).
+- 다음: 042 완료 후 T3(카탈로그)∥T4(12일·할당량) → T5 스토리 → T6 보스·엔딩 → T7–T9 작품 묶음 → T10–T12 화면 → T13 콘텐츠 → T14 전체 QA·Unity CI.

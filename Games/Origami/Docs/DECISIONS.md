@@ -116,3 +116,4 @@
 | 2026-11-30 | 보스 1단계 요구 그림자는 창(디에제틱)과 함께 보스 HUD 작은 그림(인셋)으로도 항상 보여 줌 | 보스 접기 시점에서 창이 화면 밖 → R-025 요구를 카메라 회전 없이 알 수 없음(054 리뷰 W-1). 카메라 변경보다 작고 되돌리기 쉬움 | Orchestrator |
 | 2026-11-30 | 보스 2단계: 창 그림자 판은 숨기고 열린 창에 용의 몸을 보임(ShadowModelId = dragon). CONTENT §6.10 문구는 마지막 기획 문서 동기화에서 F-016 AC-11에 맞춤 | 054 구현, 두 문서가 엇갈림(W-2) | Orchestrator |
 | 2026-11-30 | 보스 중 종이 제거 소리(종/구김)는 흐름 메시지 문구로 판정(A3-19와 같은 문구 규칙) — Core 변경 없이 유지 | 054 리뷰 W-3, 문구가 바뀌면 SoundBoardTests가 잡음 | Orchestrator |
+| 2026-11-30 | CI run 46400046182 실패는 COMBINE_RESULTS 단계 도구 오류(모든 시험 통과, error CS 없음)로 환경 실패로 기록. studio/scripts/check_shots.py가 샷 폴더가 없을 때 metrics.json FileNotFoundError로 죽는 문제는 보고 전용 단계라 v3 이후 스튜디오 정비로 미룸 | 054 QA 증거 | Orchestrator |

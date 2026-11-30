@@ -4,7 +4,8 @@
     "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)",
     "Render/EditorShotTourTests counter pose updated for v3 (failure since T5: \"DebugApplyState put 3 pieces on the display\")",
     "Leftovers from ORIGAMI-052 review: delete unused GT/Game/ShimAssert.cs (+.meta); remove the BookPage.cs doc comment mentioning the deleted Get(int,…) shim (comment only); Scripts/Audio/README.md mentions the S1 paper_unfold on boot/new run (W-4, W-5)",
-    "Boss demand is always visible without camera orbit (Orchestrator decision, review W-1): the boss HUD shows an inset of the current demand outline (same reference outline as the window plate, phase 1 only); PlayMode test asserts the inset is drawn in boss phase 1 and hidden in phase 2. The window silhouette stays as the diegetic version."
+    "Boss demand is always visible without camera orbit (Orchestrator decision, review W-1): the boss HUD shows an inset of the current demand outline (same reference outline as the window plate, phase 1 only); PlayMode test asserts the inset is drawn in boss phase 1 and hidden in phase 2. The window silhouette stays as the diegetic version.",
+    "BUG-ORIGAMI-054-1: RenderSetupTests.ShotPoses day bound covers the boss day (13) — take the bound from a Core constant if the Render test assembly can reference Core, else 1..13 — and assert only boss_* rows use day 13"
   ],
   "agent": "developer",
   "base_commit": "6d1ddfe28f15a6fdad6ed238c054e8ab4cc79161",
@@ -32,7 +33,8 @@
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Game/ShimAssert.cs",
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Game/ShimAssert.cs.meta",
     "Games/Origami/Unity/Assets/Game/Core/Book/BookPage.cs",
-    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Room/RoomLayoutTests.cs"
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Room/RoomLayoutTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Render/RenderSetupTests.cs"
   ],
   "notes": [
     "Scope blocker: GameInfo.Version 3.0.0 cannot be set — Tests/EditMode/Core/Room/RoomLayoutTests.cs:184 (GameInfo_IsVersion2, outside file_scope) asserts \"2.0.0\" so verify_core would fail. Needs that file added to the scope (then: GameInfo.Version 3.0.0, RoomLayoutTests + GameInfoTests + PlayMode WorkshopSmokeTests:38 to 3.0.0). Every other criterion implemented in 8f53903 (verify_core PASS, check_meta OK, check_scope OK, Runtime+PlayMode+Render compile vs CI player DLLs 0 errors).",
@@ -41,7 +43,8 @@
     "fix r1: Version 3.0.0 (+RoomLayoutTests/GameInfoTests/WorkshopSmokeTests), boss HUD inset (OrigamiGui.BossInsetRect bottom-right, BossView.RasterPlate) + PlayMode BossHudInsetTests, W-4 fixed",
     "review r2 APPROVED_WITH_WARNINGS: B-1 resolved, HUD inset AC met; W-6 DECISIONS row for inset, W-7 ARCHITECTURE:268 version (056), W-2/W-3/W-5 open",
     "qa r1: local checks pass (verify_core 1166/1166, check_meta OK, core/rt/pm/rd 0 errors vs CI DLLs), no bugs; QA test BossQaTests (A3-18 pause in boss night) added; unity-* pending CI",
-    "qa r2 CI run 46401768770 (406d6c6): compile pass, PlayMode 450/453 (3 allowed inconclusive), EditMode 1277/1278 FAIL BUG-ORIGAMI-054-1 RenderSetupTests.cs:96 Day InRange(1,7) vs boss poses day 13 (test outside scope: add Tests/EditMode/Render/RenderSetupTests.cs to scope, bound 1..13); build skipped. Run 46400046182 (79f66ce) failure = env (COMBINE_RESULTS bee pipe closed), not 054."
+    "qa r2 CI run 46401768770 (406d6c6): compile pass, PlayMode 450/453 (3 allowed inconclusive), EditMode 1277/1278 FAIL BUG-ORIGAMI-054-1 RenderSetupTests.cs:96 Day InRange(1,7) vs boss poses day 13 (test outside scope: add Tests/EditMode/Render/RenderSetupTests.cs to scope, bound 1..13); build skipped. Run 46400046182 (79f66ce) failure = env (COMBINE_RESULTS bee pipe closed), not 054.",
+    "Fix: BUG-ORIGAMI-054-1 (RenderSetupTests day bound), scope extended"
   ],
   "priority": "critical",
   "result": {
@@ -52,8 +55,8 @@
     "unity-editmode": "fail",
     "unity-playmode": "pass"
   },
-  "retry_count": 1,
-  "status": "FIX_REQUIRED",
+  "retry_count": 2,
+  "status": "IN_PROGRESS",
   "task_id": "ORIGAMI-054",
   "title": "v3 Runtime: 보스 밤 연출 (창 그림자·등불 꺼짐·HP 조각·용의 몸·새벽빛·13일 덧문)",
   "verification": [

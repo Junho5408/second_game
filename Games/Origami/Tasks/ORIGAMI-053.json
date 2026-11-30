@@ -22,10 +22,11 @@
   ],
   "priority": "high",
   "result": {
-    "commit": "920e466"
+    "commit": "920e466",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "ORIGAMI-053",
   "title": "v3 콘텐츠: 효과음 `hit`·`lamp_out`, 책 색, 책 설명 다듬기",
   "verification": [

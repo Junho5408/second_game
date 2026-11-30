@@ -1,0 +1,28 @@
+{
+  "acceptance_criteria": [
+    "Every mismatch in the crosscheck file is resolved per the rulings (reviewer re-checks each item)",
+    "All balance_check.py v3 modes exit 0 with PASS; CONTENT tables equal fresh output",
+    "No remaining value conflict between GAME_DESIGN/GAME_RULES/FEATURE_SPECS/CONTENT_SPECS (constants, ids, references resolve)"
+  ],
+  "agent": "game-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-039",
+    "ORIGAMI-040"
+  ],
+  "description": "Resolve every mismatch in Games/Origami/Docs/research/2026-11-30-v3-crosscheck.md following the Orchestrator rulings in DECISIONS.md (2026-11-30 'v3 대조 판정 1/2/3' rows). Recompute all hard-coded AC counts affected by boss sheets 9 and B5 200. Economy/boss/playtime numbers: GAME_DESIGN cites CONTENT §9. If you add the fish landmark crease, re-run every balance_check mode and update CONTENT tables from fresh output.",
+  "file_scope": [
+    "Games/Origami/Docs/design/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "ORIGAMI-041",
+  "title": "v3 기획 문서 대조 정리 (039↔040 불일치 해소)",
+  "verification": [
+    "review"
+  ]
+}

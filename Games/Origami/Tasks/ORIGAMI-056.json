@@ -5,7 +5,7 @@
     "Decision recorded for W-2 (quota-line emphasis via text prefix vs a Core flag) and W-3 (Runtime-only labels, C-394 '등불 기름 100' wording): contract text matches the implemented UI or a follow-up task is named"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "6d1ddfe28f15a6fdad6ed238c054e8ab4cc79161",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-052"
@@ -14,11 +14,15 @@
   "file_scope": [
     "Games/Origami/Docs/tech/"
   ],
-  "notes": [],
+  "notes": [
+    "Docs/tech synced: C-120/C-321/C-330/C-350/C-351/C-371 shims marked deleted (T11), ARCHITECTURE §15.0/§15.5/§15.6 history, CODING_CONVENTION shim period ended, D-112 note; C-340 LastPageTitle 9 chars / total 536; ARCHITECTURE:212 dusk band 1 - used/DailySheets; decisions A3-19 (quota emphasis via '빚 ' prefix + C-370 format invariant, no Core flag) and A3-20 (Runtime-only WorkshopTexts labels, button '기름 사기(100)'), C-394 rewritten to match implemented UI. Follow-up for game-designer: GAME_RULES R-024 '8자/535자' -> 9/536 and R-026 '등불 기름 100' button wording. Orchestrator: copy A3-19/A3-20 to DECISIONS.md. verify_core PASS 1165/1165, check_meta OK, check_scope OK."
+  ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "review": "pending"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-056",
   "title": "v3 기술 문서 동기화: shim 삭제 반영·C-340 9자/536자·저녁 띠 /DailySheets·Runtime 문구 결정",
   "verification": [

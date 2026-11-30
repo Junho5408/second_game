@@ -19,7 +19,8 @@
     "v3 design docs written from 2026-11-30-v3-brief (D1-D18). Deviations recorded in GAME_RULES 'brief와 다른 점' table (window not an E target; beats = Core trigger log only; S4 fires without owning B3; RestoreChapter only after BAD-1/2; boss finishes not counted in records; BuyBook allowed day 13; locked book shows spread 0 only; HP clamps at 0). Core test fixtures Day()/Eve() left to architect.",
     "QA FAIL: 4 task ACs pass; Core-AC testability fails — BUG-1 F-008 AC-05 StartBoss from bookshelf mode (needs CloseBook; actual AlreadyOwned), BUG-2 F-016 AC-10 Waste count with oil, BUG-3 F-015 AC-04 inexact, BUG-4 R-009 wording. Reports/qa/ORIGAMI-039.md",
     "Fixes carried by ORIGAMI-041 (d319483 + fix 2)",
-    "Re-review against HEAD after ORIGAMI-041 fix 2"
+    "Re-review against HEAD after ORIGAMI-041 fix 2",
+    "Re-review APPROVED at c1162ef: BUG-039-1..4 and W-1..W-5 resolved via ORIGAMI-041"
   ],
   "priority": "high",
   "result": {
@@ -28,7 +29,7 @@
     "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "ORIGAMI-039",
   "title": "v3 기획: 스토리·12일+보스·할당량·책 구매·엔딩 (GAME_DESIGN/RULES/FEATURE)",
   "verification": [

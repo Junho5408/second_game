@@ -1,5 +1,80 @@
 # QA ORIGAMI-054: v3 T12 Runtime boss night staging
 
+## QA r2 (CI): FIX_REQUIRED
+
+- CI run 46401768770 (head `406d6c6`) contains every ORIGAMI-054 commit and the `unity (Origami)` job. It **failed**. Details are in `Reports/build/ORIGAMI-054.md`.
+- Earlier run 46400046182 (head `79f66ce`) is **not** the same failure and does not contain ORIGAMI-054. All of its tests passed (EditMode 1277/1277, PlayMode 434 passed + 2 inconclusive). Its COMBINE_RESULTS editor step then died with an environment error: "Internal build system error … Cannot access a closed pipe … Unexpected exit code 1", with no `error CS`.
+
+### CI results by verification item
+
+| Item | Result | Evidence |
+|---|---|---|
+| unity-compile | **pass** | No `error CS` in any log. Every assembly loaded and the tests ran. |
+| unity-editmode | **fail** | 1278 total, 1277 passed, 1 failed (BUG-ORIGAMI-054-1). |
+| unity-playmode | **pass** | 453 total, 450 passed, 0 failed. The 3 inconclusive results are allowed: 2 `WorkshopSmokeTests.OnGui_*` and `BossHudInsetTests.OnGui_DrawsTheInsetInPhase1`. |
+| unity-build | **not run** | The "Windows build" step was skipped because the test step failed. There is no `Origami-windows-build` artifact, and the screenshots job failed as a consequence. |
+
+New or changed ORIGAMI-054 tests that pass in Unity:
+- BossNightTests 4/4
+- BossViewTests 7/7
+- BossHudInsetTests 4 passed + 1 inconclusive
+- BossQaTests (QA, A3-18) 1/1
+- EditorShotTourTests 1/1: the AC 3 counter pose and the boss rows pass
+- AudioSetTests 35/35
+- SoundBoardTests 27/27
+- WorkshopSmokeTests 2 passed + 2 inconclusive
+
+### Effect on the acceptance criteria
+
+- **AC 1 is FAIL in CI.** The C-399 `ShotPoses` rows break an existing EditMode test (see below).
+- **AC 2, AC 4 and AC 5 are PASS.**
+- **AC 3 is PASS.** `EditorShotTourTests` passed in Unity.
+
+### BUG-ORIGAMI-054-1: `RenderSetupTests.ShotPoses_CoverTheFiveViews_WithValidRows` fails on the day-13 boss poses
+
+- **Feature:** ShotPoses (C-399 `boss_window` / `boss_dragon`). Unity EditMode, Render assembly.
+- **Severity:** High. It blocks the unity-editmode item, and through it the Windows build and the shot tour in CI.
+- **Preconditions:** commit `406d6c6` or any commit containing `8f53903`.
+- **Steps:** run the `unity` workflow with game=Origami, or run the Unity EditMode tests on `Origami.Tests.EditMode.Render`.
+- **Expected:** every ShotPoses row is valid. A v3 run has 13 days and day 13 is the boss night (C-399).
+- **Actual:**
+  ```
+  Origami.Tests.Render.RenderSetupTests.ShotPoses_CoverTheFiveViews_WithValidRows
+    boss_window
+    Expected: in range (1,7)
+    But was:  13
+    at Assets/Game/Tests/EditMode/Render/RenderSetupTests.cs:96
+  ```
+- **Evidence:** run 46401768770, `Origami-test-results/editmode-results.xml`. The same test passed at `79f66ce`, before the boss poses existed.
+- **Reproducibility:** deterministic (100%).
+- **Cause:**
+  - The test bound `Is.InRange(1, 7)` dates from v1/v2 (ORIGAMI-022/023).
+  - `ShotPoses.cs:114-115` (ORIGAMI-054) uses `BossDay = 13`. The data follows the spec, so the test is stale.
+- **Owner:** developer. The file `Tests/EditMode/Render/RenderSetupTests.cs` is outside the ORIGAMI-054 `file_scope`, so the Orchestrator must add it to the scope (or create a small fix task).
+- **Suggested fix:** change line 96 to `Assert.That(p.Day, Is.InRange(1, 13), p.Name)`. Better, take the bound from Core (the last day / boss day constant used by `GameRules` or `ShotPoses`) instead of a literal. Optionally also assert that only `boss_*` rows use day 13.
+- QA did not change the test, because the fix needs a decision on the bound and the file belongs to the implementation scope.
+
+### Visual check (review W-5) from `Origami-editor-shots`
+
+These are render-texture shots taken in the Linux editor (llvmpipe).
+- **boss_window_rt.png:**
+  - The dark plate fills the window with no light leak or gap between the plate and the window hole at the frame edges.
+  - The first demand outline (plane) is drawn in the rim colour, upright and fitted to the plate.
+  - The 12 paper scraps sit around the frame.
+  - The outline appears broken where it crosses the window transom and the centre mullion. The near-vertical right edge loses about 40 px along the mullion. This is the glazing bars occluding a plate that sits behind them, so the shape stays readable. Low, cosmetic. It is not filed as a bug. Pulling the plate in front of the muntins, or thickening the outline, would make it clearer.
+  - Only the candle lamp is in frame, so the other 2 lamps cannot be judged visually. The state string says lamps 3.
+- **boss_dragon_rt.png:**
+  - The plate is gone (phase 2, consistent with W-2).
+  - The window is open and the left leaf has swung open. The leaf's glazing bars draw **in front of** the dragon body ribbon, so the order is correct and nothing clips through.
+  - The ribbon body and the paper segments with the head (right) are visible against the moonlit sky.
+- **Inset:** this cannot be judged from these shots. Render-texture shots do not include the IMGUI HUD, and `OnGui_DrawsTheInsetInPhase1` is inconclusive in batch mode. The inset's pixel content and visibility rules are covered by the 4 passing `BossHudInsetTests`.
+- **W-5 verdict:** no visual defect found in what the shots show. The inset is still visually unverified.
+
+---
+
+## QA r1 (local)
+
+
 **Result (QA r1, local): AWAITING_UNITY.** Every cloud check passes. No bugs were found. The unity-compile, unity-editmode, unity-playmode and unity-build items are pending. They need a `unity` run whose job list includes `unity (Origami)` and whose head commit contains this QA commit, because this commit adds `BossQaTests.cs`.
 
 - Branch: `worktree-wf_08a13790-30a-1` (base `6d1ddfe`)

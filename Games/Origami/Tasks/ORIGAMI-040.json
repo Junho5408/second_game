@@ -18,15 +18,17 @@
   "notes": [
     "B5 price 150->200 (econ weak-fails gate), BossSheets 8->9 (boss median 86.8%); quotas 30/100/260/610 and HP 12 unchanged. ORIGAMI-039 must use B5=200, boss sheets 9 (+2 oil = 11).",
     "Deviations from brief recorded in CONTENT §0 C-3..C-6: blintz/star +2 diagonal creases, exact kite values, cup snapped values, fish/boat top-N removed (no effect), D16 creases are guide-only except icecream.",
-    "Window interaction point (-1.8,2.2) is within 1.5 m of bed: valid only if window is a candidate on day 13 only and bed is not (needs R-004/R-005 v3 alignment in ORIGAMI-039)."
+    "Window interaction point (-1.8,2.2) is within 1.5 m of bed: valid only if window is a candidate on day 13 only and bed is not (needs R-004/R-005 v3 alignment in ORIGAMI-039).",
+    "review: APPROVED_WITH_WARNINGS (W-1 Q3/Q4 tension drift, W-2 window spacing, W-3 fish D16; nits) — Reports/review/ORIGAMI-040.md"
   ],
   "priority": "high",
   "result": {
     "content_tables": "OK",
-    "gates": "ALL_PASS"
+    "gates": "ALL_PASS",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "ORIGAMI-040",
   "title": "v3 콘텐츠: 책 6권·작품 25종 접기 순서·판정 검증(balance_check v3)·경제·보스 수치",
   "verification": [

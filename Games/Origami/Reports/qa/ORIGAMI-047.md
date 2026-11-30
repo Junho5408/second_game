@@ -1,6 +1,6 @@
 # QA ORIGAMI-047: v3 Core boss night, lamp oil, dragon, boss records
 
-**Result: PASS (cloud checks).** Status set to AWAITING_UNITY because `unity-compile` must still be checked by CI.
+**Result: PASS → COMPLETED.** Cloud checks passed, and `unity-compile` passed in CI run 46376441262 (EditMode 1200/1200).
 
 - Branch: `worktree-wf_6b061817-9ae-1`.
 - Base `06af5b8`. QA started at HEAD `f7bf430` (review r4 APPROVED).
@@ -38,7 +38,7 @@ QA recomputed every expected value by hand from GAME_RULES R-025/R-026, CONTENT 
 | `RunEndReason.Completed` deleted (A3-9) | PASS | Value 1 is not defined. The surface is pinned in `EconomySurfaceTests` |
 | Main merge: verify_core green, B3 page 2 = rabbit cover | PASS | 1093/1093 before QA. `F007F008BookTests` B3 page 2 = rabbit, which matches CONTENT §3.1 |
 | check_scope / check_meta | PASS | OK / OK |
-| unity-compile | PENDING | Needs a CI `unity` run whose job list includes `unity (Origami)` |
+| unity-compile | PASS (CI) | Run 46376441262 (head 3608387 contains 15bc658), job `unity (Origami)` 141705021471: 0 `error CS`; EditMode 1200/1200, with `Origami.Tests.EditMode` (Core) at 1137/1137. See `Reports/build/ORIGAMI-047-051.md` |
 
 ## Tests added
 All in `Unity/Assets/Game/Tests/EditMode/Core/Qa/BossNightV3QaTests.cs` (+ `.meta`). Each test plays commands through `WsDriver`; the dragon steps are QA's own transcription of the CONTENT §2 table, not `ModelCatalog`.
@@ -58,6 +58,13 @@ All in `Unity/Assets/Game/Tests/EditMode/Core/Qa/BossNightV3QaTests.cs` (+ `.met
 None found.
 
 ## Untested here
-- `unity-compile`: waiting for CI.
+- `unity-compile`: now verified in CI (see the CI section below).
 - F-016 AC-11 and AC-12, and other [Unity] or playtest criteria: outside this Core task (Runtime work and the user playtest).
 - The boss-mode NoSheetsLeft rejection cannot be reached by commands: R-006 checks SheetOnTable first, as FEATURE F-004 AC-07 notes. Its wording is therefore tested only through `GameTexts`.
+
+## CI verification (run 46376441262)
+- Run: https://github.com/Junho5408/second_game/actions/runs/46376441262, head 3608387. `git merge-base --is-ancestor 15bc658 3608387` is true.
+- unity-compile **pass**: 0 `error CS` and 0 `warning CS0618` in every log.
+- EditMode **pass**: 1200/1200, with Core 1137/1137.
+- PlayMode has 2 failures: `WorkshopArtTests` dusk 5-sheet literal and `WorldPropsTests` calendar today-frame overlap. Both are in ORIGAMI-051's scope and are not caused by 047 boss code (see `Reports/build/ORIGAMI-047-051.md`). PlayMode is not a verification item of 047.
+- Result: **COMPLETED**.

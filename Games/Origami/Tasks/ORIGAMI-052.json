@@ -34,7 +34,9 @@
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Screens/ScreensSurfaceTests.cs",
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Book/BookSurfaceTests.cs",
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Catalog/CatalogSurfaceTests.cs",
-    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Economy/EconomySurfaceTests.cs"
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Economy/EconomySurfaceTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Game/V3ShimTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Game/V3ShimTests.cs.meta"
   ],
   "notes": [
     "check_scope lists GT/Game/V3ShimTests.cs(+.meta) deleted: it only tested the §15.6 shims this task deletes (every test would fail after deletion); not in file_scope — Orchestrator please approve/extend scope. Also left (outside scope): GT/Game/ShimAssert.cs now unused; Core/Book/BookPage.cs doc comment still mentions the deleted Get(int,…) shim; INTERFACE_CONTRACTS C-350/C-351/C-371 still list the shims as [Obsolete].",

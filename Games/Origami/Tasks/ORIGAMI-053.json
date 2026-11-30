@@ -19,7 +19,8 @@
   ],
   "notes": [
     "hit_1/hit_2/lamp_out_1 added (CC0 LP/RS/RD/PF, total 561,361 B); 7 distinct book colours (owned luma>=0.357 vs locked<=0.21); descriptions unchanged. OPEN: Tests/PlayMode/AudioSet/AudioSetTests.cs (T12 scope) still lists 15 ids/28 files and checks the folder holds exactly those files -> will fail in unity-playmode until T12 adds (hit,2),(lamp_out,1).",
-    "QA local PASS; BUG-ORIGAMI-053-1 (Medium): Tests/PlayMode/AudioSet/AudioSetTests.cs must add (hit,2),(lamp_out,1) -> 17 ids/31 files before unity-playmode can pass"
+    "QA local PASS; BUG-ORIGAMI-053-1 (Medium): Tests/PlayMode/AudioSet/AudioSetTests.cs must add (hit,2),(lamp_out,1) -> 17 ids/31 files before unity-playmode can pass",
+    "QA pass 2: AudioSetTests updated to 17 ids/31 files (hit x2, lamp_out x1); compiles vs CI player DLLs; unity-playmode pending CI"
   ],
   "priority": "high",
   "result": {

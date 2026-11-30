@@ -1,17 +1,21 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using Origami.Core.Run;
 
 namespace Origami.Core.Texts
 {
-    /// <summary>HUD values and display lines (C-170, F-013). Built by <see cref="GameTexts.Hud"/>. Immutable.</summary>
+    /// <summary>HUD values and display lines (C-370, F-013). Built by <see cref="GameTexts.Hud"/>. Immutable.</summary>
     public sealed class HudData
     {
-        internal HudData(int day, int money, int sheetsLeft, string popularName, List<string> lines)
+        internal HudData(int day, int money, int sheetsLeft, string popularName, string popularBookId, QuotaInfo nextQuota,
+            List<string> lines)
         {
             Day = day;
             Money = money;
             SheetsLeft = sheetsLeft;
             PopularName = popularName;
+            PopularBookId = popularBookId;
+            NextQuota = nextQuota;
             Lines = new ReadOnlyCollection<string>(lines.ToArray());
         }
 
@@ -19,10 +23,16 @@ namespace Origami.Core.Texts
         public int Money { get; }
         public int SheetsLeft { get; }
 
-        /// <summary>Display name of today's popular model.</summary>
+        /// <summary>[T5 뜻] Today's popular book title "「…」"; "" on day 13.</summary>
         public string PopularName { get; }
 
-        /// <summary>"N일차 / 7", "돈 N원", "오늘 남은 종이 N / 5", "오늘의 인기: 이름" (+ seated with a sheet: "접은 횟수 N · 자국 N").</summary>
+        /// <summary>[T5] Today's popular book; null on day 13.</summary>
+        public string PopularBookId { get; }
+
+        /// <summary>[T5] Next quota (R-022); null on day 13.</summary>
+        public QuotaInfo NextQuota { get; }
+
+        /// <summary>C-370 "Hud(s).Lines" rows (see <see cref="GameTexts.Hud"/>).</summary>
         public IReadOnlyList<string> Lines { get; }
     }
 }

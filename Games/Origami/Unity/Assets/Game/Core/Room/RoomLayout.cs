@@ -15,7 +15,7 @@ namespace Origami.Core.Room
         public const double MinX = -4, MaxX = 4, MinZ = -3, MaxZ = 3, WallHeight = 2.5;
         public const double CharacterRadius = 0.3, WalkSpeed = 3.0, InteractRange = 1.2, CharacterHeight = 1.6;
 
-        /// <summary>Furniture IDs that are not interaction targets (decoration).</summary>
+        /// <summary>Furniture IDs that are not <c>OrigamiGame</c> interaction targets (the door is a Runtime target, C-380).</summary>
         internal const string Chair = "chair", Trash = "trash", Window = "window", Door = "door";
 
         private const double WallDecorDepth = 0.05;
@@ -57,7 +57,7 @@ namespace Origami.Core.Room
         /// <summary>Floor boxes of the blocking furniture: table, bookshelf, counter, bed, trash (read-only).</summary>
         public static IReadOnlyList<Box> Obstacles => ObstacleList;
 
-        /// <summary>Interaction point of a target (R-004, D-130).</summary>
+        /// <summary>Interaction point of a target (R-004, D-130, C-380: the door (−3.0, −2.2), in front of the south-wall door).</summary>
         /// <exception cref="ArgumentException">Unknown target (ordinal; null → <see cref="ArgumentNullException"/>).</exception>
         public static Vec2 InteractPoint(string target)
         {
@@ -68,6 +68,7 @@ namespace Origami.Core.Room
                 case InteractTargets.Bookshelf: return new Vec2(0.0, 1.9);
                 case InteractTargets.Counter: return new Vec2(2.5, -1.5);
                 case InteractTargets.Bed: return new Vec2(-2.0, 2.0);
+                case InteractTargets.Door: return new Vec2(-3.0, -2.2);
                 default: throw new ArgumentException("Unknown interaction target: " + target, nameof(target));
             }
         }

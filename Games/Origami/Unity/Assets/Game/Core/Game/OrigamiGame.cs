@@ -1,43 +1,44 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using Origami.Core.Catalog;
 using Origami.Core.Economy;
+using Origami.Core.Endings;
 using Origami.Core.Folding;
 using Origami.Core.Geometry;
 using Origami.Core.Recognition;
+using Origami.Core.Run;
+using Origami.Core.Story;
 using Origami.Core.Tutorial;
 
 namespace Origami.Core.Game
 {
     /// <summary>
-    /// Workshop rules state (C-150): modes (R-003), every command of GAME_RULES "명령" with the rejection order of R-019,
-    /// sheets, tutorial guide, book, buying, finishing, settlement, bankruptcy and the ending.
-    /// Commands never throw for rule violations: they return a rejected <see cref="CommandResult"/> and leave the state
-    /// (and the <see cref="Snapshot"/> reference) unchanged. All checks run before any state change.
+    /// Workshop rules state v3 (C-350, D-320): modes (R-003), every command of GAME_RULES "명령" (the boss commands come with T6)
+    /// with the rejection order of R-019, books (R-010, R-014), sheets, tutorial guide, display and price tags (R-015, A3-7),
+    /// the night settlement with quotas (R-016, R-022), bankruptcy, endings (R-018), chapter snapshots and RestoreChapter
+    /// (R-023, A3-4) and the story log (R-024).
+    /// Commands never throw for rule violations: they return a rejected <see cref="CommandResult"/> and leave the state (and the
+    /// <see cref="Snapshot"/> reference) unchanged. All checks run before any state change.
     /// Deterministic: no clock, randomness or static mutable state (R-001).
     /// </summary>
+    /// <remarks>
+    /// State has three parts (ARCHITECTURE §15.3): <see cref="RunData"/> (copied into chapter snapshots), scene state (mode, open
+    /// book, sheet, display, ending) and the retry bookkeeping (last snapshot, its chapter, retry count).
+    /// Assumptions where C-350 is silent: a Bankrupt end keeps the new day's 6 sheets (the new day had begun, as in v2); a
+    /// QuotaFailed end keeps the settled day's sheets.
+    /// </remarks>
     public sealed class OrigamiGame
     {
-        // ---- run state (D-120) ----
-        private int _day;
-        private int _money;
-        private int _sheetsLeft;
+        // ---- run data (snapshot part, D-320) ----
+        private RunData _run;
+
+        // ---- scene state (outside the snapshot) ----
         private WorkshopMode _mode;
         private bool _bookOpen;
-        private int _bookPage;
-        private bool[] _owned;                       // by catalogue index
-        private bool _freeSheetAvailable;
-        private bool _tutorialFinished;
-        private bool _hasSat;
         private List<DisplayedPiece> _display;
-        private CompletionCounts _completions;
-        private int _failures;
-        private int _totalSales;
-        private int _totalPaperCost;
-        private int _totalBookCost;
         private RunEndReason _endReason;
         private string _endingId;
+        private bool _epilogue;
 
         // ---- sheet on the table (D-121) ----
         private FoldSession _session;                // null = no sheet
@@ -45,10 +46,58 @@ namespace Origami.Core.Game
         private bool _guideSkipped;
         private List<StepScore> _guideScores;
 
-        /// <summary>Same state as right after <see cref="NewRun"/>.</summary>
+        // ---- retry bookkeeping (outside the snapshot, not restored) ----
+        private RunData _lastSnapshot;
+        private int _lastSnapshotChapter;
+        private int _retryCount;
+
+        /// <summary>Same state as right after <see cref="NewRun"/> (S1·S2 in the story log, chapter-1 snapshot).</summary>
         public OrigamiGame()
         {
-            Reset();
+            StartNewRun();
+            Snapshot = BuildSnapshot();
+        }
+
+        /// <summary>
+        /// [T5] Test start state (C-360, D-360): morning of <c>setup.Day</c>, walking, records filled so that the money invariant holds;
+        /// this state is the last snapshot (chapter = ChapterOf(day)), retry count 0. Not a command (no beats).
+        /// </summary>
+        /// <exception cref="ArgumentNullException">setup is null.</exception>
+        public OrigamiGame(RunSetup setup)
+        {
+            if (setup == null) throw new ArgumentNullException(nameof(setup));
+            ResetScene();
+            var run = RunData.Start();
+            run.Day = setup.Day;
+            run.Money = setup.Money;
+            run.SheetsLeft = setup.Day == RuleConstants.BossDay ? 0 : RuleConstants.DailySheets;
+            for (int i = 0; i < run.Owned.Length; i++) run.Owned[i] = false;
+            int bookCost = 0;
+            foreach (var b in setup.OwnedBookIds)
+            {
+                run.Owned[RunData.BookIndex(b)] = true;
+                bookCost += BookCatalog.Find(b).Price;
+            }
+            run.TotalBookCost = bookCost;
+            run.Sales = setup.Sales;
+            var paid = RunCalendar.PaidBefore(setup.Day);
+            var fired = new HashSet<string>(StringComparer.Ordinal) { StoryBeatIds.S1, StoryBeatIds.S2 };
+            foreach (var q in paid)
+            {
+                run.QuotasPaidCount++;
+                run.QuotasPaidTotal += q.Amount;
+                foreach (var id in StoryCatalog.Fire(StoryTriggerKind.QuotaPaid, q.Number, null, new string[0])) fired.Add(id);
+            }
+            for (int d = 2; d <= setup.Day && d <= RuleConstants.WorkDays; d++)
+                foreach (var id in StoryCatalog.Fire(StoryTriggerKind.DayMorning, d, null, new string[0])) fired.Add(id);
+            foreach (var beat in StoryCatalog.Beats)
+                if (fired.Contains(beat.Id)) run.StoryLog.Add(beat.Id);
+            int x = setup.Money - RuleConstants.StartMoney + bookCost + run.QuotasPaidTotal;
+            if (x >= 0) run.TotalSales = x;
+            else run.TotalPaperCost = -x;
+            _run = run;
+            TakeChapterSnapshot();
+            _retryCount = 0;
             Snapshot = BuildSnapshot();
         }
 
@@ -59,10 +108,27 @@ namespace Origami.Core.Game
         // Run
         // =====================================================================================================
 
-        /// <summary>R-002 start state. Always accepted (also after the end); discards the sheet, display and tutorial state, no ending.</summary>
+        /// <summary>
+        /// R-002 start state. Always accepted (also after the end): discards the sheet, display, snapshot and retry count, no ending.
+        /// Fires S1·S2 (DayMorning 1) and takes the chapter-1 snapshot.
+        /// </summary>
         public CommandResult NewRun()
         {
-            Reset();
+            var beats = StartNewRun();
+            return Accepted(beats: beats);
+        }
+
+        /// <summary>
+        /// [T5] R-023: WrongMode(run not ended) → NoRetry(BossWon). No RunEnded check. RunData ← last snapshot copy, scene reset
+        /// (walking, book closed, no sheet / display, not ended), retry count +1, no beats.
+        /// </summary>
+        public CommandResult RestoreChapter()
+        {
+            if (!IsEnded) return Rejected(RejectReason.WrongMode);
+            if (_endReason == RunEndReason.BossWon) return Rejected(RejectReason.NoRetry);
+            _run = _lastSnapshot.Clone();
+            ResetScene();
+            _retryCount++;
             return Accepted();
         }
 
@@ -70,24 +136,34 @@ namespace Origami.Core.Game
         // Modes
         // =====================================================================================================
 
-        /// <summary>RunEnded → WrongMode(≠Walking) → UnknownTarget → (bed) SheetOnTable.</summary>
+        /// <summary>
+        /// RunEnded → WrongMode(≠Walking, or day 13 ∧ t ∈ {table, bed}) → UnknownTarget(not in InteractTargets.All: null, "", door,
+        /// unknown) → (bed) SheetOnTable. table → Seated (book closed, HasSat), bookshelf → Bookshelf (current book; B3 first time →
+        /// S4), counter → Counter, bed → SleepConfirm.
+        /// </summary>
         public CommandResult Interact(string target)
         {
             if (IsEnded) return Rejected(RejectReason.RunEnded);
             if (_mode != WorkshopMode.Walking) return Rejected(RejectReason.WrongMode);
+            if (_run.Day == RuleConstants.BossDay &&
+                (string.Equals(target, InteractTargets.Table, StringComparison.Ordinal) ||
+                 string.Equals(target, InteractTargets.Bed, StringComparison.Ordinal)))
+                return Rejected(RejectReason.WrongMode);
             if (!InteractTargets.IsValid(target)) return Rejected(RejectReason.UnknownTarget);
             if (string.Equals(target, InteractTargets.Bed, StringComparison.Ordinal) && _session != null)
                 return Rejected(RejectReason.SheetOnTable);
 
+            List<string> beats = null;
             switch (target)
             {
                 case InteractTargets.Table:
                     _mode = WorkshopMode.Seated;
                     _bookOpen = false;
-                    _hasSat = true;
+                    _run.HasSat = true;
                     break;
                 case InteractTargets.Bookshelf:
                     _mode = WorkshopMode.Bookshelf;
+                    beats = FireBookOpen();
                     break;
                 case InteractTargets.Counter:
                     _mode = WorkshopMode.Counter;
@@ -96,7 +172,7 @@ namespace Origami.Core.Game
                     _mode = WorkshopMode.SleepConfirm;
                     break;
             }
-            return Accepted();
+            return Accepted(beats: beats);
         }
 
         /// <summary>RunEnded → WrongMode(≠Seated). Walking, book closed, the sheet stays on the table.</summary>
@@ -109,14 +185,28 @@ namespace Origami.Core.Game
             return Accepted();
         }
 
-        /// <summary>RunEnded → WrongMode(≠Seated). Opens the book (idempotent).</summary>
-        public CommandResult OpenBook()
+        /// <summary>
+        /// [T5] RunEnded → WrongMode(not Bookshelf / Seated) → UnknownBook(bookId ≠ null ∧ not a book, "" included) →
+        /// NotAvailable(BOSS while it cannot be read — always before the boss night, T6). bookId null = the current book; otherwise
+        /// the current book becomes bookId (its own page is kept). Seated: the book opens (idempotent). The current book B3 opened
+        /// for the first time fires S4.
+        /// </summary>
+        public CommandResult OpenBook(string bookId)
         {
             if (IsEnded) return Rejected(RejectReason.RunEnded);
-            if (_mode != WorkshopMode.Seated) return Rejected(RejectReason.WrongMode);
-            _bookOpen = true;
-            return Accepted();
+            if (_mode != WorkshopMode.Bookshelf && _mode != WorkshopMode.Seated) return Rejected(RejectReason.WrongMode);
+            if (bookId != null && !BookIds.IsKnown(bookId)) return Rejected(RejectReason.UnknownBook);
+            if (string.Equals(bookId, BookIds.Boss, StringComparison.Ordinal) && !BossPagesReadable)
+                return Rejected(RejectReason.NotAvailable);
+
+            if (bookId != null) _run.CurrentBookId = bookId;
+            if (_mode == WorkshopMode.Seated) _bookOpen = true;
+            return Accepted(beats: FireBookOpen());
         }
+
+        /// <summary>[shim T5→T11] = <see cref="OpenBook(string)"/>(null).</summary>
+        [Obsolete("v3 shim — T11에서 삭제: OpenBook(string)")]
+        public CommandResult OpenBook() => OpenBook(null);
 
         /// <summary>RunEnded → WrongMode(not Seated/Bookshelf). Seated: close (idempotent). Bookshelf: back to Walking.</summary>
         public CommandResult CloseBook()
@@ -128,31 +218,41 @@ namespace Origami.Core.Game
             return Accepted();
         }
 
-        /// <summary>RunEnded → WrongMode(book not visible). Page = BookLayout.ClampToSpread(page).</summary>
+        /// <summary>
+        /// RunEnded → WrongMode(book not visible). Page of the current book = <see cref="BookDefinition.ClampToSpread"/>(page) when
+        /// the book can be read, else 0 (a locked book shows only its cover spread, R-010).
+        /// </summary>
         public CommandResult TurnPage(int page)
         {
             if (IsEnded) return Rejected(RejectReason.RunEnded);
             if (!BookVisible) return Rejected(RejectReason.WrongMode);
-            _bookPage = BookLayout.ClampToSpread(page);
+            int i = RunData.BookIndex(_run.CurrentBookId);
+            _run.Pages[i] = Readable(_run.CurrentBookId) ? BookCatalog.Books[i].ClampToSpread(page) : 0;
             return Accepted();
         }
 
-        /// <summary>RunEnded → WrongMode(book not visible) → UnknownModel → AlreadyOwned → NotEnoughMoney (money = price allowed).</summary>
-        public CommandResult BuyPage(string modelId)
+        /// <summary>
+        /// [T5] R-014: RunEnded → WrongMode(book not visible) → UnknownBook(not B1..B6: null, "", BOSS, unknown) → AlreadyOwned (B1
+        /// included) → NotEnoughMoney (money = price allowed). Money −price, book cost +price, owned (current book and pages kept).
+        /// </summary>
+        public CommandResult BuyBook(string bookId)
         {
             if (IsEnded) return Rejected(RejectReason.RunEnded);
             if (!BookVisible) return Rejected(RejectReason.WrongMode);
-            int index = ModelCatalog.IndexOf(modelId);
-            if (index < 0) return Rejected(RejectReason.UnknownModel);
-            if (_owned[index]) return Rejected(RejectReason.AlreadyOwned);
-            int price = ModelCatalog.Models[index].PagePrice;
-            if (_money < price) return Rejected(RejectReason.NotEnoughMoney);
+            if (!BookIds.IsShelfBook(bookId)) return Rejected(RejectReason.UnknownBook);
+            if (_run.Owns(bookId)) return Rejected(RejectReason.AlreadyOwned);
+            int price = BookCatalog.Find(bookId).Price;
+            if (_run.Money < price) return Rejected(RejectReason.NotEnoughMoney);
 
-            _money -= price;
-            _totalBookCost += price;
-            _owned[index] = true;
+            _run.Money -= price;
+            _run.TotalBookCost += price;
+            _run.Owned[RunData.BookIndex(bookId)] = true;
             return Accepted();
         }
+
+        /// <summary>[shim T5→T11] = <see cref="BuyBook"/>(BookCatalog.BookOf(modelId)) (unknown model → UnknownBook).</summary>
+        [Obsolete("v3 shim — T11에서 삭제: BuyBook(string)")]
+        public CommandResult BuyPage(string modelId) => BuyBook(BookCatalog.BookOf(modelId));
 
         /// <summary>RunEnded → WrongMode(≠Counter). Walking.</summary>
         public CommandResult CloseCounter()
@@ -164,8 +264,10 @@ namespace Origami.Core.Game
         }
 
         /// <summary>
-        /// RunEnded → WrongMode(≠SleepConfirm). No: Walking. Yes: settlement (R-016) — sells the display at today's prices,
-        /// then day 7 ends the run (Completed), otherwise next day (5 sheets, Walking) and bankruptcy check (money &lt; 2, R-017).
+        /// RunEnded → WrongMode(≠SleepConfirm). No: Walking. Yes: the night settlement (R-016 via <see cref="NightRules.Settle"/>):
+        /// sales (money, total sales, sales counts, display cleared) → quota (paid: count, total, QuotaPaid beat) → end (QuotaFailed,
+        /// Bankrupt) or the next morning (day 13 after night 12 with 0 sheets; otherwise 6 sheets, the DayMorning beat and the
+        /// chapter snapshot on days 4, 7, 10, 13).
         /// </summary>
         public CommandResult Sleep(bool yes)
         {
@@ -177,44 +279,48 @@ namespace Origami.Core.Game
                 return Accepted();
             }
 
-            int settledDay = _day;
-            string popular = ModelCatalog.PopularModelId(settledDay);
-            var lines = new List<SaleLine>(_display.Count);
-            int total = 0;
-            foreach (var piece in _display)
+            int settledDay = _run.Day;
+            var items = new List<SaleItem>(_display.Count);
+            foreach (var p in _display) items.Add(ToSaleItem(p.ModelId, p.Grade));
+            var o = NightRules.Settle(settledDay, _run.Money, items, BookCatalog.PopularBookId(settledDay));
+
+            var lines = new List<SaleLine>(o.Sales.Count);
+            foreach (var s in o.Sales)
             {
-                int price = Pricing.SalePrice(piece.ModelId, piece.Grade, settledDay);
-                lines.Add(new SaleLine(piece.ModelId, piece.Grade, string.Equals(piece.ModelId, popular, StringComparison.Ordinal), price));
-                total += price;
+                lines.Add(new SaleLine(s.ModelId, s.BookId, s.Grade, s.Popular, s.CopyIndex, s.Price));
+                _run.Sales = _run.Sales.Increment(s.ModelId);
             }
-            _money += total;
-            _totalSales += total;
+            _run.Money = o.MoneyAfter;
+            _run.TotalSales += o.Total;
             _display.Clear();
 
-            var reason = RunEndReason.None;
-            if (settledDay >= RuleConstants.TotalDays)
+            var beats = new List<string>();
+            if (o.Quota.Status == QuotaStatus.Paid)
             {
-                reason = RunEndReason.Completed;
+                _run.QuotasPaidCount++;
+                _run.QuotasPaidTotal += o.Quota.Quota.Amount;
+                Fire(beats, StoryTriggerKind.QuotaPaid, o.Quota.Quota.Number, null);
+            }
+
+            _run.Day = o.NextDay;
+            if (o.EndReason != RunEndReason.None)
+            {
+                if (o.EndReason == RunEndReason.Bankrupt) _run.SheetsLeft = RuleConstants.DailySheets;
+                End(o.EndReason);
             }
             else
             {
-                _day = settledDay + 1;
-                _sheetsLeft = RuleConstants.DailySheets;
+                _run.SheetsLeft = o.NextDay == RuleConstants.BossDay ? 0 : RuleConstants.DailySheets;
                 _mode = WorkshopMode.Walking;
-                if (_money < RuleConstants.PaperCost) reason = RunEndReason.Bankrupt;
+                if (o.NextDay != RuleConstants.BossDay) Fire(beats, StoryTriggerKind.DayMorning, o.NextDay, null);
+                if (RunCalendar.IsSnapshotMorning(o.NextDay)) TakeChapterSnapshot();
             }
 
-            if (reason != RunEndReason.None)
-            {
-                _endReason = reason;
-                _mode = WorkshopMode.Ended;
-                _bookOpen = false;
-                _endingId = EndingRules.Evaluate(reason, _money, _completions);
-            }
-
-            var settlement = new SettlementResult(settledDay, lines, total, _money, reason,
-                reason == RunEndReason.None ? ModelCatalog.PopularModelId(_day) : null);
-            return Accepted(settlement: settlement);
+            string nextPopular = o.EndReason == RunEndReason.None && o.NextDay <= RuleConstants.WorkDays
+                ? BookCatalog.PopularBookId(o.NextDay)
+                : null;
+            var settlement = new SettlementResult(settledDay, lines, o.Total, o.Quota, o.MoneyAfter, o.EndReason, o.NextDay, nextPopular);
+            return Accepted(settlement: settlement, beats: beats);
         }
 
         // =====================================================================================================
@@ -230,17 +336,17 @@ namespace Origami.Core.Game
             if (IsEnded) return Rejected(RejectReason.RunEnded);
             if (_mode != WorkshopMode.Seated) return Rejected(RejectReason.WrongMode);
             if (_session != null) return Rejected(RejectReason.SheetOnTable);
-            if (_sheetsLeft <= 0) return Rejected(RejectReason.NoSheetsLeft);
-            bool free = _freeSheetAvailable;
-            if (!free && _money < RuleConstants.PaperCost) return Rejected(RejectReason.NotEnoughMoney);
+            if (_run.SheetsLeft <= 0) return Rejected(RejectReason.NoSheetsLeft);
+            bool free = _run.FreeSheetAvailable;
+            if (!free && _run.Money < RuleConstants.PaperCost) return Rejected(RejectReason.NotEnoughMoney);
 
             if (!free)
             {
-                _money -= RuleConstants.PaperCost;
-                _totalPaperCost += RuleConstants.PaperCost;
+                _run.Money -= RuleConstants.PaperCost;
+                _run.TotalPaperCost += RuleConstants.PaperCost;
             }
-            _freeSheetAvailable = false;
-            _sheetsLeft--;
+            _run.FreeSheetAvailable = false;
+            _run.SheetsLeft--;
             _session = new FoldSession();
             _sheetIsTutorial = free;
             _guideSkipped = false;
@@ -296,9 +402,9 @@ namespace Origami.Core.Game
         }
 
         /// <summary>
-        /// RunEnded → WrongMode → NoSheet → NoFolds(FoldCount 0). Recognises the sheet against the owned pages (R-011~R-013):
-        /// a piece goes on the display and its completion count +1; crumpled paper is a failure. The sheet leaves the table;
-        /// finishing the tutorial sheet ends the tutorial.
+        /// RunEnded → WrongMode → NoSheet → NoFolds(FoldCount 0). Recognises the sheet against the models of the owned books
+        /// (R-011~R-013, A3-11): a piece goes to the end of the display with its price tag fixed now (NightRules.Price, A3-7) and its
+        /// completion count +1; crumpled paper is a failure. The sheet leaves the table; finishing the tutorial sheet ends the tutorial.
         /// </summary>
         public CommandResult Finish()
         {
@@ -307,15 +413,21 @@ namespace Origami.Core.Game
             if (_session.FoldCount == 0) return Rejected(RejectReason.NoFolds);
 
             var state = _session.State;
-            var recognition = Recognizer.Recognize(state, OwnedIds(), ModelCatalog.Recognition);
+            var recognition = Recognizer.Recognize(state, BookCatalog.ModelIdsOf(_run.OwnedIds()), ModelCatalog.Recognition);
             if (recognition.IsPiece)
             {
-                _display.Add(new DisplayedPiece(recognition.ModelId, recognition.Grade, recognition.Score, recognition.Percent, state));
-                _completions = _completions.Increment(recognition.ModelId, recognition.Grade);
+                var items = new List<SaleItem>(_display.Count + 1);
+                foreach (var p in _display) items.Add(ToSaleItem(p.ModelId, p.Grade));
+                items.Add(ToSaleItem(recognition.ModelId, recognition.Grade));
+                var priced = NightRules.Price(items, BookCatalog.PopularBookId(_run.Day));
+                var tag = priced[priced.Count - 1];
+                _display.Add(new DisplayedPiece(recognition.ModelId, tag.BookId, recognition.Grade, recognition.Score, recognition.Percent,
+                    state, tag.CopyIndex, tag.Popular, tag.Price));
+                _run.Completions = _run.Completions.Increment(recognition.ModelId, recognition.Grade);
             }
             else
             {
-                _failures++;
+                _run.Failures++;
             }
             RemoveSheet();
             return Accepted(recognition: recognition);
@@ -326,7 +438,7 @@ namespace Origami.Core.Game
         {
             var r = CheckSheetCommand();
             if (r != null) return r;
-            _failures++;
+            _run.Failures++;
             RemoveSheet();
             return Accepted();
         }
@@ -349,32 +461,77 @@ namespace Origami.Core.Game
 
         private bool BookVisible => _mode == WorkshopMode.Bookshelf || (_mode == WorkshopMode.Seated && _bookOpen);
 
-        private void Reset()
+        /// <summary>C-350 "보스 2단계 ∧ 보스 진행 중" — the boss night comes with T6, so always false here.</summary>
+        private bool BossPagesReadable => false;
+
+        /// <summary>C-350 "읽을 수 있는 책": an owned book, or BOSS while <see cref="BossPagesReadable"/>.</summary>
+        private bool Readable(string bookId) =>
+            _run.Owns(bookId) || (string.Equals(bookId, BookIds.Boss, StringComparison.Ordinal) && BossPagesReadable);
+
+        private List<string> StartNewRun()
         {
-            _day = 1;
-            _money = RuleConstants.StartMoney;
-            _sheetsLeft = RuleConstants.DailySheets;
+            ResetScene();
+            _run = RunData.Start();
+            var beats = new List<string>();
+            Fire(beats, StoryTriggerKind.DayMorning, 1, null);
+            TakeChapterSnapshot();
+            _retryCount = 0;
+            return beats;
+        }
+
+        /// <summary>Scene state of a snapshot morning (D-320): walking, book closed, no sheet, empty display, not ended.</summary>
+        private void ResetScene()
+        {
             _mode = WorkshopMode.Walking;
             _bookOpen = false;
-            _bookPage = BookLayout.ContentsPage;
-            var models = ModelCatalog.Models;
-            _owned = new bool[models.Count];
-            for (int i = 0; i < models.Count; i++) _owned[i] = models[i].InitiallyOwned;
-            _freeSheetAvailable = true;
-            _tutorialFinished = false;
-            _hasSat = false;
             _display = new List<DisplayedPiece>();
-            _completions = CompletionCounts.Empty;
-            _failures = 0;
-            _totalSales = 0;
-            _totalPaperCost = 0;
-            _totalBookCost = 0;
             _endReason = RunEndReason.None;
             _endingId = null;
+            _epilogue = false;
             _session = null;
             _sheetIsTutorial = false;
             _guideSkipped = false;
             _guideScores = new List<StepScore>();
+        }
+
+        private void TakeChapterSnapshot()
+        {
+            _lastSnapshot = _run.Clone();
+            _lastSnapshotChapter = RunCalendar.ChapterOf(_run.Day);
+        }
+
+        private void End(RunEndReason reason)
+        {
+            _endReason = reason;
+            _mode = WorkshopMode.Ended;
+            _bookOpen = false;
+            var ending = EndingRules.Evaluate(reason, _run.Money, _run.OwnedCount, Grade.None, 0);
+            _endingId = ending.EndingId;
+            _epilogue = ending.Epilogue;
+        }
+
+        /// <summary>Fires the beats of the trigger that are not in the story log yet: appends them to the log and to <paramref name="beats"/>.</summary>
+        private void Fire(List<string> beats, StoryTriggerKind trigger, int number, string bookId)
+        {
+            foreach (var id in StoryCatalog.Fire(trigger, number, bookId, _run.StoryLog))
+            {
+                _run.StoryLog.Add(id);
+                beats.Add(id);
+            }
+        }
+
+        /// <summary>BookFirstOpen of the current book (S4 for B3, R-024).</summary>
+        private List<string> FireBookOpen()
+        {
+            var beats = new List<string>();
+            Fire(beats, StoryTriggerKind.BookFirstOpen, 0, _run.CurrentBookId);
+            return beats;
+        }
+
+        private static SaleItem ToSaleItem(string modelId, Grade grade)
+        {
+            var m = ModelCatalog.Find(modelId);
+            return new SaleItem(m.Id, m.BookId, m.BasePrice, grade);
         }
 
         /// <summary>Common prefix RunEnded → WrongMode(≠Seated) → NoSheet; null when all pass.</summary>
@@ -422,29 +579,21 @@ namespace Origami.Core.Game
 
         private void RemoveSheet()
         {
-            if (_sheetIsTutorial) _tutorialFinished = true;
+            if (_sheetIsTutorial) _run.TutorialFinished = true;
             _session = null;
             _sheetIsTutorial = false;
             _guideSkipped = false;
             _guideScores = new List<StepScore>();
         }
 
-        private List<string> OwnedIds()
-        {
-            var ids = new List<string>();
-            var models = ModelCatalog.Models;
-            for (int i = 0; i < models.Count; i++) if (_owned[i]) ids.Add(models[i].Id);
-            return ids;
-        }
-
         private CommandResult Rejected(RejectReason reason, FoldError foldError = FoldError.None) =>
             CommandResult.Reject(reason, foldError);
 
         private CommandResult Accepted(FoldPlan plan = null, RecognitionResult recognition = null, StepScore guideScore = null,
-            SettlementResult settlement = null)
+            SettlementResult settlement = null, List<string> beats = null)
         {
             Snapshot = BuildSnapshot();
-            return CommandResult.Accept(plan, recognition, guideScore, settlement);
+            return CommandResult.Accept(plan, recognition, guideScore, settlement, beats);
         }
 
         private GameSnapshot BuildSnapshot()
@@ -455,10 +604,8 @@ namespace Origami.Core.Game
                 sheet = new SheetSnapshot(_session.State, _session.FoldCount, _session.CreaseCount, _session.CanUndo,
                     _sheetIsTutorial, CurrentGuide(), _guideScores);
             }
-            return new GameSnapshot(_day, _money, _sheetsLeft, _mode, _bookOpen, _bookPage,
-                new ReadOnlyCollection<string>(OwnedIds()), _freeSheetAvailable, _tutorialFinished, _hasSat, sheet,
-                new ReadOnlyCollection<DisplayedPiece>(new List<DisplayedPiece>(_display)), _completions, _failures,
-                _totalSales, _totalPaperCost, _totalBookCost, ModelCatalog.PopularModelId(_day), _endReason, _endingId);
+            return new GameSnapshot(_run, _mode, _bookOpen, sheet, _display, _retryCount, _lastSnapshotChapter, _endReason, _endingId,
+                _epilogue);
         }
     }
 }

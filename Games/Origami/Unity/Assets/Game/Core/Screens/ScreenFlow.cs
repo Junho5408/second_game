@@ -1,15 +1,20 @@
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using Origami.Core.Catalog;
 using Origami.Core.Folding;
 using Origami.Core.Game;
 using Origami.Core.Geometry;
+using Origami.Core.Story;
 using Origami.Core.Texts;
 
 namespace Origami.Core.Screens
 {
     /// <summary>
-    /// Screen flow of the workshop (C-171): owns the only <see cref="OrigamiGame"/>, the overlays (pause, new-run confirm, settlement,
-    /// result), the key → command table (one key per frame, F-003), the latest toast message, the latest sheet change and the one-time
-    /// hints of F-013. Keys and on-screen buttons call the same methods. Deterministic, no clock (R-001).
+    /// Screen flow of the workshop (C-171, C-371 v3): owns the only <see cref="OrigamiGame"/>, the overlays (pause, new-run confirm,
+    /// settlement, result, story, letters), the story overlay queue (A3-5, A3-16), the key → command table (one key per frame, F-003),
+    /// the latest toast message, the latest sheet change and the one-time hints of F-013. Keys and on-screen buttons call the same
+    /// methods. Deterministic, no clock (R-001).
     /// </summary>
     /// <remarks>
     /// Decisions where C-171 is open (ORIGAMI-011):
@@ -17,21 +22,28 @@ namespace Origami.Core.Screens
     /// <item>A game command while an overlay is open returns <c>WrongMode</c> without calling Core (A2-11); that rejection has no text,
     /// so the message does not change.</item>
     /// <item><see cref="ConfirmNewRun"/> also acts when the run has ended without an overlay (the "Mode Ended" row of the key table).</item>
-    /// <item><see cref="ToggleBook"/> = <see cref="CloseBook"/> while the book is visible (seated + open, or bookshelf), else <see cref="OpenBook"/>.</item>
+    /// <item><see cref="ToggleBook"/> = <see cref="CloseBook"/> while the book is visible (seated + open, or bookshelf), else <c>OpenBook(null)</c>.</item>
+    /// <item>Story overlays: the Overlay-kind beats of every accepted command are queued; the queue is shown when no other overlay is
+    /// open (after <see cref="AcknowledgeSettlement"/> for a settlement). <see cref="RestoreChapter"/> clears it (ORIGAMI-046).</item>
     /// <item><see cref="TurnPageBy"/> = <c>TurnPage(BookPage + delta)</c>, the sum clamped to the int range (no overflow).</item>
     /// <item>A new run keeps the last message (its serial does not change) and clears the post-tutorial hint.</item>
     /// </list>
     /// </remarks>
     public sealed class ScreenFlow
     {
+        private static readonly IReadOnlyList<string> NoIds = new ReadOnlyCollection<string>(new string[0]);
+
         private readonly OrigamiGame _game = new OrigamiGame();
+        private readonly List<string> _storyQueue = new List<string>();
         private int _messageSerial;
         private int _changeSerial;
         private bool _postTutorialHint;
 
-        /// <summary>New run (= <c>NewRun</c> state), no overlay.</summary>
+        /// <summary>New run (= <c>NewRun</c> state) with the S1 story overlay open (A3-16).</summary>
         public ScreenFlow()
         {
+            QueueBeats(_game.NewRun());
+            ShowNextStory();
         }
 
         /// <summary>The game's immutable snapshot (new object only when a command is accepted).</summary>
@@ -41,6 +53,30 @@ namespace Origami.Core.Screens
 
         /// <summary>The settlement on screen while <see cref="Overlay"/> is Settlement; otherwise null.</summary>
         public SettlementResult PendingSettlement { get; private set; }
+
+        /// <summary>[T5] The story beat on screen while <see cref="Overlay"/> is Story; otherwise null.</summary>
+        public string CurrentBeatId { get; private set; }
+
+        /// <summary>[T5] Overlay-kind beats waiting after <see cref="CurrentBeatId"/> (or after the settlement), in firing order.</summary>
+        public IReadOnlyList<string> PendingBeatIds => new ReadOnlyCollection<string>(_storyQueue.ToArray());
+
+        /// <summary>[T5] Re-readable beats of the story log (S1·S3·S5·S7·S8), in firing order — the door's letter list (F-015).</summary>
+        public IReadOnlyList<string> LetterIds
+        {
+            get
+            {
+                var ids = new List<string>();
+                foreach (var id in Snapshot.StoryLog)
+                {
+                    var beat = StoryCatalog.Find(id);
+                    if (beat != null && beat.Rereadable) ids.Add(id);
+                }
+                return new ReadOnlyCollection<string>(ids);
+            }
+        }
+
+        /// <summary>[T5] The letter picked in the Letters overlay; null when none (or the overlay is closed).</summary>
+        public string SelectedLetterId { get; private set; }
 
         /// <summary>Latest message; a larger Serial means a new message.</summary>
         public FlowMessage Message { get; private set; }
@@ -91,13 +127,21 @@ namespace Origami.Core.Screens
 
             switch (Overlay)
             {
+                case Overlay.Story:
+                    if (key != GameKeys.Escape && key != GameKeys.Interact) return false;
+                    AcknowledgeStory();
+                    return true;
+                case Overlay.Letters:
+                    if (key != GameKeys.Escape && key != GameKeys.Interact) return false;
+                    CloseLetters();
+                    return true;
                 case Overlay.Settlement:
                     if (key != GameKeys.Enter) return false;
                     AcknowledgeSettlement();
                     return true;
                 case Overlay.Result:
                     if (key != GameKeys.Enter) return false;
-                    ConfirmNewRun();
+                    ResultEnter();
                     return true;
                 case Overlay.PauseMenu:
                     if (key == GameKeys.Escape) ClosePause();
@@ -116,7 +160,7 @@ namespace Origami.Core.Screens
             {
                 case WorkshopMode.Ended:
                     if (key != GameKeys.Enter) return false;
-                    ConfirmNewRun();
+                    ResultEnter();
                     return true;
                 case WorkshopMode.Walking:
                     if (key == GameKeys.Escape)
@@ -126,7 +170,10 @@ namespace Origami.Core.Screens
                     }
                     if (key == GameKeys.Interact && interactCandidate != null)
                     {
-                        Interact(interactCandidate);
+                        // The door is a ScreenFlow target (letters, F-015); a day-13 table goes to Core and is rejected (WrongMode,
+                        // silent) until T6 adds StartBoss.
+                        if (string.Equals(interactCandidate, InteractTargets.Door, StringComparison.Ordinal)) OpenLetters();
+                        else Interact(interactCandidate);
                         return true;
                     }
                     return false;
@@ -193,16 +240,21 @@ namespace Origami.Core.Screens
         public CommandResult ToggleBook()
         {
             if (Overlay != Overlay.None) return Blocked();
-            return Snapshot.BookVisible ? CloseBook() : OpenBook();
+            return Snapshot.BookVisible ? CloseBook() : OpenBook(null);
         }
 
-        public CommandResult OpenBook()
+        /// <summary>[T5] <c>OrigamiGame.OpenBook(bookId)</c> (null = the current book); accepted → the post-tutorial hint ends.</summary>
+        public CommandResult OpenBook(string bookId)
         {
             if (Overlay != Overlay.None) return Blocked();
-            var r = Track(_game.OpenBook());
+            var r = Track(_game.OpenBook(bookId));
             if (r.Accepted) _postTutorialHint = false;
             return r;
         }
+
+        /// <summary>[shim T5→T11] = <see cref="OpenBook(string)"/>(null).</summary>
+        [Obsolete("v3 shim — T11에서 삭제: OpenBook(string)")]
+        public CommandResult OpenBook() => OpenBook(null);
 
         public CommandResult CloseBook() => Overlay != Overlay.None ? Blocked() : Track(_game.CloseBook());
 
@@ -217,7 +269,12 @@ namespace Origami.Core.Screens
             return Track(_game.TurnPage(page));
         }
 
-        public CommandResult BuyPage(string modelId) => Overlay != Overlay.None ? Blocked() : Track(_game.BuyPage(modelId));
+        /// <summary>[T5] <c>OrigamiGame.BuyBook(bookId)</c>.</summary>
+        public CommandResult BuyBook(string bookId) => Overlay != Overlay.None ? Blocked() : Track(_game.BuyBook(bookId));
+
+        /// <summary>[shim T5→T11] = <see cref="BuyBook"/>(BookCatalog.BookOf(modelId)) (unknown model → UnknownBook).</summary>
+        [Obsolete("v3 shim — T11에서 삭제: BuyBook(string)")]
+        public CommandResult BuyPage(string modelId) => BuyBook(BookCatalog.BookOf(modelId));
 
         public CommandResult CloseCounter() => Overlay != Overlay.None ? Blocked() : Track(_game.CloseCounter());
 
@@ -225,13 +282,13 @@ namespace Origami.Core.Screens
         public CommandResult Sleep(bool yes)
         {
             if (Overlay != Overlay.None) return Blocked();
-            var r = Track(_game.Sleep(yes));
+            var r = _game.Sleep(yes);
             if (r.Accepted && r.Settlement != null)
             {
                 PendingSettlement = r.Settlement;
                 Overlay = Overlay.Settlement;
             }
-            return r;
+            return Track(r);   // receipts wait in the queue until AcknowledgeSettlement (A3-16)
         }
 
         public CommandResult TakeSheet()
@@ -261,6 +318,26 @@ namespace Origami.Core.Screens
 
         public CommandResult SkipGuide() => Overlay != Overlay.None ? Blocked() : Track(_game.SkipGuide());
 
+        /// <summary>
+        /// [T5] R-023: only from the Result overlay (or an ended run without overlay) Core's RestoreChapter is called, otherwise
+        /// WrongMode without Core. Accepted → no overlay, story queue cleared, sheet change Reset.
+        /// </summary>
+        public CommandResult RestoreChapter()
+        {
+            bool allowed = Overlay == Overlay.Result || (Overlay == Overlay.None && Snapshot.IsEnded);
+            if (!allowed) return Blocked();
+            var previous = Snapshot.Sheet?.State;
+            var r = Track(_game.RestoreChapter());
+            if (!r.Accepted) return r;
+            Overlay = Overlay.None;
+            PendingSettlement = null;
+            CurrentBeatId = null;
+            _storyQueue.Clear();
+            _postTutorialHint = false;
+            LastSheetChange = new SheetChange(++_changeSerial, SheetChangeKind.Reset, null, previous);
+            return r;
+        }
+
         // =====================================================================================================
         // overlays
         // =====================================================================================================
@@ -283,25 +360,66 @@ namespace Origami.Core.Screens
             if (Overlay == Overlay.PauseMenu) Overlay = Overlay.ConfirmNewRun;
         }
 
-        /// <summary>ConfirmNewRun or Result (or an ended run without overlay) → NewRun, no overlay, sheet change Reset; otherwise nothing.</summary>
+        /// <summary>
+        /// ConfirmNewRun or Result (or an ended run without overlay) → NewRun, sheet change Reset, then the S1 story overlay;
+        /// otherwise nothing.
+        /// </summary>
         public void ConfirmNewRun()
         {
             bool allowed = Overlay == Overlay.ConfirmNewRun || Overlay == Overlay.Result || (Overlay == Overlay.None && Snapshot.IsEnded);
             if (!allowed) return;
             var previous = Snapshot.Sheet?.State;
-            _game.NewRun();
+            var r = _game.NewRun();
             Overlay = Overlay.None;
             PendingSettlement = null;
+            CurrentBeatId = null;
+            _storyQueue.Clear();
             _postTutorialHint = false;
             LastSheetChange = new SheetChange(++_changeSerial, SheetChangeKind.Reset, null, previous);
+            QueueBeats(r);
+            ShowNextStory();
         }
 
-        /// <summary>Settlement → Result when the run ended, else None; otherwise nothing.</summary>
+        /// <summary>Settlement → the queued story overlays (receipts), then Result when the run ended, else None; otherwise nothing.</summary>
         public void AcknowledgeSettlement()
         {
             if (Overlay != Overlay.Settlement) return;
             PendingSettlement = null;
-            Overlay = Snapshot.IsEnded ? Overlay.Result : Overlay.None;
+            Overlay = Overlay.None;
+            if (!ShowNextStory()) Overlay = Snapshot.IsEnded ? Overlay.Result : Overlay.None;
+        }
+
+        /// <summary>[T5] Story → the next queued beat, or (run ended) Result, or None; otherwise nothing.</summary>
+        public void AcknowledgeStory()
+        {
+            if (Overlay != Overlay.Story) return;
+            CurrentBeatId = null;
+            Overlay = Overlay.None;
+            if (!ShowNextStory()) Overlay = Snapshot.IsEnded ? Overlay.Result : Overlay.None;
+        }
+
+        /// <summary>[T5] Walking ∧ no overlay → Letters (no letter selected); otherwise nothing. No Core command (R-004 door).</summary>
+        public void OpenLetters()
+        {
+            if (Overlay != Overlay.None || Snapshot.Mode != WorkshopMode.Walking) return;
+            SelectedLetterId = null;
+            Overlay = Overlay.Letters;
+        }
+
+        /// <summary>[T5] In Letters, selects a beat of <see cref="LetterIds"/> (Ordinal); anything else is ignored.</summary>
+        public void SelectLetter(string beatId)
+        {
+            if (Overlay != Overlay.Letters || beatId == null) return;
+            foreach (var id in LetterIds)
+                if (string.Equals(id, beatId, StringComparison.Ordinal)) SelectedLetterId = id;
+        }
+
+        /// <summary>[T5] Letters → None (selection cleared); otherwise nothing.</summary>
+        public void CloseLetters()
+        {
+            if (Overlay != Overlay.Letters) return;
+            SelectedLetterId = null;
+            Overlay = Overlay.None;
         }
 
         // =====================================================================================================
@@ -310,15 +428,47 @@ namespace Origami.Core.Screens
 
         private static CommandResult Blocked() => CommandResult.Reject(RejectReason.WrongMode);
 
-        /// <summary>Rejections with a text become a Reject message.</summary>
+        /// <summary>
+        /// Rejections with a text become a Reject message; the Overlay-kind beats of an accepted command are queued and shown when
+        /// no overlay is open.
+        /// </summary>
         private CommandResult Track(CommandResult r)
         {
             if (!r.Accepted)
             {
                 string text = GameTexts.RejectMessage(r.Reason, r.FoldError);
                 if (text.Length > 0) Message = new FlowMessage(++_messageSerial, MessageKind.Reject, text);
+                return r;
             }
+            QueueBeats(r);
+            if (Overlay == Overlay.None) ShowNextStory();
             return r;
+        }
+
+        /// <summary>Result Enter (A3-17): RestoreChapter when the run can be restored, otherwise a new run.</summary>
+        private void ResultEnter()
+        {
+            if (Snapshot.CanRestore) RestoreChapter();
+            else ConfirmNewRun();
+        }
+
+        private void QueueBeats(CommandResult r)
+        {
+            foreach (var id in r.Beats)
+            {
+                var beat = StoryCatalog.Find(id);
+                if (beat != null && beat.Kind == StoryBeatKind.Overlay) _storyQueue.Add(id);
+            }
+        }
+
+        /// <summary>No overlay and a queued beat → Story overlay with that beat; returns whether a story is now shown.</summary>
+        private bool ShowNextStory()
+        {
+            if (Overlay != Overlay.None || _storyQueue.Count == 0) return false;
+            CurrentBeatId = _storyQueue[0];
+            _storyQueue.RemoveAt(0);
+            Overlay = Overlay.Story;
+            return true;
         }
 
         private CommandResult SheetCommand(Func<CommandResult> command, SheetChangeKind kind)

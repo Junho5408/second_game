@@ -1,14 +1,18 @@
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using Origami.Core.Folding;
 using Origami.Core.Recognition;
 using Origami.Core.Tutorial;
 
 namespace Origami.Core.Game
 {
-    /// <summary>Outcome of one <see cref="OrigamiGame"/> command (C-151). Immutable.</summary>
+    /// <summary>Outcome of one <see cref="OrigamiGame"/> command (C-151, C-351). Immutable.</summary>
     public sealed class CommandResult
     {
+        private static readonly IReadOnlyList<string> NoBeats = new ReadOnlyCollection<string>(new string[0]);
+
         private CommandResult(bool accepted, RejectReason reason, FoldError foldError, FoldPlan plan,
-            RecognitionResult recognition, StepScore guideScore, SettlementResult settlement)
+            RecognitionResult recognition, StepScore guideScore, SettlementResult settlement, IReadOnlyList<string> beats)
         {
             Accepted = accepted;
             Reason = reason;
@@ -17,14 +21,16 @@ namespace Origami.Core.Game
             Recognition = recognition;
             GuideScore = guideScore;
             Settlement = settlement;
+            Beats = beats ?? NoBeats;
         }
 
         internal static CommandResult Accept(FoldPlan plan = null, RecognitionResult recognition = null,
-            StepScore guideScore = null, SettlementResult settlement = null) =>
-            new CommandResult(true, RejectReason.None, FoldError.None, plan, recognition, guideScore, settlement);
+            StepScore guideScore = null, SettlementResult settlement = null, IList<string> beats = null) =>
+            new CommandResult(true, RejectReason.None, FoldError.None, plan, recognition, guideScore, settlement,
+                beats == null || beats.Count == 0 ? NoBeats : new ReadOnlyCollection<string>(new List<string>(beats)));
 
         internal static CommandResult Reject(RejectReason reason, FoldError foldError = FoldError.None) =>
-            new CommandResult(false, reason, foldError, null, null, null, null);
+            new CommandResult(false, reason, foldError, null, null, null, null, NoBeats);
 
         public bool Accepted { get; }
 
@@ -45,5 +51,11 @@ namespace Origami.Core.Game
 
         /// <summary>Settlement of an accepted Sleep(true); otherwise null.</summary>
         public SettlementResult Settlement { get; }
+
+        /// <summary>
+        /// [T5] Story beat IDs fired by this command, in firing order (R-024); empty — never null — when none fired and for every
+        /// rejection.
+        /// </summary>
+        public IReadOnlyList<string> Beats { get; }
     }
 }

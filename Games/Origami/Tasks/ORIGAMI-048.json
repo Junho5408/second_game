@@ -22,15 +22,17 @@
     "review r2: CHANGES_REQUESTED — no new commits since r1; F-1 (GT/Game/F007F008BookTests.cs:58 stale dog-cover assertion) still red, not fixed by ORIGAMI-047 6e85ea2 either; Orchestrator must scope/fix it. Status left IN_PROGRESS (FIX_REQUIRED transition not allowed)",
     "review r3: CHANGES_REQUESTED — no changes since r2; F-1 (GT/Game/F007F008BookTests.cs:58 stale dog-cover assertion, Expected 20 but was 2) still red; needs Orchestrator scope/fix before any further review round. Status left IN_PROGRESS (FIX_REQUIRED transition not allowed)",
     "F-1 fixed by ORIGAMI-047 (merged)",
-    "review r4: APPROVED — F-1 resolved by ORIGAMI-047 (merged dfbe4aa); verify_core 1101/1101; §4.1 checks vs complete B4/B5 pass"
+    "review r4: APPROVED — F-1 resolved by ORIGAMI-047 (merged dfbe4aa); verify_core 1101/1101; §4.1 checks vs complete B4/B5 pass",
+    "QA: PASS — 36 QA tests (Qa/Books23SpecQaTests.cs), verify_core 1137/1137, check_meta OK; Reports/qa/ORIGAMI-048.md"
   ],
   "priority": "critical",
   "result": {
     "core-tests": "pass",
+    "qa": "pass",
     "review": "pass"
   },
   "retry_count": 0,
-  "status": "QA",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-048",
   "title": "작품 묶음 1: B2 「문방구」·B3 「동물 얼굴」 (pencil·rocket·crown·cup·rabbit·fox·cat)",
   "verification": [

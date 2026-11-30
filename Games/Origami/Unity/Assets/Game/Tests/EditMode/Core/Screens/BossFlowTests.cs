@@ -97,6 +97,20 @@ namespace Origami.Tests.Screens
         }
 
         [Test]
+        public void N1_RejectedStartBoss_KeepsTheBossEveHint()
+        {
+            // review ORIGAMI-047 N-1: a StartBoss that Core rejects (here: at the counter, WrongMode) is not "the table E done".
+            var f = ToBossEve();
+            Assert.IsTrue(f.ProcessKeys(GameKeys.Interact, InteractTargets.Counter));
+            Assert.AreEqual(WorkshopMode.Counter, f.Snapshot.Mode);
+            Assert.AreEqual(RejectReason.WrongMode, f.StartBoss().Reason);
+            Assert.IsNull(f.Snapshot.Boss);
+            Assert.IsTrue(f.ProcessKeys(GameKeys.Escape, null));
+            Assert.AreEqual(WorkshopMode.Walking, f.Snapshot.Mode);
+            Assert.IsTrue(f.BossEveHintVisible, "the rejected StartBoss must not hide the hint");
+        }
+
+        [Test]
         public void C371_BossModeKeys()
         {
             var f = ToBossEve();

@@ -358,8 +358,10 @@ namespace Origami.Core.Screens
         public CommandResult StartBoss()
         {
             if (Overlay != Overlay.None) return Blocked();
-            if (Snapshot.Day == RuleConstants.BossDay) _bossEveTableUsed = true;
-            return Track(_game.StartBoss());
+            var r = _game.StartBoss();
+            // only an accepted StartBoss is "table E done" (a Core rejection, e.g. WrongMode at the counter, keeps the hint)
+            if (r.Accepted) _bossEveTableUsed = true;
+            return Track(r);
         }
 
         /// <summary>[T6] <c>OrigamiGame.BuyLampOil</c> (the day-13 counter's oil button).</summary>

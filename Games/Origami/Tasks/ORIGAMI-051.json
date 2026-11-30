@@ -2,7 +2,8 @@
   "acceptance_criteria": [
     "C-392·C-395·C-394(이야기 카드)·C-397(책 사기 동전) 그대로. F-007 AC-08·AC-09, F-008 AC-06, F-010 AC-07, F-011 AC-08, F-013 AC-03, F-014 AC-04의 책 사기 부분, F-015 AC-06의 S1 덮개·E로 닫기 부분. §15.6 shim 소비를 모두 v3 API로 바꿈(Runtime에서 shim 참조 0 — `grep`). PlayMode 전체 초록으로 복구(§15.10)",
     "Also migrates PlayMode Audio/SoundBoardTests.cs and Book/DiagramRasterTests.cs off the shims (BUG-042-3)",
-    "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)"
+    "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)",
+    "Also migrates PlayMode Book/BookPanelTests.cs (BookLayout.PageCount) and Book/FakeBookHost.cs (BookLayout.ClampToSpread) off the shims (BUG-043-1)"
   ],
   "agent": "developer",
   "base_commit": null,

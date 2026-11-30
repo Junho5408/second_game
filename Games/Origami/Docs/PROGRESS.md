@@ -96,8 +96,9 @@
 | ORIGAMI-040 v3 콘텐츠·판정 검증·수치 | game-designer | COMPLETED — balance_check v3 전 모드 ALL PASS, 표 41/41 일치 |
 | ORIGAMI-041 039↔040 대조 정리 | game-designer | COMPLETED — 리뷰 반려 1회(R1/R2), [Core] AC 전체 재계산 후 통과, 735/735 |
 | ORIGAMI-042 v3 기술 문서 | architect | COMPLETED — 리뷰 1회 반려 후 APPROVED_WITH_WARNINGS, QA PASS(규칙 14개·AC 10개 추적, Core 시험 65파일 이전표), 잔여 문서 버그 → 043 |
-| ORIGAMI-043 기술 문서 정정 | architect | 진행 |
-| ORIGAMI-044 (T3) 책 카탈로그 ∥ ORIGAMI-045 (T4) 장·할당량·엔딩·이야기 | developer | 진행(병렬, worktree) |
+| ORIGAMI-043 기술 문서 정정 | architect | COMPLETED — BUG-042-1..3·nit 해소, 잔여 BUG-043-1은 051 수용 기준으로 |
+| ORIGAMI-044 (T3) 책 카탈로그 | developer | COMPLETED — 책 7권·B1 4작품 27쪽, 시험 +84, 리뷰 W 1(표지 문구 머리말 → DECISIONS) |
+| ORIGAMI-045 (T4) 장·할당량·포화·정산·엔딩·이야기 표 | developer | COMPLETED — 가격 표 24×18 전부 대조, 시험 +105; 병합 후 dotnet 924/924 |
 | ORIGAMI-046..055 | 각 담당 | BACKLOG — T5 전환 → T6∥T7∥T8∥T10 → T9·T11 → T13 → T12 → T14 QA |
 
 - 수치(balance_check): 할당량 여유 ×3.52/×3.85/×1.92/×1.88, 보스 승률 86.8%(기름 97.3%), 플레이 약 124분(83~175).

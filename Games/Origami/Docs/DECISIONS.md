@@ -105,3 +105,5 @@
 | 2026-11-30 | A3-17 (ORIGAMI-042): 결과 화면 Enter = 첫 버튼: BAD-1·BAD-2 → `RestoreChapter`, GOOD·TRUE → `ConfirmNewRun` | F-012 AC-09 | architect |
 | 2026-11-30 | A3-18 (ORIGAMI-042): 보스 중 일시정지 덮개는 열 수 있다(걷기 ∨ 보스). 메뉴 = 계속 / 처음부터 | F-016 "끄는 중이 아닐 때 Esc = 일시정지" | architect |
 | 2026-11-30 | v3 구현 작업 ORIGAMI-043~055를 ARCHITECTURE §15.8 표에서 그대로 생성(T3=044 … T12=054, T14=055). 042 QA 잔여(BUG-042-1..3, nit)는 architect 043이 고치고 T5(046)는 043에 의존; BUG-042-1/2/3은 각 작업 수용 기준에도 넣음. T5는 나누지 않음(권장안) | 표를 손으로 옮기면 범위 오기 위험; 문서 수정과 T3∥T4는 범위가 겹치지 않아 병렬 | Orchestrator |
+| 2026-11-30 | v2 작품 5종(plane·house·dog·tulip·cicada)의 책 표지 `Techniques`는 CONTENT §1 접기 개요에서 기획자용 머리말("v2 그대로(튜토리얼):" / "v2 그대로:")을 뺀 문구 | 머리말은 출처 표시이지 플레이어 문구가 아님(044 리뷰 W-1) | Orchestrator |
+| 2026-11-30 | 「마지막 쪽 — 용」은 9자, 이야기·엔딩 문구 합계 536자(예산 600 안). GAME_RULES R-024·INTERFACE_CONTRACTS C-340의 '8자·535자'는 다음 문서 동기화 작업에서 정정, 코드 주석은 046에서 | 리뷰 045 W-1, 동작 영향 없음 | Orchestrator |

@@ -3,7 +3,8 @@
     "C-350·C-351·C-360·C-370·C-371·C-380 표면·거부 순서 그대로. F-001 AC-01~AC-15, F-003(13일 테이블·침대 거부 포함), F-004 v3, F-007 AC-03~AC-07, F-008 AC-01~AC-03·AC-05의 보스 전 부분, F-010 AC-01~AC-06, F-011 AC-01~AC-04·AC-06·AC-07, F-012 AC-03~AC-08(보스 제외), F-013 AC-01(보스 문구 제외)·AC-02, F-015 AC-02~AC-04. 되돌린 상태 = 다시 적용한 상태(스냅숏 필드 전부를 건드리는 시나리오, A3-4). `GameSnapshot` 값 비교 도우미(리플렉션, 다시 하기 횟수만 제외)로 F-001 AC-14·F-012 AC-04 확인. v2 Core 타입 삭제 + §15.6 shim. §15.9 표대로 시험 이전(삭제 목록 + 대체 시험을 완료 보고에). `GT/`에서 CS0618 경고 0",
     "Restore = replay test follows R-023 (fixed D-320 from ORIGAMI-043): e.g. day-6 night QuotaFailed → RestoreChapter equals replay to day-4 morning; day-9 failure → day-7 morning",
     "Deleted tests listed with their replacement in the completion report (§15.9)",
-    "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)"
+    "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)",
+    "StoryCatalog.LastPageTitle XML comment corrected to 9 characters / text total 536 (ORIGAMI-045 review W-1)"
   ],
   "agent": "developer",
   "base_commit": null,

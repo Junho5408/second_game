@@ -40,15 +40,17 @@
     "fix r2 attempt: not started — file_scope still lacks Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Economy/EconomySurfaceTests.cs (pins Completed=1 at line 92). Left FIX_REQUIRED without IN_PROGRESS to avoid consuming the last retry on a scope-only blocker. Orchestrator: extend file_scope, then redispatch.",
     "review r3 CHANGES_REQUESTED: no code change since r2; B-1 still blocked by file_scope (add GT/Economy/EconomySurfaceTests.cs). Scope-only blocker, not a developer defect.",
     "fix r2: B-1 done (Completed=1 deleted, surface pin None/Bankrupt/QuotaFailed/BossLost/BossWon + IsDefined(1) false); F007F008BookTests B3 page 2 = rabbit cover; F-016 AC-01 literal cat example added; verify_core 1093/1093 PASS",
-    "review r4 APPROVED: B-1 resolved (Completed deleted + surface pin), B3 rabbit cover per CONTENT §3.1, 1093/1093, 0 CS0618"
+    "review r4 APPROVED: B-1 resolved (Completed deleted + surface pin), B3 rabbit cover per CONTENT §3.1, 1093/1093, 0 CS0618",
+    "QA PASS (cloud): 1101/1101 incl. 8 QA boss tests (Qa/BossNightV3QaTests.cs), check_meta OK, no bugs; unity-compile pending CI (needs unity (Origami) job)"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
-    "review": "pass"
+    "review": "pass",
+    "unity-compile": "pending"
   },
   "retry_count": 2,
-  "status": "QA",
+  "status": "AWAITING_UNITY",
   "task_id": "ORIGAMI-047",
   "title": "v3 Core: 보스 밤·등불 기름·용·보스 기록",
   "verification": [

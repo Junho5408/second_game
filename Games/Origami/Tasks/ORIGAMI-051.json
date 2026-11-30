@@ -28,18 +28,19 @@
   ],
   "notes": [
     "Runtime + PlayMode compiled locally against the CI player UnityEngine DLLs (0 errors, 0 warnings incl. CS0618); unity-* items for CI. BookHostAdapter.BossPageAvailable=false until boss state is public (T6/T12). Scripts/Audio/README.md (out of scope) still says coin per OwnedModelIds.",
-    "QA local pass: verify_core 966/966, check_meta OK, Runtime+PlayMode build vs CI DLLs 0 warn/0 err (no CS0618); Reports/qa/ORIGAMI-051.md"
+    "QA local pass: verify_core 966/966, check_meta OK, Runtime+PlayMode build vs CI DLLs 0 warn/0 err (no CS0618); Reports/qa/ORIGAMI-051.md",
+    "CI run 46376441262: PlayMode 411/415, 2 failed: BUG-051-1 WorkshopArtTests.cs:174 dusk expects 5 sheets (0.8 vs 0.8333); BUG-051-2 WorldPropsTests.cs:265 calendar PaidArea overlaps today frame on quota days (600 red px). See Reports/qa/ORIGAMI-051.md, Reports/build/ORIGAMI-047-051.md"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
     "review": "pass",
-    "unity-compile": "pending",
-    "unity-editmode": "pending",
-    "unity-playmode": "pending"
+    "unity-compile": "pass",
+    "unity-editmode": "pass",
+    "unity-playmode": "fail"
   },
   "retry_count": 0,
-  "status": "AWAITING_UNITY",
+  "status": "FIX_REQUIRED",
   "task_id": "ORIGAMI-051",
   "title": "v3 Runtime: 책장·책등·잠긴 책·가격표 포화·칠판 인기 책·달력 할당량·종이 6장 + 이야기 덮개 최소 표시",
   "verification": [

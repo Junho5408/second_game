@@ -1,6 +1,6 @@
 # QA ORIGAMI-051 (v3 T10 Runtime) — round 1
 
-**Result: PASS (local) → AWAITING_UNITY** (unity-compile / unity-editmode / unity-playmode are judged by CI)
+**Result: FIX_REQUIRED** (CI run 46376441262: compile pass, EditMode 1200/1200 pass, PlayMode 411/415 with 2 failures: BUG-051-1 and BUG-051-2). The earlier local result was PASS → AWAITING_UNITY.
 
 Branch worktree-wf_6b061817-9ae-4, commits 78a237d, 632192d (review fd86c1b), base 06af5b8.
 
@@ -38,10 +38,44 @@ Branch worktree-wf_6b061817-9ae-4, commits 78a237d, 632192d (review fd86c1b), ba
 None. Every criterion item already has a named PlayMode test (BookPanelTests, WorldPropsTests, WorkshopStoryBookTests, SoundBoardTests); the shim criterion is a static check verified above.
 
 ## Bugs
-None found.
+The local review found none. CI found the two bugs below (see the CI section).
 
 ## Untested / pending
 - Unity compile, EditMode and PlayMode run only in the `unity` CI workflow — not yet run for this commit. Expected PlayMode exceptions per §15.10: EditorShotTour counter pose (T12) and the known OnGUI inconclusive.
 - Visual placement of shelf spines (review W-3, fixed constants) — check in CI screenshots.
 - `BossPageAvailable` is hard-wired `false` (review W-1) — BOSS spine untestable until T6/T11 wire the boss state.
 - `Scripts/Audio/README.md` stale (W-2, out of scope).
+
+## CI verification (run 46376441262), result FIX_REQUIRED
+- Run: https://github.com/Junho5408/second_game/actions/runs/46376441262, job `unity (Origami)` 141705021471, head 3608387. `git merge-base --is-ancestor 632192d 3608387` is true. Full details are in `Reports/build/ORIGAMI-047-051.md`.
+
+| Criterion item | Result | Evidence |
+|---|---|---|
+| unity-compile | PASS | 0 `error CS` and 0 `warning CS0618` in the job log and the editmode, playmode and combine logs |
+| unity-editmode | PASS | 1200/1200 (Core 1137, ArtImport 56, Render 7) |
+| unity-playmode ("PlayMode green except EditorShotTour counter pose and OnGUI inconclusive", criteria 1 and 5) | **FAIL** | 411/415: 2 failed, 2 inconclusive (the known OnGUI cases). EditorShotTour passed. The 046 red (142 failed) is fixed except for the 2 bugs below |
+
+### BUG-051-1: Evening-band test still expects 5 daily sheets
+- Feature: F-013 / CONTENT §6.6, the window evening band. **Severity: Medium.** Production behaviour is correct, but the PlayMode gate (criterion 5) stays red.
+- Preconditions: Unity PlayMode, `WorkshopRig` on day 1.
+- Steps: run `Origami.Tests.PlayMode.Workshop.WorkshopArtTests.Window_EveningBandFades_WithTheSheetsUsedToday`. It does Sit → `TakeSheet()` → Idle.
+- Expected: the test asserts the v3 value 1 − 1/`RuleConstants.DailySheets` = 0.8333, because CONTENT §6.6 gives 0 to 6 sheets and ARCHITECTURE §15.9 rule 3 says 5 → `DailySheets`.
+- Actual: `one of five sheets used → 0.8  Expected: 0.80000001192092896d +/- 1E-04  But was: 0.83333331346511841d` at `Tests/PlayMode/Workshop/WorkshopArtTests.cs:174`. The next assert at :176, `band.color.a == 0.8`, has the same stale literal.
+- Cause: the test literal was not migrated. `Scripts/Gameplay/WorkshopView.cs:449` already uses `DailySheets`. In ORIGAMI-046 this test was hidden by the PaperStackView crash. Owner: 051 (`G/Tests/PlayMode/Workshop/`). Not caused by 047, and not a shim path.
+- Reproducibility: deterministic (CI run 46376441262).
+- Related doc: `Docs/tech/ARCHITECTURE.md:212` still says "/5", which is out of scope for 051 (architect).
+
+### BUG-051-2: The calendar paid-amount check counts today's red frame on quota days
+- Feature: F-013 AC-03 calendar (`Scripts/World/CalendarView.cs`, new in 78a237d). **Severity: Medium.** The PlayMode gate stays red. The rendering is visually acceptable: the amount glyphs are centred and not covered.
+- Preconditions: Unity PlayMode, `WorldProps` shown with `RunSetup` day 3, 6, 9 or 12, which are the quota nights.
+- Steps: run `Origami.Tests.PlayMode.WorldTests.WorldPropsTests.F013_AC03_Calendar_EveryDay1To13_FromRunSetup_XFrameAndPaidCount`.
+- Expected: on day 3 the night-3 amount is not crossed out, so the measured area has 0 red-ink pixels.
+- Actual: `day 3: amount of night 3 open  Expected: 0  But was: 600` at `Tests/PlayMode/World/WorldPropsTests.cs:265`.
+- Cause: today's frame is `Frame(r.xMin+1, r.yMin+1, r.xMax-1, r.yMax-1, TodayFrame=9, RedInk)` (`CalendarView.cs:194`), so it reaches edge + 10 px. `PaidArea` (`WorldPropsTests.cs:97-101`) = `AmountRect` (`CalendarView.cs:140`, inset 6 px), moved up by 4 px, so it starts inside the frame band on the left and bottom edges. Elimination shows the frame is the only red source:
+  - `PaidQuotaCount` = 0, because the assert at :249 passed, so no strike is drawn.
+  - Cell 3 has no past-day X on day 3.
+  - Days 1 and 2 pass the same check for cell 3.
+  - The day-4 test (:235) passes because cell 4 is not a quota cell.
+  Days 6, 9 and 12 would fail in the same way.
+- Fix options, both in 051's scope: (a) inset `PaidArea` by `CalendarView.TodayFrame` + 1 from the cell edges; or (b) inset `AmountRect` by more than `TodayFrame` + 1. Keep the assert at `== 0` and do not weaken it (§15.9 rule 2). Not caused by 047, and not a shim path.
+- Reproducibility: deterministic (CI run 46376441262).

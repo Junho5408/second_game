@@ -33,12 +33,16 @@
     "Games/Origami/Unity/Assets/Game/Core/Book/BookPage.cs"
   ],
   "notes": [
-    "Scope blocker: GameInfo.Version 3.0.0 cannot be set — Tests/EditMode/Core/Room/RoomLayoutTests.cs:184 (GameInfo_IsVersion2, outside file_scope) asserts \"2.0.0\" so verify_core would fail. Needs that file added to the scope (then: GameInfo.Version 3.0.0, RoomLayoutTests + GameInfoTests + PlayMode WorkshopSmokeTests:38 to 3.0.0). Every other criterion implemented in 8f53903 (verify_core PASS, check_meta OK, check_scope OK, Runtime+PlayMode+Render compile vs CI player DLLs 0 errors)."
+    "Scope blocker: GameInfo.Version 3.0.0 cannot be set — Tests/EditMode/Core/Room/RoomLayoutTests.cs:184 (GameInfo_IsVersion2, outside file_scope) asserts \"2.0.0\" so verify_core would fail. Needs that file added to the scope (then: GameInfo.Version 3.0.0, RoomLayoutTests + GameInfoTests + PlayMode WorkshopSmokeTests:38 to 3.0.0). Every other criterion implemented in 8f53903 (verify_core PASS, check_meta OK, check_scope OK, Runtime+PlayMode+Render compile vs CI player DLLs 0 errors).",
+    "review: moved to REVIEW by code-reviewer (developer stopped at scope blocker)",
+    "review r1 CHANGES_REQUESTED: only B-1 GameInfo.Version 3.0.0 blocked by RoomLayoutTests.cs scope (scope blocker); warnings W-1..W-5 in Reports/review/ORIGAMI-054.md"
   ],
   "priority": "critical",
-  "result": {},
+  "result": {
+    "review": "fail"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "FIX_REQUIRED",
   "task_id": "ORIGAMI-054",
   "title": "v3 Runtime: 보스 밤 연출 (창 그림자·등불 꺼짐·HP 조각·용의 몸·새벽빛·13일 덧문)",
   "verification": [

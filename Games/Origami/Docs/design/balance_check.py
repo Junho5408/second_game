@@ -17,7 +17,7 @@ v3 (기본, 브리프 Docs/research/2026-11-30-v3-brief.md):
   python3 Games/Origami/Docs/design/balance_check.py books      # 책 6권 + 보스 쪽 쪽 번호(CONTENT §3)
   --fresh  사람 오차 모의실험 캐시(임시 폴더, 순서·설정 해시로 구분)를 쓰지 않고 다시 계산한다. 시드가 고정이라 결과는 같다.
 
-v2 (보존, 기록용 — v3가 대체. 이유는 CONTENT_SPECS v3 §9.4):
+v2 (보존, 기록용 — v3가 대체. 이유는 CONTENT_SPECS v3 §9.7):
   python3 Games/Origami/Docs/design/balance_check.py v2-econ | v2-recog | v2-steps | v2-errors | v2-shortcut | v2
 
 판정(IoU)은 격자 샘플링 근사다(격자 0.004, 무게중심 정렬 후 D4 8가지). 정확값과 약 ±0.003 차이가 날 수 있다.
@@ -1129,7 +1129,8 @@ V3_NEW = {
                    _fl(_on(_B, C, 0.3), _on(_B, _A, 0.18), _B)],
     "sailboat": _TRI + [_DIAG, _fl(_on(C, _A, 0.68), _on(C, _B, 0.68), C, 1)],
     # 물고기: D16 기준 자국(ORIGAMI-041) — 작은 정사각형의 대각선 C–(0,0)을 접었다 펴서 꼬리를 접을 방향(대칭선)을 보여 준다.
-    # 놓는 점 (0.3, 0.3)이 종이 밖이라 자석은 생기지 않는다(고깔모자·토끼·돛단배와 같은 안내 자국, CONTENT §0 C-3).
+    # 3단계 자국 자체는 놓는 점 (0, −1)이 종이 위라 자석 P가 있고(CONTENT §2 표), 이 자국을 쓰는 4단계(꼬리)의 놓는 점 (0.3, 0.3)이
+    # 종이 밖이라 4단계에는 자석이 생기지 않는다(고깔모자·토끼·돛단배와 같은 안내 자국, CONTENT §0 C-3).
     "fish": [("F", (-1, 1), C), ("F", (1, -1), C), ("C", (-1, 0), (0, -1)), _fl((-0.85, 0.15), (0.15, -0.85), C)],
     "whale": _KITE + [_KHALF],
     "boat": _HALF + [("F", (-1, 0), (-0.6, -0.8)), ("F", (1, 0), (0.6, -0.8)),

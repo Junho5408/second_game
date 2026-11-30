@@ -227,7 +227,7 @@
   - AC-02 [Core]: 1일 `Sit`, `Ref(plane)`×6, `Night`(돈 42) → `Shelf`, `BuyBook(B2)` → 돈 12, 보유 {B1, B2}, 총 책값 30. 이어서 `BuyBook(B2)`, `BuyBook(B1)` → 거부(AlreadyOwned). `BuyBook("B7")`, `BuyBook("")`, `BuyBook(null)`, `BuyBook(BOSS)` → 거부(UnknownBook).
   - AC-03 [Core] (거부 순서): 걷기에서 `BuyBook(B2)`, `BuyBook("B7")` → 거부(WrongMode). 앉음(책 닫힘)에서 → 거부(WrongMode). 앉음 + `OpenBook(null)`(B1을 보는 중) → `BuyBook(B2)` 허용. 돈 0에서 `BuyBook(B1)` → AlreadyOwned(돈보다 먼저).
   - AC-04 [Core] (책 단위 후보): AC-02의 2일 아침 대신(돈 42, B2 미보유) `Sit`, `TakeSheet`(돈 40), pencil 순서 접기, `Finish` → 구겨진 종이 → `TakeSheet`(38), `OpenBook(null)`, `BuyBook(B2)`(돈 8), pencil 순서 접기, `Finish` → pencil ★3. 돈 8, 실패 1. 이어서 `Ref(cup)` → cup ★3(같은 책의 다른 작품도 후보).
-  - AC-05 [Core]: `Eve(250, {B1, B2, B3, B4, B5}, 없음)`에서 `Shelf`, `BuyBook(B6)` → 돈 50, 보유 6권. `StartBoss`, `OpenBook(null)`, `BuyBook(B2)` → 거부(WrongMode).
+  - AC-05 [Core]: `Eve(250, {B1, B2, B3, B4, B5}, 없음)`에서 `Shelf`, `BuyBook(B6)` → 돈 50, 보유 6권. `CloseBook` → 걷기, `StartBoss` → 모드 보스(책 닫힘), `OpenBook(null)` → 책 펼침, `BuyBook(B2)` → 거부(WrongMode — 보스 모드, R-014 검사 순서상 AlreadyOwned보다 먼저), 돈 50, 보유 6권 그대로. (`CloseBook` 없이 책장 읽기에서 `StartBoss`를 하면 거부(WrongMode, 걷기가 아님 — R-025)이고 모드가 책장 읽기로 남아, 그 뒤 `BuyBook(B2)`는 AlreadyOwned다.)
   - AC-06 [Unity]: 사기 버튼을 누르면 같은 프레임 다음에 그 책 책등이 밝아지고 자물쇠가 사라지며 1쪽 "봉인됨"이 도해로 바뀐다. 동전 소리 1번(F-014).
 - 범위 밖: 책 되팔기, 할인, 작품 하나만 사기.
 
@@ -370,7 +370,7 @@
   - AC-01 [Core]: 장면 표(ID, 발동, 종류, 문구)가 R-024 표와 같다. 문구가 있는 장면 9개(S1·S3·S4·S5·S7·S8·S9·S10·S11)의 글자 수 합 = 339(공백·문장부호 포함, 예산 600자 안).
   - AC-02 [Core]: F-001 AC-01 발동 [S1, S2]. F-001 AC-08 3일 밤 `Sleep(yes)` 발동 [S3]. 각 장면은 한 시간선에서 한 번만: F-001 AC-08 뒤 `Night`×3 하는 동안 S3는 다시 발동하지 않는다.
   - AC-03 [Core]: `Day(7, 50, {B1})`에서 `Night` → 발동 [S6](8일 아침). `Day(9, 300, {B1})`에서 `Night` → 발동 [S7], 10일, 돈 40, 종료 아님. `Day(9, 260, {B1})`에서 `Night` → 발동 [S7], 10일 아침 돈 0 → 종료(Bankrupt), 이야기 기록에 S7이 남는다(할당량을 낸 뒤 파산, R-016).
-  - AC-04 [Core]: F-012 AC-04의 `RestoreChapter` 결과의 이야기 기록 = [S1, S2, S3], 발동 알림 없음. 이어서 `Night`×3으로 6일 할당량을 내면(돈이 되도록 판매한 경우) 발동 [S5].
+  - AC-04 [Core]: F-012 AC-04의 `RestoreChapter` 결과의 이야기 기록 = [S1, S2, S3], 발동 알림 없음. 이어서 (B1만 보유, 4·5·6일 인기 책 B3·B2·B4라 B1은 일반 100) 하루 명령 `Sit`, `Ref(plane)`, `Ref(house)`, `Ref(envelope)`, `Ref(hat)`, `Ref(house)`, `Ref(plane)`, `Night`를 3번(4·5·6일) 한다. 하루 종이값 12, 하루 판매 9 + 12 + 7 + 7 + 7 + 5 = 47(plane ★3 9 → 2번째 5, house ★3 12 → 2번째 7, envelope·hat ★3 7). 4일 12 → 0 → 밤 47, 5일 47 → 35 → 밤 82, 6일 82 → 70 → 밤 117 → 할당량 (6일, 100, 냄) → 7일, 돈 17, 낸 할당량 수 2·합계 130, 발동 알림 [S5], 이야기 기록 [S1, S2, S3, S5], 종료 아님. (판매 없이 `Night`×3이면 6일 밤 12 < 100 → QuotaFailed, F-012 AC-04.)
   - AC-05 [Core]: 보스 장면: `StartBoss` 발동 [S9], 체력을 0으로 만든 `Finish` 발동 [S10], 용 승리 `Finish` 발동 [S11](F-016 AC-02).
   - AC-06 [Unity]: 새 런 시작 1초 안에 S1 편지 덮개가 보이고 커서가 풀려 있으며, E를 누르면 닫히고 걷기 커서 잠금으로 돌아간다. F-001 AC-08의 3일 밤 정산 화면을 닫으면 S3 영수증 덮개가 보인다. 문 지점 1.1m에서 "E: 편지 보기", E → 목록에 S1·S3 두 항목.
   - AC-07 [Unity]: 8일 아침 판매대 위 종이 비늘 소품이 보이고 7일에는 없다. 8일에 진열한 뒤와 12일 아침에도 보인다(런 끝까지). 13일 아침 창의 덧문이 열려 있다.
@@ -400,7 +400,7 @@
   - AC-07 [Core] (마지막 종이로 체력 0): AC-01에서 `Waste`×5, `Ref(plane)`, `Ref(house)`, `Ref(envelope)`, `Ref(hat)` → 체력 0, 발동 [S10], 보스 종이 0 → 종료(BossLost).
   - AC-08 [Core] (기름): `Eve(150, {B1}, 없음)`, `Interact(counter)`, `BuyLampOil` → 돈 50, 총 기름값 100, 기름 있음. 다시 `BuyLampOil` → 거부(AlreadyOwned). `CloseCounter`, `StartBoss` → 보스 종이 11. `Eve(99, {B1}, 없음)`에서 `BuyLampOil` → 거부(NotEnoughMoney). `Day(5, 500, {B1})`의 판매대 보기에서 → 거부(WrongMode). 13일 걷기에서 → 거부(WrongMode).
   - AC-09 [Core] (거부): `Day(12, 50, {B1})`에서 `StartBoss` → 거부(WrongMode). 13일 걷기에서 `Interact(table)`, `Interact(bed)` → 거부(WrongMode). 보스 중 `StandUp`, `Interact(table)`, `BuyBook(B2)`, `StartBoss` → 거부(WrongMode).
-  - AC-10 [Core] (BAD-2 다시 하기): AC-08처럼 기름을 사고 `StartBoss` → AC-06처럼 패배 → `RestoreChapter` → 13일 걷기, 돈 150, 기름 없음, 보스 시작 안 함, 다시 하기 1(보스 전야 스냅숏 = 기름 사기 전).
+  - AC-10 [Core] (BAD-2 다시 하기): `Eve(150, {B1}, 없음)`, `Interact(counter)`, `BuyLampOil`(돈 50), `CloseCounter`, `StartBoss`(보스 종이 11) → `Waste`×11 → 보스 종이 0, 테이블 종이 없음 → 종료(BossLost)(`Waste`×10 뒤에는 종료 아님, 보스 종이 1) → `RestoreChapter` → 13일 걷기, 돈 150, 기름 없음, 보스 시작 안 함, 다시 하기 1(보스 전야 스냅숏 = 기름 사기 전).
   - AC-11 [Unity]: `StartBoss` 뒤 0.6초(+0.1) 안에 접기 시점, 등불 3개 켜짐, 창틀 종이 조각 12개, 창에 그림자 판이 보이고 그 윤곽이 현재 요구 작품의 기준 윤곽(회전 없음)과 같다. 명중마다 조각이 ★수만큼 사라지고(명중 소리 1번), 틀리면 등불 하나가 꺼진다(등불 꺼짐 소리 1번). 2단계에서 그림자가 사라지고 책등 줄에 BOSS가 생긴다.
   - AC-12 [Unity] (사용자 플레이테스트): 그림자만 보고 내 작품을 알아볼 수 있고, 보스가 너무 쉽지도 억울하지도 않다(사용자 확인). 보스 길이 약 11분(기록).
 - 범위 밖: 타이머, 무작위 요구, 봉인된 책, 되돌리기 금지, 보스 중 걷기, 보스 다시 보기, 용 3D 판정.

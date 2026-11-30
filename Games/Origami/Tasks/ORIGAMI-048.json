@@ -18,7 +18,8 @@
   ],
   "notes": [
     "Implementation committed; own tests pass (982/983). verify_core FAIL only in out-of-scope GT/Game/F007F008BookTests.cs:58 F007_AC03_AfterBuying_TheBookTurnsPages: asserts B3 page 2 == CoverPage(dog) (stale T3/T5 assumption 'dog cover at 2'); CONTENT §3.1 puts dog at 20, page 2 = rabbit. Needed fix (owner of GT/Game, e.g. ORIGAMI-047 or Orchestrator): replace line 58 with Assert.AreEqual(BookCatalog.Find(BookIds.B3).CoverPage(ModelIds.Rabbit), h.Snapshot.BookPage) and update the 'dog cover at 2' comment. Left IN_PROGRESS until then.",
-    "review r1: CHANGES_REQUESTED — in-scope code correct; verify_core red only from out-of-scope stale GT/Game/F007F008BookTests.cs:58 (Reports/review/ORIGAMI-048.md F-1); Orchestrator must assign that file. Status left IN_PROGRESS (IN_PROGRESS->FIX_REQUIRED not allowed)"
+    "review r1: CHANGES_REQUESTED — in-scope code correct; verify_core red only from out-of-scope stale GT/Game/F007F008BookTests.cs:58 (Reports/review/ORIGAMI-048.md F-1); Orchestrator must assign that file. Status left IN_PROGRESS (IN_PROGRESS->FIX_REQUIRED not allowed)",
+    "review r2: CHANGES_REQUESTED — no new commits since r1; F-1 (GT/Game/F007F008BookTests.cs:58 stale dog-cover assertion) still red, not fixed by ORIGAMI-047 6e85ea2 either; Orchestrator must scope/fix it. Status left IN_PROGRESS (FIX_REQUIRED transition not allowed)"
   ],
   "priority": "critical",
   "result": {

@@ -28,10 +28,11 @@
   ],
   "priority": "high",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "ORIGAMI-045",
   "title": "v3 Core: 장·할당량·포화·밤 정산·엔딩·이야기 표 (추가만, 순수)",
   "verification": [

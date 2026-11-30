@@ -17,15 +17,18 @@
   ],
   "notes": [
     "All crosscheck items resolved; fish D16 crease added (all balance_check modes PASS, check_content_tables --fresh OK); T-01/T-02 test states added for F-010 AC-03 / F-016 AC-05",
-    "QA FAIL: AC-3/[Core] exactness — BUG-ORIGAMI-041-1 F-008 AC-05 WrongMode vs AlreadyOwned (Medium), -2 F-016 AC-10 Waste×11, -3 F-015 AC-04 script, -4 GD 22종→23종. Same as 039 QA bugs; one fix can settle both. See Reports/qa/ORIGAMI-041.md"
+    "QA FAIL: AC-3/[Core] exactness — BUG-ORIGAMI-041-1 F-008 AC-05 WrongMode vs AlreadyOwned (Medium), -2 F-016 AC-10 Waste×11, -3 F-015 AC-04 script, -4 GD 22종→23종. Same as 039 QA bugs; one fix can settle both. See Reports/qa/ORIGAMI-041.md",
+    "Fix 1 (carrier for 039 too): BUG-041-1..4, BUG-039-4, BUG-040-1/2, review W1/W2",
+    "Fix 1 done (d319483): BUG-041-1..4, BUG-039-4, BUG-040-1/2, review W1/W2. All balance_check modes exit 0 PASS, check_content_tables --fresh 41/41 OK, verify_core 735/735",
+    "Review fix1: all 9 fix items verified by hand; 2 more [Core] AC rejection-order contradictions found in full scan — R1 F-016 AC-08 Eve(99) BuyLampOil needs Interact(counter) (else WrongMode), R2 F-008 AC-03 'BuyBook(B2) 허용' under default start money 20 is NotEnoughMoney. See Reports/review/ORIGAMI-041.md"
   ],
   "priority": "high",
   "result": {
-    "commit": "835b469",
+    "commit": "d319483",
     "qa": "fail",
-    "review": "pass"
+    "review": "fail"
   },
-  "retry_count": 0,
+  "retry_count": 1,
   "status": "FIX_REQUIRED",
   "task_id": "ORIGAMI-041",
   "title": "v3 기획 문서 대조 정리 (039↔040 불일치 해소)",

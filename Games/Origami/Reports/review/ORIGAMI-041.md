@@ -1,51 +1,86 @@
-# Review: ORIGAMI-041 — v3 design doc crosscheck cleanup (039 ↔ 040)
+# Review: ORIGAMI-041 — v3 design doc crosscheck cleanup (039 ↔ 040) — fix pass 1
 
-- Reviewer: code-reviewer
-- Base: c70250b → HEAD 7e1be52 (implementation commit 835b469)
-- Result: **APPROVED_WITH_WARNINGS**
+- Reviewer: code-reviewer · Date: 2026-11-30 · Branch: claude/serene-fermat-4bwjlo
+- Base: c70250b · Fix commit under review: d319483 (on top of qa df10d5c). First-pass review (835b469) was APPROVED_WITH_WARNINGS. That review's crosscheck table still holds and is not repeated here.
+- Inputs: AGENTS.md, Tasks/ORIGAMI-041.json, Reports/qa/ORIGAMI-041.md, Reports/qa/ORIGAMI-039.md, Reports/qa/ORIGAMI-040.md, GAME_RULES.md, FEATURE_SPECS.md, CONTENT_SPECS.md §1/§5/§9.3
+- **Result: CHANGES_REQUESTED.**
+  - All 9 listed fix items are correct. I recomputed every changed AC value by hand.
+  - The full [Core] AC scan turned up 2 more ACs of the same kind as BUG-041-1: read literally, the command script gives a different result from the one the AC expects under the GAME_RULES rejection order (R1, R2 below).
+  - Both were there before this fix. They fall under task AC-3 and under the QA check "every [Core] AC is testable with exact expected values", so QA would fail them again.
+  - Each needs about one line of text.
 
 ## Verification run
 | Command | Result |
 |---|---|
 | `python3 studio/scripts/check_scope.py Origami ORIGAMI-041` | OK |
-| `python3 studio/scripts/check_meta.py Games/Origami/Unity` | OK (no Unity files changed) |
-| `bash studio/scripts/verify_core.sh Origami` | PASS (735/735) |
-| `TMPDIR=<scratch> python3 Games/Origami/Docs/design/tools/check_content_tables.py --fresh` | 41 of 41 tables present, OK, exit 0 (fresh MC with an empty cache) |
-| `balance_check.py all / books / steps / recog / shortcut / errors / confusion / econ / boss` | each exit 0, ALL PASS. Gates: recog-topn-needed, recog-invariance, recog-snap, **recog-test-states** (new), recog-pairs 0.772, shortcut, errors σ1/σ2, confusion σ3, econ median/weak/careful, boss median 86.8% |
+| `bash studio/scripts/verify_core.sh Origami` | PASS 735/735 |
+| `python3 studio/scripts/check_meta.py Games/Origami/Unity` | OK |
+| `balance_check.py books`, `steps` | exit 0, ALL PASS |
+| `tools/check_content_tables.py` (scratch TMPDIR) | 41 of 41 tables present, OK, exit 0 |
+| `python3 -c ast.parse(balance_check.py)` | parses. The d319483 change to balance_check.py is a docstring and a comment only, so the gate logic is unchanged |
 
-The fresh outputs match what the docs quote. econ median gives ×3.52 / ×3.85 / ×1.92 / ×1.88 with 535 left, careful 1377, weak BAD-1 at night 12. Playtime is 124 / 83 / 175 min at 5.6 actions per sheet. Boss is 86.8% with 9 sheets and 97.3% with oil (11). GAME_DESIGN §타깃 경험 and §경제 now quote exactly these values.
+## Fix items (d319483)
+| Item | Verdict | Hand check |
+|---|---|---|
+| BUG-041-1 / 039-1 F-008 AC-05 | **Fixed** | `Eve(250,{B1..B5})` → `Shelf` (책장 읽기) → `BuyBook(B6)` 250−200 = **50**, 6 books → `CloseBook` (책장 읽기 → 걷기, R-003) → `StartBoss` (day 13, walking, not started → 보스, book closed, R-025) → `OpenBook(null)` (allowed in boss mode) → `BuyBook(B2)`: RunEnded no, then WrongMode (boss mode, R-014) → **WrongMode**. Money 50, 6 books. The parenthetical case without `CloseBook` is also right: `StartBoss` gets WrongMode (걷기가 아님), the mode stays 책장 읽기, the book is visible, and B2 is owned → AlreadyOwned |
+| BUG-041-2 / 039-2 F-016 AC-10 | **Fixed** | Oil: 150−100 = 50. `StartBoss` gives 9+2 = 11 sheets. Each `Waste` is a Discard, followed by the defeat check (R-025). After ×10, 1 sheet is left and the run continues. After ×11, there are 0 sheets and nothing on the table → BossLost. `RestoreChapter` (BossLost, so not NoRetry) → boss-eve snapshot = before oil: day 13, money 150, no oil, boss not started, retry 1 |
+| BUG-041-3 / 039-3 F-015 AC-04 | **Fixed** | Start state is F-012 AC-04 restored: day 4, money 12, B1 only, free sheet already used. Popular books on days 4/5/6 are B3/B2/B4 (R-015), so B1 is at 100 every day. Base prices (CONTENT §1): plane 6, house 8, envelope 5, hat 5. At ★3 ×1.5 they are plane 9, house 12, envelope 7, hat 7. With saturation, the second plane is floor(9×0.6) = 5 and the second house is floor(12×0.6) = 7. Sales are 9+12+7+7+7+5 = **47**. Paper is 6×2 = 12, and the 6th TakeSheet happens at money 2, which is allowed (R-006). Day 4: 12→0→47. Day 5: 47→35→82. Day 6: 82→70→117 ≥ 100 → 17. Day 7 is not bankrupt (17 ≥ 2). Quotas paid 2, total 130, trigger [S5], record [S1,S2,S3,S5]. All match |
+| BUG-041-4 GAME_DESIGN cut list | **Fixed** | 24 sellable models − 1 (B5 at 3 models) = 23, plus the dragon. The text now says "판매 23종 + 용" |
+| BUG-039-4 R-009 | **Fixed** | "WrongMode(앉음도 보스도 아님)", consistent with l.167 and R-025 |
+| BUG-040-1 docstring | **Fixed** | §9.4 → §9.7 (§9.7 is the v2 supersession section) |
+| BUG-040-2 CONTENT §9.3 | **Fixed** | The table legend says "+Bn = 그날 아침 산 책". The median row reads night 7 "+B5" and night 8 "+B6", so the docs now say "8일 아침에 책 6권 (7일 아침 B5, 8일 아침 B6)", the same as GAME_DESIGN |
+| Review W1 CONTENT §4.3 heading | **Fixed** | J rows are marked informational and T rows are marked as test expectations |
+| Review W2 fish comment | **Fixed** | Correct: the step-3 crease has its drop point (0,−1) on the paper, so it has a P snap (matches the CONTENT §2 table). Step 4's drop point (0.3,0.3) is off the paper, so step 4 has no snap |
 
-## Crosscheck items (Docs/research/2026-11-30-v3-crosscheck.md), each checked against DECISIONS 판정 1/2/3
-| Item | Status |
-|---|---|
-| B5 200, total 590 | Resolved. GAME_RULES constants table and 다른 점 #9, GAME_DESIGN pillar 3 and the book list, CONTENT §3.1/§9.1 all agree |
-| Boss sheets 9 (11 with oil) | Resolved. GAME_RULES BOSS_SHEETS, R-025, R-026 (9→11), GAME_DESIGN, and FEATURE F-006 AC-07 (8 = 9−1), F-016 AC-01 9, AC-02/04 8 after one sheet, AC-06 Waste×9 ends / ×8 leaves 1, AC-07 Waste×5 + 4 Ref = 9 → 0, AC-08 11. I recomputed all of them by hand |
-| Window not an E target | Resolved. CONTENT C-8, §6 intro, §6.1 window row (decoration, no point, shutter open from the morning of day 13), and the tie order no longer lists window. Start-position distances were updated |
-| Price tag fixed once placed | Resolved (CONTENT §5) |
-| Tag colouring: popular vermilion plus saturation dim | Resolved, both sides (CONTENT §6.5/§6.7, FEATURE F-010 AC-07 with a worked example) |
-| Door '편지 보기', S1/S3/S5/S7/S8, no boss scenes | Resolved (CONTENT §6.1, §6.10 letter prop) |
-| S6 from day 8 to run end | Resolved. The prop moved behind the display row at (2.5, 1.005, −2.5), which is inside the counter box z ∈ [−2.6, −2.0]. GAME_RULES S6 and FEATURE F-015 AC-07 extended |
-| Page 1 = fold symbols in every book; technique is a line on page 0 | Resolved (GAME_RULES R-008/R-010, FEATURE F-007) |
-| §3 → §3.1 / §3.2 references | Resolved. Every `CONTENT_SPECS.md §x[.y]` reference in the 3 docs resolves to an existing heading |
-| §4.2 [3] stale reference | Resolved: it now cites the §4.2 tulip row, and 0.396 is present |
-| Missing rows: half-fold rectangle, dragon ★1 | Resolved. New T-01/T-02 rows in §4.3 come from the script's new `recog-test-states` gate. F-010 AC-03 cites house 0.728 (equals J-09) and F-016 AC-05 cites T-02 (0.888, ★1 band) |
-| Similarity table scope | Resolved: F-009 AC-02 is restricted to the §4.1 values, plus all 300 pairs < 0.81 |
-| Economy, schedule, boss rates, playtime | Resolved: GAME_DESIGN quotes §9.3/§9.4/§9.5, with the B6 purchase on day 8 |
-| '등불 기름' name | Resolved (CONTENT C-7, §6.10, §9.1, script output). The remaining '등잔' hits are the desk-lamp prop, which is correct |
-| Calendar per CONTENT §6.7 | Resolved (GAME_DESIGN, GAME_RULES S2 and assumption 7, FEATURE F-013 and AC-03) |
-| Chalkboard = book spine plus number | Resolved (F-011 AC-08, GAME_DESIGN) |
-| Quota coin sound; paper_unfold when an overlay opens; '페이지 사기' removed | Resolved (FEATURE F-014 and AC-04, CONTENT §6.9 coin and paper_unfold rows) |
-| Free sheet = the run's first | Resolved (CONTENT §9.1) |
-| Day-13 table 'E: 마지막 밤' | Resolved (CONTENT §6.1) |
-| D16 fish crease | Resolved: the crease was added, fish now has 4 actions. B4 pages recomputed (sailboat 2, fish 7, whale 13, boat 19; 26 pages, 13 spreads), which I checked against P_b = 2 + Σ(n+2). All gates re-run and pass. Recorded in GAME_RULES 다른 점 #11 and CONTENT C-3 |
-| Stray 'ALL PASS' in §2 | Removed |
+## Full [Core] AC scan, F-001..F-016, against the GAME_RULES rejection orders
+I replayed every [Core] command script by hand and checked each against R-003, R-006, R-007, R-009, R-010, R-014, R-016, R-017, R-022, R-023, R-025 and R-026. No contradiction was found in any of these:
+- F-001 AC-01..15
+- F-003 AC-01..04 and AC-08
+- F-004 AC-01..07
+- F-005 AC-02/03/08/10
+- F-006
+- F-007 AC-03..07
+- F-008 AC-01/02/04/05
+- F-010
+- F-011 AC-01..07
+- F-012
+- F-013 AC-02
+- F-015 AC-02..05
+- F-016 AC-01..07, AC-09 and AC-10
 
-## Independent conflict sweep
-I grepped the four docs for stale values: 540, B5 150, 8 boss sheets / 10 with oil, 등잔 기름, 편지 읽기, 창 열기, 고리, 196, ×2.6, ×1.29, 120/75/165 min, 5.5 actions, 90%/96%, 534, 1376, ×3.84, B6 on day 9, 페이지 사기, §3 책 구성, §4.2 [3], and "1일 첫 종이". Every hit is a "brief value → adjusted value" history note or an unrelated value, such as the F-012 AC-01 test money of 196. I found no live conflict. F-006 AC-07 also changes its second sentence: it no longer says "boss NoSheetsLeft". This is correct per R-006's check order and R-025's defeat check, because the last boss sheet always ends the run first.
+Examples of the values I recomputed:
+- F-001 AC-05: NoSheetsLeft, then NotEnoughMoney with 1 sheet left, then Bankrupt on day 3 with 11 failures.
+- F-004 AC-07: NoSheetsLeft cannot be reached in boss mode.
+- F-016 AC-04: lamps 3→0 with hits plane and house ★2.
+- F-016 AC-05: sheets 5→2, not ended.
 
-## Findings
-- **W1 (low)**. Location: `CONTENT_SPECS.md` §4.3 heading. Problem: the heading still reads "(정보 — 테스트 이전용)", but the section now also holds T-01/T-02, which F-010 AC-03 and F-016 AC-05 cite as test expectations. Impact: someone writing tests might treat T-01/T-02 as informational. Fix: in a later doc pass, retitle the heading (e.g. "… · v3 시험 상태") or move T-01/T-02 into their own §4.x.
-- **W2 (low, informational)**. Location: `balance_check.py` fish comment (around line 1131). Problem: the comment says "놓는 점 (0.3, 0.3)이 종이 밖이라 자석은 생기지 않는다". That sentence is about step 4, but the new crease step 3 itself shows magnet `P` in the §2 table. Impact: a reader could misread the comment. Fix: reword it to "4단계의 놓는 점…".
-- **I1 (info, pre-existing, outside the crosscheck)**. Location: `GAME_DESIGN.md` cut list. Problem: it reads "B5를 3작품으로(22종)", but that change leaves 23 sellable models (24 counting the dragon). Fix: correct the count the next time GAME_DESIGN is edited.
+Two exceptions, below.
 
-None of these blocks the task. All three acceptance criteria are met.
+### R1 (Medium) — F-016 AC-08: `Eve(99, {B1}, 없음)` → `BuyLampOil` → expects NotEnoughMoney, but the script gives WrongMode
+- Location: FEATURE_SPECS.md l.401, the clause "`Eve(99, {B1}, 없음)`에서 `BuyLampOil` → 거부(NotEnoughMoney)".
+- Problem: `Eve` is a walking state (공통 표기 l.26, "Day(13,…) … 걷기"). R-026's order is RunEnded → **WrongMode (판매대 보기가 아님)** → AlreadyOwned → NotEnoughMoney. The literal script therefore gives WrongMode. The same AC then asserts "13일 걷기에서 → 거부(WrongMode)", which is the same state and command, so the AC contradicts itself.
+- Impact: a Core test written from the text either fails or quietly adds `Interact(counter)`. This is the same defect class as BUG-041-1.
+- Fix: `Eve(99, {B1}, 없음)`, `Interact(counter)`, `BuyLampOil` → 거부(NotEnoughMoney), 돈 99. Optionally add the boundary case `Eve(100, …)` → allowed, money 0 (R-026 "돈 = 100이면 허용").
+
+### R2 (Low–Medium) — F-008 AC-03: "앉음 + `OpenBook(null)` → `BuyBook(B2)` 허용" has no start state, and the default start rejects it
+- Location: FEATURE_SPECS.md l.228.
+- Problem: AC-03 gives no start state, so the 공통 표기 default applies (l.28: "따로 말하지 않으면 … `NewRun` 직후 … 돈 20"). With money 20, `BuyBook(B2)` (price 30) passes WrongMode, UnknownBook and AlreadyOwned, then fails **NotEnoughMoney** (R-014). It is not "허용". The last clause, "돈 0에서 `BuyBook(B1)` → AlreadyOwned", also has no exact state: it needs book-visible + money 0, which no script provides.
+- Impact: the expected result contradicts R-014 under the documented default. The AC is not an exact script, so QA's exactness check fails.
+- Fix: give the state. For example: "AC-02의 2일 아침(돈 42, B2 미보유)에서: 걷기 `BuyBook(B2)`/`BuyBook("B7")` → WrongMode; `Sit` → WrongMode; `OpenBook(null)` → `BuyBook(B2)` 허용, 돈 12". For the last clause: "`Day(2, 0, {B1})`, `Shelf`, `BuyBook(B1)` → AlreadyOwned (`BuyBook(B2)` → NotEnoughMoney)".
+
+### Notes (not blocking)
+- N1: F-001 AC-12 and F-015 AC-03 start from `Day(…)` test states. That is fine, since 공통 표기 lets the architect pick how to build them.
+- N2: F-008 AC-04 relies on the pencil shape being < 85% against all B1 models (crumpled paper). CONTENT §4.1 gives the nearest B1 pair at < 0.80, so this holds.
+
+## Checklist
+1. Spec / AC: the fix items are all done. Task AC-3 is still not fully met because of R1 and R2.
+2. Conventions: docs only, all inside `Docs/design/`.
+3. Boundaries: scope OK, no code touched.
+4. Invalid states: R1 and R2 are exactly this, rejection-order expectations.
+5. Performance: n/a.
+6. Duplication: none.
+7. Regressions: verify_core 735/735, tables 41/41, and the balance_check gates are untouched (comment and docstring only).
+8. Tests: n/a (design docs). The [Core] ACs are the future test spec, which is why R1 and R2 matter.
+
+## Recommendation
+Return to game-designer for a two-line FEATURE_SPECS edit (R1, R2). Nothing else needs to change. This would be the task's 2nd retry.

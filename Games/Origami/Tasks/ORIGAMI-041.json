@@ -5,7 +5,7 @@
     "No remaining value conflict between GAME_DESIGN/GAME_RULES/FEATURE_SPECS/CONTENT_SPECS (constants, ids, references resolve)"
   ],
   "agent": "game-designer",
-  "base_commit": null,
+  "base_commit": "c70250b2531e60a90ea14f05ba3ed78861fe2059",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-039",
@@ -15,11 +15,15 @@
   "file_scope": [
     "Games/Origami/Docs/design/"
   ],
-  "notes": [],
+  "notes": [
+    "All crosscheck items resolved; fish D16 crease added (all balance_check modes PASS, check_content_tables --fresh OK); T-01/T-02 test states added for F-010 AC-03 / F-016 AC-05"
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "commit": "835b469"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-041",
   "title": "v3 기획 문서 대조 정리 (039↔040 불일치 해소)",
   "verification": [

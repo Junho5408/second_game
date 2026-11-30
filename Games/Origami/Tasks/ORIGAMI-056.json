@@ -18,7 +18,7 @@
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "ORIGAMI-056",
   "title": "v3 기술 문서 동기화: shim 삭제 반영·C-340 9자/536자·저녁 띠 /DailySheets·Runtime 문구 결정",
   "verification": [

@@ -106,7 +106,8 @@
 | ORIGAMI-051 (T10) 책장·가격표·달력·6장 화면 | developer | COMPLETED — CI 46382134669: EditMode 1235/1235, PlayMode 413 + 2 OnGUI 미검증, 빌드 Origami-windows-build(15360106149), 플레이어 샷 전부 ok |
 | ORIGAMI-050 (T9) B6 나머지·전체 카탈로그 시험 | developer | COMPLETED — 25작품·300쌍 < 0.81(최대 0.772), 가격 표 432칸 일치 |
 | ORIGAMI-053 (T13) 효과음 hit·lamp_out, 책 색 | content-designer | COMPLETED — CI 46384796176: PlayMode 416 + 2 OnGUI 미검증, AudioSet 35/35, 빌드 15360059842 |
-| ORIGAMI-052, 054, 055 | 각 담당 | BACKLOG — T5 전환 → T6∥T7∥T8∥T10 → T9·T11 → T13 → T12 → T14 QA |
+| ORIGAMI-052 (T11) 편지·영수증·결과 화면·다시 하기·기름 + shim 삭제 | developer | COMPLETED — 범위 문제로 리뷰 반려 후 해소, CI 버그 1(편지 기준점) 수정, CI 46392863716: EditMode 1228/1228, PlayMode 434 + 2 OnGUI 미검증, 빌드 15363849837 |
+| ORIGAMI-054, 055, 056 | 각 담당 | BACKLOG — T5 전환 → T6∥T7∥T8∥T10 → T9·T11 → T13 → T12 → T14 QA |
 
 - 수치(balance_check): 할당량 여유 ×3.52/×3.85/×1.92/×1.88, 보스 승률 86.8%(기름 97.3%), 플레이 약 124분(83~175).
 - 다음: 042 완료 후 T3(카탈로그)∥T4(12일·할당량) → T5 스토리 → T6 보스·엔딩 → T7–T9 작품 묶음 → T10–T12 화면 → T13 콘텐츠 → T14 전체 QA·Unity CI.

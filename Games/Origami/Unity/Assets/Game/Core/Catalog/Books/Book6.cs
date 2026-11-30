@@ -10,7 +10,7 @@ namespace Origami.Core.Catalog.Books
     /// </summary>
     internal static class Book6
     {
-        internal static BookDraft Create() => new BookDraft("B6", "여름밤", 200, "방석 기본형, 다이아몬드 기본형, 위 1·2겹", null, "#2E3F7A",
+        internal static BookDraft Create() => new BookDraft("B6", "여름밤", 200, "방석 기본형, 다이아몬드 기본형, 위 1·2겹", null, "#4A5BB0",
             new[] { BlintzModel(), Tulip(), Star(), Cicada() });
 
         // Python: _BLZ

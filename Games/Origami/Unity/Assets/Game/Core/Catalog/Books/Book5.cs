@@ -9,7 +9,7 @@ namespace Origami.Core.Catalog.Books
     /// </summary>
     internal static class Book5
     {
-        internal static BookDraft Create() => new BookDraft("B5", "연 접기", 200, "연 기본형, 기준점에 맞춘 꼭짓점", null, "#7A4E8C",
+        internal static BookDraft Create() => new BookDraft("B5", "연 접기", 200, "연 기본형, 기준점에 맞춘 꼭짓점", null, "#8A5AA8",
             new[] { IceCream(), Tie(), Penguin(), Bird() });
 
         // Python: _KITE + [Cr(TR, C), _fl((0.2, 0.8), (0.8, 0.2), TR)] → drop (0, 0)

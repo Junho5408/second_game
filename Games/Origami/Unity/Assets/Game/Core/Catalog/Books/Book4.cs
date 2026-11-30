@@ -10,7 +10,7 @@ namespace Origami.Core.Catalog.Books
     /// </summary>
     internal static class Book4
     {
-        internal static BookDraft Create() => new BookDraft("B4", "바다", 100, "위 1겹만 접기, 연 기본형 맛보기", null, "#2E7D6B",
+        internal static BookDraft Create() => new BookDraft("B4", "바다", 100, "위 1겹만 접기, 연 기본형 맛보기", null, "#2F8A6E",
             new[] { Sailboat(), Fish(), Whale(), Boat() });
 
         // Python: _TRI + [_DIAG, _fl(_on(C, _A, 0.68), _on(C, _B, 0.68), C, 1)] → drop (0.36, 0.36), 위 1겹

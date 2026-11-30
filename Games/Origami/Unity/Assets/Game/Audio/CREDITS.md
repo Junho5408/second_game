@@ -7,7 +7,7 @@ Rebuild: `Audio/Tools~/README.md` (`fetch_audio.py` + `build_audio.py`, determin
 
 ## Sources
 
-All pages were opened on 2026-11-29 and show the field "License(s): CC0" (the saved page HTML is kept in scratch
+All pages were opened on 2026-11-29 (LP, RS, RD, PF re-opened 2026-11-30 for ORIGAMI-053, still "License(s): CC0") and show the field "License(s): CC0" (the saved page HTML is kept in scratch
 as evidence, not committed). The author is the page's "Author" field. Every download is pinned by byte size and
 SHA-256 in `Tools~/fetch_audio.py`.
 
@@ -65,6 +65,9 @@ Loops: equal-power cross-fade of the last C seconds into the start (seamless), p
 | `coin_2.ogg` | RD | `item_coins_02.ogg` | 0.570 | 9,060 | common, Max100 −23.5 dBFS | 2026-11-29 (ORIGAMI-030, fix pass) |
 | `coin_3.ogg` | RD | `item_coins_03.ogg` | 0.480 | 8,495 | common, Max100 −23.5 dBFS | 2026-11-29 (ORIGAMI-030, fix pass) |
 | `sleep_1.ogg` | OM | `Cloth/Cloth_02.wav` | 1.460 | 17,388 | common, Max100 −20 dBFS | 2026-11-29 (ORIGAMI-030, fix pass) |
+| `hit_1.ogg` | LP + RS | `WAV/Paper Ripped - 1.wav` (0.27–0.47 s); `hit_04.ogg` | 0.250 | 6,017 | layered (v3 light paper-tear hit): rip + knock low-passed 1.2 kHz, −10 dB, decay τ 0.12 s; then common, Max100 −20 dBFS | 2026-11-30 (ORIGAMI-053) |
+| `hit_2.ogg` | LP + RS | `WAV/Paper Ripped - 1.wav` (0.27–0.47 s, pitch ×1.12); `hit_03.ogg` | 0.210 | 5,629 | layered: rip pitched up + knock low-passed 900 Hz, −10 dB, decay τ 0.10 s; then common, Max100 −20 dBFS | 2026-11-30 (ORIGAMI-053) |
+| `lamp_out_1.ogg` | RD + PF | `spell_fire_07.ogg`; `fire.wav` (5.0–5.9 s) | 0.760 | 10,251 | layered (v3 flame puffing out, mono for 3D): whoosh low-passed 2.5 kHz + fire crackle at +0.05 s, −6 dB, decay τ 0.22 s (dies away); then common, Max100 −20 dBFS | 2026-11-30 (ORIGAMI-053) |
 
-**Total: 28 files, 539,464 B ≈ 0.54 MB** (budget ≤ 3 MB, ARCHITECTURE §14.8 (5)). Measure:
+**Total: 31 files, 561,361 B ≈ 0.56 MB** (budget ≤ 3 MB, ARCHITECTURE §14.8 (5)). Measure:
 `du -cb Games/Origami/Unity/Assets/Game/Audio/Resources/Audio/*.ogg | tail -1`.

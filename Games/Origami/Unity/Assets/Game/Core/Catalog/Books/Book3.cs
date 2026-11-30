@@ -9,7 +9,7 @@ namespace Origami.Core.Catalog.Books
     /// </summary>
     internal static class Book3
     {
-        internal static BookDraft Create() => new BookDraft("B3", "동물 얼굴", 60, "삼각형 기본형, 기준 자국", "S4", "#C08A2E",
+        internal static BookDraft Create() => new BookDraft("B3", "동물 얼굴", 60, "삼각형 기본형, 기준 자국", "S4", "#C9952F",
             new[] { Rabbit(), Fox(), Cat(), Dog() });
 
         // Techniques = CONTENT §1 "접기 개요".

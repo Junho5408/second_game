@@ -9,7 +9,7 @@ namespace Origami.Core.Catalog.Books
     /// </summary>
     internal static class BossBook
     {
-        internal static BookDraft Create() => new BookDraft("BOSS", "마지막 쪽", 0, "", "S10", "#5A1E1E", new[] { Dragon() });
+        internal static BookDraft Create() => new BookDraft("BOSS", "마지막 쪽", 0, "", "S10", "#8E2C48", new[] { Dragon() });
 
         // CONTENT §2 `dragon` (balance_check.py REF["dragon"]): kite base → double kite → mountain half along the diagonal →
         // head (mountain) and tail (valley). Steps 4~6 use the t formulas of D-312 (Python TQ, same operation order); steps 7·8

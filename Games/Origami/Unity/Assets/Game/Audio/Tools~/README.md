@@ -14,7 +14,7 @@ pages (licence evidence) stay in scratch and are never committed.
 | Script | What it does |
 |---|---|
 | `fetch_audio.py OUT_DIR` | Refuses an `OUT_DIR` that exists and is not empty. Downloads the source zips/wavs into `OUT_DIR/dl/`, checking each against its pinned byte size and SHA-256 (stops on any mismatch, before writing it), extracts each zip into its own `OUT_DIR/ex/<name>/` (rejects absolute or `..` member paths), saves each source page to `OUT_DIR/pages/` |
-| `build_audio.py SRC_DIR OUT_DIR` | Rebuilds all 28 `.ogg` files into `OUT_DIR/` from the `fetch_audio.py` folder. The recipe table (`ONESHOTS`, `FIRE`, `ROOM`) is at the top of the file. Prints key, source, seconds, bytes |
+| `build_audio.py SRC_DIR OUT_DIR` | Rebuilds all 31 `.ogg` files into `OUT_DIR/` from the `fetch_audio.py` folder. The recipe table (`ONESHOTS`, `LAYERED`, `FIRE`, `ROOM`) is at the top of the file. Prints key, source, seconds, bytes |
 
 ## Rules the build applies
 
@@ -30,14 +30,17 @@ pages (licence evidence) stay in scratch and are never committed.
   capped at −3 dBFS → Vorbis q3. L ≥ 10 s (fire 24 s / C 2 s, room 12 s / C 1.5 s).
 - `amb_room` is a mix: a fridge drone low-passed (450 Hz) to a soft hum, a band-limited (80–1000 Hz) wind bed with the
   gusts levelled, and one quiet pitched-down wood creak, at −21 dBFS RMS.
-- Budget: all sound files ≤ 3 MB (now ≈ 0.54 MB).
+- Layered one-shots (`LAYERED`, v3 ORIGAMI-053): `hit_1`/`hit_2` = the loud end of a paper rip + a low-passed soft
+  knock; `lamp_out_1` = a low-passed fire whoosh + fireplace crackle dying away (exponential decay). The layers are summed,
+  then run through the one-shot chain above.
+- Budget: all sound files ≤ 3 MB (now ≈ 0.56 MB).
 
 ## Playtest notes (F-014 AC-06)
 
 - `amb_room` was raised 3 dB and opened up to 450 Hz / 1 kHz in the fix pass (review I-2) so it is not lost on laptop
   speakers at its spec volume 0.20. If it is still inaudible, raise its volume in the SoundBoard data first, not the file.
 - The creak in `amb_room` repeats every 12 s; remove it (`ROOM["creak"]`) or lengthen the loop if the playtest notices it.
-- Loudness by id (Max100, dBFS): most −20; step, crumple, chime −22; coin −23.5. Runtime volumes (CONTENT §6.9) are
+- Loudness by id (Max100, dBFS): most −20 (incl. `hit`, `lamp_out`); step, crumple, chime −22; coin −23.5. Runtime volumes (CONTENT §6.9) are
   applied on top.
 
 ## Rebuilding
@@ -49,7 +52,7 @@ python3 -I $T/build_audio.py $W/src $W/out
 for f in $W/out/*.ogg; do cmp $f Games/Origami/Unity/Assets/Game/Audio/Resources/Audio/$(basename $f); done
 ```
 
-Checked 2026-11-29: a fresh `fetch_audio.py` folder built twice gives byte-identical files, and those are the committed
+Checked 2026-11-29 (and 2026-11-30, ORIGAMI-053: the 28 older files rebuild byte-identical): a fresh `fetch_audio.py` folder built twice gives byte-identical files, and those are the committed
 files (same ffmpeg build; another ffmpeg/libvorbis version may encode slightly different bytes for the same PCM).
 
 To change a sound: edit its recipe, rebuild, copy only the changed files into `Audio/Resources/Audio/`, update the row

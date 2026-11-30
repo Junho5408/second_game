@@ -6,7 +6,7 @@
     "Leftovers from ORIGAMI-052 review: delete unused GT/Game/ShimAssert.cs (+.meta); remove the BookPage.cs doc comment mentioning the deleted Get(int,…) shim (comment only); Scripts/Audio/README.md mentions the S1 paper_unfold on boot/new run (W-4, W-5)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "6d1ddfe28f15a6fdad6ed238c054e8ab4cc79161",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-052",
@@ -32,11 +32,13 @@
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Game/ShimAssert.cs.meta",
     "Games/Origami/Unity/Assets/Game/Core/Book/BookPage.cs"
   ],
-  "notes": [],
+  "notes": [
+    "Scope blocker: GameInfo.Version 3.0.0 cannot be set — Tests/EditMode/Core/Room/RoomLayoutTests.cs:184 (GameInfo_IsVersion2, outside file_scope) asserts \"2.0.0\" so verify_core would fail. Needs that file added to the scope (then: GameInfo.Version 3.0.0, RoomLayoutTests + GameInfoTests + PlayMode WorkshopSmokeTests:38 to 3.0.0). Every other criterion implemented in 8f53903 (verify_core PASS, check_meta OK, check_scope OK, Runtime+PlayMode+Render compile vs CI player DLLs 0 errors)."
+  ],
   "priority": "critical",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "ORIGAMI-054",
   "title": "v3 Runtime: 보스 밤 연출 (창 그림자·등불 꺼짐·HP 조각·용의 몸·새벽빛·13일 덧문)",
   "verification": [

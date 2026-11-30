@@ -1,0 +1,53 @@
+{
+  "acceptance_criteria": [
+    "C-393·C-394·C-395(이야기 소품) 그대로. F-011 AC-09, F-012 AC-09, F-014 AC-04의 할당량·기름·영수증 소리, F-015 AC-06·AC-07(13일 덧문 제외 — T12), F-016 AC-08의 판매대 화면, F-003 AC-09의 문(1.1m 안 \"E: 편지 보기\", E → 편지 덮개, 규칙 상태 변화 없음)과 13일 안내 표시(테이블 범위 \"E: 마지막 밤\", 침대 범위 안내 없음 — E → 보스 모드 연출은 T12). §15.6 shim 전부 삭제(`grep -rn Obsolete G/Core` 0)",
+    "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-047",
+    "ORIGAMI-051"
+  ],
+  "description": "v3 T11 per Docs/tech/ARCHITECTURE.md §15.8 (row T11), §15.6 shims, §15.9 test migration, §15.10 CI expectations. Scope notes: `G/Scripts/UI/`, `G/Scripts/Gameplay/`, `G/Scripts/World/`, `G/Scripts/Book/`, `G/Scripts/Audio/SoundBoard.cs`, `G/Tests/PlayMode/Workshop/`, `G/Tests/PlayMode/World/`, `G/Tests/PlayMode/Audio/`, `G/Tests/PlayMode/Book/`, (shim 삭제) `G/Core/Game/OrigamiGame.cs`, `G/Core/Game/GameSnapshot.cs`, `G/Core/Screens/ScreenFlow.cs`, `G/Core/Catalog/BookLayout.cs`, `G/Core/Book/BookPages.cs`, `G/Core/Book/CoverInfo.cs`, `G/Core/Book/ContentsEntry.cs`, `G/Core/Economy/RuleConstants.cs`, `G/Core/Economy/Pricing.cs`, `GT/Game/GameSurfaceTests.cs`, `GT/Screens/ScreensSurfaceTests.cs`, `GT/Book/BookSurfaceTests.cs`, `GT/Catalog/CatalogSurfaceTests.cs`, `GT/Economy/EconomySurfaceTests.cs`",
+  "file_scope": [
+    "Games/Origami/Unity/Assets/Game/Scripts/UI/",
+    "Games/Origami/Unity/Assets/Game/Scripts/Gameplay/",
+    "Games/Origami/Unity/Assets/Game/Scripts/World/",
+    "Games/Origami/Unity/Assets/Game/Scripts/Book/",
+    "Games/Origami/Unity/Assets/Game/Scripts/Audio/SoundBoard.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Workshop/",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/World/",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Audio/",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Book/",
+    "Games/Origami/Unity/Assets/Game/Core/Game/OrigamiGame.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Game/GameSnapshot.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Screens/ScreenFlow.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Catalog/BookLayout.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Book/BookPages.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Book/CoverInfo.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Book/ContentsEntry.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Economy/RuleConstants.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Economy/Pricing.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Game/GameSurfaceTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Screens/ScreensSurfaceTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Book/BookSurfaceTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Catalog/CatalogSurfaceTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Economy/EconomySurfaceTests.cs"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-052",
+  "title": "v3 Runtime: 문 편지·영수증·비늘·결과 화면·다시 하기·판매대 기름 + shim 삭제",
+  "verification": [
+    "core-tests",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "review"
+  ]
+}

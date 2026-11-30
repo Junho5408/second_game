@@ -86,3 +86,22 @@
 | 2026-11-30 | v3 대조 판정 3: D16 — 물고기(새 작품, 3동작)에도 기준 자국 1개 추가를 시도하고 판정 관문이 깨지면 예외로 기록. 경제·보스·플레이 시간 수치는 CONTENT §9(스크립트 측정값)를 기준으로 하고 GAME_DESIGN은 인용만 | 문서 대조 `Docs/research/2026-11-30-v3-crosscheck.md` | Orchestrator |
 | 2026-11-30 | 039·041 공통 수정은 041 하나가 담당(같은 파일 동시 편집 방지), 039는 041 커밋 기준으로 재리뷰·재QA | 두 작업의 QA 지적이 같은 문서(FEATURE_SPECS·GAME_RULES) | Orchestrator |
 | 2026-11-30 | 구현 작업(T3..T13)은 042(architect)가 정한 file_scope로 생성 — 기술 문서 완료 전에는 구현 작업을 만들지 않음 | 병렬 T3∥T4의 범위 겹침 방지, 인터페이스 확정 후 구현 | Orchestrator |
+| 2026-11-30 | A3-1 (ORIGAMI-042): 카탈로그는 책이 먼저다: `BookCatalog`(책 6 + BOSS) → `ModelCatalog.Models` = 책 순서대로 이은 작품(+ 용 마지막) = 카탈로그 순서(R-012 동점). 작품 리터럴은 책마다 `Core/Catalog/Books/BookN.cs`(internal)에 둔다 | 브리프 §6 "같은 ModelCatalog.cs라 직렬" 문제를 파일 분리로 없앰(T7∥T8 가능), 순서 번호를 손으로 매기지 않음 | architect |
+| 2026-11-30 | A3-2 (ORIGAMI-042): T3·T4는 **추가만** 한다(새 파일·새 타입·새 오버로드·새 상수·새 enum 값). 기존 공개 멤버의 값·시그니처·동작을 바꾸지 않는다. 전환(동작 변경)과 v2 삭제와 v2 테스트 이전은 T5가 한 번에 한다 | T3∥T4의 파일 범위가 겹치지 않고, 병합 직후에도 모든 테스트가 통과. 테스트를 두 번 고치지 않음 | architect |
+| 2026-11-30 | A3-3 (ORIGAMI-042): Runtime이 쓰는 v2 공개 멤버는 T5~T11 동안 `[Obsolete]` shim으로 남긴다(§15.6). Core 테스트는 shim을 쓰지 않는다 | Unity 컴파일·EditMode를 이전 내내 초록으로 유지, Runtime 작업(T10/T11)과 Core 작업을 분리 | architect |
+| 2026-11-30 | A3-4 (ORIGAMI-042): 장 다시 하기 = **상태 복사**(내부 `RunData.Clone()`을 아침 5곳에서 보관), 명령 기록 다시 적용은 쓰지 않는다. 정확성은 "되돌린 상태 = 같은 명령 열을 새 런에 다시 적용한 상태"(다시 하기 횟수 제외) 값 비교 시험으로 확인 | 다시 적용은 `Finish`마다 판정을 다시 계산(12일 ≈ 70장)하고 명령 기록이라는 새 상태를 만든다. 복사는 필드 ≈ 20개, 스냅숏 시점에 종이·진열이 없어 단순 | architect |
+| 2026-11-30 | A3-5 (ORIGAMI-042): 이야기: Core는 **발동 기록**(`StoryLog`)과 명령별 발동 목록(`CommandResult.Beats`)만. 덮개 대기열·닫기·편지 다시 보기는 `ScreenFlow`(Overlay `Story`/`Letters`)가 가진다. 문은 `OrigamiGame` 대상이 아니다(`InteractTargets.Door`는 `All`에 없음) | GAME_RULES "다른 점" 2·R-004. 표시 상태가 스냅숏에 섞이지 않음 | architect |
+| 2026-11-30 | A3-6 (ORIGAMI-042): 보스 종이는 튜토리얼 종이가 아니며 첫 종이 무료(`FreeSheetAvailable`)를 쓰지 않는다 | `Eve(...)`는 "그 밖은 NewRun 값"이라 무료 종이가 남아 있다. 보스 중 가이드가 뜨면 R-025와 어긋남 | architect |
+| 2026-11-30 | A3-7 (ORIGAMI-042): 가격표 값은 `Finish`로 진열될 때 `NightRules.Price`로 정해 `DisplayedPiece.CopyIndex`·`Price`에 담는다. 정산은 같은 함수로 다시 계산하고, 두 값이 같음을 시험한다 | 진열은 뒤에 붙기만 하므로 값이 바뀌지 않는다(R-015). Runtime이 공식을 다시 구현하지 않음 | architect |
+| 2026-11-30 | A3-8 (ORIGAMI-042): `RunSetup` + `new OrigamiGame(RunSetup)`로 `Day(d, M, 책)`·`Eve(M, 책, 판매 수)`를 만든다. 기록은 돈 불변식이 서도록 채운다(D-360) | FEATURE "공통 표기"가 architect에게 맡김. 13일 보스 시험을 수백 개 명령 없이 | architect |
+| 2026-11-30 | A3-9 (ORIGAMI-042): `RunEndReason`: None 0, Bankrupt 2, QuotaFailed 3, BossLost 4, BossWon 5 (v2 Completed 1은 T5에서 삭제, 값 비움) | 값 재사용으로 옛 시험이 우연히 통과하는 일 방지 | architect |
+| 2026-11-30 | A3-10 (ORIGAMI-042): 엔딩은 새 네임스페이스 `Origami.Core.Endings`(T4). v2 같은 이름 타입은 T5가 지운다(그 사이 두 네임스페이스를 함께 `using`하는 파일 없음) | T3·T4 병렬 + 이름은 최종 그대로 | architect |
+| 2026-11-30 | A3-11 (ORIGAMI-042): 판정 후보 = `BookCatalog.ModelIdsOf(보유 책)`, 보스 2단계 = `ModelIdsOf(보유 책 + BOSS)`(용은 BOSS 쪽의 유일한 작품) | R-013을 책 목록 하나로 표현 | architect |
+| 2026-11-30 | A3-12 (ORIGAMI-042): BOSS 쪽 0쪽은 `BookPageKind.Note`(스승의 메모, S10) | CONTENT §3.2 "목차 대신 메모" | architect |
+| 2026-11-30 | A3-13 (ORIGAMI-042): 책 색(책등·표지)은 Core 책 파일의 색 문자열(`#RRGGBB`)로 둔다(content-designer가 리터럴만 고침, T13) | content-designer는 Scripts를 고칠 수 없음. Runtime은 `WorldPalette`처럼 문자열을 색으로 바꿈 | architect |
+| 2026-11-30 | A3-14 (ORIGAMI-042): 용(`dragon`)과 BOSS 쪽 자료는 T6(보스)이 넣는다(브리프 T9 아님) | 보스 규칙 시험(F-016 AC-02 `Ref(dragon)`)이 용 없이 불가 | architect |
+| 2026-11-30 | A3-15 (ORIGAMI-042): Core 게임 시나리오 시험(`GT/Game`, `GT/Screens`, `GT/Texts`, `GT/Qa`)은 B1 작품과 v2부터 있던 dog(B3)·tulip·cicada(B6)만 접고, 쪽 번호는 `BookDefinition`에서 찾는다(리터럴 금지, 단 B1 쪽 번호는 CONTENT §3.1 값으로 단언 가능) | T7~T9가 책에 작품을 더해도 시나리오 시험이 깨지지 않음 | architect |
+| 2026-11-30 | A3-16 (ORIGAMI-042): 이야기 덮개 순서: 정산 덮개 → 영수증(S3·S5·S7·S8) → (종료면) 결과. 보스 승리: S11 → 결과. `ScreenFlow` 생성·`ConfirmNewRun` 직후 S1 덮개 | F-015 기대 동작, F-012 | architect |
+| 2026-11-30 | A3-17 (ORIGAMI-042): 결과 화면 Enter = 첫 버튼: BAD-1·BAD-2 → `RestoreChapter`, GOOD·TRUE → `ConfirmNewRun` | F-012 AC-09 | architect |
+| 2026-11-30 | A3-18 (ORIGAMI-042): 보스 중 일시정지 덮개는 열 수 있다(걷기 ∨ 보스). 메뉴 = 계속 / 처음부터 | F-016 "끄는 중이 아닐 때 Esc = 일시정지" | architect |
+| 2026-11-30 | v3 구현 작업 ORIGAMI-043~055를 ARCHITECTURE §15.8 표에서 그대로 생성(T3=044 … T12=054, T14=055). 042 QA 잔여(BUG-042-1..3, nit)는 architect 043이 고치고 T5(046)는 043에 의존; BUG-042-1/2/3은 각 작업 수용 기준에도 넣음. T5는 나누지 않음(권장안) | 표를 손으로 옮기면 범위 오기 위험; 문서 수정과 T3∥T4는 범위가 겹치지 않아 병렬 | Orchestrator |

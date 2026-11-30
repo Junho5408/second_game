@@ -1,0 +1,39 @@
+{
+  "acceptance_criteria": [
+    "C-355·C-350(보스 명령)·C-371(보스 키) 그대로. 용 = CONTENT §2(8동작, 정확값 식), BOSS 쪽 12쪽(0 메모·2 표지). F-016 AC-01~AC-10, F-008 AC-05, F-012 AC-01~AC-02의 게임 수준(TRUE·GOOD·덧붙는 줄)·AC-06(NoRetry), F-013 AC-01 보스 문구, F-015 AC-05. 보스 완성·버림이 완성·판매·실패 수를 바꾸지 않음. 보스 종이는 튜토리얼 아님(A3-6)",
+    "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-046"
+  ],
+  "description": "v3 T6 per Docs/tech/ARCHITECTURE.md §15.8 (row T6), §15.6 shims, §15.9 test migration, §15.10 CI expectations. Scope notes: `G/Core/Boss/`, `G/Core/Catalog/Books/BossBook.cs`, `G/Core/Game/`, `G/Core/Screens/`, `G/Core/Texts/`, `GT/Boss/`, `GT/Catalog/BossBookTests.cs`, `GT/Game/`, `GT/Screens/`, `GT/Texts/`, `GT/Qa/WorkshopQaDriver.cs`, `GT/Qa/WorkshopRejectionOrderQaTests.cs`",
+  "file_scope": [
+    "Games/Origami/Unity/Assets/Game/Core/Boss/",
+    "Games/Origami/Unity/Assets/Game/Core/Catalog/Books/BossBook.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Game/",
+    "Games/Origami/Unity/Assets/Game/Core/Screens/",
+    "Games/Origami/Unity/Assets/Game/Core/Texts/",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Boss/",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Catalog/BossBookTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Game/",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Screens/",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Texts/",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Qa/WorkshopQaDriver.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Qa/WorkshopRejectionOrderQaTests.cs"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-047",
+  "title": "v3 Core: 보스 밤·등불 기름·용·보스 기록",
+  "verification": [
+    "core-tests",
+    "review",
+    "unity-compile"
+  ]
+}

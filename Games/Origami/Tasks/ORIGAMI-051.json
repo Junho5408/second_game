@@ -1,0 +1,41 @@
+{
+  "acceptance_criteria": [
+    "C-392·C-395·C-394(이야기 카드)·C-397(책 사기 동전) 그대로. F-007 AC-08·AC-09, F-008 AC-06, F-010 AC-07, F-011 AC-08, F-013 AC-03, F-014 AC-04의 책 사기 부분, F-015 AC-06의 S1 덮개·E로 닫기 부분. §15.6 shim 소비를 모두 v3 API로 바꿈(Runtime에서 shim 참조 0 — `grep`). PlayMode 전체 초록으로 복구(§15.10)",
+    "Also migrates PlayMode Audio/SoundBoardTests.cs and Book/DiagramRasterTests.cs off the shims (BUG-042-3)",
+    "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-046"
+  ],
+  "description": "v3 T10 per Docs/tech/ARCHITECTURE.md §15.8 (row T10), §15.6 shims, §15.9 test migration, §15.10 CI expectations. Scope notes: `G/Scripts/Book/`, `G/Scripts/World/`, `G/Scripts/Gameplay/BookHostAdapter.cs`, `G/Scripts/Gameplay/OrigamiApp.cs`, `G/Scripts/Gameplay/WorkshopView.cs`, `G/Scripts/UI/`, `G/Scripts/Audio/SoundBoard.cs`, `G/Tests/PlayMode/Book/`, `G/Tests/PlayMode/World/`, `G/Tests/PlayMode/Workshop/`, `G/Tests/PlayMode/Audio/`",
+  "file_scope": [
+    "Games/Origami/Unity/Assets/Game/Scripts/Book/",
+    "Games/Origami/Unity/Assets/Game/Scripts/World/",
+    "Games/Origami/Unity/Assets/Game/Scripts/Gameplay/BookHostAdapter.cs",
+    "Games/Origami/Unity/Assets/Game/Scripts/Gameplay/OrigamiApp.cs",
+    "Games/Origami/Unity/Assets/Game/Scripts/Gameplay/WorkshopView.cs",
+    "Games/Origami/Unity/Assets/Game/Scripts/UI/",
+    "Games/Origami/Unity/Assets/Game/Scripts/Audio/SoundBoard.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Book/",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/World/",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Workshop/",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Audio/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-051",
+  "title": "v3 Runtime: 책장·책등·잠긴 책·가격표 포화·칠판 인기 책·달력 할당량·종이 6장 + 이야기 덮개 최소 표시",
+  "verification": [
+    "core-tests",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "review"
+  ]
+}

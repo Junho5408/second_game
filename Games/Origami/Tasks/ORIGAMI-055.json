@@ -1,0 +1,36 @@
+{
+  "acceptance_criteria": [
+    "Scripted full-run Core tests: median hand reaches GOOD; weak hand hits BAD-1 at Q3; rushed hand at Q2; RestoreChapter restores the exact state; boss win and loss; TRUE ending path",
+    "balance_check.py all v3 modes ALL PASS; check_content_tables.py --fresh OK",
+    "Unity CI run containing unity (Origami) with all commits: compile, EditMode, PlayMode (only known inconclusive allowed), Windows build, screenshots strict",
+    "Playtime estimate from scripted runs reported against the 2-hour target; Finish performance with 25 references measured once"
+  ],
+  "agent": "qa-engineer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-054",
+    "ORIGAMI-053",
+    "ORIGAMI-050"
+  ],
+  "description": "Brief §10 T14 plus ARCHITECTURE §15.9 items handed to T14 (12-day full-run scripts, v3 shadow-model fuzz, v3 spec QA transcription).",
+  "file_scope": [
+    "Games/Origami/Unity/Assets/Game/Tests/",
+    "Games/Origami/Reports/qa/",
+    "Games/Origami/Reports/build/"
+  ],
+  "notes": [],
+  "priority": "critical",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-055",
+  "title": "v3 전체 QA: 12일 전체 런 시나리오·결말 4종·다시 하기·판정 관문·Unity CI 전체",
+  "verification": [
+    "core-tests",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build"
+  ]
+}

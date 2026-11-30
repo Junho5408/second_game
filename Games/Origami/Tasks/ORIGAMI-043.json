@@ -1,0 +1,28 @@
+{
+  "acceptance_criteria": [
+    "BUG-042-1: DATA_STRUCTURE D-320 restore test scenario follows R-023 (day-6 night QuotaFailed → restore = replay to day-4 morning; day-9 failure → day-7 morning)",
+    "BUG-042-2: ARCHITECTURE §15.8 T3 row states T3 creates empty Book2..Book6.cs and BossBook.cs and BookCatalog reads them (T6/T7/T8 edit only per-book files)",
+    "BUG-042-3: §15.6 shim consumer list adds PlayMode Audio/SoundBoardTests.cs (BuyPage) and Book/DiagramRasterTests.cs (BookLayout.PageCount, BookPages.Get)",
+    "N-1: D-312 test item threshold < 0.81 matches §15.8; N-2: T5 T3-defect allowance lists every T3 file"
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-042"
+  ],
+  "description": "Fix ORIGAMI-042 QA/review leftovers (Reports/qa/ORIGAMI-042.md, Reports/review/ORIGAMI-042.md).",
+  "file_scope": [
+    "Games/Origami/Docs/tech/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-043",
+  "title": "v3 기술 문서 정정: D-320 다시 하기 시험 예·T3 책 파일·shim 소비자·잔여 nit",
+  "verification": [
+    "review"
+  ]
+}

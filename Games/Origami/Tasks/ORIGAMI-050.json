@@ -1,0 +1,31 @@
+{
+  "acceptance_criteria": [
+    "blintz·star는 T7 기준. B6 41쪽(표지 2·10·17·29). 전체: 작품 25 = 판매 24 + dragon, 카탈로그 순서 = CONTENT §1, 책 7권 쪽 표 = §3.1 전부, 25×25 일치도 = §4.1 ±0.01·300쌍 모두 < 0.81(F-009 AC-02), F-009 AC-01(CONTENT §4 v3 J 표 각 행의 결과·등급·일치도 ±0.01), F-009 AC-03(25종 각각 (+0.3, −0.2) 평행이동·90° 회전·좌우 반전 날것의 상태 = 1.0 ±0.01), F-009 AC-07(dragon 기준 상태: 후보 24종 → 구겨진 종이, 24종 + dragon → dragon ★3 100%), F-016 AC-01 요구 목록의 cat·dog 예({house 3, plane 3, cat 5, dog 5, tulip 1} → [cat, dog, plane, house], C-355), `ModelCatalog` 기본가 × `Pricing` = §5 표 전 칸(F-011 AC-05 카탈로그 부분), 위 N겹 필요 작품 4개(§4.2)",
+    "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-047",
+    "ORIGAMI-048",
+    "ORIGAMI-049"
+  ],
+  "description": "v3 T9 per Docs/tech/ARCHITECTURE.md §15.8 (row T9), §15.6 shims, §15.9 test migration, §15.10 CI expectations. Scope notes: `G/Core/Catalog/Books/Book6.cs`, `GT/Catalog/Book6CatalogTests.cs`, `GT/Catalog/CatalogCompleteTests.cs`",
+  "file_scope": [
+    "Games/Origami/Unity/Assets/Game/Core/Catalog/Books/Book6.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Catalog/Book6CatalogTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Catalog/CatalogCompleteTests.cs"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-050",
+  "title": "작품 묶음 3: B6 「여름밤」 나머지 (blintz·star) + 전체 카탈로그 시험",
+  "verification": [
+    "core-tests",
+    "review"
+  ]
+}

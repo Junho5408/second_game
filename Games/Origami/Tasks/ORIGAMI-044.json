@@ -1,0 +1,40 @@
+{
+  "acceptance_criteria": [
+    "C-320·C-321 표면 그대로(서피스 시험 갱신). 책 7개(B1~B6 + BOSS) 이름·값·순서·기법 줄 = CONTENT §3.1·§3.2. B1 = plane·house·envelope·hat 완성(CONTENT §2 순서·선 ±1e-4·자석 종류, 27쪽, 표지 2·10·17·22 — F-007 AC-01 B1 부분). dog는 B3, tulip·cicada는 B6에 v2 순서 그대로(한 글자도 바꾸지 않음, CONTENT C-1). B2·B4·B5는 작품 없음, BOSS는 작품 없음(T6이 용). 인기 책 표 1~12일 = R-015 표, 13일 null. `ModelIdsOf`(후보) 카탈로그 순서. `BookPages.Get(b, p, 보유 책)`: F-007 AC-02 도해(B1 6쪽 plane 4단계·3쪽 Crease·B6 tulip 4단계 위 2겹), 잠긴 책 0쪽 = 목차(값·실루엣·사기 가능) + 1쪽 봉인, B3 여백 = S4, 쪽 범위·null 인자 예외. **기존 v2 동작·기존 시험 변화 없음**(두 서피스 파일 외 기존 시험 파일을 고치지 않는다)",
+    "Creates Core/Catalog/Books/Book2.cs..Book6.cs and BossBook.cs (empty model lists where the row says so) and BookCatalog reads them, so T6/T7/T8 edit only their own book file (BUG-042-2)",
+    "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-042"
+  ],
+  "description": "v3 T3 per Docs/tech/ARCHITECTURE.md §15.8 (row T3), §15.6 shims, §15.9 test migration, §15.10 CI expectations. Scope notes: `G/Core/Catalog/BookIds.cs`, `G/Core/Catalog/BookDefinition.cs`, `G/Core/Catalog/BookCatalog.cs`, `G/Core/Catalog/BookPageKind.cs`, `G/Core/Catalog/ModelIds.cs`, `G/Core/Catalog/ModelDefinition.cs`, `G/Core/Catalog/Books/`, `G/Core/Book/`, `GT/Catalog/CatalogSurfaceTests.cs`, `GT/Catalog/BookCatalogTests.cs`, `GT/Catalog/Book1CatalogTests.cs`, `GT/Book/BookSurfaceTests.cs`, `GT/Book/BookPagesV3Tests.cs`",
+  "file_scope": [
+    "Games/Origami/Unity/Assets/Game/Core/Catalog/BookIds.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Catalog/BookDefinition.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Catalog/BookCatalog.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Catalog/BookPageKind.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Catalog/ModelIds.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Catalog/ModelDefinition.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Catalog/Books/",
+    "Games/Origami/Unity/Assets/Game/Core/Book/",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Catalog/CatalogSurfaceTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Catalog/BookCatalogTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Catalog/Book1CatalogTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Book/BookSurfaceTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Book/BookPagesV3Tests.cs"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-044",
+  "title": "v3 Core: 책 카탈로그·책 쪽 (추가만)",
+  "verification": [
+    "core-tests",
+    "review"
+  ]
+}

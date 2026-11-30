@@ -1,0 +1,37 @@
+{
+  "acceptance_criteria": [
+    "C-330·C-331·C-335·C-340 표면 그대로. `RunCalendar`: 장 번호(1~12 → 1~4, 13 → 5), 장 첫날, 할당량 밤·금액·번호, `NextQuota`(F-013 AC-02 값, 13일 null). `Pricing` 포화 오버로드 + CONTENT §5 가격 표 24행 × 18칸을 **표의 기본가 리터럴로**(카탈로그 없이) 전부 대조(F-011 AC-05의 공식 부분). `NightRules.Price`: F-010 AC-06 [12, 10, 2], F-011 AC-02·AC-03 순서 값. `NightRules.Settle`: R-016 1~4단계 전부(F-001 AC-03·AC-08·AC-09·AC-10·AC-11·AC-12 값을 함수 수준에서), 돈 = Q면 냄, 12일 → 13 + 파산 검사 없음. `EndingRules.Evaluate`: F-012 AC-01·AC-02 전부, 문구 = CONTENT §8. `StoryCatalog`: R-024 표 11행(ID·발동·종류·문구), 문구 있는 9개 글자 수 합 339(F-015 AC-01), 발동 조회(한 번만, 표 순서). **기존 v2 동작·기존 시험 변화 없음**",
+    "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-042"
+  ],
+  "description": "v3 T4 per Docs/tech/ARCHITECTURE.md §15.8 (row T4), §15.6 shims, §15.9 test migration, §15.10 CI expectations. Scope notes: `G/Core/Economy/RuleConstants.cs`, `G/Core/Economy/Pricing.cs`, `G/Core/Economy/RunEndReason.cs`, `G/Core/Run/`, `G/Core/Endings/`, `G/Core/Story/`, `GT/Economy/EconomySurfaceTests.cs`, `GT/Economy/SaturationPricingTests.cs`, `GT/Run/`, `GT/Endings/`, `GT/Story/`",
+  "file_scope": [
+    "Games/Origami/Unity/Assets/Game/Core/Economy/RuleConstants.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Economy/Pricing.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Economy/RunEndReason.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Run/",
+    "Games/Origami/Unity/Assets/Game/Core/Endings/",
+    "Games/Origami/Unity/Assets/Game/Core/Story/",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Economy/EconomySurfaceTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Economy/SaturationPricingTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Run/",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Endings/",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Story/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-045",
+  "title": "v3 Core: 장·할당량·포화·밤 정산·엔딩·이야기 표 (추가만, 순수)",
+  "verification": [
+    "core-tests",
+    "review"
+  ]
+}

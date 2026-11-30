@@ -1,0 +1,45 @@
+{
+  "acceptance_criteria": [
+    "C-399·C-393(보스 카메라·입력)·C-394(보스 HUD)·C-397(`hit`·`lamp_out`) 그대로. F-016 AC-11, F-003 AC-09의 13일 테이블 E → 보스 모드(T11이 띄운 \"E: 마지막 밤\" 안내에서), F-014 AC-04b, F-015 AC-07의 13일 덧문, `GameInfo.Version` \"3.0.0\". 빛 6개·그림자 2 유지(등불은 세기만), 잘라 낼 수 있는 용의 몸(브리프 자르기 순서 3)",
+    "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-052",
+    "ORIGAMI-053"
+  ],
+  "description": "v3 T12 per Docs/tech/ARCHITECTURE.md §15.8 (row T12), §15.6 shims, §15.9 test migration, §15.10 CI expectations. Scope notes: `G/Scripts/Boss/`, `G/Scripts/Gameplay/`, `G/Scripts/UI/OrigamiGui.cs`, `G/Scripts/World/`, `G/Scripts/Systems/NightLights.cs`, `G/Scripts/Systems/ShotPoses.cs`, `G/Scripts/Audio/`, `G/Core/GameInfo.cs`, `GT/GameInfoTests.cs`, `G/Tests/PlayMode/Boss/`, `G/Tests/PlayMode/Audio/`, `G/Tests/PlayMode/AudioSet/`, `G/Tests/PlayMode/Workshop/`, `G/Tests/PlayMode/Render/EditorShotTourTests.cs`",
+  "file_scope": [
+    "Games/Origami/Unity/Assets/Game/Scripts/Boss/",
+    "Games/Origami/Unity/Assets/Game/Scripts/Gameplay/",
+    "Games/Origami/Unity/Assets/Game/Scripts/UI/OrigamiGui.cs",
+    "Games/Origami/Unity/Assets/Game/Scripts/World/",
+    "Games/Origami/Unity/Assets/Game/Scripts/Systems/NightLights.cs",
+    "Games/Origami/Unity/Assets/Game/Scripts/Systems/ShotPoses.cs",
+    "Games/Origami/Unity/Assets/Game/Scripts/Audio/",
+    "Games/Origami/Unity/Assets/Game/Core/GameInfo.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/GameInfoTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Boss/",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Audio/",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/AudioSet/",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Workshop/",
+    "Games/Origami/Unity/Assets/Game/Tests/PlayMode/Render/EditorShotTourTests.cs"
+  ],
+  "notes": [],
+  "priority": "critical",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-054",
+  "title": "v3 Runtime: 보스 밤 연출 (창 그림자·등불 꺼짐·HP 조각·용의 몸·새벽빛·13일 덧문)",
+  "verification": [
+    "core-tests",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build",
+    "review"
+  ]
+}

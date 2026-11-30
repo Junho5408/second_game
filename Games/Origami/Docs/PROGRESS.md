@@ -95,7 +95,10 @@
 | ORIGAMI-039 v3 기획(규칙·기능·스토리·엔딩) | game-designer | COMPLETED — QA 1회 실패(F-008 AC-05 규칙 모순 등), 041이 수정 담당 후 재리뷰·재QA 통과 |
 | ORIGAMI-040 v3 콘텐츠·판정 검증·수치 | game-designer | COMPLETED — balance_check v3 전 모드 ALL PASS, 표 41/41 일치 |
 | ORIGAMI-041 039↔040 대조 정리 | game-designer | COMPLETED — 리뷰 반려 1회(R1/R2), [Core] AC 전체 재계산 후 통과, 735/735 |
-| ORIGAMI-042 v3 기술 문서 | architect | BACKLOG → 진행 |
+| ORIGAMI-042 v3 기술 문서 | architect | COMPLETED — 리뷰 1회 반려 후 APPROVED_WITH_WARNINGS, QA PASS(규칙 14개·AC 10개 추적, Core 시험 65파일 이전표), 잔여 문서 버그 → 043 |
+| ORIGAMI-043 기술 문서 정정 | architect | 진행 |
+| ORIGAMI-044 (T3) 책 카탈로그 ∥ ORIGAMI-045 (T4) 장·할당량·엔딩·이야기 | developer | 진행(병렬, worktree) |
+| ORIGAMI-046..055 | 각 담당 | BACKLOG — T5 전환 → T6∥T7∥T8∥T10 → T9·T11 → T13 → T12 → T14 QA |
 
 - 수치(balance_check): 할당량 여유 ×3.52/×3.85/×1.92/×1.88, 보스 승률 86.8%(기름 97.3%), 플레이 약 124분(83~175).
 - 다음: 042 완료 후 T3(카탈로그)∥T4(12일·할당량) → T5 스토리 → T6 보스·엔딩 → T7–T9 작품 묶음 → T10–T12 화면 → T13 콘텐츠 → T14 전체 QA·Unity CI.

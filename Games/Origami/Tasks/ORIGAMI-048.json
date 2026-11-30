@@ -1,0 +1,30 @@
+{
+  "acceptance_criteria": [
+    "각 작품 CONTENT §1(이름·기본가·난이도·동작 수)·§2(순서·선 ±1e-4·자석 종류·책 설명) 그대로, 컵 3·4단계는 Python 정밀값과 1e-9(D-312). 책 B2 26쪽·B3 28쪽, 표지 쪽 = CONTENT §3.1. 기준 순서 정확 입력 = ★3 100%·자석 뒤에도 같음, 위 N겹 작품 아님. 이 묶음의 작품과 이미 있는 모든 작품 사이 일치도 = CONTENT §4.1 값 ±0.01이고 < 0.81(F-009 AC-02 허용 오차). F-008 AC-04(pencil·cup, 게임 수준 — 이 파일들 안에서)",
+    "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-046"
+  ],
+  "description": "v3 T7 per Docs/tech/ARCHITECTURE.md §15.8 (row T7), §15.6 shims, §15.9 test migration, §15.10 CI expectations. Scope notes: `G/Core/Catalog/Books/Book2.cs`, `G/Core/Catalog/Books/Book3.cs`, `GT/Catalog/Book2CatalogTests.cs`, `GT/Catalog/Book3CatalogTests.cs`",
+  "file_scope": [
+    "Games/Origami/Unity/Assets/Game/Core/Catalog/Books/Book2.cs",
+    "Games/Origami/Unity/Assets/Game/Core/Catalog/Books/Book3.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Catalog/Book2CatalogTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Catalog/Book3CatalogTests.cs"
+  ],
+  "notes": [],
+  "priority": "critical",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-048",
+  "title": "작품 묶음 1: B2 「문방구」·B3 「동물 얼굴」 (pencil·rocket·crown·cup·rabbit·fox·cat)",
+  "verification": [
+    "core-tests",
+    "review"
+  ]
+}

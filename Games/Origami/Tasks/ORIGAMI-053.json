@@ -1,0 +1,31 @@
+{
+  "acceptance_criteria": [
+    "CONTENT §6.9 두 소리(변형 2 / 1, 3D 모노 `lamp_out`), 합계 ≤ 3 MB, `Audio/CREDITS.md` CC0 기록, `check_meta` OK. 책 7권 색이 서로 다르고 보유/미보유가 밝기로 구별(§3.3). 다듬은 책 설명은 CONTENT·`V3_TEXT`와 같고 `check_content_tables.py` OK, 뜻 변화 없음. Core 시험 그대로 통과",
+    "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)"
+  ],
+  "agent": "content-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-050"
+  ],
+  "description": "v3 T13 per Docs/tech/ARCHITECTURE.md §15.8 (row T13), §15.6 shims, §15.9 test migration, §15.10 CI expectations. Scope notes: `G/Audio/`, `G/Core/Catalog/Books/` (문자열·색 리터럴만), `Games/Origami/Docs/design/CONTENT_SPECS.md`(§2 \"책 설명\" 열만), `Games/Origami/Docs/design/balance_check.py`(`V3_TEXT`만)",
+  "file_scope": [
+    "Games/Origami/Unity/Assets/Game/Audio/",
+    "Games/Origami/Unity/Assets/Game/Core/Catalog/Books/",
+    "Games/Origami/Docs/design/CONTENT_SPECS.md",
+    "Games/Origami/Docs/design/balance_check.py",
+    "V3_TEXT"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "ORIGAMI-053",
+  "title": "v3 콘텐츠: 효과음 `hit`·`lamp_out`, 책 색, 책 설명 다듬기",
+  "verification": [
+    "review",
+    "unity-playmode"
+  ]
+}

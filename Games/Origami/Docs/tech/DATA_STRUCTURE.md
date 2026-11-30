@@ -287,7 +287,7 @@ SaveData (version = 1)
 
 ## D-312 기준 접기 순서 25개의 코드 표현 — CONTENT §2, `balance_check.py` (`REF`, `V3_NEW`)
 
-**파일**: 책마다 `G/Core/Catalog/Books/` 아래 internal 정적 클래스 하나 — `Book1.cs` … `Book6.cs`, `BossBook.cs`(dragon). 공통 도우미는 `BookAuthoring.cs`(T3). 공개 타입 없음(네임스페이스 `Origami.Core.Catalog.Books`).
+**파일**: 책마다 `G/Core/Catalog/Books/` 아래 internal 정적 클래스 하나 — `Book1.cs` … `Book6.cs`, `BossBook.cs`(dragon). 공통 도우미는 `BookAuthoring.cs`(T3). 여덟 파일 모두 T3이 만든다(작품 없는 책은 빈 목록, `BookCatalog`는 이 파일들을 읽기만 함 — ARCHITECTURE §15.8 T3). 이후 작업은 자기 책 파일만 채운다. 공개 타입 없음(네임스페이스 `Origami.Core.Catalog.Books`).
 
 ```csharp
 // G/Core/Catalog/Books/BookAuthoring.cs (internal, T3 — 이후 작업은 이 API를 바꾸지 않는다)
@@ -319,7 +319,7 @@ internal static class BookAuthoring
 | t가 든 점(연 기본형·용) | **식**: `T`, `2 * T - 1`, `1 - 2 * T`, `-T` (Python과 같은 연산 순서) | whale·icecream·tie·penguin·bird·dragon의 (t, t), 연 옆 꼭짓점 (1, 2t − 1)·(2t − 1, 1), dragon 4~6단계 |
 | 자석 고정값(Python `_snapfix`) | **Python `repr` 17자리 리터럴**: cup 3단계 놓는 점 (−1.0, −0.17222500000000007), 4단계 (−0.17224236271461257, −0.16686360645793874). 주석에 출처 명령(`cd Games/Origami/Docs/design && python3 -I -c "import balance_check as bc; print(bc.REF['cup'])"`) | cup만 |
 
-- 시험(작품 묶음 작업마다): ① 각 단계 `LineOnPaper`가 CONTENT §2 "선" ±1e-4, ② 각 단계 정확 입력의 `DropSnap.Snap` 종류 = "자석" 열이고 접는 선이 바뀌지 않음(±1e-5), ③ `ActionCount`·`FoldCount` = §1, ④ 기준 순서 그대로 `Ref(m)` = m ★3(일치도 1 ± 0.005), ⑤ 새 작품과 이미 있는 작품의 일치도 = §4.1 ±0.01·< 0.80, ⑥ cup 3·4단계 놓는 점 = 위 리터럴(Python 대조 1e-9), ⑦ 위 N겹 작품(sailboat·tulip·star·cicada)은 그 단계를 전체 겹으로 바꾸면 구겨진 종이(§4.2).
+- 시험(작품 묶음 작업마다): ① 각 단계 `LineOnPaper`가 CONTENT §2 "선" ±1e-4, ② 각 단계 정확 입력의 `DropSnap.Snap` 종류 = "자석" 열이고 접는 선이 바뀌지 않음(±1e-5), ③ `ActionCount`·`FoldCount` = §1, ④ 기준 순서 그대로 `Ref(m)` = m ★3(일치도 1 ± 0.005), ⑤ 새 작품과 이미 있는 작품의 일치도 = §4.1 ±0.01·< 0.81(F-009 AC-02 시험 허용 오차 — §15.8 T7·T9와 같은 경계. 콘텐츠 목표 < 0.80은 GAME_RULES D15·`balance_check.py`가 지킨다), ⑥ cup 3·4단계 놓는 점 = 위 리터럴(Python 대조 1e-9), ⑦ 위 N겹 작품(sailboat·tulip·star·cicada)은 그 단계를 전체 겹으로 바꾸면 구겨진 종이(§4.2).
 - `StepTexts`는 CONTENT §2 "책 설명" 그대로. T13이 다듬으면 CONTENT·`V3_TEXT`·C# 세 곳을 같이 고친다(`check_content_tables.py` OK).
 - 정수 범위: 판매가 최대 곱 52 × 150 × 150 = 1,170,000(int 안), 포화 곱 117 × 100. (D-140의 v2 값 585,000 대체.)
 
@@ -386,7 +386,7 @@ internal static class BookAuthoring
 
 - 파생 값(저장하지 않음): `Chapter` = `ChapterOf(Day)`, `PopularBookId` = `PopularBookId(Day)`, `NextQuota` = `NextQuota(Day)`, `OwnedModelIds` = `ModelIdsOf(OwnedBookIds)`, `BookVisible`, `BossPageAvailable`, `CanRestore`, `IsEnded`.
 - 불변식: `Money = 20 + TotalSales − TotalPaperCost − TotalBookCost − TotalOilCost − QuotasPaidTotal`(R-020), `Money ≥ 0`, 모든 현재 쪽 짝수, 종료 ⇔ 엔딩 ⇔ 모드 Ended.
-- `RunData.Clone()`은 목록·배열을 깊게 복사한다(`CompletionCounts`·`SalesCounts`·`PaperState`는 불변이라 참조 공유 가능). 시험: 스냅숏 필드를 모두 건드리는 런(책 2권 사기·두 책의 쪽 넘기기·튜토리얼 끝·완성·판매·실패·종이값·할당량·S4)을 4일 아침까지 진행 → 9일 밤 실패 → `RestoreChapter` 값 = 같은 명령 열을 새 게임에 4일 아침까지 다시 적용한 값(다시 하기 횟수 제외, `GameSnapshot` 공개 프로퍼티 전부).
+- `RunData.Clone()`은 목록·배열을 깊게 복사한다(`CompletionCounts`·`SalesCounts`·`PaperState`는 불변이라 참조 공유 가능). 시험: 스냅숏 필드를 모두 건드리는 런(책 2권 사기·두 책의 쪽 넘기기·튜토리얼 끝·완성·판매·실패·종이값·할당량·S4)을 4일 아침까지 진행 → (판매 없이) 6일 밤 할당량 실패(QuotaFailed, F-012 AC-04와 같은 꼴) → `RestoreChapter` 값 = 같은 명령 열을 새 게임에 4일 아침까지 다시 적용한 값(다시 하기 횟수 제외, `GameSnapshot` 공개 프로퍼티 전부). 덮어쓰기 확인(R-023 "9일 밤 할당량 실패 → 7일 아침"): 같은 런을 6일 할당량을 내고 7일 아침까지 진행 → 9일 밤 할당량 실패 → `RestoreChapter` 값 = 7일 아침까지 다시 적용한 값(7일 스냅숏이 4일 스냅숏을 대체했으므로 4일이 아님).
 
 ## D-321 진열 작품 v3 (`DisplayedPiece`)
 

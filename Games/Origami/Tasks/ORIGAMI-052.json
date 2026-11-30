@@ -51,18 +51,19 @@
     "QA CI run 46389429342 (head 8ed1c18): compile pass, EditMode 1228/1228, PlayMode 433/436 (2 known OnGui inconclusive + 1 FAIL). BUG-ORIGAMI-052-1 (Medium, 052 code): StoryPropsView._letter container left at origin (children at absolute LetterCentre), so PartPosition(\"letter\") = (0,0,0); StoryPropsTests.cs:59 fails. Fix: _letter.transform.localPosition = LetterCentre, children at local offsets (like _oil). Test is correct. Reports/qa + Reports/build/ORIGAMI-052.md",
     "Reassigned to developer for BUG-ORIGAMI-052-1 (StoryPropsView letter container localPosition)",
     "fix BUG-ORIGAMI-052-1: StoryLetter container localPosition = LetterCentre, paper/fold/seal at local offsets (oil pattern); receipt/scale/oilCard are single cards at their centres (already correct). Local Runtime+PlayMode compile vs CI DLLs 0 errors; verify_core 1165/1165; check_meta OK. Test unchanged.",
-    "review r5 APPROVED_WITH_WARNINGS: BUG-052-1 fix correct (letter container at LetterCentre, part world positions unchanged, test unchanged); scope OK, verify_core 1165/1165, check_meta OK, local compile vs main tree 0 errors (c052/build.sh points at a removed worktree, W-6). PlayMode CI re-run needed."
+    "review r5 APPROVED_WITH_WARNINGS: BUG-052-1 fix correct (letter container at LetterCentre, part world positions unchanged, test unchanged); scope OK, verify_core 1165/1165, check_meta OK, local compile vs main tree 0 errors (c052/build.sh points at a removed worktree, W-6). PlayMode CI re-run needed.",
+    "QA r3: BUG-ORIGAMI-052-1 fix verified by code reading (letter container at LetterCentre, parts local, world positions unchanged; StoryPropsTests.cs:59 expectation now met; tests unchanged since 8ed1c18). Main-tree compile vs CI DLLs (scratchpad/c052m) 0 errors; verify_core 1165/1165; check_meta OK; Obsolete 0. Needs unity run with job unity (Origami) on a commit containing 25004b6."
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
     "review": "pass",
-    "unity-compile": "pass",
-    "unity-editmode": "pass",
-    "unity-playmode": "fail"
+    "unity-compile": "pending",
+    "unity-editmode": "pending",
+    "unity-playmode": "pending"
   },
   "retry_count": 0,
-  "status": "QA",
+  "status": "AWAITING_UNITY",
   "task_id": "ORIGAMI-052",
   "title": "v3 Runtime: 문 편지·영수증·비늘·결과 화면·다시 하기·판매대 기름 + shim 삭제",
   "verification": [

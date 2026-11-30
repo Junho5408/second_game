@@ -1,6 +1,28 @@
 # QA ORIGAMI-052: v3 T11 Runtime (story props, receipts, result/settlement screens, lamp oil) + §15.6 shim deletion
 
-**Result: FIX_REQUIRED.** CI run 46389429342: unity-compile pass, unity-editmode pass (1228/1228), unity-playmode FAIL (1 failed: BUG-ORIGAMI-052-1). Earlier QA pass: cloud checks PASS.
+**Result (QA r3, after the BUG-ORIGAMI-052-1 fix): AWAITING_UNITY.** All cloud checks pass and the fix is verified by reading the code. unity-compile, unity-editmode and unity-playmode are reset to pending, because Runtime code changed since run 46389429342 and all three must be re-run in CI. A `unity` run with the job `unity (Origami)` is needed on a commit that contains `25004b6`.
+
+## QA r3: re-verification of BUG-ORIGAMI-052-1 (branch `claude/serene-fermat-4bwjlo`, HEAD `c3eeb54`)
+
+| Command / check | Result |
+|---|---|
+| Local compile of Core, Runtime and PlayMode tests from the **main tree** against the CI player DLLs (`scratchpad/c052m/build.sh`, a copy of `c052/build.sh` with the csproj paths moved from the removed worktree to `/home/user/second_game`; this resolves review W-6) | core 0 errors, rt 0 errors, pm 0 errors |
+| `bash studio/scripts/verify_core.sh Origami` | PASS, 1165/1165 |
+| `python3 studio/scripts/check_meta.py Games/Origami/Unity` | OK |
+| `grep -rn Obsolete Games/Origami/Unity/Assets/Game/Core` | 0 |
+| `git diff --stat 8ed1c18 HEAD -- Games/Origami/Unity` | only `Scripts/World/StoryPropsView.cs` (+5/−3). No test files changed, so the failing test was not weakened. |
+| `check_scope.py Origami ORIGAMI-052 --role qa` | OK |
+
+Code reading, fix `25004b6`:
+- `StoryPropsView.cs:246-257`: `_letter.transform.localPosition = LetterCentre` was added. StoryLetterPaper is now at `Vector3.zero`, StoryLetterFold at `(0, T/2+0.0005, −0.12·H)` and StoryLetterSeal at `(0, T/2, 0)`, all local to `_letter.transform`. This is the same pattern as `_oil`.
+- `RoomKit.Part` (`Systems/RoomKit.cs:61-67`) sets `localPosition` under the given parent. So each part's world position = LetterCentre + offset, which is the same as before the fix (no visual change).
+- `PartPosition("letter")` (`StoryPropsView.cs:104-109`) returns `_letter.transform.position`. In the test, the loose view root is at the origin, so the value is now (−3.0, 0.005, −2.75). This matches the expectation at `Tests/PlayMode/World/StoryPropsTests.cs:59` (`AssertAt(new Vector3(-3.0f, 0.005f, -2.75f), …)`, Tol 1e-4). The test should pass in CI.
+- BUG-ORIGAMI-052-1 status: **fixed in code, confirmation pending in CI** (PlayMode).
+
+Earlier result (QA r2, CI run 46389429342): FIX_REQUIRED. Its history follows.
+
+
+**Earlier result (r2): FIX_REQUIRED.** CI run 46389429342: unity-compile pass, unity-editmode pass (1228/1228), unity-playmode FAIL (1 failed: BUG-ORIGAMI-052-1). Earlier QA pass: cloud checks PASS.
 
 Branch `worktree-wf_8aeee9df-5eb-1`, HEAD `8c0efe4` (review r4 APPROVED_WITH_WARNINGS). Base `881051d`.
 

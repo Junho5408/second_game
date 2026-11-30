@@ -20,10 +20,11 @@
   ],
   "priority": "high",
   "result": {
-    "commit": "835b469"
+    "commit": "835b469",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "ORIGAMI-041",
   "title": "v3 기획 문서 대조 정리 (039↔040 불일치 해소)",
   "verification": [

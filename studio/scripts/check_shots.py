@@ -14,8 +14,17 @@ Image mode reads every *.png in each DIR (not recursive) and the tour's shots.js
 Checks (warnings): magenta > 5 %, mean outside 0.06-0.35, vignette > 0.8, seated paper < 0.30, blank image (stddev < 0.005).
 A shot "X_nopost" (or "X_nopost_rt") is compared with "X" (or "X_rt"): vignette ratio and mean brightness difference.
 
+Per-shot exemptions (ORIGAMI-058): VIGNETTE_EXEMPT below lists shot names (exact file stem, no suffix matching) whose
+composition puts a dark object in the centre box on purpose, so "corners darker than centre" cannot hold. Only the
+vignette check is skipped for them (the report shows "(exempt)" after the value); every other check still applies. Add an entry
+only with a reason and a DECISIONS.md note of the owning game.
+
+Missing DIR (ORIGAMI-058): reported as "folder missing" in the report and on stderr. With --strict a missing DIR is an
+error (exit 2). Report-only: exit 0 if every DIR is missing (nothing to check; the upstream failure is reported by the
+step that should have produced the folder). Parent folders of --json / --contact-sheet are created as needed.
+
 Exit codes: 0 = report written (warnings are report-only by default), 1 = warnings with --strict (from ORIGAMI-026),
-2 = no PNG found in any DIR, or usage error.
+2 = no PNG found in the existing DIRs, a missing DIR with --strict, an output file that cannot be written, or usage error.
 
 --games-with-tour prints the subset of the given game names whose Unity project has a ShotTour.cs under Assets/
 (the workflow's screenshot matrix). Needs no Pillow.
@@ -33,6 +42,13 @@ VIGNETTE_MAX = 0.8
 PAPER_MIN = 0.30
 BLANK_STD = 0.005
 LUMA = (0.2126, 0.7152, 0.0722, 0)
+
+# Shot name (exact stem) -> reason. Skips only the vignette check for that shot; see the module docstring.
+VIGNETTE_EXEMPT = {
+    # Origami (ORIGAMI-054/058): the boss phase-1 pose looks straight at the dark night window pane, which fills the
+    # centre box while the lamp-lit wall fills the corners (CI run 46405288765: vignette 1.66). Visually checked readable.
+    "boss_window": "Origami: centre is the dark window pane by design",
+}
 
 
 def games_with_tour(games, root=None):
@@ -90,7 +106,7 @@ def warnings_for(name, m):
         w.append(f"magenta {m['magenta']:.1%} > {MAGENTA_MAX:.0%}")
     if not (MEAN_MIN <= m["mean"] <= MEAN_MAX):
         w.append(f"mean {m['mean']:.3f} outside {MEAN_MIN}-{MEAN_MAX}")
-    if m["vignette"] > VIGNETTE_MAX:
+    if m["vignette"] > VIGNETTE_MAX and name not in VIGNETTE_EXEMPT:
         w.append(f"vignette {m['vignette']:.2f} > {VIGNETTE_MAX}")
     if "seated" in name and m["paper"] < PAPER_MIN:
         w.append(f"paper {m['paper']:.3f} < {PAPER_MIN}")
@@ -156,7 +172,8 @@ def render_markdown(results, strict):
         out += ["", "| shot | size | mean | vignette | paper | magenta | warnings |", "|---|---|---|---|---|---|---|"]
         for s in r["shots"]:
             paper = f"{s['paper']:.3f}" if "seated" in s["name"] else "-"
-            out.append(f"| {s['name']} | {s['width']}x{s['height']} | {s['mean']:.3f} | {s['vignette']:.2f} | {paper} | "
+            vig = f"{s['vignette']:.2f}" + (" (exempt)" if s["name"] in VIGNETTE_EXEMPT else "")
+            out.append(f"| {s['name']} | {s['width']}x{s['height']} | {s['mean']:.3f} | {vig} | {paper} | "
                        f"{s['magenta']:.1%} | {'; '.join(s['warnings']) or 'ok'} |")
         if not r["shots"]:
             out.append("| _no PNG_ | | | | | | |")
@@ -218,13 +235,25 @@ def main(argv=None):
     results = [check_dir(d) for d in a.dirs]
     md = render_markdown(results, a.strict)
     sys.stdout.write(md)
-    if a.summary:
-        with open(a.summary, "a", encoding="utf-8") as f:
-            f.write(md)
-    if a.json_out:
-        Path(a.json_out).write_text(json.dumps(results, indent=2), encoding="utf-8")
-    if a.contact_sheet:
-        contact_sheet(results, a.contact_sheet)
+    try:
+        if a.summary:
+            with open(a.summary, "a", encoding="utf-8") as f:
+                f.write(md)
+        if a.json_out:
+            Path(a.json_out).parent.mkdir(parents=True, exist_ok=True)
+            Path(a.json_out).write_text(json.dumps(results, indent=2), encoding="utf-8")
+        if a.contact_sheet:
+            contact_sheet(results, a.contact_sheet)
+    except OSError as e:
+        print(f"cannot write output: {e}", file=sys.stderr)
+        return 2
+    missing = [r["dir"] for r in results if not r["exists"]]
+    for d in missing:
+        print(f"shots folder missing: {d}", file=sys.stderr)
+    if missing and a.strict:
+        return 2
+    if len(missing) == len(results):
+        return 0
     if not any(r["shots"] for r in results):
         print("no PNG found", file=sys.stderr)
         return 2

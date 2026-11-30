@@ -7,7 +7,7 @@
     "CODING_CONVENTION.md updated only where v3 needs it; Core stays netstandard2.1/C# 9 without UnityEngine"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "8f087e69c2f88a0869af46ae7d9730ebc131ffb7",
   "deliverables": [
     "Games/Origami/Docs/tech/*.md"
   ],
@@ -20,11 +20,16 @@
   "file_scope": [
     "Games/Origami/Docs/tech/"
   ],
-  "notes": [],
+  "notes": [
+    "T3..T13 scopes in ARCHITECTURE §15.8 (T3/T4 disjoint, additive-only A3-2); test migration §15.9; shims §15.6; decisions A3-1..A3-18 to copy into DECISIONS"
+  ],
   "priority": "critical",
-  "result": {},
+  "result": {
+    "commit": "6fc7615",
+    "docs": "ARCHITECTURE §15, INTERFACE_CONTRACTS C-320..C-399, DATA_STRUCTURE D-310..D-370, CODING_CONVENTION v3"
+  },
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-042",
   "title": "v3 기술 문서: 책 카탈로그·할당량·스냅샷·스토리·보스·엔딩 인터페이스",
   "verification": [

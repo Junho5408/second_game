@@ -19,7 +19,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "ORIGAMI-043",
   "title": "v3 기술 문서 정정: D-320 다시 하기 시험 예·T3 책 파일·shim 소비자·잔여 nit",
   "verification": [

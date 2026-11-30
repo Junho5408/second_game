@@ -2,7 +2,7 @@
 
 - QA: qa-engineer · Branch `claude/serene-fermat-4bwjlo` · Reviewed head `745a1ed` (implementation `5b5f6b0`, `2c4985b`, `29019a9`, `f5719a3`)
 - Review: APPROVED_WITH_WARNINGS (`Reports/review/ORIGAMI-046.md`)
-- **Result: PASS (Core). Status → AWAITING_UNITY** (`unity-compile`, `unity-editmode` can only be judged by CI)
+- **Result: PASS. Status → COMPLETED.** Core passed in the first QA pass (→ AWAITING_UNITY). The Unity CI run 46365407776 (head 9586cb6) then gave `unity-compile` = pass and `unity-editmode` = pass, 1029/1029 (see "Unity CI verification" below and `Reports/build/ORIGAMI-046.md`).
 
 ## Verification run by QA
 
@@ -28,7 +28,7 @@ reflection comparator `GameScenarios.AssertSameState`, which excludes only `Retr
 |---|---|---|---|
 | 1 | C-350/351/360/370/371/380 surfaces and FEATURE [Core] ACs | PASS (sample) | QA replayed 21 [Core] AC scripts independently, listed below. All pass. Review checked the surfaces and rejection orders. The other ACs listed in the criterion have named developer tests and all 949 pass. |
 | 2 | Restore = replay (R-023, D-320): day-6 fail → day 4, day-9 fail → day 7 | PASS | Developer `R023RestoreTests` passes. QA added independent command-only scenarios: `Qa_F012_AC04_F015_AC04_…` (night 6 QuotaFailed → day 4 = replay of F-001 AC-08, then three days of F-015 AC-04 on both timelines stay identical, S5 fires, day 7 money 17, quotas 2 / 130) and `Qa_R023_Day9Fail_RestoresDay7_NotDay4` (night 9 17 < 260 → day 7 = replay, S6 removed from the log, then S6 fires again on the new day 8) |
-| 3 | Deleted tests listed with replacements (§15.9) | PARTIAL (process, not a code defect) | Commit `29019a9` lists the 5 deleted files. The per-method "지운 시험 → 대체 시험" table is not in the repo (review W-2). The Orchestrator must take it from the developer's completion report into PROGRESS before COMPLETED. The reviewer checked the 57 removed method names and found no silent deletion. |
+| 3 | Deleted tests listed with replacements (§15.9) | PARTIAL (process, not a code defect) | Commit `29019a9` lists the 5 deleted files. The per-method "지운 시험 → 대체 시험" table is not in the repo (review W-2). The Orchestrator must take it from the developer's completion report into PROGRESS before COMPLETED. The reviewer checked the 57 removed method names and found no silent deletion. **Update (second pass):** resolved by Orchestrator commit b40eb12. The map is in `Docs/research/2026-11-30-ORIGAMI-046-deleted-tests.md`, and PROGRESS links to it. |
 | 4 | check_scope OK, verify_core PASS, check_meta OK | PASS | table above |
 | 5 | `StoryCatalog.LastPageTitle` comment 9 / 536 | PASS | review point 3. The contract doc C-340 still says 8 / 535 (review W-3, doc only). |
 
@@ -69,7 +69,36 @@ Open items carried from the review (not QA failures):
 
 ## Untested areas
 
-- `unity-compile` and `unity-editmode` are pending. They can only be judged by a `unity.yml` run with job `unity (Origami)` on a commit that contains this work.
+- `unity-compile` and `unity-editmode` are now settled by CI run 46365407776 (both pass).
+- PlayMode is red (142/397 failed). This matches the expected §15.10 state. It is classified below, and T10 is to bring it back to green.
 - PlayMode: per §15.10, differences are expected (the S1 overlay at start, door → Letters). PlayMode is not a verification item of this task.
 - Boss, lamp oil and BAD-2 restore (F-016, T6): out of scope. `TotalOilCost` and `LampOil` are not yet exercised by restore = replay.
 - I sampled [Core] ACs outside the 21 above (F-004, F-007, F-013, the rest of F-010/F-011) only through the developer's tests and the review. QA did not replay them independently.
+
+## Unity CI verification (second QA pass)
+
+Run: https://github.com/Junho5408/second_game/actions/runs/46365407776
+- Head 9586cb6 contains all ORIGAMI-046 commits (`git merge-base --is-ancestor 29019a9 9586cb6` is true).
+- Job `unity (Origami)` is id 141669898120. Its conclusion is failure, at the step "Unity tests (EditMode + PlayMode)".
+- The Windows build was skipped, and `screenshots (Origami)` failed because there was no build artifact.
+
+| Item | Result | Evidence |
+|---|---|---|
+| Environment | OK | The license was activated ("Successfully returned ULF license") and both test modes produced XML. This is not an environment failure. |
+| unity-compile | **pass** | 0 `error CS` in `editmode.log`, `playmode.log` and `COMBINE_RESULTS.log` (artifact `Origami-test-results`, id 15352790996). |
+| unity-editmode | **pass** | `editmode-results.xml`: 1029 total, 1029 passed, 0 failed, 0 skipped. |
+| unity-playmode | red, **not a gate** (§15.10, T5 to before T10) | 397 total, 255 passed, 142 failed |
+
+How the 142 PlayMode failures split up:
+- **124** come from a single Runtime root cause (§15.6 "6 sheets" Runtime path, owned by T10).
+  - `Scripts/World/PaperStackView.cs:140` throws `IndexOutOfRangeException` in `Build()`.
+  - The cause is that `SheetYaw` has 5 literals (line 26), while `_sheets` now has `RuleConstants.DailySheets` = 6 elements.
+  - 107 tests fail with the `IndexOutOfRangeException` itself, in SoundBoard, WorkshopMovement, WorkshopMode, WorldProps, WorldAvoidance, WorkshopScreens, WorkshopRoom, WorkshopNight, WorkshopArt and WorkshopSmoke.
+  - 17 tests fail later with a `NullReferenceException` at `PaperStackView.cs:95`, because `_sheets[5]` was never built.
+- **16** are on §15.6 shim paths:
+  - 12 `BookPanelTests` expect v2 page prices, layout and texts through the `BookLayout`, `BookPages.Get(int,…)`, `CoverInfo.PagePrice` and `BuyPage` shims.
+  - 4 `DiagramRasterTests` request v2 page numbers beyond B1's 27 pages: "page 21 must be a step page", and `ArgumentOutOfRangeException` at `Core/Book/BookPages.cs:29` via the shim at :87. This is the documented B1-only shim behaviour.
+- **1** is `WorkshopSmokeTests.RuntimeHook_…` (`WorkshopSmokeTests.cs:156`). It fails while building the App, with the same PaperStackView failure.
+- **1** is `Render.EditorShotTourTests.Tour_…` (`EditorShotTourTests.cs:81`, "counter: DebugApplyState put 3 pieces on the display"). This is the v2 counter pose (T12 scope).
+
+No PlayMode failure points to Core logic outside the shims, and none is in ORIGAMI-046's file scope (`Scripts/` and `Tests/PlayMode/` belong to T10, T11 and T12). So no bug is filed against ORIGAMI-046. T10 must fix `PaperStackView.SheetYaw` (6 entries) and migrate the Book PlayMode tests.

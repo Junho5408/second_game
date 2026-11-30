@@ -55,17 +55,18 @@
   "notes": [
     "T5 done: verify_core PASS (949), GT CS0618 = 0, check_meta OK, check_scope OK. RunEndReason.Completed kept (GT/Endings/EndingRulesTests out of scope still names it). Contract doc C-340 still says LastPageTitle 8/535 (Docs not in scope).",
     "review APPROVED_WITH_WARNINGS: W-1 RunEndReason.Completed kept (needs scoped deletion task), W-2 per-test deletion map must be in completion report/PROGRESS, W-3 C-340 doc 8/535, W-4 minor test strength",
-    "QA PASS (Core): 966/966, 17 independent QA replay tests (Qa/WorkshopV3ReplayQaTests), restore=replay day6→day4 and day9→day7 verified, 0 bugs. Waiting for unity.yml run with unity (Origami)."
+    "QA PASS (Core): 966/966, 17 independent QA replay tests (Qa/WorkshopV3ReplayQaTests), restore=replay day6→day4 and day9→day7 verified, 0 bugs. Waiting for unity.yml run with unity (Origami).",
+    "QA CI: run 46365407776 (head 9586cb6) unity (Origami): compile 0 error CS, EditMode 1029/1029 pass; PlayMode 255/397 (142 failed) = expected §15.10 red: 124 PaperStackView.SheetYaw 5 vs DailySheets 6 (:140 IOOR / :95 NRE), 16 Book shim tests, 1 smoke, 1 shot tour -> T10/T12. Reports/build/ORIGAMI-046.md"
   ],
   "priority": "critical",
   "result": {
     "core-tests": "pass",
     "review": "pass",
-    "unity-compile": "pending",
-    "unity-editmode": "pending"
+    "unity-compile": "pass",
+    "unity-editmode": "pass"
   },
   "retry_count": 0,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-046",
   "title": "v3 Core: 공방 규칙 전환 — 책 구입·12일·6장·할당량·포화·장 스냅숏·다시 하기·이야기 발동·기록 + v2 Core 삭제 + v2 시험 이전",
   "verification": [

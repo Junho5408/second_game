@@ -16,14 +16,16 @@
     "Games/Origami/Docs/design/"
   ],
   "notes": [
-    "Docs synced: R-024 9/536, F-016 AC-11 phase 2 plate hidden + dragon body, new AC-13 HUD inset, CONTENT §6.10 plate/body/inset rows"
+    "Docs synced: R-024 9/536, F-016 AC-11 phase 2 plate hidden + dragon body, new AC-13 HUD inset, CONTENT §6.10 plate/body/inset rows",
+    "QA: 4/4 AC pass, docs match StoryCatalog/BossView/OrigamiGui and DECISIONS; content tables OK, balance ALL PASS"
   ],
   "priority": "low",
   "result": {
+    "qa": "pass",
     "review": "pass"
   },
   "retry_count": 0,
-  "status": "QA",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-057",
   "title": "v3 기획 문서 마지막 동기화: R-024 9자/536자, CONTENT §6.10 보스 2단계 창, 보스 HUD 인셋",
   "verification": [

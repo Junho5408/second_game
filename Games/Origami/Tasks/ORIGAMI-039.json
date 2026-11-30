@@ -20,16 +20,17 @@
     "QA FAIL: 4 task ACs pass; Core-AC testability fails — BUG-1 F-008 AC-05 StartBoss from bookshelf mode (needs CloseBook; actual AlreadyOwned), BUG-2 F-016 AC-10 Waste count with oil, BUG-3 F-015 AC-04 inexact, BUG-4 R-009 wording. Reports/qa/ORIGAMI-039.md",
     "Fixes carried by ORIGAMI-041 (d319483 + fix 2)",
     "Re-review against HEAD after ORIGAMI-041 fix 2",
-    "Re-review APPROVED at c1162ef: BUG-039-1..4 and W-1..W-5 resolved via ORIGAMI-041"
+    "Re-review APPROVED at c1162ef: BUG-039-1..4 and W-1..W-5 resolved via ORIGAMI-041",
+    "QA re-check PASS: BUG-039-1..4 fixed via ORIGAMI-041; AC1-4 hold; story text 536<=600; verify_core 735/735. See Reports/qa/ORIGAMI-039.md"
   ],
   "priority": "high",
   "result": {
     "docs": "GAME_DESIGN.md,GAME_RULES.md,FEATURE_SPECS.md",
-    "qa": "fail",
+    "qa": "pass",
     "review": "pass"
   },
   "retry_count": 1,
-  "status": "QA",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-039",
   "title": "v3 기획: 스토리·12일+보스·할당량·책 구매·엔딩 (GAME_DESIGN/RULES/FEATURE)",
   "verification": [

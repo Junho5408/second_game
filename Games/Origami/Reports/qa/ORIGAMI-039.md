@@ -1,4 +1,41 @@
-# QA — ORIGAMI-039 (v3 기획: GAME_DESIGN / GAME_RULES / FEATURE_SPECS)
+# QA re-check — ORIGAMI-039 (after ORIGAMI-041 fixes d319483 + f9214d5)
+
+- QA: qa-engineer · Date: 2026-11-30 · Branch: claude/serene-fermat-4bwjlo · Judged at HEAD 8dae402 (review re-check APPROVED)
+- **Result: PASS → COMPLETED.** BUG-039-1..4 are fixed. Task AC 1-4 still hold. Story text is within budget. verify_core passes.
+
+## Regression commands (re-run)
+| Command | Result |
+|---|---|
+| `bash studio/scripts/verify_core.sh Origami` | PASS: 735/735 (`== Origami: PASS ==`) |
+| `python3 studio/scripts/check_meta.py Games/Origami/Unity` | OK |
+| Story text count (python over the R-024 table quotes) | S1 80 + S3 20 + S4 45 + S5 26 + S7 21 + S8 42 + S9 72 + S10 23 + S11 10 = **339** (= F-015 AC-01). Endings/epilogue 42+32+44+48+22 = 188. Title 「마지막 쪽 — 용」 = 9 (the first QA pass counted 8). Total **536 ≤ 600** |
+
+## Bug re-check
+| Bug | Status | Evidence |
+|---|---|---|
+| BUG-039-1 F-008 AC-05 | **Fixed** | FEATURE_SPECS line 230: `CloseBook` → 걷기 is now before `StartBoss`, so `BuyBook(B2)` → WrongMode (boss mode, checked before AlreadyOwned in R-014). The bookshelf-mode case is spelled out as AlreadyOwned. Matches R-025/R-014 |
+| BUG-039-2 F-016 AC-10 | **Fixed** | Line 403: explicit `Interact(counter)`, `BuyLampOil`, `CloseCounter`, `StartBoss` (11 sheets), `Waste`×11 → BossLost, `Waste`×10 → not ended (1 left). Restore → day 13, money 150, no oil (snapshot taken before the oil purchase) |
+| BUG-039-3 F-015 AC-04 | **Fixed** | Line 373 now gives an exact daily script. Recomputed by hand: on days 4/5/6 the popular books are B3/B2/B4, so B1 is at 100%. plane ★3 floor(6×150×100/10000) = 9, second 5. house ★3 12, second 7. envelope/hat ★3 floor(5×1.5) = 7. Sales 47/day, paper 6×2 = 12. 12→0→47, 47→35→82, 82→70→117. The day-6 quota of 100 is paid, so day 7 starts with money 17. Quotas paid 2 for a total of 130, and S5 fires. Every value matches the AC |
+| BUG-039-4 R-009 wording | **Fixed** | GAME_RULES line 169: "WrongMode(앉음도 보스도 아님)". Line 167 points boss Finish/Discard to R-025 |
+
+## Acceptance criteria (re-check at HEAD)
+| # | Result | Note |
+|---|---|---|
+| 1 D1-D18 | PASS | Unchanged from the first pass. Deviations #9/#10/#11 are still recorded in the GAME_RULES deviation table |
+| 2 R-022..R-026, F-015, F-016, replacements | PASS | Present, and the rejection orders are unchanged. The fixed ACs now agree with them |
+| 3 Story text ≤ ~600 | PASS | 536 chars (above) |
+| 4 v2 mapping | PASS | The v2 → v3 mapping table is still present (R-009 row line 391 etc.) |
+| QA check: exact [Core] ACs | PASS (spot) | The three ACs that were wrong or inexact are now exact. The ORIGAMI-041 review replayed all of F-001..F-016 [Core] with no contradictions. QA repeated only the fixed items |
+
+## Untested
+- [Unity] ACs are design text only, and no CI applies to this task (verification: review).
+- QA did not replay every [Core] AC itself. That relies on the ORIGAMI-041 review replay and the ORIGAMI-041 QA spot checks.
+
+---
+
+# First QA pass (superseded)
+
+## QA — ORIGAMI-039 (v3 기획: GAME_DESIGN / GAME_RULES / FEATURE_SPECS)
 
 - QA: qa-engineer · Date: 2026-11-30 · Branch: claude/serene-fermat-4bwjlo · Judged at HEAD 20248c8 (after the ORIGAMI-041 reconciliation)
 - Inputs: task file, `Reports/review/ORIGAMI-039.md` (APPROVED_WITH_WARNINGS, W-1..W-5), brief `Docs/research/2026-11-30-v3-brief.md`, DECISIONS 2026-11-30 rows (v3 adoption + rulings 1/2/3), crosscheck, ORIGAMI-041 review.

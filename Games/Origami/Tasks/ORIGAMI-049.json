@@ -21,10 +21,11 @@
   ],
   "priority": "critical",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "ORIGAMI-049",
   "title": "작품 묶음 2: B4 「바다」·B5 「연 접기」 (sailboat·fish·whale·boat·icecream·tie·penguin·bird)",
   "verification": [

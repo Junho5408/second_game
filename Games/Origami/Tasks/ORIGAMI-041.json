@@ -23,16 +23,17 @@
     "Review fix1: all 9 fix items verified by hand; 2 more [Core] AC rejection-order contradictions found in full scan — R1 F-016 AC-08 Eve(99) BuyLampOil needs Interact(counter) (else WrongMode), R2 F-008 AC-03 'BuyBook(B2) 허용' under default start money 20 is NotEnoughMoney. See Reports/review/ORIGAMI-041.md",
     "Fix 2 (last retry): review R1 (F-016 AC-08), R2 (F-008 AC-03)",
     "Fix 2 done (f9214d5): R1 F-016 AC-08 (Interact(counter) + Eve(100) boundary), R2 F-008 AC-03 explicit states; full [Core] replay found F-003 AC-08 Interact(door) in counter mode (WrongMode) -> added CloseCounter; explicit start states added for F-001 AC-13, F-003 AC-02/03/04, F-005 (header + AC-01..16), F-006 header, F-007 AC-03..06, F-008 AC-04, F-010 AC-02..05, F-011 AC-03/06, F-016 AC-09. verify_core 735/735, balance_check all exit 0 ALL PASS",
-    "Review fix2: APPROVED — R1/R2 fixed, all f9214d5 AC changes verified by hand, full [Core] replay F-001..F-016 no contradictions. See Reports/review/ORIGAMI-041.md"
+    "Review fix2: APPROVED — R1/R2 fixed, all f9214d5 AC changes verified by hand, full [Core] replay F-001..F-016 no contradictions. See Reports/review/ORIGAMI-041.md",
+    "QA re-check PASS: BUG-041-1..4 fixed; all balance_check modes exit 0 ALL PASS, check_content_tables --fresh 41/41 OK, verify_core 735/735; Core AC spot checks F-008 AC-05, F-015 AC-04, F-016 AC-01/06/08/10 match GAME_RULES. See Reports/qa/ORIGAMI-041.md"
   ],
   "priority": "high",
   "result": {
     "commit": "f9214d5",
-    "qa": "fail",
+    "qa": "pass",
     "review": "pass"
   },
   "retry_count": 2,
-  "status": "QA",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-041",
   "title": "v3 기획 문서 대조 정리 (039↔040 불일치 해소)",
   "verification": [

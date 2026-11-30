@@ -14,7 +14,7 @@ namespace Origami.Tests.Texts
 {
     // C-370 GameTexts v3 — F-013 AC-01 (pre-boss part)/AC-02, F-010 result texts (R-012), F-006 guide titles, the C-370 line
     // formats of the settlement (F-011 AC-09 data), counter, result and result buttons (F-012 AC-09 data). Expected strings:
-    // FEATURE_SPECS F-013 / GAME_RULES R-012 / CONTENT §6·§8 / C-370 table literally. Boss texts (mode Boss, HUD boss line) are T6.
+    // FEATURE_SPECS F-013 / GAME_RULES R-012 / CONTENT §6·§8 / C-370 table literally. Boss texts (mode Boss, HUD boss line, boss result line) are BossTextsTests (T6).
     public class GameTextsTests
     {
         // ------------------------------------------------------------------------------------------------ F-013 AC-01
@@ -392,8 +392,14 @@ namespace Origami.Tests.Texts
         [Test]
         public void F011_CounterLines_Day13()
         {
+            // [T6] the day-13 counter ends with the lamp oil line (C-370): "등불 기름 100원", after buying "등불 기름 있음".
             var g = new OrigamiGame(new RunSetup(13, 0, new[] { BookIds.B1 }));
-            CollectionAssert.AreEqual(new[] { "마지막 밤 판매대", "오늘 밤은 팔지 않아요" }, GameTexts.CounterLines(g.Snapshot));
+            CollectionAssert.AreEqual(new[] { "마지막 밤 판매대", "오늘 밤은 팔지 않아요", "등불 기름 100원" }, GameTexts.CounterLines(g.Snapshot));
+            var rich = new OrigamiGame(new RunSetup(13, 150, new[] { BookIds.B1 }));
+            Ok(rich.Interact(InteractTargets.Counter), "counter");
+            Ok(rich.BuyLampOil(), "BuyLampOil");
+            CollectionAssert.AreEqual(new[] { "마지막 밤 판매대", "오늘 밤은 팔지 않아요", "등불 기름 있음" }, GameTexts.CounterLines(rich.Snapshot));
+            CollectionAssert.DoesNotContain(GameTexts.CounterLines(new OrigamiGame().Snapshot), "등불 기름 100원", "days 1~12: no oil line");
         }
 
         // ------------------------------------------------------------------------------------------------ result (F-012 AC-09 data)

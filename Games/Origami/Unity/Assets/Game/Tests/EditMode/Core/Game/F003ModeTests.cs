@@ -160,7 +160,7 @@ namespace Origami.Tests.Game
         public void F003_AC08_Day13Walking_TableAndBedRejected_ShelfAndCounterWork()
         {
             var g = Day(13, 50);
-            Rejected(g, x => x.Interact(InteractTargets.Table), RejectReason.WrongMode, "day 13 table (StartBoss comes with T6)");
+            Rejected(g, x => x.Interact(InteractTargets.Table), RejectReason.WrongMode, "day 13 table: the boss night is StartBoss (T6)");
             Rejected(g, x => x.Interact(InteractTargets.Bed), RejectReason.WrongMode, "no sleeping on day 13");
             Shelf(g);
             Assert.AreEqual(WorkshopMode.Bookshelf, g.Snapshot.Mode);
@@ -189,6 +189,31 @@ namespace Origami.Tests.Game
             Rejected(g, x => x.Interact(InteractTargets.Table), RejectReason.WrongMode);
             Rejected(g, x => x.Interact(InteractTargets.Bed), RejectReason.WrongMode);
             Rejected(g, x => x.TakeSheet(), RejectReason.WrongMode);
+        }
+
+        [Test]
+        public void R003_BossModeRow_StartBossThenEnded()
+        {
+            // R-003 v3 mode table [T6]: walking (day 13, before the boss) —StartBoss→ boss (book closed) —Finish/Discard deciding the
+            // night→ ended. StartBoss is not a mode change from any other mode, and the boss mode has no way back to walking.
+            var g = Day(13, 50);
+            Shelf(g);
+            Rejected(g, x => x.StartBoss(), RejectReason.WrongMode, "bookshelf");
+            Ok(g, g.CloseBook());
+            Ok(g, g.StartBoss());
+            Assert.AreEqual(WorkshopMode.Boss, g.Snapshot.Mode);
+            Assert.IsFalse(g.Snapshot.BookOpen);
+            Ok(g, g.OpenBook(null));
+            Ok(g, g.CloseBook());
+            Assert.AreEqual(WorkshopMode.Boss, g.Snapshot.Mode, "CloseBook in the boss night keeps the boss mode");
+            Rejected(g, x => x.StandUp(), RejectReason.WrongMode);
+            Rejected(g, x => x.Interact(InteractTargets.Counter), RejectReason.WrongMode);
+            Rejected(g, x => x.CloseCounter(), RejectReason.WrongMode);
+            Times(8, () => Waste(g));
+            Assert.AreEqual(WorkshopMode.Boss, g.Snapshot.Mode);
+            Waste(g);
+            Assert.AreEqual(WorkshopMode.Ended, g.Snapshot.Mode);
+            Assert.IsFalse(g.Snapshot.BookOpen);
         }
 
         [Test]

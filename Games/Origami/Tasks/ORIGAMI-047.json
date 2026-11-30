@@ -3,10 +3,11 @@
     "C-355·C-350(보스 명령)·C-371(보스 키) 그대로. 용 = CONTENT §2(8동작, 정확값 식), BOSS 쪽 12쪽(0 메모·2 표지). F-016 AC-01~AC-10, F-008 AC-05, F-012 AC-01~AC-02의 게임 수준(TRUE·GOOD·덧붙는 줄)·AC-06(NoRetry), F-013 AC-01 보스 문구, F-015 AC-05. 보스 완성·버림이 완성·판매·실패 수를 바꾸지 않음. 보스 종이는 튜토리얼 아님(A3-6)",
     "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)",
     "Delete RunEndReason.Completed (A3-9, value 1 left empty) and its use in GT/Endings/EndingRulesTests.cs (ORIGAMI-046 review W-1)",
-    "R-023 restore scenario extended with lamp oil: TotalOilCost and LampOil restored exactly on boss retry (F-016 AC-10, ORIGAMI-046 review W-4); TotalPaperCost asserted with exact value"
+    "R-023 restore scenario extended with lamp oil: TotalOilCost and LampOil restored exactly on boss retry (F-016 AC-10, ORIGAMI-046 review W-4); TotalPaperCost asserted with exact value",
+    "After merging main (048 B2/B3, 049 B4/B5, 051 Runtime): verify_core green, including GT/Game/F007F008BookTests B3 page 2 = rabbit cover (048 review F-1)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "06af5b842e48c8e21e8e87a669ed94655f537511",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-046"
@@ -26,13 +27,30 @@
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Qa/WorkshopQaDriver.cs",
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Qa/WorkshopRejectionOrderQaTests.cs",
     "Games/Origami/Unity/Assets/Game/Core/Economy/RunEndReason.cs",
-    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Endings/EndingRulesTests.cs"
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Endings/EndingRulesTests.cs",
+    "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Economy/EconomySurfaceTests.cs"
   ],
-  "notes": [],
+  "notes": [
+    "Implemented all ACs except deleting RunEndReason.Completed: GT/Economy/EconomySurfaceTests.cs:92 pins 'Completed=1' and is outside file_scope. EndingRulesTests already uses (RunEndReason)1. Needed: add GT/Economy/EconomySurfaceTests.cs to scope, then delete Completed=1 in RunEndReason.cs and the surface pin in one commit.",
+    "reviewer: moved IN_PROGRESS->REVIEW (Orchestrator dispatched review round 1; developer left task IN_PROGRESS)",
+    "review r1 CHANGES_REQUESTED: B-1 RunEndReason.Completed not deleted (needs GT/Economy/EconomySurfaceTests.cs in scope); N-1 optional",
+    "fix r1: N-1 fixed (StartBoss hint flag only on accept, regression test N1_RejectedStartBoss_KeepsTheBossEveHint). B-1 still BLOCKED by scope: file_scope still lacks Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Economy/EconomySurfaceTests.cs; Orchestrator must add it, then developer deletes Completed=1 + surface pin in one commit. Left IN_PROGRESS (not REVIEW) because B-1 is open.",
+    "reviewer: moved IN_PROGRESS->REVIEW for review round 2",
+    "review r2 CHANGES_REQUESTED: N-1 fixed; B-1 still open — Orchestrator must add GT/Economy/EconomySurfaceTests.cs to file_scope (scope-only blocker, not a developer defect)",
+    "fix r2 attempt: not started — file_scope still lacks Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Economy/EconomySurfaceTests.cs (pins Completed=1 at line 92). Left FIX_REQUIRED without IN_PROGRESS to avoid consuming the last retry on a scope-only blocker. Orchestrator: extend file_scope, then redispatch.",
+    "review r3 CHANGES_REQUESTED: no code change since r2; B-1 still blocked by file_scope (add GT/Economy/EconomySurfaceTests.cs). Scope-only blocker, not a developer defect.",
+    "fix r2: B-1 done (Completed=1 deleted, surface pin None/Bankrupt/QuotaFailed/BossLost/BossWon + IsDefined(1) false); F007F008BookTests B3 page 2 = rabbit cover; F-016 AC-01 literal cat example added; verify_core 1093/1093 PASS",
+    "review r4 APPROVED: B-1 resolved (Completed deleted + surface pin), B3 rabbit cover per CONTENT §3.1, 1093/1093, 0 CS0618",
+    "QA PASS (cloud): 1101/1101 incl. 8 QA boss tests (Qa/BossNightV3QaTests.cs), check_meta OK, no bugs; unity-compile pending CI (needs unity (Origami) job)"
+  ],
   "priority": "high",
-  "result": {},
-  "retry_count": 0,
-  "status": "ASSIGNED",
+  "result": {
+    "core-tests": "pass",
+    "review": "pass",
+    "unity-compile": "pending"
+  },
+  "retry_count": 2,
+  "status": "AWAITING_UNITY",
   "task_id": "ORIGAMI-047",
   "title": "v3 Core: 보스 밤·등불 기름·용·보스 기록",
   "verification": [

@@ -24,6 +24,12 @@ namespace Origami.Core.Texts
         public const string TakeSheetHint = "Space: 종이 꺼내기";
         public const string PostTutorialHint = "이제부터 접는 법은 책에서만 볼 수 있어요. 앉아서 B 또는 책장에서 E";
 
+        /// <summary>[T6] F-013 one-time hint on the day-13 morning (ScreenFlow.BossEveHintVisible).</summary>
+        public const string BossEveHint = "테이블에서 E: 마지막 밤";
+
+        /// <summary>[T6] F-016 phase 2: the dragon finished ★1 (Info message of ScreenFlow).</summary>
+        public const string DragonTooWeak = "아직 모자라";
+
         private const string CreaseGuideSuffix = " — Ctrl을 누른 채 놓으세요";
 
         private static readonly string[] ChapterNames = { "빚", "귀와 꼬리", "지느러미와 날개", "머리", "마지막 주름" };
@@ -52,10 +58,18 @@ namespace Origami.Core.Texts
 
         /// <summary>
         /// F-013 rejection text (shown 2 s); "" for reasons that are silently ignored (NoSheet, NoGuide, WrongMode, UnknownTarget,
-        /// UnknownBook, NoRetry, RunEnded, None). InvalidFold → <see cref="FoldTexts.ErrorMessage"/>.
+        /// UnknownBook, NoRetry, RunEnded, None). InvalidFold → <see cref="FoldTexts.ErrorMessage"/>. = mode Seated.
         /// </summary>
-        public static string RejectMessage(RejectReason reason, FoldError foldError)
+        public static string RejectMessage(RejectReason reason, FoldError foldError) =>
+            RejectMessage(reason, foldError, WorkshopMode.Seated);
+
+        /// <summary>
+        /// [T6] As <see cref="RejectMessage(RejectReason, FoldError)"/>, except NoSheetsLeft in mode Boss: "종이가 더 없어요"
+        /// (F-013 AC-01). Callers pass the snapshot mode at the time of the rejection.
+        /// </summary>
+        public static string RejectMessage(RejectReason reason, FoldError foldError, WorkshopMode mode)
         {
+            if (reason == RejectReason.NoSheetsLeft && mode == WorkshopMode.Boss) return "종이가 더 없어요";
             switch (reason)
             {
                 case RejectReason.SheetOnTable: return "테이블 위 종이를 먼저 완성하거나 버리세요";
@@ -72,7 +86,8 @@ namespace Origami.Core.Texts
 
         /// <summary>
         /// HUD of the snapshot (F-013, C-370): "{d}일차 / 12" (day 13 "마지막 밤"), "돈 {M}원", [1~12] "오늘 남은 종이 {n} / 6",
-        /// [popular book] "오늘의 인기: 「…」", [next quota] "다음 빚: {N}일 밤 {Q}원", [seated with a sheet] "접은 횟수 {f} · 자국 {c}".
+        /// [popular book] "오늘의 인기: 「…」", [next quota] "다음 빚: {N}일 밤 {Q}원", [seated / boss with a sheet] "접은 횟수 {f} · 자국 {c}",
+        /// [T6, mode Boss] "보스 종이 {n} · 등불 {l} · 손님 {hp}" (and the boss values; not boss → false / 0).
         /// </summary>
         /// <exception cref="ArgumentNullException">s is null.</exception>
         public static HudData Hud(GameSnapshot s)
@@ -89,9 +104,13 @@ namespace Origami.Core.Texts
             if (!lastNight) lines.Add("오늘 남은 종이 " + Num(s.SheetsLeft) + " / " + Num(RuleConstants.DailySheets));
             if (s.PopularBookId != null) lines.Add("오늘의 인기: " + popular);
             if (quota != null) lines.Add("다음 빚: " + Num(quota.Night) + "일 밤 " + Won(quota.Amount));
-            if (s.Mode == WorkshopMode.Seated && s.Sheet != null)
+            bool boss = s.Mode == WorkshopMode.Boss && s.Boss != null;
+            if ((s.Mode == WorkshopMode.Seated || boss) && s.Sheet != null)
                 lines.Add("접은 횟수 " + Num(s.Sheet.FoldCount) + " · 자국 " + Num(s.Sheet.CreaseCount));
-            return new HudData(s.Day, s.Money, s.SheetsLeft, popular, s.PopularBookId, quota, lines);
+            if (boss)
+                lines.Add("보스 종이 " + Num(s.Boss.SheetsLeft) + " · 등불 " + Num(s.Boss.Lamps) + " · 손님 " + Num(s.Boss.Hp));
+            return new HudData(s.Day, s.Money, s.SheetsLeft, popular, s.PopularBookId, quota, boss,
+                boss ? s.Boss.SheetsLeft : 0, boss ? s.Boss.Lamps : 0, boss ? s.Boss.Hp : 0, lines);
         }
 
         /// <summary>= <see cref="InteractPrompt(string, int)"/>(target, 1).</summary>
@@ -168,7 +187,7 @@ namespace Origami.Core.Texts
         /// <summary>
         /// Counter screen lines (F-011, C-370): "{d}일차 판매대" (13 "마지막 밤 판매대"), [popular] "오늘의 인기: 「…」", per piece
         /// "{이름} ★{n} 일치도 {xx}% · {k}번째 · 오늘 팔면 {P}원" (P = <see cref="DisplayedPiece.Price"/>) or "진열된 작품이 없어요"
-        /// (13 "오늘 밤은 팔지 않아요"), [1~12] "합계 예상 {N}원".
+        /// (13 "오늘 밤은 팔지 않아요"), [1~12] "합계 예상 {N}원", [T6, 13] "등불 기름 100원" (bought: "등불 기름 있음").
         /// </summary>
         /// <exception cref="ArgumentNullException">s is null.</exception>
         public static IReadOnlyList<string> CounterLines(GameSnapshot s)
@@ -186,6 +205,7 @@ namespace Origami.Core.Texts
             }
             if (s.Display.Count == 0) lines.Add(lastNight ? "오늘 밤은 팔지 않아요" : "진열된 작품이 없어요");
             if (!lastNight) lines.Add("합계 예상 " + Won(total));
+            else lines.Add(s.LampOil ? "등불 기름 있음" : "등불 기름 " + Won(RuleConstants.LampOilPrice));
             return ReadOnly(lines);
         }
 
@@ -193,7 +213,7 @@ namespace Origami.Core.Texts
         /// Result screen lines (R-020, F-012, C-370): [ending] name, text, [BAD-1] "{N}장 「…」에서 멈췄어요", [epilogue] the epilogue
         /// line; "최종 돈 {M}원"; per model in catalogue order with a completion or a sale "{이름}: ★3 a · ★2 b · ★1 c · 판매 s" (none:
         /// "완성한 작품이 없어요"); "실패 N", "총 판매액 N원", "총 종이값 N원", "총 책값 N원", "총 기름값 N원", "낸 빚 {count}번 · {total}원",
-        /// "다시 하기 {N}번".
+        /// "다시 하기 {N}번", [T6, the boss started] "보스 종이 {used}장 · 꺼진 등불 {lost}개 · 명중 {hits}번 · 용 {★n 또는 없음}".
         /// </summary>
         /// <exception cref="ArgumentNullException">s is null.</exception>
         public static IReadOnlyList<string> ResultLines(GameSnapshot s)
@@ -228,6 +248,9 @@ namespace Origami.Core.Texts
             lines.Add("총 기름값 " + Won(s.TotalOilCost));
             lines.Add("낸 빚 " + Num(s.QuotasPaidCount) + "번 · " + Won(s.QuotasPaidTotal));
             lines.Add("다시 하기 " + Num(s.RetryCount) + "번");
+            if (s.Boss != null)
+                lines.Add("보스 종이 " + Num(s.Boss.SheetsUsed) + "장 · 꺼진 등불 " + Num(s.Boss.LampsLost) + "개 · 명중 " + Num(s.Boss.Hits) +
+                          "번 · 용 " + (s.Boss.DragonGrade == Grade.None ? "없음" : Stars(s.Boss.DragonGrade)));
             return ReadOnly(lines);
         }
 

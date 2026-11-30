@@ -6,7 +6,7 @@ using Origami.Tests.Game;
 
 namespace Origami.Tests.Screens
 {
-    // C-371 (v3, ORIGAMI-046; boss members come with T6): pins the public surface of Origami.Core.Screens.
+    // C-371 (v3, ORIGAMI-046; boss members ORIGAMI-047): pins the public surface of Origami.Core.Screens.
     public class ScreensSurfaceTests
     {
         [Test]
@@ -70,6 +70,7 @@ namespace Origami.Tests.Screens
                 "Boolean WalkHintVisible {get;}",
                 "Boolean TakeSheetHintVisible {get;}",
                 "Boolean PostTutorialHintVisible {get;}",
+                "Boolean BossEveHintVisible {get;}",
                 "Boolean ProcessKeys(GameKeys,String)",
                 "CommandResult Interact(String)",
                 "CommandResult StandUp()",
@@ -93,6 +94,8 @@ namespace Origami.Tests.Screens
                 "CommandResult Discard()",
                 "CommandResult SkipGuide()",
                 "CommandResult RestoreChapter()",
+                "CommandResult StartBoss()",
+                "CommandResult BuyLampOil()",
                 "Void OpenPause()",
                 "Void ClosePause()",
                 "Void RequestNewRun()",

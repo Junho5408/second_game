@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Origami.Core.Boss;
 using Origami.Core.Catalog;
 using Origami.Core.Economy;
 using Origami.Core.Endings;
@@ -13,17 +14,19 @@ using Origami.Core.Tutorial;
 namespace Origami.Core.Game
 {
     /// <summary>
-    /// Workshop rules state v3 (C-350, D-320): modes (R-003), every command of GAME_RULES "명령" (the boss commands come with T6)
-    /// with the rejection order of R-019, books (R-010, R-014), sheets, tutorial guide, display and price tags (R-015, A3-7),
-    /// the night settlement with quotas (R-016, R-022), bankruptcy, endings (R-018), chapter snapshots and RestoreChapter
-    /// (R-023, A3-4) and the story log (R-024).
+    /// Workshop rules state v3 (C-350, D-320): modes (R-003), every command of GAME_RULES "명령" with the rejection order of R-019,
+    /// books (R-010, R-014), sheets, tutorial guide, display and price tags (R-015, A3-7), the night settlement with quotas
+    /// (R-016, R-022), bankruptcy, the boss night (R-025, T6) and lamp oil (R-026, T6), endings (R-018), chapter snapshots and
+    /// RestoreChapter (R-023, A3-4) and the story log (R-024).
     /// Commands never throw for rule violations: they return a rejected <see cref="CommandResult"/> and leave the state (and the
     /// <see cref="Snapshot"/> reference) unchanged. All checks run before any state change.
     /// Deterministic: no clock, randomness or static mutable state (R-001).
     /// </summary>
     /// <remarks>
     /// State has three parts (ARCHITECTURE §15.3): <see cref="RunData"/> (copied into chapter snapshots), scene state (mode, open
-    /// book, sheet, display, ending) and the retry bookkeeping (last snapshot, its chapter, retry count).
+    /// book, sheet, display, boss, ending) and the retry bookkeeping (last snapshot, its chapter, retry count).
+    /// Boss mode (T6) accepts the seated folding and book commands; its Finish/Discard go to <see cref="BossRules"/> and never touch
+    /// the display, completions, sales or failures (R-025). A boss sheet is free and never the tutorial sheet (A3-6).
     /// Assumptions where C-350 is silent: a Bankrupt end keeps the new day's 6 sheets (the new day had begun, as in v2); a
     /// QuotaFailed end keeps the settled day's sheets.
     /// </remarks>
@@ -36,6 +39,7 @@ namespace Origami.Core.Game
         private WorkshopMode _mode;
         private bool _bookOpen;
         private List<DisplayedPiece> _display;
+        private BossState _boss;                     // null before StartBoss (D-320 scene state)
         private RunEndReason _endReason;
         private string _endingId;
         private bool _epilogue;
@@ -186,21 +190,21 @@ namespace Origami.Core.Game
         }
 
         /// <summary>
-        /// [T5] RunEnded → WrongMode(not Bookshelf / Seated) → UnknownBook(bookId ≠ null ∧ not a book, "" included) →
-        /// NotAvailable(BOSS while it cannot be read — always before the boss night, T6). bookId null = the current book; otherwise
-        /// the current book becomes bookId (its own page is kept). Seated: the book opens (idempotent). The current book B3 opened
+        /// [T5] RunEnded → WrongMode(not Bookshelf / Seated / Boss) → UnknownBook(bookId ≠ null ∧ not a book, "" included) →
+        /// NotAvailable(BOSS while it cannot be read — only boss phase 2 can, T6). bookId null = the current book; otherwise the
+        /// current book becomes bookId (its own page is kept). Seated / Boss: the book opens (idempotent). The current book B3 opened
         /// for the first time fires S4.
         /// </summary>
         public CommandResult OpenBook(string bookId)
         {
             if (IsEnded) return Rejected(RejectReason.RunEnded);
-            if (_mode != WorkshopMode.Bookshelf && _mode != WorkshopMode.Seated) return Rejected(RejectReason.WrongMode);
+            if (_mode != WorkshopMode.Bookshelf && !AtTable) return Rejected(RejectReason.WrongMode);
             if (bookId != null && !BookIds.IsKnown(bookId)) return Rejected(RejectReason.UnknownBook);
             if (string.Equals(bookId, BookIds.Boss, StringComparison.Ordinal) && !BossPagesReadable)
                 return Rejected(RejectReason.NotAvailable);
 
             if (bookId != null) _run.CurrentBookId = bookId;
-            if (_mode == WorkshopMode.Seated) _bookOpen = true;
+            if (AtTable) _bookOpen = true;
             return Accepted(beats: FireBookOpen());
         }
 
@@ -208,11 +212,11 @@ namespace Origami.Core.Game
         [Obsolete("v3 shim — T11에서 삭제: OpenBook(string)")]
         public CommandResult OpenBook() => OpenBook(null);
 
-        /// <summary>RunEnded → WrongMode(not Seated/Bookshelf). Seated: close (idempotent). Bookshelf: back to Walking.</summary>
+        /// <summary>RunEnded → WrongMode(not Seated/Bookshelf/Boss). Seated / Boss: close (idempotent). Bookshelf: back to Walking.</summary>
         public CommandResult CloseBook()
         {
             if (IsEnded) return Rejected(RejectReason.RunEnded);
-            if (_mode == WorkshopMode.Seated) _bookOpen = false;
+            if (AtTable) _bookOpen = false;
             else if (_mode == WorkshopMode.Bookshelf) _mode = WorkshopMode.Walking;
             else return Rejected(RejectReason.WrongMode);
             return Accepted();
@@ -232,13 +236,14 @@ namespace Origami.Core.Game
         }
 
         /// <summary>
-        /// [T5] R-014: RunEnded → WrongMode(book not visible) → UnknownBook(not B1..B6: null, "", BOSS, unknown) → AlreadyOwned (B1
-        /// included) → NotEnoughMoney (money = price allowed). Money −price, book cost +price, owned (current book and pages kept).
+        /// [T5] R-014: RunEnded → WrongMode(book not visible, or Boss) → UnknownBook(not B1..B6: null, "", BOSS, unknown) →
+        /// AlreadyOwned (B1 included) → NotEnoughMoney (money = price allowed). Money −price, book cost +price, owned (current book
+        /// and pages kept). Also on the day-13 eve at the bookshelf.
         /// </summary>
         public CommandResult BuyBook(string bookId)
         {
             if (IsEnded) return Rejected(RejectReason.RunEnded);
-            if (!BookVisible) return Rejected(RejectReason.WrongMode);
+            if (!BookVisible || _mode == WorkshopMode.Boss) return Rejected(RejectReason.WrongMode);
             if (!BookIds.IsShelfBook(bookId)) return Rejected(RejectReason.UnknownBook);
             if (_run.Owns(bookId)) return Rejected(RejectReason.AlreadyOwned);
             int price = BookCatalog.Find(bookId).Price;
@@ -324,18 +329,70 @@ namespace Origami.Core.Game
         }
 
         // =====================================================================================================
+        // Boss night (T6)
+        // =====================================================================================================
+
+        /// <summary>
+        /// [T6] R-026: RunEnded → WrongMode(≠Counter, or day ≠ 13) → AlreadyOwned(oil owned, at most 1) → NotEnoughMoney(money &lt; 100;
+        /// money = 100 allowed). Money −100, oil cost +100, lamp oil owned (+2 boss sheets at StartBoss). The boss-eve snapshot was
+        /// taken before, so RestoreChapter undoes the purchase.
+        /// </summary>
+        public CommandResult BuyLampOil()
+        {
+            if (IsEnded) return Rejected(RejectReason.RunEnded);
+            if (_mode != WorkshopMode.Counter || _run.Day != RuleConstants.BossDay) return Rejected(RejectReason.WrongMode);
+            if (_run.LampOil) return Rejected(RejectReason.AlreadyOwned);
+            if (_run.Money < RuleConstants.LampOilPrice) return Rejected(RejectReason.NotEnoughMoney);
+
+            _run.Money -= RuleConstants.LampOilPrice;
+            _run.TotalOilCost += RuleConstants.LampOilPrice;
+            _run.LampOil = true;
+            return Accepted();
+        }
+
+        /// <summary>
+        /// [T6] R-025: RunEnded → WrongMode(≠Walking, or day ≠ 13, or the boss already started). Boss mode (book closed), boss =
+        /// <see cref="BossRules.Start"/>(sales, lamp oil), fires S9 (BossIntro).
+        /// </summary>
+        public CommandResult StartBoss()
+        {
+            if (IsEnded) return Rejected(RejectReason.RunEnded);
+            if (_mode != WorkshopMode.Walking || _run.Day != RuleConstants.BossDay || _boss != null)
+                return Rejected(RejectReason.WrongMode);
+
+            _mode = WorkshopMode.Boss;
+            _bookOpen = false;
+            _boss = BossRules.Start(_run.Sales, _run.LampOil);
+            var beats = new List<string>();
+            Fire(beats, StoryTriggerKind.BossIntro, 0, null);
+            return Accepted(beats: beats);
+        }
+
+        // =====================================================================================================
         // Sheet
         // =====================================================================================================
 
         /// <summary>
-        /// RunEnded → WrongMode(≠Seated) → SheetOnTable → NoSheetsLeft → NotEnoughMoney (paid sheet and money &lt; 2).
-        /// The run's first sheet is free and is the tutorial sheet; others cost 2. Sheets left −1.
+        /// RunEnded → WrongMode(not Seated / Boss) → SheetOnTable → NoSheetsLeft (Seated: sheets left 0; Boss: boss sheets 0) →
+        /// NotEnoughMoney (Seated, paid sheet and money &lt; 2).
+        /// Seated: the run's first sheet is free and is the tutorial sheet; others cost 2; sheets left −1.
+        /// Boss: free, <see cref="BossRules.TakeSheet"/>; never the tutorial sheet and the free sheet is not used (A3-6).
         /// </summary>
         public CommandResult TakeSheet()
         {
             if (IsEnded) return Rejected(RejectReason.RunEnded);
-            if (_mode != WorkshopMode.Seated) return Rejected(RejectReason.WrongMode);
+            if (!AtTable) return Rejected(RejectReason.WrongMode);
             if (_session != null) return Rejected(RejectReason.SheetOnTable);
+            if (_mode == WorkshopMode.Boss)
+            {
+                if (_boss.SheetsLeft <= 0) return Rejected(RejectReason.NoSheetsLeft);
+                _boss = BossRules.TakeSheet(_boss);
+                _session = new FoldSession();
+                _sheetIsTutorial = false;
+                _guideSkipped = false;
+                _guideScores = new List<StepScore>();
+                return Accepted();
+            }
             if (_run.SheetsLeft <= 0) return Rejected(RejectReason.NoSheetsLeft);
             bool free = _run.FreeSheetAvailable;
             if (!free && _run.Money < RuleConstants.PaperCost) return Rejected(RejectReason.NotEnoughMoney);
@@ -355,7 +412,7 @@ namespace Origami.Core.Game
         }
 
         /// <summary>
-        /// RunEnded → WrongMode(≠Seated) → NoSheet → InvalidFold (layers &lt; 0, non-finite coordinates, or engine FoldError).
+        /// RunEnded → WrongMode(not Seated / Boss) → NoSheet → InvalidFold (layers &lt; 0, non-finite coordinates, or engine FoldError).
         /// Applies the fold as given (no magnet). Records a guide step score when the guide was visible.
         /// </summary>
         public CommandResult Fold(Vec2 grab, Vec2 drop, bool mountain, int layers)
@@ -405,12 +462,14 @@ namespace Origami.Core.Game
         /// RunEnded → WrongMode → NoSheet → NoFolds(FoldCount 0). Recognises the sheet against the models of the owned books
         /// (R-011~R-013, A3-11): a piece goes to the end of the display with its price tag fixed now (NightRules.Price, A3-7) and its
         /// completion count +1; crumpled paper is a failure. The sheet leaves the table; finishing the tutorial sheet ends the tutorial.
+        /// Boss mode: see <see cref="BossFinish"/>.
         /// </summary>
         public CommandResult Finish()
         {
             var r = CheckSheetCommand();
             if (r != null) return r;
             if (_session.FoldCount == 0) return Rejected(RejectReason.NoFolds);
+            if (_mode == WorkshopMode.Boss) return BossFinish();
 
             var state = _session.State;
             var recognition = Recognizer.Recognize(state, BookCatalog.ModelIdsOf(_run.OwnedIds()), ModelCatalog.Recognition);
@@ -433,11 +492,22 @@ namespace Origami.Core.Game
             return Accepted(recognition: recognition);
         }
 
-        /// <summary>RunEnded → WrongMode → NoSheet. Failure +1, the sheet leaves the table (ends the tutorial if it was the tutorial sheet).</summary>
+        /// <summary>
+        /// RunEnded → WrongMode → NoSheet. Failure +1, the sheet leaves the table (ends the tutorial if it was the tutorial sheet).
+        /// Boss mode: <see cref="BossRules.Discard"/> (only the sheet is lost, no failure), then BossLost when the boss lost.
+        /// </summary>
         public CommandResult Discard()
         {
             var r = CheckSheetCommand();
             if (r != null) return r;
+            if (_mode == WorkshopMode.Boss)
+            {
+                var turn = BossRules.Discard(_boss);
+                _boss = turn.State;
+                RemoveSheet();
+                if (_boss.Lost) End(RunEndReason.BossLost);
+                return Accepted();
+            }
             _run.Failures++;
             RemoveSheet();
             return Accepted();
@@ -459,10 +529,14 @@ namespace Origami.Core.Game
 
         private bool IsEnded => _endReason != RunEndReason.None;
 
-        private bool BookVisible => _mode == WorkshopMode.Bookshelf || (_mode == WorkshopMode.Seated && _bookOpen);
+        /// <summary>At the work table: Seated, or the boss night (same folding view, R-025).</summary>
+        private bool AtTable => _mode == WorkshopMode.Seated || _mode == WorkshopMode.Boss;
 
-        /// <summary>C-350 "보스 2단계 ∧ 보스 진행 중" — the boss night comes with T6, so always false here.</summary>
-        private bool BossPagesReadable => false;
+        private bool BookVisible => _mode == WorkshopMode.Bookshelf || (AtTable && _bookOpen);
+
+        /// <summary>C-350 "보스 2단계 ∧ 보스 진행 중".</summary>
+        private bool BossPagesReadable =>
+            _mode == WorkshopMode.Boss && _boss != null && _boss.Phase == BossPhase.Dragon && !_boss.IsOver;
 
         /// <summary>C-350 "읽을 수 있는 책": an owned book, or BOSS while <see cref="BossPagesReadable"/>.</summary>
         private bool Readable(string bookId) =>
@@ -485,6 +559,7 @@ namespace Origami.Core.Game
             _mode = WorkshopMode.Walking;
             _bookOpen = false;
             _display = new List<DisplayedPiece>();
+            _boss = null;
             _endReason = RunEndReason.None;
             _endingId = null;
             _epilogue = false;
@@ -505,7 +580,7 @@ namespace Origami.Core.Game
             _endReason = reason;
             _mode = WorkshopMode.Ended;
             _bookOpen = false;
-            var ending = EndingRules.Evaluate(reason, _run.Money, _run.OwnedCount, Grade.None, 0);
+            var ending = EndingRules.Evaluate(reason, _run.Money, _run.OwnedCount, _boss?.DragonGrade ?? Grade.None, _boss?.LampsLost ?? 0);
             _endingId = ending.EndingId;
             _epilogue = ending.Epilogue;
         }
@@ -534,11 +609,38 @@ namespace Origami.Core.Game
             return new SaleItem(m.Id, m.BookId, m.BasePrice, grade);
         }
 
-        /// <summary>Common prefix RunEnded → WrongMode(≠Seated) → NoSheet; null when all pass.</summary>
+        /// <summary>
+        /// C-350 "보스": candidates = models of the owned books (phase 1) or owned books + BOSS (phase 2, A3-11);
+        /// turn = <see cref="BossRules.Finish"/>. Entering phase 2 fires S10, a win fires S11 and ends the run (BossWon), a loss ends it
+        /// (BossLost). Display, completions, sales and failures do not change (R-025).
+        /// </summary>
+        private CommandResult BossFinish()
+        {
+            var books = _run.OwnedIds();
+            if (_boss.Phase == BossPhase.Dragon) books.Add(BookIds.Boss);
+            var recognition = Recognizer.Recognize(_session.State, BookCatalog.ModelIdsOf(books), ModelCatalog.Recognition);
+            var turn = BossRules.Finish(_boss, recognition);
+            _boss = turn.State;
+            RemoveSheet();
+            var beats = new List<string>();
+            if (turn.EnteredDragonPhase) Fire(beats, StoryTriggerKind.BossPhase2, 0, null);
+            if (turn.Kind == BossTurnKind.Won)
+            {
+                Fire(beats, StoryTriggerKind.BossWin, 0, null);
+                End(RunEndReason.BossWon);
+            }
+            else if (_boss.Lost)
+            {
+                End(RunEndReason.BossLost);
+            }
+            return Accepted(recognition: recognition, beats: beats);
+        }
+
+        /// <summary>Common prefix RunEnded → WrongMode(not Seated / Boss) → NoSheet; null when all pass.</summary>
         private CommandResult CheckSheetCommand()
         {
             if (IsEnded) return Rejected(RejectReason.RunEnded);
-            if (_mode != WorkshopMode.Seated) return Rejected(RejectReason.WrongMode);
+            if (!AtTable) return Rejected(RejectReason.WrongMode);
             if (_session == null) return Rejected(RejectReason.NoSheet);
             return null;
         }
@@ -605,7 +707,7 @@ namespace Origami.Core.Game
                     _sheetIsTutorial, CurrentGuide(), _guideScores);
             }
             return new GameSnapshot(_run, _mode, _bookOpen, sheet, _display, _retryCount, _lastSnapshotChapter, _endReason, _endingId,
-                _epilogue);
+                _epilogue, _boss);
         }
     }
 }

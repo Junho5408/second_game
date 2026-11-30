@@ -4,7 +4,7 @@ using Origami.Tests.Folding;
 
 namespace Origami.Tests.Texts
 {
-    // C-370 (v3, ORIGAMI-046; boss members come with T6): pins the public surface of Origami.Core.Texts.
+    // C-370 (v3, ORIGAMI-046; boss members ORIGAMI-047): pins the public surface of Origami.Core.Texts.
     public class TextsSurfaceTests
     {
         [Test]
@@ -23,12 +23,15 @@ namespace Origami.Tests.Texts
                 "static String BookTitle(String)",
                 "static String ChapterName(Int32)",
                 "static String RejectMessage(RejectReason,FoldError)",
+                "static String RejectMessage(RejectReason,FoldError,WorkshopMode)",
                 "static HudData Hud(GameSnapshot)",
                 "static String InteractPrompt(String)",
                 "static String InteractPrompt(String,Int32)",
                 "const String WalkHint",
                 "const String TakeSheetHint",
                 "const String PostTutorialHint",
+                "const String BossEveHint",
+                "const String DragonTooWeak",
                 "static String RecognitionLine(RecognitionResult)",
                 "static String GuideTitle(GuideStep)",
                 "static IReadOnlyList`1 SettlementLines(SettlementResult)",
@@ -44,7 +47,8 @@ namespace Origami.Tests.Texts
             Assert.IsTrue(t.IsSealed);
             SurfaceAssert.Is(t,
                 "Int32 Day {get;}", "Int32 Money {get;}", "Int32 SheetsLeft {get;}", "String PopularName {get;}",
-                "String PopularBookId {get;}", "QuotaInfo NextQuota {get;}", "IReadOnlyList`1 Lines {get;}");
+                "String PopularBookId {get;}", "QuotaInfo NextQuota {get;}", "IReadOnlyList`1 Lines {get;}",
+                "Boolean IsBoss {get;}", "Int32 BossSheetsLeft {get;}", "Int32 BossLamps {get;}", "Int32 BossHp {get;}");
         }
     }
 }

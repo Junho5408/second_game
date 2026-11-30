@@ -8,7 +8,7 @@ namespace Origami.Tests.Qa
 {
     /// <summary>
     /// QA ORIGAMI-010: rejection-order matrix from the C-150 table, migrated to the C-350 v3 table by ORIGAMI-046 (books,
-    /// day-13 walking, RestoreChapter; StartBoss / BuyLampOil / boss mode rows come with T6). Each case builds a state in which two or
+    /// day-13 walking, RestoreChapter) and ORIGAMI-047 (StartBoss / BuyLampOil / boss mode rows). Each case builds a state in which two or
     /// more rejection causes hold at once and checks that the first one in the table wins, that the snapshot reference is unchanged
     /// (R-019), and the boundary that is accepted.
     /// </summary>
@@ -22,7 +22,7 @@ namespace Origami.Tests.Qa
             x => x.BuyBook("B2"), x => x.BuyBook(null), x => x.BuyBook("BOSS"), x => x.CloseCounter(),
             x => x.Sleep(true), x => x.Sleep(false), x => x.TakeSheet(), x => x.Fold(V(-1, 1), V(-1, -1), false, 0),
             x => x.Fold(V(-1, 1), V(-1, -1), false, -1), x => x.Crease(V(-1, 1), V(1, 1), 0), x => x.Flip(), x => x.Undo(),
-            x => x.Unfold(), x => x.Finish(), x => x.Discard(), x => x.SkipGuide(),
+            x => x.Unfold(), x => x.Finish(), x => x.Discard(), x => x.SkipGuide(), x => x.StartBoss(), x => x.BuyLampOil(),
         };
 
         private static OrigamiGame Mode(WorkshopMode m)
@@ -36,6 +36,7 @@ namespace Origami.Tests.Qa
                 case WorkshopMode.Counter: Ok(g, x => x.Interact(Counter)); break;
                 case WorkshopMode.SleepConfirm: Ok(g, x => x.Interact(Bed)); break;
                 case WorkshopMode.Ended: Times(3, () => Night(g)); break;   // night 3: QuotaFailed
+                case WorkshopMode.Boss: g = BossNight(); break;
             }
             Assert.That(g.Snapshot.Mode, Is.EqualTo(m));
             return g;
@@ -56,7 +57,7 @@ namespace Origami.Tests.Qa
         public void RestoreChapter_SkipsRunEnded_WrongModeWhileRunning()
         {
             // R-023: no RunEnded check; WrongMode (not ended) → NoRetry (BossWon, T6).
-            foreach (var m in new[] { WorkshopMode.Walking, WorkshopMode.Seated, WorkshopMode.Bookshelf, WorkshopMode.Counter, WorkshopMode.SleepConfirm })
+            foreach (var m in new[] { WorkshopMode.Walking, WorkshopMode.Seated, WorkshopMode.Bookshelf, WorkshopMode.Counter, WorkshopMode.SleepConfirm, WorkshopMode.Boss })
                 Rej(Mode(m), x => x.RestoreChapter(), RejectReason.WrongMode, m.ToString());
             var g = Mode(WorkshopMode.Ended);
             var r = Ok(g, x => x.RestoreChapter());
@@ -344,6 +345,154 @@ namespace Origami.Tests.Qa
             Ok(g, x => x.Discard());
             Ok(g, x => x.TakeSheet());
             Rej(g, x => x.SkipGuide(), RejectReason.NoGuide, "non-tutorial sheet");
+        }
+
+        // ------------------------------------------------------------------------------------------------ [T6] boss night / lamp oil
+
+        [Test]
+        public void RunEnded_AfterTheBossNight_AlsoRejectsEverything_RestoreWorks()
+        {
+            var g = BossNight();
+            Times(9, () => Waste(g));
+            Assert.That(g.Snapshot.EndReason, Is.EqualTo(Origami.Core.Economy.RunEndReason.BossLost));
+            for (int i = 0; i < AllCommands.Length; i++) Rej(g, AllCommands[i], RejectReason.RunEnded, "cmd #" + i);
+            Ok(g, x => x.RestoreChapter(), "BAD-2 → the boss eve");
+            Assert.That(g.Snapshot.Day, Is.EqualTo(13));
+            Assert.That(g.Snapshot.Boss, Is.Null);
+        }
+
+        [Test]
+        public void BossMode_RejectsNonBossCommandsWithWrongMode_BeforeArgumentChecks()
+        {
+            // R-025: in boss mode only TakeSheet, the folding commands, OpenBook / CloseBook / TurnPage, Finish, Discard.
+            var g = Mode(WorkshopMode.Boss);
+            Rej(g, x => x.Interact(Table), RejectReason.WrongMode);
+            Rej(g, x => x.Interact(null), RejectReason.WrongMode, "WrongMode before UnknownTarget");
+            Rej(g, x => x.Interact("door"), RejectReason.WrongMode);
+            Rej(g, x => x.StandUp(), RejectReason.WrongMode, "no standing up in the boss night");
+            Rej(g, x => x.CloseCounter(), RejectReason.WrongMode);
+            Rej(g, x => x.Sleep(true), RejectReason.WrongMode);
+            Rej(g, x => x.Sleep(false), RejectReason.WrongMode);
+            Rej(g, x => x.SkipGuide(), RejectReason.WrongMode, "WrongMode before NoGuide");
+            Rej(g, x => x.StartBoss(), RejectReason.WrongMode, "already started");
+            Rej(g, x => x.BuyLampOil(), RejectReason.WrongMode, "not the counter");
+            Rej(g, x => x.TurnPage(2), RejectReason.WrongMode, "book closed → not visible");
+            Ok(g, x => x.OpenBook(null));
+            Rej(g, x => x.BuyBook(null), RejectReason.WrongMode, "boss: WrongMode before UnknownBook, even with the book open");
+            Rej(g, x => x.BuyBook("BOSS"), RejectReason.WrongMode);
+            Rej(g, x => x.BuyBook("B1"), RejectReason.WrongMode, "WrongMode before AlreadyOwned");
+            Rej(g, x => x.BuyBook("B6"), RejectReason.WrongMode, "WrongMode before NotEnoughMoney");
+            Ok(g, x => x.TurnPage(7));
+            Assert.That(g.Snapshot.BookPage, Is.EqualTo(6));
+            Ok(g, x => x.CloseBook());
+            Assert.That(g.Snapshot.Mode, Is.EqualTo(WorkshopMode.Boss), "CloseBook keeps the boss mode");
+        }
+
+        [Test]
+        public void BossMode_SheetCommands_UseTheSeatedOrder()
+        {
+            var g = Mode(WorkshopMode.Boss);
+            Rej(g, x => x.Fold(V(-1, 1), V(-1, -1), false, -1), RejectReason.NoSheet, "NoSheet before InvalidFold");
+            Rej(g, x => x.Flip(), RejectReason.NoSheet);
+            Rej(g, x => x.Undo(), RejectReason.NoSheet, "NoSheet before NothingToUndo");
+            Rej(g, x => x.Unfold(), RejectReason.NoSheet);
+            Rej(g, x => x.Finish(), RejectReason.NoSheet, "NoSheet before NoFolds");
+            Rej(g, x => x.Discard(), RejectReason.NoSheet);
+            Ok(g, x => x.TakeSheet());
+            Assert.That(g.Snapshot.Boss.SheetsLeft, Is.EqualTo(8));
+            Assert.That(g.Snapshot.Money, Is.EqualTo(150), "boss sheets are free");
+            Rej(g, x => x.TakeSheet(), RejectReason.SheetOnTable);
+            Rej(g, x => x.Undo(), RejectReason.NothingToUndo);
+            Rej(g, x => x.Finish(), RejectReason.NoFolds);
+            var r = Rej(g, x => x.Fold(V(-1, 1), V(-1, -1), false, -1), RejectReason.InvalidFold);
+            Assert.That(r.FoldError, Is.EqualTo(FoldError.InvalidLayers));
+            r = Rej(g, x => x.Crease(V(double.NaN, 0), V(0, 0), 0), RejectReason.InvalidFold);
+            Assert.That(r.FoldError, Is.EqualTo(FoldError.NothingToFold));
+            Ok(g, x => x.Crease(V(-1, 1), V(1, 1), 0));
+            Rej(g, x => x.Finish(), RejectReason.NoFolds, "crease only");
+            Ok(g, x => x.Discard());
+            Assert.That(g.Snapshot.FailureCount, Is.EqualTo(0), "a boss discard is not a failure");
+        }
+
+        [Test]
+        public void BossMode_OpenBook_UnknownBookThenNotAvailableInPhaseOne()
+        {
+            var g = Mode(WorkshopMode.Boss);
+            Rej(g, x => x.OpenBook(""), RejectReason.UnknownBook, "UnknownBook before NotAvailable");
+            Rej(g, x => x.OpenBook("boss"), RejectReason.UnknownBook, "ordinal");
+            Rej(g, x => x.OpenBook("BOSS"), RejectReason.NotAvailable, "phase 1");
+            Ok(g, x => x.OpenBook("B6"), "an unowned shelf book can be opened in the boss night");
+            Assert.That(g.Snapshot.BookOpen, Is.True);
+        }
+
+        [Test]
+        public void StartBoss_WrongModeUnlessWalkingOnDay13BeforeTheBoss()
+        {
+            foreach (var m in new[] { WorkshopMode.Walking, WorkshopMode.Seated, WorkshopMode.Bookshelf, WorkshopMode.Counter, WorkshopMode.SleepConfirm })
+                Rej(Mode(m), x => x.StartBoss(), RejectReason.WrongMode, "day 1 " + m);
+            Rej(Day(12, 700), x => x.StartBoss(), RejectReason.WrongMode, "day 12");
+            var eve = Eve(150, new[] { "B1" });
+            Ok(eve, x => x.Interact(Bookshelf));
+            Rej(eve, x => x.StartBoss(), RejectReason.WrongMode, "day-13 bookshelf");
+            Ok(eve, x => x.CloseBook());
+            Ok(eve, x => x.Interact(Counter));
+            Rej(eve, x => x.StartBoss(), RejectReason.WrongMode, "day-13 counter");
+            Ok(eve, x => x.CloseCounter());
+            var r = Ok(eve, x => x.StartBoss());
+            CollectionAssert.AreEqual(new[] { "S9" }, r.Beats);
+            Rej(eve, x => x.StartBoss(), RejectReason.WrongMode, "the boss started");
+        }
+
+        [Test]
+        public void BuyLampOil_WrongModeThenAlreadyOwnedThenNotEnoughMoney()
+        {
+            foreach (var m in new[] { WorkshopMode.Walking, WorkshopMode.Seated, WorkshopMode.Bookshelf, WorkshopMode.Counter, WorkshopMode.SleepConfirm })
+                Rej(Mode(m), x => x.BuyLampOil(), RejectReason.WrongMode, "day 1 " + m);
+            var day12 = Day(12, 700);
+            Ok(day12, x => x.Interact(Counter));
+            Rej(day12, x => x.BuyLampOil(), RejectReason.WrongMode, "day 12 counter");
+            var eve = Eve(150, new[] { "B1" });
+            Rej(eve, x => x.BuyLampOil(), RejectReason.WrongMode, "day-13 walking");
+            Ok(eve, x => x.Interact(Bookshelf));
+            Rej(eve, x => x.BuyLampOil(), RejectReason.WrongMode, "day-13 bookshelf");
+            Ok(eve, x => x.CloseBook());
+            Ok(eve, x => x.Interact(Counter));
+            Ok(eve, x => x.BuyLampOil());
+            Assert.That(eve.Snapshot.Money, Is.EqualTo(50));
+            Rej(eve, x => x.BuyLampOil(), RejectReason.AlreadyOwned, "AlreadyOwned before NotEnoughMoney (50 < 100)");
+            var poor = Eve(99, new[] { "B1" });
+            Ok(poor, x => x.Interact(Counter));
+            Rej(poor, x => x.BuyLampOil(), RejectReason.NotEnoughMoney);
+            var exact = Eve(100, new[] { "B1" });
+            Ok(exact, x => x.Interact(Counter));
+            Ok(exact, x => x.BuyLampOil(), "money = 100 is allowed");
+            Assert.That(exact.Snapshot.Money, Is.EqualTo(0));
+            Assert.That(exact.Snapshot.TotalOilCost, Is.EqualTo(100));
+            Assert.That(exact.Snapshot.LampOil, Is.True);
+        }
+
+        [Test]
+        public void RestoreChapter_NoRetryAfterTheBossWon()
+        {
+            // R-023: WrongMode (not ended) → NoRetry (BossWon). The win folds the catalogue reference sequences as game commands.
+            var g = Eve(150, new[] { "B1" }, ("plane", 10), ("house", 3));
+            Ok(g, x => x.StartBoss());
+            Rej(g, x => x.RestoreChapter(), RejectReason.WrongMode, "boss in progress");
+            foreach (var m in new[] { "plane", "house", "envelope", "hat", "dragon" })
+            {
+                Ok(g, x => x.TakeSheet());
+                foreach (var s in Origami.Core.Catalog.ModelCatalog.Find(m).Steps)
+                {
+                    var step = s;
+                    if (step.Kind == FoldStepKind.Crease) Ok(g, x => x.Crease(step.Grab, step.Drop, step.Layers));
+                    else Ok(g, x => x.Fold(step.Grab, step.Drop, step.Mountain, step.Layers));
+                }
+                Ok(g, x => x.Finish());
+            }
+            Assert.That(g.Snapshot.EndReason, Is.EqualTo(Origami.Core.Economy.RunEndReason.BossWon));
+            Rej(g, x => x.RestoreChapter(), RejectReason.NoRetry);
+            Rej(g, x => x.StartBoss(), RejectReason.RunEnded);
+            Ok(g, x => x.NewRun());
         }
 
         [Test]

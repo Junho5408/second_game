@@ -108,7 +108,8 @@ namespace Origami.Tests.Endings
         public void C335_InvalidReason()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => EndingRules.Evaluate(RunEndReason.None, 0, 1, Grade.None, 0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => EndingRules.Evaluate(RunEndReason.Completed, 0, 1, Grade.None, 0));
+            // value 1 = the deleted v2 "Completed" (A3-9: left empty, ORIGAMI-046 review W-1) — not a v3 end reason
+            Assert.Throws<ArgumentOutOfRangeException>(() => EndingRules.Evaluate((RunEndReason)1, 0, 1, Grade.None, 0));
             Assert.Throws<ArgumentOutOfRangeException>(() => EndingRules.Evaluate((RunEndReason)6, 0, 1, Grade.None, 0));
             Assert.Throws<ArgumentOutOfRangeException>(() => EndingRules.Evaluate((RunEndReason)(-1), 0, 1, Grade.None, 0));
         }

@@ -46,19 +46,20 @@
     "qa r2 CI run 46401768770 (406d6c6): compile pass, PlayMode 450/453 (3 allowed inconclusive), EditMode 1277/1278 FAIL BUG-ORIGAMI-054-1 RenderSetupTests.cs:96 Day InRange(1,7) vs boss poses day 13 (test outside scope: add Tests/EditMode/Render/RenderSetupTests.cs to scope, bound 1..13); build skipped. Run 46400046182 (79f66ce) failure = env (COMBINE_RESULTS bee pipe closed), not 054.",
     "Fix: BUG-ORIGAMI-054-1 (RenderSetupTests day bound), scope extended",
     "fix BUG-ORIGAMI-054-1: RenderSetupTests day bound 1..RuleConstants.BossDay (Render EditMode asmdef refs Origami.Core), boss_* rows <-> boss day asserted; extracted test passes vs CI DLLs, old bound reproduces CI failure",
-    "review r3 APPROVED_WITH_WARNINGS: BUG-054-1 fix OK (1..RuleConstants.BossDay, boss_* <-> day 13 both ways, days 8..12 valid v3 work days); W-8 ShotPoses private BossDay dup; unity-editmode needs CI rerun on c057872"
+    "review r3 APPROVED_WITH_WARNINGS: BUG-054-1 fix OK (1..RuleConstants.BossDay, boss_* <-> day 13 both ways, days 8..12 valid v3 work days); W-8 ShotPoses private BossDay dup; unity-editmode needs CI rerun on c057872",
+    "qa r3: BUG-054-1 fix confirmed locally (verify_core 1215/1215, check_meta OK, extracted RenderSetupTests ShotPoses test passes vs CI DLLs from main tree; old bound reproduces CI failure); unity-* pending CI rerun on c057872+"
   ],
   "priority": "critical",
   "result": {
     "core-tests": "pass",
     "review": "pass",
-    "unity-build": "not-run",
-    "unity-compile": "pass",
-    "unity-editmode": "fail",
-    "unity-playmode": "pass"
+    "unity-build": "pending",
+    "unity-compile": "pending",
+    "unity-editmode": "pending",
+    "unity-playmode": "pending"
   },
   "retry_count": 2,
-  "status": "QA",
+  "status": "AWAITING_UNITY",
   "task_id": "ORIGAMI-054",
   "title": "v3 Runtime: 보스 밤 연출 (창 그림자·등불 꺼짐·HP 조각·용의 몸·새벽빛·13일 덧문)",
   "verification": [

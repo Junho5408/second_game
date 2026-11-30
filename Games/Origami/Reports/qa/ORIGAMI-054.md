@@ -1,5 +1,29 @@
 # QA ORIGAMI-054: v3 T12 Runtime boss night staging
 
+## QA r3 (fix check, local): AWAITING_UNITY
+
+- Branch `claude/serene-fermat-4bwjlo`. Fix commit `c057872`, which changes only `Tests/EditMode/Render/RenderSetupTests.cs`. Review r3 is APPROVED_WITH_WARNINGS (`e2e768b`).
+- **BUG-ORIGAMI-054-1 is fixed (local evidence).** The fix changes line 96 in three ways:
+  - `Assert.That(p.Day, Is.InRange(1, RuleConstants.BossDay), p.Name)` replaces the literal `Is.InRange(1, 7)`.
+  - `p.Day == BossDay` now requires the row name to start with `boss_`.
+  - A `boss_*` row now requires `Day == BossDay`.
+- The bound comes from Core. `RuleConstants.BossDay = 13` (`Core/Economy/RuleConstants.cs:22`), and the asmdef `Origami.Tests.EditMode.Render` already references `Origami.Core`, so no asmdef change was needed.
+- The only rows on day 13 are `ShotPoses` `boss_window` and `boss_dragon` (`ShotPoses.cs:114-115`). Every other row is on day 1, 2 or 4.
+
+| Command / check | Result |
+|---|---|
+| `bash studio/scripts/verify_core.sh Origami` | `== Origami: PASS ==`. Core.Tests 1215/1215. |
+| `python3 studio/scripts/check_meta.py Games/Origami/Unity` | `OK` |
+| Core and Runtime compiled from the **main tree** against the CI player DLLs (`scratchpad/r054fix`) | 0 errors, 0 warnings |
+| The test body was extracted (`diff -w` against the committed method: identical) and run with NUnit against those DLLs | 1/1 passed |
+| Negative control: the same harness with the old bound `Is.InRange(1, 7)` | Fails with `boss_window Expected: in range (1,7) But was: 13`, the exact CI failure |
+
+- **Not verified here.** The Render EditMode assembly needs `UnityEditor`, so it cannot be compiled outside Unity. The full Unity EditMode and PlayMode suites and the Windows build (which CI skipped in r2) still have to re-run.
+- unity-editmode, unity-playmode and unity-build are pending. They need a `unity` run with a `unity (Origami)` job whose head contains `c057872` or later. unity-compile also has to pass again in that run.
+- No new bugs were found. The open review warnings (W-2, W-3, W-5 to W-8) are unchanged and none of them blocks.
+
+---
+
 ## QA r2 (CI): FIX_REQUIRED
 
 - CI run 46401768770 (head `406d6c6`) contains every ORIGAMI-054 commit and the `unity (Origami)` job. It **failed**. Details are in `Reports/build/ORIGAMI-054.md`.

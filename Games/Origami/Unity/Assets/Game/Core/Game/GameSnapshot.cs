@@ -174,9 +174,5 @@ namespace Origami.Core.Game
         public bool Epilogue { get; }
 
         public bool IsEnded => EndReason != RunEndReason.None;
-
-        /// <summary>[shim T5→T11] v2 popular model; always null in v3.</summary>
-        [Obsolete("v3 shim — T11에서 삭제: PopularBookId")]
-        public string PopularModelId => null;
     }
 }

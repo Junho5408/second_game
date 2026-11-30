@@ -208,10 +208,6 @@ namespace Origami.Core.Game
             return Accepted(beats: FireBookOpen());
         }
 
-        /// <summary>[shim T5→T11] = <see cref="OpenBook(string)"/>(null).</summary>
-        [Obsolete("v3 shim — T11에서 삭제: OpenBook(string)")]
-        public CommandResult OpenBook() => OpenBook(null);
-
         /// <summary>RunEnded → WrongMode(not Seated/Bookshelf/Boss). Seated / Boss: close (idempotent). Bookshelf: back to Walking.</summary>
         public CommandResult CloseBook()
         {
@@ -254,10 +250,6 @@ namespace Origami.Core.Game
             _run.Owned[RunData.BookIndex(bookId)] = true;
             return Accepted();
         }
-
-        /// <summary>[shim T5→T11] = <see cref="BuyBook"/>(BookCatalog.BookOf(modelId)) (unknown model → UnknownBook).</summary>
-        [Obsolete("v3 shim — T11에서 삭제: BuyBook(string)")]
-        public CommandResult BuyPage(string modelId) => BuyBook(BookCatalog.BookOf(modelId));
 
         /// <summary>RunEnded → WrongMode(≠Counter). Walking.</summary>
         public CommandResult CloseCounter()

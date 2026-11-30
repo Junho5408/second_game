@@ -286,10 +286,6 @@ namespace Origami.Core.Screens
             return r;
         }
 
-        /// <summary>[shim T5→T11] = <see cref="OpenBook(string)"/>(null).</summary>
-        [Obsolete("v3 shim — T11에서 삭제: OpenBook(string)")]
-        public CommandResult OpenBook() => OpenBook(null);
-
         public CommandResult CloseBook() => Overlay != Overlay.None ? Blocked() : Track(_game.CloseBook());
 
         public CommandResult TurnPage(int page) => Overlay != Overlay.None ? Blocked() : Track(_game.TurnPage(page));
@@ -305,10 +301,6 @@ namespace Origami.Core.Screens
 
         /// <summary>[T5] <c>OrigamiGame.BuyBook(bookId)</c>.</summary>
         public CommandResult BuyBook(string bookId) => Overlay != Overlay.None ? Blocked() : Track(_game.BuyBook(bookId));
-
-        /// <summary>[shim T5→T11] = <see cref="BuyBook"/>(BookCatalog.BookOf(modelId)) (unknown model → UnknownBook).</summary>
-        [Obsolete("v3 shim — T11에서 삭제: BuyBook(string)")]
-        public CommandResult BuyPage(string modelId) => BuyBook(BookCatalog.BookOf(modelId));
 
         public CommandResult CloseCounter() => Overlay != Overlay.None ? Blocked() : Track(_game.CloseCounter());
 

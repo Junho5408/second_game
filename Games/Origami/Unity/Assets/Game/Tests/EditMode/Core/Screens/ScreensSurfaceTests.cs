@@ -75,13 +75,11 @@ namespace Origami.Tests.Screens
                 "CommandResult Interact(String)",
                 "CommandResult StandUp()",
                 "CommandResult ToggleBook()",
-                "CommandResult OpenBook()",
                 "CommandResult OpenBook(String)",
                 "CommandResult CloseBook()",
                 "CommandResult TurnPage(Int32)",
                 "CommandResult TurnPageBy(Int32)",
                 "CommandResult BuyBook(String)",
-                "CommandResult BuyPage(String)",
                 "CommandResult CloseCounter()",
                 "CommandResult Sleep(Boolean)",
                 "CommandResult TakeSheet()",
@@ -105,10 +103,6 @@ namespace Origami.Tests.Screens
                 "Void OpenLetters()",
                 "Void SelectLetter(String)",
                 "Void CloseLetters()");
-            ShimAssert.IsShim(t, "OpenBook");
-            ShimAssert.IsShim(t, "BuyPage", typeof(string));
-            ShimAssert.IsNotShim(t, "OpenBook", typeof(string));
-            ShimAssert.IsNotShim(t, "BuyBook", typeof(string));
         }
     }
 }

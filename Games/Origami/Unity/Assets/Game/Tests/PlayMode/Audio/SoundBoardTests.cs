@@ -462,7 +462,7 @@ namespace Origami.Tests.PlayMode.Audio
         }
 
         [Test]
-        public void F014_NewRunAndDebugState_OnlyTakeBaseValues()
+        public void F014_NewRunAndDebugState_OnlyTakeBaseValues_ExceptTheS1LetterUnfold()
         {
             _rig.SitAndSettle();
             Assert.IsTrue(Flow.TakeSheet().Accepted);
@@ -478,12 +478,41 @@ namespace Origami.Tests.PlayMode.Audio
             Flow.OpenPause();
             Flow.RequestNewRun();
             Flow.ConfirmNewRun();
+            Assert.AreEqual(Overlay.Story, Flow.Overlay, "the new run opens the S1 letter");
             _rig.Idle(0.2f);
-            Assert.AreEqual(0, Sound.Requests.Count, "new run: no sound: " + Log);
+            // Review 052 W-1: the S1 letter is a story card opening (F-014 / CONTENT §6.9) → exactly one paper_unfold, nothing else.
+            Assert.AreEqual(1, Sound.Requests.Count, "new run: only the S1 letter: " + Log);
+            Assert.AreEqual(1, Sound.Count(SoundIds.PaperUnfold), Log);
+            Flow.AcknowledgeStory();
+            _rig.Idle(0.2f);
+            Assert.AreEqual(1, Sound.Requests.Count, "closing the letter is silent: " + Log);
+            Sound.ClearRequests();
 
             _rig.App.DebugApplyState(true, true, 2, 1);
             _rig.Idle(0.6f);
             Assert.AreEqual(0, Sound.Requests.Count, "debug jump: no sound: " + Log);
+        }
+
+        [Test]
+        public void F014_W1_BootS1Letter_UnfoldsOnce()
+        {
+            // Review 052 W-1: the S1 letter on screen at boot (first observation after Bind) is a story card opening.
+            var rig = new WorkshopRig(ackStory: false);
+            try
+            {
+                Assert.AreEqual(Overlay.Story, rig.Flow.Overlay);
+                rig.Idle(0.2f);
+                Assert.AreEqual(1, rig.App.Sound.Count(SoundIds.PaperUnfold), "boot letter: " + string.Join(" ", rig.App.Sound.Requests));
+                rig.Idle(0.2f);
+                Assert.AreEqual(1, rig.App.Sound.Count(SoundIds.PaperUnfold), "once");
+                rig.App.Sound.Rebaseline();
+                rig.Idle(0.2f);
+                Assert.AreEqual(1, rig.App.Sound.Count(SoundIds.PaperUnfold), "a debug rebaseline stays silent");
+            }
+            finally
+            {
+                rig.Destroy();
+            }
         }
 
         [Test]
@@ -572,6 +601,97 @@ namespace Origami.Tests.PlayMode.Audio
             Sound.ClearRequests();
             Assert.AreEqual(0, Sound.Requests.Count);
             Assert.AreEqual(0, Sound.TotalRequests);
+        }
+
+        // ------------------------------------------------------------------ T11 (ORIGAMI-052): quota coin, story cards, letters
+
+        [Test]
+        public void F014_AC04_F001AC08_Night3_QuotaCoinOnce_ThenTheS3ReceiptUnfoldsOnce()
+        {
+            // F-011 AC-01 (day 1 Ref(plane) × 6), then nights 1 and 2 → day 3 with 42; night 3 sells nothing and pays the quota 30.
+            _rig.SitAndSettle();
+            for (int i = 0; i < 6; i++) Ref(ModelIds.Plane);
+            Night();
+            Flow.AcknowledgeSettlement();
+            _rig.Idle(1f);   // the six sale coins of night 1 play out
+            Night();
+            Flow.AcknowledgeSettlement();
+            Frame();
+            Assert.AreEqual(3, _rig.Snap.Day);
+            Assert.AreEqual(Overlay.None, Flow.Overlay);
+            Sound.ClearRequests();
+
+            Night();
+            Assert.AreEqual(Origami.Core.Run.QuotaStatus.Paid, Flow.PendingSettlement.Quota.Status);
+            Assert.AreEqual(0, Flow.PendingSettlement.Lines.Count, "nothing sold on night 3");
+            _rig.Idle(0.6f);
+            Assert.AreEqual(1, Sound.Count(SoundIds.Coin), "the quota coin (C-397 T11): " + Log);
+            Assert.AreEqual(1, Sound.Count(SoundIds.Sleep), Log);
+            Assert.AreEqual(0, Sound.Count(SoundIds.PaperUnfold), "no card yet: " + Log);
+
+            Flow.AcknowledgeSettlement();
+            Frame();
+            Assert.AreEqual(Overlay.Story, Flow.Overlay);
+            Assert.AreEqual(1, Sound.Count(SoundIds.PaperUnfold), "the S3 receipt card opens: " + Log);
+            _rig.Idle(0.2f);
+            Assert.AreEqual(1, Sound.Count(SoundIds.PaperUnfold), "once: " + Log);
+            Flow.AcknowledgeStory();
+            _rig.Idle(0.2f);
+            Assert.AreEqual(1, Sound.Count(SoundIds.PaperUnfold), "closing is silent: " + Log);
+            Assert.AreEqual(1, Sound.Count(SoundIds.Coin), Log);
+        }
+
+        [Test]
+        public void F014_SalesAndAPaidQuota_SaleCoinsPlusOne()
+        {
+            // Day 1–2 to day 3 with 42 (F-011 AC-01), then sell two planes on night 3 (quota 30 paid).
+            _rig.SitAndSettle();
+            for (int i = 0; i < 6; i++) Ref(ModelIds.Plane);
+            Night();
+            Flow.AcknowledgeSettlement();
+            _rig.Idle(1f);   // the six sale coins of night 1 play out
+            Night();
+            Flow.AcknowledgeSettlement();
+            Frame();
+            Assert.IsTrue(Flow.Interact(InteractTargets.Table).Accepted);
+            _rig.FinishBlend();
+            Ref(ModelIds.Plane);
+            Ref(ModelIds.Plane);
+            Sound.ClearRequests();
+            Night();
+            Assert.AreEqual(2, Flow.PendingSettlement.Lines.Count);
+            Assert.AreEqual(Origami.Core.Run.QuotaStatus.Paid, Flow.PendingSettlement.Quota.Status);
+            _rig.Idle(0.6f);
+            Assert.AreEqual(3, Sound.Count(SoundIds.Coin), "2 sale coins + 1 quota coin: " + Log);
+        }
+
+        [Test]
+        public void F014_Letters_PickingALetterUnfoldsOnce_OpeningTheListIsSilent()
+        {
+            var door = Origami.Core.Room.RoomLayout.InteractPoint(InteractTargets.Door);
+            _rig.Place(door.X, door.Y + 0.5, 180f);
+            Frame();
+            Sound.ClearRequests();
+            Flow.OpenLetters();
+            Frame();
+            Assert.AreEqual(Overlay.Letters, Flow.Overlay);
+            Assert.AreEqual(0, Sound.Requests.Count, "the list is no card: " + Log);
+            Flow.SelectLetter(Origami.Core.Story.StoryBeatIds.S1);
+            Frame();
+            Assert.AreEqual(1, Sound.Count(SoundIds.PaperUnfold), Log);
+            Flow.SelectLetter(Origami.Core.Story.StoryBeatIds.S1);
+            Frame();
+            Assert.AreEqual(1, Sound.Count(SoundIds.PaperUnfold), "the same letter again: " + Log);
+            Flow.SelectLetter("S9");   // not in the list → ignored by the flow
+            Frame();
+            Assert.AreEqual(1, Sound.Count(SoundIds.PaperUnfold), Log);
+            Flow.CloseLetters();
+            Frame();
+            Flow.OpenLetters();
+            Frame();
+            Flow.SelectLetter(Origami.Core.Story.StoryBeatIds.S1);
+            Frame();
+            Assert.AreEqual(2, Sound.Count(SoundIds.PaperUnfold), "re-reading after re-opening the list: " + Log);
         }
 
         // ------------------------------------------------------------------ helpers

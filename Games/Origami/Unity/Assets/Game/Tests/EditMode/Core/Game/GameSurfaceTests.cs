@@ -6,7 +6,7 @@ using Origami.Tests.Folding;
 
 namespace Origami.Tests.Game
 {
-    // C-350 / C-351 / C-360 (v3, ORIGAMI-046; boss members ORIGAMI-047): pins the public surface.
+    // C-350 / C-351 / C-360 (v3, ORIGAMI-046; boss members ORIGAMI-047; §15.6 shims deleted ORIGAMI-052): pins the public surface.
     public class GameSurfaceTests
     {
         [Test]
@@ -29,12 +29,10 @@ namespace Origami.Tests.Game
                 "CommandResult NewRun()",
                 "CommandResult Interact(String)",
                 "CommandResult StandUp()",
-                "CommandResult OpenBook()",
                 "CommandResult OpenBook(String)",
                 "CommandResult CloseBook()",
                 "CommandResult TurnPage(Int32)",
                 "CommandResult BuyBook(String)",
-                "CommandResult BuyPage(String)",
                 "CommandResult CloseCounter()",
                 "CommandResult Sleep(Boolean)",
                 "CommandResult TakeSheet()",
@@ -49,10 +47,6 @@ namespace Origami.Tests.Game
                 "CommandResult RestoreChapter()",
                 "CommandResult BuyLampOil()",
                 "CommandResult StartBoss()");
-            ShimAssert.IsShim(t, "OpenBook");
-            ShimAssert.IsShim(t, "BuyPage", typeof(string));
-            ShimAssert.IsNotShim(t, "OpenBook", typeof(string));
-            ShimAssert.IsNotShim(t, "BuyBook", typeof(string));
         }
 
         [Test]
@@ -146,10 +140,28 @@ namespace Origami.Tests.Game
                 "Int32 QuotasPaidCount {get;}", "Int32 QuotasPaidTotal {get;}", "Int32 RetryCount {get;}",
                 "Int32 Chapter {get;}", "String PopularBookId {get;}", "QuotaInfo NextQuota {get;}",
                 "IReadOnlyList`1 StoryLog {get;}", "Boolean LampOil {get;}", "BossState Boss {get;}", "Boolean BossPageAvailable {get;}", "Int32 RetryChapter {get;}", "Boolean CanRestore {get;}",
-                "RunEndReason EndReason {get;}", "String EndingId {get;}", "Boolean Epilogue {get;}", "Boolean IsEnded {get;}",
-                "String PopularModelId {get;}");
-            ShimAssert.IsShim(t, "PopularModelId");
-            ShimAssert.IsNotShim(t, "PopularBookId");
+                "RunEndReason EndReason {get;}", "String EndingId {get;}", "Boolean Epilogue {get;}", "Boolean IsEnded {get;}");
+        }
+
+        /// <summary>
+        /// ARCHITECTURE §15.6 (T11 = ORIGAMI-052): every v3 Runtime shim is deleted — no public type or member of the Core assembly
+        /// carries <see cref="ObsoleteAttribute"/> (the v2 names are gone, not just hidden).
+        /// </summary>
+        [Test]
+        public void Core_HasNoObsoleteShimLeft()
+        {
+            var asm = typeof(OrigamiGame).Assembly;
+            var found = new List<string>();
+            const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance |
+                                                       System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly;
+            foreach (var type in asm.GetExportedTypes())
+            {
+                if (type.IsDefined(typeof(ObsoleteAttribute), false)) found.Add(type.FullName);
+                foreach (var m in type.GetMembers(all))
+                    if (m.IsDefined(typeof(ObsoleteAttribute), false)) found.Add(type.FullName + "." + m.Name);
+            }
+            CollectionAssert.IsEmpty(found, "v3 shims left: " + string.Join(", ", found));
+            Assert.IsNull(asm.GetType("Origami.Core.Catalog.BookLayout"), "the v2 static BookLayout is deleted (BookDefinition page layout)");
         }
 
         [Test]

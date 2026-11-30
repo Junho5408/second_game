@@ -1,5 +1,3 @@
-using System;
-
 namespace Origami.Core.Economy
 {
     /// <summary>
@@ -37,9 +35,5 @@ namespace Origami.Core.Economy
 
         /// <summary>R-018 v3: GOOD/TRUE with final money ≥ this get the epilogue line.</summary>
         public const int EpilogueMoney = 300;
-
-        /// <summary>[shim T5→T11] v2 run length, now = <see cref="WorkDays"/> (Runtime calendar / debug hooks only).</summary>
-        [Obsolete("v3 shim — T11에서 삭제: WorkDays, BossDay")]
-        public const int TotalDays = WorkDays;
     }
 }

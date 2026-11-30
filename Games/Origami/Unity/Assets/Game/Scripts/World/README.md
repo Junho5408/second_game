@@ -1,10 +1,10 @@
 방 안 정보 물건 (월드 UI, `Origami.Runtime.World`, C-195 → v3 C-395, CONTENT §6.7, ORIGAMI-029 / ORIGAMI-051).
 
 `ScreenFlow.Snapshot`(일차·낸 할당량 수·남은 종이·진열 `DisplayedPiece.Price/Popular/CopyIndex`·인기 책·보유 책·현재 책)과
-카탈로그·달력 표(`BookCatalog`, `RunCalendar`)만 읽는다 — 가격 공식을 다시 구현하지 않는다(A3-7). §15.6 shim은 쓰지 않는다.
+카탈로그·달력 표(`BookCatalog`, `RunCalendar`)만 읽는다 — 가격 공식을 다시 구현하지 않는다(A3-7). §15.6 shim은 ORIGAMI-052에서 Core에서 지워졌다.
 내는 명령은 책상 책 클릭의 `ScreenFlow.ToggleBook` 하나. World는 Gameplay를 모른다(ARCHITECTURE §2).
 
-- `WorldProps` — 여섯 보기의 부모. `Bind(flow, table)`, `Show(snapshot)`, `Refresh(pointer, camera, dt)`(겹침 피하기·책 클릭·가격표 튀어나옴)
+- `WorldProps` — 여섯 보기(+ T11 `StoryProps`)의 부모. `Bind(flow, table)`, `Show(snapshot)`, `Refresh(pointer, camera, dt)`(겹침 피하기·책 클릭·가격표 튀어나옴)
 - `CalendarView` — 동쪽 벽 달력: 위 빨간 띠(종이학), **13칸**(윗줄 1~7, 아랫줄 8~13), 지난 날 X, 오늘 굵은 빨간 테두리,
   할당량 밤 3·6·9·12 날짜에 빨간 동그라미 + 칸 아래 동전·금액(30·100·260·610), 낸 할당량 금액 위 X, 13칸 = 달 아이콘(숫자 없음)
 - `PaperStackView` — 책상 오른쪽 종이 더미(남은 종이 0~6장 + 숫자 꼬리표, 보스 종이 0~11장까지 그릴 수 있음 — `MaxSheets`)
@@ -13,6 +13,10 @@
   같은 밤 같은 작품 2번째 이상(k ≥ 2)이면 숫자·밑줄 불투명도 0.5, 별 1~3은 그대로)
 - `BoardView` — 칠판의 분필 그림(오늘의 인기 **책** 아이콘 = 책등 그림 + 책 번호 1~6, 오른쪽 "×1.5"; 13일은 빈 칠판)
 - `ShelfView` — 책장 눈높이 선반의 책등 6개(B1 → B6 왼쪽부터, 번호 1~6 꼬리표), 보유 = 책 색, 미보유 = 어둡게
+- `StoryPropsView` (T11, ORIGAMI-052, CONTENT §6.10) — 이야기 소품: 문 밑 편지(−3.0, 0.005, −2.75)(기록에 S1 → 늘, 종이 + 붉은 밀랍 점),
+  판매대 영수증(1.75, 1.005, −2.1)(할당량을 낸 다음 날 = `ReceiptQuota(s)`: 어제가 할당량 밤 ∧ `QuotasPaidCount` ≥ 그 번호, 동전 + 낸 금액,
+  다음 정산까지), 비늘 한 장(2.5, 1.005, −2.5)(기록에 S6 → 8일 아침부터 끝까지), 등불 기름(3.35, 1.0, −2.35)(13일, 기름병 + "100" 카드 —
+  산 뒤에는 카드만 사라짐). `ReceiptBeatId(s)`(S3·S5·S7·S8)는 판매대 화면(`OrigamiGui`)이 영수증 문장을 보일 때도 쓴다
 - `PropSlide`/`PropPlacement` — 겹침 피하기 순수 규칙(Home / Slid / Hidden)
 - `WorldCanvas`·`WorldGlyphs`·`WorldPalette` — 카드 텍스처 그리기(5×7 숫자·×·., 별·동전·종이학·달·책등), 색
 - 책 색은 `Book/BookColors`(Runtime 공용): 보유 = 색 그대로, 미보유 = × 0.35(`LockedFactor`)

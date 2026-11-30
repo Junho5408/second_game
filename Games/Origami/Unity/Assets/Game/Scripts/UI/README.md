@@ -15,6 +15,17 @@ IMGUI(OnGUI) 기반 UI 코드 (A-2, C-194, ORIGAMI-014).
 - 결과: 버튼 = `GameTexts.ResultButtons`(첫 버튼 = Enter, A3-17: `CanRestore`면 `RestoreChapter`, 아니면 `ConfirmNewRun`; "처음부터" = `ConfirmNewRun`).
 - 안내 = `GameTexts.InteractPrompt(후보, Day)`(문 "E: 편지 보기", 13일 테이블 "E: 마지막 밤", 13일 침대 없음).
 
+## v3 덮개 완성 (C-394, ORIGAMI-052 = T11)
+
+- 이야기 카드 제목·표시: S1 "편지" + 붉은 밀랍 점(`#661710`), 영수증 S3·S5·S7·S8 "영수증 · Q원" + 동전, S9·S11 "밤손님", S10
+  `LastPageTitle`(`OrigamiGui.StoryTitle`, `StoryCardMark`). 문 편지 목록에서 고른 편지도 같은 카드 모양.
+- 정산: 할당량 줄("빚 Q원 냄 → …" / "빚 Q원 — 모자람 …", F-011 AC-09)을 금색 굵게(`EmphasizedLines`, 줄바꿈 뒤에도
+  `WrappedText.LineSources`로 원래 줄을 안다).
+- 결과: 엔딩 이름 = 패널 제목, 나머지 `ResultLines`는 본문(F-012 AC-09).
+- 판매대: 할당량을 낸 아침이면 `CounterLines` 뒤에 "영수증 · Q원" + 영수증 문장(CONTENT §6.8). 13일 ∧ 기름 없음이면 버튼
+  "기름 사기(100)" → `ScreenFlow.BuyLampOil`(거부 문구는 Core 토스트, F-016 AC-08).
+- 안내: 13일 걷기 `BossEveHintVisible`이면 `GameTexts.BossEveHint` "테이블에서 E: 마지막 밤".
+
 ## HUD (ORIGAMI-029, F-013 AC-03)
 
 - 걷기·앉음 ∧ 덮개 없음: 왼쪽 아래 동전 아이콘(코드 텍스처 64 px, 화면 34 px) + 돈 숫자(금색, 30 px, 그림자 (2, 2) 검정 75 %). `HudMoneyText`.

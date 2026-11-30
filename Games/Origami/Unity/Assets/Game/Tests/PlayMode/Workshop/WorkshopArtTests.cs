@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using Origami.Core.Economy;
 using Origami.Core.Screens;
 using Origami.Core.Game;
 using Origami.Core.Room;
@@ -171,9 +172,11 @@ namespace Origami.Tests.PlayMode.Workshop
             _rig.Sit();
             Assert.IsTrue(_rig.Flow.TakeSheet().Accepted);
             _rig.Idle(0.02f);
-            Assert.AreEqual(0.8f, w.DuskAlpha, 1e-4f, "one of five sheets used → 0.8");
+            // CONTENT §6.6: opacity = 1 − sheets used today / DailySheets (0..6 sheets in v3; ARCHITECTURE §15.9 rule 3).
+            float oneUsed = 1f - 1f / RuleConstants.DailySheets;
+            Assert.AreEqual(oneUsed, w.DuskAlpha, 1e-4f, "one of DailySheets sheets used → 1 − 1/DailySheets");
             var band = w.transform.Find("DuskBand").GetComponent<MeshRenderer>().sharedMaterial;
-            Assert.AreEqual(0.8f, band.color.a, 1e-4f, "the band card's opacity");
+            Assert.AreEqual(oneUsed, band.color.a, 1e-4f, "the band card's opacity");
             Assert.IsNotNull(w.transform.Find("NightSky"), "the night sky card behind the window");
         }
 

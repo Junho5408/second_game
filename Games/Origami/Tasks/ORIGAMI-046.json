@@ -7,7 +7,7 @@
     "StoryCatalog.LastPageTitle XML comment corrected to 9 characters / text total 536 (ORIGAMI-045 review W-1)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "28f75402850bcf7a4328cbfa8df6d3949ed86fad",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-044",
@@ -52,11 +52,15 @@
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Recognition/RecognizerTests.cs",
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Qa/"
   ],
-  "notes": [],
+  "notes": [
+    "T5 done: verify_core PASS (949), GT CS0618 = 0, check_meta OK, check_scope OK. RunEndReason.Completed kept (GT/Endings/EndingRulesTests out of scope still names it). Contract doc C-340 still says LastPageTitle 8/535 (Docs not in scope)."
+  ],
   "priority": "critical",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-046",
   "title": "v3 Core: 공방 규칙 전환 — 책 구입·12일·6장·할당량·포화·장 스냅숏·다시 하기·이야기 발동·기록 + v2 Core 삭제 + v2 시험 이전",
   "verification": [

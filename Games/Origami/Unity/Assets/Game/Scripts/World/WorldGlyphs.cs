@@ -122,6 +122,42 @@ namespace Origami.Runtime.World
             c.Polygon(new List<Vector2> { P(0.35, -0.1), P(1.0, 0.5), P(0.95, 0.58), P(0.2, 0.0) }, color);         // tail
         }
 
+        /// <summary>Crescent moon (a disc of radius r minus an offset disc, drawn as a polygon) — calendar cell 13, the boss night.</summary>
+        public static void Moon(WorldCanvas c, double cx, double cy, double r, Color32 color)
+        {
+            // Outer arc on the left (90° → 270° through 180°), inner arc of the cut-out disc back (offset +0.45 r, radius 0.85 r).
+            var pts = new List<Vector2>(48);
+            const int n = 24;
+            for (int i = 0; i <= n; i++)
+            {
+                double a = System.Math.PI * 0.5 + System.Math.PI * i / n;
+                pts.Add(new Vector2((float)(cx + r * System.Math.Cos(a)), (float)(cy + r * System.Math.Sin(a))));
+            }
+            double ox = cx + 0.45 * r, ir = 0.85 * r;
+            double top = System.Math.Asin(System.Math.Min(1.0, r / ir));
+            for (int i = 0; i <= n; i++)
+            {
+                double a = -top + 2.0 * top * i / n;   // the cut-out arc from the bottom tip back to the top tip, bulging left
+                double x = ox - ir * System.Math.Cos(a), y = cy + ir * System.Math.Sin(a);
+                pts.Add(new Vector2((float)x, (float)System.Math.Max(cy - r, System.Math.Min(cy + r, y))));
+            }
+            c.Polygon(pts, color);
+        }
+
+        /// <summary>
+        /// A book spine icon (the chalkboard's popular book, F-011 AC-08): an upright rounded-off rectangle outline of the given stroke,
+        /// two bands near the top and bottom, and the book number (1–6) in the middle.
+        /// </summary>
+        public static void Spine(WorldCanvas c, double cx, double cy, double w, double h, string number, double digitScale, double stroke,
+            Color32 color)
+        {
+            double x0 = cx - w * 0.5, x1 = cx + w * 0.5, y0 = cy - h * 0.5, y1 = cy + h * 0.5;
+            c.Frame(x0, y0, x1, y1, stroke, color);
+            c.Rect(x0, y1 - h * 0.16, x1, y1 - h * 0.16 + stroke, color);
+            c.Rect(x0, y0 + h * 0.16 - stroke, x1, y0 + h * 0.16, color);
+            DrawCentred(c, number, cx, cy, digitScale, color);
+        }
+
         /// <summary>Coin colours (CONTENT §6.5 gold #F9CA20 face).</summary>
         public static readonly Color32 CoinGold = new Color32(0xF9, 0xCA, 0x20, 255);
         public static readonly Color32 CoinRim = new Color32(0x8A, 0x62, 0x10, 255);

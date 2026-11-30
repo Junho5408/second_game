@@ -6,10 +6,11 @@ using UnityEngine;
 namespace Origami.Runtime.World
 {
     /// <summary>
-    /// The room's information props (C-195, CONTENT §6.7, ARCHITECTURE §2 "World"): <see cref="Calendar"/> (day),
-    /// <see cref="PaperStack"/> (sheets left), <see cref="DeskBook"/> (book click), <see cref="PriceTags"/> (display prices) and
-    /// <see cref="Board"/> (today's popular model). They read only existing Core APIs (<c>ScreenFlow.Snapshot</c>, <c>Pricing</c>,
-    /// <c>BookPages</c>, <c>RuleConstants</c>) — no Core change — and the only command they issue is <c>ScreenFlow.ToggleBook</c>.
+    /// The room's information props (C-395 v3, CONTENT §6.7, ARCHITECTURE §2 "World"): <see cref="Calendar"/> (13 days, quota nights,
+    /// paid quotas), <see cref="PaperStack"/> (sheets left, 0..6), <see cref="DeskBook"/> (book click; the current book's colour),
+    /// <see cref="PriceTags"/> (<c>DisplayedPiece.Price</c>, popular, saturation), <see cref="Board"/> (today's popular book) and
+    /// <see cref="Shelf"/> (the six spines, owned bright). They only read <c>ScreenFlow.Snapshot</c> (and the catalogue / calendar
+    /// tables) and the only command they issue is <c>ScreenFlow.ToggleBook</c>.
     /// World does not know Gameplay: the owner passes the flow and the table (<see cref="Bind"/>) and drives the frame.
     /// <para>
     /// <b>Frame</b> (<see cref="Refresh"/>, once per frame after <c>FoldTable.ProcessFrame</c>): (1) <see cref="Show"/> the flow's
@@ -51,6 +52,7 @@ namespace Origami.Runtime.World
         public DeskBookView DeskBook { get; private set; }
         public PriceTagsView PriceTags { get; private set; }
         public BoardView Board { get; private set; }
+        public ShelfView Shelf { get; private set; }
 
         /// <summary>Times <see cref="Flow"/>.ToggleBook was called by a book click (tests).</summary>
         internal int BookClicks { get; private set; }
@@ -72,8 +74,9 @@ namespace Origami.Runtime.World
         }
 
         /// <summary>
-        /// Shows <paramref name="snapshot"/> on every prop (null → day 1, no sheets, no tags, no drawing change). Cheap when nothing
-        /// changed: the calendar and board redraw only on a new day / popular model, the tags only on a new display list.
+        /// Shows <paramref name="snapshot"/> on every prop (null → day 1, no sheets, no tags, B1 only, no drawing change). Cheap when
+        /// nothing changed: the calendar redraws only on a new day / paid quota, the board on a new popular book, the tags on a new
+        /// display list, the shelf on a new owned set, the desk book on a new current book.
         /// </summary>
         public void Show(GameSnapshot snapshot)
         {
@@ -81,10 +84,12 @@ namespace Origami.Runtime.World
             if (_shownOnce && ReferenceEquals(snapshot, _shown)) return;
             _shownOnce = true;
             _shown = snapshot;
-            Calendar.Show(snapshot != null ? snapshot.Day : 1);
+            Calendar.Show(snapshot != null ? snapshot.Day : 1, snapshot != null ? snapshot.QuotasPaidCount : 0);
             PaperStack.Show(snapshot != null ? snapshot.SheetsLeft : 0);
             PriceTags.Show(snapshot);
-            if (snapshot != null) Board.Show(snapshot.PopularModelId);
+            Shelf.Show(snapshot?.OwnedBookIds);
+            DeskBook.Show(snapshot?.CurrentBookId);
+            if (snapshot != null) Board.Show(snapshot.PopularBookId);
         }
 
         /// <summary>One frame (see the class remarks). <paramref name="camera"/> = the rig camera (null → no book click). dt NaN/negative → 0.</summary>
@@ -159,6 +164,7 @@ namespace Origami.Runtime.World
             DeskBook = Child<DeskBookView>("DeskBook");
             PriceTags = Child<PriceTagsView>("PriceTags");
             Board = Child<BoardView>("ChalkBoardDrawing");
+            Shelf = Child<ShelfView>("ShelfSpines");
         }
 
         private T Child<T>(string name) where T : Component

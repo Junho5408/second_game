@@ -43,5 +43,19 @@ namespace Origami.Runtime.UI
 
         // F-013 walk hint, second line (Runtime text, C-194; moved here from OrigamiGui — review ORIGAMI-027 W-1).
         public const string LookHint = "마우스: 둘러보기";
+
+        // C-394 story card (F-015 AC-06): the close hint under the text (E / Esc close the card, C-371).
+        public const string StoryCloseHint = "E / Esc: 닫기";
+
+        // C-394 letters list (door, F-015 — T10 minimum, T11 finishes the look).
+        public const string LettersTitle = "편지";
+        public const string LettersPick = "다시 읽을 편지를 고르세요";
+        public const string LettersNone = "아직 받은 편지가 없어요";
+
+        /// <summary>Button of a letter in the list: S1 "첫 편지", the receipts "영수증 n" (n = position in the list).</summary>
+        public static string LetterLabel(string beatId, int index) =>
+            beatId == Origami.Core.Story.StoryBeatIds.S1
+                ? "첫 편지"
+                : "영수증 " + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 }

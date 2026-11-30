@@ -307,25 +307,25 @@ namespace Origami.Tests.PlayMode.Audio
         // ------------------------------------------------------------------ AC-04 coins
 
         [Test]
-        public void F014_AC04_F011AC01Settlement_5Coins120msApart_AndSleep()
+        public void F014_AC04_F011AC01Settlement_6Coins120msApart_AndSleep()
         {
             _rig.SitAndSettle();
-            for (int i = 0; i < 5; i++) Ref(ModelIds.Plane);
-            Assert.AreEqual(12, _rig.Snap.Money, "F-011 AC-01 money before the night");
-            Assert.AreEqual(5, _rig.Snap.Display.Count);
+            for (int i = 0; i < 6; i++) Ref(ModelIds.Plane);
+            Assert.AreEqual(10, _rig.Snap.Money, "F-011 AC-01 money before the night");
+            Assert.AreEqual(6, _rig.Snap.Display.Count);
             Sound.ClearRequests();
 
             Night();
-            Assert.AreEqual(5, Flow.PendingSettlement.Lines.Count);
-            _rig.Idle(0.6f);
-            Assert.AreEqual(5, Sound.Count(SoundIds.Coin), Log);
+            Assert.AreEqual(6, Flow.PendingSettlement.Lines.Count);
+            _rig.Idle(0.8f);
+            Assert.AreEqual(6, Sound.Count(SoundIds.Coin), Log);
             Assert.AreEqual(1, Sound.Count(SoundIds.Sleep), Log);
             var coins = Sound.Requests.Where(r => r.Id == SoundIds.Coin).ToList();
             for (int i = 1; i < coins.Count; i++)
                 Assert.AreEqual(SoundBoard.CoinInterval, coins[i].Time - coins[i - 1].Time, WorkshopRig.Dt + 1e-4, "0.12 s apart");
-            Assert.AreEqual(new[] { 1, 2, 3, 1, 2 }, coins.Select(c => c.Variant).ToArray(), "variant turn");
+            Assert.AreEqual(new[] { 1, 2, 3, 1, 2, 3 }, coins.Select(c => c.Variant).ToArray(), "variant turn");
 
-            // F-011 AC-05: a night with nothing on display → no coin.
+            // F-011 AC-06: a night with nothing on display → no coin.
             Flow.AcknowledgeSettlement();
             Frame();
             Sound.ClearRequests();
@@ -337,19 +337,53 @@ namespace Origami.Tests.PlayMode.Audio
         }
 
         [Test]
-        public void F014_AC04_BuyPageAccepted1Coin_RejectedNone()
+        public void F014_AC04_BuyBookAccepted1Coin_RejectedNone()
         {
+            // F-008 AC-02: day 1 Ref(plane) × 6, Night → 42 on day 2.
+            _rig.SitAndSettle();
+            for (int i = 0; i < 6; i++) Ref(ModelIds.Plane);
+            Night();
+            Flow.AcknowledgeSettlement();
+            _rig.Idle(1f);
+            Assert.AreEqual(42, _rig.Snap.Money);
             Assert.IsTrue(Flow.Interact(InteractTargets.Bookshelf).Accepted);
             Frame();
             Sound.ClearRequests();
-            Assert.IsTrue(Flow.BuyPage(ModelIds.Tulip).Accepted);
+
+            var rejected = Flow.BuyBook(BookIds.B3);   // 60 > 42
+            Assert.IsFalse(rejected.Accepted);
+            Assert.AreEqual(RejectReason.NotEnoughMoney, rejected.Reason);
+            _rig.Idle(0.1f);
+            Assert.AreEqual(0, Sound.Count(SoundIds.Coin), "rejected purchase: no coin: " + Log);
+
+            Assert.IsTrue(Flow.BuyBook(BookIds.B2).Accepted, "30 ≤ 42");
             Frame();
-            Assert.AreEqual(1, Sound.Count(SoundIds.Coin), Log);
-            var r = Flow.BuyPage(ModelIds.Dog);
-            Assert.IsFalse(r.Accepted);
-            Assert.AreEqual(RejectReason.NotEnoughMoney, r.Reason);
+            Assert.AreEqual(1, Sound.Count(SoundIds.Coin), "one coin for the whole book (C-397): " + Log);
+            Assert.AreEqual(12, _rig.Snap.Money);
+            var again = Flow.BuyBook(BookIds.B2);
+            Assert.AreEqual(RejectReason.AlreadyOwned, again.Reason);
             _rig.Idle(0.2f);
-            Assert.AreEqual(1, Sound.Count(SoundIds.Coin), "rejected purchase: no coin: " + Log);
+            Assert.AreEqual(1, Sound.Count(SoundIds.Coin), Log);
+            Assert.AreEqual(1, Sound.Requests.Count, "the purchase changes no page and no book visibility: " + Log);
+        }
+
+        [Test]
+        public void F014_SpineClick_OpensAnotherBook_BookSoundNotPageTurn()
+        {
+            Assert.IsTrue(Flow.Interact(InteractTargets.Bookshelf).Accepted);
+            Frame();
+            Assert.IsTrue(Flow.TurnPageBy(2).Accepted);
+            Frame();
+            Sound.ClearRequests();
+            _rig.App.Book.Prepare();
+            _rig.App.Book.ClickSpine(BookIds.B2);   // C-392 spine → OpenBook(B2): page 0 of another book
+            Frame();
+            Assert.AreEqual(BookIds.B2, _rig.Snap.CurrentBookId);
+            Assert.AreEqual(1, Sound.Count(SoundIds.Book), Log);
+            Assert.AreEqual(1, Sound.Requests.Last().Variant, "book_1 (opening a book)");
+            Assert.AreEqual(0, Sound.Count(SoundIds.PageTurn), Log);
+            _rig.App.Book.ClickSpine(BookIds.B2);   // the same book again: Core accepts, nothing changes
+            Frame();
             Assert.AreEqual(1, Sound.Requests.Count, Log);
         }
 
@@ -408,7 +442,7 @@ namespace Origami.Tests.PlayMode.Audio
             Frame();
             Assert.IsFalse(Flow.StandUp().Accepted);
             Frame();
-            Assert.IsFalse(Flow.BuyPage(ModelIds.Dog).Accepted);
+            Assert.IsFalse(Flow.BuyBook(BookIds.B3).Accepted);   // walking: WrongMode
             Frame();
             // Seated with a sheet: the bed is refused (F-001 AC-04), a second TakeSheet too.
             _rig.SitAndSettle();

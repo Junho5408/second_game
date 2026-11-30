@@ -158,6 +158,7 @@ namespace Origami.Tests.PlayMode.Workshop
             Check(InteractTargets.Bookshelf, "E: 책 읽기");
             Check(InteractTargets.Counter, "E: 판매대 보기");
             Check(InteractTargets.Bed, "E: 잠자기");
+            Check(InteractTargets.Door, "E: 편지 보기");   // v3 door (C-393 Nearest(position, day))
         }
 
         [Test]
@@ -322,9 +323,11 @@ namespace Origami.Tests.PlayMode.Workshop
             _rig.Key(GameKeys.Escape);
             _rig.Key(GameKeys.Enter);
             _rig.Key(GameKeys.Enter);
-            Assert.AreEqual(Overlay.None, _rig.Flow.Overlay);
+            Assert.AreEqual(Overlay.Story, _rig.Flow.Overlay, "v3: the new run opens the S1 letter (A3-16)");
             Assert.AreEqual(SheetChangeKind.Reset, _rig.Flow.LastSheetChange.Kind, "new run");
             Assert.AreEqual(-1.6f, Pos.x, 0.05f, "back at the start position");
+            _rig.Key(GameKeys.Interact);
+            Assert.AreEqual(Overlay.None, _rig.Flow.Overlay, "E closes the letter");
         }
 
         [Test]

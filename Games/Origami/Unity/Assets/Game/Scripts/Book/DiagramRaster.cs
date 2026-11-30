@@ -184,6 +184,61 @@ namespace Origami.Runtime.Book
         /// <summary>Number of rows of <see cref="RenderSymbols"/> (= <see cref="BookTexts.SymbolLabels"/>).</summary>
         internal const int SymbolRows = 6;
 
+        /// <summary>Padlock icon colours of a locked spine (C-392): brass body, ink shackle and keyhole.</summary>
+        internal static readonly Color32 LockBrass = new Color32(0xEF, 0xDD, 0xA1, 255);
+        internal static readonly Color32 LockInk = new Color32(0x2E, 0x17, 0x0A, 255);
+
+        /// <summary>The pencil crane mark of the B3 margin note (S4, CONTENT §3.4).</summary>
+        internal static readonly Color32 PencilGrey = new Color32(0x5A, 0x52, 0x4A, 255);
+
+        /// <summary>
+        /// Padlock icon on a transparent square (locked spines, C-392 / F-007 AC-08): an ink shackle ring over a brass body with an ink
+        /// keyhole. Deterministic; the caller owns the texture.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">size not in 16..2048.</exception>
+        internal static Texture2D RenderLock(int size)
+        {
+            CheckSize(size);
+            int w = size * Super;
+            var canvas = new PixelCanvas(w, w, new Color32(0, 0, 0, 0));
+            double cx = w * 0.5;
+            canvas.Ring(cx, w * 0.62, w * 0.2, w * 0.09, LockInk);                       // shackle
+            canvas.Rect((int)(w * 0.2), (int)(w * 0.1), (int)(w * 0.8), (int)(w * 0.6), LockInk);
+            canvas.Rect((int)(w * 0.25), (int)(w * 0.15), (int)(w * 0.75), (int)(w * 0.55), LockBrass);
+            canvas.Disc(cx, w * 0.38, w * 0.07, LockInk);                                // keyhole
+            canvas.Rect((int)(cx - w * 0.03), (int)(w * 0.22), (int)(cx + w * 0.03), (int)(w * 0.38), LockInk);
+            return canvas.ToTexture(Super);
+        }
+
+        /// <summary>
+        /// The paper-crane mark of the B3 margin note (S4, CONTENT §3.4 "학 표시") in pencil grey on a transparent square. The caller
+        /// owns the texture.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">size not in 16..2048.</exception>
+        internal static Texture2D RenderCrane(int size)
+        {
+            CheckSize(size);
+            int w = size * Super;
+            var canvas = new PixelCanvas(w, w, new Color32(0, 0, 0, 0));
+            double s = w * 0.42, cx = w * 0.5, cy = w * 0.5;
+            void Poly(params double[] p)
+            {
+                var xs = new List<double>();
+                var ys = new List<double>();
+                for (int i = 0; i + 1 < p.Length; i += 2)
+                {
+                    xs.Add(cx + p[i] * s);
+                    ys.Add(cy + p[i + 1] * s);
+                }
+                canvas.FillPolygon(xs, ys, PencilGrey);
+            }
+            Poly(-0.55, 0.05, 0.0, 0.95, 0.15, 0.05);                 // back wing
+            Poly(-0.6, -0.05, 0.6, -0.05, 0.15, -0.45, -0.25, -0.45); // body
+            Poly(-0.35, -0.1, -1.0, 0.55, -0.9, 0.62, -0.2, 0.0);     // neck
+            Poly(0.35, -0.1, 1.0, 0.5, 0.95, 0.58, 0.2, 0.0);         // tail
+            return canvas.ToTexture(Super);
+        }
+
         // ---------------------------------------------------------------- helpers
 
         private static void CheckSize(int size)

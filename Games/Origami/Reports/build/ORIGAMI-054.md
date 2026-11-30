@@ -1,5 +1,51 @@
 # Build / CI verification ORIGAMI-054
 
+## Run 46405288765 (head c7a6e80): the final run, success
+
+- URL: https://github.com/Junho5408/second_game/actions/runs/46405288765
+- Event and branch: push to `claude/serene-fermat-4bwjlo`.
+- Head commit: `c7a6e80a62473dc0aaccae17619fa3c331521ad4`.
+- Conclusion: **success**.
+- Coverage: the head contains every ORIGAMI-054 commit (8f53903, a87bb70, 56878ee, 4fc0321, 5fa4d38) and the fix `c057872`. The job list contains `unity (Origami)`.
+
+| Job | Id | Conclusion |
+|---|---|---|
+| detect | 141801932764 | success |
+| unity (Origami) | 141802011631 | success. Every step succeeded, including "Unity tests (EditMode + PlayMode)" and "Windows build". |
+| skipped | 141802015049 | skipped. This is expected because secrets are present. |
+| Origami Unity Test Results | 141808196399 | neutral |
+| screenshots (Origami) | 141809663017 | success. "Player shot tour (D3D11 / WARP)" and "Check shots (report-only)" both succeeded. |
+
+### Artifacts
+
+| Name | Id | Size (B) |
+|---|---|---|
+| `Origami-windows-build` | **15372221981** | 45474117 |
+| `Origami-test-results` | 15372931346 | 161550 |
+| `Origami-screenshots` | 15372107380 | 43421082 |
+| `Origami-editor-shots` | 15373810465 | 12630814 |
+
+### Results (parsed from editmode-results.xml and playmode-results.xml)
+
+| Suite | Result | Total | Passed | Failed | Inconclusive | Skipped |
+|---|---|---|---|---|---|---|
+| EditMode | Passed | 1278 | 1278 | 0 | 0 | 0 |
+| PlayMode | Passed | 453 | 450 | 0 | 3 | 0 |
+
+- **Compile:** there is no `error CS` in editmode.log or playmode.log.
+- `RenderSetupTests` passed 7/7, so BUG-ORIGAMI-054-1 is fixed.
+- **Inconclusive (allowed):** `WorkshopSmokeTests.OnGui_DrawsTheBookWithBookPanelDraw`, `WorkshopSmokeTests.OnGui_DrawsTheCentreDotWhileWalking_WithoutErrors` and `BossHudInsetTests.OnGui_DrawsTheInsetInPhase1`. All three give the reason "OnGUI was not called in this environment (batch mode without repaint)".
+- **Player tour:** `shots.json` reports status ok, exitCode 0, Direct3D11 "Microsoft Basic Render Driver", 1024x720, 32.3 s. It has 14 shots, including `boss_window` (day 13, Boss, Demands) and `boss_dragon` (day 13, Boss, Dragon, display 4). `metrics.json` has no warnings for the player boss shots.
+
+| Item | Result |
+|---|---|
+| unity-compile | pass |
+| unity-editmode | pass |
+| unity-playmode | pass |
+| unity-build | pass |
+
+---
+
 ## Run 46401768770 (head 406d6c6), the run that covers ORIGAMI-054
 
 - URL: https://github.com/Junho5408/second_game/actions/runs/46401768770

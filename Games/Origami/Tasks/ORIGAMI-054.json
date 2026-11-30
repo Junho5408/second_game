@@ -47,19 +47,20 @@
     "Fix: BUG-ORIGAMI-054-1 (RenderSetupTests day bound), scope extended",
     "fix BUG-ORIGAMI-054-1: RenderSetupTests day bound 1..RuleConstants.BossDay (Render EditMode asmdef refs Origami.Core), boss_* rows <-> boss day asserted; extracted test passes vs CI DLLs, old bound reproduces CI failure",
     "review r3 APPROVED_WITH_WARNINGS: BUG-054-1 fix OK (1..RuleConstants.BossDay, boss_* <-> day 13 both ways, days 8..12 valid v3 work days); W-8 ShotPoses private BossDay dup; unity-editmode needs CI rerun on c057872",
-    "qa r3: BUG-054-1 fix confirmed locally (verify_core 1215/1215, check_meta OK, extracted RenderSetupTests ShotPoses test passes vs CI DLLs from main tree; old bound reproduces CI failure); unity-* pending CI rerun on c057872+"
+    "qa r3: BUG-054-1 fix confirmed locally (verify_core 1215/1215, check_meta OK, extracted RenderSetupTests ShotPoses test passes vs CI DLLs from main tree; old bound reproduces CI failure); unity-* pending CI rerun on c057872+",
+    "qa r4 CI run 46405288765 (c7a6e80) success: EditMode 1278/1278, PlayMode 450/453 (3 allowed inconclusive), RenderSetupTests 7/7, build Origami-windows-build id 15372221981 (45474117 B), screenshots job success; boss_window shot shows HUD inset (phase 1), boss_dragon none (phase 2)"
   ],
   "priority": "critical",
   "result": {
     "core-tests": "pass",
     "review": "pass",
-    "unity-build": "pending",
-    "unity-compile": "pending",
-    "unity-editmode": "pending",
-    "unity-playmode": "pending"
+    "unity-build": "pass",
+    "unity-compile": "pass",
+    "unity-editmode": "pass",
+    "unity-playmode": "pass"
   },
   "retry_count": 2,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-054",
   "title": "v3 Runtime: 보스 밤 연출 (창 그림자·등불 꺼짐·HP 조각·용의 몸·새벽빛·13일 덧문)",
   "verification": [

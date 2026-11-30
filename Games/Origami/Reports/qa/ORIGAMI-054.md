@@ -1,5 +1,49 @@
 # QA ORIGAMI-054: v3 T12 Runtime boss night staging
 
+## QA r4 (CI): COMPLETED
+
+- CI run 46405288765 (head `c7a6e80`, push to `claude/serene-fermat-4bwjlo`) concluded **success**. It contains every ORIGAMI-054 commit, including the fix `c057872` (`git merge-base --is-ancestor` is true for 8f53903, a87bb70, 56878ee, 4fc0321, 5fa4d38 and c057872). The job list includes `unity (Origami)`. Details are in `Reports/build/ORIGAMI-054.md`.
+
+| Verification item | Result | Evidence |
+|---|---|---|
+| unity-compile | **pass** | Both editor runs compiled. There is no `error CS` in editmode.log or playmode.log. |
+| unity-editmode | **pass** | 1278 total: 1278 passed, 0 failed, 0 inconclusive. `RenderSetupTests` passed 7/7, so BUG-ORIGAMI-054-1 is fixed in Unity. |
+| unity-playmode | **pass** | 453 total: 450 passed, 0 failed, 3 inconclusive. The 3 inconclusive tests are exactly the allowed ones (listed below). |
+| unity-build | **pass** | `Origami-windows-build` id 15372221981, 45474117 B. |
+
+- The 3 allowed inconclusive tests all report "OnGUI was not called in this environment (batch mode without repaint)":
+  - `WorkshopSmokeTests.OnGui_DrawsTheBookWithBookPanelDraw`
+  - `WorkshopSmokeTests.OnGui_DrawsTheCentreDotWhileWalking_WithoutErrors`
+  - `BossHudInsetTests.OnGui_DrawsTheInsetInPhase1`
+- The HUD inset AC is covered by tests that passed:
+  - `BossHudInsetTests.Phase1_InsetShowsTheCurrentDemand_FollowsIt_HiddenUnderCards_AndInPhase2`
+  - `NotShownOutsideTheBossNight`
+  - `Layout_CoversNeitherThePaperNorTheSideButtons_AtTheReferenceAndSmallerScreens`
+  - `RasterPlate_EdgeCases`
+- `BossQaTests.A3_18_EscPausesTheBossNight_ContinueResumesTheSameNight` (the QA test) passed.
+- The `screenshots (Origami)` job **succeeded**. The player tour ran on D3D11 WARP and `shots.json` reports status ok and exitCode 0. `metrics.json` shows no warnings for the player shots `boss_window` and `boss_dragon`.
+
+### Player shot tour: boss shots
+
+- **Both boss shots are in the player tour.**
+  - `boss_window`: "=> day 13 mode Boss … boss Demands hp 12 lamps 3 sheets 9", display 0.
+  - `boss_dragon`: "=> day 13 mode Boss … boss Dragon hp 0 lamps 3 sheets 5", display 4.
+- `player/boss_window.png` is phase 1. The window shows the paper-plane demand silhouette as a pale outline on the dark pane, and the shutter's paper patches are visible.
+  - **The HUD inset is visible:** a framed bottom-right panel (about x 808-1007, y 538-703 at 1024x720) shows the same outline.
+  - The inset does not cover the paper or side buttons.
+  - The toast reads "종이비행기 ★3 (일치도 100%)" and the sheet counter reads 9.
+- `player/boss_dragon.png` is phase 2. It shows the open window, the moon, the paper dragon body as a white ribbon with blue folds, and the stars.
+  - **No HUD inset is shown,** which matches the AC (hidden in phase 2).
+  - The toast reads "매미 ★3 (일치도 100%)" and the sheet counter reads 5.
+- The editor `_rt` shots have mean-luminance warnings (for example "mean 0.036 outside 0.06-0.35"). That check is report-only and the warnings are known for editor RT shots. The player shots carry no warnings.
+
+### Decision
+
+- Every acceptance criterion passes, and every verification item (core-tests, review, unity-compile, unity-editmode, unity-playmode, unity-build) passes. No open bugs: BUG-ORIGAMI-054-1 is closed.
+- The open review warnings (W-2, W-3, W-5 to W-8) do not block. Status: **COMPLETED**.
+
+---
+
 ## QA r3 (fix check, local): AWAITING_UNITY
 
 - Branch `claude/serene-fermat-4bwjlo`. Fix commit `c057872`, which changes only `Tests/EditMode/Render/RenderSetupTests.cs`. Review r3 is APPROVED_WITH_WARNINGS (`e2e768b`).

@@ -93,11 +93,19 @@ namespace Origami.Tests.PlayMode.WorldTests
             return n;
         }
 
-        /// <summary>The inner part of a quota amount box (below the past-day X strokes): where the paid X shows.</summary>
+        /// <summary>
+        /// The inner part of a quota amount box (below the past-day X strokes): where the paid X shows. It is kept clear of
+        /// the cell's today frame (<see cref="CalendarView.TodayFrame"/> px from the cell edge + 1 px offset + 2 px anti-aliasing
+        /// margin), so on a quota night the red frame of "today" is not counted as a paid X (BUG-051-2, F-013 AC-03).
+        /// </summary>
         private static Rect PaidArea(int cell)
         {
             var a = CalendarView.AmountRect(cell);
-            return new Rect(a.x, a.y + 4f, a.width, 56f);
+            var r = CalendarView.CellRect(cell);
+            float clear = CalendarView.TodayFrame + 3f;
+            float x0 = Mathf.Max(a.xMin, r.xMin + clear), x1 = Mathf.Min(a.xMax, r.xMax - clear);
+            float y0 = Mathf.Max(a.yMin + 4f, r.yMin + clear), y1 = a.yMin + 60f;
+            return Rect.MinMaxRect(x0, y0, x1, y1);
         }
 
         private static bool TodayFramed(Texture2D tex, int cell)

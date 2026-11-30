@@ -1,3 +1,58 @@
+# QA ORIGAMI-051 (v3 T10 Runtime) — round 2 (fix 1)
+
+**Result: local PASS → AWAITING_UNITY** (unity-compile / unity-editmode / unity-playmode must be re-confirmed by a `unity` CI run containing `a2d76f0`).
+
+Branch worktree-wf_8f885c6e-779-2, fix commit a2d76f0 (+ ced9ec0 status, review f4a5cd5 APPROVED_WITH_WARNINGS). The fix changes only the two PlayMode test files; production code is unchanged since round 1.
+
+## Commands (round 2)
+| Command | Result |
+|---|---|
+| `bash studio/scripts/verify_core.sh Origami` | PASS — 1137/1137 |
+| `python3 studio/scripts/check_meta.py Games/Origami/Unity` | OK |
+| `python3 studio/scripts/check_scope.py Origami ORIGAMI-051` | OK |
+| Runtime (Core + Scripts) `dotnet build --no-incremental` against the CI player UnityEngine DLLs (netstandard2.1, C# 9) | 0 warnings, 0 errors |
+| PlayMode tests (all but Render/) built against that Runtime + NUnit + TestTools stub | 0 warnings, 0 errors (no CS0618 → no shim use) |
+| shim grep (`BookLayout.`, `PopularModelId`, `TotalDays`, `BuyPage`, `.PagePrice`, `OpenBook()`, `Pricing.SalePrice(`) over Scripts + Tests/PlayMode | 0 hits |
+| grep `0.8f` / "five sheets" sheet/dusk literals in Tests/PlayMode/{Workshop,World} | 0 hits |
+
+## BUG-051-1 (evening band): verified fixed (by recomputation)
+- `RuleConstants.DailySheets` = 6; production `WorkshopView.cs:448-449` sets dusk = 1 − used/DailySheets. One sheet used gives 1 − 1/6 = 0.83333. This matches the CI actual value 0.833333 from run 46376441262.
+- `WorkshopArtTests.cs:176-179` now expects `1 − 1/DailySheets` for both `DuskAlpha` and the band material alpha, with tolerance 1e-4. That is the same strength as before. A production literal `/5` would still fail the test (0.8 vs 0.8333).
+
+## BUG-051-2 (calendar paid area vs today frame): verified fixed (by pixel simulation)
+I reimplemented `CalendarView.Render`'s today frame and paid-X strokes and `WorldCanvas` (Super = 2, `Rect` with rounding, round-cap `Line`) in a standalone script: `scratchpad/cal051.py`, kept outside the repo. Then I counted red sub-pixels inside the new `PaidArea` for quota cells 3, 6, 9 and 12:
+
+| Cell | PaidArea (px) | Today frame only: full / partial red px | Paid X only: full / partial |
+|---|---|---|---|
+| 3 | 218–290 × 248–300 | 0 / 0 | 802 / 204 |
+| 6 | 506–578 × 248–300 | 0 / 0 | 802 / 204 |
+| 9 | 122–194 × 24–76 | 0 / 0 | 802 / 204 |
+| 12 | 410–482 × 24–76 | 0 / 0 | 802 / 204 |
+
+- On a quota night the today frame leaves 0 red pixels in the area, so the open-quota assert `AreEqual(0, red)` now holds. It was not weakened (§15.9 rule 2).
+- A paid X gives about 800 full red pixels, far above the `Greater(red, 20)` threshold, so the paid check still discriminates.
+- The area's top edge (amount.yMin + 60) is unchanged from round 1. The past-day X intrusion is therefore unchanged, and it only occurs in past cells, which are always paid.
+- The old area (x from cell + 6, y from cell + 8) overlapped the frame's left and bottom bands by about 600 px. This is consistent with the CI value of 600, which confirms the root-cause analysis.
+
+## Acceptance criteria (round 2)
+| # | Criterion | Result |
+|---|---|---|
+| 1 | Spec items, 0 shim refs, PlayMode green | Static checks PASS; PlayMode green **pending CI** (the 2 failing tests are fixed by recomputation) |
+| 2 | SoundBoardTests / DiagramRasterTests off shims | PASS (0 CS0618, grep 0) |
+| 3 | check_scope OK, verify_core PASS, check_meta OK | PASS |
+| 4 | BookPanelTests / FakeBookHost off shims | PASS (grep `BookLayout.` 0) |
+| 5 | 046 PlayMode red fixed; green except the known T12/OnGUI cases | **pending CI** (round 1 CI: 411/415, and only BUG-051-1/2 failed, both now addressed) |
+
+## Tests added
+None. The fix is in the existing tests; recomputation and simulation cover them.
+
+## Open / untested
+- Unity PlayMode execution of the fixed tests needs a new `unity` run with job `unity (Origami)` whose head contains a2d76f0.
+- Review W-1: `Docs/tech/ARCHITECTURE.md:212` still says "/5". This is a documentation issue outside 051's scope (architect).
+- Round-1 open items remain: `BossPageAvailable` hard-wired false, and `Scripts/Audio/README.md` is stale.
+
+---
+
 # QA ORIGAMI-051 (v3 T10 Runtime) — round 1
 
 **Result: FIX_REQUIRED** (CI run 46376441262: compile pass, EditMode 1200/1200 pass, PlayMode 411/415 with 2 failures: BUG-051-1 and BUG-051-2). The earlier local result was PASS → AWAITING_UNITY.

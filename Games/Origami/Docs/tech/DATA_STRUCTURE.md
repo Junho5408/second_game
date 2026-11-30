@@ -101,6 +101,8 @@
 
 ## D-112 책 쪽 배치 (`BookLayout`) — R-010, CONTENT §3
 
+> v2 기록: 정적 `BookLayout`은 T11(ORIGAMI-052)에서 삭제되었다(T5~T11 B1 보기 shim). 현재 쪽 배치는 D-310/C-320 `BookDefinition`(책마다 같은 공식).
+
 - 쪽 = [0 목차][1 접기 기호] + 작품마다 카탈로그 순서로 [표지, 1단계 … N단계, 완성]. N = ActionCount.
 
 | 작품 | 표지 | 단계 쪽 | 완성 |

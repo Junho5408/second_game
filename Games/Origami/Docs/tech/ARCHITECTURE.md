@@ -209,7 +209,7 @@ Runtime: UI(OrigamiGui) ─▶ Gameplay(OrigamiApp) ─▶ World, Audio, Folding
   - 조정 순서(CI 스크린숏 반복): 문·걷기 시작 샷 → `FireIntensity` +0.2 또는 `FireRange`; 침대 → `CandleIntensity` 또는 `BedTint`; 판매대 → `LanternIntensity`; 전체 → `PostVolume.PostExposure` +0.25 EV(책상·앉은 화면도 바뀜). 책상 두 빛은 승인 값이라 마지막 수단. 엄격한 밝기 기준은 `_rt`가 없는 플레이어 샷에만(DECISIONS 2026-11-29).
 - **충돌·선택에 물리 없음**: `GameObject.CreatePrimitive`·Collider·Rigidbody·`Physics.*`·`Physics2D.*`를 쓰지 않는다. 충돌은 Core `RoomMotion`(상자 수학), 종이 위 마우스는 광선–평면(`FoldTable.ScreenToPaper`), 상호작용 강조 점·책상 책 클릭은 `Bounds.IntersectRay`(C-193, C-195, critique A10).
   사실 정정(ORIGAMI-022 조사, DECISIONS 2026-11-29): `com.unity.modules.physics`는 매니페스트에 직접 적혀 있지 않지만 의존으로 **해석되어 있다**(CI 로그). 그래도 규칙은 그대로다 — Core/Bounds 계산은 dotnet·EditMode로 검증되고 물리 단계·충돌체 설정이 필요 없다.
-- 판매대 진열: `GameSnapshot.Display[i].Shape`(플레이어가 접은 상태)를 `PaperMeshBuilder`로 칸 i에 그림. 쓰레기통 종이 공 = min(실패 수, 10)개 구. 창밖은 빛을 받지 않는 밤하늘 판(`NightSky` 질감: 위 #070B16 → 지평선 #1C2A4A, 별 40개 고정, 달 원판; 창 뒤 0.6 m, **3.2 × 2.4 m** — CONTENT §6.6의 2.0 × 1.6보다 크게 해 비스듬히 봐도 빈 곳이 안 보임, DECISIONS 2026-11-29) + 저녁 띠 카드(불투명도 = 1 − 오늘 쓴 종이/5, CONTENT §6.6). 창 유리는 없다(열린 창살 창).
+- 판매대 진열: `GameSnapshot.Display[i].Shape`(플레이어가 접은 상태)를 `PaperMeshBuilder`로 칸 i에 그림. 쓰레기통 종이 공 = min(실패 수, 10)개 구. 창밖은 빛을 받지 않는 밤하늘 판(`NightSky` 질감: 위 #070B16 → 지평선 #1C2A4A, 별 40개 고정, 달 원판; 창 뒤 0.6 m, **3.2 × 2.4 m** — CONTENT §6.6의 2.0 × 1.6보다 크게 해 비스듬히 봐도 빈 곳이 안 보임, DECISIONS 2026-11-29) + 저녁 띠 카드(불투명도 = 1 − used/`RuleConstants.DailySheets`, used = clamp(`DailySheets` − `SheetsLeft`, 0, `DailySheets`) = 오늘 쓴 종이 0~6장 → 1.0~0, CONTENT §6.6 — v3 `DailySheets` 6, `WorkshopView` 구현과 같음; ORIGAMI-056 정정, 이전 판 "/5"는 v2 값). 창 유리는 없다(열린 창살 창).
 - 방 안 정보 물건(달력·종이 더미·책상 책·가격표·칠판)은 C-195(구현 029), 효과음은 C-197(구현 031). 방 부품 배치 전체는 `Scripts/Gameplay/README.md` "밤 공방 방 전체 (ORIGAMI-028)".
 
 ## 8. 외부 의존 / 엔진 기능
@@ -550,7 +550,7 @@ Assets/Game/Scenes/Generated/Resources/MatTemplates/<Name>.mat   빌드·테스�
 - **새 규칙 모듈 4개**(엔진 없음, 순수): `Run`(장·할당량·밤 정산 함수), `Endings`(엔딩 v3), `Story`(이야기 장면 표), `Boss`(보스 상태·판정 함수). 게임 상태는 여전히 `OrigamiGame` 하나가 가지고, 명령 → 결과 + 불변 스냅샷 원칙(R-001, R-019)은 그대로다.
 - **병렬 안전 이전**(A3-2): T3(책·카탈로그)과 T4(진행·경제·엔딩·이야기)는 **새 파일·새 멤버만 더하고** v2 게임 동작을 바꾸지 않는다 → 파일이 겹치지 않고 기존 테스트도 그대로 통과한다. T5가 `OrigamiGame`을 v3로 한 번에 바꾸고 v2 Core 타입을 지우며 **v2 테스트를 한 번에** v3로 옮긴다.
 - **장 다시 하기 = 상태 복사**(A3-4): 아침마다 내부 `RunData`를 복제해 둔다(디스크 없음, D18). "되돌린 상태 = 다시 적용한 상태" 시험으로 빠진 필드를 잡는다.
-- **Runtime 호환 shim**(A3-3): T5~T6이 바꾼 Core 공개 멤버 중 Runtime(`G/Scripts/`, `G/Tests/PlayMode/`)이 쓰는 것은 `[Obsolete]` 어댑터로 남겨 Unity 컴파일을 지키고, Runtime을 v3로 옮긴 뒤 T11이 지운다.
+- **Runtime 호환 shim**(A3-3): T5~T6이 바꾼 Core 공개 멤버 중 Runtime(`G/Scripts/`, `G/Tests/PlayMode/`)이 쓰는 것은 `[Obsolete]` 어댑터로 남겨 Unity 컴파일을 지키고, Runtime을 v3로 옮긴 뒤 T11이 지운다. **완료: T11(ORIGAMI-052)이 §15.6의 shim을 모두 지웠다**(`grep -rn Obsolete G/Core` 0, ORIGAMI-056 문서 동기화).
 - 새 접기 동작·새 패키지·ProjectSettings 변경 없음(D14). 판정 계산(§9 행 주사)·접기 엔진(C-103~C-107)은 그대로 — 기준 상태가 25개로 늘 뿐이다(`Finish` 1번 ≈ 25 × 8 윤곽, 브리프 §6 "cull 불필요", 성능은 T14 QA가 한 번 잰다).
 
 ### 15.1 Core 모듈 지도 (v3, `Origami.Core` 한 어셈블리 유지)
@@ -621,17 +621,17 @@ Room  ─▶ Geometry, Catalog(InteractTargets)
 |---|---|---|---|
 | `Catalog/ModelCatalog` (작품 5종 리터럴, `PopularByDay`/`PopularModelId`) | **바뀜**: 리터럴은 책 파일로, `ModelCatalog`는 `BookCatalog`의 책을 이은 작품 목록(같은 이름의 `Models`/`Find`/`IndexOf`/`ReferenceState`/`StateBeforeStep`/`Recognition` 유지). 인기 작품 표는 **삭제** | `BookCatalog.PopularBookId`, `Catalog/Books/*.cs` | T3 새 파일 → T5 전환·삭제 |
 | `Catalog/ModelDefinition.PagePrice`·`InitiallyOwned` | **삭제** (책 단위 구매) | `BookDefinition.Price`·`InitiallyOwned`, `ModelDefinition.BookId` | T5 |
-| `Catalog/BookLayout` (정적, 44쪽 한 권) | **교체** → 책마다 `BookDefinition` 쪽 배치. 정적 클래스는 Runtime shim(B1 보기)으로 남김 | `BookDefinition.PageCount/CoverPage/KindOf/ModelAt/StepAt/ClampToSpread` | T3 추가 → T5 shim → T11 삭제 |
+| `Catalog/BookLayout` (정적, 44쪽 한 권) | **교체** → 책마다 `BookDefinition` 쪽 배치. 정적 클래스는 Runtime shim(B1 보기)으로 남겼다가 **T11에서 삭제(완료)** | `BookDefinition.PageCount/CoverPage/KindOf/ModelAt/StepAt/ClampToSpread` | T3 추가 → T5 shim → T11 삭제 |
 | `Catalog/EndingIds`·`EndingDefinition`·`EndingCatalog` (E-01~E-05) | **교체** (R-018 v3) | `Endings/EndingIds`·`EndingDefinition`·`EndingCatalog` (BAD-1·BAD-2·TRUE·GOOD) | T4 추가 → T5 삭제 |
 | `Economy/EndingRules` (빈손·튤립·명인·재벌·동네) | **교체** | `Endings/EndingRules.Evaluate(사유, 돈, 책 수, 용 등급, 꺼진 등불)` | T4 → T5 삭제 |
-| `Economy/RuleConstants` `TotalDays 7`, `DailySheets 5`, `EmptyHandedMoney`·`TulipGardenCount`·`TycoonMoney` | **바뀜**: `WorkDays 12`·`BossDay 13`·… 추가(T4), `DailySheets` 6(T5), v2 엔딩 수치 삭제(T5), `TotalDays`는 shim(= 12)로 남김 | `RuleConstants` v3 (C-330) | T4 → T5 → T11(`TotalDays` 삭제) |
-| `Economy/Pricing.SalePrice(modelId, grade, day)` (인기 작품) | **교체**: `NightRules`가 판매대 순서·포화·인기 책으로 계산. 옛 오버로드는 Runtime shim(§15.6) | `Pricing.SalePrice(base, grade, popular, k)`, `NightRules.Price/Settle`, `DisplayedPiece.Price` | T4 → T5 shim → T11 삭제 |
+| `Economy/RuleConstants` `TotalDays 7`, `DailySheets 5`, `EmptyHandedMoney`·`TulipGardenCount`·`TycoonMoney` | **바뀜**: `WorkDays 12`·`BossDay 13`·… 추가(T4), `DailySheets` 6(T5), v2 엔딩 수치 삭제(T5), `TotalDays`는 shim(= 12)로 남겼다가 **T11에서 삭제(완료)** | `RuleConstants` v3 (C-330) | T4 → T5 → T11(`TotalDays` 삭제) |
+| `Economy/Pricing.SalePrice(modelId, grade, day)` (인기 작품) | **교체**: `NightRules`가 판매대 순서·포화·인기 책으로 계산. 옛 오버로드는 Runtime shim(§15.6) — **T11에서 삭제(완료)** | `Pricing.SalePrice(base, grade, popular, k)`, `NightRules.Price/Settle`, `DisplayedPiece.Price` | T4 → T5 shim → T11 삭제 |
 | `Economy/RunEndReason.Completed` (7일 완주) | **삭제** (값 1은 비워 둠) | QuotaFailed 3, BossLost 4, BossWon 5 | T4 추가 → T5 삭제 |
 | `Economy/CompletionCounts` (5종) | **이식**: 같은 API, 크기 = `ModelCatalog.Models.Count` | + `SalesCounts`(신설) | T5 |
-| `Game/OrigamiGame.BuyPage`, `OpenBook()`, 7일 정산, `RejectReason.UnknownModel` | **교체** | `BuyBook(b)`, `OpenBook(b)`, `Sleep` v3, `RestoreChapter`, (T6) `StartBoss`·`BuyLampOil`; `UnknownBook`·`NotAvailable`·`NoRetry` | T5 (shim: `BuyPage`·`OpenBook()` → T11 삭제) |
-| `Game/GameSnapshot.OwnedModelIds`·`BookPage`·`PopularModelId` | `OwnedModelIds`(= 보유 책의 작품, 카탈로그 순서)·`BookPage`(= 현재 책의 쪽)는 **뜻을 이어 유지**. `PopularModelId`는 shim(항상 null) | `OwnedBookIds`, `CurrentBookId`, `PageOf(b)`, `PopularBookId`, … (C-351) | T5 → T11(`PopularModelId` 삭제) |
+| `Game/OrigamiGame.BuyPage`, `OpenBook()`, 7일 정산, `RejectReason.UnknownModel` | **교체** | `BuyBook(b)`, `OpenBook(b)`, `Sleep` v3, `RestoreChapter`, (T6) `StartBoss`·`BuyLampOil`; `UnknownBook`·`NotAvailable`·`NoRetry` | T5 (shim: `BuyPage`·`OpenBook()` → T11 삭제, 완료) |
+| `Game/GameSnapshot.OwnedModelIds`·`BookPage`·`PopularModelId` | `OwnedModelIds`(= 보유 책의 작품, 카탈로그 순서)·`BookPage`(= 현재 책의 쪽)는 **뜻을 이어 유지**. `PopularModelId`는 shim(항상 null) — **T11에서 삭제(완료)** | `OwnedBookIds`, `CurrentBookId`, `PageOf(b)`, `PopularBookId`, … (C-351) | T5 → T11(`PopularModelId` 삭제) |
 | `Game/SettlementResult.NextPopularModelId` | **삭제**(Runtime 미사용) | `NextPopularBookId`, `Quota`, `NextDay` | T5 |
-| `Book/BookPages.Get(page, ownedModelIds)`, `CoverInfo.PagePrice/Owned/Buyable`, `ContentsEntry.PagePrice/Owned` | **교체**: 책 단위. v2 멤버는 Runtime shim | `BookPages.Get(bookId, page, ownedBookIds)`, `BookContents` | T3 추가 → T5 shim → T11 삭제 |
+| `Book/BookPages.Get(page, ownedModelIds)`, `CoverInfo.PagePrice/Owned/Buyable`, `ContentsEntry.PagePrice/Owned` | **교체**: 책 단위. v2 멤버는 Runtime shim — **T11에서 삭제(완료)** | `BookPages.Get(bookId, page, ownedBookIds)`, `BookContents` | T3 추가 → T5 shim → T11 삭제 |
 | `Texts/GameTexts` 문구 (7일, "이미 가진 페이지예요", 인기 작품) | **바뀜** | C-370 | T5 → T6 |
 | `Screens/ScreenFlow` (`BuyPage`, `OpenBook()`, 덮개 4종) | **바뀜**: + 이야기·편지 덮개, 다시 하기, (T6) 보스 키 | C-371 | T5 → T6 → T11 |
 | `Room/Interaction.Nearest(pos)` | **확장**: 문 후보, 13일 침대 제외 | `Nearest(pos, day)` (+ v2 오버로드 = 1~12일과 같음, 유지) | T5 |
@@ -639,11 +639,13 @@ Room  ─▶ Geometry, Catalog(InteractTargets)
 | v2 Core 테스트 | §15.9 표대로 이전(대부분 고쳐 씀, 규칙이 없어진 것만 삭제 + 대체 시험 명시) | — | T5 (책 v3 시험은 T3) |
 | Runtime 책 화면·월드 소품·결과 화면 | **바뀜** | C-392~C-395, C-399 | T10~T12 |
 
-### 15.6 Runtime 호환 shim (A3-3) — T5가 만들고 T11이 지운다
+### 15.6 Runtime 호환 shim (A3-3) — T5가 만들고 T11이 지운다 (**기록 — 모두 삭제됨**)
+
+> **현재 상태(ORIGAMI-056 동기화)**: 아래 표의 shim은 **하나도 코드에 없다.** T5(ORIGAMI-047)가 만들었고 T11(ORIGAMI-052)이 Runtime·PlayMode를 대체 멤버로 옮긴 뒤 모두 지웠다(`grep -rn Obsolete G/Core` → 0, `GT/Game/V3ShimTests.cs` 함께 삭제, 쓰이지 않는 `GT/Game/ShimAssert.cs`·`Core/Book/BookPage.cs`의 옛 주석은 ORIGAMI-054가 정리). 이 절은 이전 기록이고, 현재 공개 표면은 INTERFACE_CONTRACTS C-320~C-371의 "대체" 열 멤버뿐이다. 새 shim을 만들지 않는다(CODING_CONVENTION "호환 shim").
 
 규칙: T5(그리고 T6)가 바꾸거나 지우는 Core 공개 멤버 중 **작업 시작 시점에 `G/Scripts/` 또는 `G/Tests/PlayMode/`가 참조하는 것**은 지우지 않고 아래 뜻의 `[Obsolete("v3 shim — T11에서 삭제: <대체>")]` 멤버로 남긴다(확인 명령: `grep -rn "<멤버>" G/Scripts G/Tests/PlayMode`). shim은 컴파일과 "예외 없이 그럴듯하게 동작"만 보장한다(PlayMode 결과는 T10 전까지 게이트가 아님, §15.10). **Core 테스트(`GT/`)는 shim을 부르지 않는다**(리뷰가 dotnet 빌드 경고 CS0618이 `GT/`에서 0개인지 본다).
 
-| shim | v3 뜻 | 소비자 (2026-11-30 조사) | 대체 (T10/T11이 옮김) |
+| shim (**삭제됨**, ORIGAMI-052) | v3 뜻 (당시) | 소비자 (2026-11-30 조사, 당시) | 대체 (T10/T11이 옮김 — 지금 쓰는 멤버) |
 |---|---|---|---|
 | `BookLayout` 정적 전부(`PageCount`, `ClampToSpread`, `CoverPage`, `KindOf`, `ModelAt`, `StepAt`, `ContentsPage`, `SymbolsPage`) | B1 한 권 보기. `CoverPage(id)`: 그 작품이 B1에 없으면 0 | `Book/BookPanel`, `World/BoardView`, PlayMode `Book/DiagramRasterTests`(`PageCount`) | `BookCatalog.Find(b)` 쪽 배치 |
 | `BookPages.Get(int page, IEnumerable<string> ownedModelIds)` | `Get(B1, page, 보유 책)`(보유 책 = 받은 작품들의 책) | `Book/BookPanel`, `World/BoardView`, PlayMode `Book/DiagramRasterTests` | `Get(bookId, page, ownedBookIds)` |
@@ -654,7 +656,7 @@ Room  ─▶ Geometry, Catalog(InteractTargets)
 | `RuleConstants.TotalDays` | = `WorkDays` (12) | `Gameplay/OrigamiApp`, `World/CalendarView` | `WorkDays`, `BossDay` |
 | `Pricing.SalePrice(string modelId, Grade grade, int day)` | `SalePrice(기본가, grade, BookOf(m) == PopularBookId(day), 1)` — 포화 없음(k = 1), 13일 = 인기 없음. 모르는 ID → ArgumentException, day ∉ 1..13 → ArgumentOutOfRangeException | `World/PriceTagsView`, PlayMode `WorldPropsTests`·`WorkshopScreensTests` | `DisplayedPiece.Price` |
 
-- 위 표에 없는 멤버를 Runtime이 쓰고 있으면 같은 규칙으로 shim을 더하고 완료 보고에 적는다. 계약(C-3xx)에 shim은 "삭제 예정"으로만 적고 새 코드는 쓰지 않는다.
+- (이전 기간 규칙, 종료) 위 표에 없는 멤버를 Runtime이 쓰고 있으면 같은 규칙으로 shim을 더하고 완료 보고에 적었다. T11 이후 shim 기간은 끝났다 — 계약(C-3xx)에는 shim을 현재 멤버로 적지 않고 "삭제됨(기록)"으로만 남긴다.
 
 ### 15.7 아키텍처 결정 (Orchestrator가 `Docs/DECISIONS.md`에 옮겨 적을 것)
 
@@ -678,6 +680,8 @@ Room  ─▶ Geometry, Catalog(InteractTargets)
 | A3-16 | 이야기 덮개 순서: 정산 덮개 → 영수증(S3·S5·S7·S8) → (종료면) 결과. 보스 승리: S11 → 결과. `ScreenFlow` 생성·`ConfirmNewRun` 직후 S1 덮개 | F-015 기대 동작, F-012 |
 | A3-17 | 결과 화면 Enter = 첫 버튼: BAD-1·BAD-2 → `RestoreChapter`, GOOD·TRUE → `ConfirmNewRun` | F-012 AC-09 |
 | A3-18 | 보스 중 일시정지 덮개는 열 수 있다(걷기 ∨ 보스). 메뉴 = 계속 / 처음부터 | F-016 "끄는 중이 아닐 때 Esc = 일시정지" |
+| A3-19 | (ORIGAMI-056, 리뷰 052 W-2) 정산 덮개의 할당량 줄 강조(F-011 AC-09)는 **Core 플래그를 더하지 않고** Runtime이 문구 머리 `"빚 "`로 찾는다: `settlement.Quota.Status ≠ None` ∧ 줄이 Ordinal `StartsWith("빚 ")`. 이를 위해 C-370은 "`SettlementLines`에서 `빚 `(빚 + 공백)으로 시작하는 줄은 할당량 줄 하나뿐"을 **형식 불변식**으로 고정한다. 그 머리를 바꾸는 작업은 같은 작업에서 `OrigamiGui.QuotaLinePrefix`와 PlayMode 강조 시험을 함께 고친다 | 할당량 줄은 이미 C-370 형식이 정한 고정 머리를 갖고, 다른 줄(`{d}일차 정산`, 작품 이름 줄, `빚을 갚지 못했어요` — "빚을"이라 공백 없음)과 겹치지 않는다. Core 표면(`GameTexts.QuotaLine` 등)을 늘리면 서피스 시험·계약 변경이 따르는데 얻는 것은 문구 변경 감지뿐이고, 그것은 PlayMode 강조 시험(`EmphasizedLines`)이 이미 잡는다. 표면 변경이 필요해지면(예: 문구 지역화) 그때 C-370에 줄 종류 표를 더한다 |
+| A3-20 | (ORIGAMI-056, 리뷰 052 W-3) 덮개·버튼의 **화면 꾸밈 글**(제목·버튼 이름)은 Runtime `WorkshopTexts`(`Origami.Runtime.UI`)가 가진다: 이야기 카드 제목 `"편지"`(S1)·`"밤손님"`(S9·S11)·`"영수증 · Q원"`(S3·S5·S7·S8, Q = 낸 할당량), 편지 목록 버튼 `"첫 편지"`/`"영수증 n"`, 13일 판매대 버튼 `"기름 사기(100)"`(= `"기름 사기(" + LampOilPrice + ")"`, CONTENT §6.8·§6.10 표기). 규칙 문장(이야기 문구, 정산·판매대·결과 줄, 거부 문구)은 그대로 Core(`StoryCatalog`, `GameTexts`)만 가진다. 꾸밈 글은 R-024 글 분량(536자, 이야기·엔딩 문장)에 세지 않는다 | 이 글들은 규칙 상태를 담지 않는 표시용 이름이라 Core 시험 대상이 아니고(C-194 v2 `WorkshopTexts`와 같은 원칙), PlayMode 시험이 문자열을 단언한다. 버튼 표기는 기획 정본(CONTENT §6.8·§6.10 "기름 사기(100)")을 따른다 — GAME_RULES R-026의 "등불 기름 100" 문구는 버튼 이름이 아니라 버튼이 무엇인지에 대한 설명으로 읽고, 기획 문서 표기 정리는 game-designer 후속(완료 보고에 적음) |
 
 ### 15.8 구현 계획 T3~T13 (Orchestrator가 `task.py new`로 만든다)
 

@@ -115,7 +115,7 @@
 ### Core
 - 의존은 ARCHITECTURE §15.2만. 특히 **`Run`·`Endings`·`Story`는 `Catalog`를 `using`하지 않는다**(작품·책은 문자열 ID·정수로 받는다). `Boss`는 `Game`을 모른다.
 - **추가만 작업(A3-2, T3·T4)**: 새 파일·새 타입·새 오버로드·새 상수·enum 끝의 새 값만 더한다. 기존 공개 멤버의 값·시그니처·동작, 기존 시험 파일(작업 파일의 서피스 시험 제외)을 바꾸지 않는다. 바꿔야 하면 멈추고 계약 변경을 요청한다.
-- **호환 shim(A3-3)**: `[Obsolete("v3 shim — T11에서 삭제: <대체 멤버>")]` 형식만. shim은 v3 멤버를 부르는 한두 줄 어댑터이고 자기 규칙을 갖지 않는다. 새 코드(Core·Runtime)는 shim을 부르지 않고, **`Tests/EditMode/Core/`는 shim을 부르지 않는다**(dotnet 빌드 경고 CS0618이 시험 프로젝트에서 0개). `Obsolete`는 shim 말고는 쓰지 않는다.
+- **호환 shim(A3-3) — 기간 종료**: T11(ORIGAMI-052)이 shim을 모두 지웠다(`grep -rn Obsolete G/Core` 0). 이후 Core에 `[Obsolete]`를 새로 두지 않는다(공개 멤버를 바꾸거나 지우려면 계약 변경 요청 → architect가 영향 분석). 아래는 이전 기간 규칙의 기록: `[Obsolete("v3 shim — T11에서 삭제: <대체 멤버>")]` 형식만. shim은 v3 멤버를 부르는 한두 줄 어댑터이고 자기 규칙을 갖지 않는다. 새 코드(Core·Runtime)는 shim을 부르지 않고, **`Tests/EditMode/Core/`는 shim을 부르지 않는다**(dotnet 빌드 경고 CS0618이 시험 프로젝트에서 0개). `Obsolete`는 shim 말고는 쓰지 않는다.
 - 작품 자료(D-312): 책마다 `Core/Catalog/Books/BookN.cs` 하나, 도우미는 `BookAuthoring` 것만(작품 파일 안에서 기하 도우미를 새로 만들지 않는다). 놓는 점은 CONTENT §2 숫자 리터럴 또는 `T`가 든 식 그대로, cup만 Python `repr` 리터럴. 작품 파일 사이에 참조가 없게 한다(앞부분이 같은 작품은 `BookAuthoring`의 기본형 배열을 각자 이어 붙인다).
 - 카탈로그 순서·쪽 번호·판매가는 **계산**한다(`Order`·`PageCount`·`CoverPage`·`NightRules.Price`). 코드에 쪽 번호·순서 번호·가격 결과를 리터럴로 쓰지 않는다(시험의 기대값은 예외).
 - 장 스냅숏(A3-4): 스냅숏에 들어가는 상태는 internal `RunData` 한 곳에만 둔다. `OrigamiGame`에 새 지속 필드를 더할 때는 "스냅숏 안(RunData)인가, 장면 상태인가"를 정하고 D-320 표와 되돌리기 시험을 같이 고친다. `Clone()`은 가변 컬렉션을 깊게 복사한다.

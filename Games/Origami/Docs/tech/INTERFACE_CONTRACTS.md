@@ -1,6 +1,8 @@
 # Origami 인터페이스 계약 (v3 — v2 계약 위에 C-3xx를 더함)
 
 > **v3 개정: ORIGAMI-042.** v3 신설·교체 계약은 아래 **「v3 계약 (C-3xx)」** 절이다. v2 계약 중 C-120(카탈로그)·C-130(경제)·C-150/C-151(게임)·C-160(책 쪽)·C-170(문구)·C-171(화면 흐름)·C-180(방)은 C-320·C-330·C-350/C-351·C-321·C-370·C-371·C-380이 **T5부터 대체**한다(그 전까지 v2 코드가 그대로 돌고, T3·T4는 C-3xx의 새 표면만 더한다 — ARCHITECTURE A3-2). C-101~C-110(접기·판정)·C-140(튜토리얼)·C-190~C-198(Runtime)은 v3에서도 유효하며, Runtime 보완은 C-392~C-399. 이전 순서·shim은 ARCHITECTURE §15.5·§15.6.
+>
+> **ORIGAMI-056 동기화(v3 T11 이후)**: §15.6의 Runtime 호환 shim은 T11(ORIGAMI-052)에서 **모두 삭제**되었다(`grep -rn Obsolete G/Core` 0). 아래 계약에서 `[shim T5→T11]` 줄은 지우고 "삭제됨(기록)" 주석으로만 남겼다. C-1xx 중 위에서 "대체"된 절(C-120 등)은 v2 기록이며 현재 공개 표면이 아니다.
 
 > 담당: architect · 기준 태스크: ORIGAMI-008. v1 계약 C-001~C-031(ORIGAMI-002)은 **폐기**되었다(v1 코드는 ORIGAMI-014에서 삭제, ARCHITECTURE §10).
 > v2 계약 번호는 C-1xx다. public 시그니처는 고정이다. 구현자는 private/internal 멤버를 자유롭게 추가할 수 있지만
@@ -445,6 +447,8 @@ public static class Recognizer
 
 ## C-120 카탈로그 (`Origami.Core.Catalog`) — 값은 DATA_STRUCTURE D-110~D-115 (= CONTENT_SPECS)
 
+> **v2 기록 — 현재 표면 아님.** C-320이 대체했다. 아래 중 `ModelDefinition.PagePrice`·`InitiallyOwned`, `ModelCatalog.PopularByDay`·`PopularModelId`, v2 `EndingIds`·`EndingDefinition`·`EndingCatalog`는 T5(ORIGAMI-047)에서, 정적 `BookLayout`(T5~T11 동안 B1 보기 shim)은 T11(ORIGAMI-052)에서 **삭제**되었다. 현재 쪽 배치는 `BookDefinition`(C-320)이다.
+
 ```csharp
 public static class ModelIds { public const string Plane = "plane", House = "house", Tulip = "tulip", Dog = "dog", Cicada = "cicada"; }
 
@@ -487,16 +491,8 @@ public static class InteractTargets
 
 public enum BookPageKind { Contents = 0, Symbols = 1, Cover = 2, Step = 3, Complete = 4 }
 
-public static class BookLayout      // R-010 쪽 배치 (CONTENT §3)
-{
-    public const int ContentsPage = 0, SymbolsPage = 1;
-    public static int PageCount { get; }                   // 2 + Σ(ActionCount + 2) = 44
-    public static int CoverPage(string modelId);           // plane 2, house 10, tulip 17, dog 24, cicada 32. 모르는 ID → ArgumentException
-    public static BookPageKind KindOf(int page);           // 범위 밖 → ArgumentOutOfRangeException
-    public static string ModelAt(int page);                // 0·1 → null
-    public static int StepAt(int page);                    // Step 쪽의 1-based 단계 번호, 그 밖 0
-    public static int ClampToSpread(int page);             // p를 [0, PageCount−1]로 맞춘 뒤 p − p mod 2 (R-010 TurnPage)
-}
+// [삭제됨 — T11, ORIGAMI-052] public static class BookLayout (v2 44쪽 한 권 배치: ContentsPage, SymbolsPage, PageCount, CoverPage, KindOf, ModelAt, StepAt, ClampToSpread)
+//   → 대체: BookCatalog.Find(b)의 BookDefinition 같은 이름 멤버 (C-320)
 ```
 
 - 기준 순서의 수치 표기(D-111): 종이비행기의 k = 1 − √2, x₀ = 2·tan(π/8)는 **계산값**(반올림 없음), 튤립·매미의 놓는 점은 CONTENT §2의 **6자리 리터럴**(Python `_tip`이 `_r6`로 반올림한 값)을 쓴다. 그래야 J 값·AC 넓이가 Python과 같다.
@@ -1525,7 +1521,7 @@ public sealed class ShotTour : MonoBehaviour   // 공개 상수·Report/Entry �
 ## v3 계약 (C-3xx) — ORIGAMI-042
 
 **공통**: v2 공통 규칙(C# 9 / netstandard2.1, `UnityEngine` 없음, 시계·난수·정적 가변 상태 금지, 좌표 `double`, 돈·개수 `int`, 명령은 예외 대신 거부, 순수 함수의 잘못된 인자는 `ArgumentException` 계열, 목록은 읽기 전용 복사본, 서피스 시험으로 표면 고정)이 그대로다. 문자열 비교는 Ordinal.
-**작업 표시**: 각 멤버 줄 끝의 `[T3]`·`[T4]`·`[T5]`·`[T6]`는 그 멤버를 **만드는** 작업이다. `[T5 삭제]`·`[shim T5→T11]`은 ARCHITECTURE §15.5·§15.6. T3·T4는 표시된 것만 더하고 기존 멤버를 바꾸지 않는다(A3-2).
+**작업 표시**: 각 멤버 줄 끝의 `[T3]`·`[T4]`·`[T5]`·`[T6]`는 그 멤버를 **만드는** 작업이다. `[T5 삭제]`는 ARCHITECTURE §15.5. `[shim T5→T11]`이던 멤버는 T11(ORIGAMI-052)에서 모두 지워져 "`[T11 삭제됨]`" 주석으로만 남는다(§15.6 기록). T3·T4는 표시된 것만 더하고 기존 멤버를 바꾸지 않는다(A3-2).
 
 ---
 
@@ -1633,11 +1629,11 @@ public static class BookPages
     public static BookPage Get(string bookId, int page, IEnumerable<string> ownedBookIds);   // [T3]
     //   bookId 모름·null → ArgumentException, page ∉ [0, PageCount − 1] → ArgumentOutOfRangeException, ownedBookIds null → ArgumentNullException.
     //   readable = (bookId == BOSS) ∨ ownedBookIds에 bookId가 있음 (null·모르는·중복 원소 무시). 순수 함수.
-    public static BookPage Get(int page, IEnumerable<string> ownedModelIds);                  // v2 — [shim T5→T11]: Get(B1, page, 받은 작품들의 책)
+    // [T11 삭제됨] v2 Get(int page, IEnumerable<string> ownedModelIds) — 대체: 위 Get(bookId, page, ownedBookIds)
 }
 public sealed class BookPage   // v2 멤버 그대로 + [T3] 아래 셋
 {
-    public string BookId { get; }             // 이 쪽의 책 (v2 Get이 만든 쪽 = B1). T3~T5 사이 v2 Get(int, …)은 BookId = B1을 채우지만 내용은 여전히 v2 44쪽 책이다(T5가 v3 B1 27쪽으로 바꿈) — 무해, 그 사이 BookId를 v3 쪽 수와 맞춰 쓰지 말 것
+    public string BookId { get; }             // 이 쪽의 책 (= Get의 bookId)
     public BookContents Book { get; }         // 0쪽(Contents·Note)만, 그 밖 null
     public string NoteBeatId { get; }         // Note 쪽 = "S10", 그 밖 null
     // Index, Kind, ModelId, Sealed, StepNumber, StepTotal, StepLabel, Diagram, Cover, CompleteShape, Contents — 뜻은 아래
@@ -1654,10 +1650,10 @@ public sealed class ContentsEntry   // v2 + [T3] Silhouette, RotationDeg
 {
     public string ModelId { get; } public string Name { get; } public int CoverPage { get; }   // CoverPage = 그 책 안의 표지 쪽
     public PaperState Silhouette { get; } public double RotationDeg { get; }                    // [T3] 기준 상태·표지 회전 (잠긴 책 표지의 회색 실루엣)
-    public bool Owned { get; } public int PagePrice { get; }   // [shim T5→T11] = 책 보유 / 책 값
+    // [T11 삭제됨] Owned, PagePrice — 대체: BookContents.Owned / Price
 }
-// CoverInfo: v2 그대로 (ModelId, Name, Silhouette, RotationDeg, Difficulty, ActionCount, Techniques, BasePrice).
-//   PagePrice·Owned·Buyable은 [shim T5→T11]: v3 Get에서는 책 값 / true / false (표지는 읽을 수 있는 책에서만 보임).
+// CoverInfo: ModelId, Name, Silhouette, RotationDeg, Difficulty, ActionCount, Techniques, BasePrice (표지는 읽을 수 있는 책에서만 보임).
+//   [T11 삭제됨] PagePrice·Owned·Buyable — 대체: 0쪽 BookContents.Price / Owned / Buyable.
 ```
 
 **v3 `Get(b, p, 보유 책)` 쪽 규칙** (F-007, CONTENT §3.2)
@@ -1690,7 +1686,7 @@ public static class RuleConstants   // 규칙 수치는 여기 한 곳 (할당�
     public const int LampOilPrice = 100, LampOilMax = 1, LampOilBossSheets = 2;        // [T4]
     public const int BossHp = 12, BossLamps = 3, BossSheets = 9, BossDemandCount = 4;  // [T4]
     public const int EpilogueMoney = 300;                                              // [T4]
-    // [T5 삭제] EmptyHandedMoney, TulipGardenCount, TycoonMoney.  TotalDays = 7 → [T5] [Obsolete] = WorkDays → [T11 삭제]
+    // [T5 삭제] EmptyHandedMoney, TulipGardenCount, TycoonMoney.  [T11 삭제됨] TotalDays (T5~T11 shim = WorkDays) — 대체: WorkDays, BossDay
 }
 public static class Pricing
 {
@@ -1700,7 +1696,7 @@ public static class Pricing
     public static int SalePrice(int basePrice, Grade grade, bool popular, int copyIndex);
     //   [T4] floor(floor(base × GradePct × (popular ? 150 : 100) / 10000) × SaturationPct(k) / 100). 정수 연산(곱 후 내림). 최대 곱 52 × 150 × 150 = 1,170,000
     //   base < 0·grade 무효·k < 1 → ArgumentOutOfRangeException
-    [Obsolete] public static int SalePrice(string modelId, Grade grade, int day);      // [shim T5→T11] k = 1, 인기 = 그 작품의 책이 그날 인기 책 (ARCHITECTURE §15.6)
+    // [T11 삭제됨] SalePrice(string modelId, Grade grade, int day) — 대체: DisplayedPiece.Price (NightRules.Price)
 }
 public enum RunEndReason { None = 0, Completed = 1 /* [T5 삭제] */, Bankrupt = 2, QuotaFailed = 3 /* [T4] */, BossLost = 4 /* [T4] */, BossWon = 5 /* [T4] */ }   // A3-9
 public sealed class CompletionCounts : IEquatable<CompletionCounts>   // [T5] API 그대로, 크기 = ModelCatalog.Models.Count × 3
@@ -1818,7 +1814,7 @@ public sealed class StoryBeat
 }
 public static class StoryCatalog
 {
-    public const string LastPageTitle = "마지막 쪽 — 용";             // S10 덮개 제목 (8자, 글 분량 535자에 포함)
+    public const string LastPageTitle = "마지막 쪽 — 용";             // S10 덮개 제목 (9자, 글 분량 합계 536자에 포함 — 리뷰 045 W-1·046 W-3 정정, 코드 주석·시험과 같음)
     public static IReadOnlyList<StoryBeat> Beats { get; }            // S1..S11
     public static StoryBeat Find(string id);                         // 모르는 ID·null → null
     public static IReadOnlyList<string> Fire(StoryTriggerKind trigger, int number, string bookId, IEnumerable<string> alreadyFired);
@@ -1826,7 +1822,7 @@ public static class StoryCatalog
     //   alreadyFired에 없는 장면 ID를 표 순서로. alreadyFired null → ArgumentNullException. 상태 없음(기록은 OrigamiGame).
 }
 ```
-- 기대: `Fire(DayMorning, 1, null, [])` = [S1, S2], `Fire(DayMorning, 8, …)` = [S6], `Fire(QuotaPaid, 3, …)` = [S7], `Fire(BookFirstOpen, 0, "B3", [S1, S2])` = [S4], 이미 발동한 장면은 빈 목록. 문구 있는 9개(S1·S3·S4·S5·S7·S8·S9·S10·S11) 글자 수 합 = 339(공백·문장부호 포함, F-015 AC-01).
+- 기대: `Fire(DayMorning, 1, null, [])` = [S1, S2], `Fire(DayMorning, 8, …)` = [S6], `Fire(QuotaPaid, 3, …)` = [S7], `Fire(BookFirstOpen, 0, "B3", [S1, S2])` = [S4], 이미 발동한 장면은 빈 목록. 문구 있는 9개(S1·S3·S4·S5·S7·S8·S9·S10·S11) 글자 수 합 = 339(공백·문장부호 포함, F-015 AC-01). `LastPageTitle.Length` = 9("마지막", 공백, "쪽", 공백, "—", 공백, "용"). 글 분량 합계 = 339 + 엔딩 문구·덧붙는 줄 188 + 9 = **536**자(예산 600 안). GAME_RULES R-024의 "8자 / 535자" 표기는 옛 계산이다(기획 문서 정정은 game-designer 후속).
 
 ---
 
@@ -1855,8 +1851,7 @@ public sealed class OrigamiGame
     public CommandResult RestoreChapter();        // [T5]
     public CommandResult BuyLampOil();            // [T6]
     public CommandResult StartBoss();             // [T6]
-    [Obsolete] public CommandResult OpenBook();   // [shim T5→T11] = OpenBook(null)
-    [Obsolete] public CommandResult BuyPage(string modelId);   // [shim T5→T11] = BuyBook(BookCatalog.BookOf(modelId))
+    // [T11 삭제됨] OpenBook() — 대체: OpenBook(null).  BuyPage(string modelId) — 대체: BuyBook(bookId)
 }
 ```
 
@@ -1953,7 +1948,7 @@ public sealed class GameSnapshot
     public RunEndReason EndReason { get; } public string EndingId { get; }
     public bool Epilogue { get; }                            // [T5] 덧붙는 줄
     public bool IsEnded { get; }
-    [Obsolete] public string PopularModelId { get; }         // [shim T5→T11] 항상 null
+    // [T11 삭제됨] PopularModelId (T5~T11 shim, 항상 null) — 대체: PopularBookId
 }
 ```
 
@@ -2053,6 +2048,7 @@ public static class GameTexts
 | `ResultButtons(s)` | BAD-1 [`이 장 다시 하기 ({RetryChapter}장)`, `처음부터`], BAD-2 [`마지막 밤 다시 하기`, `처음부터`], TRUE·GOOD [`처음부터`] |
 
 - 인자 null → `ArgumentNullException`(v2와 같음). 반환 목록은 읽기 전용 복사본.
+- **할당량 줄 형식 불변식**(ORIGAMI-056, ARCHITECTURE A3-19): `SettlementLines(r)`에서 `"빚 "`(빚 + 공백 한 칸)으로 시작하는 줄은 `r.Quota.Status ≠ None`일 때의 할당량 줄(Paid `빚 {Q}원 냄 → …` / Failed `빚 {Q}원 — 모자람 …`) **하나뿐**이고, Status None이면 그런 줄이 없다. Runtime C-394가 이 머리로 강조할 줄을 찾으므로, 이 머리를 바꾸는 작업은 `OrigamiGui.QuotaLinePrefix`와 PlayMode 강조 시험을 같은 작업에서 고친다(Core 표면에 할당량 줄 플래그는 두지 않는다).
 
 ## C-371 v3 화면 흐름 (`Origami.Core.Screens`) — R-003, R-004, R-023, R-024, F-003, F-012 AC-09, F-015, F-016 [T5, 보스 T6]
 
@@ -2074,8 +2070,7 @@ public sealed class ScreenFlow   // v2 멤버 + 아래
     public void OpenLetters();                           // [T5] Walking ∧ 덮개 없음 → Letters
     public void SelectLetter(string beatId);             // [T5] Letters에서 LetterIds의 값만 (그 밖 무시)
     public void CloseLetters();                          // [T5] Letters → None
-    [Obsolete] public CommandResult OpenBook();          // [shim T5→T11]
-    [Obsolete] public CommandResult BuyPage(string modelId);   // [shim T5→T11]
+    // [T11 삭제됨] OpenBook(), BuyPage(string modelId) — 대체: OpenBook(string), BuyBook(string)
     // ToggleBook: Seated·Boss에서 책 펼침이면 CloseBook, 아니면 OpenBook(null)
 }
 ```
@@ -2135,8 +2130,10 @@ public interface IBookHost   // v3로 교체 (FakeBookHost·BookHostAdapter 같�
 
 ## C-394 `OrigamiGui` v3 (`Origami.Runtime.UI`) — F-011 AC-08·AC-09, F-012 AC-09, F-013, F-015 AC-06, F-016 [T10 → T11 → T12]
 
-- 덮개: Story(종이 질감 카드, 문구 = `StoryCatalog.Find(CurrentBeatId).Text`, S10은 제목 `LastPageTitle`, "E / Esc: 닫기") — **T10은 카드 + 문구 + 닫기 안내(최소)**, T11이 모양 완성. Letters(목록 버튼 → `SelectLetter`, 고른 문구 표시). Settlement(`SettlementLines`, 할당량 줄 강조). Result(`ResultLines` + `ResultButtons` → 첫 버튼 `RestoreChapter`(CanRestore) / `ConfirmNewRun`).
-- 판매대 보기: `CounterLines`, 13일 "등불 기름 100" 버튼 → `BuyLampOil`(T11).
+- 덮개: Story(종이 질감 카드, 문구 = `StoryCatalog.Find(CurrentBeatId).Text`, "E / Esc: 닫기") — **T10은 카드 + 문구 + 닫기 안내(최소)**, T11이 모양 완성. 카드 제목(T11 구현): S1 `WorkshopTexts.LetterTitle` "편지"(+ 붉은 밀랍 점), S3·S5·S7·S8 `WorkshopTexts.ReceiptTitle(Q)` "영수증 · Q원"(Q = 그 번호의 `RunCalendar.Quotas` 금액, + 동전), S9·S11 `WorkshopTexts.GuestTitle` "밤손님", S10 `StoryCatalog.LastPageTitle`, 그 밖 "". Letters(제목 `LettersTitle` "편지", `LetterIds`마다 버튼 `LetterLabel` — S1 "첫 편지", 영수증 "영수증 n"(n = 목록 위치) → `SelectLetter`, 고른 문구 표시, "닫기"). Settlement(`SettlementLines`, 할당량 줄 강조 — 아래). Result(`ResultLines` + `ResultButtons` → 첫 버튼 `RestoreChapter`(CanRestore) / `ConfirmNewRun`).
+- **할당량 줄 강조**(F-011 AC-09, 결정 A3-19): `PendingSettlement.Quota.Status ≠ None` ∧ 줄이 Ordinal `StartsWith("빚 ")`(= `OrigamiGui.QuotaLinePrefix`)인 줄을 금색 굵게. 근거는 C-370 "할당량 줄 형식 불변식". 시험 훅 `EmphasizedLines`(PlayMode가 강조 줄 문자열을 단언 — 문구가 바뀌면 이 시험이 깨진다). Core 플래그(`GameTexts.QuotaLine` 등)는 만들지 않는다.
+- 판매대 보기: `CounterLines`, 할당량을 낸 아침이면 뒤에 `ReceiptTitle(Q)` + 영수증 문장(CONTENT §6.8). 13일 ∧ 기름 없음이면 버튼 **`WorkshopTexts.BuyLampOil` "기름 사기(100)"**(= `"기름 사기(" + RuleConstants.LampOilPrice + ")"`, CONTENT §6.8·§6.10 표기 — 이전 판의 "등불 기름 100" 버튼 표기를 대체, 결정 A3-20) → `ScreenFlow.BuyLampOil`(T11). Core `CounterLines`의 13일 줄 `등불 기름 100원`/`등불 기름 있음`(C-370)은 버튼과 별개인 정보 줄로 그대로.
+- **Runtime 꾸밈 글**(결정 A3-20): 위 제목·버튼 이름("편지", "밤손님", "영수증 · Q원", "첫 편지", "영수증 n", "기름 사기(100)")은 Runtime `WorkshopTexts`만 가지며 Core 문구가 아니다. 규칙 문장(이야기·정산·판매대·결과 줄, 거부 문구)은 Core만 만든다. 꾸밈 글은 R-024 글 분량(536자)에 세지 않는다.
 - 안내: `BossEveHintVisible`이면 `BossEveHint`(T11). 보스 HUD(T12): 돈 자리에 보스 종이 수(종이 아이콘 + 숫자), 등불·손님 체력은 방 안 물건이 보여 줌.
 - 걷기 HUD = 동전 + 돈 한 줄(v2 C-194 그대로 — "일차·남은 종이·인기·할당량" 글자 금지, F-013 AC-03).
 

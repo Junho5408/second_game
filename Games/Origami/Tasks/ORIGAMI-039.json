@@ -20,10 +20,11 @@
   ],
   "priority": "high",
   "result": {
-    "docs": "GAME_DESIGN.md,GAME_RULES.md,FEATURE_SPECS.md"
+    "docs": "GAME_DESIGN.md,GAME_RULES.md,FEATURE_SPECS.md",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "ORIGAMI-039",
   "title": "v3 기획: 스토리·12일+보스·할당량·책 구매·엔딩 (GAME_DESIGN/RULES/FEATURE)",
   "verification": [

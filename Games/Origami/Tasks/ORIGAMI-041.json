@@ -16,15 +16,17 @@
     "Games/Origami/Docs/design/"
   ],
   "notes": [
-    "All crosscheck items resolved; fish D16 crease added (all balance_check modes PASS, check_content_tables --fresh OK); T-01/T-02 test states added for F-010 AC-03 / F-016 AC-05"
+    "All crosscheck items resolved; fish D16 crease added (all balance_check modes PASS, check_content_tables --fresh OK); T-01/T-02 test states added for F-010 AC-03 / F-016 AC-05",
+    "QA FAIL: AC-3/[Core] exactness — BUG-ORIGAMI-041-1 F-008 AC-05 WrongMode vs AlreadyOwned (Medium), -2 F-016 AC-10 Waste×11, -3 F-015 AC-04 script, -4 GD 22종→23종. Same as 039 QA bugs; one fix can settle both. See Reports/qa/ORIGAMI-041.md"
   ],
   "priority": "high",
   "result": {
     "commit": "835b469",
+    "qa": "fail",
     "review": "pass"
   },
   "retry_count": 0,
-  "status": "QA",
+  "status": "FIX_REQUIRED",
   "task_id": "ORIGAMI-041",
   "title": "v3 기획 문서 대조 정리 (039↔040 불일치 해소)",
   "verification": [

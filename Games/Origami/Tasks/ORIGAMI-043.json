@@ -19,9 +19,11 @@
     "BUG-042-1/2/3, N-1, N-2 fixed in Docs/tech; verify_core 735/735, check_meta OK, check_scope OK"
   ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "review": "pass"
+  },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "ORIGAMI-043",
   "title": "v3 기술 문서 정정: D-320 다시 하기 시험 예·T3 책 파일·shim 소비자·잔여 nit",
   "verification": [

@@ -109,7 +109,13 @@
 | ORIGAMI-052 (T11) 편지·영수증·결과 화면·다시 하기·기름 + shim 삭제 | developer | COMPLETED — 범위 문제로 리뷰 반려 후 해소, CI 버그 1(편지 기준점) 수정, CI 46392863716: EditMode 1228/1228, PlayMode 434 + 2 OnGUI 미검증, 빌드 15363849837 |
 | ORIGAMI-056 기술 문서 동기화 | architect | COMPLETED — shim 삭제·C-340 536자·저녁 띠 /DailySheets·A3-19/A3-20 |
 | ORIGAMI-054 (T12) 보스 밤 연출 | developer | COMPLETED — 범위 2회·CI 버그 1(샷 날짜 범위) 수정, CI 46405288765: EditMode 1278/1278, PlayMode 450 + 3 OnGUI 미검증, 빌드 15372221981, 보스 샷 2장·HUD 인셋 확인 |
-| ORIGAMI-055 전체 QA | qa-engineer | BACKLOG | BACKLOG — T5 전환 → T6∥T7∥T8∥T10 → T9·T11 → T13 → T12 → T14 QA |
+| ORIGAMI-055 v3 전체 QA | qa-engineer | COMPLETED — 전체 런 8흐름(GOOD·TRUE·BAD-1×3·BAD-2+다시 하기), 그림자 모델 퍼즈 62,400명령, 명세 전사 32 AC, 관문 ALL PASS, 플레이 약 124분(계산값), Finish 2.9ms; CI 46414143597: EditMode 1321/1321, PlayMode 450 + 3 OnGUI 미검증, 샷 strict 통과 |
+| ORIGAMI-057 기획 문서 마지막 동기화 | game-designer | COMPLETED |
+| ORIGAMI-058 check_shots boss_window 예외·폴더 없음 처리 | architect | COMPLETED | BACKLOG — T5 전환 → T6∥T7∥T8∥T10 → T9·T11 → T13 → T12 → T14 QA |
 
 - 수치(balance_check): 할당량 여유 ×3.52/×3.85/×1.92/×1.88, 보스 승률 86.8%(기름 97.3%), 플레이 약 124분(83~175).
 - 다음: 042 완료 후 T3(카탈로그)∥T4(12일·할당량) → T5 스토리 → T6 보스·엔딩 → T7–T9 작품 묶음 → T10–T12 화면 → T13 콘텐츠 → T14 전체 QA·Unity CI.
+
+- v3 마무리(2026-11-30): ORIGAMI-039~058 모두 COMPLETED. 최종 빌드: Actions run 46414143597 → artifact `Origami-windows-build`(15376519103).
+- 남은 일(동작 영향 없음): BUG-055-fullrun-1·fuzz-1 문서 표현(Low), 퍼즈 시험 Unity 실행 시간(EditMode +163초) 축소 여부, ShotPoses BossDay 상수 중복(W-8), ARCHITECTURE 버전 표기(W-7), GAME_RULES R-025 보스 첫 종이 튜토리얼 아님 문장(W-3).
+- 사용자 플레이테스트 필요: 2시간 체감, 보스 그림자 읽기 쉬움(F-016 AC-12), Windows 플레이어에서 Finish 속도, OnGUI 그리기 3건(CI 미검증), 이야기 분량·어조.

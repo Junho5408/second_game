@@ -31,10 +31,11 @@
   ],
   "priority": "high",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "ORIGAMI-051",
   "title": "v3 Runtime: 책장·책등·잠긴 책·가격표 포화·칠판 인기 책·달력 할당량·종이 6장 + 이야기 덮개 최소 표시",
   "verification": [

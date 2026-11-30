@@ -1,7 +1,8 @@
 {
   "acceptance_criteria": [
     "C-399·C-393(보스 카메라·입력)·C-394(보스 HUD)·C-397(`hit`·`lamp_out`) 그대로. F-016 AC-11, F-003 AC-09의 13일 테이블 E → 보스 모드(T11이 띄운 \"E: 마지막 밤\" 안내에서), F-014 AC-04b, F-015 AC-07의 13일 덧문, `GameInfo.Version` \"3.0.0\". 빛 6개·그림자 2 유지(등불은 세기만), 잘라 낼 수 있는 용의 몸(브리프 자르기 순서 3)",
-    "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)"
+    "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)",
+    "Render/EditorShotTourTests counter pose updated for v3 (failure since T5: \"DebugApplyState put 3 pieces on the display\")"
   ],
   "agent": "developer",
   "base_commit": null,

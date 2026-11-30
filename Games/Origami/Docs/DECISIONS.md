@@ -79,3 +79,4 @@
 | 2026-11-29 | 소리 연결(031): SoundBoard는 앱 오브젝트의 컴포넌트(기존 자식 목록 시험 유지), 벽난로 3D 소리는 Workshop 아래 자식, 접기 소리 끝 시점은 FoldTable.IsAnimating으로 판단(새 신호 없이), 책 열기/닫기 소리 고정, 디버그 상태 전환은 Rebaseline으로 무음, 일시정지 중 볼륨 ×0.3. C-197 반영은 다음 문서 정리 | ORIGAMI-031 범위 제약 | Orchestrator |
 | 2026-11-29 | 책 닫기 정정 2 (75행 대체): 앉아 있을 때 닫기 = B 또는 오른쪽 버튼 줄의 "책" 버튼(ToggleBook). 책 화면에는 닫기 버튼이 없다. 책장 읽기 = Esc·E·B 또는 "닫기" 버튼. 앉아서 Esc는 끌던 접기 취소만 | 리뷰 ORIGAMI-036 W-1·ORIGAMI-037 F-1 (OrigamiGui.BuildSideButtons) | Orchestrator |
 | 2026-11-29 | 옛 에셋 삭제 후 남은 정리(ArtImportRules LegacySets의 Workshop/Characters, ARCHITECTURE 390행 역사 언급, CREDITS 크기 숫자, OrigamiApp 8단계 주석)는 동작에 영향이 없어 보류 | 리뷰 ORIGAMI-032 W-1·I-1, ORIGAMI-036 W-3 | Orchestrator |
+| 2026-11-30 | v3 규칙 개편 착수(사용자 요청): 플레이 약 2시간, 짧은 스토리(갇힌 이유·종이를 사는 미지의 존재, 최종 보스전에서 정체 공개), 책 단위 구매로 작품 대폭 증가, 금전 할당량(중간 퀘스트, 못 채우면 배드엔딩), 최종 보스전 1회. 세부 결정은 사용자가 Orchestrator 추천에 위임. 유지: 1인칭 밤 공방, 3D 끌어 접기, 책만 보고 접기, 모양 판정·별 등급, 첫 종이만 가이드 | 사용자 2026-11-30 | Orchestrator |

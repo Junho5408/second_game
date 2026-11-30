@@ -29,14 +29,17 @@
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Endings/EndingRulesTests.cs"
   ],
   "notes": [
-    "Implemented all ACs except deleting RunEndReason.Completed: GT/Economy/EconomySurfaceTests.cs:92 pins 'Completed=1' and is outside file_scope. EndingRulesTests already uses (RunEndReason)1. Needed: add GT/Economy/EconomySurfaceTests.cs to scope, then delete Completed=1 in RunEndReason.cs and the surface pin in one commit."
+    "Implemented all ACs except deleting RunEndReason.Completed: GT/Economy/EconomySurfaceTests.cs:92 pins 'Completed=1' and is outside file_scope. EndingRulesTests already uses (RunEndReason)1. Needed: add GT/Economy/EconomySurfaceTests.cs to scope, then delete Completed=1 in RunEndReason.cs and the surface pin in one commit.",
+    "reviewer: moved IN_PROGRESS->REVIEW (Orchestrator dispatched review round 1; developer left task IN_PROGRESS)",
+    "review r1 CHANGES_REQUESTED: B-1 RunEndReason.Completed not deleted (needs GT/Economy/EconomySurfaceTests.cs in scope); N-1 optional"
   ],
   "priority": "high",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "fail"
   },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "FIX_REQUIRED",
   "task_id": "ORIGAMI-047",
   "title": "v3 Core: 보스 밤·등불 기름·용·보스 기록",
   "verification": [

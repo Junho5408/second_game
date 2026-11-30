@@ -21,7 +21,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "ORIGAMI-053",
   "title": "v3 콘텐츠: 효과음 `hit`·`lamp_out`, 책 색, 책 설명 다듬기",
   "verification": [

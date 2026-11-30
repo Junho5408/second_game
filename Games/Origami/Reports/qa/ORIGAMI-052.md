@@ -1,6 +1,6 @@
 # QA ORIGAMI-052: v3 T11 Runtime (story props, receipts, result/settlement screens, lamp oil) + §15.6 shim deletion
 
-**Result: PASS (cloud checks). Unity items pending in CI, so the status is AWAITING_UNITY.**
+**Result: FIX_REQUIRED.** CI run 46389429342: unity-compile pass, unity-editmode pass (1228/1228), unity-playmode FAIL (1 failed: BUG-ORIGAMI-052-1). Earlier QA pass: cloud checks PASS.
 
 Branch `worktree-wf_8aeee9df-5eb-1`, HEAD `8c0efe4` (review r4 APPROVED_WITH_WARNINGS). Base `881051d`.
 
@@ -41,7 +41,15 @@ Branch `worktree-wf_8aeee9df-5eb-1`, HEAD `8c0efe4` (review r4 APPROVED_WITH_WAR
 
 ## Bugs
 
-None confirmed.
+### BUG-ORIGAMI-052-1: door letter container sits at the origin, so `PartPosition("letter")` returns (0,0,0)
+- Feature: C-395 story props / CONTENT §6.10, door letter (`Scripts/World/StoryPropsView.cs`).
+- Severity: **Medium**. A required CI test (unity-playmode) fails. From reading the code, the rendered paper, fold and seal meshes should still be at the right world position, because their positions are absolute and the view root is at the origin. Screenshots have not confirmed this.
+- Owner: **052 code** (`StoryPropsView.Build`). The test is correct: it matches the `PartPosition` doc comment "World centre of a part", and the other parts (receipt, scale, oil) pass the same check.
+- Preconditions / steps: PlayMode test `StoryPropsTests.NewRun_TheDoorLetterLiesInFrontOfTheDoor_NothingElse`. A stand-alone `StoryPropsView` runs `Show(new OrigamiGame().Snapshot)`, then the test reads `PartPosition("letter")`.
+- Expected: (−3.0, 0.005, −2.75). Actual: x = 0.0 (the whole vector is (0,0,0)).
+- Evidence: CI run 46389429342, job 141747933501, playmode-results.xml: `door letter (−3.0, 0.005, −2.75) x Expected: -3.0d +/- 1E-04 But was: 0.0d` at `Tests/PlayMode/World/StoryPropsTests.cs:59` (AssertAt :47). Cause: `StoryPropsView.cs:246-255` creates `_letter` with `SetParent(transform,false)` and no localPosition, and places its children at `LetterCentre + offset`. `PartPosition` returns `_letter.transform.position` (`StoryPropsView.cs:108`). For comparison, `_oil` sets `localPosition = OilBottom` and builds its children at `Vector3.zero`.
+- Reproducibility: always (deterministic).
+- Fix hint: follow the oil pattern. Set `_letter.transform.localPosition = LetterCentre`, and build StoryLetterPaper at `Vector3.zero`, StoryLetterFold at `(0, LetterThickness*0.5+0.0005, -LetterSize.y*0.12)` and StoryLetterSeal at `(0, LetterThickness*0.5, 0)`. This assumes `Box`/`Cylinder` positions are local to the given parent, as they are for the oil. Do not change the test.
 
 ## Untested / notes
 
@@ -49,4 +57,4 @@ None confirmed.
 - Visual look of the story card mark, seal, gold line and props (colours on screen): screenshot/user check only.
 - Open review warnings W-2..W-5 (Core GameTexts quota-line prefix coupling, Runtime-only labels "편지"/"밤손님"/"영수증 · Q원", unused `ShimAssert.cs`, stale `BookPage.cs` comment and INTERFACE_CONTRACTS shim rows, `Scripts/Audio/README.md` line 11) remain Orchestrator follow-ups. They are not defects in this task's behaviour.
 - Spec inconsistency (documentation only): F-015 expected behaviour says door "1.2m 안", while F-003 AC-09 and F-015 AC-06 say 1.1 m. The implementation (1.2 range) satisfies both.
-- unity-compile / unity-editmode / unity-playmode: **pending CI**. They need a `unity.yml` run whose job list includes `unity (Origami)` on a commit containing this QA commit.
+- CI run 46389429342 (head 8ed1c18, see `Reports/build/ORIGAMI-052.md`): unity-compile pass (0 `error CS`), unity-editmode pass 1228/1228, unity-playmode **fail** 433/436 (1 failed = BUG-ORIGAMI-052-1, plus the 2 known OnGui inconclusive). No Windows build was produced, because the test step failed.

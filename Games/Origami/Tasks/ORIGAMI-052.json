@@ -47,18 +47,19 @@
     "review r3 BLOCKED: B-1 scope only (file_scope still not extended; V3ShimTests.cs deletion correct). No code changed since r2. Orchestrator: extend file_scope (V3ShimTests.cs, ShimAssert.cs, Scripts/Audio/README.md) and re-review; do NOT bounce to developer (retry limit reached, nothing to fix).",
     "Retry limit hit only by a scope blocker (V3ShimTests deletion). Orchestrator extended file_scope; no code change. Reassigned to orchestrator for the status pass-through.",
     "review r4 APPROVED_WITH_WARNINGS: B-1 resolved by scope extension; check_scope OK, verify_core 1165/1165, check_meta OK, Obsolete 0. W-2..W-5 open (Orchestrator follow-up).",
-    "QA: cloud checks PASS (verify_core 1165/1165, check_meta OK, Obsolete 0, local Runtime+PlayMode compile vs CI DLLs 0 errors); +2 QA PlayMode tests (QaStoryScreens052Tests). Unity items pending CI (needs unity run with job unity (Origami))."
+    "QA: cloud checks PASS (verify_core 1165/1165, check_meta OK, Obsolete 0, local Runtime+PlayMode compile vs CI DLLs 0 errors); +2 QA PlayMode tests (QaStoryScreens052Tests). Unity items pending CI (needs unity run with job unity (Origami)).",
+    "QA CI run 46389429342 (head 8ed1c18): compile pass, EditMode 1228/1228, PlayMode 433/436 (2 known OnGui inconclusive + 1 FAIL). BUG-ORIGAMI-052-1 (Medium, 052 code): StoryPropsView._letter container left at origin (children at absolute LetterCentre), so PartPosition(\"letter\") = (0,0,0); StoryPropsTests.cs:59 fails. Fix: _letter.transform.localPosition = LetterCentre, children at local offsets (like _oil). Test is correct. Reports/qa + Reports/build/ORIGAMI-052.md"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
     "review": "pass",
-    "unity-compile": "pending",
-    "unity-editmode": "pending",
-    "unity-playmode": "pending"
+    "unity-compile": "pass",
+    "unity-editmode": "pass",
+    "unity-playmode": "fail"
   },
   "retry_count": 0,
-  "status": "AWAITING_UNITY",
+  "status": "FIX_REQUIRED",
   "task_id": "ORIGAMI-052",
   "title": "v3 Runtime: 문 편지·영수증·비늘·결과 화면·다시 하기·판매대 기름 + shim 삭제",
   "verification": [

@@ -1128,7 +1128,9 @@ V3_NEW = {
     "cat": _TRI + [_fl(_on(C, _A, 0.3), _on(C, _B, 0.3), C, 0, True), _fl(_on(_A, C, 0.3), _on(_A, _B, 0.18), _A),
                    _fl(_on(_B, C, 0.3), _on(_B, _A, 0.18), _B)],
     "sailboat": _TRI + [_DIAG, _fl(_on(C, _A, 0.68), _on(C, _B, 0.68), C, 1)],
-    "fish": [("F", (-1, 1), C), ("F", (1, -1), C), _fl((-0.85, 0.15), (0.15, -0.85), C)],
+    # 물고기: D16 기준 자국(ORIGAMI-041) — 작은 정사각형의 대각선 C–(0,0)을 접었다 펴서 꼬리를 접을 방향(대칭선)을 보여 준다.
+    # 놓는 점 (0.3, 0.3)이 종이 밖이라 자석은 생기지 않는다(고깔모자·토끼·돛단배와 같은 안내 자국, CONTENT §0 C-3).
+    "fish": [("F", (-1, 1), C), ("F", (1, -1), C), ("C", (-1, 0), (0, -1)), _fl((-0.85, 0.15), (0.15, -0.85), C)],
     "whale": _KITE + [_KHALF],
     "boat": _HALF + [("F", (-1, 0), (-0.6, -0.8)), ("F", (1, 0), (0.6, -0.8)),
                      _fl((-1, -0.35), (-0.35, -1), (-1, -1)), _fl((1, -0.35), (0.35, -1), (1, -1))],
@@ -1242,6 +1244,21 @@ def _v2_cases():
     ]
 
 
+# FEATURE_SPECS가 가리키는 v3 시험 상태(ORIGAMI-041): F-010 AC-03(반으로 한 번, B1만 보유), F-016 AC-05(용 ★1).
+def _v3_test_states():
+    D = REF["dragon"]
+    b1 = list(V3_BOOKS[0][3])
+    return [
+        ("T-01", "반으로 한 번: 접기 (−1, 1) → (−1, −1)", [("F", (-1, 1), (-1, -1))], b1, (None, None)),
+        ("T-02", "용 1~7단계 + 꼬리를 (−0.1, −0.1)에: 접기 (1, 1) → (−0.1, −0.1)", D[:7] + [("F", (1, 1), (-0.1, -0.1), False, 0)],
+         b1 + ["dragon"], ("dragon", 1)),
+    ]
+
+
+def _cands_label(cands):
+    return "B1" + (" + `dragon`" if "dragon" in cands else "")
+
+
 def v3_recog():
     """recog 관문(D15): 25×25 D4 일치도(격자 0.004) < 0.80. + 불변성, 자석 일관성, v2 J 사례 재측정(정보)."""
     G = grid(R_FINE)
@@ -1294,6 +1311,16 @@ def v3_recog():
                       (f"`{exp}`" if exp else "구겨진 종이"), "같음" if same else "**바뀜**"))
     print(_md(("ID", "최고 후보 · 일치도", "v3 결과", "v2 결과", "비교"), jrows))
     print()
+    print("v3 시험 상태 (FEATURE 수용 기준이 가리키는 상태, 관문 = 기대와 같음):")
+    print()
+    trows3 = []
+    for cid, desc, seq, cands, exp in _v3_test_states():
+        got, b, sc = v3_judge(apply(seq), cands, refm, G)
+        res = f"`{got}` ★{grade(sc)}" if got else "구겨진 종이"
+        trows3.append((cid, desc, _cands_label(cands), f"`{b}` {sc:.3f}", res, "같음" if got == exp[0] and (got is None or grade(sc) == exp[1]) else "**다름**"))
+    print(_md(("ID", "상태 (Core 명령)", "후보", "최고 후보 · 일치도", "결과", "기대와"), trows3))
+    print()
+    states_ok = all(r[-1] == "같음" for r in trows3)
     print("위 N겹의 필요성: 책 순서의 위 N겹 단계를 전체 겹으로 바꾸면 (그 작품 기준과의 일치도, 또는 순서가 무효). 관문 < 0.85 (위 N겹이 실제로 필요):")
     print()
     trows, topn_ok = [], True
@@ -1314,6 +1341,7 @@ def v3_recog():
     ok &= _gate(topn_ok, "recog-topn-needed")
     ok &= _gate(not inv_bad, "recog-invariance")
     ok &= _gate(not snap_bad, "recog-snap")
+    ok &= _gate(states_ok, "recog-test-states")
     ok &= _gate(max(sym.values()) < V3_MARGIN_RECOG, f"recog-pairs (max {max(sym.values()):.3f} < {V3_MARGIN_RECOG:.2f})")
     return ok
 
@@ -1742,7 +1770,7 @@ def _boss_stats(p, r, mc, sheets):
 def v3_boss(mc=None):
     mc = mc or v3_mc()
     _ok, runs = v3_econ(mc, quiet=True)
-    print(f"### boss — HP {V3_BOSS_HP}, 등불 {V3_BOSS_LAMPS}, 보스 종이 {V3_BOSS_SHEETS} (+{V3_OIL_SHEETS} 등잔 기름), "
+    print(f"### boss — HP {V3_BOSS_HP}, 등불 {V3_BOSS_LAMPS}, 보스 종이 {V3_BOSS_SHEETS} (+{V3_OIL_SHEETS} 등불 기름), "
           f"{V3_BOSS_RUNS}회, 시드 `origami-v3-boss-<프로필>-<종이>`. 요구 작품 = 그 프로필 econ 런의 가장 많이 판 4종, "
           f"등급 확률 = errors 모의실험(프로필 σ, 용은 후보 + 용), 효율 = econ과 같음")
     print()
@@ -1850,7 +1878,7 @@ V3_IDEA = dict(
     cat="삼각형 → 직각 꼭짓점 산접기 → 두 꼭짓점을 안쪽으로(귀)",
     dog="v2 그대로: 삼각형 → 자국 둘 → 귀 둘 → 턱",
     sailboat="삼각형 → 가운데 자국 → 위 1겹만 긴 변 너머로(돛)",
-    fish="네 겹 정사각형 → 모서리를 반대쪽 모서리 너머로(꼬리)",
+    fish="네 겹 정사각형 → 대각선 자국 → 모서리를 반대쪽 모서리 너머로(꼬리)",
     whale="연 기본형 → 대각선으로 반",
     boat="집의 지붕(자국 없이) → 아래 모서리 둘을 안쪽으로(뱃머리)",
     icecream="연 기본형 → 가로 자국 → 위 꼭짓점을 두 자국의 교차점으로",
@@ -1983,7 +2011,8 @@ V3_TEXT = {
     "fish": [
         "위쪽 변을 아래쪽 변에 맞춰 반으로 접어요.",
         "오른쪽 변을 왼쪽 변에 맞춰 한 번 더 반으로 접어요. 작은 정사각형이 돼요.",
-        "왼쪽 아래 모서리를 대각선 방향으로 반대쪽 모서리 너머까지 접어 꼬리를 만들어요. 접는 선은 오른쪽 변의 아래에서 3cm, 위쪽 변의 왼쪽에서 3cm인 곳을 지나요. 물고기 완성!",
+        "작은 정사각형의 왼쪽 위 모서리를 오른쪽 아래 모서리에 맞춰 접었다 펴요. 왼쪽 아래에서 오른쪽 위로 가는 대각선 자국이 꼬리의 가운데 선이에요.",
+        "왼쪽 아래 모서리를 대각선 자국을 따라 반대쪽 모서리 너머까지 접어 꼬리를 만들어요. 접는 선은 오른쪽 변의 아래에서 3cm, 위쪽 변의 왼쪽에서 3cm인 곳을 지나요. 물고기 완성!",
     ],
     "whale": [
         "오른쪽 아래 모서리를 왼쪽 위 모서리에 맞춰 대각선으로 접었다 펴요. 왼쪽 아래에서 오른쪽 위로 가는 자국이 생겨요.",

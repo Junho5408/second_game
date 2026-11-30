@@ -117,3 +117,5 @@
 | 2026-11-30 | 보스 2단계: 창 그림자 판은 숨기고 열린 창에 용의 몸을 보임(ShadowModelId = dragon). CONTENT §6.10 문구는 마지막 기획 문서 동기화에서 F-016 AC-11에 맞춤 | 054 구현, 두 문서가 엇갈림(W-2) | Orchestrator |
 | 2026-11-30 | 보스 중 종이 제거 소리(종/구김)는 흐름 메시지 문구로 판정(A3-19와 같은 문구 규칙) — Core 변경 없이 유지 | 054 리뷰 W-3, 문구가 바뀌면 SoundBoardTests가 잡음 | Orchestrator |
 | 2026-11-30 | CI run 46400046182 실패는 COMBINE_RESULTS 단계 도구 오류(모든 시험 통과, error CS 없음)로 환경 실패로 기록. studio/scripts/check_shots.py가 샷 폴더가 없을 때 metrics.json FileNotFoundError로 죽는 문제는 보고 전용 단계라 v3 이후 스튜디오 정비로 미룸 | 054 QA 증거 | Orchestrator |
+| 2026-11-30 | 서툰/서두르는 손이 어느 할당량에서 실패하는지는 모델마다 다름(정수 스크립트: 서툰 Q3 254<260, 서두름 책 없이 Q2·정책대로 Q3; balance_check: 둘 다 Q4). 수용 기준은 CONTENT 관문 '서툰 손은 할당량을 하나 이상 놓친다'로 판단 — 모든 모델에서 성립 | 055 fullrun BUG-055-fullrun-1(Low), 규칙 결함 아님 | Orchestrator |
+| 2026-11-30 | boss_window 샷의 vignette 경고(1.66)는 어두운 창을 화면 중앙에 두는 의도된 구도 → check_shots에 샷별 vignette 예외(058, architect). 샷 구도는 바꾸지 않음 | 055 gates BUG-055-gates-1 | Orchestrator |

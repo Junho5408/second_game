@@ -1,0 +1,27 @@
+{
+  "acceptance_criteria": [
+    "check_shots.py --strict passes on the CI 46405288765 player shots (artifact Origami-screenshots 15372107380, download via gh api) with an explicit, documented per-shot exemption for the vignette rule only (boss_window), all other checks still applied to it; other shots unchanged",
+    "Missing shots folder or metrics.json → clear error message and non-zero exit in strict mode, no traceback; report-only mode does not crash",
+    "Usage docstring updated; other games' behaviour unchanged"
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "ORIGAMI-054"
+  ],
+  "description": "BUG-055-gates-1: CI player shot boss_window has vignette 1.66 > 0.8 because the shot centres the dark window pane by design (Reports/qa/ORIGAMI-055-gates.md). Also check_shots.py crashes with FileNotFoundError on metrics.json when the shots folder is missing (Reports/build/ORIGAMI-054.md).",
+  "file_scope": [
+    "studio/scripts/check_shots.py"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "ORIGAMI-058",
+  "title": "check_shots: 어두운 중심 샷(boss_window) vignette 예외 + 샷 폴더 없을 때 오류 처리",
+  "verification": [
+    "review"
+  ]
+}

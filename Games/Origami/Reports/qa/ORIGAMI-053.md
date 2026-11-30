@@ -65,3 +65,11 @@ Changed only `Unity/Assets/Game/Tests/PlayMode/AudioSet/AudioSetTests.cs`. No ot
 - Subjective sound character ("종이 찢어지듯", "불꽃이 훅 꺼지는"). Only the metrics and processing notes were checked.
 - Runtime 3D settings for `lamp_out` (min 1 m / max 8 m, 0.70 volume) are T12 work.
 - Colours as rendered in Unity (lighting) need CI or a manual look.
+
+## Pass 3 (2026-11-30): Unity CI verification
+- Run 46384796176 (head `0b65bbc`, it contains all ORIGAMI-053 commits). Job `unity (Origami)` succeeded.
+- PlayMode 418 total / 416 passed / 0 failed / 2 inconclusive (only the known `WorkshopSmokeTests.OnGui_*`). EditMode 1235/1235 passed.
+- AudioSetTests 35/35 passed: `ListHas17IdsAnd31Files`, `FolderHoldsExactlyTheSetWithinBudget`, mono/length checks (including `hit_1`, `hit_2`, `lamp_out_1`), and `EveryFileIsCreditedAsCc0`.
+- BUG-ORIGAMI-053-1: **verified fixed**.
+- Windows build artifact `Origami-windows-build` (id 15360059842).
+- Details: `Reports/build/ORIGAMI-053.md`. **Final: COMPLETED** (unity-playmode = pass).

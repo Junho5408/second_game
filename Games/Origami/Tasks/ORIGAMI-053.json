@@ -20,17 +20,18 @@
   "notes": [
     "hit_1/hit_2/lamp_out_1 added (CC0 LP/RS/RD/PF, total 561,361 B); 7 distinct book colours (owned luma>=0.357 vs locked<=0.21); descriptions unchanged. OPEN: Tests/PlayMode/AudioSet/AudioSetTests.cs (T12 scope) still lists 15 ids/28 files and checks the folder holds exactly those files -> will fail in unity-playmode until T12 adds (hit,2),(lamp_out,1).",
     "QA local PASS; BUG-ORIGAMI-053-1 (Medium): Tests/PlayMode/AudioSet/AudioSetTests.cs must add (hit,2),(lamp_out,1) -> 17 ids/31 files before unity-playmode can pass",
-    "QA pass 2: AudioSetTests updated to 17 ids/31 files (hit x2, lamp_out x1); compiles vs CI player DLLs; unity-playmode pending CI"
+    "QA pass 2: AudioSetTests updated to 17 ids/31 files (hit x2, lamp_out x1); compiles vs CI player DLLs; unity-playmode pending CI",
+    "QA pass 3: CI run 46384796176 (0b65bbc) PlayMode 416/418 (0 failed, 2 known inconclusive), EditMode 1235/1235, AudioSetTests 35/35; build artifact Origami-windows-build 15360059842"
   ],
   "priority": "high",
   "result": {
     "commit": "920e466",
     "qa": "pass",
     "review": "pass",
-    "unity-playmode": "pending"
+    "unity-playmode": "pass"
   },
   "retry_count": 0,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-053",
   "title": "v3 콘텐츠: 효과음 `hit`·`lamp_out`, 책 색, 책 설명 다듬기",
   "verification": [

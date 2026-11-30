@@ -3,7 +3,8 @@
 - QA: qa-engineer (critic) · branch `claude/serene-fermat-4bwjlo` · date 2026-11-30 · tree HEAD before this commit `f254537`
 - Track reports: `ORIGAMI-055-fullrun.md` (AC-1, playtime from scripts), `ORIGAMI-055-fuzz.md` (AC-5),
   `ORIGAMI-055-gates.md` (AC-2, AC-4, AC-6). This file sums them up, adds the critic's independent checks and sets the status.
-- **QA verdict: AWAITING_UNITY** (`core-tests = pass`; `unity-compile / unity-editmode / unity-playmode / unity-build = pending`).
+- **Final QA verdict (§8): COMPLETED** — CI run 46414143597 (head `d468276`) passes compile / EditMode 1321/1321 / PlayMode 450 + 3 known inconclusive / Windows build; local `check_shots.py --strict` exit 0. All unity-* items = pass.
+- Earlier verdict (history): **AWAITING_UNITY** (`core-tests = pass`; `unity-compile / unity-editmode / unity-playmode / unity-build = pending`).
   No Critical/High bug; every criterion that can be checked without Unity CI has evidence. The task was still IN_PROGRESS, and
   `task.py` only allows IN_PROGRESS → REVIEW (`transition IN_PROGRESS -> AWAITING_UNITY not allowed`). So the status was set to
   **REVIEW**. The 4 new QA test files get a code review, and then the task goes QA → AWAITING_UNITY. No review was skipped or faked. **Caveat for the Orchestrator:** AC-3 includes "screenshots
@@ -16,10 +17,10 @@
 |---|---|---|---|
 | AC-1 | Scripted full-run Core tests: median → GOOD; weak → BAD-1 at Q3; rushed → BAD-1 at Q2; RestoreChapter exact; boss win + loss; TRUE path | **PASS** (with Low spec note BUG-055-fullrun-1) | `FullRunV3QaTests` (6 tests), plus the critic's `QaCriticV3Tests` (2 tests). The rushed hand fails Q2 only with the brief's never-buy behaviour; with the CONTENT buy policy it fails Q3. |
 | AC-2 | `balance_check.py` all v3 modes ALL PASS; `check_content_tables.py --fresh` OK | **PASS** | gates §2–3: 9 modes exit 0 / ALL PASS, 14/14 gates; tables 41/41 OK. Critic re-ran `econ` and `boss` with the same numbers (§3). |
-| AC-3 | Unity CI run with `unity (Origami)` covering all commits: compile, EditMode, PlayMode, build, screenshots strict | **PENDING (CI)** | No run contains the ORIGAMI-055 commits (local branch is ahead of `origin` by the QA commits). The last run, 46405288765 (head `c7a6e80`, ORIGAMI-054), is green, but its screenshots fail strict (BUG-055-gates-1). |
+| AC-3 | Unity CI run with `unity (Origami)` covering all commits: compile, EditMode, PlayMode, build, screenshots strict | **PASS** (§8) | Run 46414143597 (head `d468276`, contains all ORIGAMI-055 and ORIGAMI-058 commits, job `unity (Origami)`): 0 `error CS`; EditMode 1321/1321 incl. the 43 new QA tests; PlayMode 450 passed + 3 known inconclusive; build Succeeded, artifact `Origami-windows-build` 15376519103; strict shots exit 0. `Reports/build/ORIGAMI-055.md`. |
 | AC-4 | Playtime estimate vs 2 h; Finish performance with 25 references measured once | **PASS** | Median 124.0 min at normal speed (EV plans) and 118 / 123 min (integer median script, first-try GOOD / with a BAD-2 retry). Finish median 2.90 ms, p95 4.31 ms, max 7.69 ms (.NET 8, 25 refs). |
 | AC-5 | §15.9 handover: v3 shadow-model fuzz (legal/illegal sequences vs an independent GAME_RULES model; rejections leave the snapshot unchanged; determinism) and v3 spec transcription | **PASS** | `ShadowModelV3FuzzQaTests`: 240 seeds × 260 = 62,400 commands, all 15 rejection reasons, a mutation was caught. `V3SpecTranscriptionQaTests`: 32 [Core] ACs. |
-| AC-6 | Run `check_shots.py --strict` locally on the CI player shots and report | **DONE — result FAIL** (reported) | gates §6: exit 1, `boss_window` vignette 1.66 > 0.8 → BUG-055-gates-1. The action this AC asks for was done; the strict result it found counts against AC-3. |
+| AC-6 | Run `check_shots.py --strict` locally on the CI player shots and report | **PASS** (§8) | On run 46414143597 player shots: `check_shots.py --strict` exit 0, 28/28 shots ok, `boss_window` vignette 1.66 `(exempt)` via ORIGAMI-058. (Earlier, gates §6 on run 46405288765: exit 1 → BUG-055-gates-1, now resolved.) |
 
 ## 2. User v3 request → evidence
 
@@ -60,7 +61,7 @@ weak and rushed failures. Chapter-4 `RestoreChapter` had only been checked from 
 
 | ID | Severity | Feature | Summary | Owner |
 |---|---|---|---|---|
-| BUG-055-gates-1 | **Medium** | CI screenshot tour `boss_window` / `check_shots.py` vignette rule | Strict check exit 1: vignette 1.66 > 0.8 (centre = dark window pane). Blocks the AC-3 item "screenshots strict". The ORIGAMI-054 QA and build reports wrongly say there were no warnings. | ORIGAMI-054 owner (`Scripts/Systems/ShotPoses.cs`) or a studio change to `check_shots.py` with a DECISIONS entry; Orchestrator decides |
+| BUG-055-gates-1 (**RESOLVED** by ORIGAMI-058, verified §8) | **Medium** | CI screenshot tour `boss_window` / `check_shots.py` vignette rule | Strict check exit 1: vignette 1.66 > 0.8 (centre = dark window pane). Blocks the AC-3 item "screenshots strict". The ORIGAMI-054 QA and build reports wrongly say there were no warnings. | ORIGAMI-054 owner (`Scripts/Systems/ShotPoses.cs`) or a studio change to `check_shots.py` with a DECISIONS entry; Orchestrator decides |
 | BUG-055-fullrun-1 | Low | Spec: where the weak / rushed hands fail | Brief/AC say Q3/Q2; CONTENT §9.3 EV says Q4/Q4; integer scripts give Q3 (weak, short by only 6) and Q3 (rushed with the buy policy) or Q2 (rushed, never buys). The gate "weak fails ≥ 1 quota" holds in every model. | game-designer (CONTENT §9.3 wording) / Orchestrator (AC wording) |
 | BUG-055-fuzz-1 | Low | FEATURE "공통 표기" `Var(0.06)` | The spec says house ★2 (95 %); the game scores 0.9499, shown as 94 %. Within tolerance; documentation only. | game-designer |
 
@@ -103,3 +104,25 @@ Details, steps and evidence for each bug are in the track reports.
 - **Status: QA → AWAITING_UNITY**, with `unity-compile / unity-editmode / unity-playmode / unity-build = pending`. The Orchestrator should push and then run
   `unity.yml` with `game=Origami` on a commit that contains `be30af8` (or later). After that run, QA reads the CI result, runs `check_shots.py --strict` on the
   player shots, and settles the task.
+
+## 8. Unity CI verification (task in AWAITING_UNITY)
+
+- Run https://github.com/Junho5408/second_game/actions/runs/46414143597 — `workflow_dispatch`, `game=Origami`, head `d468276`,
+  conclusion success; job `unity (Origami)` 141838058920 success, `screenshots (Origami)` 141847151886 success.
+  Every ORIGAMI-055 commit (de5d55d … d468276) and ORIGAMI-058 commit (aae622c, be30af8, 2b8211f) is an ancestor of the head.
+- **Compile:** 0 `error CS` (editmode.log, playmode.log, job log).
+- **EditMode:** 1321 total / 1321 passed / 0 failed. New QA tests 43/43 passed: FullRunV3QaTests 6, ShadowModelV3FuzzQaTests 3,
+  V3SpecTranscriptionQaTests 32, QaCriticV3Tests 2.
+- **EditMode duration vs run 46405288765:** 297.80 s → 460.87 s (+163.07 s, +54.8 %); the 4 QA classes take 214.65 s, of which
+  ShadowModelV3FuzzQaTests 199.22 s (≈ 23 s on dotnet). Test step 11 m 13 s → 13 m 25 s. Review W-1 asked for this check: not a defect
+  and well within the job's limits, but it is the slowest class in the suite. Recommendation (optional, Orchestrator decides): cut the
+  fuzz seed count under Unity (e.g. 240 → 60 seeds) and keep the full 240 on dotnet. No test changed in this pass.
+- **PlayMode:** 453 total / 450 passed / 0 failed / 3 inconclusive — only the known `WorkshopSmokeTests.OnGui_DrawsTheBookWithBookPanelDraw`,
+  `WorkshopSmokeTests.OnGui_DrawsTheCentreDotWhileWalking_WithoutErrors`, `BossHudInsetTests.OnGui_DrawsTheInsetInPhase1`.
+- **Windows build:** `Build Finished, Result: Success.`, `[StudioBuild] result=Succeeded errors=0 size=108731496`; artifact
+  `Origami-windows-build` id **15376519103**, 45,474,119 B.
+- **Screenshots strict (AC-3 / AC-6):** artifact `Origami-screenshots` 15376963546 downloaded via `gh api`;
+  `python3 studio/scripts/check_shots.py --strict <dl>/player` → **exit 0**, 28/28 shots `ok`, `boss_window` 1.66 `(exempt)`.
+  BUG-055-gates-1 is resolved.
+- Open (Low, unchanged, documentation only): BUG-055-fullrun-1, BUG-055-fuzz-1. No Critical/High/Medium bug open.
+- **Status: AWAITING_UNITY → COMPLETED**, `unity-compile / unity-editmode / unity-playmode / unity-build = pass`.

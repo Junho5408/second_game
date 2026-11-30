@@ -24,19 +24,20 @@
   "notes": [
     "QA critic verdict: AWAITING_UNITY intended (no Critical/High; all non-CI ACs evidenced, Reports/qa/ORIGAMI-055.md). task.py forbids IN_PROGRESS->AWAITING_UNITY, so set REVIEW: the 4 new QA test files need code-review, then QA->AWAITING_UNITY. Open: BUG-055-gates-1 Medium (boss_window strict shot) will fail AC-3 'screenshots strict' unless fixed before the CI run; Low BUG-055-fullrun-1, BUG-055-fuzz-1.",
     "review: APPROVED_WITH_WARNINGS (W-1 runtime ~31s dotnet, W-2 duplicated median table/helpers, W-3 spec-silent boss-sheet tutorial). Reports/review/ORIGAMI-055.md",
-    "QA post-review: AWAITING_UNITY. verify_core 1258/1258 PASS at be30af8. AC-3 (compile/EditMode/PlayMode/build + screenshots strict) pending a unity run with job unity (Origami) containing ORIGAMI-055 and ORIGAMI-058 commits; screenshots strict depends on ORIGAMI-058 (boss_window exemption). Review W-1/W-2 need no test change now (check EditMode duration in CI)."
+    "QA post-review: AWAITING_UNITY. verify_core 1258/1258 PASS at be30af8. AC-3 (compile/EditMode/PlayMode/build + screenshots strict) pending a unity run with job unity (Origami) containing ORIGAMI-055 and ORIGAMI-058 commits; screenshots strict depends on ORIGAMI-058 (boss_window exemption). Review W-1/W-2 need no test change now (check EditMode duration in CI).",
+    "QA CI: run 46414143597 (head d468276, all 055+058 commits) — compile 0 errors; EditMode 1321/1321 (43 new QA tests pass; duration 297.8s->460.9s, fuzz 199s); PlayMode 450 pass + 3 known inconclusive; build Succeeded, Origami-windows-build 15376519103; check_shots --strict exit 0. COMPLETED. Reports/build/ORIGAMI-055.md"
   ],
   "priority": "critical",
   "result": {
     "core-tests": "pass",
     "review": "pass",
-    "unity-build": "pending",
-    "unity-compile": "pending",
-    "unity-editmode": "pending",
-    "unity-playmode": "pending"
+    "unity-build": "pass",
+    "unity-compile": "pass",
+    "unity-editmode": "pass",
+    "unity-playmode": "pass"
   },
   "retry_count": 0,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-055",
   "title": "v3 전체 QA: 12일 전체 런 시나리오·결말 4종·다시 하기·판정 관문·Unity CI 전체",
   "verification": [

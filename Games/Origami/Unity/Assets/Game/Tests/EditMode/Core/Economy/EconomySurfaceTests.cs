@@ -4,7 +4,7 @@ using Origami.Tests.Folding;
 
 namespace Origami.Tests.Economy
 {
-    // C-130: pins the public surface (INTERFACE_CONTRACTS — a change needs a contract change request).
+    // C-130 + C-330 [T4 additions]: pins the public surface (INTERFACE_CONTRACTS — a change needs a contract change request).
     public class EconomySurfaceTests
     {
         [Test]
@@ -23,7 +23,12 @@ namespace Origami.Tests.Economy
                 "const Int32 TotalDays", "const Int32 StartMoney", "const Int32 PaperCost", "const Int32 DailySheets",
                 "const Int32 GradePctStar3", "const Int32 GradePctStar2", "const Int32 GradePctStar1",
                 "const Int32 PopularPct", "const Int32 NormalPct", "const Int32 PriceDivisor",
-                "const Int32 EmptyHandedMoney", "const Int32 TulipGardenCount", "const Int32 TycoonMoney");
+                "const Int32 EmptyHandedMoney", "const Int32 TulipGardenCount", "const Int32 TycoonMoney",
+                "const Int32 WorkDays", "const Int32 BossDay", "const Int32 ChapterDays", "const Int32 ChapterCount",
+                "const Int32 SaturationPct1", "const Int32 SaturationPct2", "const Int32 SaturationPct3", "const Int32 SaturationDivisor",
+                "const Int32 DebtTotal", "const Int32 LampOilPrice", "const Int32 LampOilMax", "const Int32 LampOilBossSheets",
+                "const Int32 BossHp", "const Int32 BossLamps", "const Int32 BossSheets", "const Int32 BossDemandCount",
+                "const Int32 EpilogueMoney");
         }
 
         [Test]
@@ -34,7 +39,9 @@ namespace Origami.Tests.Economy
             SurfaceAssert.Is(t,
                 "static Int32 GradePct(Grade)",
                 "static Int32 SalePrice(Int32,Grade,Boolean)",
-                "static Int32 SalePrice(String,Grade,Int32)");
+                "static Int32 SalePrice(String,Grade,Int32)",
+                "static Int32 SaturationPct(Int32)",
+                "static Int32 SalePrice(Int32,Grade,Boolean,Int32)");
         }
 
         [Test]
@@ -55,7 +62,7 @@ namespace Origami.Tests.Economy
         }
 
         [Test]
-        public void RunEndReason_Values() => SurfaceAssert.EnumIs(typeof(RunEndReason), "None=0", "Completed=1", "Bankrupt=2");
+        public void RunEndReason_Values() => SurfaceAssert.EnumIs(typeof(RunEndReason), "None=0", "Completed=1", "Bankrupt=2", "QuotaFailed=3", "BossLost=4", "BossWon=5");
 
         [Test]
         public void EndingRules_Surface()

@@ -4,7 +4,7 @@
     "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "b4b3dc1fbb7d9f1c91a8135a559bae19e9500255",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-042"
@@ -23,11 +23,17 @@
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Endings/",
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Story/"
   ],
-  "notes": [],
+  "notes": [
+    "verify_core 840/840 PASS (105 new T4 tests), check_meta OK, check_scope OK. Open: C-340/R-024 say LastPageTitle '마지막 쪽 — 용' is 8 chars but the literal is 9 (budget 536, not 535, still <= 600) - doc fix for game-designer/architect; test pins the literal and length 9.",
+    "QA PASS: verify_core 840/840, check_meta OK; all ACs verified, price table/texts recomputed independently. BUG-ORIGAMI-045-1 Low (doc: LastPageTitle 9 chars, total 536)."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass",
+    "review": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-045",
   "title": "v3 Core: 장·할당량·포화·밤 정산·엔딩·이야기 표 (추가만, 순수)",
   "verification": [

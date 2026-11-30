@@ -21,16 +21,18 @@
     "Games/Origami/Docs/tech/"
   ],
   "notes": [
-    "T3..T13 scopes in ARCHITECTURE §15.8 (T3/T4 disjoint, additive-only A3-2); test migration §15.9; shims §15.6; decisions A3-1..A3-18 to copy into DECISIONS"
+    "T3..T13 scopes in ARCHITECTURE §15.8 (T3/T4 disjoint, additive-only A3-2); test migration §15.9; shims §15.6; decisions A3-1..A3-18 to copy into DECISIONS",
+    "Round 1 fixes: F-1 Pricing.cs in T11 scope; F-2 F-009 AC-01/03/07 -> T9, F-003 AC-09 -> T11 (door, day-13 prompts) + T12 (E -> boss); W-1..W-5, N-1..N-4 addressed",
+    "Review round 2: APPROVED_WITH_WARNINGS — W-1 D-320 restore scenario (9일 실패 → 7일, not 4일) fix before T5; N-1 D-312 <0.80; N-2 T5 T3-defect list"
   ],
   "priority": "critical",
   "result": {
-    "commit": "6fc7615",
+    "commit": "c832adf",
     "docs": "ARCHITECTURE §15, INTERFACE_CONTRACTS C-320..C-399, DATA_STRUCTURE D-310..D-370, CODING_CONVENTION v3",
-    "review": "fail"
+    "review": "pass"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "QA",
   "task_id": "ORIGAMI-042",
   "title": "v3 기술 문서: 책 카탈로그·할당량·스냅샷·스토리·보스·엔딩 인터페이스",
   "verification": [

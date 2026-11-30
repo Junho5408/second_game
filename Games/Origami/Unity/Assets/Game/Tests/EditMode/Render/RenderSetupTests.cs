@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
+using Origami.Core.Economy;
 using Origami.Runtime.Systems;
 using UnityEditor;
 using UnityEngine;
@@ -93,7 +94,10 @@ namespace Origami.Tests.Render
             {
                 Assert.IsTrue(Regex.IsMatch(p.Name, "^[a-z0-9_]+$"), p.Name);
                 Assert.IsTrue(names.Add(p.Name), "unique " + p.Name);
-                Assert.That(p.Day, Is.InRange(1, 7), p.Name);
+                // v3 (BUG-ORIGAMI-054-1): a run has days 1..RuleConstants.BossDay; only the boss night shots (C-399) use the boss day.
+                Assert.That(p.Day, Is.InRange(1, RuleConstants.BossDay), p.Name);
+                if (p.Day == RuleConstants.BossDay) Assert.IsTrue(p.Name.StartsWith("boss_"), p.Name + ": only boss_* rows use the boss day");
+                if (p.Name.StartsWith("boss_")) Assert.AreEqual(RuleConstants.BossDay, p.Day, p.Name + ": boss rows are on the boss day");
                 if (p.Sheet) Assert.IsTrue(p.Seated, p.Name + ": a sheet needs the seated state");
                 if (p.SeatedCamera) Assert.IsTrue(p.Seated, p.Name + ": the fold view needs the seated state");
                 if (!p.SeatedCamera) Assert.Greater((p.LookAt - p.Position).sqrMagnitude, 0.01f, p.Name);

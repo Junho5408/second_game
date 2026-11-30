@@ -23,7 +23,7 @@ namespace Origami.Tests.PlayMode.Workshop
 
         private static readonly Overlay[] Overlays =
         {
-            Overlay.None, Overlay.PauseMenu, Overlay.ConfirmNewRun, Overlay.Settlement, Overlay.Result,
+            Overlay.None, Overlay.PauseMenu, Overlay.ConfirmNewRun, Overlay.Settlement, Overlay.Result, Overlay.Story, Overlay.Letters,
         };
 
         private WorkshopRig _rig;
@@ -36,7 +36,7 @@ namespace Origami.Tests.PlayMode.Workshop
         }
 
         [Test]
-        public void F002_AC08_CursorPolicy_TruthTable_30Cells_OnlyWalkingWithoutOverlayLocks()
+        public void F002_AC08_CursorPolicy_TruthTable_42Cells_OnlyWalkingWithoutOverlayLocks()
         {
             int locked = 0;
             foreach (var mode in Modes)
@@ -48,7 +48,7 @@ namespace Origami.Tests.PlayMode.Workshop
                     if (CursorPolicy.Locked(mode, overlay)) locked++;
                 }
             }
-            Assert.AreEqual(1, locked, "exactly one locked cell of 30");
+            Assert.AreEqual(1, locked, "exactly one locked cell of " + Modes.Length * Overlays.Length + " (story / letters unlock, C-393)");
             Assert.IsFalse(CursorPolicy.Locked((WorkshopMode)0, Overlay.None), "undefined mode → false");
             Assert.IsFalse(CursorPolicy.Locked((WorkshopMode)99, Overlay.None));
             Assert.IsFalse(CursorPolicy.Locked(WorkshopMode.Walking, (Overlay)99), "undefined overlay → false");
@@ -118,7 +118,7 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.AreEqual(Overlay.None, _rig.Flow.Overlay);
             Assert.IsTrue(app.CursorLocked, "next morning, walking");
 
-            // Result: sleep through the rest of the run.
+            // Result: sleep through the rest of the run (v3: the 3rd night's quota 30 > 20 ends it).
             var f = _rig.Flow;
             for (int i = 0; i < 10 && !f.Snapshot.IsEnded; i++)
             {
@@ -133,9 +133,10 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.AreEqual(Overlay.Result, f.Overlay);
             Assert.IsFalse(app.CursorLocked, "result");
             Assert.IsFalse(app.CrosshairVisible);
-            _rig.Key(GameKeys.Enter);   // 새로 시작
+            _rig.Key(GameKeys.Enter);   // BAD-1: the first button = RestoreChapter (A3-17), no story card
             Assert.AreEqual(WorkshopMode.Walking, _rig.Mode);
-            Assert.IsTrue(app.CursorLocked, "new run → locked again");
+            Assert.AreEqual(Overlay.None, f.Overlay);
+            Assert.IsTrue(app.CursorLocked, "chapter retry → locked again");
         }
 
         [Test]

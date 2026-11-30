@@ -8,8 +8,8 @@ using UnityEngine.Rendering;
 namespace Origami.Runtime.World
 {
     /// <summary>
-    /// Today's paper stack on the desk, right of the sheet (C-195, CONTENT §6.7, F-013 AC-03): <see cref="SheetCount"/> =
-    /// <c>Snapshot.SheetsLeft</c> (0..5) sheets of 0.20 × 0.20 (each drawn 4 mm thick, exaggerated), and in front of it (towards
+    /// Today's paper stack on the desk, right of the sheet (C-395, CONTENT §6.7, F-013 AC-03): <see cref="SheetCount"/> =
+    /// <c>Snapshot.SheetsLeft</c> (0..6, v3; the boss night's 0..11 boss sheets use the same stack, <see cref="MaxSheets"/>) sheets of 0.20 × 0.20 (each drawn 4 mm thick, exaggerated), and in front of it (towards
     /// the chair, z = 1.47) a folded tag card 0.05 × 0.035 with the number N ("0" when empty). Home centre (2.72, 0.76, 1.6); the
     /// avoidance offset (<see cref="WorldProps"/>) moves it along +x and <see cref="PropPlacement.Hidden"/> turns every renderer
     /// (tag included) off. Sheets use the hero paper material (lit, <c>Materials.PaperSheet</c>), the tag an unlit number card.
@@ -22,25 +22,31 @@ namespace Origami.Runtime.World
 
         internal const int TagTexWidth = 80, TagTexHeight = 56;
 
-        /// <summary>Fixed small yaw of each sheet (degrees) so the stack does not look like one block.</summary>
-        private static readonly float[] SheetYaw = { 0f, 1.6f, -1.2f, 2.3f, -0.7f };
+        /// <summary>
+        /// Most sheets the stack can show: the boss night's 9 boss sheets + 2 from the lamp oil (R-025/R-026, C-395 "보스 종이 0~11");
+        /// a work day shows at most <c>RuleConstants.DailySheets</c> (6).
+        /// </summary>
+        public const int MaxSheets = RuleConstants.BossSheets + RuleConstants.LampOilBossSheets;
+
+        /// <summary>Fixed small yaw of each sheet (degrees) so the stack does not look like one block — one per sheet (ORIGAMI-046 BUG: v2 had 5).</summary>
+        internal static readonly float[] SheetYaw = { 0f, 1.6f, -1.2f, 2.3f, -0.7f, 1.1f, -1.9f, 0.6f, -0.3f, 1.8f, -1.4f };
 
         private static readonly Color StackPaper = new Color(0.90f, 0.89f, 0.86f);   // a little under the hero sheet's white
 
         private RoomKit _kit;
-        private readonly GameObject[] _sheets = new GameObject[RuleConstants.DailySheets];
+        private readonly GameObject[] _sheets = new GameObject[MaxSheets];
         private readonly List<Renderer> _renderers = new List<Renderer>();
         private Transform _tag;
         private MeshRenderer _tagRenderer;
-        private readonly Texture2D[] _tagTex = new Texture2D[RuleConstants.DailySheets + 1];
+        private readonly Texture2D[] _tagTex = new Texture2D[MaxSheets + 1];
         private bool _built;
         private bool _hidden;
         private float _offset;
 
-        /// <summary>Sheets shown (= SheetsLeft, 0..5).</summary>
+        /// <summary>Sheets shown (= SheetsLeft, 0..6; boss night 0..11).</summary>
         public int SheetCount { get; private set; }
 
-        /// <summary>Number on the tag ("0".."5"); "" before the first Show.</summary>
+        /// <summary>Number on the tag ("0".."6", boss night up to "11"); "" before the first Show.</summary>
         public string TagText { get; private set; } = "";
 
         /// <summary>World centre of the tag card.</summary>
@@ -59,7 +65,7 @@ namespace Origami.Runtime.World
         /// <summary>Current x offset from home (m, ≥ 0).</summary>
         public float Offset => _offset;
 
-        /// <summary>World box of the stack with its tag at the current offset (top = the full 5-sheet height).</summary>
+        /// <summary>World box of the stack with its tag at the current offset (top = the full 6-sheet height of a work day).</summary>
         public Bounds Bounds
         {
             get
@@ -87,11 +93,11 @@ namespace Origami.Runtime.World
         /// <summary>The tag texture currently shown (tests).</summary>
         internal Texture2D TagTexture => _tagRenderer != null ? _tagRenderer.sharedMaterial.mainTexture as Texture2D : null;
 
-        /// <summary>Shows <paramref name="sheetsLeft"/> (clamped to 0..5).</summary>
+        /// <summary>Shows <paramref name="sheetsLeft"/> (clamped to 0..<see cref="MaxSheets"/>).</summary>
         public void Show(int sheetsLeft)
         {
             Build();
-            int n = Mathf.Clamp(sheetsLeft, 0, RuleConstants.DailySheets);
+            int n = Mathf.Clamp(sheetsLeft, 0, MaxSheets);
             for (int i = 0; i < _sheets.Length; i++) _sheets[i].SetActive(i < n);
             if (_tagTex[n] == null) _tagTex[n] = RenderTag(n);
             _tagRenderer.sharedMaterial.mainTexture = _tagTex[n];

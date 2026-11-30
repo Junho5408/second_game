@@ -52,8 +52,11 @@ namespace Origami.Runtime.Gameplay
     /// </summary>
     public sealed class WorkshopView : MonoBehaviour
     {
-        /// <summary>Display slot x positions on the counter top (D-130, view values).</summary>
-        internal static readonly float[] SlotX = { 1.7f, 2.1f, 2.5f, 2.9f, 3.3f };
+        /// <summary>
+        /// Display slot x positions on the counter top: v3 six slots (CONTENT §6.1 "진열 칸 6"), the same x as the price tags
+        /// (<see cref="PriceTagsView.FirstSlotX"/> + i · <see cref="PriceTagsView.SlotSpacing"/> = 1.75 … 3.25, CONTENT §6.7).
+        /// </summary>
+        internal static readonly float[] SlotX = { 1.75f, 2.05f, 2.35f, 2.65f, 2.95f, 3.25f };
         internal const float SlotZ = -2.3f, CounterTop = 1.0f, SlotScale = 0.1f;
         internal const int MaxTrashBalls = 10;
 
@@ -206,8 +209,8 @@ namespace Origami.Runtime.Gameplay
         internal const float MoonShaftAlpha = 0.035f, MoonPoolAlpha = 0.05f;   // review 028 W-2 (was 0.06 / 0.08)
 
         private RoomKit _kit;
-        private readonly GameObject[] _slots = new GameObject[5];
-        private readonly Mesh[] _slotMeshes = new Mesh[5];
+        private readonly GameObject[] _slots = new GameObject[SlotX.Length];
+        private readonly Mesh[] _slotMeshes = new Mesh[SlotX.Length];
         private readonly GameObject[] _balls = new GameObject[MaxTrashBalls];
         private readonly Dictionary<string, List<GameObject>> _furniture = new Dictionary<string, List<GameObject>>();
         private readonly Dictionary<string, bool> _usesModel = new Dictionary<string, bool>();
@@ -1221,8 +1224,14 @@ namespace Origami.Runtime.Gameplay
                 float clear = (ShelfTops[shelfIndex + 1] - ShelfTops[shelfIndex]) * sy - ShelfBoard;
                 float fill = shelfIndex == ShelfTops.Length - 2 ? 0.45f : 0.85f;   // the top shelf half empty (the crate is above)
                 float x = x0 + 0.02f;
+                bool infoShelf = shelfIndex == ShelfView.ShelfIndex;   // v3: the six information spines stand here (C-395)
                 while (x < x1 - 0.03f)
                 {
+                    if (infoShelf && x + 0.05f > ShelfView.RowMinX && x < ShelfView.RowMaxX)
+                    {
+                        x = ShelfView.RowMaxX + 0.005f;
+                        continue;
+                    }
                     if (Flicker.Next(ref s) > fill)
                     {
                         x += 0.06f + 0.18f * Flicker.Next(ref s);   // a gap
@@ -1235,6 +1244,7 @@ namespace Origami.Runtime.Gameplay
                     {
                         float thick = 0.022f + 0.025f * Flicker.Next(ref s);
                         if (x + thick > x1) break;
+                        if (infoShelf && x + thick > ShelfView.RowMinX && x < ShelfView.RowMaxX) break;
                         float hgt = Mathf.Min(groupH * (0.92f + 0.12f * Flicker.Next(ref s)), clear - 0.01f);
                         float depth = 0.15f + 0.05f * Flicker.Next(ref s);
                         var size = new Vector3(thick, hgt, depth);

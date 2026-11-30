@@ -99,7 +99,8 @@
 | ORIGAMI-043 기술 문서 정정 | architect | COMPLETED — BUG-042-1..3·nit 해소, 잔여 BUG-043-1은 051 수용 기준으로 |
 | ORIGAMI-044 (T3) 책 카탈로그 | developer | COMPLETED — 책 7권·B1 4작품 27쪽, 시험 +84, 리뷰 W 1(표지 문구 머리말 → DECISIONS) |
 | ORIGAMI-045 (T4) 장·할당량·포화·정산·엔딩·이야기 표 | developer | COMPLETED — 가격 표 24×18 전부 대조, 시험 +105; 병합 후 dotnet 924/924 |
-| ORIGAMI-046..055 | 각 담당 | BACKLOG — T5 전환 → T6∥T7∥T8∥T10 → T9·T11 → T13 → T12 → T14 QA |
+| ORIGAMI-046 (T5) v3 Core 전환 | developer | AWAITING_UNITY — 리뷰 APPROVED_WITH_WARNINGS, QA Core PASS(AC 21개 재연, 다시 하기 6→4·9→7), dotnet 966/966; 삭제 시험 대체표 `Docs/research/2026-11-30-ORIGAMI-046-deleted-tests.md` |
+| ORIGAMI-047..055 | 각 담당 | BACKLOG — T5 전환 → T6∥T7∥T8∥T10 → T9·T11 → T13 → T12 → T14 QA |
 
 - 수치(balance_check): 할당량 여유 ×3.52/×3.85/×1.92/×1.88, 보스 승률 86.8%(기름 97.3%), 플레이 약 124분(83~175).
 - 다음: 042 완료 후 T3(카탈로그)∥T4(12일·할당량) → T5 스토리 → T6 보스·엔딩 → T7–T9 작품 묶음 → T10–T12 화면 → T13 콘텐츠 → T14 전체 QA·Unity CI.

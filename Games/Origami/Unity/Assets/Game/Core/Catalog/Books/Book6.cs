@@ -3,14 +3,47 @@ using static Origami.Core.Catalog.Books.BookAuthoring;
 namespace Origami.Core.Catalog.Books
 {
     /// <summary>
-    /// B6 「여름밤」 (D-310, D-312, CONTENT §1·§2·§3). Book order: blintz, tulip, star, cicada — T9 adds blintz and star.
+    /// B6 「여름밤」 (D-310, D-312, CONTENT §1·§2·§3; price 200): blintz, tulip, star, cicada (blintz and star: T9, ORIGAMI-050).
     /// tulip and cicada are the v2 sequences letter for letter (CONTENT C-1; drop points are the v2 6-digit literals, D-111);
-    /// only their base prices changed (tulip 36, cicada 52).
+    /// only their base prices changed (tulip 36, cicada 52). blintz = <see cref="BookAuthoring.Blintz"/>; star = the blintz base
+    /// plus four 위 1겹 flaps (Python <c>_flapout</c>, k = 0.12 → drop (±0.88, ±0.88), the same literal as the Python 6-digit value).
     /// </summary>
     internal static class Book6
     {
         internal static BookDraft Create() => new BookDraft("B6", "여름밤", 200, "방석 기본형, 다이아몬드 기본형, 위 1·2겹", null, "#2E3F7A",
-            new[] { Tulip(), Cicada() });
+            new[] { BlintzModel(), Tulip(), Star(), Cicada() });
+
+        // Python: _BLZ
+        private static ModelDraft BlintzModel() => Model("blintz", "방석", 30, 2, "두 대각선 자국 → 네 모서리를 한가운데로", 0,
+            Blintz,
+            new[]
+            {
+                "왼쪽 아래 모서리를 오른쪽 위 모서리에 맞춰 대각선으로 접었다 펴요.",
+                "오른쪽 아래 모서리를 왼쪽 위 모서리에 맞춰 접었다 펴요. 두 자국이 만나는 점이 종이 한가운데예요.",
+                "왼쪽 아래 모서리를 한가운데 점으로 접어요.",
+                "오른쪽 아래 모서리도 한가운데로.",
+                "오른쪽 위 모서리도 한가운데로.",
+                "왼쪽 위 모서리도 한가운데로. 방석 완성!",
+            });
+
+        // Python: _BLZ + [_flapout((−1, 1)), _flapout((1, 1)), _flapout((1, −1)), _flapout((−1, −1))]. Each flap: grab the centre,
+        // top 1 layer, fold line parallel to the flap's outer edge (0.12 of the way to the centre) → drop = (±0.88, ±0.88).
+        private static ModelDraft Star() => Model("star", "별", 44, 3, "방석 → 덮개 넷을 위 1겹씩 바깥으로(뿔)", 0,
+            Concat(Blintz, F(O, V(-0.88, 0.88), false, 1), F(O, V(0.88, 0.88), false, 1), F(O, V(0.88, -0.88), false, 1),
+                F(O, V(-0.88, -0.88), false, 1)),
+            new[]
+            {
+                "왼쪽 아래 모서리를 오른쪽 위 모서리에 맞춰 대각선으로 접었다 펴요.",
+                "오른쪽 아래 모서리를 왼쪽 위 모서리에 맞춰 접었다 펴요. 두 자국이 만나는 점이 종이 한가운데예요.",
+                "왼쪽 아래 모서리를 한가운데 점으로 접어요.",
+                "오른쪽 아래 모서리도 한가운데로.",
+                "오른쪽 위 모서리도 한가운데로.",
+                "왼쪽 위 모서리도 한가운데로. 방석 기본형이에요.",
+                "가운데에서 맨 위 1겹(마지막에 접은 덮개)만 집어 끝을 왼쪽 위 바깥으로 접어 별의 첫 뿔을 만들어요. 접는 선은 덮개 바깥 변과 나란히, 변에서 0.85cm 안쪽이에요.",
+                "다음 덮개도 맨 위 1겹만 집어 오른쪽 위 바깥으로 똑같이 접어요.",
+                "다음 덮개는 오른쪽 아래 바깥으로.",
+                "마지막 덮개는 왼쪽 아래 바깥으로. 별 완성!",
+            });
 
         // Techniques = CONTENT §1 "접기 개요" without the designer's "v2 그대로:" provenance prefix (not player text).
         private static ModelDraft Tulip() => Model("tulip", "튤립", 36, 3, "다이아몬드 기본형 → 위 2겹 꽃잎 둘", 45,

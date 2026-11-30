@@ -4,7 +4,7 @@
     "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "06af5b842e48c8e21e8e87a669ed94655f537511",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-046"
@@ -16,11 +16,15 @@
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Catalog/Book2CatalogTests.cs",
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Catalog/Book3CatalogTests.cs"
   ],
-  "notes": [],
+  "notes": [
+    "Implementation committed; own tests pass (982/983). verify_core FAIL only in out-of-scope GT/Game/F007F008BookTests.cs:58 F007_AC03_AfterBuying_TheBookTurnsPages: asserts B3 page 2 == CoverPage(dog) (stale T3/T5 assumption 'dog cover at 2'); CONTENT §3.1 puts dog at 20, page 2 = rabbit. Needed fix (owner of GT/Game, e.g. ORIGAMI-047 or Orchestrator): replace line 58 with Assert.AreEqual(BookCatalog.Find(BookIds.B3).CoverPage(ModelIds.Rabbit), h.Snapshot.BookPage) and update the 'dog cover at 2' comment. Left IN_PROGRESS until then."
+  ],
   "priority": "critical",
-  "result": {},
+  "result": {
+    "core-tests": "fail"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "ORIGAMI-048",
   "title": "작품 묶음 1: B2 「문방구」·B3 「동물 얼굴」 (pencil·rocket·crown·cup·rabbit·fox·cat)",
   "verification": [

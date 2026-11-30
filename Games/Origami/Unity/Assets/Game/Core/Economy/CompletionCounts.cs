@@ -5,8 +5,8 @@ using Origami.Core.Recognition;
 namespace Origami.Core.Economy
 {
     /// <summary>
-    /// Immutable completion counts per (model, grade ★1~★3) for the 5 catalogue models (C-130; ported from v1
-    /// <c>Rules/CompletionCounts</c>, ARCHITECTURE §10). Input of the ending rules (R-018) and part of the game snapshot. Value equality.
+    /// Immutable completion counts per (model, grade ★1~★3) for every model of <see cref="ModelCatalog.Models"/> (C-330; size =
+    /// Models.Count × 3). Part of the game snapshot and the result records (R-020). Value equality.
     /// </summary>
     public sealed class CompletionCounts : IEquatable<CompletionCounts>
     {

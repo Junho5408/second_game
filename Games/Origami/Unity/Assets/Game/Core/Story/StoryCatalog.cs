@@ -10,7 +10,7 @@ namespace Origami.Core.Story
     /// </summary>
     public static class StoryCatalog
     {
-        /// <summary>S10 overlay title (8 characters, part of the 535-character text budget).</summary>
+        /// <summary>S10 overlay title (9 characters, part of the 536-character text total — ORIGAMI-045 review W-1).</summary>
         public const string LastPageTitle = "마지막 쪽 — 용";
 
         private static readonly StoryBeat[] BeatArray =

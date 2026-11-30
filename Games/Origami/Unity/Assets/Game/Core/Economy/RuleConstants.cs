@@ -1,24 +1,24 @@
+using System;
+
 namespace Origami.Core.Economy
 {
     /// <summary>
-    /// Economy and run rule numbers (C-130, GAME_RULES "기본 수치"). The only place these values live; other
-    /// modules hold their own constants (FoldPlanner, DropSnap, Grading, RoomLayout).
+    /// Economy and run rule numbers (C-330, GAME_RULES "기본 수치" v3). The only place these values live (the quota table is
+    /// <c>Run.RunCalendar</c>); other modules hold their own constants (FoldPlanner, DropSnap, Grading, RoomLayout).
     /// </summary>
     public static class RuleConstants
     {
-        /// <summary>TOTAL_DAYS, START_MONEY, PAPER_COST, DAILY_SHEETS (free tutorial sheet included).</summary>
-        public const int TotalDays = 7, StartMoney = 20, PaperCost = 2, DailySheets = 5;
+        /// <summary>START_MONEY, PAPER_COST.</summary>
+        public const int StartMoney = 20, PaperCost = 2;
+
+        /// <summary>DAILY_SHEETS of days 1..12 (free tutorial sheet included; v2 5 → v3 6, D2).</summary>
+        public const int DailySheets = 6;
 
         /// <summary>GRADE_PCT (%) per grade.</summary>
         public const int GradePctStar3 = 150, GradePctStar2 = 100, GradePctStar1 = 60;
 
-        /// <summary>Demand percent (popular / normal) and the price divisor (100 × 100).</summary>
+        /// <summary>Demand percent (popular book / normal) and the price divisor (100 × 100).</summary>
         public const int PopularPct = 150, NormalPct = 100, PriceDivisor = 10000;
-
-        /// <summary>R-018 thresholds: E-01 money ≤ 20, E-02 tulip total ≥ 12, E-04 money ≥ 600.</summary>
-        public const int EmptyHandedMoney = 20, TulipGardenCount = 12, TycoonMoney = 600;
-
-        // ---- v3 additions (C-330, ORIGAMI-045 / T4 — add-only, A3-2). Until T5: TotalDays 7 and DailySheets 5 stay as v2. ----
 
         /// <summary>v3 run length: 12 work days (4 chapters × 3 days, R-005) and the boss night on day 13.</summary>
         public const int WorkDays = 12, BossDay = 13, ChapterDays = 3, ChapterCount = 4;
@@ -37,5 +37,9 @@ namespace Origami.Core.Economy
 
         /// <summary>R-018 v3: GOOD/TRUE with final money ≥ this get the epilogue line.</summary>
         public const int EpilogueMoney = 300;
+
+        /// <summary>[shim T5→T11] v2 run length, now = <see cref="WorkDays"/> (Runtime calendar / debug hooks only).</summary>
+        [Obsolete("v3 shim — T11에서 삭제: WorkDays, BossDay")]
+        public const int TotalDays = WorkDays;
     }
 }

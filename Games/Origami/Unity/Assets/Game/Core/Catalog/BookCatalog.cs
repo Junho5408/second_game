@@ -9,7 +9,7 @@ namespace Origami.Core.Catalog
     /// v3 book catalogue (C-320 [T3], A3-1, D-310, D-311, D-314): the six shelf books and the BOSS pages, built once from the book
     /// files <c>Core/Catalog/Books/Book1..Book6.cs</c> and <c>BossBook.cs</c> (each later task edits only its own book file).
     /// Catalogue order = book Order, then book order (R-012 tie order); <see cref="ModelDefinition.Order"/> is that position + 1.
-    /// Until T5 the v2 <see cref="ModelCatalog"/> keeps its own five instances; the models here are separate v3 instances.
+    /// <see cref="ModelCatalog"/> is these models joined in book order (the same instances, T5).
     /// </summary>
     public static class BookCatalog
     {
@@ -99,9 +99,8 @@ namespace Origami.Core.Catalog
                 {
                     var m = d.Models[i];
                     order++;
-                    // PagePrice / InitiallyOwned are v2 members (deleted in T5): on v3 instances they mirror the book.
-                    models[i] = new ModelDefinition(order, m.Id, m.DisplayName, d.Id, m.BasePrice, d.Price, initiallyOwned, m.Difficulty,
-                        m.Techniques, m.CoverRotationDeg, m.Steps, m.Texts);
+                    models[i] = new ModelDefinition(order, m.Id, m.DisplayName, d.Id, m.BasePrice, m.Difficulty, m.Techniques,
+                        m.CoverRotationDeg, m.Steps, m.Texts);
                 }
                 books[b] = new BookDefinition(b + 1, d.Id, d.DisplayName, d.Price, initiallyOwned, sellable, d.Teaches, d.MarginBeatId,
                     d.ColorHex, models);

@@ -1,20 +1,23 @@
+using System;
 using Origami.Core.Folding;
 
 namespace Origami.Core.Book
 {
     /// <summary>
-    /// One line of the contents page (C-160, C-321, CONTENT §3: name, small silhouette, cover page). Immutable.
-    /// v2 meaning of <see cref="Owned"/> / <see cref="PagePrice"/>: per model page; on v3 pages: the book is owned / the book price.
+    /// One line of the contents page (C-321, CONTENT §3: name, small silhouette, cover page). Immutable.
     /// </summary>
     public sealed class ContentsEntry
     {
+        private readonly bool _owned;
+        private readonly int _pagePrice;
+
         internal ContentsEntry(string modelId, string name, bool owned, int pagePrice, int coverPage, PaperState silhouette,
             double rotationDeg)
         {
             ModelId = modelId;
             Name = name;
-            Owned = owned;
-            PagePrice = pagePrice;
+            _owned = owned;
+            _pagePrice = pagePrice;
             CoverPage = coverPage;
             Silhouette = silhouette;
             RotationDeg = rotationDeg;
@@ -22,8 +25,14 @@ namespace Origami.Core.Book
 
         public string ModelId { get; }
         public string Name { get; }
-        public bool Owned { get; }
-        public int PagePrice { get; }
+
+        /// <summary>[shim T5→T11] The book can be read (owned).</summary>
+        [Obsolete("v3 shim — T11에서 삭제: BookContents.Owned")]
+        public bool Owned => _owned;
+
+        /// <summary>[shim T5→T11] The book price.</summary>
+        [Obsolete("v3 shim — T11에서 삭제: BookContents.Price")]
+        public int PagePrice => _pagePrice;
 
         /// <summary>Page of the model's cover inside its book (a contents click turns to it, R-010).</summary>
         public int CoverPage { get; }

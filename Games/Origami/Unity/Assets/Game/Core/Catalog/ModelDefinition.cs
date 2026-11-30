@@ -6,28 +6,16 @@ using Origami.Core.Folding;
 namespace Origami.Core.Catalog
 {
     /// <summary>
-    /// One model of the catalogue (C-120, C-320, D-110/D-111, D-311). Immutable.
-    /// Two kinds of instances exist until T5 (C-320 "v2와 공존"): the v2 <see cref="ModelCatalog"/> instances (BookId null) and
-    /// the v3 instances held by <see cref="BookCatalog"/> (BookId = their book).
+    /// One model of the catalogue (C-320, D-311). Immutable. Instances are built once by <see cref="BookCatalog"/> from the book files
+    /// and shared by <see cref="ModelCatalog"/> (v3 buys whole books, so there is no per-model price or ownership).
     /// </summary>
     public sealed class ModelDefinition
     {
         private readonly Lazy<PaperState[]> _states;
 
-        /// <summary>v2 instance (ModelCatalog literals). BookId null.</summary>
-        internal ModelDefinition(int order, string id, string displayName, int basePrice, int pagePrice, bool initiallyOwned,
-            int difficulty, string techniques, double coverRotationDeg, FoldStep[] steps, string[] stepTexts)
-            : this(order, id, displayName, null, basePrice, pagePrice, initiallyOwned, difficulty, techniques, coverRotationDeg, steps,
-                stepTexts)
-        {
-        }
-
-        /// <summary>
-        /// [T3] v3 instance of a book (D-311). <paramref name="pagePrice"/> / <paramref name="initiallyOwned"/> are the v2 members
-        /// (deleted in T5); BookCatalog fills them with the book's price / initial ownership (v3 buys whole books).
-        /// </summary>
-        internal ModelDefinition(int order, string id, string displayName, string bookId, int basePrice, int pagePrice,
-            bool initiallyOwned, int difficulty, string techniques, double coverRotationDeg, FoldStep[] steps, string[] stepTexts)
+        /// <summary>Model of a book (D-311); <paramref name="order"/> = catalogue position + 1.</summary>
+        internal ModelDefinition(int order, string id, string displayName, string bookId, int basePrice, int difficulty, string techniques,
+            double coverRotationDeg, FoldStep[] steps, string[] stepTexts)
         {
             if (steps.Length != stepTexts.Length) throw new ArgumentException("steps and texts differ in length for " + id);
             Order = order;
@@ -35,8 +23,6 @@ namespace Origami.Core.Catalog
             DisplayName = displayName;
             BookId = bookId;
             BasePrice = basePrice;
-            PagePrice = pagePrice;
-            InitiallyOwned = initiallyOwned;
             Difficulty = difficulty;
             Techniques = techniques;
             CoverRotationDeg = coverRotationDeg;
@@ -53,15 +39,14 @@ namespace Origami.Core.Catalog
         public string Id { get; }
         public string DisplayName { get; }
 
-        /// <summary>[T3] The book that holds the model (dragon = BOSS). null on the v2 ModelCatalog instances.</summary>
+        /// <summary>The book that holds the model (dragon = BOSS).</summary>
         public string BookId { get; }
 
         /// <summary>[T3] BookId != BOSS (the dragon is not sold).</summary>
         public bool Sellable => !string.Equals(BookId, BookIds.Boss, StringComparison.Ordinal);
 
+        /// <summary>CONTENT §1 기본가 (dragon 0).</summary>
         public int BasePrice { get; }
-        public int PagePrice { get; }
-        public bool InitiallyOwned { get; }
 
         /// <summary>Number of ★ shown in the book.</summary>
         public int Difficulty { get; }

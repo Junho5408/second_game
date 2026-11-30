@@ -4,7 +4,7 @@ using Origami.Core.Recognition;
 
 namespace Origami.Core.Economy
 {
-    /// <summary>R-015 sale price (C-130). Pure functions, integer arithmetic (multiply, then floor-divide).</summary>
+    /// <summary>R-015 sale price (C-330). Pure functions, integer arithmetic (multiply, then floor-divide).</summary>
     public static class Pricing
     {
         /// <summary>★3 150, ★2 100, ★1 60.</summary>
@@ -20,7 +20,7 @@ namespace Origami.Core.Economy
             }
         }
 
-        /// <summary>floor(basePrice × GradePct(grade) × (popular ? 150 : 100) / 10000). Max product 26 × 150 × 150 fits int.</summary>
+        /// <summary>floor(basePrice × GradePct(grade) × (popular ? 150 : 100) / 10000). Max product 52 × 150 × 150 fits int.</summary>
         /// <exception cref="ArgumentOutOfRangeException">basePrice &lt; 0, or invalid grade.</exception>
         public static int SalePrice(int basePrice, Grade grade, bool popular)
         {
@@ -52,18 +52,19 @@ namespace Origami.Core.Economy
         }
 
         /// <summary>
-        /// Price of <paramref name="modelId"/> sold on <paramref name="day"/>; popular = <see cref="ModelCatalog.PopularModelId"/>(day)
-        /// (Ordinal), whether or not the player owns that page.
+        /// [shim T5→T11] v2 price lookup for the Runtime: <c>SalePrice(base, grade, BookOf(model) == PopularBookId(day), 1)</c> — no
+        /// saturation (k = 1), day 13 has no popular book. v3 code reads <c>DisplayedPiece.Price</c> / <c>Run.NightRules.Price</c>.
         /// </summary>
         /// <exception cref="ArgumentException">unknown or null model ID.</exception>
-        /// <exception cref="ArgumentOutOfRangeException">day not in 1..7, or invalid grade.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">day not in 1..13, or invalid grade.</exception>
+        [Obsolete("v3 shim — T11에서 삭제: DisplayedPiece.Price")]
         public static int SalePrice(string modelId, Grade grade, int day)
         {
             var model = ModelCatalog.Find(modelId);
             if (model == null) throw new ArgumentException("unknown model ID " + (modelId ?? "null"), nameof(modelId));
-            if (day < 1 || day > RuleConstants.TotalDays) throw new ArgumentOutOfRangeException(nameof(day));
-            bool popular = string.Equals(ModelCatalog.PopularModelId(day), model.Id, StringComparison.Ordinal);
-            return SalePrice(model.BasePrice, grade, popular);
+            if (day < 1 || day > RuleConstants.BossDay) throw new ArgumentOutOfRangeException(nameof(day));
+            bool popular = string.Equals(BookCatalog.PopularBookId(day), model.BookId, StringComparison.Ordinal);
+            return SalePrice(model.BasePrice, grade, popular, 1);
         }
     }
 }

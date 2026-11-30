@@ -8,7 +8,7 @@ using Origami.Core.Geometry;
 namespace Origami.Core.Book
 {
     /// <summary>
-    /// Book page contents (C-160, C-321, R-010, F-007, F-008, CONTENT §3, D-313). Pure: the page content is not game state, it is
+    /// Book page contents (C-321, R-010, F-007, F-008, CONTENT §3, D-313). Pure: the page content is not game state, it is
     /// recomputed from (book, page, owned books). Diagrams come from the reference sequences run through the Core engine (D-111).
     /// </summary>
     public static class BookPages
@@ -67,42 +67,24 @@ namespace Origami.Core.Book
             }
         }
 
-        /// <summary>Content of page 0..43 for the owned model IDs (Ordinal; null/unknown/duplicate entries are ignored).</summary>
-        /// <exception cref="ArgumentOutOfRangeException">page not in 0..BookLayout.PageCount − 1.</exception>
+        /// <summary>
+        /// [shim T5→T11] v2 one-book view for the Runtime = <c>Get(B1, page, books of the owned models)</c> (ARCHITECTURE §15.6).
+        /// B1 is always among those books (every v3 run owns B1, R-002), so the view never seals a B1 page — v2 callers that pass an
+        /// empty list for "just the picture" (World/BoardView) still get the cover data instead of a null cover.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">page not in 0..B1 PageCount − 1.</exception>
         /// <exception cref="ArgumentNullException">ownedModelIds is null.</exception>
+        [Obsolete("v3 shim — T11에서 삭제: Get(bookId, page, ownedBookIds)")]
         public static BookPage Get(int page, IEnumerable<string> ownedModelIds)
         {
-            if (page < 0 || page >= BookLayout.PageCount) throw new ArgumentOutOfRangeException(nameof(page));
             if (ownedModelIds == null) throw new ArgumentNullException(nameof(ownedModelIds));
-            var owned = OwnedFlags(ownedModelIds);
-
-            var kind = BookLayout.KindOf(page);
-            switch (kind)
+            var books = new List<string> { BookIds.B1 };
+            foreach (var id in ownedModelIds)
             {
-                case BookPageKind.Contents:
-                    return new BookPage(page, kind, null, false, 0, 0, null, null, null, Contents(owned));
-                case BookPageKind.Symbols:
-                    return new BookPage(page, kind, null, false, 0, 0, null, null, null, null);
+                string b = BookCatalog.BookOf(id);
+                if (b != null) books.Add(b);
             }
-
-            string id = BookLayout.ModelAt(page);
-            int m = ModelCatalog.IndexOf(id);
-            var model = ModelCatalog.Models[m];
-            bool isOwned = owned[m];
-            switch (kind)
-            {
-                case BookPageKind.Cover:
-                    var cover = new CoverInfo(model.Id, model.DisplayName, ModelCatalog.ReferenceState(model.Id), model.CoverRotationDeg,
-                        model.Difficulty, model.ActionCount, model.Techniques, model.BasePrice, model.PagePrice, isOwned);
-                    return new BookPage(page, kind, id, false, 0, 0, null, cover, null, null);
-                case BookPageKind.Step:
-                    int step = BookLayout.StepAt(page);
-                    return new BookPage(page, kind, id, !isOwned, step, model.ActionCount,
-                        isOwned ? Diagram(model, step, n => ModelCatalog.StateBeforeStep(model.Id, n)) : null, null, null, null);
-                default:
-                    return new BookPage(page, kind, id, !isOwned, 0, 0, null, null,
-                        isOwned ? ModelCatalog.ReferenceState(id) : null, null);
-            }
+            return Get(BookIds.B1, page, books);
         }
 
         internal static string Label(int step, int total) =>
@@ -127,27 +109,6 @@ namespace Origami.Core.Book
             }
             return new BookContents(book.Id, book.DisplayName, book.Teaches, book.Price, readable, book.Sellable && !readable,
                 book.MarginBeatId, book.ColorHex, entries);
-        }
-
-        private static bool[] OwnedFlags(IEnumerable<string> ids)
-        {
-            var flags = new bool[ModelCatalog.Models.Count];
-            foreach (var id in ids)
-            {
-                int i = ModelCatalog.IndexOf(id);
-                if (i >= 0) flags[i] = true;
-            }
-            return flags;
-        }
-
-        private static ContentsEntry[] Contents(bool[] owned)
-        {
-            var models = ModelCatalog.Models;
-            var entries = new ContentsEntry[models.Count];
-            for (int i = 0; i < models.Count; i++)
-                entries[i] = new ContentsEntry(models[i].Id, models[i].DisplayName, owned[i], models[i].PagePrice,
-                    BookLayout.CoverPage(models[i].Id), ModelCatalog.ReferenceState(models[i].Id), models[i].CoverRotationDeg);
-            return entries;
         }
 
         /// <param name="stateBefore">1-based state before step n (the catalogue's cached states — diagrams share them).</param>

@@ -10,13 +10,6 @@ namespace Origami.Core.Book
     {
         private static readonly IReadOnlyList<ContentsEntry> NoContents = new ReadOnlyCollection<ContentsEntry>(new ContentsEntry[0]);
 
-        /// <summary>v2 page (the 44-page book): BookId = B1, no <see cref="Book"/>, no note.</summary>
-        internal BookPage(int index, BookPageKind kind, string modelId, bool isSealed, int stepNumber, int stepTotal,
-            StepDiagram diagram, CoverInfo cover, PaperState completeShape, ContentsEntry[] contents)
-            : this(BookIds.B1, index, kind, modelId, isSealed, stepNumber, stepTotal, diagram, cover, completeShape, contents, null, null)
-        {
-        }
-
         /// <summary>[T3] v3 page of a book.</summary>
         internal BookPage(string bookId, int index, BookPageKind kind, string modelId, bool isSealed, int stepNumber, int stepTotal,
             StepDiagram diagram, CoverInfo cover, PaperState completeShape, ContentsEntry[] contents, BookContents book,
@@ -38,10 +31,7 @@ namespace Origami.Core.Book
             NoteBeatId = noteBeatId;
         }
 
-        /// <summary>
-        /// [T3] The book of this page. Pages of the v2 <c>Get(int, …)</c> carry B1 although their content is still the v2 44-page
-        /// book until T5 (C-321) — do not match it against the v3 B1 page count in that period.
-        /// </summary>
+        /// <summary>[T3] The book of this page (the v2 shim <c>Get(int, …)</c> returns B1 pages).</summary>
         public string BookId { get; }
 
         public int Index { get; }
@@ -51,8 +41,7 @@ namespace Origami.Core.Book
         public string ModelId { get; }
 
         /// <summary>
-        /// v2: Step/Complete page of a model that is not owned. v3: any page except 0 of a book that is not readable
-        /// ("봉인됨 — 이 책을 사세요").
+        /// Any page except 0 of a book that is not readable ("봉인됨 — 이 책을 사세요").
         /// </summary>
         public bool Sealed { get; }
 
@@ -74,10 +63,10 @@ namespace Origami.Core.Book
         /// <summary>Complete page that is not sealed (reference state); otherwise null.</summary>
         public PaperState CompleteShape { get; }
 
-        /// <summary>Page 0 only (the models in catalogue / book order); otherwise empty. v3: = <see cref="Book"/>.Entries.</summary>
+        /// <summary>Page 0 only: = <see cref="Book"/>.Entries (book order); otherwise empty.</summary>
         public IReadOnlyList<ContentsEntry> Contents { get; }
 
-        /// <summary>[T3] Page 0 (Contents / Note) of a v3 page; otherwise null.</summary>
+        /// <summary>[T3] Page 0 (Contents / Note); otherwise null.</summary>
         public BookContents Book { get; }
 
         /// <summary>[T3] Note page (BOSS page 0) = "S10"; otherwise null.</summary>

@@ -6,7 +6,7 @@ using static Origami.Tests.Game.GameScenarios;
 
 namespace Origami.Tests.Game
 {
-    // F-004 taking a sheet (R-006, R-008).
+    // F-004 v3 taking a sheet (R-006, R-008): 6 sheets a day. The boss sheet (AC-07) comes with T6.
     public class F004SheetTests
     {
         [Test]
@@ -19,7 +19,7 @@ namespace Origami.Tests.Game
             var s = g.Snapshot;
             Assert.AreNotSame(before, s);
             Assert.AreEqual(20, s.Money);
-            Assert.AreEqual(4, s.SheetsLeft);
+            Assert.AreEqual(5, s.SheetsLeft);
             Assert.AreEqual(0, s.TotalPaperCost);
             Assert.IsFalse(s.FreeSheetAvailable);
             Assert.IsNotNull(s.Sheet);
@@ -47,7 +47,7 @@ namespace Origami.Tests.Game
             Take(g);
             var s = g.Snapshot;
             Assert.AreEqual(18, s.Money);
-            Assert.AreEqual(3, s.SheetsLeft);
+            Assert.AreEqual(4, s.SheetsLeft);
             Assert.AreEqual(2, s.TotalPaperCost);
             Assert.IsFalse(s.Sheet.IsTutorial);
             Assert.IsFalse(s.Sheet.GuideVisible);
@@ -68,9 +68,10 @@ namespace Origami.Tests.Game
         {
             var g = new OrigamiGame();
             Sit(g);
-            Times(5, () => Waste(g));
+            Times(6, () => Waste(g));
             Rejected(g, x => x.TakeSheet(), RejectReason.NoSheetsLeft);
-            Assert.AreEqual(12, g.Snapshot.Money);
+            Assert.AreEqual(10, g.Snapshot.Money);
+            Assert.AreEqual(0, g.Snapshot.SheetsLeft);
         }
 
         [Test]
@@ -81,7 +82,7 @@ namespace Origami.Tests.Game
             Sit(g);
             Take(g);
             Assert.AreEqual(20, g.Snapshot.Money);
-            Assert.AreEqual(4, g.Snapshot.SheetsLeft);
+            Assert.AreEqual(5, g.Snapshot.SheetsLeft);
             Assert.IsTrue(g.Snapshot.Sheet.IsTutorial);
             Assert.IsTrue(g.Snapshot.Sheet.GuideVisible);
         }
@@ -89,14 +90,15 @@ namespace Origami.Tests.Game
         [Test]
         public void F004_AC06_MoneyTwoAllowed_MoneyZeroRejected()
         {
-            var g = F001RunTests.ToDay3Seated();
+            // F-001 AC-05 day 2: money 2 with 2 sheets left → TakeSheet allowed (money 0) → next TakeSheet NotEnoughMoney, 1 left.
+            var g = F001RunTests.ToDay2MoneyTwoSeated();
             Take(g);
             Assert.AreEqual(0, g.Snapshot.Money);
-            Assert.AreEqual(4, g.Snapshot.SheetsLeft);
+            Assert.AreEqual(1, g.Snapshot.SheetsLeft);
             Ok(g, g.Discard());
             Rejected(g, x => x.TakeSheet(), RejectReason.NotEnoughMoney);
             Assert.AreEqual(0, g.Snapshot.Money);
-            Assert.AreEqual(4, g.Snapshot.SheetsLeft);
+            Assert.AreEqual(1, g.Snapshot.SheetsLeft);
         }
 
         [Test]
@@ -105,7 +107,7 @@ namespace Origami.Tests.Game
             // Last sheet of the day on the table: SheetOnTable wins over NoSheetsLeft.
             var g = new OrigamiGame();
             Sit(g);
-            Times(4, () => Waste(g));
+            Times(5, () => Waste(g));
             Take(g);
             Assert.AreEqual(0, g.Snapshot.SheetsLeft);
             Rejected(g, x => x.TakeSheet(), RejectReason.SheetOnTable);
@@ -115,26 +117,23 @@ namespace Origami.Tests.Game
         public void R006_OrderNoSheetsLeftBeforeNotEnoughMoney()
         {
             // NotEnoughMoney only when sheets remain; with 0 sheets the reason is NoSheetsLeft (money 2 would be enough anyway).
-            var g = F001RunTests.ToDay3Seated();
-            Waste(g);                      // money 0, sheets 4
+            var g = F001RunTests.ToDay2MoneyTwoSeated();
+            Waste(g);                      // money 0, sheets 1
             Assert.AreEqual(0, g.Snapshot.Money);
             Rejected(g, x => x.TakeSheet(), RejectReason.NotEnoughMoney);
-            var h = new OrigamiGame();
+            var h = Day(2, 12);
             Sit(h);
-            Times(5, () => Waste(h));      // money 12
-            Night(h);
-            Sit(h);
+            Waste(h);                      // the free tutorial sheet
             Times(5, () => Waste(h));      // money 2, sheets 0
+            Assert.AreEqual(2, h.Snapshot.Money);
             Rejected(h, x => x.TakeSheet(), RejectReason.NoSheetsLeft);
         }
 
         [Test]
         public void R006_FreeSheetNeedsNoMoney()
         {
-            var g = new OrigamiGame();
-            Ok(g, g.Interact(Origami.Core.Catalog.InteractTargets.Bookshelf));
-            Ok(g, g.BuyPage(Origami.Core.Catalog.ModelIds.Tulip));   // money 0
-            Ok(g, g.CloseBook());
+            var g = Day(1, 0);
+            Assert.AreEqual(0, g.Snapshot.Money);
             Sit(g);
             Take(g);
             Assert.AreEqual(0, g.Snapshot.Money);

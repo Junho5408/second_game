@@ -2,17 +2,18 @@ using System;
 using NUnit.Framework;
 using Origami.Core.Catalog;
 using Origami.Tests.Folding;
+using Origami.Tests.Game;
 
 namespace Origami.Tests.Catalog
 {
-    // C-120 + C-320 [T3]: pins the public surface (INTERFACE_CONTRACTS — a change needs a contract change request).
+    // C-320 (v3, ORIGAMI-046: v2 endings removed, ModelDefinition v3, InteractTargets.Door, BookLayout = shim): pins the public surface (INTERFACE_CONTRACTS — a change needs a contract change request).
     public class CatalogSurfaceTests
     {
         [Test]
         public void Namespaces_ContainOnlyContractTypes()
         {
             var asm = typeof(Origami.Core.Folding.FoldPlanner).Assembly;
-            SurfaceAssert.NamespaceHasOnly(asm, "Origami.Core.Catalog", "BookCatalog", "BookDefinition", "BookIds", "BookLayout", "BookPageKind", "EndingCatalog", "EndingDefinition", "EndingIds", "InteractTargets", "ModelCatalog", "ModelDefinition", "ModelIds");
+            SurfaceAssert.NamespaceHasOnly(asm, "Origami.Core.Catalog", "BookCatalog", "BookDefinition", "BookIds", "BookLayout", "BookPageKind", "InteractTargets", "ModelCatalog", "ModelDefinition", "ModelIds");
             // C-320 / CODING_CONVENTION v3: the per-book model files are internal (no public type).
             SurfaceAssert.NamespaceHasOnly(asm, "Origami.Core.Catalog.Books");
         }
@@ -81,7 +82,8 @@ namespace Origami.Tests.Catalog
         [Test]
         public void BookLayout_Surface()
         {
-            var t = typeof(BookLayout);
+            // By name: typeof(BookLayout) would compile a use of the [Obsolete] shim (CS0618 in GT/, §15.6).
+            var t = typeof(BookCatalog).Assembly.GetType("Origami.Core.Catalog.BookLayout", true);
             Assert.IsTrue(t.IsSealed && t.IsPublic);
             SurfaceAssert.Is(t,
                 "const Int32 ContentsPage",
@@ -92,45 +94,11 @@ namespace Origami.Tests.Catalog
                 "static Int32 PageCount {get;}",
                 "static Int32 StepAt(Int32)",
                 "static String ModelAt(Int32)");
+            ShimAssert.TypeIsShim(t);   // ARCHITECTURE §15.6: Runtime B1 view until T11
         }
 
         [Test]
         public void BookPageKind_Values() => SurfaceAssert.EnumIs(typeof(BookPageKind), "Contents=0", "Symbols=1", "Cover=2", "Step=3", "Complete=4", "Note=5");
-
-        [Test]
-        public void EndingCatalog_Surface()
-        {
-            var t = typeof(EndingCatalog);
-            Assert.IsTrue(t.IsSealed && t.IsPublic);
-            SurfaceAssert.Is(t,
-                "static EndingDefinition Find(String)",
-                "static IReadOnlyList`1 Endings {get;}");
-        }
-
-        [Test]
-        public void EndingDefinition_Surface()
-        {
-            var t = typeof(EndingDefinition);
-            Assert.IsTrue(t.IsSealed && t.IsPublic);
-            SurfaceAssert.Is(t,
-                "Int32 Priority {get;}",
-                "String DisplayName {get;}",
-                "String Id {get;}",
-                "String Text {get;}");
-        }
-
-        [Test]
-        public void EndingIds_Surface()
-        {
-            var t = typeof(EndingIds);
-            Assert.IsTrue(t.IsSealed && t.IsPublic);
-            SurfaceAssert.Is(t,
-                "const String EmptyHanded",
-                "const String LocalWorkshop",
-                "const String Master",
-                "const String TulipGarden",
-                "const String Tycoon");
-        }
 
         [Test]
         public void InteractTargets_Surface()
@@ -141,6 +109,7 @@ namespace Origami.Tests.Catalog
                 "const String Bed",
                 "const String Bookshelf",
                 "const String Counter",
+                "const String Door",
                 "const String Table",
                 "static Boolean IsValid(String)",
                 "static IReadOnlyList`1 All {get;}");
@@ -153,13 +122,11 @@ namespace Origami.Tests.Catalog
             Assert.IsTrue(t.IsSealed && t.IsPublic);
             SurfaceAssert.Is(t,
                 "static IReadOnlyList`1 Models {get;}",
-                "static IReadOnlyList`1 PopularByDay {get;}",
                 "static Int32 IndexOf(String)",
                 "static ModelDefinition Find(String)",
                 "static PaperState ReferenceState(String)",
                 "static PaperState StateBeforeStep(String,Int32)",
-                "static RecognitionCatalog Recognition {get;}",
-                "static String PopularModelId(Int32)");
+                "static RecognitionCatalog Recognition {get;}");
         }
 
         [Test]
@@ -168,7 +135,6 @@ namespace Origami.Tests.Catalog
             var t = typeof(ModelDefinition);
             Assert.IsTrue(t.IsSealed && t.IsPublic);
             SurfaceAssert.Is(t,
-                "Boolean InitiallyOwned {get;}",
                 "Boolean Sellable {get;}",
                 "Double CoverRotationDeg {get;}",
                 "IReadOnlyList`1 StepTexts {get;}",
@@ -178,7 +144,6 @@ namespace Origami.Tests.Catalog
                 "Int32 Difficulty {get;}",
                 "Int32 FoldCount {get;}",
                 "Int32 Order {get;}",
-                "Int32 PagePrice {get;}",
                 "PaperState ReferenceState {get;}",
                 "PaperState StateBeforeStep(Int32)",
                 "String BookId {get;}",

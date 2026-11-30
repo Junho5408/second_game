@@ -310,7 +310,12 @@ namespace Origami.Tests.Recognition
             {
                 new KeyValuePair<string, PaperState>("a", s), new KeyValuePair<string, PaperState>("a", s),
             }));
-            CollectionAssert.AreEqual(All, cat.ModelIds);
+            // v3 (ORIGAMI-046): the catalogue holds every book model in book order (A3-1) — the five v2 models are a subset in the
+            // v3 order plane, house, dog (B3), tulip, cicada (B6), so the R-012 tie order between dog and tulip changed.
+            CollectionAssert.AreEqual(ModelCatalog.Models.Select(m => m.Id), cat.ModelIds);
+            CollectionAssert.IsSubsetOf(All, cat.ModelIds);
+            CollectionAssert.AreEqual(new[] { ModelIds.Plane, ModelIds.House, ModelIds.Dog, ModelIds.Tulip, ModelIds.Cicada },
+                cat.ModelIds.Where(All.Contains).ToArray());
         }
     }
 }

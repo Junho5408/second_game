@@ -8,8 +8,9 @@ using Origami.Core.Recognition;
 
 namespace Origami.Tests.Catalog
 {
-    // C-120 ModelCatalog vs CONTENT_SPECS §1 (D-110), §2 (D-111: steps, "선" ±1e-4, "자석"), §5 popular table (D-113),
-    // D-103 per-step engine counts, F-005 AC-16 last clause (reference inputs keep their line after the magnet, ±1e-5).
+    // C-320 ModelCatalog (v3: the book models joined in book order, A3-1) vs CONTENT_SPECS §1 (D-311), §2 (D-111 = D-312 for the
+    // five v2 models: steps, "선" ±1e-4, "자석"), D-103 per-step engine counts, F-005 AC-16 last clause (reference inputs keep their
+    // line after the magnet, ±1e-5). The total model count (25) is asserted only by T9 CatalogCompleteTests (§15.9 rule 3).
     public class ModelCatalogTests
     {
         private const double LitTol = 1e-4;   // CONTENT 6-digit literals
@@ -21,26 +22,28 @@ namespace Origami.Tests.Catalog
         [Test]
         public void Content1_ModelTable()
         {
+            // The five v2 models (CONTENT C-1: names, steps, texts unchanged; v3 values tulip 36 · cicada 52, books B1 · B3 · B6).
+            // (id, name, base, book, difficulty (CONTENT §4.4), actions, folds, rotation)
             var expected = new[]
             {
-                (1, "plane", "종이비행기", 6, 0, true, 2, 6, 5, 0.0),
-                (2, "house", "집", 8, 0, true, 1, 5, 3, 0.0),
-                (3, "tulip", "튤립", 12, 20, false, 2, 5, 5, 45.0),
-                (4, "dog", "강아지 얼굴", 18, 50, false, 3, 6, 4, 0.0),
-                (5, "cicada", "매미", 26, 150, false, 4, 10, 8, 45.0),
+                ("plane", "종이비행기", 6, "B1", 3, 6, 5, 0.0),
+                ("house", "집", 8, "B1", 2, 5, 3, 0.0),
+                ("dog", "강아지 얼굴", 18, "B3", 3, 6, 4, 0.0),
+                ("tulip", "튤립", 36, "B6", 3, 5, 5, 45.0),
+                ("cicada", "매미", 52, "B6", 4, 10, 8, 45.0),
             };
             var models = ModelCatalog.Models;
-            Assert.AreEqual(expected.Length, models.Count);
-            for (int i = 0; i < expected.Length; i++)
+            foreach (var (id, name, basePrice, book, difficulty, actions, folds, rot) in expected)
             {
-                var (order, id, name, basePrice, page, owned, difficulty, actions, folds, rot) = expected[i];
-                var m = models[i];
-                Assert.AreEqual(order, m.Order, id);
+                var m = ModelCatalog.Find(id);
+                Assert.IsNotNull(m, id);
+                Assert.AreEqual(ModelCatalog.IndexOf(id) + 1, m.Order, id + " Order = catalogue position");
+                Assert.AreSame(m, models[m.Order - 1], id);
                 Assert.AreEqual(id, m.Id);
                 Assert.AreEqual(name, m.DisplayName, id);
                 Assert.AreEqual(basePrice, m.BasePrice, id);
-                Assert.AreEqual(page, m.PagePrice, id);
-                Assert.AreEqual(owned, m.InitiallyOwned, id);
+                Assert.AreEqual(book, m.BookId, id);
+                Assert.IsTrue(m.Sellable, id);
                 Assert.AreEqual(difficulty, m.Difficulty, id);
                 Assert.AreEqual(actions, m.ActionCount, id);
                 Assert.AreEqual(actions, m.Steps.Count, id);
@@ -54,6 +57,25 @@ namespace Origami.Tests.Catalog
             }
             CollectionAssert.AreEqual(new[] { "plane", "house", "tulip", "dog", "cicada" },
                 new[] { ModelIds.Plane, ModelIds.House, ModelIds.Tulip, ModelIds.Dog, ModelIds.Cicada });
+        }
+
+        [Test]
+        public void A3_1_Models_AreTheBookModelsInBookOrder()
+        {
+            // Catalogue order = BookCatalog.Books order, then the order inside each book (dragon last once T6 adds it) — same instances.
+            var joined = BookCatalog.Books.SelectMany(b => b.Models).ToArray();
+            CollectionAssert.AreEqual(joined, ModelCatalog.Models);
+            for (int i = 0; i < joined.Length; i++)
+            {
+                Assert.AreSame(joined[i], ModelCatalog.Models[i]);
+                Assert.AreEqual(i + 1, ModelCatalog.Models[i].Order, joined[i].Id);
+                Assert.AreEqual(i, ModelCatalog.IndexOf(joined[i].Id), joined[i].Id);
+                Assert.AreEqual(BookCatalog.BookOf(joined[i].Id), joined[i].BookId, joined[i].Id);
+            }
+            // v3 order of the v2 models: dog (B3) comes before tulip (B6) — the R-012 tie order changed.
+            Assert.Less(ModelCatalog.IndexOf("house"), ModelCatalog.IndexOf("dog"));
+            Assert.Less(ModelCatalog.IndexOf("dog"), ModelCatalog.IndexOf("tulip"));
+            Assert.Less(ModelCatalog.IndexOf("tulip"), ModelCatalog.IndexOf("cicada"));
         }
 
         [TestCase("plane", 0.845)]
@@ -165,6 +187,9 @@ namespace Origami.Tests.Catalog
             Assert.AreEqual(m.ActionCount, session.ActionCount);
         }
 
+        // Rows of Lines / Magnets (the v2 table order; the v3 catalogue order differs, so rows are looked up by ID).
+        private static readonly string[] LineIds = { "plane", "house", "tulip", "dog", "cicada" };
+
         private static readonly double[][] Lines =
         {
             new[] { 0, -1, 0, 1, -1, 0, 0, 1, 0, 1, 1, 0, -0.828427, -1, 0, 1, 0, 1, 0.828427, -1, 0, -1, 0, 1 },
@@ -183,9 +208,9 @@ namespace Origami.Tests.Catalog
         [Test]
         public void Content2_DiagramLinesMatchWithin1e4()
         {
-            for (int mi = 0; mi < ModelCatalog.Models.Count; mi++)
+            for (int mi = 0; mi < LineIds.Length; mi++)
             {
-                var m = ModelCatalog.Models[mi];
+                var m = ModelCatalog.Find(LineIds[mi]);
                 for (int i = 0; i < m.Steps.Count; i++)
                 {
                     var st = ModelCatalog.StateBeforeStep(m.Id, i + 1);
@@ -220,9 +245,9 @@ namespace Origami.Tests.Catalog
         [Test]
         public void Content2_MagnetKinds_F005_AC16_ReferenceInputsKeepTheirLine()
         {
-            for (int mi = 0; mi < ModelCatalog.Models.Count; mi++)
+            for (int mi = 0; mi < LineIds.Length; mi++)
             {
-                var m = ModelCatalog.Models[mi];
+                var m = ModelCatalog.Find(LineIds[mi]);
                 Assert.AreEqual(m.Steps.Count, Magnets[mi].Length, m.Id);
                 for (int i = 0; i < m.Steps.Count; i++)
                 {
@@ -262,8 +287,11 @@ namespace Origami.Tests.Catalog
         [Test]
         public void Lookup_AndArgumentChecks()
         {
-            Assert.AreEqual(0, ModelCatalog.IndexOf("plane"));
-            Assert.AreEqual(4, ModelCatalog.IndexOf("cicada"));
+            Assert.AreEqual(0, ModelCatalog.IndexOf("plane"), "B1 first");
+            Assert.AreEqual(1, ModelCatalog.IndexOf("house"));
+            Assert.AreEqual(ModelCatalog.Models.Count - 1 - ModelCatalog.Models.Reverse().ToList().FindIndex(m => m.Id == "cicada"),
+                ModelCatalog.IndexOf("cicada"));
+            Assert.Greater(ModelCatalog.IndexOf("cicada"), 0);
             Assert.AreEqual(-1, ModelCatalog.IndexOf("Plane"), "ordinal");
             Assert.AreEqual(-1, ModelCatalog.IndexOf(null));
             Assert.AreEqual(-1, ModelCatalog.IndexOf(""));
@@ -279,19 +307,9 @@ namespace Origami.Tests.Catalog
         }
 
         [Test]
-        public void Content5_PopularByDay()
-        {
-            CollectionAssert.AreEqual(new[] { "plane", "house", "tulip", "house", "dog", "tulip", "cicada" }, ModelCatalog.PopularByDay);
-            for (int day = 1; day <= 7; day++) Assert.AreEqual(ModelCatalog.PopularByDay[day - 1], ModelCatalog.PopularModelId(day));
-            Assert.Throws<ArgumentOutOfRangeException>(() => ModelCatalog.PopularModelId(0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => ModelCatalog.PopularModelId(8));
-        }
-
-        [Test]
         public void Lists_AreReadOnly()
         {
             Assert.Throws<NotSupportedException>(() => ((System.Collections.Generic.IList<ModelDefinition>)ModelCatalog.Models).Clear());
-            Assert.Throws<NotSupportedException>(() => ((System.Collections.Generic.IList<string>)ModelCatalog.PopularByDay)[0] = "x");
             Assert.Throws<NotSupportedException>(() => ((System.Collections.Generic.IList<FoldStep>)ModelCatalog.Models[0].Steps).Clear());
             Assert.Throws<NotSupportedException>(() => ((System.Collections.Generic.IList<string>)ModelCatalog.Models[0].StepTexts).Clear());
         }

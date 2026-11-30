@@ -53,6 +53,10 @@ namespace Origami.Tests.Qa
             Assert.AreEqual(2.48, Vec2.Distance(s, RoomLayout.InteractPoint(InteractTargets.Bookshelf)), 0.005);
             foreach (var t in InteractTargets.All)
                 Assert.Greater(Vec2.Distance(s, RoomLayout.InteractPoint(t)), 1.2, t);
+            // v3 (F-002 AC-01, C-380): the door point is out of range at the start too.
+            Assert.AreEqual(2.61, Vec2.Distance(s, RoomLayout.InteractPoint(InteractTargets.Door)), 0.005);
+            Assert.IsNull(Interaction.Nearest(s));
+            Assert.IsNull(Interaction.Nearest(s, 13));
         }
 
         [Test]

@@ -45,6 +45,7 @@ namespace Origami.Tests.Room
             Assert.AreEqual(V(0.0, 1.9), RoomLayout.InteractPoint(InteractTargets.Bookshelf));
             Assert.AreEqual(V(2.5, -1.5), RoomLayout.InteractPoint(InteractTargets.Counter));
             Assert.AreEqual(V(-2.0, 2.0), RoomLayout.InteractPoint(InteractTargets.Bed));
+            Assert.AreEqual(V(-3.0, -2.2), RoomLayout.InteractPoint(InteractTargets.Door), "C-380 door (in front of the south-wall door)");
             Assert.Throws<ArgumentException>(() => RoomLayout.InteractPoint("trash"));
             Assert.Throws<ArgumentException>(() => RoomLayout.InteractPoint("Table"), "ordinal");
             Assert.Catch<ArgumentException>(() => RoomLayout.InteractPoint(null));
@@ -135,6 +136,32 @@ namespace Origami.Tests.Room
             foreach (var t in InteractTargets.All)
                 Assert.AreEqual(t, Interaction.Nearest(RoomLayout.InteractPoint(t)));
             Assert.AreEqual(InteractTargets.Table, Interaction.Nearest(RoomLayout.StandUpPosition), "standing up keeps the table in range");
+        }
+
+        [Test]
+        public void C380_Door_IsACandidate_AndTheStartIsFarFromIt()
+        {
+            var door = RoomLayout.InteractPoint(InteractTargets.Door);
+            Assert.AreEqual(InteractTargets.Door, Interaction.Nearest(door));
+            Assert.AreEqual(InteractTargets.Door, Interaction.Nearest(door + V(1.1, 0)), "F-003 AC-09: 1.1 m");
+            Assert.AreEqual(InteractTargets.Door, Interaction.Nearest(door + V(0, 1.2)), "1.2 is inside (≤)");
+            Assert.IsNull(Interaction.Nearest(door + V(1.3, 0)));
+            Assert.AreEqual(2.61, Vec2.Distance(RoomLayout.StartPosition, door), 0.01, "C-380: start → door 2.61 m (no prompt at start)");
+            for (int day = 1; day <= 13; day++) Assert.AreEqual(InteractTargets.Door, Interaction.Nearest(door, day), "day " + day);
+            Assert.AreEqual(RoomLayout.Obstacles.Count, 5, "the door adds no obstacle");
+        }
+
+        [Test]
+        public void C380_Day13_TheBedIsNoCandidate()
+        {
+            var bed = RoomLayout.InteractPoint(InteractTargets.Bed);
+            for (int day = 1; day <= 12; day++) Assert.AreEqual(InteractTargets.Bed, Interaction.Nearest(bed, day), "day " + day);
+            Assert.IsNull(Interaction.Nearest(bed, 13), "day 13: no bed (R-004)");
+            Assert.AreEqual(Interaction.Nearest(bed), Interaction.Nearest(bed, 1), "the v2 overload = day 1");
+            foreach (var t in new[] { InteractTargets.Table, InteractTargets.Bookshelf, InteractTargets.Counter })
+                Assert.AreEqual(t, Interaction.Nearest(RoomLayout.InteractPoint(t), 13), t);
+            Assert.Throws<ArgumentOutOfRangeException>(() => Interaction.Nearest(bed, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Interaction.Nearest(bed, 14));
         }
 
         [Test]

@@ -18,6 +18,30 @@ namespace Origami.Tests.Screens
             return r;
         }
 
+        /// <summary>Closes every queued story overlay (C-371 AcknowledgeStory); returns the beat IDs that were shown, in order.</summary>
+        public static string[] AckStory(ScreenFlow f)
+        {
+            var shown = new System.Collections.Generic.List<string>();
+            for (int guard = 0; f.Overlay == Overlay.Story && guard < 20; guard++)
+            {
+                shown.Add(f.CurrentBeatId);
+                f.AcknowledgeStory();
+            }
+            Assert.AreNotEqual(Overlay.Story, f.Overlay, "story queue did not end");
+            return shown.ToArray();
+        }
+
+        /// <summary>A new flow with the S1 letter (shown at start, A3-16) already closed.</summary>
+        public static ScreenFlow NewFlow()
+        {
+            var f = new ScreenFlow();
+            Assert.AreEqual(Overlay.Story, f.Overlay);
+            Assert.AreEqual("S1", f.CurrentBeatId);
+            CollectionAssert.AreEqual(new[] { "S1" }, AckStory(f));
+            Assert.AreEqual(Overlay.None, f.Overlay);
+            return f;
+        }
+
         public static void Sit(ScreenFlow f) => Ok(f.Interact(InteractTargets.Table), "Sit");
         public static void Stand(ScreenFlow f) => Ok(f.StandUp(), "Stand");
         public static void Take(ScreenFlow f) => Ok(f.TakeSheet(), "TakeSheet");
@@ -37,13 +61,14 @@ namespace Origami.Tests.Screens
             return Ok(f.Finish(), "Finish");
         }
 
-        /// <summary>Night = (Stand if seated) → Interact(bed) → Sleep(yes) → AcknowledgeSettlement.</summary>
+        /// <summary>Night = (Stand if seated) → Interact(bed) → Sleep(yes) → AcknowledgeSettlement → close receipts (AckStory).</summary>
         public static CommandResult Night(ScreenFlow f)
         {
             if (f.Snapshot.Mode == WorkshopMode.Seated) Stand(f);
             Ok(f.Interact(InteractTargets.Bed), "bed");
             var r = Ok(f.Sleep(true), "Sleep(yes)");
             f.AcknowledgeSettlement();
+            AckStory(f);
             return r;
         }
     }

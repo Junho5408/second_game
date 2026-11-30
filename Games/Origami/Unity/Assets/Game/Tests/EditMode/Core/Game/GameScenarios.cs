@@ -1,4 +1,8 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using Origami.Core.Catalog;
 using Origami.Core.Economy;
@@ -9,37 +13,49 @@ using Origami.Core.Geometry;
 namespace Origami.Tests.Game
 {
     /// <summary>
-    /// FEATURE_SPECS "공통 표기" shorthands over <see cref="OrigamiGame"/>. Every helper asserts acceptance and the D-120 /
-    /// R-020 invariants after each command (F-001 AC-09).
+    /// FEATURE_SPECS "공통 표기" shorthands over <see cref="OrigamiGame"/> (v3). Every helper asserts acceptance and the C-350 / R-020
+    /// invariants after each command (F-001 AC-15). Start states <c>Day</c> / <c>Eve</c> use <see cref="RunSetup"/> (C-360).
     /// </summary>
     internal static class GameScenarios
     {
         public static Vec2 V(double x, double y) => new Vec2(x, y);
 
-        /// <summary>Invariants of C-150: money ≥ 0, money = 20 + sales − paper − book, 0 ≤ sheets ≤ 5, 1 ≤ day ≤ 7, even page.</summary>
+        /// <summary>
+        /// C-350 invariants: money ≥ 0, money = 20 + sales − paper − books − oil − paid quotas (R-020), 1 ≤ day ≤ 13,
+        /// 0 ≤ sheets ≤ 6 (day 13: 0), every book's page even, ended ⇔ ending ⇔ mode Ended, derived values consistent.
+        /// </summary>
         public static void CheckInvariants(OrigamiGame game)
         {
             var s = game.Snapshot;
             Assert.GreaterOrEqual(s.Money, 0, "money ≥ 0");
-            Assert.AreEqual(RuleConstants.StartMoney + s.TotalSales - s.TotalPaperCost - s.TotalBookCost, s.Money, "R-020");
+            Assert.AreEqual(RuleConstants.StartMoney + s.TotalSales - s.TotalPaperCost - s.TotalBookCost - s.TotalOilCost - s.QuotasPaidTotal,
+                s.Money, "R-020");
+            Assert.That(s.Day, Is.InRange(1, RuleConstants.BossDay), "day");
             Assert.That(s.SheetsLeft, Is.InRange(0, RuleConstants.DailySheets), "sheets");
-            Assert.That(s.Day, Is.InRange(1, RuleConstants.TotalDays), "day");
-            Assert.AreEqual(0, s.BookPage % 2, "even page");
+            if (s.Day == RuleConstants.BossDay) Assert.AreEqual(0, s.SheetsLeft, "day 13: no sheets");
+            foreach (var b in BookCatalog.Books) Assert.AreEqual(0, s.PageOf(b.Id) % 2, "even page " + b.Id);
+            Assert.AreEqual(s.PageOf(s.CurrentBookId), s.BookPage, "BookPage = page of the current book");
             Assert.AreEqual(s.EndReason != RunEndReason.None, s.IsEnded);
             Assert.AreEqual(s.IsEnded, s.EndingId != null);
             Assert.AreEqual(s.IsEnded, s.Mode == WorkshopMode.Ended);
+            Assert.IsTrue(s.OwnedBookIds.Contains(BookIds.B1), "B1 always owned");
+            CollectionAssert.AreEqual(BookCatalog.ModelIdsOf(s.OwnedBookIds), s.OwnedModelIds);
+            Assert.That(s.QuotasPaidCount, Is.InRange(0, 4));
+            Assert.That(s.RetryChapter, Is.InRange(1, 5));
+            Assert.AreEqual(s.IsEnded && s.EndReason != RunEndReason.BossWon, s.CanRestore);
         }
 
         public static CommandResult Ok(OrigamiGame game, CommandResult r, string what = "")
         {
             Assert.IsTrue(r.Accepted, "expected accepted " + what + " but " + r.Reason + "/" + r.FoldError);
             Assert.AreEqual(RejectReason.None, r.Reason);
+            Assert.IsNotNull(r.Beats);
             CheckInvariants(game);
             return r;
         }
 
-        /// <summary>Runs the command and asserts rejection with the reason and an unchanged snapshot reference.</summary>
-        public static CommandResult Rejected(OrigamiGame game, System.Func<OrigamiGame, CommandResult> cmd, RejectReason reason, string what = "")
+        /// <summary>Runs the command and asserts rejection with the reason, no beats and an unchanged snapshot reference.</summary>
+        public static CommandResult Rejected(OrigamiGame game, Func<OrigamiGame, CommandResult> cmd, RejectReason reason, string what = "")
         {
             var before = game.Snapshot;
             var r = cmd(game);
@@ -50,12 +66,32 @@ namespace Origami.Tests.Game
             Assert.IsNull(r.Recognition);
             Assert.IsNull(r.GuideScore);
             Assert.IsNull(r.Settlement);
+            Assert.IsNotNull(r.Beats);
+            Assert.AreEqual(0, r.Beats.Count, "no beats on a rejection " + what);
             CheckInvariants(game);
             return r;
         }
 
+        /// <summary>FEATURE "공통 표기" Day(d, M, 책): morning of day d, walking (C-360).</summary>
+        public static OrigamiGame Day(int day, int money, params string[] books)
+        {
+            var g = new OrigamiGame(new RunSetup(day, money, books.Length == 0 ? new[] { BookIds.B1 } : books));
+            CheckInvariants(g);
+            return g;
+        }
+
+        /// <summary>FEATURE "공통 표기" Eve(M, 책, 판매 수) = Day(13, M, 책) with sales counts (C-360).</summary>
+        public static OrigamiGame Eve(int money, string[] books, params (string Model, int Count)[] sales)
+        {
+            var g = new OrigamiGame(new RunSetup(RuleConstants.BossDay, money, books,
+                sales.Select(x => new KeyValuePair<string, int>(x.Model, x.Count))));
+            CheckInvariants(g);
+            return g;
+        }
+
         public static void Sit(OrigamiGame g) => Ok(g, g.Interact(InteractTargets.Table), "Sit");
         public static void Stand(OrigamiGame g) => Ok(g, g.StandUp(), "Stand");
+        public static CommandResult Shelf(OrigamiGame g) => Ok(g, g.Interact(InteractTargets.Bookshelf), "Shelf");
         public static void Take(OrigamiGame g) => Ok(g, g.TakeSheet(), "TakeSheet");
 
         public static CommandResult Fold(OrigamiGame g, Vec2 grab, Vec2 drop, bool mountain = false, int layers = 0) =>
@@ -119,9 +155,100 @@ namespace Origami.Tests.Game
             return Ok(g, g.Sleep(true), "Sleep(yes)");
         }
 
-        public static void Times(int n, System.Action a)
+        public static void Times(int n, Action a)
         {
             for (int i = 0; i < n; i++) a();
+        }
+
+        // ------------------------------------------------------------------------------------------------ snapshot value comparison
+
+        /// <summary>
+        /// A3-4 / C-350 "결정성": every public property of <see cref="GameSnapshot"/> (and <see cref="GameSnapshot.PageOf"/> of every book)
+        /// compared by value through reflection — only the properties in <paramref name="except"/> are skipped (e.g. RetryCount).
+        /// Nested Core objects (sheet, display pieces, paper states) are compared property by property; lists element by element;
+        /// <see cref="IEquatable{T}"/> values (counts, quotas) and value types with Equals.
+        /// </summary>
+        public static void AssertSameState(GameSnapshot expected, GameSnapshot actual, string what, params string[] except)
+        {
+            var diff = SnapshotDifferences(expected, actual, except);
+            Assert.IsEmpty(diff, what + ": " + string.Join("; ", diff));
+        }
+
+        /// <summary>The differing property paths of <see cref="AssertSameState"/> (empty when equal). Does not assert.</summary>
+        public static List<string> SnapshotDifferences(GameSnapshot expected, GameSnapshot actual, params string[] except)
+        {
+            var diff = new List<string>();
+            if (expected == null || actual == null)
+            {
+                if (expected != actual) diff.Add("snapshot null");
+                return diff;
+            }
+            foreach (var p in typeof(GameSnapshot).GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (except.Contains(p.Name)) continue;
+                CompareValues(p.GetValue(expected), p.GetValue(actual), "." + p.Name, 0, diff);
+            }
+            foreach (var b in BookCatalog.Books)
+                if (expected.PageOf(b.Id) != actual.PageOf(b.Id))
+                    diff.Add(".PageOf(" + b.Id + "): " + expected.PageOf(b.Id) + " vs " + actual.PageOf(b.Id));
+            return diff;
+        }
+
+        /// <summary>Names of the public snapshot properties the comparison covers (for tests that the helper is complete).</summary>
+        public static string[] SnapshotPropertyNames() =>
+            typeof(GameSnapshot).GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(p => p.Name).ToArray();
+
+        private static void CompareValues(object a, object b, string path, int depth, List<string> diff)
+        {
+            if (depth >= 8)
+            {
+                diff.Add(path + " too deep");
+                return;
+            }
+            if (a == null || b == null)
+            {
+                if ((a == null) != (b == null)) diff.Add(path + " null vs value");
+                return;
+            }
+            if (a.GetType() != b.GetType())
+            {
+                diff.Add(path + " type " + a.GetType().Name + " vs " + b.GetType().Name);
+                return;
+            }
+            var t = a.GetType();
+            if (t.IsPrimitive || t.IsEnum || t == typeof(string) || t == typeof(decimal) || t.IsValueType)
+            {
+                if (!a.Equals(b)) diff.Add(path + ": " + a + " vs " + b);
+                return;
+            }
+            var equatable = typeof(IEquatable<>).MakeGenericType(t);
+            if (equatable.IsAssignableFrom(t))
+            {
+                if (!a.Equals(b)) diff.Add(path + " (value equality)");
+                return;
+            }
+            if (a is IEnumerable ea && b is IEnumerable eb)
+            {
+                var la = ea.Cast<object>().ToList();
+                var lb = eb.Cast<object>().ToList();
+                if (la.Count != lb.Count)
+                {
+                    diff.Add(path + " count " + la.Count + " vs " + lb.Count);
+                    return;
+                }
+                for (int i = 0; i < la.Count; i++) CompareValues(la[i], lb[i], path + "[" + i + "]", depth + 1, diff);
+                return;
+            }
+            if (t.Namespace == null || !t.Namespace.StartsWith("Origami.Core", StringComparison.Ordinal))
+            {
+                diff.Add(path + " unknown type " + t);
+                return;
+            }
+            foreach (var p in t.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (p.GetIndexParameters().Length > 0) continue;
+                CompareValues(p.GetValue(a), p.GetValue(b), path + "." + p.Name, depth + 1, diff);
+            }
         }
     }
 }

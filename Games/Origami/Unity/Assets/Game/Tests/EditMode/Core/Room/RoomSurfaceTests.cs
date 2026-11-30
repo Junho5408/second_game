@@ -58,7 +58,7 @@ namespace Origami.Tests.Room
         {
             var t = typeof(Interaction);
             Assert.IsTrue(t.IsSealed && t.IsAbstract, "static");
-            SurfaceAssert.Is(t, "static String Nearest(Vec2)");
+            SurfaceAssert.Is(t, "static String Nearest(Vec2)", "static String Nearest(Vec2,Int32)");
         }
     }
 }

@@ -160,7 +160,7 @@ namespace Origami.Tests.Qa
             Ok(g, x => x.TakeSheet());
             Assert.That(g.Snapshot.Money, Is.EqualTo(20));
             Assert.That(g.Snapshot.TotalPaperCost, Is.EqualTo(0));
-            Assert.That(g.Snapshot.SheetsLeft, Is.EqualTo(4));
+            Assert.That(g.Snapshot.SheetsLeft, Is.EqualTo(5), "6 sheets a day (v3)");
             Assert.That(g.Snapshot.FreeSheetAvailable, Is.False);
             Assert.That(g.Snapshot.Sheet.IsTutorial, Is.True);
             AssertGuideStep(g, 1);
@@ -191,7 +191,7 @@ namespace Origami.Tests.Qa
             Ok(g, x => x.TakeSheet());
             Assert.That(g.Snapshot.Sheet.IsTutorial, Is.False);
             Assert.That(g.Snapshot.Sheet.GuideVisible, Is.False);
-            Assert.That(g.Snapshot.Money, Is.EqualTo(20 - 2 + 12 - 2), "day 1 house ★3 normal 12 sold; day 2 sheet paid");
+            Assert.That(g.Snapshot.Money, Is.EqualTo(20 - 2 + 18 - 2), "day 1 house ★3 popular book B1 = 18 sold; day 2 sheet paid");
 
             Ok(g, x => x.NewRun());
             Assert.That(g.Snapshot.FreeSheetAvailable, Is.True);

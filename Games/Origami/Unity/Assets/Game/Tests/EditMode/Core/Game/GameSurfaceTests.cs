@@ -1,18 +1,20 @@
+using System;
+using System.Collections.Generic;
 using NUnit.Framework;
 using Origami.Core.Game;
 using Origami.Tests.Folding;
 
 namespace Origami.Tests.Game
 {
-    // C-150 / C-151: pins the public surface.
+    // C-350 / C-351 / C-360 (v3, ORIGAMI-046; boss members come with T6): pins the public surface.
     public class GameSurfaceTests
     {
         [Test]
         public void Namespace_ContainsOnlyContractTypes()
         {
             SurfaceAssert.NamespaceHasOnly(typeof(OrigamiGame).Assembly, "Origami.Core.Game",
-                "CommandResult", "DisplayedPiece", "GameSnapshot", "OrigamiGame", "RejectReason", "SaleLine", "SettlementResult",
-                "SheetSnapshot", "WorkshopMode");
+                "CommandResult", "DisplayedPiece", "GameSnapshot", "OrigamiGame", "RejectReason", "RunSetup", "SaleLine",
+                "SettlementResult", "SheetSnapshot", "WorkshopMode");
         }
 
         [Test]
@@ -22,13 +24,16 @@ namespace Origami.Tests.Game
             Assert.IsTrue(t.IsSealed && !t.IsAbstract);
             SurfaceAssert.Is(t,
                 ".ctor()",
+                ".ctor(RunSetup)",
                 "GameSnapshot Snapshot {get;}",
                 "CommandResult NewRun()",
                 "CommandResult Interact(String)",
                 "CommandResult StandUp()",
                 "CommandResult OpenBook()",
+                "CommandResult OpenBook(String)",
                 "CommandResult CloseBook()",
                 "CommandResult TurnPage(Int32)",
+                "CommandResult BuyBook(String)",
                 "CommandResult BuyPage(String)",
                 "CommandResult CloseCounter()",
                 "CommandResult Sleep(Boolean)",
@@ -40,7 +45,25 @@ namespace Origami.Tests.Game
                 "CommandResult Unfold()",
                 "CommandResult Finish()",
                 "CommandResult Discard()",
-                "CommandResult SkipGuide()");
+                "CommandResult SkipGuide()",
+                "CommandResult RestoreChapter()");
+            ShimAssert.IsShim(t, "OpenBook");
+            ShimAssert.IsShim(t, "BuyPage", typeof(string));
+            ShimAssert.IsNotShim(t, "OpenBook", typeof(string));
+            ShimAssert.IsNotShim(t, "BuyBook", typeof(string));
+        }
+
+        [Test]
+        public void RunSetup_Surface()
+        {
+            var t = typeof(RunSetup);
+            Assert.IsTrue(t.IsSealed && !t.IsAbstract);
+            SurfaceAssert.Is(t,
+                ".ctor(Int32,Int32,IEnumerable`1,IEnumerable`1)",
+                "Int32 Day {get;}", "Int32 Money {get;}", "IReadOnlyList`1 OwnedBookIds {get;}", "SalesCounts Sales {get;}");
+            var p = t.GetConstructors()[0].GetParameters();
+            Assert.IsTrue(p[3].IsOptional, "salesCounts = null");
+            Assert.AreEqual(typeof(IEnumerable<KeyValuePair<string, int>>), p[3].ParameterType);
         }
 
         [Test]
@@ -50,7 +73,8 @@ namespace Origami.Tests.Game
         [Test]
         public void RejectReason_Values() => SurfaceAssert.EnumIs(typeof(RejectReason),
             "None=0", "RunEnded=1", "WrongMode=2", "UnknownTarget=3", "SheetOnTable=4", "NoSheetsLeft=5", "NotEnoughMoney=6",
-            "NoSheet=7", "InvalidFold=8", "NothingToUndo=9", "NoFolds=10", "NoGuide=11", "UnknownModel=12", "AlreadyOwned=13");
+            "NoSheet=7", "InvalidFold=8", "NothingToUndo=9", "NoFolds=10", "NoGuide=11", "UnknownBook=12", "AlreadyOwned=13",
+            "NotAvailable=14", "NoRetry=15");
 
         [Test]
         public void CommandResult_Surface()
@@ -59,7 +83,8 @@ namespace Origami.Tests.Game
             Assert.IsTrue(t.IsSealed);
             SurfaceAssert.Is(t,
                 "Boolean Accepted {get;}", "RejectReason Reason {get;}", "FoldError FoldError {get;}", "FoldPlan Plan {get;}",
-                "RecognitionResult Recognition {get;}", "StepScore GuideScore {get;}", "SettlementResult Settlement {get;}");
+                "RecognitionResult Recognition {get;}", "StepScore GuideScore {get;}", "SettlementResult Settlement {get;}",
+                "IReadOnlyList`1 Beats {get;}");
         }
 
         [Test]
@@ -67,7 +92,8 @@ namespace Origami.Tests.Game
         {
             var t = typeof(SaleLine);
             Assert.IsTrue(t.IsSealed);
-            SurfaceAssert.Is(t, "String ModelId {get;}", "Grade Grade {get;}", "Boolean Popular {get;}", "Int32 Price {get;}");
+            SurfaceAssert.Is(t, "String ModelId {get;}", "String BookId {get;}", "Grade Grade {get;}", "Boolean Popular {get;}",
+                "Int32 CopyIndex {get;}", "Int32 Price {get;}");
         }
 
         [Test]
@@ -76,8 +102,8 @@ namespace Origami.Tests.Game
             var t = typeof(SettlementResult);
             Assert.IsTrue(t.IsSealed);
             SurfaceAssert.Is(t,
-                "Int32 SettledDay {get;}", "IReadOnlyList`1 Lines {get;}", "Int32 Total {get;}", "Int32 MoneyAfter {get;}",
-                "RunEndReason EndReason {get;}", "String NextPopularModelId {get;}");
+                "Int32 SettledDay {get;}", "IReadOnlyList`1 Lines {get;}", "Int32 Total {get;}", "QuotaOutcome Quota {get;}",
+                "Int32 MoneyAfter {get;}", "RunEndReason EndReason {get;}", "Int32 NextDay {get;}", "String NextPopularBookId {get;}");
         }
 
         [Test]
@@ -86,7 +112,8 @@ namespace Origami.Tests.Game
             var t = typeof(DisplayedPiece);
             Assert.IsTrue(t.IsSealed);
             SurfaceAssert.Is(t,
-                "String ModelId {get;}", "Grade Grade {get;}", "Double Score {get;}", "Int32 Percent {get;}", "PaperState Shape {get;}");
+                "String ModelId {get;}", "Grade Grade {get;}", "Double Score {get;}", "Int32 Percent {get;}", "PaperState Shape {get;}",
+                "String BookId {get;}", "Int32 CopyIndex {get;}", "Boolean Popular {get;}", "Int32 Price {get;}");
         }
 
         [Test]
@@ -107,12 +134,20 @@ namespace Origami.Tests.Game
             Assert.IsTrue(t.IsSealed);
             SurfaceAssert.Is(t,
                 "Int32 Day {get;}", "Int32 Money {get;}", "Int32 SheetsLeft {get;}",
-                "WorkshopMode Mode {get;}", "Boolean BookOpen {get;}", "Boolean BookVisible {get;}", "Int32 BookPage {get;}",
-                "IReadOnlyList`1 OwnedModelIds {get;}", "Boolean FreeSheetAvailable {get;}", "Boolean TutorialFinished {get;}",
+                "WorkshopMode Mode {get;}", "Boolean BookOpen {get;}", "Boolean BookVisible {get;}",
+                "String CurrentBookId {get;}", "Int32 BookPage {get;}", "Int32 PageOf(String)",
+                "IReadOnlyList`1 OwnedBookIds {get;}", "IReadOnlyList`1 OwnedModelIds {get;}",
+                "Boolean FreeSheetAvailable {get;}", "Boolean TutorialFinished {get;}",
                 "Boolean HasSat {get;}", "SheetSnapshot Sheet {get;}", "IReadOnlyList`1 Display {get;}",
-                "CompletionCounts Completions {get;}", "Int32 FailureCount {get;}", "Int32 TotalSales {get;}",
-                "Int32 TotalPaperCost {get;}", "Int32 TotalBookCost {get;}", "String PopularModelId {get;}",
-                "RunEndReason EndReason {get;}", "String EndingId {get;}", "Boolean IsEnded {get;}");
+                "CompletionCounts Completions {get;}", "SalesCounts Sales {get;}", "Int32 FailureCount {get;}", "Int32 TotalSales {get;}",
+                "Int32 TotalPaperCost {get;}", "Int32 TotalBookCost {get;}", "Int32 TotalOilCost {get;}",
+                "Int32 QuotasPaidCount {get;}", "Int32 QuotasPaidTotal {get;}", "Int32 RetryCount {get;}",
+                "Int32 Chapter {get;}", "String PopularBookId {get;}", "QuotaInfo NextQuota {get;}",
+                "IReadOnlyList`1 StoryLog {get;}", "Boolean LampOil {get;}", "Int32 RetryChapter {get;}", "Boolean CanRestore {get;}",
+                "RunEndReason EndReason {get;}", "String EndingId {get;}", "Boolean Epilogue {get;}", "Boolean IsEnded {get;}",
+                "String PopularModelId {get;}");
+            ShimAssert.IsShim(t, "PopularModelId");
+            ShimAssert.IsNotShim(t, "PopularBookId");
         }
 
         [Test]

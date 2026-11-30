@@ -13,27 +13,34 @@ namespace Origami.Tests.Qa
     /// <summary>
     /// QA ORIGAMI-011: black-box checks of C-160 <see cref="BookPages"/> against R-010, F-007 AC-01~03, CONTENT §1~§3 and
     /// DATA_STRUCTURE D-103/D-110/D-112. Expected values are typed by QA from the specs (<see cref="V2SpecBook"/> for §2 and the
-    /// literal tables below), not taken from ModelCatalog.
+    /// literal tables below), not taken from ModelCatalog. v3 migration (ORIGAMI-046): C-321 <c>Get(book, page, owned books)</c>;
+    /// plane · house keep their B1 page numbers, dog (B3) · tulip · cicada (B6) are located through their book's cover page;
+    /// whole books are owned or locked (a locked book seals every page but 0).
     /// </summary>
     public class BookPagesV2SpecQaTests
     {
         // ---------------------------------------------------------------------------------------- spec tables (QA transcription)
 
-        // CONTENT §1 / D-110: name, base price, page price, initially owned, difficulty, action count, cover rotation.
-        private static readonly (string id, string name, int basePrice, int pagePrice, bool initial, int difficulty, int actions, double rot)[] Models =
+        // CONTENT §1 v3: name, base price, book, difficulty (§4.4), action count, cover rotation.
+        private static readonly (string id, string name, int basePrice, string book, int difficulty, int actions, double rot)[] Models =
         {
-            ("plane", "종이비행기", 6, 0, true, 2, 6, 0),
-            ("house", "집", 8, 0, true, 1, 5, 0),
-            ("tulip", "튤립", 12, 20, false, 2, 5, 45),
-            ("dog", "강아지 얼굴", 18, 50, false, 3, 6, 0),
-            ("cicada", "매미", 26, 150, false, 4, 10, 45),
+            ("plane", "종이비행기", 6, "B1", 3, 6, 0),
+            ("house", "집", 8, "B1", 2, 5, 0),
+            ("dog", "강아지 얼굴", 18, "B3", 3, 6, 0),
+            ("tulip", "튤립", 36, "B6", 3, 5, 45),
+            ("cicada", "매미", 52, "B6", 4, 10, 45),
         };
 
-        // D-112 cover pages.
-        private static readonly Dictionary<string, int> Covers = new Dictionary<string, int>
+        // CONTENT §3.1 B1 cover pages (same numbers as v2); the other books' covers come from their BookDefinition (A3-15).
+        private static int Cover(string id)
         {
-            ["plane"] = 2, ["house"] = 10, ["tulip"] = 17, ["dog"] = 24, ["cicada"] = 32,
-        };
+            if (id == "plane") return 2;
+            if (id == "house") return 10;
+            var m = Models.First(x => x.id == id);
+            return BookCatalog.Find(m.book).CoverPage(id);
+        }
+
+        private static string BookOf(string id) => Models.First(x => x.id == id).book;
 
         // CONTENT §2 "책 설명" column, verbatim.
         private static readonly Dictionary<string, string[]> StepTexts = new Dictionary<string, string[]>
@@ -89,33 +96,33 @@ namespace Origami.Tests.Qa
 
         private const double Tol = 1e-6;
 
-        private static readonly string[] Buyable = { "tulip", "dog", "cicada" };
+        private static readonly string[] Buyable = { "B3", "B6" };
 
-        /// <summary>All 8 ownership combinations of the buyable models (plane/house always owned in a run, R-002).</summary>
+        /// <summary>All 4 ownership combinations of the books holding v2 models (B1 always owned in a run, R-002).</summary>
         private static IEnumerable<string[]> OwnershipCombos()
         {
-            for (int mask = 0; mask < 8; mask++)
+            for (int mask = 0; mask < 4; mask++)
             {
-                var owned = new List<string> { "plane", "house" };
-                for (int b = 0; b < 3; b++)
+                var owned = new List<string> { "B1" };
+                for (int b = 0; b < 2; b++)
                     if ((mask & (1 << b)) != 0) owned.Add(Buyable[b]);
                 yield return owned.ToArray();
             }
         }
 
-        /// <summary>Independent expected layout (D-112): (kind, model, step) for page p.</summary>
-        private static (BookPageKind kind, string model, int step) Expected(int p)
+        /// <summary>Independent expected layout of the five models' pages: (kind, model, step) for page p of <paramref name="book"/>, or null.</summary>
+        private static (BookPageKind kind, string model, int step)? Expected(string book, int p)
         {
             if (p == 0) return (BookPageKind.Contents, null, 0);
             if (p == 1) return (BookPageKind.Symbols, null, 0);
-            foreach (var m in Models)
+            foreach (var m in Models.Where(x => x.book == book))
             {
-                int c = Covers[m.id];
+                int c = Cover(m.id);
                 if (p == c) return (BookPageKind.Cover, m.id, 0);
                 if (p > c && p <= c + m.actions) return (BookPageKind.Step, m.id, p - c);
                 if (p == c + m.actions + 1) return (BookPageKind.Complete, m.id, 0);
             }
-            throw new InvalidOperationException("page " + p);
+            return null;   // a page of a model added in v3 (envelope, hat, …) — not part of this transcription
         }
 
         private static PaperState StateAfter(string id, int actions) => V2SpecBook.Play(V2SpecBook.Steps(id).Take(actions)).State;
@@ -156,87 +163,100 @@ namespace Origami.Tests.Qa
             {
                 var ownedSet = new HashSet<string>(owned);
                 string combo = string.Join(",", owned);
-                for (int p = 0; p < 44; p++)
+                foreach (var book in new[] { "B1", "B3", "B6" })
                 {
-                    var e = Expected(p);
-                    var page = BookPages.Get(p, owned);
-                    string ctx = $"[{combo}] page {p}";
-                    Assert.That(page, Is.Not.Null, ctx);
-                    Assert.That(page.Index, Is.EqualTo(p), ctx);
-                    Assert.That(page.Kind, Is.EqualTo(e.kind), ctx + " kind");
-                    Assert.That(page.ModelId, Is.EqualTo(e.model), ctx + " model");
-                    bool isOwned = e.model != null && ownedSet.Contains(e.model);
-                    bool sealedExpected = (e.kind == BookPageKind.Step || e.kind == BookPageKind.Complete) && !isOwned;
-                    Assert.That(page.Sealed, Is.EqualTo(sealedExpected), ctx + " sealed");
+                    bool readable = ownedSet.Contains(book);
+                    int pages = BookCatalog.Find(book).PageCount;
+                    for (int p = 0; p < pages; p++)
+                    {
+                        var ex = Expected(book, p);
+                        if (ex == null) continue;
+                        var e = ex.Value;
+                        var page = BookPages.Get(book, p, owned);
+                        string ctx = $"[{combo}] {book} page {p}";
+                        Assert.That(page, Is.Not.Null, ctx);
+                        Assert.That(page.BookId, Is.EqualTo(book), ctx);
+                        Assert.That(page.Index, Is.EqualTo(p), ctx);
+                        Assert.That(page.Kind, Is.EqualTo(e.kind), ctx + " kind");
+                        Assert.That(page.ModelId, Is.EqualTo(e.model), ctx + " model");
+                        bool sealedExpected = p != 0 && !readable;
+                        Assert.That(page.Sealed, Is.EqualTo(sealedExpected), ctx + " sealed");
 
-                    // Step fields
-                    if (e.kind == BookPageKind.Step)
-                    {
-                        int total = Models.First(m => m.id == e.model).actions;
-                        Assert.That(page.StepNumber, Is.EqualTo(e.step), ctx + " step number");
-                        Assert.That(page.StepTotal, Is.EqualTo(total), ctx + " step total");
-                        Assert.That(page.StepLabel, Is.EqualTo(e.step + " / " + total), ctx + " step label");
-                        if (isOwned) Assert.That(page.Diagram, Is.Not.Null, ctx + " diagram");
-                        else Assert.That(page.Diagram, Is.Null, ctx + " sealed page must have no diagram");
-                    }
-                    else
-                    {
-                        Assert.That(page.StepNumber, Is.EqualTo(0), ctx);
-                        Assert.That(page.StepTotal, Is.EqualTo(0), ctx);
-                        Assert.That(page.StepLabel, Is.EqualTo(""), ctx);
-                        Assert.That(page.Diagram, Is.Null, ctx);
-                    }
-
-                    // Cover (never sealed)
-                    if (e.kind == BookPageKind.Cover)
-                    {
-                        var m = Models.First(x => x.id == e.model);
-                        var c = page.Cover;
-                        Assert.That(c, Is.Not.Null, ctx + " cover");
-                        Assert.That(c.ModelId, Is.EqualTo(m.id), ctx);
-                        Assert.That(c.Name, Is.EqualTo(m.name), ctx + " name");
-                        Assert.That(c.BasePrice, Is.EqualTo(m.basePrice), ctx + " base price");
-                        Assert.That(c.PagePrice, Is.EqualTo(m.pagePrice), ctx + " page price");
-                        Assert.That(c.Difficulty, Is.EqualTo(m.difficulty), ctx + " difficulty");
-                        Assert.That(c.ActionCount, Is.EqualTo(m.actions), ctx + " action count");
-                        Assert.That(c.RotationDeg, Is.EqualTo(m.rot).Within(1e-9), ctx + " rotation");
-                        Assert.That(c.Techniques, Is.Not.Null.And.Not.Empty, ctx + " techniques");
-                        Assert.That(c.Owned, Is.EqualTo(isOwned), ctx + " owned");
-                        Assert.That(c.Buyable, Is.EqualTo(!isOwned), ctx + " buyable");
-                        Assert.That(c.Silhouette, Is.Not.Null, ctx + " silhouette (shown even when not owned)");
-                        V2SpecBook.AssertSameState(StateAfter(m.id, m.actions), c.Silhouette, Tol, ctx + " silhouette");
-                    }
-                    else Assert.That(page.Cover, Is.Null, ctx);
-
-                    // Complete
-                    if (e.kind == BookPageKind.Complete && isOwned)
-                    {
-                        int n = Models.First(x => x.id == e.model).actions;
-                        Assert.That(page.CompleteShape, Is.Not.Null, ctx);
-                        V2SpecBook.AssertSameState(StateAfter(e.model, n), page.CompleteShape, Tol, ctx + " complete shape");
-                    }
-                    else Assert.That(page.CompleteShape, Is.Null, ctx + " complete shape");
-
-                    // Contents
-                    if (e.kind == BookPageKind.Contents)
-                    {
-                        Assert.That(page.Contents.Count, Is.EqualTo(5), ctx);
-                        for (int i = 0; i < 5; i++)
+                        // Step fields (numbers stay on sealed pages, the drawing does not)
+                        if (e.kind == BookPageKind.Step)
                         {
-                            var ce = page.Contents[i];
-                            var m = Models[i];
-                            Assert.That(ce.ModelId, Is.EqualTo(m.id), ctx + " contents order");
-                            Assert.That(ce.Name, Is.EqualTo(m.name), ctx);
-                            Assert.That(ce.Owned, Is.EqualTo(ownedSet.Contains(m.id)), ctx + " contents owned " + m.id);
-                            Assert.That(ce.PagePrice, Is.EqualTo(m.pagePrice), ctx);
-                            Assert.That(ce.CoverPage, Is.EqualTo(Covers[m.id]), ctx);
+                            int total = Models.First(m => m.id == e.model).actions;
+                            Assert.That(page.StepNumber, Is.EqualTo(e.step), ctx + " step number");
+                            Assert.That(page.StepTotal, Is.EqualTo(total), ctx + " step total");
+                            Assert.That(page.StepLabel, Is.EqualTo(e.step + " / " + total), ctx + " step label");
+                            if (readable) Assert.That(page.Diagram, Is.Not.Null, ctx + " diagram");
+                            else Assert.That(page.Diagram, Is.Null, ctx + " sealed page must have no diagram");
                         }
+                        else
+                        {
+                            Assert.That(page.StepNumber, Is.EqualTo(0), ctx);
+                            Assert.That(page.StepTotal, Is.EqualTo(0), ctx);
+                            Assert.That(page.StepLabel, Is.EqualTo(""), ctx);
+                            Assert.That(page.Diagram, Is.Null, ctx);
+                        }
+
+                        // Cover (readable books only; a locked book shows its models on page 0)
+                        if (e.kind == BookPageKind.Cover && readable)
+                        {
+                            var m = Models.First(x => x.id == e.model);
+                            var c = page.Cover;
+                            Assert.That(c, Is.Not.Null, ctx + " cover");
+                            Assert.That(c.ModelId, Is.EqualTo(m.id), ctx);
+                            Assert.That(c.Name, Is.EqualTo(m.name), ctx + " name");
+                            Assert.That(c.BasePrice, Is.EqualTo(m.basePrice), ctx + " base price");
+                            Assert.That(c.Difficulty, Is.EqualTo(m.difficulty), ctx + " difficulty");
+                            Assert.That(c.ActionCount, Is.EqualTo(m.actions), ctx + " action count");
+                            Assert.That(c.RotationDeg, Is.EqualTo(m.rot).Within(1e-9), ctx + " rotation");
+                            Assert.That(c.Techniques, Is.Not.Null.And.Not.Empty, ctx + " techniques");
+                            Assert.That(c.Silhouette, Is.Not.Null, ctx + " silhouette");
+                            V2SpecBook.AssertSameState(StateAfter(m.id, m.actions), c.Silhouette, Tol, ctx + " silhouette");
+                        }
+                        else Assert.That(page.Cover, Is.Null, ctx);
+
+                        // Complete
+                        if (e.kind == BookPageKind.Complete && readable)
+                        {
+                            int n = Models.First(x => x.id == e.model).actions;
+                            Assert.That(page.CompleteShape, Is.Not.Null, ctx);
+                            V2SpecBook.AssertSameState(StateAfter(e.model, n), page.CompleteShape, Tol, ctx + " complete shape");
+                        }
+                        else Assert.That(page.CompleteShape, Is.Null, ctx + " complete shape");
+
+                        // Contents (page 0): the book's models, price, ownership, silhouettes for the locked cover
+                        if (e.kind == BookPageKind.Contents)
+                        {
+                            var bc = page.Book;
+                            Assert.That(bc, Is.Not.Null, ctx);
+                            Assert.That(bc.BookId, Is.EqualTo(book), ctx);
+                            Assert.That(bc.Owned, Is.EqualTo(readable), ctx + " owned");
+                            Assert.That(bc.Buyable, Is.EqualTo(!readable), ctx + " buyable");
+                            Assert.That(bc.Price, Is.EqualTo(book == "B1" ? 0 : book == "B3" ? 60 : 200), ctx + " book price (CONTENT §3.1)");
+                            Assert.That(page.Contents, Is.EqualTo(bc.Entries), ctx);
+                            foreach (var m in Models.Where(x => x.book == book))
+                            {
+                                var ce = page.Contents.Single(x => x.ModelId == m.id);
+                                Assert.That(ce.Name, Is.EqualTo(m.name), ctx);
+                                Assert.That(ce.CoverPage, Is.EqualTo(Cover(m.id)), ctx);
+                                V2SpecBook.AssertSameState(StateAfter(m.id, m.actions), ce.Silhouette, Tol, ctx + " contents silhouette " + m.id);
+                            }
+                            var ids = page.Contents.Select(x => x.ModelId).Where(x => Models.Any(m => m.id == x)).ToArray();
+                            Assert.That(ids, Is.EqualTo(Models.Where(x => x.book == book).Select(x => x.id).ToArray()), ctx + " book order");
+                        }
+                        else
+                        {
+                            Assert.That(page.Contents, Is.Not.Null.And.Empty, ctx + " contents");
+                            Assert.That(page.Book, Is.Null, ctx);
+                        }
+                        checkedPages++;
                     }
-                    else Assert.That(page.Contents, Is.Not.Null.And.Empty, ctx + " contents");
-                    checkedPages++;
                 }
             }
-            Assert.That(checkedPages, Is.EqualTo(8 * 44));
+            Assert.That(checkedPages, Is.EqualTo(4 * (2 + (8 + 7) + (2 + 8) + (2 + 7 + 12))));
         }
 
         [Test]
@@ -247,11 +267,11 @@ namespace Origami.Tests.Qa
             {
                 var rows = V2SpecBook.Book(id);
                 var d103 = V2SpecBook.D103(id);
-                int cover = Covers[id];
+                int cover = Cover(id);
                 for (int n = 1; n <= rows.Count; n++)
                 {
                     string ctx = $"{id} step {n}";
-                    var page = BookPages.Get(cover + n, all);
+                    var page = BookPages.Get(BookOf(id), cover + n, new[] { "B1", "B3", "B6" });
                     var d = page.Diagram;
                     Assert.That(d, Is.Not.Null, ctx);
                     var row = rows[n - 1];
@@ -295,7 +315,7 @@ namespace Origami.Tests.Qa
         [Test]
         public void F007_AC02_Page6_Plane4_ExactValues()
         {
-            var p = BookPages.Get(6, new[] { "plane", "house" });
+            var p = BookPages.Get("B1", 6, new[] { "B1" });
             Assert.That(p.Kind, Is.EqualTo(BookPageKind.Step));
             Assert.That(p.ModelId, Is.EqualTo("plane"));
             Assert.That(p.StepLabel, Is.EqualTo("4 / 6"));
@@ -312,81 +332,93 @@ namespace Origami.Tests.Qa
             Assert.That(d.Step.Layers, Is.EqualTo(0), "all layers");
             Assert.That(d.Text, Is.EqualTo("왼쪽 비스듬한 변을 가운데 자국에 맞춰 접어요. 접는 선은 위 꼭짓점에서 시작해요."));
 
-            Assert.That(BookPages.Get(3, new[] { "plane" }).Diagram.Step.Kind, Is.EqualTo(FoldStepKind.Crease), "page 3 crease");
-            Assert.That(BookPages.Get(21, new[] { "tulip" }).Diagram.Step.Layers, Is.EqualTo(2), "page 21 top 2 layers");
+            Assert.That(BookPages.Get("B1", 3, new[] { "B1" }).Diagram.Step.Kind, Is.EqualTo(FoldStepKind.Crease), "page 3 crease");
+            Assert.That(BookPages.Get("B6", Cover("tulip") + 4, new[] { "B6" }).Diagram.Step.Layers, Is.EqualTo(2), "tulip step 4: top 2 layers");
         }
 
         [Test]
-        public void F007_AC03_SealingFollowsTheGame_NewRunThenBuyTulip()
+        public void F007_AC03_SealingFollowsTheGame_NewRunThenBuyB6()
         {
             var g = new OrigamiGame();
-            var p18 = BookPages.Get(18, g.Snapshot.OwnedModelIds);
-            Assert.That(p18.Sealed, Is.True);
-            Assert.That(p18.Diagram, Is.Null);
-            var cover = BookPages.Get(17, g.Snapshot.OwnedModelIds).Cover;
-            Assert.That(cover.Name, Is.EqualTo("튤립"));
-            Assert.That(cover.Silhouette, Is.Not.Null);
-            Assert.That(cover.PagePrice, Is.EqualTo(20));
-            Assert.That(cover.Buyable, Is.True);
-            Assert.That(BookPages.Get(1, g.Snapshot.OwnedModelIds).Kind, Is.EqualTo(BookPageKind.Symbols));
-            Assert.That(BookPages.Get(1, g.Snapshot.OwnedModelIds).Sealed, Is.False);
-            Assert.That(BookPages.Get(1, new string[0]).Sealed, Is.False, "symbols page always visible");
-            Assert.That(BookPages.Get(0, new string[0]).Sealed, Is.False, "contents page always visible");
+            int tulip = Cover("tulip");
+            var step1 = BookPages.Get("B6", tulip + 1, g.Snapshot.OwnedBookIds);
+            Assert.That(step1.Sealed, Is.True);
+            Assert.That(step1.Diagram, Is.Null);
+            var cover = BookPages.Get("B6", tulip, g.Snapshot.OwnedBookIds);
+            Assert.That(cover.Sealed, Is.True, "a locked book shows only page 0");
+            Assert.That(cover.Cover, Is.Null);
+            var contents = BookPages.Get("B6", 0, g.Snapshot.OwnedBookIds);
+            Assert.That(contents.Book.Price, Is.EqualTo(200));
+            Assert.That(contents.Book.Buyable, Is.True);
+            Assert.That(contents.Contents.Single(x => x.ModelId == "tulip").Name, Is.EqualTo("튤립"));
+            Assert.That(contents.Contents.Single(x => x.ModelId == "tulip").Silhouette, Is.Not.Null);
+            Assert.That(BookPages.Get("B1", 1, g.Snapshot.OwnedBookIds).Kind, Is.EqualTo(BookPageKind.Symbols));
+            Assert.That(BookPages.Get("B1", 1, g.Snapshot.OwnedBookIds).Sealed, Is.False);
+            Assert.That(BookPages.Get("B6", 1, g.Snapshot.OwnedBookIds).Sealed, Is.True, "symbols page of a locked book is sealed (C-321)");
+            Assert.That(BookPages.Get("B6", 0, new string[0]).Sealed, Is.False, "page 0 always visible");
 
-            Assert.That(g.Interact("bookshelf").Accepted, Is.True);
-            Assert.That(g.BuyPage("tulip").Accepted, Is.True);
-            var after = BookPages.Get(18, g.Snapshot.OwnedModelIds);
+            var h = new OrigamiGame(new RunSetup(2, 200, new[] { "B1" }));
+            Assert.That(h.Interact("bookshelf").Accepted, Is.True);
+            Assert.That(h.BuyBook("B6").Accepted, Is.True);
+            var after = BookPages.Get("B6", tulip + 1, h.Snapshot.OwnedBookIds);
             Assert.That(after.Sealed, Is.False);
             Assert.That(after.Diagram, Is.Not.Null);
-            Assert.That(BookPages.Get(17, g.Snapshot.OwnedModelIds).Cover.Buyable, Is.False);
-            Assert.That(BookPages.Get(23, g.Snapshot.OwnedModelIds).CompleteShape, Is.Not.Null);
-            Assert.That(BookPages.Get(0, g.Snapshot.OwnedModelIds).Contents[2].Owned, Is.True);
+            Assert.That(BookPages.Get("B6", tulip, h.Snapshot.OwnedBookIds).Cover, Is.Not.Null);
+            Assert.That(BookPages.Get("B6", tulip + 6, h.Snapshot.OwnedBookIds).CompleteShape, Is.Not.Null);
+            Assert.That(BookPages.Get("B6", 0, h.Snapshot.OwnedBookIds).Book.Owned, Is.True);
+            Assert.That(BookPages.Get("B6", 0, h.Snapshot.OwnedBookIds).Book.Buyable, Is.False);
         }
 
         [Test]
         public void OwnedInput_NoiseAndOrderAreIgnored_AndGetIsPure()
         {
-            var clean = new[] { "plane", "house", "dog" };
-            var noisy = new[] { "dog", null, "unicorn", "", "DOG", "house", "dog", "plane" };
-            for (int p = 0; p < 44; p++)
+            var clean = new[] { "B1", "B3" };
+            var noisy = new[] { "B3", null, "unicorn", "", "b3", "B1", "B3", "dog" };
+            foreach (var book in new[] { "B1", "B3", "B6" })
             {
-                var a = BookPages.Get(p, clean);
-                var b = BookPages.Get(p, noisy);
-                Assert.That(b.Sealed, Is.EqualTo(a.Sealed), "page " + p);
-                Assert.That(b.Diagram == null, Is.EqualTo(a.Diagram == null), "page " + p);
-                Assert.That(b.Cover?.Owned, Is.EqualTo(a.Cover?.Owned), "page " + p);
-                if (p == 0) Assert.That(b.Contents.Select(c => c.Owned), Is.EqualTo(a.Contents.Select(c => c.Owned)));
-                var again = BookPages.Get(p, clean);
-                Assert.That(again.StepLabel, Is.EqualTo(a.StepLabel));
-                if (a.Diagram != null)
+                for (int p = 0; p < BookCatalog.Find(book).PageCount; p++)
                 {
-                    Assert.That(again.Diagram.Text, Is.EqualTo(a.Diagram.Text));
-                    Assert.That(Near(again.Diagram.LineA, a.Diagram.LineA, 0), Is.True, "deterministic line");
-                    V2SpecBook.AssertSameState(a.Diagram.Before, again.Diagram.Before, 0, "deterministic before " + p);
+                    var a = BookPages.Get(book, p, clean);
+                    var b = BookPages.Get(book, p, noisy);
+                    Assert.That(b.Sealed, Is.EqualTo(a.Sealed), book + " page " + p);
+                    Assert.That(b.Diagram == null, Is.EqualTo(a.Diagram == null), book + " page " + p);
+                    Assert.That(b.Cover == null, Is.EqualTo(a.Cover == null), book + " page " + p);
+                    if (p == 0) Assert.That(b.Book.Owned, Is.EqualTo(a.Book.Owned));
+                    var again = BookPages.Get(book, p, clean);
+                    Assert.That(again.StepLabel, Is.EqualTo(a.StepLabel));
+                    if (a.Diagram != null)
+                    {
+                        Assert.That(again.Diagram.Text, Is.EqualTo(a.Diagram.Text));
+                        Assert.That(Near(again.Diagram.LineA, a.Diagram.LineA, 0), Is.True, "deterministic line");
+                        V2SpecBook.AssertSameState(a.Diagram.Before, again.Diagram.Before, 0, "deterministic before " + p);
+                    }
                 }
             }
-            // "DOG" is not "dog" (Ordinal): with only noise, dog stays sealed.
-            Assert.That(BookPages.Get(25, new[] { "DOG", "Dog" }).Sealed, Is.True);
+            // "b3" is not "B3" (Ordinal), and a model ID is not a book ID: with only noise, B3 stays locked.
+            Assert.That(BookPages.Get("B3", Cover("dog") + 1, new[] { "b3", "Dog", "dog" }).Sealed, Is.True);
         }
 
         [Test]
         public void Get_RangeAndNullArguments()
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => BookPages.Get(-1, new string[0]));
-            Assert.Throws<ArgumentOutOfRangeException>(() => BookPages.Get(44, new string[0]));
-            Assert.Throws<ArgumentOutOfRangeException>(() => BookPages.Get(int.MinValue, new string[0]));
-            Assert.Throws<ArgumentOutOfRangeException>(() => BookPages.Get(int.MaxValue, new string[0]));
-            Assert.Throws<ArgumentNullException>(() => BookPages.Get(0, null));
-            Assert.DoesNotThrow(() => BookPages.Get(43, new string[0]));
+            Assert.Throws<ArgumentOutOfRangeException>(() => BookPages.Get("B1", -1, new string[0]));
+            Assert.Throws<ArgumentOutOfRangeException>(() => BookPages.Get("B1", 27, new string[0]));
+            Assert.Throws<ArgumentOutOfRangeException>(() => BookPages.Get("B1", int.MinValue, new string[0]));
+            Assert.Throws<ArgumentOutOfRangeException>(() => BookPages.Get("B1", int.MaxValue, new string[0]));
+            Assert.Throws<ArgumentOutOfRangeException>(() => BookPages.Get("B3", BookCatalog.Find("B3").PageCount, new string[0]));
+            Assert.Throws<ArgumentNullException>(() => BookPages.Get("B1", 0, null));
+            Assert.Throws<ArgumentException>(() => BookPages.Get(null, 0, new string[0]));
+            Assert.Throws<ArgumentException>(() => BookPages.Get("B7", 0, new string[0]));
+            Assert.DoesNotThrow(() => BookPages.Get("B1", 26, new string[0]));
         }
 
         [Test]
         public void ReturnedLists_AreReadOnly()
         {
-            var p0 = BookPages.Get(0, new[] { "plane" });
+            var p0 = BookPages.Get("B1", 0, new[] { "B1" });
             Assert.That(p0.Contents, Is.InstanceOf<System.Collections.Generic.IList<ContentsEntry>>());
             Assert.That(((IList<ContentsEntry>)p0.Contents).IsReadOnly, Is.True);
-            var d = BookPages.Get(3, new[] { "plane" }).Diagram;
+            var d = BookPages.Get("B1", 3, new[] { "B1" }).Diagram;
             if (d.Anchors is IList<Vec2> list) Assert.That(list.IsReadOnly, Is.True, "anchors read-only");
         }
     }

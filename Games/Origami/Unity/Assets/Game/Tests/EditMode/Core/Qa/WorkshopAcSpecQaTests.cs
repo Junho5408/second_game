@@ -1,6 +1,7 @@
 using System.Linq;
 using NUnit.Framework;
 using Origami.Core.Economy;
+using Origami.Core.Endings;
 using Origami.Core.Game;
 using Origami.Core.Recognition;
 using static Origami.Tests.Qa.WsDriver;
@@ -9,7 +10,8 @@ namespace Origami.Tests.Qa
 {
     /// <summary>
     /// QA ORIGAMI-010: black-box checks of the owned [Core] acceptance criteria not already covered by the scripted runs,
-    /// matrix, tutorial and fuzz fixtures. Expected values are typed from FEATURE_SPECS / CONTENT.
+    /// matrix, tutorial and fuzz fixtures. Expected values are typed from FEATURE_SPECS / CONTENT. v3 migration (ORIGAMI-046): 6 sheets,
+    /// book purchases, popular books with saturation, quotas, BAD-1 and RestoreChapter.
     /// </summary>
     [TestFixture]
     public class WorkshopAcSpecQaTests
@@ -18,8 +20,10 @@ namespace Origami.Tests.Qa
         {
             Assert.That(s.Day, Is.EqualTo(1));
             Assert.That(s.Money, Is.EqualTo(20));
-            Assert.That(s.SheetsLeft, Is.EqualTo(5));
-            CollectionAssert.AreEqual(new[] { "plane", "house" }, s.OwnedModelIds);
+            Assert.That(s.SheetsLeft, Is.EqualTo(6));
+            CollectionAssert.AreEqual(new[] { "B1" }, s.OwnedBookIds);
+            CollectionAssert.AreEqual(new[] { "plane", "house", "envelope", "hat" }, s.OwnedModelIds);
+            Assert.That(s.CurrentBookId, Is.EqualTo("B1"));
             Assert.That(s.FreeSheetAvailable, Is.True);
             Assert.That(s.TutorialFinished, Is.False);
             Assert.That(s.HasSat, Is.False);
@@ -29,11 +33,14 @@ namespace Origami.Tests.Qa
             Assert.That(s.BookPage, Is.EqualTo(0));
             Assert.That(s.Display.Count, Is.EqualTo(0));
             Assert.That(s.Completions, Is.EqualTo(CompletionCounts.Empty));
-            Assert.That(s.FailureCount + s.TotalSales + s.TotalPaperCost + s.TotalBookCost, Is.EqualTo(0));
+            Assert.That(s.Sales, Is.EqualTo(SalesCounts.Empty));
+            Assert.That(s.FailureCount + s.TotalSales + s.TotalPaperCost + s.TotalBookCost + s.TotalOilCost + s.QuotasPaidTotal, Is.EqualTo(0));
+            Assert.That(s.RetryCount, Is.EqualTo(0));
+            Assert.That(s.StoryLog, Is.EqualTo(new[] { "S1", "S2" }));
             Assert.That(s.IsEnded, Is.False);
             Assert.That(s.EndReason, Is.EqualTo(RunEndReason.None));
             Assert.That(s.EndingId, Is.Null);
-            Assert.That(s.PopularModelId, Is.EqualTo("plane"));
+            Assert.That(s.PopularBookId, Is.EqualTo("B1"));
         }
 
         [Test]
@@ -43,7 +50,7 @@ namespace Origami.Tests.Qa
             AssertFreshRun(g.Snapshot);
             Night(g);
             Sit(g);
-            Buy(g, "tulip");
+            Ok(g, x => x.OpenBook("B3"));
             Ok(g, x => x.TakeSheet());
             Ok(g, x => x.Fold(V(-1, 1), V(-1, -1), false, 0));
             Ok(g, x => x.NewRun());
@@ -66,23 +73,23 @@ namespace Origami.Tests.Qa
             Night(g);
             Assert.That(g.Snapshot.Day, Is.EqualTo(2));
             Assert.That(g.Snapshot.Money, Is.EqualTo(20));
-            Assert.That(g.Snapshot.SheetsLeft, Is.EqualTo(5));
+            Assert.That(g.Snapshot.SheetsLeft, Is.EqualTo(6));
             Assert.That(g.Snapshot.FreeSheetAvailable, Is.False, "the free first sheet was used on day 1");
         }
 
         [Test]
         public void F001_AC06_MoneyZeroDuringTheDayIsNotBankruptcy()
         {
+            // F-001 AC-07 (v3 numbering): day 2 money 2 → house → money 0 during the day, not bankrupt.
             var g = new OrigamiGame();
-            Sit(g); Times(5, () => Waste(g)); Night(g);
-            Sit(g); Times(5, () => Waste(g)); Night(g);
-            Sit(g);
+            Sit(g); Times(6, () => Waste(g)); Night(g);
+            Sit(g); Times(4, () => Waste(g));
             Ref3(g, "house");
             Assert.That(g.Snapshot.Money, Is.EqualTo(0));
             Assert.That(g.Snapshot.IsEnded, Is.False);
             var st = Night(g);
-            Assert.That(st.Total, Is.EqualTo(12), "day 3 house ★3 normal");
-            Assert.That(g.Snapshot.Day, Is.EqualTo(4));
+            Assert.That(st.Total, Is.EqualTo(12), "day 2 house ★3 normal (popular B2)");
+            Assert.That(g.Snapshot.Day, Is.EqualTo(3));
             Assert.That(g.Snapshot.Money, Is.EqualTo(12));
             Assert.That(g.Snapshot.IsEnded, Is.False);
         }
@@ -94,8 +101,8 @@ namespace Origami.Tests.Qa
             Sit(g);
             Assert.That(g.Snapshot.Mode, Is.EqualTo(WorkshopMode.Seated));
             Assert.That(g.Snapshot.HasSat, Is.True);
-            Ok(g, x => x.OpenBook());
-            Ok(g, x => x.OpenBook());
+            Ok(g, x => x.OpenBook(null));
+            Ok(g, x => x.OpenBook(null));
             Assert.That(g.Snapshot.BookOpen, Is.True);
             Assert.That(g.Snapshot.BookVisible, Is.True);
             Stand(g);
@@ -127,11 +134,11 @@ namespace Origami.Tests.Qa
             Assert.That(sh.State.TotalArea(), Is.EqualTo(4.0).Within(1e-6));
             Assert.That(sh.State.Facets[0].FrontUp, Is.False, "white side up (FrontUp = coloured side)");
             Assert.That(g.Snapshot.Money, Is.EqualTo(20));
-            Assert.That(g.Snapshot.SheetsLeft, Is.EqualTo(4));
+            Assert.That(g.Snapshot.SheetsLeft, Is.EqualTo(5));
             Ok(g, x => x.Discard());
             Ok(g, x => x.TakeSheet());
             Assert.That(g.Snapshot.Money, Is.EqualTo(18));
-            Assert.That(g.Snapshot.SheetsLeft, Is.EqualTo(3));
+            Assert.That(g.Snapshot.SheetsLeft, Is.EqualTo(4));
             Assert.That(g.Snapshot.TotalPaperCost, Is.EqualTo(2));
             Assert.That(g.Snapshot.Sheet.IsTutorial, Is.False);
         }
@@ -203,7 +210,7 @@ namespace Origami.Tests.Qa
             var g = new OrigamiGame();
             Sit(g);
             Ok(g, x => x.TakeSheet());
-            Ok(g, x => x.OpenBook());
+            Ok(g, x => x.OpenBook(null));
             Ok(g, x => x.TurnPage(6));
             Ok(g, x => x.Fold(V(-1, 1), V(-1, -1), false, 0));
             Assert.That(g.Snapshot.BookOpen, Is.True);
@@ -213,26 +220,24 @@ namespace Origami.Tests.Qa
         }
 
         [Test]
-        public void F008_AC05_DogWithoutPageIsCrumpled_ThenBoughtIsStar3()
+        public void F008_AC04_DogWithoutItsBookIsCrumpled_ThenBoughtIsStar3()
         {
-            var g = new OrigamiGame();
+            // v3: the dog is in B3 (60). Day 2 with 80 (Day setup), tutorial sheet wasted first.
+            var g = Day(2, 80);
             Sit(g);
-            Times(5, () => Ref3(g, "plane"));
-            Assert.That(Night(g).MoneyAfter, Is.EqualTo(77));
-            Sit(g);
+            Waste(g);
             var crumpled = Ref(g, "dog");
-            Assert.That(crumpled.IsPiece, Is.False, "dog not owned → crumpled (J-12)");
+            Assert.That(crumpled.IsPiece, Is.False, "B3 not owned → crumpled (R-013)");
             Assert.That(g.Snapshot.Display.Count, Is.EqualTo(0));
             Ok(g, x => x.TakeSheet());
-            Ok(g, x => x.OpenBook());
-            Ok(g, x => x.BuyPage("dog"));
-            Assert.That(g.Snapshot.Money, Is.EqualTo(23));
+            Buy(g, "B3");
+            Assert.That(g.Snapshot.Money, Is.EqualTo(16));
             foreach (var row in V2SpecBook.Book("dog")) Apply(g, row, "dog");
             var fin = Ok(g, x => x.Finish());
             Assert.That(fin.Recognition.ModelId, Is.EqualTo("dog"));
             Assert.That(fin.Recognition.Grade, Is.EqualTo(Grade.Star3));
-            Assert.That(g.Snapshot.Money, Is.EqualTo(23));
-            Assert.That(g.Snapshot.FailureCount, Is.EqualTo(1));
+            Assert.That(g.Snapshot.Money, Is.EqualTo(16));
+            Assert.That(g.Snapshot.FailureCount, Is.EqualTo(2));
         }
 
         [Test]
@@ -255,9 +260,10 @@ namespace Origami.Tests.Qa
             Assert.That(g.Snapshot.FailureCount, Is.EqualTo(1));
             Assert.That(g.Snapshot.Display.Count, Is.EqualTo(1));
             Assert.That(g.Snapshot.Completions.Total("house"), Is.EqualTo(1));
-            Times(3, () => Ref3(g, "house"));
-            Assert.That(g.Snapshot.Display.Count, Is.EqualTo(4));
+            Times(4, () => Ref3(g, "house"));
+            Assert.That(g.Snapshot.Display.Count, Is.EqualTo(5));
             Assert.That(g.Snapshot.SheetsLeft, Is.EqualTo(0));
+            Assert.That(g.Snapshot.Display.Select(p => p.CopyIndex).ToArray(), Is.EqualTo(new[] { 1, 2, 3, 4, 5 }));
         }
 
         [Test]
@@ -266,12 +272,12 @@ namespace Origami.Tests.Qa
             var g = new OrigamiGame();
             Sit(g);
             Assert.That(Var(g, 0.06).Grade, Is.EqualTo(Grade.Star2));
-            Assert.That(Var(g, 0.15).Grade, Is.EqualTo(Grade.Star1));
             Ref3(g, "house");
+            Assert.That(Var(g, 0.15).Grade, Is.EqualTo(Grade.Star1));
             Assert.That(g.Snapshot.Money, Is.EqualTo(16));
             var st = Night(g);
-            Assert.That(st.Lines.Select(l => (l.ModelId, l.Grade, l.Price)).ToArray(),
-                Is.EqualTo(new[] { ("house", Grade.Star2, 8), ("house", Grade.Star1, 4), ("house", Grade.Star3, 12) }));
+            Assert.That(st.Lines.Select(l => (l.ModelId, l.Grade, l.CopyIndex, l.Price)).ToArray(),
+                Is.EqualTo(new[] { ("house", Grade.Star2, 1, 12), ("house", Grade.Star3, 2, 10), ("house", Grade.Star1, 3, 2) }));
             Assert.That(st.Total, Is.EqualTo(24));
             Assert.That(st.MoneyAfter, Is.EqualTo(40));
             var empty = Night(g);
@@ -281,60 +287,59 @@ namespace Origami.Tests.Qa
         }
 
         [Test]
-        public void F011_AC04_PriceTable30Cells_AndPopularTable()
+        public void F011_AC05_PopularBookTable_AndTagPricesFromBasePrices()
         {
-            string[] ids = { "plane", "house", "tulip", "dog", "cicada" };
-            int[,] table = { { 9, 6, 3, 13, 9, 5 }, { 12, 8, 4, 18, 12, 7 }, { 18, 12, 7, 27, 18, 10 }, { 27, 18, 10, 40, 27, 16 }, { 39, 26, 15, 58, 39, 23 } };
-            int[] bases = { 6, 8, 12, 18, 26 };
-            var grades = new[] { Grade.Star3, Grade.Star2, Grade.Star1 };
-            string[] popular = { "plane", "house", "tulip", "house", "dog", "tulip", "cicada" };
-            for (int m = 0; m < 5; m++)
-                for (int c = 0; c < 6; c++)
-                {
-                    Assert.That(Pricing.SalePrice(bases[m], grades[c % 3], c >= 3), Is.EqualTo(table[m, c]), $"{ids[m]} col {c}");
-                    int popDay = System.Array.IndexOf(popular, ids[m]) + 1;           // first popular day (plane 1, house 2, tulip 3, dog 5, cicada 7)
-                    int normalDay = popular[0] == ids[m] ? 2 : 1;
-                    Assert.That(Pricing.SalePrice(ids[m], grades[c % 3], c >= 3 ? popDay : normalDay), Is.EqualTo(table[m, c]), $"{ids[m]} by day col {c}");
-                }
-            var g = new OrigamiGame();
-            for (int d = 1; d <= 7; d++)
+            // R-015 v3: popular book per day (CONTENT §5) and the price tag of a first copy = the formula on the CONTENT §1 base price.
+            string[] popular = { "B1", "B2", "B1", "B3", "B2", "B4", "B3", "B5", "B4", "B6", "B5", "B6" };
+            var g = Day(1, 1000, "B1", "B3", "B6");
+            for (int d = 1; d <= 12; d++)
             {
-                Assert.That(g.Snapshot.PopularModelId, Is.EqualTo(popular[d - 1]), "day " + d);
+                Assert.That(g.Snapshot.PopularBookId, Is.EqualTo(popular[d - 1]), "day " + d);
+                Sit(g);
+                foreach (var (id, book, basePrice) in new[] { ("house", "B1", 8), ("dog", "B3", 18), ("tulip", "B6", 36) })
+                {
+                    Ref3(g, id);
+                    var tag = g.Snapshot.Display.Last();
+                    bool pop = book == popular[d - 1];
+                    Assert.That(tag.Popular, Is.EqualTo(pop), id + " day " + d);
+                    Assert.That(tag.Price, Is.EqualTo(basePrice * 150 * (pop ? 150 : 100) / 10000), id + " day " + d);
+                }
                 Night(g);
             }
+            Assert.That(g.Snapshot.Day, Is.EqualTo(13));
+            Assert.That(g.Snapshot.PopularBookId, Is.Null);
         }
 
         [Test]
-        public void F012_EndingTable_AC01_AC07()
+        public void F012_EndingTable_AC01_AC02()
         {
-            CompletionCounts Each3(params string[] ids) => ids.Aggregate(CompletionCounts.Empty, (c, id) => c.With(id, Grade.Star3, 1));
-            var all5 = Each3("plane", "house", "tulip", "dog", "cicada");
-            Assert.That(EndingRules.Evaluate(RunEndReason.Completed, 20, CompletionCounts.Empty), Is.EqualTo("E-01"));
-            Assert.That(EndingRules.Evaluate(RunEndReason.Completed, 21, CompletionCounts.Empty), Is.EqualTo("E-05"));
-            Assert.That(EndingRules.Evaluate(RunEndReason.Bankrupt, 0, CompletionCounts.Empty), Is.EqualTo("E-01"));
-            Assert.That(EndingRules.Evaluate(RunEndReason.Completed, 700, all5.With("tulip", Grade.Star1, 12)), Is.EqualTo("E-02"));
-            Assert.That(EndingRules.Evaluate(RunEndReason.Completed, 700, all5), Is.EqualTo("E-03"));
-            Assert.That(EndingRules.Evaluate(RunEndReason.Completed, 600, CompletionCounts.Empty), Is.EqualTo("E-04"));
-            Assert.That(EndingRules.Evaluate(RunEndReason.Completed, 599, CompletionCounts.Empty), Is.EqualTo("E-05"));
-            Assert.That(EndingRules.Evaluate(RunEndReason.Completed, 20, CompletionCounts.Empty.With("tulip", Grade.Star3, 12)), Is.EqualTo("E-01"));
-            Assert.That(EndingRules.Evaluate(RunEndReason.Bankrupt, 0, all5), Is.EqualTo("E-01"));
-            Assert.That(EndingRules.Evaluate(RunEndReason.Completed, 650,
-                Each3("plane", "house", "dog").With("tulip", Grade.Star3, 11)), Is.EqualTo("E-04"));
-            Assert.That(EndingRules.Evaluate(RunEndReason.Completed, 500,
-                Each3("plane", "house", "tulip", "dog").With("cicada", Grade.Star2, 1)), Is.EqualTo("E-05"));
-            // Tulip garden counts all grades: 4 + 4 + 4.
-            var mixed = CompletionCounts.Empty.With("tulip", Grade.Star1, 4).With("tulip", Grade.Star2, 4).With("tulip", Grade.Star3, 4);
-            Assert.That(EndingRules.Evaluate(RunEndReason.Completed, 21, mixed), Is.EqualTo("E-02"));
+            // R-018 v3 (CONTENT §8): (reason, money, books, dragon) → ending + epilogue; lamps never matter.
+            Assert.That(EndingRules.Evaluate(RunEndReason.QuotaFailed, 500, 6, Grade.None, 0).EndingId, Is.EqualTo("BAD-1"));
+            Assert.That(EndingRules.Evaluate(RunEndReason.Bankrupt, 0, 1, Grade.None, 0).EndingId, Is.EqualTo("BAD-1"));
+            Assert.That(EndingRules.Evaluate(RunEndReason.BossLost, 900, 6, Grade.None, 0).EndingId, Is.EqualTo("BAD-2"));
+            Assert.That(EndingRules.Evaluate(RunEndReason.BossWon, 196, 6, Grade.Star3, 0).EndingId, Is.EqualTo("TRUE"));
+            Assert.That(EndingRules.Evaluate(RunEndReason.BossWon, 196, 5, Grade.Star3, 0).EndingId, Is.EqualTo("GOOD"));
+            Assert.That(EndingRules.Evaluate(RunEndReason.BossWon, 196, 6, Grade.Star2, 0).EndingId, Is.EqualTo("GOOD"));
+            Assert.That(EndingRules.Evaluate(RunEndReason.BossWon, 300, 5, Grade.Star2, 2).Epilogue, Is.True);
+            Assert.That(EndingRules.Evaluate(RunEndReason.BossWon, 299, 5, Grade.Star2, 0).Epilogue, Is.False);
+            Assert.That(EndingRules.Evaluate(RunEndReason.BossWon, 300, 6, Grade.Star3, 3).Epilogue, Is.True);
+            Assert.That(EndingRules.Evaluate(RunEndReason.BossLost, 900, 6, Grade.None, 3).Epilogue, Is.False);
+            Assert.That(EndingRules.Evaluate(RunEndReason.QuotaFailed, 500, 6, Grade.None, 0).Epilogue, Is.False);
         }
 
         [Test]
-        public void F012_AC08_IdleRunResult_ThenNewRun()
+        public void F012_AC03_AC08_IdleRunResult_ThenRestoreAndNewRun()
         {
             var g = new OrigamiGame();
-            Times(7, () => Night(g));
-            Assert.That(g.Snapshot.EndingId, Is.EqualTo("E-01"));
+            Times(3, () => Night(g));
+            Assert.That(g.Snapshot.EndingId, Is.EqualTo("BAD-1"));
+            Assert.That(g.Snapshot.EndReason, Is.EqualTo(RunEndReason.QuotaFailed));
             Assert.That(g.Snapshot.Money, Is.EqualTo(20));
             Assert.That(g.Snapshot.FailureCount, Is.EqualTo(0));
+            Assert.That(g.Snapshot.RetryChapter, Is.EqualTo(1));
+            Ok(g, x => x.RestoreChapter());
+            Assert.That(g.Snapshot.RetryCount, Is.EqualTo(1));
+            Assert.That((g.Snapshot.Day, g.Snapshot.Money, g.Snapshot.IsEnded), Is.EqualTo((1, 20, false)));
             Ok(g, x => x.NewRun());
             AssertFreshRun(g.Snapshot);
         }

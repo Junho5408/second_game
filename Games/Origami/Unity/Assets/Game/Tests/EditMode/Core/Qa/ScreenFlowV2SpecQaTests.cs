@@ -13,9 +13,10 @@ using Origami.Core.Texts;
 namespace Origami.Tests.Qa
 {
     /// <summary>
-    /// QA ORIGAMI-011: black-box checks of C-171 <see cref="ScreenFlow"/>: a full 7-day run driven only by key presses
+    /// QA ORIGAMI-011: black-box checks of C-171 <see cref="ScreenFlow"/>: a full run driven only by key presses
     /// (plus the fold/crease mouse commands), the F-003 key table and priority combinations re-derived by QA from C-171/F-003,
     /// message rules (F-013), sheet changes and the one-time hints lifecycle (F-013, F-006).
+    /// v3 migration (ORIGAMI-046): C-371 story / letters overlays, quota receipt, RestoreChapter, 6 sheets, B1 = 27 pages.
     /// </summary>
     public class ScreenFlowV2SpecQaTests
     {
@@ -85,38 +86,57 @@ namespace Origami.Tests.Qa
             Assert.That(f.Snapshot.Sheet, Is.Null);
         }
 
+        /// <summary>A new flow with the start letter S1 closed by E (A3-16, F-015 AC-06).</summary>
+        private static ScreenFlow Start()
+        {
+            var f = new ScreenFlow();
+            Assert.That(f.Overlay, Is.EqualTo(Overlay.Story));
+            Assert.That(f.CurrentBeatId, Is.EqualTo("S1"));
+            Do(f, GameKeys.Interact, null, "close S1");
+            Assert.That(f.Overlay, Is.EqualTo(Overlay.None));
+            return f;
+        }
+
+        /// <summary>The R-002 state with the S1 letter on screen; closes the letter with Esc and checks the walking state.</summary>
         private static void AssertNewRunState(ScreenFlow f)
         {
             var s = f.Snapshot;
-            Assert.That(f.Overlay, Is.EqualTo(Overlay.None));
+            Assert.That(f.Overlay, Is.EqualTo(Overlay.Story), "a new run opens with the S1 letter");
+            Assert.That(f.CurrentBeatId, Is.EqualTo("S1"));
             Assert.That(f.PendingSettlement, Is.Null);
-            Assert.That((s.Day, s.Money, s.SheetsLeft, s.Mode), Is.EqualTo((1, 20, 5, WorkshopMode.Walking)));
-            Assert.That(s.OwnedModelIds, Is.EqualTo(new[] { "plane", "house" }));
+            Assert.That((s.Day, s.Money, s.SheetsLeft, s.Mode), Is.EqualTo((1, 20, 6, WorkshopMode.Walking)));
+            Assert.That(s.OwnedBookIds, Is.EqualTo(new[] { "B1" }));
+            Assert.That(s.OwnedModelIds, Is.EqualTo(new[] { "plane", "house", "envelope", "hat" }));
             Assert.That(s.FreeSheetAvailable, Is.True);
             Assert.That(s.Sheet, Is.Null);
             Assert.That(s.BookOpen, Is.False);
             Assert.That(s.BookPage, Is.EqualTo(0));
             Assert.That(s.Display, Is.Empty);
             Assert.That(s.FailureCount, Is.EqualTo(0));
-            Assert.That((s.TotalSales, s.TotalPaperCost, s.TotalBookCost), Is.EqualTo((0, 0, 0)));
+            Assert.That((s.TotalSales, s.TotalPaperCost, s.TotalBookCost, s.QuotasPaidTotal), Is.EqualTo((0, 0, 0, 0)));
+            Assert.That(s.RetryCount, Is.EqualTo(0));
             Assert.That(s.IsEnded, Is.False);
             Assert.That(s.HasSat, Is.False);
             Assert.That(f.WalkHintVisible, Is.True);
             Assert.That(f.TakeSheetHintVisible, Is.False);
             Assert.That(f.PostTutorialHintVisible, Is.False);
+            Do(f, GameKeys.Escape, null, "close S1");
+            Assert.That(f.Overlay, Is.EqualTo(Overlay.None));
         }
 
-        // ================================================================================== full scripted 7-day run
+        // ================================================================================== full scripted run (v3: to the night-6 quota)
 
         [Test]
-        public void FullSevenDayRun_ByKeysOnly_ThroughSettlementResultAndNewRun()
+        public void FullRun_ByKeysOnly_ThroughQuotaReceiptResultRestoreAndNewRun()
         {
             var f = new ScreenFlow();
-            AssertNewRunState(f);
             Assert.That(f.Message.Serial, Is.EqualTo(0));
             Assert.That(f.Message.Kind, Is.EqualTo(MessageKind.None));
             Assert.That(f.Message.Text, Is.EqualTo(""));
             Assert.That(f.LastSheetChange.Kind, Is.EqualTo(SheetChangeKind.None));
+            Nothing(f, GameKeys.Enter, Table, "S1 letter: Enter means nothing");
+            Nothing(f, GameKeys.TakeSheet, Table, "S1 letter: Space means nothing");
+            AssertNewRunState(f);
 
             // ---------- day 1: walking hints, sit, tutorial sheet
             Nothing(f, GameKeys.Interact, null, "walking E without candidate");
@@ -193,13 +213,13 @@ namespace Origami.Tests.Qa
             Assert.That(f.Snapshot.Mode, Is.EqualTo(WorkshopMode.Walking));
             Assert.That(f.WalkHintVisible, Is.False, "walk hint only before the first sit");
 
-            // counter: E opens, preview lines, E closes
+            // counter: E opens, preview lines (C-370), E closes
             Do(f, GameKeys.Interact, Counter);
             Assert.That(f.Snapshot.Mode, Is.EqualTo(WorkshopMode.Counter));
             Assert.That(GameTexts.CounterLines(f.Snapshot), Is.EqualTo(new[]
             {
-                "1일차 판매대", "오늘의 인기: 종이비행기",
-                "종이비행기 ★3 일치도 100% · 오늘 팔면 13원", "집 ★3 일치도 100% · 오늘 팔면 12원", "합계 예상 25원",
+                "1일차 판매대", "오늘의 인기: 「첫걸음」",
+                "종이비행기 ★3 일치도 100% · 1번째 · 오늘 팔면 13원", "집 ★3 일치도 100% · 1번째 · 오늘 팔면 18원", "합계 예상 31원",
             }));
             Nothing(f, GameKeys.Enter, null, "counter Enter");
             Nothing(f, GameKeys.PageRight, null, "counter →");
@@ -218,6 +238,15 @@ namespace Origami.Tests.Qa
             Do(f, GameKeys.Escape);
             Assert.That(f.Snapshot.Mode, Is.EqualTo(WorkshopMode.Walking));
 
+            // door: letters (no Core command)
+            var walkingSnap = f.Snapshot;
+            Do(f, GameKeys.Interact, "door", "door");
+            Assert.That(f.Overlay, Is.EqualTo(Overlay.Letters));
+            Assert.That(f.LetterIds, Is.EqualTo(new[] { "S1" }));
+            Nothing(f, GameKeys.Enter, "door", "letters Enter");
+            Do(f, GameKeys.Escape, null, "close letters");
+            Assert.That(f.Snapshot, Is.SameAs(walkingSnap), "letters change no rule state");
+
             // bed: Esc = no, then Enter = yes → settlement overlay
             Do(f, GameKeys.Interact, Bed);
             Assert.That(f.Snapshot.Mode, Is.EqualTo(WorkshopMode.SleepConfirm));
@@ -231,7 +260,7 @@ namespace Origami.Tests.Qa
             Assert.That(f.PendingSettlement, Is.Not.Null);
             Assert.That(GameTexts.SettlementLines(f.PendingSettlement), Is.EqualTo(new[]
             {
-                "1일차 정산", "종이비행기 ★3 13원 (인기)", "집 ★3 12원", "합계 25원", "정산 후 돈 43원", "내일의 인기: 집",
+                "1일차 정산", "종이비행기 ★3 1번째 13원 (인기)", "집 ★3 1번째 18원 (인기)", "합계 31원", "정산 후 돈 49원", "내일의 인기: 「문방구」",
             }));
             Assert.That(f.Snapshot.Day, Is.EqualTo(2));
             Assert.That(f.Snapshot.Mode, Is.EqualTo(WorkshopMode.Walking));
@@ -247,10 +276,10 @@ namespace Origami.Tests.Qa
             Assert.That(f.Overlay, Is.EqualTo(Overlay.None));
             Assert.That(f.PendingSettlement, Is.Null);
 
-            // ---------- days 2..7: one house per day (CONTENT §5: house ★3 normal 12, popular 18; −2 paper)
-            int money = 43;
-            var popular = new[] { null, "plane", "house", "tulip", "house", "dog", "tulip", "cicada" };
-            for (int day = 2; day <= 7; day++)
+            // ---------- days 2..6: one house per day (house ★3 normal 12, popular (B1, days 1 and 3) 18; −2 paper)
+            int money = 49;
+            var nextPopular = new[] { "", "", "", "「첫걸음」", "「동물 얼굴」", "「문방구」", "「바다」" };
+            for (int day = 2; day <= 6; day++)
             {
                 Assert.That(f.Snapshot.Day, Is.EqualTo(day));
                 Do(f, GameKeys.Interact, Table, "sit day " + day);
@@ -260,52 +289,87 @@ namespace Origami.Tests.Qa
                 Do(f, GameKeys.StandUp);
                 Do(f, GameKeys.Interact, Bed);
                 Do(f, GameKeys.Enter);
-                int price = popular[day] == "house" ? 18 : 12;
+                bool popular = day == 3;
+                int price = popular ? 18 : 12;
                 money += price;
                 Assert.That(f.Overlay, Is.EqualTo(Overlay.Settlement), "day " + day);
                 var lines = GameTexts.SettlementLines(f.PendingSettlement);
                 Assert.That(lines[0], Is.EqualTo(day + "일차 정산"));
-                Assert.That(lines[1], Is.EqualTo("집 ★3 " + price + "원" + (price == 18 ? " (인기)" : "")));
+                Assert.That(lines[1], Is.EqualTo("집 ★3 1번째 " + price + "원" + (popular ? " (인기)" : "")));
                 Assert.That(lines[2], Is.EqualTo("합계 " + price + "원"));
-                Assert.That(lines[3], Is.EqualTo("정산 후 돈 " + money + "원"));
-                Assert.That(f.Snapshot.Money, Is.EqualTo(money));
-                if (day < 7)
+                if (day == 3)
                 {
-                    Assert.That(lines[4], Is.EqualTo("내일의 인기: " + GameTexts.ModelName(popular[day + 1])));
+                    money -= 30;
+                    Assert.That(lines[3], Is.EqualTo("빚 30원 냄 → 남은 돈 " + money + "원"));
+                    Assert.That(lines[4], Is.EqualTo("정산 후 돈 " + money + "원"));
+                    Assert.That(lines[5], Is.EqualTo("내일의 인기: 「동물 얼굴」"));
+                    Assert.That(f.PendingBeatIds, Is.EqualTo(new[] { "S3" }));
+                    Do(f, GameKeys.Enter, null, "acknowledge → receipt");
+                    Assert.That(f.Overlay, Is.EqualTo(Overlay.Story));
+                    Assert.That(f.CurrentBeatId, Is.EqualTo("S3"));
+                    Nothing(f, GameKeys.Enter, null, "receipt Enter means nothing");
+                    Do(f, GameKeys.Escape, null, "close receipt");
+                    Assert.That(f.Overlay, Is.EqualTo(Overlay.None));
+                }
+                else if (day < 6)
+                {
+                    Assert.That(lines[3], Is.EqualTo("정산 후 돈 " + money + "원"));
+                    Assert.That(lines[4], Is.EqualTo("내일의 인기: " + nextPopular[day + 1]));
                     Do(f, GameKeys.Enter);
                     Assert.That(f.Overlay, Is.EqualTo(Overlay.None));
                 }
                 else
                 {
-                    Assert.That(lines[4], Is.EqualTo("7일이 모두 지났어요"));
+                    Assert.That(lines.Skip(3), Is.EqualTo(new[] { "빚 100원 — 모자람 25원", "정산 후 돈 75원", "빚을 갚지 못했어요" }));
                     Assert.That(f.Snapshot.IsEnded, Is.True);
                     Assert.That(f.Snapshot.Mode, Is.EqualTo(WorkshopMode.Ended));
-                    // Enter on the last settlement acknowledges (Settlement row wins over Mode Ended) → Result, not a new run
+                    // Enter on the last settlement acknowledges (Settlement row wins over Mode Ended) → Result, not a restore
                     Do(f, GameKeys.Enter);
                     Assert.That(f.Overlay, Is.EqualTo(Overlay.Result));
                     Assert.That(f.Snapshot.IsEnded, Is.True, "still the ended run");
                 }
+                Assert.That(f.Snapshot.Money, Is.EqualTo(money));
             }
-            Assert.That(money, Is.EqualTo(115));
+            Assert.That(money, Is.EqualTo(75));
 
-            // ---------- result screen
-            var result = GameTexts.ResultLines(f.Snapshot);
-            Assert.That(result.Take(3), Is.EqualTo(new[] { "동네 종이접기 공방", "소박하지만 단골이 생긴 동네 공방. 다음 주도 문을 연다.", "최종 돈 115원" }));
-            Assert.That(result[3], Is.EqualTo("종이비행기: ★3 1 · ★2 0 · ★1 0"));
-            Assert.That(result[4], Is.EqualTo("집: ★3 7 · ★2 0 · ★1 0"));
-            Assert.That(result.Skip(8), Is.EqualTo(new[] { "실패 0", "총 판매액 109원", "총 종이값 14원", "총 책값 0원" }));
+            // ---------- result screen (C-370)
+            Assert.That(GameTexts.ResultLines(f.Snapshot), Is.EqualTo(new[]
+            {
+                "빚", "그날 밤 등불이 꺼졌다. 아침, 판매대 위에 처음 보는 종이 인형이 놓였다.", "2장 「귀와 꼬리」에서 멈췄어요", "최종 돈 75원",
+                "종이비행기: ★3 1 · ★2 0 · ★1 0 · 판매 1", "집: ★3 6 · ★2 0 · ★1 0 · 판매 6",
+                "실패 0", "총 판매액 97원", "총 종이값 12원", "총 책값 0원", "총 기름값 0원", "낸 빚 1번 · 30원", "다시 하기 0번",
+            }));
+            Assert.That(GameTexts.ResultButtons(f.Snapshot), Is.EqualTo(new[] { "이 장 다시 하기 (2장)", "처음부터" }));
             foreach (var k in new[] { GameKeys.Escape, GameKeys.Interact, GameKeys.TakeSheet, GameKeys.StandUp })
                 Nothing(f, k, Table, "result " + k);
             Assert.That(f.TakeSheet().Reason, Is.EqualTo(RejectReason.WrongMode), "overlay blocks commands");
 
+            // Enter = the first button: 「이 장 다시 하기」 → day 4 morning (A3-17, R-023)
             int resetSerial = f.LastSheetChange.Serial;
-            Do(f, GameKeys.Enter, null, "new run from result");
-            AssertNewRunState(f);
+            Do(f, GameKeys.Enter, null, "restore chapter 2 from the result");
+            Assert.That(f.Overlay, Is.EqualTo(Overlay.None), "no letter after a restore");
+            Assert.That((f.Snapshot.Day, f.Snapshot.Money, f.Snapshot.RetryCount, f.Snapshot.Mode), Is.EqualTo((4, 45, 1, WorkshopMode.Walking)));
+            Assert.That(f.Snapshot.StoryLog, Is.EqualTo(new[] { "S1", "S2", "S3" }));
             Assert.That(f.LastSheetChange.Kind, Is.EqualTo(SheetChangeKind.Reset));
             Assert.That(f.LastSheetChange.Serial, Is.EqualTo(resetSerial + 1));
             Assert.That(f.LastSheetChange.Previous, Is.Null);
+            Assert.That(f.LetterIds, Is.EqualTo(new[] { "S1", "S3" }));
 
-            // the new run is fully playable: tutorial again
+            // the restored run is playable: no tutorial (finished before the snapshot), paid sheet
+            Do(f, GameKeys.Interact, Table);
+            Assert.That(f.TakeSheetHintVisible, Is.False);
+            Do(f, GameKeys.TakeSheet);
+            Assert.That(f.Snapshot.Sheet.IsTutorial, Is.False);
+            Assert.That(f.Snapshot.Money, Is.EqualTo(43));
+
+            // ---------- new run from the pause menu
+            Do(f, GameKeys.Discard);
+            Do(f, GameKeys.StandUp);
+            Do(f, GameKeys.Escape);
+            Do(f, GameKeys.Enter);
+            Do(f, GameKeys.Enter, null, "confirm new run");
+            Assert.That(f.LastSheetChange.Kind, Is.EqualTo(SheetChangeKind.Reset));
+            AssertNewRunState(f);
             Do(f, GameKeys.Interact, Table);
             Assert.That(f.TakeSheetHintVisible, Is.True);
             Do(f, GameKeys.TakeSheet);
@@ -318,7 +382,7 @@ namespace Origami.Tests.Qa
         [Test]
         public void PauseMenu_ContinueAndConfirmNewRun_FromMidRun()
         {
-            var f = new ScreenFlow();
+            var f = Start();
             Do(f, GameKeys.Interact, Table);
             Do(f, GameKeys.TakeSheet);
             Apply(f, V2SpecBook.Book("house")[0], "h1");
@@ -355,7 +419,7 @@ namespace Origami.Tests.Qa
         [Test]
         public void OverlayMethods_OutsideTheirOverlay_DoNothing()
         {
-            var f = new ScreenFlow();
+            var f = Start();
             var snap = f.Snapshot;
             f.ClosePause();
             f.RequestNewRun();
@@ -387,25 +451,28 @@ namespace Origami.Tests.Qa
         {
             var commands = new List<Func<ScreenFlow, CommandResult>>
             {
-                x => x.Interact(Table), x => x.StandUp(), x => x.ToggleBook(), x => x.OpenBook(), x => x.CloseBook(),
-                x => x.TurnPage(4), x => x.TurnPageBy(2), x => x.BuyPage("tulip"), x => x.CloseCounter(), x => x.Sleep(true),
+                x => x.Interact(Table), x => x.StandUp(), x => x.ToggleBook(), x => x.OpenBook(null), x => x.OpenBook("B2"), x => x.CloseBook(),
+                x => x.TurnPage(4), x => x.TurnPageBy(2), x => x.BuyBook("B2"), x => x.CloseCounter(), x => x.Sleep(true),
                 x => x.Sleep(false), x => x.TakeSheet(), x => x.Fold(V(-1, 1), V(-1, -1), false, 0), x => x.Crease(V(-1, 1), V(1, 1), 0),
                 x => x.Flip(), x => x.Undo(), x => x.Unfold(), x => x.Finish(), x => x.Discard(), x => x.SkipGuide(),
             };
-            foreach (var overlay in new[] { Overlay.PauseMenu, Overlay.ConfirmNewRun, Overlay.Settlement, Overlay.Result })
+            foreach (var overlay in new[] { Overlay.PauseMenu, Overlay.ConfirmNewRun, Overlay.Settlement, Overlay.Result, Overlay.Story, Overlay.Letters })
             {
-                var f = new ScreenFlow();
+                var f = overlay == Overlay.Story ? new ScreenFlow() : Start();
                 switch (overlay)
                 {
                     case Overlay.PauseMenu: f.OpenPause(); break;
                     case Overlay.ConfirmNewRun: f.OpenPause(); f.RequestNewRun(); break;
                     case Overlay.Settlement: f.Interact(Bed); f.Sleep(true); break;
                     case Overlay.Result:
-                        for (int d = 0; d < 7; d++) { f.Interact(Bed); f.Sleep(true); f.AcknowledgeSettlement(); }
+                        for (int d = 0; d < 3; d++) { f.Interact(Bed); f.Sleep(true); f.AcknowledgeSettlement(); }
                         break;
+                    case Overlay.Letters: f.OpenLetters(); break;
                 }
                 Assert.That(f.Overlay, Is.EqualTo(overlay));
-                foreach (var cmd in commands)
+                // RestoreChapter is the Result overlay's own command (C-371) — blocked by every other overlay.
+                var all = overlay == Overlay.Result ? commands : commands.Concat(new Func<ScreenFlow, CommandResult>[] { x => x.RestoreChapter() });
+                foreach (var cmd in all)
                 {
                     var snap = f.Snapshot;
                     int msg = f.Message.Serial, chg = f.LastSheetChange.Serial;
@@ -426,7 +493,7 @@ namespace Origami.Tests.Qa
         public void KeyPriority_Combinations_PerC171()
         {
             // Walking
-            var f = new ScreenFlow();
+            var f = Start();
             Do(f, GameKeys.Escape | GameKeys.Interact, Table, "Esc beats E");
             Assert.That(f.Overlay, Is.EqualTo(Overlay.PauseMenu));
             f.ClosePause();
@@ -506,7 +573,7 @@ namespace Origami.Tests.Qa
         [Test]
         public void KeyPriority_CounterAndSleepConfirm()
         {
-            var f = new ScreenFlow();
+            var f = Start();
             Do(f, GameKeys.Interact, Counter);
             Do(f, GameKeys.Escape | GameKeys.Enter);
             Assert.That(f.Snapshot.Mode, Is.EqualTo(WorkshopMode.Walking), "counter: Esc (highest) closes");
@@ -529,7 +596,7 @@ namespace Origami.Tests.Qa
         public void KeyTable_CellsSampledFromF003()
         {
             // Bed with a sheet left on the table → SheetOnTable toast via E (F-001 AC-04)
-            var f = new ScreenFlow();
+            var f = Start();
             Do(f, GameKeys.Interact, Table);
             Do(f, GameKeys.TakeSheet);
             Do(f, GameKeys.StandUp);
@@ -537,29 +604,36 @@ namespace Origami.Tests.Qa
             Assert.That(f.Snapshot.Mode, Is.EqualTo(WorkshopMode.Walking));
             Assert.That(f.Message.Kind, Is.EqualTo(MessageKind.Reject));
             Assert.That(f.Message.Text, Is.EqualTo("테이블 위 종이를 먼저 완성하거나 버리세요"));
-            // unknown candidate → UnknownTarget, silent, still true
+            // unknown candidate → UnknownTarget, silent, still true; the door candidate opens the letters (v3)
             int serial = f.Message.Serial;
-            Do(f, GameKeys.Interact, "door");
+            Do(f, GameKeys.Interact, "trash");
             Assert.That(f.Message.Serial, Is.EqualTo(serial));
+            Assert.That(f.Overlay, Is.EqualTo(Overlay.None));
+            Do(f, GameKeys.Interact, "door");
+            Assert.That(f.Overlay, Is.EqualTo(Overlay.Letters));
+            Do(f, GameKeys.Interact, "door", "E closes the letters");
+            Assert.That(f.Overlay, Is.EqualTo(Overlay.None));
 
-            // bookshelf: → to the end clamps at 42; ← from 0 stays 0
+            // bookshelf: → to the end clamps at 26 (B1 = 27 pages); ← from 0 stays 0
             Do(f, GameKeys.Interact, Bookshelf);
             for (int i = 0; i < 30; i++) Do(f, GameKeys.PageRight);
-            Assert.That(f.Snapshot.BookPage, Is.EqualTo(42));
+            Assert.That(f.Snapshot.BookPage, Is.EqualTo(26));
             Assert.That(f.TurnPageBy(int.MaxValue).Accepted, Is.True);
-            Assert.That(f.Snapshot.BookPage, Is.EqualTo(42));
+            Assert.That(f.Snapshot.BookPage, Is.EqualTo(26));
             Assert.That(f.TurnPageBy(int.MinValue).Accepted, Is.True);
             Assert.That(f.Snapshot.BookPage, Is.EqualTo(0));
-            // buying through the flow: AlreadyOwned / NotEnoughMoney toasts, UnknownModel silent
-            Assert.That(f.BuyPage("plane").Reason, Is.EqualTo(RejectReason.AlreadyOwned));
-            Assert.That(f.Message.Text, Is.EqualTo("이미 가진 페이지예요"));
-            Assert.That(f.BuyPage("dog").Reason, Is.EqualTo(RejectReason.NotEnoughMoney));
+            // buying through the flow: AlreadyOwned / NotEnoughMoney toasts, UnknownBook silent
+            Assert.That(f.BuyBook("B1").Reason, Is.EqualTo(RejectReason.AlreadyOwned));
+            Assert.That(f.Message.Text, Is.EqualTo("이미 가지고 있어요"));
+            Assert.That(f.BuyBook("B2").Reason, Is.EqualTo(RejectReason.NotEnoughMoney));
             Assert.That(f.Message.Text, Is.EqualTo("돈이 모자라요"));
             serial = f.Message.Serial;
-            Assert.That(f.BuyPage("unicorn").Reason, Is.EqualTo(RejectReason.UnknownModel));
+            Assert.That(f.BuyBook("unicorn").Reason, Is.EqualTo(RejectReason.UnknownBook));
+            Assert.That(f.BuyBook("BOSS").Reason, Is.EqualTo(RejectReason.UnknownBook));
             Assert.That(f.Message.Serial, Is.EqualTo(serial));
-            Assert.That(f.BuyPage("tulip").Accepted, Is.True);
-            Assert.That(f.Snapshot.Money, Is.EqualTo(20 - 20), "first sheet free, tulip 20");
+            Assert.That(f.OpenBook("B2").Accepted, Is.True, "a locked book opens on its cover");
+            Assert.That(f.Snapshot.CurrentBookId, Is.EqualTo("B2"));
+            Assert.That(f.Snapshot.Money, Is.EqualTo(20), "first sheet free, nothing bought");
             Do(f, GameKeys.Escape);
 
             // seated with the book open: Q stands up; book visibility rules
@@ -574,14 +648,14 @@ namespace Origami.Tests.Qa
         [Test]
         public void SeatedCommands_NoSheetsLeftAndNotEnoughMoney_Toasts()
         {
-            var f = new ScreenFlow();
+            var f = Start();
             Do(f, GameKeys.Interact, Table);
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 6; i++)
             {
                 Do(f, GameKeys.TakeSheet);
                 Do(f, GameKeys.Discard);
             }
-            Assert.That(f.Snapshot.Money, Is.EqualTo(12));
+            Assert.That(f.Snapshot.Money, Is.EqualTo(10));
             Do(f, GameKeys.TakeSheet);
             Assert.That(f.Message.Text, Is.EqualTo("오늘은 종이를 다 썼어요. 침대에서 쉬세요"));
             Do(f, GameKeys.StandUp);
@@ -589,7 +663,7 @@ namespace Origami.Tests.Qa
             Do(f, GameKeys.Enter);
             Do(f, GameKeys.Enter);
             Do(f, GameKeys.Interact, Table);
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 4; i++)
             {
                 Do(f, GameKeys.TakeSheet);
                 Do(f, GameKeys.Discard);
@@ -609,13 +683,46 @@ namespace Origami.Tests.Qa
             Do(f, GameKeys.Interact, Bed);
             Do(f, GameKeys.Enter);
             Assert.That(f.Overlay, Is.EqualTo(Overlay.Settlement));
+            Assert.That(f.PendingSettlement.EndReason, Is.EqualTo(RunEndReason.QuotaFailed), "night 3: 0 < 30");
+            Assert.That(GameTexts.SettlementLines(f.PendingSettlement).Last(), Is.EqualTo("빚을 갚지 못했어요"));
+            Do(f, GameKeys.Enter);
+            Assert.That(f.Overlay, Is.EqualTo(Overlay.Result));
+            Assert.That(GameTexts.ResultLines(f.Snapshot)[0], Is.EqualTo("빚"));
+            Do(f, GameKeys.Enter);
+            Assert.That(f.Overlay, Is.EqualTo(Overlay.None), "Enter = 「이 장 다시 하기」 (chapter 1, no letter)");
+            Assert.That((f.Snapshot.Day, f.Snapshot.Money, f.Snapshot.RetryCount), Is.EqualTo((1, 20, 1)));
+            Assert.That(f.Snapshot.FreeSheetAvailable, Is.True);
+        }
+
+        [Test]
+        public void Bankruptcy_ThroughSettlementAndResult()
+        {
+            var f = Start();
+            Do(f, GameKeys.Interact, Table);
+            for (int i = 0; i < 6; i++)
+            {
+                Do(f, GameKeys.TakeSheet);
+                Do(f, GameKeys.Discard);
+            }
+            Do(f, GameKeys.StandUp);
+            Do(f, GameKeys.Interact, Bed);
+            Do(f, GameKeys.Enter);
+            Do(f, GameKeys.Enter);
+            Do(f, GameKeys.Interact, Table);
+            for (int i = 0; i < 5; i++)
+            {
+                Do(f, GameKeys.TakeSheet);
+                Do(f, GameKeys.Discard);
+            }
+            Do(f, GameKeys.StandUp);
+            Do(f, GameKeys.Interact, Bed);
+            Do(f, GameKeys.Enter);
             Assert.That(f.PendingSettlement.EndReason, Is.EqualTo(RunEndReason.Bankrupt));
             Assert.That(GameTexts.SettlementLines(f.PendingSettlement).Last(), Is.EqualTo("돈이 모자라 공방 문을 닫았어요"));
             Do(f, GameKeys.Enter);
             Assert.That(f.Overlay, Is.EqualTo(Overlay.Result));
-            Assert.That(GameTexts.ResultLines(f.Snapshot)[0], Is.EqualTo("빈손"));
-            Do(f, GameKeys.Enter);
-            AssertNewRunState(f);
+            Assert.That(GameTexts.ResultLines(f.Snapshot)[0], Is.EqualTo("빚"));
+            Assert.That(GameTexts.ResultButtons(f.Snapshot)[0], Is.EqualTo("이 장 다시 하기 (1장)"));
         }
 
         // ================================================================================== sheet changes
@@ -623,7 +730,7 @@ namespace Origami.Tests.Qa
         [Test]
         public void SheetChanges_KindsPreviousAndSerials()
         {
-            var f = new ScreenFlow();
+            var f = Start();
             Do(f, GameKeys.Interact, Table);
             Do(f, GameKeys.TakeSheet);
             Assert.That(f.LastSheetChange.Serial, Is.EqualTo(1));
@@ -658,7 +765,7 @@ namespace Origami.Tests.Qa
         [Test]
         public void PostTutorialHint_PersistsAcrossNight_ClearedByBookshelf()
         {
-            var f = new ScreenFlow();
+            var f = Start();
             Do(f, GameKeys.Interact, Table);
             Do(f, GameKeys.TakeSheet);
             Do(f, GameKeys.Discard);
@@ -687,7 +794,7 @@ namespace Origami.Tests.Qa
         [Test]
         public void PostTutorialHint_AfterSkippedGuideFinish_AndClearedByNewRun()
         {
-            var f = new ScreenFlow();
+            var f = Start();
             Do(f, GameKeys.Interact, Table);
             Do(f, GameKeys.TakeSheet);
             Do(f, GameKeys.SkipGuide);
@@ -709,7 +816,7 @@ namespace Origami.Tests.Qa
         [Test]
         public void TakeSheetAndWalkHints_Lifecycle()
         {
-            var f = new ScreenFlow();
+            var f = Start();
             Assert.That(f.WalkHintVisible, Is.True);
             Do(f, GameKeys.Interact, Bookshelf);
             Assert.That(f.WalkHintVisible, Is.False, "not walking");

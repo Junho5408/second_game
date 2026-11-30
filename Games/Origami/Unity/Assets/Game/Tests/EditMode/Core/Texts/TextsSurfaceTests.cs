@@ -4,7 +4,7 @@ using Origami.Tests.Folding;
 
 namespace Origami.Tests.Texts
 {
-    // C-170: pins the public surface of Origami.Core.Texts.
+    // C-370 (v3, ORIGAMI-046; boss members come with T6): pins the public surface of Origami.Core.Texts.
     public class TextsSurfaceTests
     {
         [Test]
@@ -20,9 +20,12 @@ namespace Origami.Tests.Texts
             Assert.IsTrue(t.IsAbstract && t.IsSealed, "static class");
             SurfaceAssert.Is(t,
                 "static String ModelName(String)",
+                "static String BookTitle(String)",
+                "static String ChapterName(Int32)",
                 "static String RejectMessage(RejectReason,FoldError)",
                 "static HudData Hud(GameSnapshot)",
                 "static String InteractPrompt(String)",
+                "static String InteractPrompt(String,Int32)",
                 "const String WalkHint",
                 "const String TakeSheetHint",
                 "const String PostTutorialHint",
@@ -30,7 +33,8 @@ namespace Origami.Tests.Texts
                 "static String GuideTitle(GuideStep)",
                 "static IReadOnlyList`1 SettlementLines(SettlementResult)",
                 "static IReadOnlyList`1 CounterLines(GameSnapshot)",
-                "static IReadOnlyList`1 ResultLines(GameSnapshot)");
+                "static IReadOnlyList`1 ResultLines(GameSnapshot)",
+                "static IReadOnlyList`1 ResultButtons(GameSnapshot)");
         }
 
         [Test]
@@ -39,7 +43,8 @@ namespace Origami.Tests.Texts
             var t = typeof(HudData);
             Assert.IsTrue(t.IsSealed);
             SurfaceAssert.Is(t,
-                "Int32 Day {get;}", "Int32 Money {get;}", "Int32 SheetsLeft {get;}", "String PopularName {get;}", "IReadOnlyList`1 Lines {get;}");
+                "Int32 Day {get;}", "Int32 Money {get;}", "Int32 SheetsLeft {get;}", "String PopularName {get;}",
+                "String PopularBookId {get;}", "QuotaInfo NextQuota {get;}", "IReadOnlyList`1 Lines {get;}");
         }
     }
 }

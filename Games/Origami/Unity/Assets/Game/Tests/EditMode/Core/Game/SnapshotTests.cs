@@ -7,7 +7,7 @@ using static Origami.Tests.Game.GameScenarios;
 
 namespace Origami.Tests.Game
 {
-    // C-150/C-151 snapshot rules: immutable, new object only on accepted commands, read-only lists.
+    // C-350/C-351 snapshot rules: immutable, new object only on accepted commands, read-only lists.
     public class SnapshotTests
     {
         [Test]
@@ -39,6 +39,10 @@ namespace Origami.Tests.Game
             var s = g.Snapshot;
             Assert.IsTrue(((IList<string>)s.OwnedModelIds).IsReadOnly);
             Assert.Throws<NotSupportedException>(() => ((IList<string>)s.OwnedModelIds).Add("dog"));
+            Assert.IsTrue(((IList<string>)s.OwnedBookIds).IsReadOnly);
+            Assert.Throws<NotSupportedException>(() => ((IList<string>)s.OwnedBookIds).Add("B2"));
+            Assert.IsTrue(((IList<string>)s.StoryLog).IsReadOnly);
+            Assert.Throws<NotSupportedException>(() => ((IList<string>)s.StoryLog).Clear());
             Assert.IsTrue(((IList<DisplayedPiece>)s.Display).IsReadOnly);
             Assert.Throws<NotSupportedException>(() => ((IList<DisplayedPiece>)s.Display).Clear());
             Assert.IsTrue(((IList<Origami.Core.Tutorial.StepScore>)s.Sheet.GuideScores).IsReadOnly);
@@ -53,6 +57,27 @@ namespace Origami.Tests.Game
             Ref(g, ModelIds.House);
             var r = Night(g);
             Assert.IsTrue(((IList<SaleLine>)r.Settlement.Lines).IsReadOnly);
+            Assert.IsTrue(((IList<string>)r.Beats).IsReadOnly);
+            Assert.IsTrue(((IList<string>)g.NewRun().Beats).IsReadOnly);
+            Assert.IsTrue(((IList<string>)g.StandUp().Beats).IsReadOnly, "rejected: empty read-only list");
+            Assert.AreEqual(0, g.StandUp().Beats.Count);
+        }
+
+        [Test]
+        public void OldSnapshots_KeepTheirStoryLogPagesAndBooks()
+        {
+            var g = new OrigamiGame(new RunSetup(2, 100, new[] { BookIds.B1 }));
+            var s0 = g.Snapshot;
+            Ok(g, g.Interact(InteractTargets.Bookshelf));
+            Ok(g, g.TurnPage(10));
+            Ok(g, g.BuyBook(BookIds.B3));
+            Ok(g, g.OpenBook(BookIds.B3));
+            CollectionAssert.AreEqual(new[] { "S1", "S2" }, s0.StoryLog);
+            CollectionAssert.AreEqual(new[] { BookIds.B1 }, s0.OwnedBookIds);
+            Assert.AreEqual(0, s0.PageOf(BookIds.B1));
+            Assert.AreEqual(BookIds.B1, s0.CurrentBookId);
+            CollectionAssert.AreEqual(new[] { "S1", "S2", "S4" }, g.Snapshot.StoryLog);
+            Assert.AreEqual(10, g.Snapshot.PageOf(BookIds.B1));
         }
 
         [Test]
@@ -66,7 +91,7 @@ namespace Origami.Tests.Game
             Ok(g, g.CloseBook());
             Sit(g);
             Assert.IsFalse(g.Snapshot.BookVisible);
-            Ok(g, g.OpenBook());
+            Ok(g, g.OpenBook(null));
             Assert.IsTrue(g.Snapshot.BookVisible);
         }
 
@@ -78,7 +103,9 @@ namespace Origami.Tests.Game
             {
                 g.Interact("  ");
                 g.TurnPage(int.MinValue);
-                g.BuyPage(null);
+                g.BuyBook(null);
+                g.OpenBook("\0");
+                g.RestoreChapter();
                 g.Interact(InteractTargets.Table);
                 g.TakeSheet();
                 g.Fold(V(double.NaN, double.NaN), V(0, 0), true, int.MaxValue);

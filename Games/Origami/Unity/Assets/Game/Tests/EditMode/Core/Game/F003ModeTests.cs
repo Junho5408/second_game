@@ -5,7 +5,7 @@ using static Origami.Tests.Game.GameScenarios;
 
 namespace Origami.Tests.Game
 {
-    // F-003 interaction and workshop modes (R-003, R-019).
+    // F-003 interaction and workshop modes (R-003, R-019; v3: OpenBook(b), door, day 13).
     public class F003ModeTests
     {
         [Test]
@@ -59,7 +59,7 @@ namespace Origami.Tests.Game
             Rejected(g, x => x.TakeSheet(), RejectReason.WrongMode);
             Rejected(g, x => x.Fold(V(-1, 1), V(-1, -1), false, 0), RejectReason.WrongMode);
             Rejected(g, x => x.StandUp(), RejectReason.WrongMode);
-            Rejected(g, x => x.OpenBook(), RejectReason.WrongMode);
+            Rejected(g, x => x.OpenBook(null), RejectReason.WrongMode);
             Ok(g, g.Interact(InteractTargets.Bookshelf));
             Rejected(g, x => x.Interact(InteractTargets.Bed), RejectReason.WrongMode);
         }
@@ -74,7 +74,8 @@ namespace Origami.Tests.Game
             Rejected(walking, x => x.Sleep(true), RejectReason.WrongMode);
             Rejected(walking, x => x.Sleep(false), RejectReason.WrongMode);
             Rejected(walking, x => x.TurnPage(2), RejectReason.WrongMode);
-            Rejected(walking, x => x.BuyPage(ModelIds.Tulip), RejectReason.WrongMode);
+            Rejected(walking, x => x.BuyBook(BookIds.B2), RejectReason.WrongMode);
+            Rejected(walking, x => x.OpenBook(BookIds.B1), RejectReason.WrongMode);
             Rejected(walking, x => x.Crease(V(-1, 1), V(1, 1), 0), RejectReason.WrongMode);
             Rejected(walking, x => x.Flip(), RejectReason.WrongMode);
             Rejected(walking, x => x.Undo(), RejectReason.WrongMode);
@@ -87,8 +88,7 @@ namespace Origami.Tests.Game
             Ok(shelf, shelf.Interact(InteractTargets.Bookshelf));
             Rejected(shelf, x => x.Fold(V(-1, 1), V(-1, -1), false, 0), RejectReason.WrongMode);
             Rejected(shelf, x => x.TakeSheet(), RejectReason.WrongMode);
-            Rejected(shelf, x => x.OpenBook(), RejectReason.WrongMode);
-            Rejected(shelf, x => x.StandUp(), RejectReason.WrongMode);
+                        Rejected(shelf, x => x.StandUp(), RejectReason.WrongMode);
             Rejected(shelf, x => x.CloseCounter(), RejectReason.WrongMode);
             Rejected(shelf, x => x.Sleep(true), RejectReason.WrongMode);
 
@@ -96,7 +96,8 @@ namespace Origami.Tests.Game
             Ok(counter, counter.Interact(InteractTargets.Counter));
             Rejected(counter, x => x.CloseBook(), RejectReason.WrongMode);
             Rejected(counter, x => x.TurnPage(2), RejectReason.WrongMode);
-            Rejected(counter, x => x.BuyPage(ModelIds.Tulip), RejectReason.WrongMode);
+            Rejected(counter, x => x.BuyBook(BookIds.B2), RejectReason.WrongMode);
+            Rejected(counter, x => x.OpenBook(null), RejectReason.WrongMode);
             Rejected(counter, x => x.Interact(InteractTargets.Table), RejectReason.WrongMode);
             Rejected(counter, x => x.Sleep(true), RejectReason.WrongMode);
 
@@ -106,12 +107,16 @@ namespace Origami.Tests.Game
             Rejected(bed, x => x.CloseCounter(), RejectReason.WrongMode);
             Rejected(bed, x => x.CloseBook(), RejectReason.WrongMode);
             Rejected(bed, x => x.StandUp(), RejectReason.WrongMode);
+            Rejected(bed, x => x.OpenBook(null), RejectReason.WrongMode);
+            Rejected(bed, x => x.BuyBook(BookIds.B2), RejectReason.WrongMode);
 
             var seated = new OrigamiGame();
             Sit(seated);
             Rejected(seated, x => x.CloseCounter(), RejectReason.WrongMode);
             Rejected(seated, x => x.Sleep(true), RejectReason.WrongMode);
             Rejected(seated, x => x.Interact(InteractTargets.Table), RejectReason.WrongMode);
+            Rejected(seated, x => x.BuyBook(BookIds.B2), RejectReason.WrongMode, "book closed");
+            Rejected(seated, x => x.RestoreChapter(), RejectReason.WrongMode, "run not ended");
         }
 
         [Test]
@@ -120,6 +125,7 @@ namespace Origami.Tests.Game
             var g = new OrigamiGame();
             Rejected(g, x => x.Interact(null), RejectReason.UnknownTarget);
             Rejected(g, x => x.Interact("door"), RejectReason.UnknownTarget);
+            Rejected(g, x => x.Interact(InteractTargets.Door), RejectReason.UnknownTarget, "the door is a Runtime target (R-019)");
             Rejected(g, x => x.Interact(""), RejectReason.UnknownTarget);
             Rejected(g, x => x.Interact("Table"), RejectReason.UnknownTarget);   // Ordinal
             Sit(g);
@@ -131,20 +137,58 @@ namespace Origami.Tests.Game
         {
             var g = new OrigamiGame();
             Sit(g);
-            Ok(g, g.OpenBook());
+            Ok(g, g.OpenBook(null));
             Assert.IsTrue(g.Snapshot.BookOpen);
-            Ok(g, g.OpenBook());
+            Ok(g, g.OpenBook(null));
             Assert.IsTrue(g.Snapshot.BookOpen);
+            Ok(g, g.OpenBook(BookIds.B1));
+            Assert.IsTrue(g.Snapshot.BookOpen, "same book again: no change");
+            Assert.AreEqual(BookIds.B1, g.Snapshot.CurrentBookId);
             Assert.IsTrue(g.Snapshot.BookVisible);
             Ok(g, g.CloseBook());
             Ok(g, g.CloseBook());   // idempotent
             Assert.IsFalse(g.Snapshot.BookOpen);
-            Ok(g, g.OpenBook());
+            Ok(g, g.OpenBook(null));
             Stand(g);
             Assert.AreEqual(WorkshopMode.Walking, g.Snapshot.Mode);
             Assert.IsFalse(g.Snapshot.BookOpen);
             Sit(g);
             Assert.IsFalse(g.Snapshot.BookOpen);
+        }
+
+        [Test]
+        public void F003_AC08_Day13Walking_TableAndBedRejected_ShelfAndCounterWork()
+        {
+            var g = Day(13, 50);
+            Rejected(g, x => x.Interact(InteractTargets.Table), RejectReason.WrongMode, "day 13 table (StartBoss comes with T6)");
+            Rejected(g, x => x.Interact(InteractTargets.Bed), RejectReason.WrongMode, "no sleeping on day 13");
+            Shelf(g);
+            Assert.AreEqual(WorkshopMode.Bookshelf, g.Snapshot.Mode);
+            Ok(g, g.CloseBook());
+            Ok(g, g.Interact(InteractTargets.Counter));
+            Assert.AreEqual(WorkshopMode.Counter, g.Snapshot.Mode);
+            Rejected(g, x => x.Interact(InteractTargets.Door), RejectReason.WrongMode, "R-019: WrongMode before UnknownTarget");
+            Ok(g, g.CloseCounter());
+            Assert.AreEqual(WorkshopMode.Walking, g.Snapshot.Mode);
+            Rejected(g, x => x.Interact(InteractTargets.Door), RejectReason.UnknownTarget);
+            Rejected(g, x => x.Interact("sofa"), RejectReason.UnknownTarget);
+            Assert.AreEqual(13, g.Snapshot.Day);
+            Assert.IsFalse(g.Snapshot.HasSat);
+        }
+
+        [Test]
+        public void F003_AC08_Day13RejectsTableAndBed_BeforeTheSheetCheck_AndOnlyOnDay13()
+        {
+            // Day 12 morning: the table and bed work; after night 12 (day 13) both are WrongMode.
+            var g = Day(12, 700);
+            Sit(g);
+            Stand(g);
+            Ok(g, g.Interact(InteractTargets.Bed));
+            Ok(g, g.Sleep(true));
+            Assert.AreEqual(13, g.Snapshot.Day);
+            Rejected(g, x => x.Interact(InteractTargets.Table), RejectReason.WrongMode);
+            Rejected(g, x => x.Interact(InteractTargets.Bed), RejectReason.WrongMode);
+            Rejected(g, x => x.TakeSheet(), RejectReason.WrongMode);
         }
 
         [Test]

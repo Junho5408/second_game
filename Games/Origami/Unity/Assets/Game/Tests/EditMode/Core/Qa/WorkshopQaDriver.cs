@@ -11,8 +11,8 @@ namespace Origami.Tests.Qa
     /// <summary>
     /// QA ORIGAMI-010: black-box command driver for <see cref="OrigamiGame"/> written by QA from FEATURE_SPECS "공통 표기"
     /// (Sit, Stand, Ref, Var, Waste, Night). Folding sequences come from the QA transcription of CONTENT §2 (<see cref="V2SpecBook"/>),
-    /// not from ModelCatalog or the developer's GameScenarios. Every command is followed by an invariant check (C-150 / R-020),
-    /// and every rejection is checked to leave the snapshot reference unchanged (R-019).
+    /// not from ModelCatalog or the developer's GameScenarios. Every command is followed by an invariant check (C-350 / R-020 v3),
+    /// and every rejection is checked to leave the snapshot reference unchanged with no story beats (R-019). (v3 migration: ORIGAMI-046.)
     /// </summary>
     internal static class WsDriver
     {
@@ -20,16 +20,21 @@ namespace Origami.Tests.Qa
 
         public static Vec2 V(double x, double y) => new Vec2(x, y);
 
-        /// <summary>C-150 invariants: money ≥ 0, R-020 money identity, 0 ≤ sheets ≤ 5, 1 ≤ day ≤ 7, even book page.</summary>
+        /// <summary>
+        /// C-350 invariants: money ≥ 0, R-020 v3 money identity (sales − paper − books − oil − paid quotas), 0 ≤ sheets ≤ 6 (day 13: 0),
+        /// 1 ≤ day ≤ 13, even page inside the current book.
+        /// </summary>
         public static void Inv(OrigamiGame g, string ctx = "")
         {
             var s = g.Snapshot;
             Assert.That(s.Money, Is.GreaterThanOrEqualTo(0), ctx + " money >= 0");
-            Assert.That(s.Money, Is.EqualTo(20 + s.TotalSales - s.TotalPaperCost - s.TotalBookCost), ctx + " R-020 identity");
-            Assert.That(s.SheetsLeft, Is.InRange(0, 5), ctx + " sheets");
-            Assert.That(s.Day, Is.InRange(1, 7), ctx + " day");
+            Assert.That(s.Money, Is.EqualTo(20 + s.TotalSales - s.TotalPaperCost - s.TotalBookCost - s.TotalOilCost - s.QuotasPaidTotal),
+                ctx + " R-020 identity");
+            Assert.That(s.SheetsLeft, Is.InRange(0, 6), ctx + " sheets");
+            Assert.That(s.Day, Is.InRange(1, 13), ctx + " day");
+            if (s.Day == 13) Assert.That(s.SheetsLeft, Is.EqualTo(0), ctx + " day 13 sheets");
             Assert.That(s.BookPage % 2, Is.EqualTo(0), ctx + " even page");
-            Assert.That(s.BookPage, Is.InRange(0, 42), ctx + " page range");
+            Assert.That(s.BookPage, Is.InRange(0, Origami.Core.Catalog.BookCatalog.Find(s.CurrentBookId).PageCount - 1), ctx + " page range");
             Assert.That(s.IsEnded, Is.EqualTo(s.Mode == WorkshopMode.Ended), ctx + " ended <=> mode Ended");
             Assert.That(s.EndingId == null, Is.EqualTo(!s.IsEnded), ctx + " ending only when ended");
         }
@@ -54,6 +59,7 @@ namespace Origami.Tests.Qa
             Assert.That(r.Recognition, Is.Null, ctx);
             Assert.That(r.Plan, Is.Null, ctx);
             Assert.That(r.GuideScore, Is.Null, ctx);
+            Assert.That(r.Beats, Is.Empty, ctx + " no beats on a rejection");
             if (reason != RejectReason.InvalidFold) Assert.That(r.FoldError, Is.EqualTo(FoldError.None), ctx);
             return r;
         }
@@ -115,10 +121,19 @@ namespace Origami.Tests.Qa
             return r.Settlement;
         }
 
-        public static void Buy(OrigamiGame g, string id)
+        /// <summary>Buys book <paramref name="bookId"/> (opens the book first when seated with it closed).</summary>
+        public static void Buy(OrigamiGame g, string bookId)
         {
-            if (g.Snapshot.Mode == WorkshopMode.Seated && !g.Snapshot.BookOpen) Ok(g, x => x.OpenBook(), "open book");
-            Ok(g, x => x.BuyPage(id), "buy " + id);
+            if (g.Snapshot.Mode == WorkshopMode.Seated && !g.Snapshot.BookOpen) Ok(g, x => x.OpenBook(null), "open book");
+            Ok(g, x => x.BuyBook(bookId), "buy " + bookId);
+        }
+
+        /// <summary>FEATURE "공통 표기" Day(d, M, 책) test start state (C-360).</summary>
+        public static OrigamiGame Day(int day, int money, params string[] books)
+        {
+            var g = new OrigamiGame(new RunSetup(day, money, books.Length == 0 ? new[] { "B1" } : books));
+            Inv(g, "Day setup");
+            return g;
         }
 
         public static void Times(int n, Action a)

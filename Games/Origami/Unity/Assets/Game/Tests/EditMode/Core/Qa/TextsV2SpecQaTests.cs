@@ -16,7 +16,8 @@ namespace Origami.Tests.Qa
     /// QA ORIGAMI-011: black-box checks of C-170 <see cref="GameTexts"/> / <see cref="HudData"/> against F-013, F-006, R-012,
     /// F-010/F-011/F-012 and CONTENT §5·§6·§8. Fixed sentences are typed from the specs. Line formats that C-170 leaves to 011 are
     /// checked against the formats documented in the GameTexts remarks. J-case / dog-without-chin percents are never asserted:
-    /// expected strings use <see cref="RecognitionResult.Percent"/>.
+    /// expected strings use <see cref="RecognitionResult.Percent"/>. v3 migration (ORIGAMI-046): C-370 wording, line formats and values
+    /// (12 days, 6 sheets, popular books, saturation, quotas, endings BAD-1·…).
     /// </summary>
     public class TextsV2SpecQaTests
     {
@@ -27,11 +28,14 @@ namespace Origami.Tests.Qa
         [TestCase(RejectReason.NotEnoughMoney, "돈이 모자라요")]
         [TestCase(RejectReason.NoFolds, "아직 접지 않았어요")]
         [TestCase(RejectReason.NothingToUndo, "되돌릴 것이 없어요")]
-        [TestCase(RejectReason.AlreadyOwned, "이미 가진 페이지예요")]
+        [TestCase(RejectReason.AlreadyOwned, "이미 가지고 있어요")]
+        [TestCase(RejectReason.NotAvailable, "아직 볼 수 없어요")]
         [TestCase(RejectReason.NoGuide, "")]
         [TestCase(RejectReason.WrongMode, "")]
         [TestCase(RejectReason.UnknownTarget, "")]
-        [TestCase(RejectReason.UnknownModel, "")]
+        [TestCase(RejectReason.UnknownBook, "")]
+        [TestCase(RejectReason.NoRetry, "")]
+        [TestCase(RejectReason.NoSheet, "")]
         [TestCase(RejectReason.RunEnded, "")]
         [TestCase(RejectReason.None, "")]
         public void F013_AC01_RejectText(RejectReason reason, string expected)
@@ -74,10 +78,12 @@ namespace Origami.Tests.Qa
             r = g.Fold(V(-1, 1), V(-1, 1.0000001), false, 0);
             Assert.That(r.Reason, Is.EqualTo(RejectReason.InvalidFold));
             Assert.That(GameTexts.RejectMessage(r.Reason, r.FoldError), Is.EqualTo(FoldTexts.ErrorMessage(r.FoldError)).And.Not.Empty);
-            Ok(g, x => x.OpenBook());
-            r = Rej(g, x => x.BuyPage("house"), RejectReason.AlreadyOwned);
-            Assert.That(GameTexts.RejectMessage(r.Reason, r.FoldError), Is.EqualTo("이미 가진 페이지예요"));
-            r = Rej(g, x => x.BuyPage("cicada"), RejectReason.NotEnoughMoney);
+            Ok(g, x => x.OpenBook(null));
+            r = Rej(g, x => x.BuyBook("B1"), RejectReason.AlreadyOwned);
+            Assert.That(GameTexts.RejectMessage(r.Reason, r.FoldError), Is.EqualTo("이미 가지고 있어요"));
+            r = Rej(g, x => x.OpenBook("BOSS"), RejectReason.NotAvailable);
+            Assert.That(GameTexts.RejectMessage(r.Reason, r.FoldError), Is.EqualTo("아직 볼 수 없어요"));
+            r = Rej(g, x => x.BuyBook("B6"), RejectReason.NotEnoughMoney);
             Assert.That(GameTexts.RejectMessage(r.Reason, r.FoldError), Is.EqualTo("돈이 모자라요"));
         }
 
@@ -93,7 +99,11 @@ namespace Origami.Tests.Qa
             Assert.That(GameTexts.InteractPrompt("bookshelf"), Is.EqualTo("E: 책 읽기"));
             Assert.That(GameTexts.InteractPrompt("counter"), Is.EqualTo("E: 판매대 보기"));
             Assert.That(GameTexts.InteractPrompt("bed"), Is.EqualTo("E: 잠자기"));
-            foreach (var other in new[] { null, "", "Table", "door", " bed" })
+            Assert.That(GameTexts.InteractPrompt("door"), Is.EqualTo("E: 편지 보기"), "R-004 v3 door");
+            Assert.That(GameTexts.InteractPrompt("table", 13), Is.EqualTo("E: 마지막 밤"));
+            Assert.That(GameTexts.InteractPrompt("bed", 13), Is.EqualTo(""), "no bed on day 13");
+            Assert.That(GameTexts.InteractPrompt("door", 13), Is.EqualTo("E: 편지 보기"));
+            foreach (var other in new[] { null, "", "Table", "Door", " bed", "window" })
                 Assert.That(GameTexts.InteractPrompt(other), Is.EqualTo(""), "prompt for " + (other ?? "null"));
         }
 
@@ -173,11 +183,13 @@ namespace Origami.Tests.Qa
         {
             var g = new OrigamiGame();
             Sit(g);
-            Times(5, () => Ref3(g, "plane"));
+            Times(6, () => Ref3(g, "plane"));
             Night(g);
             var hud = GameTexts.Hud(g.Snapshot);
-            Assert.That((hud.Day, hud.Money, hud.SheetsLeft, hud.PopularName), Is.EqualTo((2, 77, 5, "집")));
-            Assert.That(hud.Lines, Is.EqualTo(new[] { "2일차 / 7", "돈 77원", "오늘 남은 종이 5 / 5", "오늘의 인기: 집" }));
+            Assert.That((hud.Day, hud.Money, hud.SheetsLeft, hud.PopularBookId), Is.EqualTo((2, 42, 6, "B2")));
+            Assert.That((hud.NextQuota.Night, hud.NextQuota.Amount), Is.EqualTo((3, 30)));
+            Assert.That(hud.PopularName, Is.EqualTo("「문방구」"));
+            Assert.That(hud.Lines, Is.EqualTo(new[] { "2일차 / 12", "돈 42원", "오늘 남은 종이 6 / 6", "오늘의 인기: 「문방구」", "다음 빚: 3일 밤 30원" }));
         }
 
         [Test]
@@ -185,9 +197,9 @@ namespace Origami.Tests.Qa
         {
             var g = new OrigamiGame();
             var hud = GameTexts.Hud(g.Snapshot);
-            Assert.That(hud.Lines, Is.EqualTo(new[] { "1일차 / 7", "돈 20원", "오늘 남은 종이 5 / 5", "오늘의 인기: 종이비행기" }));
+            Assert.That(hud.Lines, Is.EqualTo(new[] { "1일차 / 12", "돈 20원", "오늘 남은 종이 6 / 6", "오늘의 인기: 「첫걸음」", "다음 빚: 3일 밤 30원" }));
             Sit(g);
-            Assert.That(GameTexts.Hud(g.Snapshot).Lines.Count, Is.EqualTo(4), "seated without sheet");
+            Assert.That(GameTexts.Hud(g.Snapshot).Lines.Count, Is.EqualTo(5), "seated without sheet");
             Ok(g, x => x.TakeSheet());
             Assert.That(GameTexts.Hud(g.Snapshot).Lines.Last(), Is.EqualTo("접은 횟수 0 · 자국 0"));
             var rows = V2SpecBook.Book("house");
@@ -196,30 +208,36 @@ namespace Origami.Tests.Qa
             Apply(g, rows[2], "h3");
             Apply(g, rows[3], "h4");
             Assert.That(GameTexts.Hud(g.Snapshot).Lines.Last(), Is.EqualTo("접은 횟수 2 · 자국 2"));
-            Ok(g, x => x.OpenBook());
+            Ok(g, x => x.OpenBook(null));
             Assert.That(GameTexts.Hud(g.Snapshot).Lines.Last(), Is.EqualTo("접은 횟수 2 · 자국 2"), "book open is still seated");
             Ok(g, x => x.Undo());
             Assert.That(GameTexts.Hud(g.Snapshot).Lines.Last(), Is.EqualTo("접은 횟수 1 · 자국 2"));
             Stand(g);
             var walking = GameTexts.Hud(g.Snapshot);
-            Assert.That(walking.Lines.Count, Is.EqualTo(4), "walking with a sheet left on the table: no fold line");
-            Assert.That(walking.Lines[2], Is.EqualTo("오늘 남은 종이 4 / 5"));
+            Assert.That(walking.Lines.Count, Is.EqualTo(5), "walking with a sheet left on the table: no fold line");
+            Assert.That(walking.Lines[2], Is.EqualTo("오늘 남은 종이 5 / 6"));
         }
 
         [Test]
-        public void F013_Hud_PopularNameForEachDay_ContentSection5()
+        public void F013_Hud_PopularBookAndNextQuotaForEachDay_R015_R022()
         {
-            var expected = new[] { "종이비행기", "집", "튤립", "집", "강아지 얼굴", "튤립", "매미" };
-            var g = new OrigamiGame();
-            for (int day = 1; day <= 7; day++)
+            var popular = new[] { "첫걸음", "문방구", "첫걸음", "동물 얼굴", "문방구", "바다", "동물 얼굴", "연 접기", "바다", "여름밤", "연 접기", "여름밤" };
+            var quota = new[] { "3일 밤 30원", "3일 밤 30원", "3일 밤 30원", "6일 밤 100원", "6일 밤 100원", "6일 밤 100원",
+                "9일 밤 260원", "9일 밤 260원", "9일 밤 260원", "12일 밤 610원", "12일 밤 610원", "12일 밤 610원" };
+            var g = Day(1, 1000);
+            for (int day = 1; day <= 12; day++)
             {
                 var hud = GameTexts.Hud(g.Snapshot);
                 Assert.That(hud.Day, Is.EqualTo(day));
-                Assert.That(hud.PopularName, Is.EqualTo(expected[day - 1]), "day " + day);
-                Assert.That(hud.Lines[0], Is.EqualTo(day + "일차 / 7"));
-                Assert.That(hud.Lines[3], Is.EqualTo("오늘의 인기: " + expected[day - 1]));
-                if (day < 7) Night(g);
+                Assert.That(hud.PopularName, Is.EqualTo("「" + popular[day - 1] + "」"), "day " + day);
+                Assert.That(hud.Lines[0], Is.EqualTo(day + "일차 / 12"));
+                Assert.That(hud.Lines[3], Is.EqualTo("오늘의 인기: 「" + popular[day - 1] + "」"));
+                Assert.That(hud.Lines[4], Is.EqualTo("다음 빚: " + quota[day - 1]));
+                Night(g);
             }
+            var last = GameTexts.Hud(g.Snapshot);
+            Assert.That(last.Lines, Is.EqualTo(new[] { "마지막 밤", "돈 0원" }));
+            Assert.That(last.PopularName, Is.EqualTo(""));
         }
 
         // ------------------------------------------------------------------ settlement / counter / result lines (F-011, F-012)
@@ -230,19 +248,19 @@ namespace Origami.Tests.Qa
             var g = new OrigamiGame();
             Sit(g);
             Var(g, 0.06);
-            Var(g, 0.15);
             Ref3(g, "house");
+            Var(g, 0.15);
             Assert.That(g.Snapshot.Money, Is.EqualTo(16));
 
-            // Counter preview before the night (F-011 AC-07 data): day 1, popular plane, house normal prices 8 / 4 / 12.
+            // Counter preview before the night: day 1, popular B1, saturation 1st / 2nd / 3rd.
             var counter = GameTexts.CounterLines(g.Snapshot);
             var disp = g.Snapshot.Display;
             Assert.That(counter, Is.EqualTo(new[]
             {
-                "1일차 판매대", "오늘의 인기: 종이비행기",
-                "집 ★2 일치도 " + disp[0].Percent + "% · 오늘 팔면 8원",
-                "집 ★1 일치도 " + disp[1].Percent + "% · 오늘 팔면 4원",
-                "집 ★3 일치도 100% · 오늘 팔면 12원",
+                "1일차 판매대", "오늘의 인기: 「첫걸음」",
+                "집 ★2 일치도 " + disp[0].Percent + "% · 1번째 · 오늘 팔면 12원",
+                "집 ★3 일치도 100% · 2번째 · 오늘 팔면 10원",
+                "집 ★1 일치도 " + disp[2].Percent + "% · 3번째 · 오늘 팔면 2원",
                 "합계 예상 24원",
             }));
 
@@ -252,7 +270,8 @@ namespace Origami.Tests.Qa
             Assert.That(s.MoneyAfter, Is.EqualTo(40));
             Assert.That(GameTexts.SettlementLines(s), Is.EqualTo(new[]
             {
-                "1일차 정산", "집 ★2 8원", "집 ★1 4원", "집 ★3 12원", "합계 24원", "정산 후 돈 40원", "내일의 인기: 집",
+                "1일차 정산", "집 ★2 1번째 12원 (인기)", "집 ★3 2번째 10원 (인기)", "집 ★1 3번째 2원 (인기)", "합계 24원", "정산 후 돈 40원",
+                "내일의 인기: 「문방구」",
             }));
         }
 
@@ -261,95 +280,99 @@ namespace Origami.Tests.Qa
         {
             var g = new OrigamiGame();
             Sit(g);
-            Times(5, () => Ref3(g, "plane"));
+            Times(6, () => Ref3(g, "plane"));
             var counter = GameTexts.CounterLines(g.Snapshot);
-            Assert.That(counter.Count, Is.EqualTo(2 + 5 + 1));
-            Assert.That(counter[2], Is.EqualTo("종이비행기 ★3 일치도 100% · 오늘 팔면 13원"));
-            Assert.That(counter.Last(), Is.EqualTo("합계 예상 65원"));
+            Assert.That(counter.Count, Is.EqualTo(2 + 6 + 1));
+            Assert.That(counter[2], Is.EqualTo("종이비행기 ★3 일치도 100% · 1번째 · 오늘 팔면 13원"));
+            Assert.That(counter[3], Is.EqualTo("종이비행기 ★3 일치도 100% · 2번째 · 오늘 팔면 7원"));
+            Assert.That(counter.Last(), Is.EqualTo("합계 예상 32원"));
             var s = Night(g);
             var lines = GameTexts.SettlementLines(s);
-            Assert.That(lines.Count, Is.EqualTo(1 + 5 + 3));
-            for (int i = 1; i <= 5; i++) Assert.That(lines[i], Is.EqualTo("종이비행기 ★3 13원 (인기)"));
-            Assert.That(lines[6], Is.EqualTo("합계 65원"));
-            Assert.That(lines[7], Is.EqualTo("정산 후 돈 77원"));
-            Assert.That(lines[8], Is.EqualTo("내일의 인기: 집"));
+            Assert.That(lines.Count, Is.EqualTo(1 + 6 + 3));
+            int[] prices = { 13, 7, 3, 3, 3, 3 };
+            for (int i = 1; i <= 6; i++) Assert.That(lines[i], Is.EqualTo("종이비행기 ★3 " + i + "번째 " + prices[i - 1] + "원 (인기)"));
+            Assert.That(lines[7], Is.EqualTo("합계 32원"));
+            Assert.That(lines[8], Is.EqualTo("정산 후 돈 42원"));
+            Assert.That(lines[9], Is.EqualTo("내일의 인기: 「문방구」"));
         }
 
         [Test]
-        public void F011_AC05_EmptyNight_AndEmptyCounter()
+        public void F011_AC06_EmptyNight_AndEmptyCounter()
         {
             var g = new OrigamiGame();
-            Assert.That(GameTexts.CounterLines(g.Snapshot), Is.EqualTo(new[] { "1일차 판매대", "오늘의 인기: 종이비행기", "진열된 작품이 없어요", "합계 예상 0원" }));
+            Assert.That(GameTexts.CounterLines(g.Snapshot), Is.EqualTo(new[] { "1일차 판매대", "오늘의 인기: 「첫걸음」", "진열된 작품이 없어요", "합계 예상 0원" }));
             var s = Night(g);
-            Assert.That(GameTexts.SettlementLines(s), Is.EqualTo(new[] { "1일차 정산", "팔린 작품이 없어요", "합계 0원", "정산 후 돈 20원", "내일의 인기: 집" }));
+            Assert.That(GameTexts.SettlementLines(s), Is.EqualTo(new[] { "1일차 정산", "팔린 작품이 없어요", "합계 0원", "정산 후 돈 20원", "내일의 인기: 「문방구」" }));
         }
 
         [Test]
-        public void F012_AC08_ResultLines_E01_AfterSevenEmptyNights()
+        public void F011_AC09_QuotaFailed_SettlementAndResultBad1()
         {
+            // was F012_AC08_ResultLines_E01_AfterSevenEmptyNights (v2 7-day end): three empty nights → night 3 quota fails.
             var g = new OrigamiGame();
             SettlementResult last = null;
-            for (int i = 0; i < 7; i++) last = Night(g);
+            for (int i = 0; i < 3; i++) last = Night(g);
             Assert.That(g.Snapshot.IsEnded, Is.True);
-            Assert.That(last.EndReason, Is.EqualTo(RunEndReason.Completed));
-            Assert.That(last.NextPopularModelId, Is.Null);
-            Assert.That(GameTexts.SettlementLines(last).Last(), Is.EqualTo("7일이 모두 지났어요"));
-            Assert.That(GameTexts.SettlementLines(last)[0], Is.EqualTo("7일차 정산"));
+            Assert.That(last.EndReason, Is.EqualTo(RunEndReason.QuotaFailed));
+            Assert.That(last.NextPopularBookId, Is.Null);
+            Assert.That(GameTexts.SettlementLines(last), Is.EqualTo(new[]
+            {
+                "3일차 정산", "팔린 작품이 없어요", "합계 0원", "빚 30원 — 모자람 10원", "정산 후 돈 20원", "빚을 갚지 못했어요",
+            }));
             Assert.That(GameTexts.ResultLines(g.Snapshot), Is.EqualTo(new[]
             {
-                "빈손", "종이는 다 떨어졌지만, 종이접기는 취미로 남았다.", "최종 돈 20원",
-                "종이비행기: ★3 0 · ★2 0 · ★1 0", "집: ★3 0 · ★2 0 · ★1 0", "튤립: ★3 0 · ★2 0 · ★1 0",
-                "강아지 얼굴: ★3 0 · ★2 0 · ★1 0", "매미: ★3 0 · ★2 0 · ★1 0",
-                "실패 0", "총 판매액 0원", "총 종이값 0원", "총 책값 0원",
+                "빚", "그날 밤 등불이 꺼졌다. 아침, 판매대 위에 처음 보는 종이 인형이 놓였다.", "1장 「빚」에서 멈췄어요", "최종 돈 20원",
+                "완성한 작품이 없어요", "실패 0", "총 판매액 0원", "총 종이값 0원", "총 책값 0원", "총 기름값 0원", "낸 빚 0번 · 0원",
+                "다시 하기 0번",
             }));
+            Assert.That(GameTexts.ResultButtons(g.Snapshot), Is.EqualTo(new[] { "이 장 다시 하기 (1장)", "처음부터" }));
         }
 
         [Test]
-        public void F012_ResultLines_E05()
+        public void F012_ResultLines_QuotaPaidThenFailed()
         {
+            // was F012_ResultLines_E05 (v2 7-day end): the same day-1 work, then quota 1 paid and quota 2 failed on night 6.
             var g = new OrigamiGame();
             Sit(g);
-            Ref3(g, "house");   // free sheet → day 1 sale 12 (house normal ★3)
-            Var(g, 0.06);       // −2, house ★2 → 8
+            Ref3(g, "house");   // free sheet → day 1 sale 18 (house ★3, popular B1)
+            Var(g, 0.06);       // −2, house ★2, 2nd copy → 12 × 60% = 7
             Waste(g);           // −2, failure 1
-            Night(g);           // 20 − 4 + 20 = 36
-            for (int i = 0; i < 6; i++) Night(g);
+            var first = Night(g);           // 20 − 4 + 25 = 41
+            Assert.That(first.Total, Is.EqualTo(25));
+            for (int i = 0; i < 5; i++) Night(g);   // night 3 pays 30 → 11, night 6 fails
             var s = g.Snapshot;
             Assert.That(s.IsEnded, Is.True);
-            Assert.That(s.Money, Is.EqualTo(36));
-            Assert.That(s.EndingId, Is.EqualTo("E-05"));
+            Assert.That(s.Money, Is.EqualTo(11));
+            Assert.That(s.EndingId, Is.EqualTo("BAD-1"));
             Assert.That(GameTexts.ResultLines(s), Is.EqualTo(new[]
             {
-                "동네 종이접기 공방", "소박하지만 단골이 생긴 동네 공방. 다음 주도 문을 연다.", "최종 돈 36원",
-                "종이비행기: ★3 0 · ★2 0 · ★1 0", "집: ★3 1 · ★2 1 · ★1 0", "튤립: ★3 0 · ★2 0 · ★1 0",
-                "강아지 얼굴: ★3 0 · ★2 0 · ★1 0", "매미: ★3 0 · ★2 0 · ★1 0",
-                "실패 1", "총 판매액 20원", "총 종이값 4원", "총 책값 0원",
+                "빚", "그날 밤 등불이 꺼졌다. 아침, 판매대 위에 처음 보는 종이 인형이 놓였다.", "2장 「귀와 꼬리」에서 멈췄어요", "최종 돈 11원",
+                "집: ★3 1 · ★2 1 · ★1 0 · 판매 2",
+                "실패 1", "총 판매액 25원", "총 종이값 4원", "총 책값 0원", "총 기름값 0원", "낸 빚 1번 · 30원", "다시 하기 0번",
             }));
+            Assert.That(GameTexts.ResultButtons(s), Is.EqualTo(new[] { "이 장 다시 하기 (2장)", "처음부터" }));
         }
 
         [Test]
-        public void F012_Bankrupt_SettlementLastLine_AndResultE01()
+        public void F012_Bankrupt_SettlementLastLine_AndResultBad1()
         {
             // F-001 AC-05 path
             var g = new OrigamiGame();
             Sit(g);
-            Times(5, () => Waste(g));
+            Times(6, () => Waste(g));
             Night(g);
             Sit(g);
             Times(5, () => Waste(g));
-            Night(g);
-            Sit(g);
-            Waste(g);
             var last = Night(g);
             Assert.That(last.EndReason, Is.EqualTo(RunEndReason.Bankrupt));
             var lines = GameTexts.SettlementLines(last);
-            Assert.That(lines[0], Is.EqualTo("3일차 정산"));
+            Assert.That(lines[0], Is.EqualTo("2일차 정산"));
             Assert.That(lines.Last(), Is.EqualTo("돈이 모자라 공방 문을 닫았어요"));
             var result = GameTexts.ResultLines(g.Snapshot);
-            Assert.That(result[0], Is.EqualTo("빈손"));
-            Assert.That(result[2], Is.EqualTo("최종 돈 0원"));
-            Assert.That(result[8], Is.EqualTo("실패 11"));
-            Assert.That(result[10], Is.EqualTo("총 종이값 20원"));
+            Assert.That(result[0], Is.EqualTo("빚"));
+            Assert.That(result[3], Is.EqualTo("최종 돈 0원"));
+            Assert.That(result[5], Is.EqualTo("실패 11"));
+            Assert.That(result[7], Is.EqualTo("총 종이값 20원"));
         }
 
         [Test]
@@ -358,7 +381,8 @@ namespace Origami.Tests.Qa
             var g = new OrigamiGame();
             var lines = GameTexts.ResultLines(g.Snapshot);
             Assert.That(lines[0], Is.EqualTo("최종 돈 20원"));
-            Assert.That(lines.Count, Is.EqualTo(10));
+            Assert.That(lines.Count, Is.EqualTo(9));
+            Assert.That(GameTexts.ResultButtons(g.Snapshot), Is.Empty);
         }
 
         [Test]
@@ -370,6 +394,7 @@ namespace Origami.Tests.Qa
             Assert.Throws<ArgumentNullException>(() => GameTexts.SettlementLines(null));
             Assert.Throws<ArgumentNullException>(() => GameTexts.CounterLines(null));
             Assert.Throws<ArgumentNullException>(() => GameTexts.ResultLines(null));
+            Assert.Throws<ArgumentNullException>(() => GameTexts.ResultButtons(null));
         }
 
         [Test]
@@ -380,14 +405,16 @@ namespace Origami.Tests.Qa
             {
                 var g = new OrigamiGame();
                 Sit(g);
-                Times(5, () => Ref3(g, "plane"));
+                Times(6, () => Ref3(g, "plane"));
                 var s = Night(g);
                 var expected = GameTexts.SettlementLines(s).ToArray();
+                var result = GameTexts.ResultLines(g.Snapshot).ToArray();
                 foreach (var name in new[] { "ar-SA", "fa-IR", "de-DE", "hi-IN" })
                 {
                     System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo(name);
                     Assert.That(GameTexts.SettlementLines(s), Is.EqualTo(expected), name);
-                    Assert.That(GameTexts.Hud(g.Snapshot).Lines[1], Is.EqualTo("돈 77원"), name);
+                    Assert.That(GameTexts.Hud(g.Snapshot).Lines[1], Is.EqualTo("돈 42원"), name);
+                    Assert.That(GameTexts.ResultLines(g.Snapshot), Is.EqualTo(result), name);
                 }
             }
             finally

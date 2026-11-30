@@ -8,7 +8,7 @@ using static Origami.Tests.Screens.FlowScenarios;
 
 namespace Origami.Tests.Screens
 {
-    // C-171 ProcessKeys — the F-003 mode × key table (Core part, owned by ORIGAMI-011). Every cell of the table is checked:
+    // C-171 / C-371 ProcessKeys — the F-003 mode × key table v3 (Core part; boss rows come with T6). Every cell of the table is checked:
     // "—" cells return false and change nothing (snapshot reference, overlay, message and sheet-change serials).
     public class KeyTableTests
     {
@@ -30,7 +30,7 @@ namespace Origami.Tests.Screens
 
         private static ScreenFlow SettlementFlow()
         {
-            var f = new ScreenFlow();
+            var f = NewFlow();
             Ok(f.Interact(InteractTargets.Bed));
             Ok(f.Sleep(true));
             Assert.AreEqual(Overlay.Settlement, f.Overlay);
@@ -39,9 +39,9 @@ namespace Origami.Tests.Screens
 
         private static ScreenFlow ResultFlow()
         {
-            var f = new ScreenFlow();
-            for (int d = 0; d < 6; d++) Night(f);
-            Ok(f.Interact(InteractTargets.Bed));
+            var f = NewFlow();
+            for (int d = 0; d < 2; d++) Night(f);
+            Ok(f.Interact(InteractTargets.Bed));   // night 3: 20 < 30 → QuotaFailed
             Ok(f.Sleep(true));
             f.AcknowledgeSettlement();
             Assert.AreEqual(Overlay.Result, f.Overlay);
@@ -51,7 +51,7 @@ namespace Origami.Tests.Screens
 
         private static ScreenFlow PauseFlow()
         {
-            var f = new ScreenFlow();
+            var f = NewFlow();
             Night(f);   // day 2, so that a new run is visible
             f.OpenPause();
             Assert.AreEqual(Overlay.PauseMenu, f.Overlay);
@@ -69,7 +69,7 @@ namespace Origami.Tests.Screens
         /// <summary>Seated with the tutorial sheet after plane steps 1 (crease) and 2 (fold); book open on page 4 when requested.</summary>
         private static ScreenFlow SeatedFlow(bool bookOpen)
         {
-            var f = new ScreenFlow();
+            var f = NewFlow();
             Sit(f);
             Take(f);
             var plane = ModelCatalog.Find(ModelIds.Plane).Steps;
@@ -77,7 +77,7 @@ namespace Origami.Tests.Screens
             Apply(f, plane[1]);
             if (bookOpen)
             {
-                Ok(f.OpenBook());
+                Ok(f.OpenBook(null));
                 Ok(f.TurnPage(4));
             }
             return f;
@@ -85,7 +85,7 @@ namespace Origami.Tests.Screens
 
         private static ScreenFlow ModeFlow(string target, int page = -1)
         {
-            var f = new ScreenFlow();
+            var f = NewFlow();
             Ok(f.Interact(target));
             if (page >= 0) Ok(f.TurnPage(page));
             return f;
@@ -109,7 +109,25 @@ namespace Origami.Tests.Screens
             yield return new Situation
             {
                 Name = "Overlay Result", Make = ResultFlow,
-                Cells = new Dictionary<GameKeys, Action<ScreenFlow>> { [GameKeys.Enter] = AssertNewRun },
+                Cells = new Dictionary<GameKeys, Action<ScreenFlow>> { [GameKeys.Enter] = AssertRestored },
+            };
+            yield return new Situation
+            {
+                Name = "Overlay Story", Make = () => new ScreenFlow(), Candidate = InteractTargets.Table,
+                Cells = new Dictionary<GameKeys, Action<ScreenFlow>>
+                {
+                    [GameKeys.Escape] = AssertStoryClosed,
+                    [GameKeys.Interact] = AssertStoryClosed,
+                },
+            };
+            yield return new Situation
+            {
+                Name = "Overlay Letters", Make = LettersFlow, Candidate = InteractTargets.Door,
+                Cells = new Dictionary<GameKeys, Action<ScreenFlow>>
+                {
+                    [GameKeys.Escape] = AssertLettersClosed,
+                    [GameKeys.Interact] = AssertLettersClosed,
+                },
             };
             yield return new Situation
             {
@@ -139,7 +157,7 @@ namespace Origami.Tests.Screens
             };
             yield return new Situation
             {
-                Name = "Walking (candidate table)", Make = () => new ScreenFlow(), Candidate = InteractTargets.Table,
+                Name = "Walking (candidate table)", Make = () => NewFlow(), Candidate = InteractTargets.Table,
                 Cells = new Dictionary<GameKeys, Action<ScreenFlow>>
                 {
                     [GameKeys.Escape] = f => Assert.AreEqual(Overlay.PauseMenu, f.Overlay),
@@ -148,7 +166,20 @@ namespace Origami.Tests.Screens
             };
             yield return new Situation
             {
-                Name = "Walking (no candidate)", Make = () => new ScreenFlow(), Candidate = null,
+                Name = "Walking (candidate door)", Make = () => NewFlow(), Candidate = InteractTargets.Door,
+                Cells = new Dictionary<GameKeys, Action<ScreenFlow>>
+                {
+                    [GameKeys.Escape] = f => Assert.AreEqual(Overlay.PauseMenu, f.Overlay),
+                    [GameKeys.Interact] = f =>
+                    {
+                        Assert.AreEqual(Overlay.Letters, f.Overlay, "the door opens the letters (F-015), no Core command");
+                        Assert.AreEqual(WorkshopMode.Walking, f.Snapshot.Mode);
+                    },
+                },
+            };
+            yield return new Situation
+            {
+                Name = "Walking (no candidate)", Make = () => NewFlow(), Candidate = null,
                 Cells = new Dictionary<GameKeys, Action<ScreenFlow>>
                 {
                     [GameKeys.Escape] = f => Assert.AreEqual(Overlay.PauseMenu, f.Overlay),
@@ -243,9 +274,43 @@ namespace Origami.Tests.Screens
 
         private static void AssertWalking(ScreenFlow f) => Assert.AreEqual(WorkshopMode.Walking, f.Snapshot.Mode);
 
-        private static void AssertNewRun(ScreenFlow f)
+        private static ScreenFlow LettersFlow()
+        {
+            var f = NewFlow();
+            f.OpenLetters();
+            Assert.AreEqual(Overlay.Letters, f.Overlay);
+            return f;
+        }
+
+        private static void AssertStoryClosed(ScreenFlow f)
         {
             Assert.AreEqual(Overlay.None, f.Overlay);
+            Assert.IsNull(f.CurrentBeatId);
+            Assert.AreEqual(WorkshopMode.Walking, f.Snapshot.Mode, "E closes the card, it does not interact");
+        }
+
+        private static void AssertLettersClosed(ScreenFlow f)
+        {
+            Assert.AreEqual(Overlay.None, f.Overlay);
+            Assert.IsNull(f.SelectedLetterId);
+        }
+
+        /// <summary>Result Enter = the first button: BAD-1 → RestoreChapter (A3-17).</summary>
+        private static void AssertRestored(ScreenFlow f)
+        {
+            Assert.AreEqual(Overlay.None, f.Overlay);
+            Assert.AreEqual(1, f.Snapshot.Day);
+            Assert.AreEqual(1, f.Snapshot.RetryCount);
+            Assert.AreEqual(WorkshopMode.Walking, f.Snapshot.Mode);
+            Assert.IsFalse(f.Snapshot.IsEnded);
+            Assert.AreEqual(SheetChangeKind.Reset, f.LastSheetChange.Kind);
+        }
+
+        private static void AssertNewRun(ScreenFlow f)
+        {
+            Assert.AreEqual(Overlay.Story, f.Overlay, "a new run opens with the S1 letter");
+            Assert.AreEqual("S1", f.CurrentBeatId);
+            Assert.AreEqual(0, f.Snapshot.RetryCount);
             Assert.AreEqual(1, f.Snapshot.Day);
             Assert.AreEqual(20, f.Snapshot.Money);
             Assert.AreEqual(WorkshopMode.Walking, f.Snapshot.Mode);
@@ -285,13 +350,21 @@ namespace Origami.Tests.Screens
                     cells++;
                 }
             }
-            Assert.AreEqual(11 * 13, cells);
+            Assert.AreEqual(Count(Situations()) * 13, cells);
+            Assert.AreEqual(14, Count(Situations()));
+        }
+
+        private static int Count(IEnumerable<Situation> s)
+        {
+            int n = 0;
+            foreach (var _ in s) n++;
+            return n;
         }
 
         [Test]
         public void F003_NoKey_DoesNothing()
         {
-            var f = new ScreenFlow();
+            var f = NewFlow();
             Assert.IsFalse(f.ProcessKeys(GameKeys.None, InteractTargets.Table));
             Assert.AreEqual(WorkshopMode.Walking, f.Snapshot.Mode);
         }
@@ -368,7 +441,7 @@ namespace Origami.Tests.Screens
         [Test]
         public void F003_AllKeysAtOnceInWalking_OpensPause()
         {
-            var f = new ScreenFlow();
+            var f = NewFlow();
             var all = GameKeys.None;
             foreach (var k in AllKeys) all |= k;
             Assert.IsTrue(f.ProcessKeys(all, InteractTargets.Table));
@@ -379,7 +452,7 @@ namespace Origami.Tests.Screens
         [Test]
         public void F003_WalkingInteractPassesTheCandidate_UnknownIsARejectedCommand()
         {
-            var f = new ScreenFlow();
+            var f = NewFlow();
             var before = f.Snapshot;
             Assert.IsTrue(f.ProcessKeys(GameKeys.Interact, "trash"), "rejected commands also count as acting");
             Assert.AreSame(before, f.Snapshot);
@@ -392,7 +465,7 @@ namespace Origami.Tests.Screens
         [Test]
         public void F003_AC01_ModeRoundTripsThroughKeys()
         {
-            var f = new ScreenFlow();
+            var f = NewFlow();
             Assert.IsTrue(f.ProcessKeys(GameKeys.Interact, InteractTargets.Table));
             Assert.AreEqual(WorkshopMode.Seated, f.Snapshot.Mode);
             Assert.IsFalse(f.Snapshot.BookOpen);
@@ -416,9 +489,9 @@ namespace Origami.Tests.Screens
             var f = ModeFlow(InteractTargets.Bookshelf);
             Assert.IsTrue(f.ProcessKeys(GameKeys.PageLeft, null));
             Assert.AreEqual(0, f.Snapshot.BookPage, "0 − 2 → 0");
-            Ok(f.TurnPage(42));
+            Ok(f.TurnPage(26));
             Assert.IsTrue(f.ProcessKeys(GameKeys.PageRight, null));
-            Assert.AreEqual(42, f.Snapshot.BookPage, "42 + 2 → 42");
+            Assert.AreEqual(26, f.Snapshot.BookPage, "26 + 2 → 26 (B1 = 27 pages)");
         }
     }
 }

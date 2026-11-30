@@ -6,7 +6,7 @@ using Origami.Core.Recognition;
 
 namespace Origami.Tests.Economy
 {
-    // C-130 CompletionCounts (v1 structure, v2 catalogue 5 × ★1~★3).
+    // C-330 CompletionCounts (v1 structure; size = ModelCatalog.Models.Count × ★1~★3, ORIGAMI-046).
     public class CompletionCountsTests
     {
         [Test]
@@ -16,6 +16,23 @@ namespace Origami.Tests.Economy
             {
                 foreach (Grade g in new[] { Grade.Star1, Grade.Star2, Grade.Star3 }) Assert.AreEqual(0, CompletionCounts.Empty.Get(m.Id, g));
                 Assert.AreEqual(0, CompletionCounts.Empty.Total(m.Id));
+            }
+        }
+
+        [Test]
+        public void EveryCatalogueModel_HasItsOwnThreeCounters()
+        {
+            // Size = ModelCatalog.Models.Count × 3: each (model, grade) cell is independent of all others.
+            var models = ModelCatalog.Models;
+            var grades = new[] { Grade.Star1, Grade.Star2, Grade.Star3 };
+            var c = CompletionCounts.Empty;
+            for (int i = 0; i < models.Count; i++)
+                for (int g = 0; g < 3; g++)
+                    c = c.With(models[i].Id, grades[g], i * 3 + g + 1);
+            for (int i = 0; i < models.Count; i++)
+            {
+                for (int g = 0; g < 3; g++) Assert.AreEqual(i * 3 + g + 1, c.Get(models[i].Id, grades[g]), models[i].Id + " " + grades[g]);
+                Assert.AreEqual(3 * (i * 3) + 6, c.Total(models[i].Id), models[i].Id);
             }
         }
 

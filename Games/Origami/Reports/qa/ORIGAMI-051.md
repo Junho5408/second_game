@@ -1,3 +1,22 @@
+# QA ORIGAMI-051 (v3 T10 Runtime) — round 3 (CI settlement)
+
+**Result: PASS → COMPLETED.** CI run 46382134669 (head af44563, contains fix a2d76f0) is green. Details: `Reports/build/ORIGAMI-051.md`.
+
+| Criterion item | Result | Evidence |
+|---|---|---|
+| unity-compile | PASS | 0 `error CS`, 0 `warning CS0618` (no shim use) in the editmode/playmode/job logs |
+| unity-editmode | PASS | 1235/1235 (EditMode 1172, ArtImport 56, Render 7), 0 failed |
+| unity-playmode (criteria 1 and 5: PlayMode green except known OnGUI inconclusive) | PASS | 415 total: 413 passed, 0 failed, 2 inconclusive (only the known `WorkshopSmokeTests.OnGui_*`), result Passed. EditorShotTour passed |
+| BUG-051-1 | Verified fixed in CI | `WorkshopArtTests.Window_EveningBandFades_WithTheSheetsUsedToday` Passed |
+| BUG-051-2 | Verified fixed in CI | `WorldPropsTests.F013_AC03_Calendar_EveryDay1To13_FromRunSetup_XFrameAndPaidCount` and the other 3 F013_AC03 calendar tests Passed |
+| Windows build (not a 051 item) | success | `Build Finished, Result: Success.`; artifact `Origami-windows-build` id 15360106149 |
+| Screenshots (report-only) | success | player shots all ok; editor (llvmpipe) `_rt` shots have dark-mean warnings only (report-only, not a 051 item) |
+
+No new bugs. Tests added: none in round 3.
+Untested here: visual quality beyond the report-only screenshot metrics (no human review of the images); editor-tour darkness is noted only as an observation.
+
+---
+
 # QA ORIGAMI-051 (v3 T10 Runtime) — round 2 (fix 1)
 
 **Result: local PASS → AWAITING_UNITY** (unity-compile / unity-editmode / unity-playmode must be re-confirmed by a `unity` CI run containing `a2d76f0`).

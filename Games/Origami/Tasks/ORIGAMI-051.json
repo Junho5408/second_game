@@ -33,18 +33,19 @@
     "Fix 1: BUG-051-1 (evening band /DailySheets test), BUG-051-2 (calendar paid area vs today frame) — Reports/qa/ORIGAMI-051.md",
     "Fix 1: BUG-051-1 WorkshopArtTests dusk expects 1-1/DailySheets; BUG-051-2 WorldPropsTests.PaidArea inset TodayFrame+3 from cell edges (assert stays ==0). Runtime+PlayMode built vs CI player DLLs: 0 warn/0 err. No other stale 5-sheet/7-day literals in scope tests.",
     "Review r2 (fix 1): APPROVED_WITH_WARNINGS — BUG-051-1/2 fixes recomputed correct, asserts not weakened; PlayMode needs CI (Reports/review/ORIGAMI-051.md)",
-    "QA r2 (fix 1): local PASS — verify_core 1137/1137, check_meta OK, Runtime+PlayMode vs CI DLLs 0 warn/0 err; BUG-051-1/2 fixes recomputed/pixel-simulated correct; needs unity run containing a2d76f0 (Reports/qa/ORIGAMI-051.md)"
+    "QA r2 (fix 1): local PASS — verify_core 1137/1137, check_meta OK, Runtime+PlayMode vs CI DLLs 0 warn/0 err; BUG-051-1/2 fixes recomputed/pixel-simulated correct; needs unity run containing a2d76f0 (Reports/qa/ORIGAMI-051.md)",
+    "QA r3: CI 46382134669 (head af44563) green — EditMode 1235/1235, PlayMode 413/415 + 2 known OnGUI inconclusive, 0 failed, 0 CS errors; Windows build artifact Origami-windows-build id 15360106149 (Reports/build/ORIGAMI-051.md)"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
     "review": "pass",
-    "unity-compile": "pending",
-    "unity-editmode": "pending",
-    "unity-playmode": "pending"
+    "unity-compile": "pass",
+    "unity-editmode": "pass",
+    "unity-playmode": "pass"
   },
   "retry_count": 1,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-051",
   "title": "v3 Runtime: 책장·책등·잠긴 책·가격표 포화·칠판 인기 책·달력 할당량·종이 6장 + 이야기 덮개 최소 표시",
   "verification": [

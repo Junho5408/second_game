@@ -1,6 +1,14 @@
 # QA ORIGAMI-052: v3 T11 Runtime (story props, receipts, result/settlement screens, lamp oil) + §15.6 shim deletion
 
-**Result (QA r3, after the BUG-ORIGAMI-052-1 fix): AWAITING_UNITY.** All cloud checks pass and the fix is verified by reading the code. unity-compile, unity-editmode and unity-playmode are reset to pending, because Runtime code changed since run 46389429342 and all three must be re-run in CI. A `unity` run with the job `unity (Origami)` is needed on a commit that contains `25004b6`.
+**Result (QA r4, CI): COMPLETED.** CI run 46392863716 (head `5f800b4`, which contains the fix `25004b6` and every ORIGAMI-052 commit; job `unity (Origami)` success): unity-compile pass (0 `error CS`), unity-editmode pass 1228/1228, unity-playmode pass 434/436 with 0 failed and only the 2 known `WorkshopSmokeTests.OnGui_*` inconclusive. `StoryPropsTests` 6/6 (BUG-ORIGAMI-052-1 confirmed fixed), `QaStoryScreens052Tests` 2/2. Windows build `Origami-windows-build` (artifact id 15363849837) produced; `screenshots (Origami)` success. Details: `Reports/build/ORIGAMI-052.md`.
+
+BUG-ORIGAMI-052-1: **closed** (verified in CI).
+
+Acceptance criteria: all PASS. The rows marked "CI pending" below (1a, 1c, 1d, 1e, 1f, 1h, 1i) are now confirmed by the PlayMode run above.
+
+## History
+
+**QA r3 (after the BUG-ORIGAMI-052-1 fix): AWAITING_UNITY.** All cloud checks pass and the fix is verified by reading the code. unity-compile, unity-editmode and unity-playmode are reset to pending, because Runtime code changed since run 46389429342 and all three must be re-run in CI. A `unity` run with the job `unity (Origami)` is needed on a commit that contains `25004b6`.
 
 ## QA r3: re-verification of BUG-ORIGAMI-052-1 (branch `claude/serene-fermat-4bwjlo`, HEAD `c3eeb54`)
 

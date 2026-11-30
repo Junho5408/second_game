@@ -1,6 +1,45 @@
 # Build / CI verification ORIGAMI-052
 
-## Run 46389429342 (head 8ed1c18)
+## Run 46392863716 (head 5f800b4), final
+
+- URL: https://github.com/Junho5408/second_game/actions/runs/46392863716 (event push, branch `claude/serene-fermat-4bwjlo`, head `5f800b4d35c3cec5a90b5b42799aeadbd911db87`), status completed, conclusion **success**.
+- Coverage: `git merge-base --is-ancestor` is true for the fix `25004b6` and for every commit whose message contains `ORIGAMI-052` (from `6e7f2e0` through `5f800b4`). The job list includes `unity (Origami)`.
+- Jobs:
+
+| Job | Id | Conclusion |
+|---|---|---|
+| detect | 141759387803 | success |
+| unity (Origami) | 141759447871 | success (steps: Unity tests (EditMode + PlayMode) success, Windows build success, uploads success) |
+| skipped | 141759449978 | skipped (secrets present; expected) |
+| Origami Unity Test Results | 141764397666 | neutral (report job) |
+| screenshots (Origami) | 141765945476 | success (Player shot tour D3D11/WARP success, Check shots (report-only) success) |
+
+### Artifacts
+
+| Name | Id | Size (B) |
+|---|---|---|
+| `Origami-windows-build` | 15363849837 | 45463756 |
+| `Origami-test-results` | 15365173820 | 157023 |
+| `Origami-editor-shots` | 15365093806 | 10792526 |
+| `Origami-screenshots` | 15365219169 | 37114333 |
+
+### Results (parsed from `Origami-test-results`: editmode-results.xml, playmode-results.xml)
+
+| Suite | Result | Total | Passed | Failed | Inconclusive | Skipped |
+|---|---|---|---|---|---|---|
+| EditMode | Passed | 1228 | 1228 | 0 | 0 | 0 |
+| PlayMode | Passed | 436 | 434 | 0 | 2 | 0 |
+
+- Compile: 0 `error CS` in editmode.log, playmode.log and COMBINE_RESULTS.log. Both suites ran, so **unity-compile passed**.
+- Inconclusive: only the 2 known cases, `WorkshopSmokeTests.OnGui_DrawsTheBookWithBookPanelDraw` and `WorkshopSmokeTests.OnGui_DrawsTheCentreDotWhileWalking_WithoutErrors` (OnGUI is not called in batch mode).
+- `StoryPropsTests` 6/6 passed, including `NewRun_TheDoorLetterLiesInFrontOfTheDoor_NothingElse` (the BUG-ORIGAMI-052-1 test that failed in run 46389429342). `QaStoryScreens052Tests` 2/2 passed.
+
+### Verdict
+unity-compile = **pass**, unity-editmode = **pass** (1228/1228), unity-playmode = **pass** (434 passed, 0 failed, 2 known inconclusive). The Windows build was produced. There are no environment failures.
+
+## Earlier run (history)
+
+### Run 46389429342 (head 8ed1c18)
 
 - URL: https://github.com/Junho5408/second_game/actions/runs/46389429342 (branch `claude/serene-fermat-4bwjlo`, head `8ed1c184995b14f34713bcb2637d06bbc4eea62c`), status completed, conclusion **failure**.
 - Coverage: `8ed1c18` is the Orchestrator merge of ORIGAMI-052. `git merge-base --is-ancestor` is true for every 052 commit, including the implementation `6e7f2e0`, fix r1 `5ad84b9`, review r4 `8c0efe4` and QA `d8ab0fa`. The job list includes `unity (Origami)`.

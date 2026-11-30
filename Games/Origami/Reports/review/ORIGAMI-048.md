@@ -1,36 +1,33 @@
-# Review ORIGAMI-048 (round 3): B2 「문방구」 and B3 「동물 얼굴」 models
+# Review ORIGAMI-048 (round 4): B2 「문방구」 and B3 「동물 얼굴」 models
 
-**Result: CHANGES_REQUESTED.** Nothing has changed since round 2. HEAD is `79442e2` (the round-2 review commit), there are no new `ORIGAMI-048:` or `orchestrator:` commits, and the working tree is clean. The blocking finding F-1 is still open, and `verify_core.sh` is still red. Note also that the task is in `IN_PROGRESS`, not REVIEW.
+**Result: APPROVED.** Blocking finding F-1 is resolved by ORIGAMI-047, which is merged into this branch (`dfbe4aa`). `verify_core.sh` is green, the in-scope code has not changed since round 1, and the cross-book similarity checks now run against the complete B4/B5 models and still pass.
 
-Base `06af5b8`, implementation commits `f80b9e1`, `21eca57` (unchanged since round 1).
+Base `06af5b8`; implementation commit `f80b9e1` (the only commit touching the in-scope files); HEAD `dfbe4aa`.
 
-## Verification (round 3, re-run)
+## Verification (round 4)
 | Command | Result |
 |---|---|
+| `task.py set Origami ORIGAMI-048 --status REVIEW` | IN_PROGRESS -> REVIEW |
 | `check_scope.py Origami ORIGAMI-048` | OK |
 | `check_meta.py Games/Origami/Unity` | OK |
-| `verify_core.sh Origami` | **FAIL**: 982/983 |
-| `dotnet test --no-build` (Core.Tests) | `F007F008BookTests.F007_AC03_AfterBuying_TheBookTurnsPages`: Expected 20, but was 2, at `F007F008BookTests.cs:line 58` |
-| `git diff --stat 06af5b8 HEAD -- Games/Origami/Unity` | Only Book2.cs, Book3.cs, Book2CatalogTests.cs and Book3CatalogTests.cs (with their `.meta` files), the same as round 1 |
+| `verify_core.sh Origami` | **PASS**: 1101/1101, 0 failed, 0 skipped |
+| `dotnet test --no-build --filter Book2Catalog\|Book3Catalog\|Book4Catalog\|Book5Catalog\|BossBook\|F007F008` | 75/75 passed |
+| `git log 06af5b8..HEAD -- Book2.cs Book3.cs Book2CatalogTests.cs Book3CatalogTests.cs` | only `f80b9e1`, so the code is unchanged since round 1 |
+
+## F-1: resolved
+`Tests/EditMode/Core/Game/F007F008BookTests.cs:49` now reads "rabbit cover at 2", and `:58` asserts `CoverPage(ModelIds.Rabbit)`, which matches CONTENT §3.1. `F007_AC03_AfterBuying_TheBookTurnsPages` passes.
 
 ## Spec compliance
-This is unchanged from round 1. CONTENT §1, §2, §3.1 (B2 26 pages with covers 2/8/14/20; B3 28 pages), §4.1 similarity < 0.81, D-312 cup precision and F-008 AC-04 all hold. The in-scope code has not changed, so the round-1 recomputation still applies. There is no Runtime code in this task.
+- CONTENT §1 and §2 (names, base prices, difficulty, step counts, lines ±1e-4, magnets, book text), D-312 cup precision, the §3.1 page layout (B2 26 pages, B3 28 pages, cover pages) and F-008 AC-04: the code is unchanged since round 1, so the round-1 check still applies, and the tests pass.
+- **§4.1 similarity, re-checked with B4/B5 present:** `boat` and `fish` (Book4.cs) and `bird` (Book5.cs) are now in `BookCatalog`. This means the conditional nearest-model and pair assertions in `B2Models_/B3Models_SimilarityToEveryOtherModel_IsContentSection41AndBelow081` are no longer skipped. The pairs checked are pencil-boat 0.721, cup-fish 0.771, fox-bird 0.722, rabbit-tie 0.734, cat-dog 0.772, crown-house 0.709 and rabbit-cat 0.744, each ±0.01. Every pair with every other catalogue model, including B4/B5/B6 and the boss models, stays < 0.81. All pass. The constants match the CONTENT §4.1 table rows (for example house-crown 0.709, pencil-boat 0.721, rocket-pencil 0.704).
+- There is no Runtime code in this task. Core stays engine-free.
 
 ## Findings
+None blocking.
 
-### F-1 (blocking, still open: Core tests red, outside this task's scope)
-- **Where:** `Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Game/F007F008BookTests.cs:49` (comment "B3 (dog cover at 2)") and `:58` (`CoverPage(ModelIds.Dog)`).
-- **Problem:** The stale T5 assertion expects B3 page 2 to be dog's cover. Under CONTENT §3.1 (now implemented by Book3.cs), page 2 is rabbit and dog's cover is page 20, so the test gets 20 where it expects 2.
-- **Impact:** core-tests fail, so AC-2 is not met. The task cannot go to QA or be merged.
-- **Fix:** This needs **Orchestrator action**. The file is outside every open task's scope, and a further review round cannot change the result. Do one of the following, then re-run `verify_core.sh`:
-  - add `Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Game/F007F008BookTests.cs` to ORIGAMI-048's `file_scope` and send the task back to the developer, or
-  - commit the fix as an `orchestrator:` change.
-
-  The fix is to replace line 58 with `Assert.AreEqual(BookCatalog.Find(BookIds.B3).CoverPage(ModelIds.Rabbit), h.Snapshot.BookPage);` and change the comment on line 49 to "(rabbit cover at 2)". ORIGAMI-047 (`6e85ea2`) also edits this file, on other lines, and does not fix line 58.
-
-### W-1 (process)
-- The task is still `IN_PROGRESS`. `task.py` does not allow `IN_PROGRESS -> FIX_REQUIRED`, so the status was left unchanged. The `review=fail` result stays.
-- Do not dispatch another review round until F-1 has actually been fixed.
+### W-1 (informational, no action needed)
+- **Where:** `Book2CatalogTests.cs:293,301`, `Book3CatalogTests.cs:287,295`.
+- **Note:** The "skip if the model is not in the books yet" guards are now dead paths, because all books are filled. They are harmless, and the asserts do run, which the 75/75 filtered pass with boat/fish/bird present confirms. They could be removed in a later cleanup.
 
 ## Checklist
-Items 1 to 6 and 8 are met. Item 7 (breakage) fails because of F-1.
+Items 1 to 8 are all met.

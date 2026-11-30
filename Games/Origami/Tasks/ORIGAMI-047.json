@@ -6,7 +6,7 @@
     "R-023 restore scenario extended with lamp oil: TotalOilCost and LampOil restored exactly on boss retry (F-016 AC-10, ORIGAMI-046 review W-4); TotalPaperCost asserted with exact value"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "06af5b842e48c8e21e8e87a669ed94655f537511",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-046"
@@ -28,11 +28,15 @@
     "Games/Origami/Unity/Assets/Game/Core/Economy/RunEndReason.cs",
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Endings/EndingRulesTests.cs"
   ],
-  "notes": [],
+  "notes": [
+    "Implemented all ACs except deleting RunEndReason.Completed: GT/Economy/EconomySurfaceTests.cs:92 pins 'Completed=1' and is outside file_scope. EndingRulesTests already uses (RunEndReason)1. Needed: add GT/Economy/EconomySurfaceTests.cs to scope, then delete Completed=1 in RunEndReason.cs and the surface pin in one commit."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "ORIGAMI-047",
   "title": "v3 Core: 보스 밤·등불 기름·용·보스 기록",
   "verification": [

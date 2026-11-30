@@ -1550,7 +1550,7 @@ public sealed class BookDefinition                                        // [T3
     public bool InitiallyOwned { get; }           // B1만 true
     public bool Sellable { get; }                 // BOSS만 false (BuyBook 대상 아님)
     public string Teaches { get; }                // 목차 1줄 = CONTENT §3.2 "가르치는 것", BOSS ""
-    public string MarginBeatId { get; }           // B3 "S4", BOSS "S10", 그 밖 null (StoryBeatIds 값, 문구는 StoryCatalog)
+    public string MarginBeatId { get; }           // B3 리터럴 "S4", BOSS 리터럴 "S10", 그 밖 null. Catalog는 Story를 참조하지 않는다(§15.2 — StoryBeatIds 쓰지 말 것). 같은 값인지는 T5 교차 시험이 확인, 문구는 StoryCatalog
     public string ColorHex { get; }               // "#RRGGBB" 책등·표지 색 (A3-13, T13이 값만 조정)
     public IReadOnlyList<ModelDefinition> Models { get; }   // 책 안 순서 (CONTENT §1)
     public int PageCount { get; }                 // 2 + Σ(ActionCount + 2) — B1 27, B2 26, B3 28, B4 26, B5 29, B6 41, BOSS 12 (작품이 다 들어온 뒤)
@@ -1637,7 +1637,7 @@ public static class BookPages
 }
 public sealed class BookPage   // v2 멤버 그대로 + [T3] 아래 셋
 {
-    public string BookId { get; }             // 이 쪽의 책 (v2 Get이 만든 쪽 = B1)
+    public string BookId { get; }             // 이 쪽의 책 (v2 Get이 만든 쪽 = B1). T3~T5 사이 v2 Get(int, …)은 BookId = B1을 채우지만 내용은 여전히 v2 44쪽 책이다(T5가 v3 B1 27쪽으로 바꿈) — 무해, 그 사이 BookId를 v3 쪽 수와 맞춰 쓰지 말 것
     public BookContents Book { get; }         // 0쪽(Contents·Note)만, 그 밖 null
     public string NoteBeatId { get; }         // Note 쪽 = "S10", 그 밖 null
     // Index, Kind, ModelId, Sealed, StepNumber, StepTotal, StepLabel, Diagram, Cover, CompleteShape, Contents — 뜻은 아래
@@ -1990,7 +1990,7 @@ public static class BossRules
     public static BossTurn Discard(BossState s);                     // Kind Discarded, 등불·Hp 그대로, 패배 검사 같음
 }
 ```
-- 기대(F-016 AC-01): 판매 {plane 10, house 3} → [plane, house, envelope, hat]. {house 3, plane 3, cat 5, dog 5, tulip 1} → [cat, dog, plane, house]. {tulip 2} → [tulip, plane, house, envelope]. 없음 → [plane, house, envelope, hat]. (cat은 T7 뒤에 카탈로그에 있으므로 이 줄은 T9의 `CatalogCompleteTests` 또는 T7 뒤 시험에서 단언 — T6은 cat 대신 이미 있는 작품으로 같은 성질을 시험한다.)
+- 기대(F-016 AC-01): 판매 {plane 10, house 3} → [plane, house, envelope, hat]. {house 3, plane 3, cat 5, dog 5, tulip 1} → [cat, dog, plane, house]. {tulip 2} → [tulip, plane, house, envelope]. 없음 → [plane, house, envelope, hat]. (cat은 T7 뒤에 카탈로그에 있으므로 이 줄은 T9의 `CatalogCompleteTests`가 단언(ARCHITECTURE §15.8 T9 AC) — T6은 cat 대신 이미 있는 작품으로 같은 성질을 시험한다.)
 
 ## C-360 `RunSetup` (`Origami.Core.Game`) [T5] — FEATURE "공통 표기" `Day(d, M, 책)`·`Eve(M, 책, 판매 수)`
 

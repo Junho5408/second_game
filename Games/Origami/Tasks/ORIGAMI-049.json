@@ -4,7 +4,7 @@
     "check_scope.py OK; verify_core.sh PASS; new files have .meta (check_meta OK)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "06af5b842e48c8e21e8e87a669ed94655f537511",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-046"
@@ -16,11 +16,17 @@
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Catalog/Book4CatalogTests.cs",
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Catalog/Book5CatalogTests.cs"
   ],
-  "notes": [],
+  "notes": [
+    "B4/B5 8 models per CONTENT §1/§2; verify_core 1002/1002; pair scores vs CONTENT §4.1 ±0.01 for models present (B2/B3/B6 rest/dragon pairs auto-checked once merged); check_content_tables OK",
+    "QA PASS: verify_core 1002/1002, check_meta OK, AC1/AC2 verified vs CONTENT §1/§2/§3.1/§4.2 + D-312; no bugs"
+  ],
   "priority": "critical",
-  "result": {},
+  "result": {
+    "core-tests": "pass",
+    "review": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-049",
   "title": "작품 묶음 2: B4 「바다」·B5 「연 접기」 (sailboat·fish·whale·boat·icecream·tie·penguin·bird)",
   "verification": [

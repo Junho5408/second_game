@@ -34,7 +34,8 @@
     "review r1 CHANGES_REQUESTED: B-1 RunEndReason.Completed not deleted (needs GT/Economy/EconomySurfaceTests.cs in scope); N-1 optional",
     "fix r1: N-1 fixed (StartBoss hint flag only on accept, regression test N1_RejectedStartBoss_KeepsTheBossEveHint). B-1 still BLOCKED by scope: file_scope still lacks Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Economy/EconomySurfaceTests.cs; Orchestrator must add it, then developer deletes Completed=1 + surface pin in one commit. Left IN_PROGRESS (not REVIEW) because B-1 is open.",
     "reviewer: moved IN_PROGRESS->REVIEW for review round 2",
-    "review r2 CHANGES_REQUESTED: N-1 fixed; B-1 still open — Orchestrator must add GT/Economy/EconomySurfaceTests.cs to file_scope (scope-only blocker, not a developer defect)"
+    "review r2 CHANGES_REQUESTED: N-1 fixed; B-1 still open — Orchestrator must add GT/Economy/EconomySurfaceTests.cs to file_scope (scope-only blocker, not a developer defect)",
+    "fix r2 attempt: not started — file_scope still lacks Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Economy/EconomySurfaceTests.cs (pins Completed=1 at line 92). Left FIX_REQUIRED without IN_PROGRESS to avoid consuming the last retry on a scope-only blocker. Orchestrator: extend file_scope, then redispatch."
   ],
   "priority": "high",
   "result": {

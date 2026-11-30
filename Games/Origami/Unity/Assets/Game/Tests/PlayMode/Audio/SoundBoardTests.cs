@@ -462,7 +462,7 @@ namespace Origami.Tests.PlayMode.Audio
         }
 
         [Test]
-        public void F014_NewRunAndDebugState_OnlyTakeBaseValues()
+        public void F014_NewRunAndDebugState_OnlyTakeBaseValues_ExceptTheS1LetterUnfold()
         {
             _rig.SitAndSettle();
             Assert.IsTrue(Flow.TakeSheet().Accepted);
@@ -478,12 +478,41 @@ namespace Origami.Tests.PlayMode.Audio
             Flow.OpenPause();
             Flow.RequestNewRun();
             Flow.ConfirmNewRun();
+            Assert.AreEqual(Overlay.Story, Flow.Overlay, "the new run opens the S1 letter");
             _rig.Idle(0.2f);
-            Assert.AreEqual(0, Sound.Requests.Count, "new run: no sound: " + Log);
+            // Review 052 W-1: the S1 letter is a story card opening (F-014 / CONTENT §6.9) → exactly one paper_unfold, nothing else.
+            Assert.AreEqual(1, Sound.Requests.Count, "new run: only the S1 letter: " + Log);
+            Assert.AreEqual(1, Sound.Count(SoundIds.PaperUnfold), Log);
+            Flow.AcknowledgeStory();
+            _rig.Idle(0.2f);
+            Assert.AreEqual(1, Sound.Requests.Count, "closing the letter is silent: " + Log);
+            Sound.ClearRequests();
 
             _rig.App.DebugApplyState(true, true, 2, 1);
             _rig.Idle(0.6f);
             Assert.AreEqual(0, Sound.Requests.Count, "debug jump: no sound: " + Log);
+        }
+
+        [Test]
+        public void F014_W1_BootS1Letter_UnfoldsOnce()
+        {
+            // Review 052 W-1: the S1 letter on screen at boot (first observation after Bind) is a story card opening.
+            var rig = new WorkshopRig(ackStory: false);
+            try
+            {
+                Assert.AreEqual(Overlay.Story, rig.Flow.Overlay);
+                rig.Idle(0.2f);
+                Assert.AreEqual(1, rig.App.Sound.Count(SoundIds.PaperUnfold), "boot letter: " + string.Join(" ", rig.App.Sound.Requests));
+                rig.Idle(0.2f);
+                Assert.AreEqual(1, rig.App.Sound.Count(SoundIds.PaperUnfold), "once");
+                rig.App.Sound.Rebaseline();
+                rig.Idle(0.2f);
+                Assert.AreEqual(1, rig.App.Sound.Count(SoundIds.PaperUnfold), "a debug rebaseline stays silent");
+            }
+            finally
+            {
+                rig.Destroy();
+            }
         }
 
         [Test]

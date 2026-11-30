@@ -23,7 +23,7 @@ IMGUI(OnGUI) 기반 UI 코드 (A-2, C-194, ORIGAMI-014).
   `WrappedText.LineSources`로 원래 줄을 안다).
 - 결과: 엔딩 이름 = 패널 제목, 나머지 `ResultLines`는 본문(F-012 AC-09).
 - 판매대: 할당량을 낸 아침이면 `CounterLines` 뒤에 "영수증 · Q원" + 영수증 문장(CONTENT §6.8). 13일 ∧ 기름 없음이면 버튼
-  "기름 사기 (100)" → `ScreenFlow.BuyLampOil`(거부 문구는 Core 토스트, F-016 AC-08).
+  "기름 사기(100)" → `ScreenFlow.BuyLampOil`(거부 문구는 Core 토스트, F-016 AC-08).
 - 안내: 13일 걷기 `BossEveHintVisible`이면 `GameTexts.BossEveHint` "테이블에서 E: 마지막 밤".
 
 ## HUD (ORIGAMI-029, F-013 AC-03)

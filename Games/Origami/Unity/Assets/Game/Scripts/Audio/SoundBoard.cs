@@ -17,7 +17,7 @@ namespace Origami.Runtime.Audio
     /// <c>PendingSettlement</c>, the fold table's animation), so a command Core rejects (state unchanged, R-019), a cancelled drag and a
     /// blocked move make no sound. Every one-shot request is logged in <see cref="Requests"/> (the test evidence, no audio device
     /// needed). The first observation after <see cref="Bind"/>, a new run (sheet change Reset) or <see cref="Rebaseline"/> only takes
-    /// the base values.
+    /// the base values — except the story card a new run opens (see below).
     /// </para>
     /// <para>
     /// Fold / crease sounds play at the end of the fold-table animation. <see cref="FoldTable"/> has no animation-end serial
@@ -30,8 +30,9 @@ namespace Origami.Runtime.Audio
     /// v3 (C-397): <c>coin</c> once per accepted BuyBook (<c>TotalBookCost</c> grew, T10) and BuyLampOil (<c>TotalOilCost</c> grew, T11),
     /// and once at once for a paid quota (<c>PendingSettlement.Quota.Status == Paid</c>, T11 — apart from the scheduled sale coins);
     /// <c>paper_unfold</c> once when a story card opens (overlay Story with a new <c>CurrentBeatId</c>) or another letter is picked in
-    /// the door's list (<c>SelectedLetterId</c>, T11). A new run's S1 card is part of the new-run base values (no sound, like the rest
-    /// of a new run).
+    /// the door's list (<c>SelectedLetterId</c>, T11). The S1 letter a new run opens (at the first observation after <see cref="Bind"/>
+    /// and after a sheet-change Reset, e.g.「처음부터」) is such a story card too: one <c>paper_unfold</c> on top of the base values
+    /// (review 052 W-1, F-014 "이야기 덮개가 열릴 때"). A debug jump (<see cref="Rebaseline"/>) stays silent.
     /// </para>
     /// </summary>
     /// <remarks>
@@ -73,6 +74,8 @@ namespace Origami.Runtime.Audio
         private string _armedSheetSound;
 
         private bool _hasBase;
+        /// <summary>Set by <see cref="Bind"/>: the next base-taking observation announces an open story card (the boot S1 letter).</summary>
+        private bool _announceCard;
         private WorkshopMode _mode;
         private int _day;
         private int _serial;
@@ -112,6 +115,7 @@ namespace Origami.Runtime.Audio
             _table = table;
             UseListener(listenerCamera);
             Rebaseline();
+            _announceCard = true;
             ApplyVolumes();
         }
 
@@ -130,6 +134,7 @@ namespace Origami.Runtime.Audio
         public void Rebaseline()
         {
             _hasBase = false;
+            _announceCard = false;
             _armedSheetSound = null;
             _coinDue.Clear();
             _stepAccum = 0f;
@@ -152,8 +157,11 @@ namespace Origami.Runtime.Audio
             bool newChange = change.Serial != _serial;
             if (!_hasBase || (newChange && change.Kind == SheetChangeKind.Reset) || s.Day < _day)
             {
+                // A new run (Reset) or the first observation after Bind announces the story card it opens (S1 letter, W-1).
+                bool announce = _announceCard || (_hasBase && newChange && change.Kind == SheetChangeKind.Reset);
                 Rebaseline();
                 TakeBase(s, change, settlement);
+                if (announce && _storyCard != null) Play(SoundIds.PaperUnfold);
                 UpdateMaster();
                 return;
             }

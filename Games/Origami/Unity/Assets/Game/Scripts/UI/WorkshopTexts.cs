@@ -62,7 +62,7 @@ namespace Origami.Runtime.UI
 
         // F-016 AC-08 / CONTENT §6.8 "기름 사기(100)": the day-13 counter button (→ ScreenFlow.BuyLampOil).
         public static readonly string BuyLampOil =
-            "기름 사기 (" + Origami.Core.Economy.RuleConstants.LampOilPrice.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")";
+            "기름 사기(" + Origami.Core.Economy.RuleConstants.LampOilPrice.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")";
 
         /// <summary>Button of a letter in the list: S1 "첫 편지", the receipts "영수증 n" (n = position in the list).</summary>
         public static string LetterLabel(string beatId, int index) =>

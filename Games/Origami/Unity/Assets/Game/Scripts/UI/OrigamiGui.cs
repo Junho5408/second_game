@@ -60,7 +60,7 @@ namespace Origami.Runtime.UI
     /// receipts "영수증 · Q원" with a coin, S9·S11 "밤손님", S10 <c>LastPageTitle</c>); a letter picked at the door is the same card.
     /// The settlement panel draws its quota line ("빚 …", F-011 AC-09) in gold (<see cref="EmphasizedLines"/>). The result panel puts
     /// the ending name in the title. The counter screen adds the receipt of a quota morning (<c>StoryPropsView.ReceiptBeatId</c>:
-    /// "영수증 · Q원" + the sentence) and on day 13 the "기름 사기 (100)" button → <c>ScreenFlow.BuyLampOil</c> until the oil is
+    /// "영수증 · Q원" + the sentence) and on day 13 the "기름 사기(100)" button → <c>ScreenFlow.BuyLampOil</c> until the oil is
     /// bought (F-016 AC-08). Walking on the boss eve shows <c>GameTexts.BossEveHint</c> while <c>BossEveHintVisible</c>.
     /// </para>
     /// </summary>

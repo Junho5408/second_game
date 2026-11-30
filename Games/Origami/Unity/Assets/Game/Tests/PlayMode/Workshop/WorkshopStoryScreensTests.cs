@@ -277,7 +277,7 @@ namespace Origami.Tests.PlayMode.Workshop
             Assert.IsTrue(_rig.Shows("등불 기름 100원"));
             Assert.IsTrue(_rig.Shows("영수증 · 610원"));
             Assert.IsTrue(_rig.Shows(Text(StoryBeatIds.S8)));
-            CollectionAssert.AreEqual(new[] { "기름 사기 (100)", WorkshopTexts.Close }, PanelLabels);
+            CollectionAssert.AreEqual(new[] { "기름 사기(100)", WorkshopTexts.Close }, PanelLabels);
             var props = _rig.World().StoryProps;
             Assert.IsTrue(props.OilVisible);
             Assert.IsTrue(props.OilPriceVisible);

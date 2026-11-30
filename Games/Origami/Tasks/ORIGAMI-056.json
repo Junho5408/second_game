@@ -15,14 +15,15 @@
     "Games/Origami/Docs/tech/"
   ],
   "notes": [
-    "Docs/tech synced: C-120/C-321/C-330/C-350/C-351/C-371 shims marked deleted (T11), ARCHITECTURE §15.0/§15.5/§15.6 history, CODING_CONVENTION shim period ended, D-112 note; C-340 LastPageTitle 9 chars / total 536; ARCHITECTURE:212 dusk band 1 - used/DailySheets; decisions A3-19 (quota emphasis via '빚 ' prefix + C-370 format invariant, no Core flag) and A3-20 (Runtime-only WorkshopTexts labels, button '기름 사기(100)'), C-394 rewritten to match implemented UI. Follow-up for game-designer: GAME_RULES R-024 '8자/535자' -> 9/536 and R-026 '등불 기름 100' button wording. Orchestrator: copy A3-19/A3-20 to DECISIONS.md. verify_core PASS 1165/1165, check_meta OK, check_scope OK."
+    "Docs/tech synced: C-120/C-321/C-330/C-350/C-351/C-371 shims marked deleted (T11), ARCHITECTURE §15.0/§15.5/§15.6 history, CODING_CONVENTION shim period ended, D-112 note; C-340 LastPageTitle 9 chars / total 536; ARCHITECTURE:212 dusk band 1 - used/DailySheets; decisions A3-19 (quota emphasis via '빚 ' prefix + C-370 format invariant, no Core flag) and A3-20 (Runtime-only WorkshopTexts labels, button '기름 사기(100)'), C-394 rewritten to match implemented UI. Follow-up for game-designer: GAME_RULES R-024 '8자/535자' -> 9/536 and R-026 '등불 기름 100' button wording. Orchestrator: copy A3-19/A3-20 to DECISIONS.md. verify_core PASS 1165/1165, check_meta OK, check_scope OK.",
+    "QA PASS: all 3 AC; added QuotaLinePrefixInvariantQaTests (49 cases); verify_core 1214/1214; check_meta OK"
   ],
   "priority": "medium",
   "result": {
     "review": "pass"
   },
   "retry_count": 0,
-  "status": "QA",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-056",
   "title": "v3 기술 문서 동기화: shim 삭제 반영·C-340 9자/536자·저녁 띠 /DailySheets·Runtime 문구 결정",
   "verification": [

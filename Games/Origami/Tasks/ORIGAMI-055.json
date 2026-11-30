@@ -8,7 +8,7 @@
     "Screenshots: run studio check_shots.py --strict locally on the CI player shots (the workflow step is report-only) and report the result"
   ],
   "agent": "qa-engineer",
-  "base_commit": null,
+  "base_commit": "151bbba4e1883a0615df01264cc72716c9bcc614",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-054",
@@ -25,7 +25,7 @@
   "priority": "critical",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "ORIGAMI-055",
   "title": "v3 전체 QA: 12일 전체 런 시나리오·결말 4종·다시 하기·판정 관문·Unity CI 전체",
   "verification": [

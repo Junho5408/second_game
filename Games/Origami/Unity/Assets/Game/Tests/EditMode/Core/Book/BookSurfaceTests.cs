@@ -4,14 +4,14 @@ using Origami.Tests.Folding;
 
 namespace Origami.Tests.Book
 {
-    // C-160: pins the public surface of Origami.Core.Book.
+    // C-160 + C-321 [T3]: pins the public surface of Origami.Core.Book.
     public class BookSurfaceTests
     {
         [Test]
         public void Namespace_ContainsOnlyContractTypes()
         {
             SurfaceAssert.NamespaceHasOnly(typeof(BookPages).Assembly, "Origami.Core.Book",
-                "BookPage", "BookPages", "ContentsEntry", "CoverInfo", "StepDiagram");
+                "BookContents", "BookPage", "BookPages", "ContentsEntry", "CoverInfo", "StepDiagram");
         }
 
         [Test]
@@ -19,7 +19,7 @@ namespace Origami.Tests.Book
         {
             var t = typeof(BookPages);
             Assert.IsTrue(t.IsAbstract && t.IsSealed, "static class");
-            SurfaceAssert.Is(t, "static BookPage Get(Int32,IEnumerable`1)");
+            SurfaceAssert.Is(t, "static BookPage Get(Int32,IEnumerable`1)", "static BookPage Get(String,Int32,IEnumerable`1)");
         }
 
         [Test]
@@ -30,7 +30,19 @@ namespace Origami.Tests.Book
             SurfaceAssert.Is(t,
                 "Int32 Index {get;}", "BookPageKind Kind {get;}", "String ModelId {get;}", "Boolean Sealed {get;}",
                 "Int32 StepNumber {get;}", "Int32 StepTotal {get;}", "String StepLabel {get;}", "StepDiagram Diagram {get;}",
-                "CoverInfo Cover {get;}", "PaperState CompleteShape {get;}", "IReadOnlyList`1 Contents {get;}");
+                "CoverInfo Cover {get;}", "PaperState CompleteShape {get;}", "IReadOnlyList`1 Contents {get;}",
+                "String BookId {get;}", "BookContents Book {get;}", "String NoteBeatId {get;}");
+        }
+
+        [Test]
+        public void BookContents_Surface()
+        {
+            var t = typeof(BookContents);
+            Assert.IsTrue(t.IsSealed);
+            Assert.AreEqual(0, t.GetConstructors().Length, "no public constructor");
+            SurfaceAssert.Is(t,
+                "String BookId {get;}", "String Name {get;}", "String Teaches {get;}", "Int32 Price {get;}", "Boolean Owned {get;}",
+                "Boolean Buyable {get;}", "String MarginBeatId {get;}", "String ColorHex {get;}", "IReadOnlyList`1 Entries {get;}");
         }
 
         [Test]
@@ -61,7 +73,8 @@ namespace Origami.Tests.Book
             var t = typeof(ContentsEntry);
             Assert.IsTrue(t.IsSealed);
             SurfaceAssert.Is(t,
-                "String ModelId {get;}", "String Name {get;}", "Boolean Owned {get;}", "Int32 PagePrice {get;}", "Int32 CoverPage {get;}");
+                "String ModelId {get;}", "String Name {get;}", "Boolean Owned {get;}", "Int32 PagePrice {get;}", "Int32 CoverPage {get;}",
+                "PaperState Silhouette {get;}", "Double RotationDeg {get;}");
         }
     }
 }

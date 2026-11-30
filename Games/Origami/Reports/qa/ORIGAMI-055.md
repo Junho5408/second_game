@@ -3,8 +3,10 @@
 - QA: qa-engineer (critic) · branch `claude/serene-fermat-4bwjlo` · date 2026-11-30 · tree HEAD before this commit `f254537`
 - Track reports: `ORIGAMI-055-fullrun.md` (AC-1, playtime from scripts), `ORIGAMI-055-fuzz.md` (AC-5),
   `ORIGAMI-055-gates.md` (AC-2, AC-4, AC-6). This file sums them up, adds the critic's independent checks and sets the status.
-- **Status set: AWAITING_UNITY** (`unity-compile / unity-editmode / unity-playmode / unity-build = pending`). No Critical/High bug;
-  every criterion that can be checked without Unity CI has evidence. **Caveat for the Orchestrator:** AC-3 includes "screenshots
+- **QA verdict: AWAITING_UNITY** (`core-tests = pass`; `unity-compile / unity-editmode / unity-playmode / unity-build = pending`).
+  No Critical/High bug; every criterion that can be checked without Unity CI has evidence. The task was still IN_PROGRESS, and
+  `task.py` only allows IN_PROGRESS → REVIEW (`transition IN_PROGRESS -> AWAITING_UNITY not allowed`). So the status was set to
+  **REVIEW**. The 4 new QA test files get a code review, and then the task goes QA → AWAITING_UNITY. No review was skipped or faked. **Caveat for the Orchestrator:** AC-3 includes "screenshots
   strict", and the current runtime still produces the `boss_window` warning (BUG-055-gates-1, Medium). Resolve it (reframe
   the pose or add a documented check exemption) before or together with the ORIGAMI-055 CI run. Otherwise AC-3 will fail on that item.
 
@@ -69,7 +71,7 @@ Details, steps and evidence for each bug are in the track reports.
 - **Unity CI (AC-3)**: compile, EditMode, including the 4 new QA files (fullrun, fuzz, transcription, critic; the 62,400-command fuzz takes about 23 s on
   dotnet and will be slower on Mono), PlayMode (only the known 3 OnGUI inconclusive allowed), Windows build `Origami-windows-build`,
   screenshots strict. These must be judged from a `unity` run whose job list has `unity (Origami)` and whose head contains `f254537`
-  plus this commit.
+  plus the critic commit `7ab02b4`.
 - **Finish time in the Windows player** (Mono/IL2CPP); only .NET 8 was measured.
 - **Playtime ≈ 2 h**: formula only; needs a human playtest. A weak hand is probably also slower; at slow speed it reaches BAD-1 at about 127 min.
 - **Human-hand difficulty**: the σ-based grade rates (errors gate) are simulated. Real drag accuracy in 3D first-person has not been measured.

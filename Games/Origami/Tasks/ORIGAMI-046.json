@@ -56,7 +56,7 @@
   "priority": "critical",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "ORIGAMI-046",
   "title": "v3 Core: 공방 규칙 전환 — 책 구입·12일·6장·할당량·포화·장 스냅숏·다시 하기·이야기 발동·기록 + v2 Core 삭제 + v2 시험 이전",
   "verification": [

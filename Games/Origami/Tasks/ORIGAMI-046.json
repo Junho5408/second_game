@@ -53,14 +53,16 @@
     "Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Qa/"
   ],
   "notes": [
-    "T5 done: verify_core PASS (949), GT CS0618 = 0, check_meta OK, check_scope OK. RunEndReason.Completed kept (GT/Endings/EndingRulesTests out of scope still names it). Contract doc C-340 still says LastPageTitle 8/535 (Docs not in scope)."
+    "T5 done: verify_core PASS (949), GT CS0618 = 0, check_meta OK, check_scope OK. RunEndReason.Completed kept (GT/Endings/EndingRulesTests out of scope still names it). Contract doc C-340 still says LastPageTitle 8/535 (Docs not in scope).",
+    "review APPROVED_WITH_WARNINGS: W-1 RunEndReason.Completed kept (needs scoped deletion task), W-2 per-test deletion map must be in completion report/PROGRESS, W-3 C-340 doc 8/535, W-4 minor test strength"
   ],
   "priority": "critical",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "ORIGAMI-046",
   "title": "v3 Core: 공방 규칙 전환 — 책 구입·12일·6장·할당량·포화·장 스냅숏·다시 하기·이야기 발동·기록 + v2 Core 삭제 + v2 시험 이전",
   "verification": [

@@ -1,4 +1,6 @@
-# Origami 인터페이스 계약 (v2)
+# Origami 인터페이스 계약 (v3 — v2 계약 위에 C-3xx를 더함)
+
+> **v3 개정: ORIGAMI-042.** v3 신설·교체 계약은 아래 **「v3 계약 (C-3xx)」** 절이다. v2 계약 중 C-120(카탈로그)·C-130(경제)·C-150/C-151(게임)·C-160(책 쪽)·C-170(문구)·C-171(화면 흐름)·C-180(방)은 C-320·C-330·C-350/C-351·C-321·C-370·C-371·C-380이 **T5부터 대체**한다(그 전까지 v2 코드가 그대로 돌고, T3·T4는 C-3xx의 새 표면만 더한다 — ARCHITECTURE A3-2). C-101~C-110(접기·판정)·C-140(튜토리얼)·C-190~C-198(Runtime)은 v3에서도 유효하며, Runtime 보완은 C-392~C-399. 이전 순서·shim은 ARCHITECTURE §15.5·§15.6.
 
 > 담당: architect · 기준 태스크: ORIGAMI-008. v1 계약 C-001~C-031(ORIGAMI-002)은 **폐기**되었다(v1 코드는 ORIGAMI-014에서 삭제, ARCHITECTURE §10).
 > v2 계약 번호는 C-1xx다. public 시그니처는 고정이다. 구현자는 private/internal 멤버를 자유롭게 추가할 수 있지만
@@ -37,6 +39,25 @@
 | C-196 | 아트 에셋 파이프라인 (가져온 결과의 약속, Editor `ArtImportRules`) — 옛 C-195 | `Editor/`, `Art/` | 017 → 023 |
 | C-197 | `SoundIds`, `SoundRequest`, `SoundBoard` (효과음) | `Scripts/Audio/`, `Audio/` | 031 (파일 030, 가져오기 규칙 033) |
 | C-198 | `ShotPoses`, `ShotTour` (CI 스크린숏) | `Scripts/Systems/` | 022 (포즈 표: 025·027·028) |
+| **C-320** | v3 카탈로그: `BookIds`, `BookDefinition`, `BookCatalog`, `ModelDefinition` v3, `ModelCatalog` v3, `ModelIds` 25, `BookPageKind` + `Note`, `InteractTargets.Door` | `Core/Catalog/` (+ 내부 `Core/Catalog/Books/`) | T3 → T5 → T6·T7~T9 |
+| **C-321** | v3 책 쪽: `BookPages.Get(bookId, page, ownedBookIds)`, `BookPage` v3, `BookContents`, `ContentsEntry` v3 | `Core/Book/` | T3 → T5 → T11 |
+| **C-330** | v3 경제: `RuleConstants` v3, `Pricing` + 포화, `RunEndReason` v3, `CompletionCounts` v3, `SalesCounts` | `Core/Economy/` | T4 → T5 |
+| **C-331** | 진행: `RunCalendar`, `QuotaInfo`, `NightRules`, `SaleItem`, `PricedSale`, `QuotaStatus`, `QuotaOutcome`, `NightOutcome` | `Core/Run/` | T4 |
+| **C-335** | 엔딩: `EndingIds`, `RetryKind`, `EndingDefinition`, `EndingCatalog`, `EndingResult`, `EndingRules` | `Core/Endings/` | T4 |
+| **C-340** | 이야기: `StoryBeatIds`, `StoryTriggerKind`, `StoryBeatKind`, `StoryBeat`, `StoryCatalog` | `Core/Story/` | T4 |
+| **C-350** | `OrigamiGame` v3 명령·거부 순서 (R-002~R-026) | `Core/Game/` | T5 → T6 |
+| **C-351** | v3 결과·스냅숏 타입 (`GameSnapshot`, `CommandResult`, `SettlementResult`, `SaleLine`, `DisplayedPiece`, `WorkshopMode` + `Boss`, `RejectReason` v3) | `Core/Game/` | T5 → T6 |
+| **C-355** | 보스: `BossPhase`, `BossState`, `BossTurnKind`, `BossTurn`, `BossRules` | `Core/Boss/` | T6 |
+| **C-360** | `RunSetup` (시험 시작 상태 `Day`/`Eve`) | `Core/Game/` | T5 |
+| **C-370** | `GameTexts` v3, `HudData` v3 | `Core/Texts/` | T5 → T6 |
+| **C-371** | `ScreenFlow` v3 (이야기·편지 덮개, 다시 하기, 보스 키), `Overlay` v3 | `Core/Screens/` | T5 → T6 → T11 |
+| **C-380** | 방 v3: 문 지점, `Interaction.Nearest(pos, day)` | `Core/Room/` | T5 |
+| **C-392** | Runtime 책 화면 v3 (`IBookHost` v3, `BookPanel` 책등 줄·잠긴 책) | `Scripts/Book/` | T10 |
+| **C-393** | Runtime 공방 통합 v3 (문·13일 테이블·보스 모드·다시 하기 뒤 위치) | `Scripts/Gameplay/` | T10 → T11 → T12 |
+| **C-394** | `OrigamiGui` v3 (이야기 카드·편지 목록·정산 할당량 줄·결과 버튼·기름 버튼·보스 HUD) | `Scripts/UI/` | T10 → T11 → T12 |
+| **C-395** | 월드 소품 v3 (달력 13칸·칠판 인기 책·가격표 포화·책등 6·이야기 소품) | `Scripts/World/` | T10 → T11 |
+| **C-397** | 효과음 v3 (`coin` 사건 추가, `hit`, `lamp_out`, 이야기 덮개 `paper_unfold`) | `Scripts/Audio/`, `Audio/` | T10 → T11 → T12 (파일 T13) |
+| **C-399** | 보스 연출 (`BossView`: 창 그림자·HP 조각·용의 몸·새벽빛) + `NightLights` 등불 API | `Scripts/Boss/`, `Scripts/Systems/` | T12 |
 
 **공통(Core)**: C# 9 / netstandard2.1, `UnityEngine` 비참조, 시계·난수·정적 가변 상태 금지(R-001). 좌표는 `double`. 돈·가격·개수는 `int`.
 **예외 정책**: 플레이어 명령(`OrigamiGame`, `ScreenFlow`의 명령 메서드)은 규칙 위반으로 예외를 던지지 않는다(R-019, 거부 반환).
@@ -1501,6 +1522,660 @@ public sealed class ShotTour : MonoBehaviour   // 공개 상수·Report/Entry �
 
 ---
 
+## v3 계약 (C-3xx) — ORIGAMI-042
+
+**공통**: v2 공통 규칙(C# 9 / netstandard2.1, `UnityEngine` 없음, 시계·난수·정적 가변 상태 금지, 좌표 `double`, 돈·개수 `int`, 명령은 예외 대신 거부, 순수 함수의 잘못된 인자는 `ArgumentException` 계열, 목록은 읽기 전용 복사본, 서피스 시험으로 표면 고정)이 그대로다. 문자열 비교는 Ordinal.
+**작업 표시**: 각 멤버 줄 끝의 `[T3]`·`[T4]`·`[T5]`·`[T6]`는 그 멤버를 **만드는** 작업이다. `[T5 삭제]`·`[shim T5→T11]`은 ARCHITECTURE §15.5·§15.6. T3·T4는 표시된 것만 더하고 기존 멤버를 바꾸지 않는다(A3-2).
+
+---
+
+## C-320 v3 카탈로그 (`Origami.Core.Catalog`) — R-010, R-012~R-015, CONTENT §1~§3·§5 (데이터: DATA_STRUCTURE D-310~D-314)
+
+```csharp
+public static class BookIds                                              // [T3]
+{
+    public const string B1 = "B1", B2 = "B2", B3 = "B3", B4 = "B4", B5 = "B5", B6 = "B6", Boss = "BOSS";
+    public static IReadOnlyList<string> Shelf { get; }                   // B1..B6 (책장 왼쪽부터)
+    public static bool IsShelfBook(string id);                           // B1..B6만 true (null, "", BOSS, 모르는 값 → false)
+    public static bool IsKnown(string id);                               // IsShelfBook ∨ id == BOSS
+}
+
+public sealed class BookDefinition                                        // [T3] 불변
+{
+    public const int ContentsPage = 0, SymbolsPage = 1;
+    public string Id { get; }                     // BookIds 값
+    public int Order { get; }                     // B1..B6 = 1..6, BOSS = 7
+    public string DisplayName { get; }            // "첫걸음" … "여름밤", BOSS "마지막 쪽" (낫표 없이)
+    public int Price { get; }                     // 0 / 30 / 60 / 100 / 200 / 200, BOSS 0 (CONTENT §3.1)
+    public bool InitiallyOwned { get; }           // B1만 true
+    public bool Sellable { get; }                 // BOSS만 false (BuyBook 대상 아님)
+    public string Teaches { get; }                // 목차 1줄 = CONTENT §3.2 "가르치는 것", BOSS ""
+    public string MarginBeatId { get; }           // B3 "S4", BOSS "S10", 그 밖 null (StoryBeatIds 값, 문구는 StoryCatalog)
+    public string ColorHex { get; }               // "#RRGGBB" 책등·표지 색 (A3-13, T13이 값만 조정)
+    public IReadOnlyList<ModelDefinition> Models { get; }   // 책 안 순서 (CONTENT §1)
+    public int PageCount { get; }                 // 2 + Σ(ActionCount + 2) — B1 27, B2 26, B3 28, B4 26, B5 29, B6 41, BOSS 12 (작품이 다 들어온 뒤)
+    public bool Contains(string modelId);         // null → false
+    public int CoverPage(string modelId);         // 이 책에 없는 ID·null → ArgumentException
+    public BookPageKind KindOf(int page);         // 0 → Contents (BOSS는 Note), 1 → Symbols, 그 밖 Cover / Step / Complete. 범위 밖 → ArgumentOutOfRangeException
+    public string ModelAt(int page);              // 0·1 → null. 범위 밖 → ArgumentOutOfRangeException
+    public int StepAt(int page);                  // Step 쪽의 1-based 단계 번호, 그 밖 0. 범위 밖 → ArgumentOutOfRangeException
+    public int ClampToSpread(int page);           // q = clamp(page, 0, PageCount − 1); q − q mod 2 (R-010 TurnPage, 예외 없음)
+}
+
+public static class BookCatalog                                           // [T3]
+{
+    public static IReadOnlyList<BookDefinition> Books { get; }           // B1..B6, BOSS (Order 순)
+    public static IReadOnlyList<BookDefinition> ShelfBooks { get; }      // B1..B6
+    public static BookDefinition Find(string bookId);                    // 모르는 ID·null → null
+    public static string BookOf(string modelId);                         // 그 작품이 든 책 ID, 모르는 ID·null → null
+    public static IReadOnlyList<string> ModelIdsOf(IEnumerable<string> bookIds);
+    //   그 책들(모르는·중복·null 원소 무시)의 작품 ID를 카탈로그 순서(= 책 Order, 책 안 순서)로. bookIds null → ArgumentNullException. (R-013 후보, A3-11)
+    public static IReadOnlyList<string> PopularBookByDay { get; }        // 12개, [0] = 1일: B1 B2 B1 B3 B2 B4 B3 B5 B4 B6 B5 B6
+    public static string PopularBookId(int day);                         // 1..12 → 책 ID, 13 → null, 그 밖 ArgumentOutOfRangeException
+}
+
+public static class ModelIds                                              // v2 5개 + [T3] 20개
+{
+    public const string Plane = "plane", House = "house", Envelope = "envelope", Hat = "hat",
+        Pencil = "pencil", Rocket = "rocket", Crown = "crown", Cup = "cup",
+        Rabbit = "rabbit", Fox = "fox", Cat = "cat", Dog = "dog",
+        Sailboat = "sailboat", Fish = "fish", Whale = "whale", Boat = "boat",
+        IceCream = "icecream", Tie = "tie", Penguin = "penguin", Bird = "bird",
+        Blintz = "blintz", Tulip = "tulip", Star = "star", Cicada = "cicada",
+        Dragon = "dragon";
+}
+
+public sealed class ModelDefinition                                       // 불변
+{
+    public int Order { get; }                     // 카탈로그 위치 1..N (v3 인스턴스 = ModelCatalog.Models 안 위치 + 1)
+    public string Id { get; } public string DisplayName { get; }
+    public string BookId { get; }                 // [T3] 책 ID (dragon = BOSS). v2 인스턴스는 null (T5에서 v2 인스턴스가 없어짐)
+    public bool Sellable { get; }                 // [T3] BookId != BOSS
+    public int BasePrice { get; }                 // CONTENT §1 기본가, dragon 0
+    public int Difficulty { get; }                // 책 표지 ★ 수 = CONTENT §4.4 "책 난이도"
+    public string Techniques { get; }             // v3 인스턴스: CONTENT §1 "접기 개요" 문구
+    public double CoverRotationDeg { get; }       // 표지·완성 그림 회전 (tulip·cicada 45, 그 밖 0 — T13이 조정 가능)
+    public IReadOnlyList<FoldStep> Steps { get; } public IReadOnlyList<string> StepTexts { get; }   // CONTENT §2 (D-312)
+    public int ActionCount { get; } public int FoldCount { get; }
+    public PaperState ReferenceState { get; }     // [T3] ApplyAll(Steps), 인스턴스마다 한 번 계산(Lazy, 스레드 안전)
+    public PaperState StateBeforeStep(int stepNumber);   // [T3] 1 → Initial, N + 1 → ReferenceState, 범위 밖 → ArgumentOutOfRangeException
+    public int PagePrice { get; } public bool InitiallyOwned { get; }   // [T5 삭제] (v2 쪽 구입)
+}
+
+public static class ModelCatalog                                          // [T5 전환] 이름·멤버는 v2와 같음
+{
+    public static IReadOnlyList<ModelDefinition> Models { get; }         // BookCatalog.Books 순서로 각 책의 Models를 이음 (dragon 마지막) = 카탈로그 순서
+    public static ModelDefinition Find(string id); public static int IndexOf(string id);
+    public static PaperState ReferenceState(string id); public static PaperState StateBeforeStep(string id, int stepNumber);   // = Find(id)의 인스턴스 값, 예외는 v2와 같음
+    public static RecognitionCatalog Recognition { get; }                // Models 전부(dragon 포함)의 기준 상태, 카탈로그 순서 (후보는 호출자가 거름, A3-11)
+    // [T5 삭제] PopularByDay, PopularModelId  → BookCatalog.PopularBookByDay / PopularBookId
+}
+
+public enum BookPageKind { Contents = 0, Symbols = 1, Cover = 2, Step = 3, Complete = 4, Note = 5 }   // Note [T3] = BOSS 0쪽 (A3-12)
+
+public static class InteractTargets                                       // [T5] Door 추가
+{
+    public const string Table = "table", Bookshelf = "bookshelf", Counter = "counter", Bed = "bed";
+    public const string Door = "door";            // Runtime·ScreenFlow 대상(편지 다시 보기). All에 없고 IsValid(Door) == false → OrigamiGame.Interact(door) = UnknownTarget (R-019)
+    public static IReadOnlyList<string> All { get; }   // table, bookshelf, counter, bed (v2 그대로)
+    public static bool IsValid(string target);
+}
+```
+
+- T3 시점의 책 내용: B1 = plane·house·envelope·hat(완성), B3 = [dog], B6 = [tulip, cicada], B2·B4·B5·BOSS = 빈 목록. 쪽 수·표지 쪽은 **늘 공식으로 계산**하므로 T6·T7~T9가 작품을 더하면 저절로 CONTENT §3.1 값이 된다. 그래서 T3 시험은 B1만 리터럴로 단언하고 다른 책은 공식(`PageCount == 2 + Σ(…)`)으로 단언한다.
+- **v2와 공존(T3~T5 전)**: v2 `ModelCatalog`(5종, v2 값)는 T5 전까지 그대로이고, `BookCatalog`의 작품은 따로 만든 v3 인스턴스다(같은 순서를 두 번 계산 — 임시). T5가 `ModelCatalog`를 위 정의로 바꾸고 v2 리터럴을 지운다.
+
+## C-321 v3 책 쪽 (`Origami.Core.Book`) — R-010, F-007, F-008, CONTENT §3
+
+```csharp
+public static class BookPages
+{
+    public static BookPage Get(string bookId, int page, IEnumerable<string> ownedBookIds);   // [T3]
+    //   bookId 모름·null → ArgumentException, page ∉ [0, PageCount − 1] → ArgumentOutOfRangeException, ownedBookIds null → ArgumentNullException.
+    //   readable = (bookId == BOSS) ∨ ownedBookIds에 bookId가 있음 (null·모르는·중복 원소 무시). 순수 함수.
+    public static BookPage Get(int page, IEnumerable<string> ownedModelIds);                  // v2 — [shim T5→T11]: Get(B1, page, 받은 작품들의 책)
+}
+public sealed class BookPage   // v2 멤버 그대로 + [T3] 아래 셋
+{
+    public string BookId { get; }             // 이 쪽의 책 (v2 Get이 만든 쪽 = B1)
+    public BookContents Book { get; }         // 0쪽(Contents·Note)만, 그 밖 null
+    public string NoteBeatId { get; }         // Note 쪽 = "S10", 그 밖 null
+    // Index, Kind, ModelId, Sealed, StepNumber, StepTotal, StepLabel, Diagram, Cover, CompleteShape, Contents — 뜻은 아래
+}
+public sealed class BookContents   // [T3] 0쪽 데이터 (목차 / 잠긴 책 표지 / 보스 메모 공통)
+{
+    public string BookId { get; } public string Name { get; } public string Teaches { get; } public int Price { get; }
+    public bool Owned { get; }                // = readable
+    public bool Buyable { get; }              // Sellable ∧ !Owned (돈 비교는 Runtime — 버튼을 흐리게)
+    public string MarginBeatId { get; } public string ColorHex { get; }
+    public IReadOnlyList<ContentsEntry> Entries { get; }   // 책 안 순서 (BOSS = [dragon])
+}
+public sealed class ContentsEntry   // v2 + [T3] Silhouette, RotationDeg
+{
+    public string ModelId { get; } public string Name { get; } public int CoverPage { get; }   // CoverPage = 그 책 안의 표지 쪽
+    public PaperState Silhouette { get; } public double RotationDeg { get; }                    // [T3] 기준 상태·표지 회전 (잠긴 책 표지의 회색 실루엣)
+    public bool Owned { get; } public int PagePrice { get; }   // [shim T5→T11] = 책 보유 / 책 값
+}
+// CoverInfo: v2 그대로 (ModelId, Name, Silhouette, RotationDeg, Difficulty, ActionCount, Techniques, BasePrice).
+//   PagePrice·Owned·Buyable은 [shim T5→T11]: v3 Get에서는 책 값 / true / false (표지는 읽을 수 있는 책에서만 보임).
+```
+
+**v3 `Get(b, p, 보유 책)` 쪽 규칙** (F-007, CONTENT §3.2)
+
+| 쪽 | readable | not readable (잠긴 책) |
+|---|---|---|
+| 0 | Kind = Contents(BOSS: Note), `Book` = BookContents(Owned true), `Contents` = Entries, `NoteBeatId`(BOSS) | Kind = Contents, `Book`(Owned false, Buyable = Sellable), `Contents` = Entries (실루엣은 Runtime이 회색으로) |
+| 1 | Symbols, Sealed false | Symbols, **Sealed true** ("봉인됨") |
+| 표지 | Cover, `Cover` = CoverInfo | Sealed true, `Cover` null (ModelId·Kind는 채움) |
+| 단계 | Step, `Diagram`(v2 C-160과 같은 계산: 직전 상태·선·자석·기준점·설명), StepLabel "n / N" | Sealed true, `Diagram` null (StepNumber·StepTotal·StepLabel은 채움) |
+| 완성 | Complete, `CompleteShape` = 기준 상태 | Sealed true, `CompleteShape` null |
+
+- 기대(F-007 AC-02, T3 시험): `Get(B1, 6, {B1})` = plane 4단계(BeforeFolds 2·BeforeCreases 1, 선 ≈ (0,1)·(−0.8284,−1) 순서 무관, Grab (−1,0), Drop (0,−0.4142), Fold·골·전체, "4 / 6"). `Get(B1, 3, …)` Step.Kind = Crease. `Get(B6, cover(tulip) + 4, {B6})` Step.Layers = 2. `Get(B2, 0, {B1})` = Contents, Book.Price 30, Owned false, Buyable true. `Get(B2, 1, {B1})` Sealed. `Get(B3, 0, …)`.Book.MarginBeatId = "S4".
+- 잠긴 책의 쪽 넘기기(항상 0쪽)는 게임 규칙이다(C-350 `TurnPage`). `Get`은 어느 쪽이든 위 표대로 돌려준다.
+
+---
+
+## C-330 v3 경제 (`Origami.Core.Economy`) — R-015, R-017, R-020, R-022, R-025, R-026
+
+```csharp
+public static class RuleConstants   // 규칙 수치는 여기 한 곳 (할당량 표만 RunCalendar)
+{
+    public const int StartMoney = 20, PaperCost = 2;                                   // v2 그대로
+    public const int DailySheets = 6;                                                  // [T5] 5 → 6 (T4까지는 5 — A3-2)
+    public const int GradePctStar3 = 150, GradePctStar2 = 100, GradePctStar1 = 60;     // v2 그대로
+    public const int PopularPct = 150, NormalPct = 100, PriceDivisor = 10000;          // v2 그대로 (PopularPct = 인기 책)
+    public const int WorkDays = 12, BossDay = 13, ChapterDays = 3, ChapterCount = 4;   // [T4]
+    public const int SaturationPct1 = 100, SaturationPct2 = 60, SaturationPct3 = 30, SaturationDivisor = 100;   // [T4]
+    public const int DebtTotal = 1000;                                                 // [T4] (= 할당량 합, RunCalendar 시험이 확인)
+    public const int LampOilPrice = 100, LampOilMax = 1, LampOilBossSheets = 2;        // [T4]
+    public const int BossHp = 12, BossLamps = 3, BossSheets = 9, BossDemandCount = 4;  // [T4]
+    public const int EpilogueMoney = 300;                                              // [T4]
+    // [T5 삭제] EmptyHandedMoney, TulipGardenCount, TycoonMoney.  TotalDays = 7 → [T5] [Obsolete] = WorkDays → [T11 삭제]
+}
+public static class Pricing
+{
+    public static int GradePct(Grade grade);                                           // v2 그대로
+    public static int SalePrice(int basePrice, Grade grade, bool popular);             // v2 그대로 (= copyIndex 1)
+    public static int SaturationPct(int copyIndex);                                    // [T4] 1 → 100, 2 → 60, ≥ 3 → 30, < 1 → ArgumentOutOfRangeException
+    public static int SalePrice(int basePrice, Grade grade, bool popular, int copyIndex);
+    //   [T4] floor(floor(base × GradePct × (popular ? 150 : 100) / 10000) × SaturationPct(k) / 100). 정수 연산(곱 후 내림). 최대 곱 52 × 150 × 150 = 1,170,000
+    //   base < 0·grade 무효·k < 1 → ArgumentOutOfRangeException
+    [Obsolete] public static int SalePrice(string modelId, Grade grade, int day);      // [shim T5→T11] k = 1, 인기 = 그 작품의 책이 그날 인기 책 (ARCHITECTURE §15.6)
+}
+public enum RunEndReason { None = 0, Completed = 1 /* [T5 삭제] */, Bankrupt = 2, QuotaFailed = 3 /* [T4] */, BossLost = 4 /* [T4] */, BossWon = 5 /* [T4] */ }   // A3-9
+public sealed class CompletionCounts : IEquatable<CompletionCounts>   // [T5] API 그대로, 크기 = ModelCatalog.Models.Count × 3
+public sealed class SalesCounts : IEquatable<SalesCounts>             // [T5] 작품별 판매 수 (R-020, R-025 입력)
+{
+    public static readonly SalesCounts Empty;
+    public int Get(string modelId);                    // 모르는 ID·null → 0
+    public SalesCounts With(string modelId, int count);   // 모르는 ID → ArgumentException, count < 0 → ArgumentOutOfRangeException
+    public SalesCounts Increment(string modelId);
+    public int Sum { get; }                            // 전체 판매 수
+    // Equals/GetHashCode = 값 비교
+}
+// [T5 삭제] EndingRules (v2) → C-335
+```
+
+## C-331 진행 (`Origami.Core.Run`, 신설 [T4]) — R-005, R-015~R-017, R-022, R-023 (시점 함수)
+
+```csharp
+public sealed class QuotaInfo : IEquatable<QuotaInfo>   // 불변, 값 비교
+{
+    public int Number { get; }   // 1..4 (QuotaPaid(n)의 n)
+    public int Night { get; }    // 3, 6, 9, 12
+    public int Amount { get; }   // 30, 100, 260, 610
+}
+public static class RunCalendar
+{
+    public const int FinalChapter = 5;                        // 13일 = "마지막 밤"
+    public static int ChapterOf(int day);                     // 1..12 → ceil(day / 3), 13 → 5. 그 밖 ArgumentOutOfRangeException
+    public static int ChapterStartDay(int chapter);           // 1..5 → 1, 4, 7, 10, 13. 그 밖 ArgumentOutOfRangeException
+    public static bool IsSnapshotMorning(int day);            // day ∈ {1, 4, 7, 10, 13}. 1..13 밖 ArgumentOutOfRangeException
+    public static IReadOnlyList<QuotaInfo> Quotas { get; }    // (1, 3, 30), (2, 6, 100), (3, 9, 260), (4, 12, 610)
+    public static QuotaInfo QuotaOn(int night);               // 할당량 밤이면 그 값, 아니면 null. 1..13 밖 ArgumentOutOfRangeException
+    public static QuotaInfo NextQuota(int day);               // 1..12 → Night ≥ day인 첫 할당량 (R-022), 13 → null. 1..13 밖 ArgumentOutOfRangeException
+    public static IReadOnlyList<QuotaInfo> PaidBefore(int day);   // Night < day인 할당량 (RunSetup 기록 채우기, D-360). 1..13 밖 ArgumentOutOfRangeException
+}
+public sealed class SaleItem   // 입력 (공개 생성자)
+{
+    public SaleItem(string modelId, string bookId, int basePrice, Grade grade);
+    //   id null·"" → ArgumentException, basePrice < 0 → ArgumentOutOfRangeException, grade ∉ ★1..★3 → ArgumentOutOfRangeException
+    public string ModelId { get; } public string BookId { get; } public int BasePrice { get; } public Grade Grade { get; }
+}
+public sealed class PricedSale { public string ModelId { get; } public string BookId { get; } public Grade Grade { get; }
+                                 public int CopyIndex { get; } public bool Popular { get; } public int Price { get; } }
+public enum QuotaStatus { None = 0, Paid = 1, Failed = 2 }
+public sealed class QuotaOutcome
+{
+    public QuotaStatus Status { get; }
+    public QuotaInfo Quota { get; }          // None이면 null
+    public int MoneyBefore { get; }          // 그 밤 판매를 더한 뒤, 할당량 전 돈 (Failed면 = 정산 후 돈)
+    public int Shortfall { get; }            // Failed: Amount − MoneyBefore (> 0), 그 밖 0
+}
+public sealed class NightOutcome
+{
+    public int SettledDay { get; }                       // 1..12
+    public IReadOnlyList<PricedSale> Sales { get; }      // 진열 순서
+    public int Total { get; }
+    public QuotaOutcome Quota { get; }
+    public int MoneyAfter { get; }                       // 판매 + 할당량 뒤 (F-011 AC-07 "정산 후 돈")
+    public RunEndReason EndReason { get; }               // None, QuotaFailed, Bankrupt
+    public int NextDay { get; }                          // QuotaFailed → SettledDay, 그 밖 SettledDay + 1 (12일 → 13)
+    public bool ReachedBossEve { get; }                  // SettledDay == 12 ∧ EndReason == None
+}
+public static class NightRules
+{
+    public static IReadOnlyList<PricedSale> Price(IReadOnlyList<SaleItem> display, string popularBookId);
+    //   R-015: i번째 k = 1..i번째 중 같은 ModelId 수(등급 무관), Popular = BookId == popularBookId (null이면 모두 false),
+    //   Price = Pricing.SalePrice(BasePrice, Grade, Popular, k). display null·원소 null → ArgumentNullException. 순수, 결정적.
+    public static NightOutcome Settle(int day, int money, IReadOnlyList<SaleItem> display, string popularBookId);
+    //   day ∉ 1..12 → ArgumentOutOfRangeException, money < 0 → ArgumentOutOfRangeException, display null → ArgumentNullException.
+    //   1 판매: m = money + Σ Price(display). 2 할당량(QuotaOn(day) ≠ null): m ≥ Q → Paid, m −= Q / m < Q → Failed, EndReason QuotaFailed, NextDay = day, 끝.
+    //   3 day == 12 → NextDay 13, ReachedBossEve, 파산 검사 없음, 끝. 4 그 밖 NextDay = day + 1, m < PaperCost → Bankrupt.
+    //   (이야기 발동·스냅숏·기록 갱신은 호출자 OrigamiGame — C-350)
+}
+```
+- 기대(T4 시험, 함수 수준): `Price([house★2, house★3, house★1], B1)` = [12, 10, 2], `[house★3, house★2, house★1]` = [18, 7, 2]. `Settle(3, 20, [], B1)` → Failed(30), MoneyAfter 20, NextDay 3. `Settle(3, 30, [], B1)` → Paid, MoneyAfter 0, NextDay 4, **Bankrupt**(F-001 AC-09). `Settle(12, 610, [], B6)` → Paid, 0, NextDay 13, ReachedBossEve, EndReason None. `Settle(5, 1, [], B2)` → Bankrupt, NextDay 6. `Settle(12, 609, [], B6)` → Failed.
+
+## C-335 엔딩 (`Origami.Core.Endings`, 신설 [T4]) — R-018 v3, CONTENT §8
+
+```csharp
+public static class EndingIds { public const string Debt = "BAD-1", FoldedNight = "BAD-2", RisingDragon = "TRUE", Dawn = "GOOD"; }
+public enum RetryKind { None = 0, Chapter = 1, LastNight = 2 }      // BAD-1 → Chapter, BAD-2 → LastNight, TRUE·GOOD → None
+public sealed class EndingDefinition { public string Id { get; } public int Priority { get; } public string DisplayName { get; } public string Text { get; } public RetryKind Retry { get; } }
+public static class EndingCatalog
+{
+    public const string EpilogueText = "공방의 등불은 그 뒤로도 꺼지지 않았다.";
+    public static IReadOnlyList<EndingDefinition> Endings { get; }  // 우선순위 순: BAD-1 빚, BAD-2 접힌 밤, TRUE 날아오른 용, GOOD 새벽 (문구 = GAME_RULES R-018 표 = CONTENT §8)
+    public static EndingDefinition Find(string id);                 // 모르는 ID·null → null
+}
+public sealed class EndingResult : IEquatable<EndingResult> { public string EndingId { get; } public bool Epilogue { get; } }
+public static class EndingRules
+{
+    public static EndingResult Evaluate(RunEndReason reason, int finalMoney, int ownedBookCount, Grade dragonGrade, int lampsLost);
+    //   예외: reason None·Completed·정의 밖 → ArgumentOutOfRangeException; finalMoney < 0, ownedBookCount ∉ 1..6, lampsLost ∉ 0..3 → ArgumentOutOfRangeException;
+    //         reason BossWon ∧ dragonGrade < ★2 → ArgumentException (R-018 "BossWon이면 용 ★2 이상").
+    //   1 QuotaFailed ∨ Bankrupt → BAD-1 · 2 BossLost → BAD-2 · 3 BossWon ∧ dragonGrade == ★3 ∧ ownedBookCount == 6 → TRUE · 4 BossWon → GOOD.
+    //   Epilogue = (TRUE ∨ GOOD) ∧ finalMoney ≥ RuleConstants.EpilogueMoney. lampsLost는 결과에 쓰지 않는다(F-012 AC-02).
+}
+```
+
+## C-340 이야기 장면 (`Origami.Core.Story`, 신설 [T4]) — R-024, F-015
+
+```csharp
+public static class StoryBeatIds { public const string S1 = "S1", S2 = "S2", S3 = "S3", S4 = "S4", S5 = "S5", S6 = "S6", S7 = "S7", S8 = "S8", S9 = "S9", S10 = "S10", S11 = "S11"; }
+public enum StoryTriggerKind { DayMorning = 1, QuotaPaid = 2, BookFirstOpen = 3, BossIntro = 4, BossPhase2 = 5, BossWin = 6 }
+public enum StoryBeatKind { Overlay = 1, Prop = 2, Margin = 3 }   // S2·S6 Prop, S4 Margin, 나머지 Overlay
+public sealed class StoryBeat
+{
+    public string Id { get; } public int Order { get; }              // 1..11 (표 순서)
+    public StoryTriggerKind Trigger { get; }
+    public int TriggerNumber { get; }                                 // DayMorning: 일차(S1·S2 = 1, S6 = 8), QuotaPaid: 1..4 (S3·S5·S7·S8), 그 밖 0
+    public string TriggerBookId { get; }                              // S4 = "B3" (리터럴 — Story는 Catalog를 참조하지 않음, T5 교차 시험), 그 밖 null
+    public StoryBeatKind Kind { get; }
+    public string Text { get; }                                       // R-024 문구 그대로 (S2·S6 "")
+    public bool Rereadable { get; }                                   // 문 편지 다시 보기 대상: S1·S3·S5·S7·S8
+}
+public static class StoryCatalog
+{
+    public const string LastPageTitle = "마지막 쪽 — 용";             // S10 덮개 제목 (8자, 글 분량 535자에 포함)
+    public static IReadOnlyList<StoryBeat> Beats { get; }            // S1..S11
+    public static StoryBeat Find(string id);                         // 모르는 ID·null → null
+    public static IReadOnlyList<string> Fire(StoryTriggerKind trigger, int number, string bookId, IEnumerable<string> alreadyFired);
+    //   Trigger == trigger이고 (DayMorning·QuotaPaid: TriggerNumber == number / BookFirstOpen: TriggerBookId == bookId / 그 밖: 인자 무시)이며
+    //   alreadyFired에 없는 장면 ID를 표 순서로. alreadyFired null → ArgumentNullException. 상태 없음(기록은 OrigamiGame).
+}
+```
+- 기대: `Fire(DayMorning, 1, null, [])` = [S1, S2], `Fire(DayMorning, 8, …)` = [S6], `Fire(QuotaPaid, 3, …)` = [S7], `Fire(BookFirstOpen, 0, "B3", [S1, S2])` = [S4], 이미 발동한 장면은 빈 목록. 문구 있는 9개(S1·S3·S4·S5·S7·S8·S9·S10·S11) 글자 수 합 = 339(공백·문장부호 포함, F-015 AC-01).
+
+---
+
+## C-350 `OrigamiGame` v3 (`Origami.Core.Game`) — R-001~R-026 [T5, 보스 명령 T6]
+
+```csharp
+public sealed class OrigamiGame
+{
+    public OrigamiGame();                         // = NewRun 직후 (S1·S2 기록, 1장 스냅숏)
+    public OrigamiGame(RunSetup setup);           // [T5] C-360 시험 시작 상태. setup null → ArgumentNullException
+    public GameSnapshot Snapshot { get; }         // 불변. 수락된 명령마다 새 객체, 거부 시 같은 참조
+    public CommandResult NewRun();
+    public CommandResult Interact(string target);
+    public CommandResult StandUp();
+    public CommandResult OpenBook(string bookId); // [T5] null = 현재 책
+    public CommandResult CloseBook();
+    public CommandResult TurnPage(int page);
+    public CommandResult BuyBook(string bookId);  // [T5]
+    public CommandResult CloseCounter();
+    public CommandResult Sleep(bool yes);
+    public CommandResult TakeSheet();
+    public CommandResult Fold(Vec2 grab, Vec2 drop, bool mountain, int layers);
+    public CommandResult Crease(Vec2 grab, Vec2 drop, int layers);
+    public CommandResult Flip(); public CommandResult Undo(); public CommandResult Unfold();
+    public CommandResult Finish(); public CommandResult Discard(); public CommandResult SkipGuide();
+    public CommandResult RestoreChapter();        // [T5]
+    public CommandResult BuyLampOil();            // [T6]
+    public CommandResult StartBoss();             // [T6]
+    [Obsolete] public CommandResult OpenBook();   // [shim T5→T11] = OpenBook(null)
+    [Obsolete] public CommandResult BuyPage(string modelId);   // [shim T5→T11] = BuyBook(BookCatalog.BookOf(modelId))
+}
+```
+
+### 거부 순서와 동작 (R-019: `NewRun`·`RestoreChapter` 외 모든 명령은 RunEnded → WrongMode 먼저. 거부 = 상태·스냅숏 참조 불변, `Beats` 빈 목록)
+
+"책이 보임" = 모드 Bookshelf, 또는 (Seated ∨ Boss) ∧ 책 펼침. "읽을 수 있는 책" = 보유 책 ∨ (BOSS ∧ 보스 2단계 ∧ 보스 진행 중). "13일 걷기" = Day 13 ∧ Walking(항상 보스 전).
+
+| 명령 | 검사 순서 (첫 사유로 거부) | 수락 시 | 규칙 |
+|---|---|---|---|
+| `NewRun` | 없음 | R-002 상태(D-320 시작값), 스냅숏·다시 하기 0 초기화, 이야기 `Fire(DayMorning, 1)` → 기록·`Beats` [S1, S2], 1장 스냅숏 | R-002, R-023 |
+| `Interact(t)` | RunEnded → WrongMode(≠ Walking, 또는 13일 ∧ t ∈ {table, bed}) → UnknownTarget(`!IsValid(t)`: null, "", door, 모르는 값) → (bed) SheetOnTable | table → Seated(책 닫힘, HasSat), bookshelf → Bookshelf(현재 책; B3이고 S4 없음 → `Fire(BookFirstOpen, B3)`), counter → Counter, bed → SleepConfirm | R-003, R-004, R-024 |
+| `StandUp` | RunEnded → WrongMode(≠ Seated; Boss 포함) | Walking, 책 닫힘, 종이 그대로 | R-003 |
+| `OpenBook(b)` | RunEnded → WrongMode(Bookshelf·Seated·Boss 아님) → UnknownBook(b ≠ null ∧ `!BookIds.IsKnown(b)`, "" 포함) → NotAvailable(b == BOSS ∧ 읽을 수 없음) | b ≠ null이면 현재 책 = b(그 책의 현재 쪽 유지). Seated·Boss: 책 펼침(이미 펼침·같은 책 = 변화 없이 수락). 결과의 현재 책이 B3이고 S4 없음 → [S4] | R-010, R-024 |
+| `CloseBook` | RunEnded → WrongMode(Seated·Bookshelf·Boss 아님) | Seated·Boss: 책 닫힘(멱등). Bookshelf: Walking | R-003 |
+| `TurnPage(p)` | RunEnded → WrongMode(책이 안 보임) | 현재 책의 쪽 = 읽을 수 있으면 `ClampToSpread(p)`, 아니면 0 | R-010 |
+| `BuyBook(b)` | RunEnded → WrongMode(책이 안 보임, 또는 Boss) → UnknownBook(`!BookIds.IsShelfBook(b)`: null, "", BOSS, 모르는 값) → AlreadyOwned(B1 포함) → NotEnoughMoney(돈 < 값) | 돈 −값, 총 책값 +값, 보유 추가(현재 책·쪽 그대로). 13일 걷기 전 Bookshelf에서도 가능 | R-014 |
+| `CloseCounter` | RunEnded → WrongMode(≠ Counter) | Walking | R-003 |
+| `Sleep(yes)` | RunEnded → WrongMode(≠ SleepConfirm) | no: Walking. yes: 아래 "정산" | R-016 |
+| `TakeSheet` | RunEnded → WrongMode(Seated·Boss 아님) → SheetOnTable → NoSheetsLeft(Seated: 남은 종이 0 / Boss: 보스 종이 0) → NotEnoughMoney(Seated ∧ 유료 ∧ 돈 < 2) | Seated: v2와 같음(첫 종이 무료 = 튜토리얼). Boss: 무료, `BossRules.TakeSheet`, **튜토리얼 아님·무료 종이 안 씀**(A3-6) | R-006, R-008 |
+| `Fold`/`Crease` | RunEnded → WrongMode(Seated·Boss 아님) → NoSheet → InvalidFold(v2 C-150과 같은 하위 순서: layers < 0 → InvalidLayers, NaN·∞ → NothingToFold, 엔진 FoldError) | 적용, 가이드 점수(튜토리얼 종이만) | R-007 |
+| `Flip`/`Undo`/`Unfold` | RunEnded → WrongMode(Seated·Boss 아님) → NoSheet (→ Undo·Unfold: NothingToUndo) | v2와 같음 | R-007 |
+| `Finish` | RunEnded → WrongMode(Seated·Boss 아님) → NoSheet → NoFolds | Seated: 후보 = `ModelIdsOf(보유 책)`. 작품 → 진열 끝에 추가(`NightRules.Price`로 k·가격표 고정, A3-7), 완성 수 +1 / 구겨짐 → 실패 +1. Boss: 아래 "보스". 튜토리얼 종이면 튜토리얼 끝 | R-009, R-012, R-013, R-025 |
+| `Discard` | RunEnded → WrongMode(Seated·Boss 아님) → NoSheet | Seated: 실패 +1. Boss: `BossRules.Discard`(실패 수 안 셈) | R-009, R-025 |
+| `SkipGuide` | RunEnded → WrongMode(≠ Seated; Boss 포함) → NoGuide | v2와 같음 | R-008 |
+| `RestoreChapter` | WrongMode(종료 아님) → NoRetry(EndReason == BossWon) — **RunEnded 검사 없음** | `RunData` ← 마지막 스냅숏 복제, 장면 상태 초기화(Walking·책 닫힘·종이·진열·보스 없음·종료 아님·엔딩 없음), 다시 하기 +1, `Beats` 빈 목록 | R-023 |
+| `BuyLampOil` [T6] | RunEnded → WrongMode(≠ Counter 또는 Day ≠ 13) → AlreadyOwned(기름 있음) → NotEnoughMoney(돈 < 100) | 돈 −100, 총 기름값 +100, 기름 있음 | R-026 |
+| `StartBoss` [T6] | RunEnded → WrongMode(≠ Walking 또는 Day ≠ 13 또는 보스 시작함) | Boss(책 닫힘), 보스 = `BossRules.Start(판매 수, 기름)`, [S9] | R-025 |
+
+**정산** (`Sleep(yes)`, R-016): `o = NightRules.Settle(일차, 돈, 진열 → SaleItem, BookCatalog.PopularBookId(일차))`.
+1. 돈 = o.MoneyAfter, 총 판매액 += o.Total, 판매 줄마다 `Sales.Increment`, 진열 비움.
+2. o.Quota Paid → 낸 할당량 수 +1·합계 +Q, `Fire(QuotaPaid, n)`.
+3. o.EndReason ≠ None → 종료(아래, 일차 = o.NextDay). 아니면 일차 = o.NextDay, 남은 종이 = (13 ? 0 : 6), Walking, 13이 아니면 `Fire(DayMorning, 일차)`, `IsSnapshotMorning(일차)`이면 스냅숏(장 = `ChapterOf(일차)`).
+4. `CommandResult.Settlement` = C-351 `SettlementResult`, `Beats` = 2·3에서 발동한 것(순서대로).
+
+**보스** [T6] (모드 Boss의 `Finish`/`Discard`): 후보 = 보스 1단계 `ModelIdsOf(보유 책)`, 2단계 `ModelIdsOf(보유 책 + BOSS)`. `turn = BossRules.Finish(보스, 판정)`(또는 `Discard`), 보스 = turn.State. turn.EnteredDragonPhase → [S10], turn.Kind == Won → [S11]·종료(BossWon), turn.State.Lost → 종료(BossLost). 진열·완성 수·판매 수·실패 수는 바뀌지 않는다(R-025 "다른 점" 5).
+
+**종료**: EndReason 설정, 모드 Ended, 책 닫힘, `EndingRules.Evaluate(사유, 돈, 보유 책 수, 보스?.DragonGrade ?? None, 보스?.LampsLost ?? 0)` → EndingId·Epilogue.
+
+- 불변식(모든 시험 도우미가 명령마다 확인): 돈 ≥ 0; 돈 = 20 + 총 판매액 − 총 종이값 − 총 책값 − 총 기름값 − 낸 할당량 합계(R-020); 1 ≤ 일차 ≤ 13; 0 ≤ 남은 종이 ≤ 6(13일 0); 보스 종이 0..11; 모든 책의 현재 쪽 짝수; 종료 ⇔ EndingId ≠ null ⇔ 모드 Ended.
+- 결정성(R-001): 같은 명령 열(그리고 같은 `RunSetup`) → 같은 스냅숏 값. `RestoreChapter` 직후 값 = 스냅숏 시점까지의 명령 열을 새 게임에 다시 적용한 값(다시 하기 횟수만 다름) — `GameSnapshot` 공개 프로퍼티 전부를 리플렉션으로 비교하는 시험 도우미로 확인(A3-4).
+
+## C-351 v3 결과·스냅숏 타입 (`Origami.Core.Game`) — R-003, R-016, R-019, R-020, R-023, F-001, F-011 AC-07, F-012 AC-08 — 모두 불변 [T5, 보스 필드 T6]
+
+```csharp
+public enum WorkshopMode { Walking = 1, Seated = 2, Bookshelf = 3, Counter = 4, SleepConfirm = 5, Ended = 6, Boss = 7 /* [T6] */ }
+public enum RejectReason { None = 0, RunEnded = 1, WrongMode = 2, UnknownTarget = 3, SheetOnTable = 4, NoSheetsLeft = 5, NotEnoughMoney = 6,
+    NoSheet = 7, InvalidFold = 8, NothingToUndo = 9, NoFolds = 10, NoGuide = 11,
+    UnknownBook = 12 /* [T5] v2 UnknownModel 자리 */, AlreadyOwned = 13, NotAvailable = 14 /* [T5] */, NoRetry = 15 /* [T5] */ }
+
+public sealed class CommandResult   // v2 멤버 그대로 + [T5]
+{
+    public IReadOnlyList<string> Beats { get; }   // 이 명령으로 발동한 이야기 장면 ID (발동 순서, 없으면 빈 목록 — null 아님)
+}
+public sealed class SaleLine { public string ModelId { get; } public string BookId { get; } public Grade Grade { get; }
+                               public bool Popular { get; } public int CopyIndex { get; } public int Price { get; } }   // [T5] BookId·CopyIndex 추가
+public sealed class SettlementResult
+{
+    public int SettledDay { get; } public IReadOnlyList<SaleLine> Lines { get; } public int Total { get; }
+    public QuotaOutcome Quota { get; }            // [T5] C-331
+    public int MoneyAfter { get; }                // [T5 뜻 바뀜] 할당량까지 뺀 정산 후 돈
+    public RunEndReason EndReason { get; }        // None, QuotaFailed, Bankrupt
+    public int NextDay { get; }                   // [T5]
+    public string NextPopularBookId { get; }      // [T5] 계속이고 NextDay ≤ 12이면 그날 인기 책, 그 밖 null
+    // [T5 삭제] NextPopularModelId
+}
+public sealed class DisplayedPiece   // v2 (ModelId, Grade, Score, Percent, Shape) + [T5]
+{
+    public string BookId { get; } public int CopyIndex { get; } public bool Popular { get; } public int Price { get; }   // 진열 순간 고정(A3-7) = 그 밤 정산 가격
+}
+// SheetSnapshot: v2 그대로 (보스 종이는 IsTutorial false, Guide null)
+public sealed class GameSnapshot
+{
+    public int Day { get; } public int Money { get; } public int SheetsLeft { get; }             // 일차 1..13, 남은 종이 0..6 (13일 0)
+    public WorkshopMode Mode { get; } public bool BookOpen { get; } public bool BookVisible { get; }
+    public string CurrentBookId { get; }                     // [T5] 책상 위 책 = 마지막으로 편 책 (NewRun B1)
+    public int BookPage { get; }                             // 현재 책의 현재 쪽 (짝수)
+    public int PageOf(string bookId);                        // [T5] 그 책의 현재 쪽, 모르는 ID → ArgumentException
+    public IReadOnlyList<string> OwnedBookIds { get; }       // [T5] Order 순
+    public IReadOnlyList<string> OwnedModelIds { get; }      // [T5 뜻] = BookCatalog.ModelIdsOf(OwnedBookIds) (dragon 없음)
+    public bool BossPageAvailable { get; }                   // [T6] 보스 2단계 ∧ 보스 진행 중 (책등 줄에 BOSS)
+    public bool FreeSheetAvailable { get; } public bool TutorialFinished { get; } public bool HasSat { get; }
+    public SheetSnapshot Sheet { get; } public IReadOnlyList<DisplayedPiece> Display { get; }
+    public CompletionCounts Completions { get; } public SalesCounts Sales { get; }               // Sales [T5]
+    public int FailureCount { get; } public int TotalSales { get; } public int TotalPaperCost { get; } public int TotalBookCost { get; }
+    public int TotalOilCost { get; } public int QuotasPaidCount { get; } public int QuotasPaidTotal { get; } public int RetryCount { get; }   // [T5]
+    public int Chapter { get; }                              // [T5] RunCalendar.ChapterOf(Day)
+    public string PopularBookId { get; }                     // [T5] 오늘 인기 책, 13일 null
+    public QuotaInfo NextQuota { get; }                      // [T5] RunCalendar.NextQuota(Day), 13일 null
+    public IReadOnlyList<string> StoryLog { get; }           // [T5] 발동한 장면 ID (발동 순서)
+    public bool LampOil { get; }                             // [T5] (T6 전에는 늘 false)
+    public BossState Boss { get; }                           // [T6] StartBoss 전 null, 끝난 뒤에도 마지막 값
+    public int RetryChapter { get; }                         // [T5] 마지막 스냅숏의 장 1..5 (5 = 마지막 밤)
+    public bool CanRestore { get; }                          // [T5] IsEnded ∧ EndReason ≠ BossWon
+    public RunEndReason EndReason { get; } public string EndingId { get; }
+    public bool Epilogue { get; }                            // [T5] 덧붙는 줄
+    public bool IsEnded { get; }
+    [Obsolete] public string PopularModelId { get; }         // [shim T5→T11] 항상 null
+}
+```
+
+## C-355 보스 (`Origami.Core.Boss`, 신설 [T6]) — R-025, R-026, F-016
+
+```csharp
+public enum BossPhase { Demands = 1, Dragon = 2 }
+public sealed class BossState   // 불변
+{
+    public BossPhase Phase { get; }
+    public int Hp { get; }                         // 12 → 0 (0 아래로 안 감)
+    public int Lamps { get; }                      // 3 → 0
+    public int SheetsLeft { get; } public int SheetsTotal { get; }   // 시작 9 (+2 기름 = 11)
+    public IReadOnlyList<string> Demands { get; }  // 4개, 순환
+    public int DemandIndex { get; }                // 0..3
+    public string CurrentDemandId { get; }         // Phase Demands: Demands[DemandIndex], Dragon: null (그림자 사라짐)
+    public int Hits { get; } public int SheetsUsed { get; } public int LampsLost { get; }
+    public Grade DragonGrade { get; }              // 승리 때만 ★2/★3, 그 밖 None
+    public bool Won { get; } public bool Lost { get; } public bool IsOver { get; }   // IsOver = Won ∨ Lost
+}
+public enum BossTurnKind { Hit = 1, Miss = 2, TooWeak = 3, Won = 4, Discarded = 5 }
+public sealed class BossTurn { public BossState State { get; } public BossTurnKind Kind { get; } public bool EnteredDragonPhase { get; } }
+public static class BossRules
+{
+    public static IReadOnlyList<string> DemandList(SalesCounts sales);
+    //   판매 수 > 0인 작품을 (판매 수 내림차순, 같으면 카탈로그 순서)로 4개. 모자라면 plane, house, envelope, hat 중 목록에 없는 것을 그 순서로 채움. sales null → ArgumentNullException
+    public static BossState Start(SalesCounts sales, bool lampOil);   // Demands, Hp 12, Lamps 3, SheetsLeft = SheetsTotal = 9 + (기름 ? 2 : 0)
+    public static BossState TakeSheet(BossState s);                  // SheetsLeft − 1, SheetsUsed + 1. s null → ANE, SheetsLeft 0 또는 IsOver → InvalidOperationException
+    public static BossTurn Finish(BossState s, RecognitionResult r);
+    //   Demands 단계: r.ModelId == CurrentDemandId → Hit: Hp = max(0, Hp − ★), Hits + 1, DemandIndex = (i + 1) mod 4; Hp == 0 → Phase Dragon, EnteredDragonPhase.
+    //                 그 밖(다른 작품·구겨짐) → Miss: Lamps − 1, LampsLost + 1 (요구 그대로).
+    //   Dragon 단계: r.ModelId == dragon ∧ ★ ≥ 2 → Won(DragonGrade = ★) / dragon ★1 → TooWeak(변화 없음) / 그 밖 → Miss.
+    //   Won이 아니면 패배 검사: Lamps == 0 ∨ SheetsLeft == 0 → Lost (종이는 이미 테이블에서 사라짐).  s·r null → ANE, IsOver → InvalidOperationException
+    public static BossTurn Discard(BossState s);                     // Kind Discarded, 등불·Hp 그대로, 패배 검사 같음
+}
+```
+- 기대(F-016 AC-01): 판매 {plane 10, house 3} → [plane, house, envelope, hat]. {house 3, plane 3, cat 5, dog 5, tulip 1} → [cat, dog, plane, house]. {tulip 2} → [tulip, plane, house, envelope]. 없음 → [plane, house, envelope, hat]. (cat은 T7 뒤에 카탈로그에 있으므로 이 줄은 T9의 `CatalogCompleteTests` 또는 T7 뒤 시험에서 단언 — T6은 cat 대신 이미 있는 작품으로 같은 성질을 시험한다.)
+
+## C-360 `RunSetup` (`Origami.Core.Game`) [T5] — FEATURE "공통 표기" `Day(d, M, 책)`·`Eve(M, 책, 판매 수)`
+
+```csharp
+public sealed class RunSetup   // 불변
+{
+    public RunSetup(int day, int money, IEnumerable<string> ownedBookIds, IEnumerable<KeyValuePair<string, int>> salesCounts = null);
+    //   day ∉ 1..13 → ArgumentOutOfRangeException, money < 0 → ArgumentOutOfRangeException, ownedBookIds null → ArgumentNullException,
+    //   책에 B1 없음·B1~B6 아닌 ID·중복 → ArgumentException, 판매 작품이 보유 책의 판매 작품이 아님·수 < 0 → ArgumentException
+    public int Day { get; } public int Money { get; } public IReadOnlyList<string> OwnedBookIds { get; } public SalesCounts Sales { get; }
+}
+```
+- `new OrigamiGame(setup)`: d일 아침 걷기(13 = 보스 전야, 남은 종이 0), 그 밖은 `NewRun` 값 + 기록은 D-360 규칙(돈 불변식이 성립하게), 이 상태 = 마지막 스냅숏(장 = `ChapterOf(d)`), 다시 하기 0. 이야기 기록은 그 아침까지 발동했을 장면(D-360). 명령이 아니므로 `Beats` 없음.
+- 쓰는 곳: Core 시험, PlayMode 시험, `ShotTour`(디버그). 게임 경로(`ScreenFlow` 생성자)는 쓰지 않는다.
+
+## C-370 v3 문구 (`Origami.Core.Texts`) — R-004, R-012, R-018, R-019, F-010, F-011 AC-09, F-012 AC-09, F-013 AC-01·AC-02 [T5, 보스 T6]
+
+```csharp
+public sealed class HudData
+{
+    public int Day { get; } public int Money { get; } public int SheetsLeft { get; }
+    public string PopularName { get; }            // [T5 뜻] 오늘 인기 책 이름 "「…」", 13일 ""
+    public string PopularBookId { get; }          // [T5] 13일 null
+    public QuotaInfo NextQuota { get; }           // [T5] 13일 null
+    public bool IsBoss { get; } public int BossSheetsLeft { get; } public int BossLamps { get; } public int BossHp { get; }   // [T6] 보스 아니면 false / 0
+    public IReadOnlyList<string> Lines { get; }
+}
+public static class GameTexts
+{
+    public static string ModelName(string modelId);                       // v2 그대로
+    public static string BookTitle(string bookId);                        // [T5] "「첫걸음」" (BOSS "「마지막 쪽」"), 모르면 ""
+    public static string ChapterName(int chapter);                        // [T5] 1 「빚」 2 「귀와 꼬리」 3 「지느러미와 날개」 4 「머리」 5 「마지막 주름」, 그 밖 AOOR
+    public static string RejectMessage(RejectReason reason, FoldError foldError);                       // v2 시그니처 (= 아래 mode Seated)
+    public static string RejectMessage(RejectReason reason, FoldError foldError, WorkshopMode mode);    // [T6]
+    public static HudData Hud(GameSnapshot s);
+    public static string InteractPrompt(string target);                   // v2 그대로 (= day 1)
+    public static string InteractPrompt(string target, int day);          // [T5] door "E: 편지 보기", table ∧ 13일 "E: 마지막 밤", bed ∧ 13일 "", 그 밖 v2
+    public const string WalkHint, TakeSheetHint, PostTutorialHint;        // v2 그대로
+    public const string BossEveHint = "테이블에서 E: 마지막 밤";            // [T6] F-013
+    public const string DragonTooWeak = "아직 모자라";                     // [T6] F-016 2단계 용 ★1
+    public static string RecognitionLine(RecognitionResult r);            // v2 그대로
+    public static string GuideTitle(GuideStep step);                      // v2 그대로
+    public static IReadOnlyList<string> SettlementLines(SettlementResult r);
+    public static IReadOnlyList<string> CounterLines(GameSnapshot s);
+    public static IReadOnlyList<string> ResultLines(GameSnapshot s);
+    public static IReadOnlyList<string> ResultButtons(GameSnapshot s);    // [T5] 첫 항목 = Enter (A3-17). 종료 아니면 빈 목록
+}
+```
+
+**거부 문구** (F-013 AC-01, 2초 토스트): SheetOnTable "테이블 위 종이를 먼저 완성하거나 버리세요" · NoSheetsLeft "오늘은 종이를 다 썼어요. 침대에서 쉬세요"(mode Boss: "종이가 더 없어요") · NotEnoughMoney "돈이 모자라요" · NoFolds "아직 접지 않았어요" · InvalidFold → `FoldTexts.ErrorMessage` (v2 C-170 규칙) · NothingToUndo "되돌릴 것이 없어요" · **AlreadyOwned "이미 가지고 있어요"**(v2 "이미 가진 페이지예요" 대체) · **NotAvailable "아직 볼 수 없어요"** · NoSheet·NoGuide·WrongMode·UnknownTarget·UnknownBook·NoRetry·RunEnded·None → "".
+
+**줄 형식** (`이름` = `ModelName`, `책` = `BookTitle`, 숫자는 InvariantCulture·구분 기호 없음, `[…]` = 조건부)
+
+| 함수 | 줄 (위에서 아래) |
+|---|---|
+| `Hud(s).Lines` | `{d}일차 / 12`(13일 `마지막 밤`) → `돈 {M}원` → [1~12일] `오늘 남은 종이 {n} / 6` → [인기 책 있음] `오늘의 인기: {책}` → [다음 할당량 있음] `다음 빚: {N}일 밤 {Q}원` → [Seated·Boss ∧ 종이] `접은 횟수 {f} · 자국 {c}` → [T6, Boss] `보스 종이 {n} · 등불 {l} · 손님 {hp}` (화면에 무엇을 보일지는 C-194/C-394 — 걷기 화면은 돈 숫자만) |
+| `SettlementLines(r)` | `{d}일차 정산` → 판매 줄마다 `{이름} ★{n} {k}번째 {P}원`(+ 인기 책이면 ` (인기)`), 없으면 `팔린 작품이 없어요` → `합계 {T}원` → [Paid] `빚 {Q}원 냄 → 남은 돈 {M}원` / [Failed] `빚 {Q}원 — 모자람 {Shortfall}원` → `정산 후 돈 {M}원` → 마지막 한 줄: 계속 ∧ NextDay ≤ 12 `내일의 인기: {책}`, NextDay 13 `마지막 밤이 밝아요`, QuotaFailed `빚을 갚지 못했어요`, Bankrupt `돈이 모자라 공방 문을 닫았어요` |
+| `CounterLines(s)` | `{d}일차 판매대`(13일 `마지막 밤 판매대`) → [인기 책] `오늘의 인기: {책}` → 진열마다 `{이름} ★{n} 일치도 {xx}% · {k}번째 · 오늘 팔면 {P}원`(P = `DisplayedPiece.Price`), 비면 `진열된 작품이 없어요`(13일 `오늘 밤은 팔지 않아요`) → [1~12일] `합계 예상 {N}원` → [T6, 13일] `등불 기름 100원`(산 뒤 `등불 기름 있음`) |
+| `ResultLines(s)` | [엔딩] `{엔딩 이름}` → `{엔딩 문구}` → [BAD-1] `{RetryChapter}장 {ChapterName}에서 멈췄어요` → [Epilogue] `EpilogueText` → `최종 돈 {M}원` → 카탈로그 순서로 완성 또는 판매가 있는 작품마다 `{이름}: ★3 a · ★2 b · ★1 c · 판매 s`(하나도 없으면 `완성한 작품이 없어요`) → `실패 {N}` → `총 판매액 {N}원` → `총 종이값 {N}원` → `총 책값 {N}원` → `총 기름값 {N}원` → `낸 빚 {count}번 · {total}원` → `다시 하기 {N}번` → [T6, 보스 시작함] `보스 종이 {used}장 · 꺼진 등불 {lost}개 · 명중 {hits}번 · 용 {★n 또는 없음}` |
+| `ResultButtons(s)` | BAD-1 [`이 장 다시 하기 ({RetryChapter}장)`, `처음부터`], BAD-2 [`마지막 밤 다시 하기`, `처음부터`], TRUE·GOOD [`처음부터`] |
+
+- 인자 null → `ArgumentNullException`(v2와 같음). 반환 목록은 읽기 전용 복사본.
+
+## C-371 v3 화면 흐름 (`Origami.Core.Screens`) — R-003, R-004, R-023, R-024, F-003, F-012 AC-09, F-015, F-016 [T5, 보스 T6]
+
+```csharp
+public enum Overlay { None = 0, PauseMenu = 1, ConfirmNewRun = 2, Settlement = 3, Result = 4, Story = 5 /* [T5] */, Letters = 6 /* [T5] */ }
+public sealed class ScreenFlow   // v2 멤버 + 아래
+{
+    public string CurrentBeatId { get; }                 // [T5] Overlay Story에서 보이는 장면, 그 밖 null
+    public IReadOnlyList<string> PendingBeatIds { get; } // [T5] 그다음 차례 (Overlay 종류 장면만)
+    public IReadOnlyList<string> LetterIds { get; }      // [T5] StoryLog 중 Rereadable 장면 (발동 순서)
+    public string SelectedLetterId { get; }              // [T5] Overlay Letters에서 고른 장면, 없으면 null
+    public bool BossEveHintVisible { get; }              // [T6] 13일 걷기 ∧ 보스 전 ∧ 이 아침에 아직 테이블 E를 안 함 (1회)
+    public CommandResult OpenBook(string bookId);        // [T5]
+    public CommandResult BuyBook(string bookId);         // [T5]
+    public CommandResult RestoreChapter();               // [T5] Overlay Result(또는 덮개 없는 종료)에서만 Core 호출, 그 밖 WrongMode. 수락 → Overlay None, 종이 변화 Reset
+    public CommandResult StartBoss();                    // [T6]
+    public CommandResult BuyLampOil();                   // [T6]
+    public void AcknowledgeStory();                      // [T5] Story → 다음 대기 장면 / (종료면) Result / None
+    public void OpenLetters();                           // [T5] Walking ∧ 덮개 없음 → Letters
+    public void SelectLetter(string beatId);             // [T5] Letters에서 LetterIds의 값만 (그 밖 무시)
+    public void CloseLetters();                          // [T5] Letters → None
+    [Obsolete] public CommandResult OpenBook();          // [shim T5→T11]
+    [Obsolete] public CommandResult BuyPage(string modelId);   // [shim T5→T11]
+    // ToggleBook: Seated·Boss에서 책 펼침이면 CloseBook, 아니면 OpenBook(null)
+}
+```
+
+- **이야기 덮개 대기열**(A3-5·A3-16): 수락된 명령의 `Beats` 중 `StoryCatalog.Find(id).Kind == Overlay`인 것을 차례로 쌓는다. 생성자·`ConfirmNewRun` 직후 S1이 Story 덮개로 열린다. `Sleep(yes)`로 Settlement 덮개가 열리면 영수증은 `AcknowledgeSettlement` 뒤에 Story로 보인다. Story 덮개가 다 닫히면 종료면 Result, 아니면 None. S9(보스 시작)·S10(2단계)·S11(승리 → 그다음 Result)도 같은 대기열. `RestoreChapter`는 대기열을 비운다.
+- 덮개(None 아님) 동안 게임 명령은 v2처럼 Core를 부르지 않고 WrongMode(A2-11). Story·Letters 포함.
+- `OpenPause`: (Walking ∨ Boss) ∧ 덮개 없음(A3-18). 메시지: v2 규칙 + 보스 2단계에서 dragon ★1 `Finish` → (Info, `DragonTooWeak`) [T6]. 거부 문구는 `RejectMessage(…, Snapshot.Mode)`.
+
+**키 표 v3** (우선순위 v2 그대로: Escape > Enter > Interact > TakeSheet > Discard > Undo > Unfold > Flip > Book > SkipGuide > StandUp > PageLeft > PageRight). v2 표에서 바뀐 줄·새 줄만:
+
+| 상황 | Escape | Enter | Interact (E) | 그 밖 |
+|---|---|---|---|---|
+| Overlay Story [T5] | AcknowledgeStory | — | AcknowledgeStory | — |
+| Overlay Letters [T5] | CloseLetters | — | CloseLetters | — (고르기는 Runtime 버튼 → `SelectLetter`) |
+| Overlay Result (또는 Mode Ended) | — | `CanRestore` ? RestoreChapter : ConfirmNewRun (A3-17) | — | — |
+| Walking | OpenPause | — | candidate == door → OpenLetters; candidate == table ∧ Day 13 → StartBoss [T6] (T5에서는 Interact(table) → WrongMode, 무음); 그 밖 Interact(candidate) | — |
+| Boss [T6] | OpenPause (끌기 중이면 Runtime이 먼저 소비) | Finish | — | TakeSheet·Discard·Undo·Unfold·Flip·Book(ToggleBook)·Page(책 펼침이면) = Seated와 같음, SkipGuide·StandUp — |
+
+## C-380 방 v3 (`Origami.Core.Room`) [T5] — R-004, CONTENT §6.1
+
+```csharp
+public static class RoomLayout   // v2 + 문
+{
+    public static Vec2 InteractPoint(string target);   // + door → (−3.0, −2.2). 그 밖 v2 그대로 (모르는 대상 → ArgumentException)
+}
+public static class Interaction
+{
+    public static string Nearest(Vec2 position);              // v2 그대로 (= Nearest(position, 1))
+    public static string Nearest(Vec2 position, int day);     // 후보 = table, bookshelf, counter, bed (day ≠ 13), door. 거리 규칙·반올림 v2와 같음,
+                                                              // 동점 table > bookshelf > counter > bed > door. day ∉ 1..13 → ArgumentOutOfRangeException
+}
+```
+- 문은 장애물을 늘리지 않는다(벽 안, CONTENT §6.1 새 소품 규칙). 시작 위치(−1.6, 0)에서 문 2.61m — 첫 화면 안내 없음(리뷰 N-4 유지).
+
+---
+
+## C-392 Runtime 책 화면 v3 (`Origami.Runtime.Book`) [T10] — F-007, F-008
+
+```csharp
+public interface IBookHost   // v3로 교체 (FakeBookHost·BookHostAdapter 같이)
+{
+    string CurrentBookId { get; } int CurrentPage { get; } IReadOnlyList<string> OwnedBookIds { get; }
+    bool BossPageAvailable { get; } int Money { get; } QuotaInfo NextQuota { get; }
+    void OpenBook(string bookId); void TurnPage(int page); void BuyBook(string bookId);
+}
+```
+- `BookPanel`: 위쪽 책등 줄(B1~B6, `BossPageAvailable`이면 BOSS) — 보유 = 밝게, 미보유 = 어둡게 + 자물쇠, 색 = `BookDefinition.ColorHex`. 누르면 `OpenBook(b)`. 쪽 = `BookPages.Get(CurrentBookId, CurrentPage, OwnedBookIds)`(캐시 키 = 책·쪽·읽을 수 있음). 잠긴 책 0쪽 = 이름·기법·회색 실루엣 4·값·"사기"(돈 < 값이면 흐리게)·`다음 빚: N일 밤 Q`(`NextQuota`), 1쪽 = "봉인됨 — 이 책을 사세요". B3 0쪽 여백 = S4 문구 + 학 표시, BOSS 0쪽 = `LastPageTitle` + S10 문구. 목차 항목 → `TurnPage(CoverPage)`.
+- 시험 훅(internal 허용): `SpineBookIds`, `ClickSpine(bookId)`, `ClickBuy()`. PlayMode 시험은 `FakeBookHost`로.
+
+## C-393 Runtime 공방 통합 v3 (`Origami.Runtime.Gameplay`) — R-004, F-002, F-003, F-012 AC-09, F-016 [T10 → T11 → T12]
+
+- 대상 후보 = `Interaction.Nearest(위치, Snapshot.Day)`. 안내 = `GameTexts.InteractPrompt(후보, Day)`. E는 v2처럼 `ScreenFlow.ProcessKeys`로(문·13일 테이블 분기는 Core 키 표 — C-371).
+- 카메라: Boss 모드 = 앉은 접기 시점(Seated와 같은 0.6초 전환, 일어서기 없음). `CursorPolicy`: 잠금 = Walking ∧ 덮개 없음(v2 그대로 — Story·Letters·Boss는 풀림).
+- `FoldHostAdapter`: Seated ∨ Boss에서 접기 허용(덮개 없음일 때).
+- `RestoreChapter`·`ConfirmNewRun` 뒤 몸 위치·시선 = 시작 포즈(−1.6, 0)·요 90°(F-012 AC-09). 판별: `LastSheetChange.Kind == Reset`의 새 일련번호.
+- 13일 덧문 열림·보스 하늘(T12), 엔딩 새벽빛(T12).
+
+## C-394 `OrigamiGui` v3 (`Origami.Runtime.UI`) — F-011 AC-08·AC-09, F-012 AC-09, F-013, F-015 AC-06, F-016 [T10 → T11 → T12]
+
+- 덮개: Story(종이 질감 카드, 문구 = `StoryCatalog.Find(CurrentBeatId).Text`, S10은 제목 `LastPageTitle`, "E / Esc: 닫기") — **T10은 카드 + 문구 + 닫기 안내(최소)**, T11이 모양 완성. Letters(목록 버튼 → `SelectLetter`, 고른 문구 표시). Settlement(`SettlementLines`, 할당량 줄 강조). Result(`ResultLines` + `ResultButtons` → 첫 버튼 `RestoreChapter`(CanRestore) / `ConfirmNewRun`).
+- 판매대 보기: `CounterLines`, 13일 "등불 기름 100" 버튼 → `BuyLampOil`(T11).
+- 안내: `BossEveHintVisible`이면 `BossEveHint`(T11). 보스 HUD(T12): 돈 자리에 보스 종이 수(종이 아이콘 + 숫자), 등불·손님 체력은 방 안 물건이 보여 줌.
+- 걷기 HUD = 동전 + 돈 한 줄(v2 C-194 그대로 — "일차·남은 종이·인기·할당량" 글자 금지, F-013 AC-03).
+
+## C-395 월드 소품 v3 (`Origami.Runtime.World`) [T10 → T11] — F-010 AC-07, F-011 AC-08, F-013 AC-03, F-015 AC-07, CONTENT §6.7·§6.10
+
+| 소품 | v3 내용 | 작업 |
+|---|---|---|
+| `CalendarView` | 13칸(1~12 + 13 달), 지난 날 X, 오늘 굵은 테두리, 3·6·9·12 동그라미 + 금액(`RunCalendar.Quotas`) + 동전, 낸 할당량(`QuotasPaidCount`) 금액 위 X | T10 |
+| `BoardView` | 오늘 인기 책 아이콘(책등 그림 + 번호 1~6 + "×1.5"), 13일 비움 | T10 |
+| `PriceTagsView` | 숫자 = `DisplayedPiece.Price`, 인기 = `Popular`(주홍 `#C0301C` + 밑줄), `CopyIndex ≥ 2` → 숫자·밑줄 불투명도 0.5, 별 = 등급 | T10 |
+| `PaperStackView` | 0~6장(보스: 보스 종이 0~11) + 꼬리표 | T10 (보스 T12) |
+| 책장 책등 (신설 `ShelfView` 또는 `WorkshopView` 안) | B1~B6 왼쪽부터, 보유 밝게 | T10 |
+| `DeskBookView` | 현재 책의 색 | T10 |
+| 이야기 소품 (신설 `StoryPropsView`) | 문 밑 편지(StoryLog에 S1), 판매대 영수증(할당량을 낸 아침, 낸 금액), 비늘(StoryLog에 S6 — 8일 아침부터 끝까지), 기름병(13일) | T11 |
+
+## C-397 효과음 v3 (`Origami.Runtime.Audio`) — F-014 AC-04·AC-04b, CONTENT §6.9 [T10 → T11 → T12, 파일 T13]
+
+- 관찰 규칙은 A2-27 그대로(수락된 명령의 공개 상태 변화만). 새 요청: `coin` 1번 = `TotalBookCost` 증가(T10)·`TotalOilCost` 증가(T11)·`Settlement.Quota.Status == Paid`(T11, 판매 동전과 별도 1번). `paper_unfold` 1번 = Overlay가 Story로 바뀜 또는 `SelectedLetterId` 바뀜(T11). `hit` = `Boss.Hp` 감소(T12, 1번), `lamp_out` = `Boss.Lamps` 감소(T12, 꺼지는 등불 위치 3D).
+- `SoundIds`에 `Hit = "hit"`, `LampOut = "lamp_out"`(T12). 파일 `Audio/Resources/Audio/hit_*.ogg`(2), `lamp_out_*.ogg`(1)은 T13 — 없으면 v2 규칙대로 `LogWarning` 한 번.
+
+## C-399 보스 연출 (`Origami.Runtime.Boss`, 신설 폴더 `Scripts/Boss/`) [T12] — F-016 AC-11, CONTENT §6.10
+
+```csharp
+public sealed class BossView : MonoBehaviour   // WorkshopView의 자식. Gameplay를 모른다 (World·Audio와 같은 규칙)
+{
+    public void Bind(ScreenFlow flow, NightLights lights);
+    public void Tick(float dt);                // WorkshopView.Tick 안에서
+    internal string ShadowModelId { get; }    // 창 그림자 판에 그린 작품 (Phase Demands = CurrentDemandId, Dragon = dragon, 보스 아님 = null)
+    internal int ScrapCount { get; }          // 남은 종이 조각 = Hp
+    internal int LampsLit { get; }            // = Boss.Lamps
+    internal bool UsesFallbackBody { get; }   // 용의 몸을 큰 윤곽 판으로 줄였는지 (자르기 순서 3)
+}
+```
+- 창 그림자 판 (−1.8, 1.5, 3.08) 1.1 × 0.9: `ModelCatalog.ReferenceState(id)`의 윤곽 다각형을 **회전 없이** 판에 맞게 키움(`Materials.Unlit`, 테두리 `#8FA8D8`, 바탕 `#090604`). HP 조각 12개(창틀 위 5·양옆 3·3·아래 1), 맞을 때 ★수만큼 0.5초 동안 떨어짐. 용의 몸 = `Demands` 작품들의 `PaperMeshBuilder` 메시를 종이 등뼈에 이은 묶음(또는 대체 판). 새벽빛 = GOOD/TRUE에서 문틈 판 `#F3E6C8`.
+- `NightLights`(C-190 보완): `public void SetLampLevel(int lampIndex, float level)` — 0 벽난로, 1 판매대 등불, 2 침대 촛불(꺼지는 순서), level 0..1을 세기·불꽃 카드에 곱한다. **빛을 더하거나 지우지 않는다**(빛 6개·그림자 2 유지, A2-30). 1초 감쇠는 `BossView.Tick`이 level을 진행.
+- `ShotPoses`: `boss_window`(1단계 그림자), `boss_dragon`(2단계) 두 행 추가(C-198, 한 작업만 고침).
+
+---
+
 ## 변경 이력
 
 | 날짜 | 작업 | 내용 |
@@ -1512,3 +2187,4 @@ public sealed class ShotTour : MonoBehaviour   // 공개 상수·Report/Entry �
 | 2026-11-29 | ORIGAMI-023 | 1인칭·밤 공방 계약. C-190 템플릿 재질(`MaterialTemplate`, `FromTemplate`)·월드 UV 상자·`Quad`; C-191 `PaperToWorld`·`TryGetPaperWorldBounds`·애니메이션 끝 일련번호, `PointerFrame.ScreenPosition`(C-195); C-193 1인칭 전면 개정(`InputFrame.Look`/`Unfocused`, `CursorPolicy` 진리표, `CameraRig` 눈높이 1.55·FOV 60/50·0.6초 전환, `Bounds.IntersectRay` 대상 점, 강조, `CharacterView`·3인칭 상수·`UpdateCutaway` 삭제); C-194 HUD = 동전 + 돈; C-195 월드 소품(신설, 종이 겹침 규칙·책 클릭 잡기 우선); C-196 = 옛 C-195 아트 파이프라인(재질 종류·맵 연결·크기 등급, CasualMale 삭제 반영); C-197 효과음(소리 요청 기록); C-198 스크린숏 포즈 표. C-180·C-192 API 변경 없음(C-180에 600초·NaN 문구 보완) |
 | 2026-11-29 | ORIGAMI-033 | 구현과 동기화(코드 변경 없음, Editor 가져오기 규칙만 추가): C-190에 025·028이 만든 공개 멤버(`Materials.TemplateKey`/`Textured`/`PaperSheet`/속성 이름 상수, `MeshFactory.Cylinder(…, metresPerTile)`, `RoomKit`, `Flicker`, `NightSky`, `NightLights` 표·`Spec`·반사 탐침, `PostVolume` 값) 추가; C-191 `PaperFrontMaterial`/`PaperBackMaterial`/`SheetRendererStatic`/`Flap`(028), `PaperToWorld` 등은 029·031 대기로 표시; C-193 `WorkshopView.Tick`(028), 7단계에 `Tick`, 강조 배율 (1.25, 1.145, 1.02), `WorldProps`/`Sound`는 029/031; C-195 구현 작업 029; C-196 Crafter 애니메이션 검사 삭제(028)·`ArtKeys` 목록; C-197 작업 번호 029→030(파일)·030→031(연결) 정정 + `amb_*` DecompressOnLoad 가져오기 약속(`AudioImportRules`); C-198 포즈 표 11행(`walk_start` 027, `fireplace`·`door_inside` 028), 몸 배치·흔들림 고정·`_rt` 참고용. 옛 이름 "025가 CharacterView 삭제"를 027로 정정. 기존 시그니처 변경 없음 |
 | 2026-11-29 | ORIGAMI-036 | 029·031·034 실제 코드와 동기화(코드 변경 없음): C-191 `ScreenPosition`·`AnimationEndSerial`/`Kind`는 만들지 않음(대신 `PaperToWorld` 광선·`IsAnimating`), internal `LastPointer`/`TopLayer`; C-193 `WorldProps`는 `Workshop.WorldProps`(앱에 없음), `Sound`는 앱 컴포넌트, 7·8단계 실제 순서, 책 닫기 키, `DebugApplyState(…, displayPieces)`; C-194 `GuiLayout` 화면 규칙(높이 1/720), `LookHint` 위치; C-195 소유·광선·`Show`/`PropSlide`·달력 3.99·가격표 `#C0301C` + 밑줄; C-197 `Bind(…, loopParent)`·`UseListener`·`Rebaseline`·`ListenerCamera`·`ClipKey`·`FireObjectName`·`MaxRequests`/`TotalRequests`·`SoundIds.IsLoop`/`FileLevelDb`/`PlayVolume`/`ReferenceLevelDb`, 책 변형 고정, 반복 소리 길이 정정(room 12 s, fire 24 s), 포커스 소리 미검증; C-198 `Pose.Display`·`calendar` 행 |
+| 2026-11-30 | ORIGAMI-042 | v3 계약 C-320~C-399 신설(책 카탈로그·책 쪽·경제 v3·진행 `Run`·엔딩 `Endings`·이야기 `Story`·`OrigamiGame` v3 명령과 거부 순서·결과/스냅숏 v3·보스 `Boss`·`RunSetup`·문구 v3·화면 흐름 v3·방 v3·Runtime 책/공방/GUI/월드/소리/보스 보완). C-120·C-130·C-150·C-151·C-160·C-170·C-171·C-180은 T5부터 C-3xx가 대체. 코드 변경 없음 |

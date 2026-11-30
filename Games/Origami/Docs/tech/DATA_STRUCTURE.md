@@ -1,4 +1,6 @@
-# Origami 데이터 구조 (v2)
+# Origami 데이터 구조 (v3 — v2 위에 D-3xx를 더함)
+
+> **v3 개정: ORIGAMI-042.** v3 데이터는 맨 아래 **D-3xx** 절이 정본이다. v2 절 중 D-110(작품 5종)·D-112(44쪽 한 권)·D-113(인기 작품)·D-114(엔딩 5종)·D-120~D-123(7일 게임 상태)은 **T5부터 D-310~D-360이 대체**한다(그 전까지 v2 코드의 기록). D-101~D-105·D-111(v2 5작품의 순서 — v3에서도 한 글자도 바뀌지 않음, CONTENT §0 C-1)·D-115·D-130·D-131·D-140은 v3에서도 유효하다(D-140 최대 곱은 D-312 참고).
 
 > 담당: architect · 기준 태스크: ORIGAMI-008, 보완 ORIGAMI-023(D-130 닫힌 방·1인칭 메모, D-131). 이전 판(ORIGAMI-002, v1 작품·런 상태)은 **대체**되었다.
 > 타입 시그니처의 정본은 `INTERFACE_CONTRACTS.md`(C-1xx). 수치의 정본은 `Docs/design/CONTENT_SPECS.md`와 `GAME_RULES.md`이고, 이 문서는 그것을 코드 데이터로 옮기는 방법을 정한다.
@@ -242,3 +244,240 @@ SaveData (version = 1)
 
 - 종이 모양은 조각 좌표가 아니라 **동작 목록**으로 저장한다(결정성 R-001: 같은 동작 → 같은 상태). 작고, 엔진 내부 표현이 바뀌어도 깨지지 않는다.
 - 불러온 값은 `OrigamiGame` 명령 검사와 같은 불변식(D-120)을 확인하고, 어긋나면 새 런으로 시작한다.
+
+---
+
+# v3 데이터 (D-3xx) — ORIGAMI-042
+
+정본 수치는 `Docs/design/CONTENT_SPECS.md` v3(§1 작품 표, §2 기준 순서, §3 책, §4.4 난이도, §5 가격·인기 책, §8 엔딩, §9.1 상수)와 `GAME_RULES.md` v3(R-022~R-026, 이야기 문구 R-024)이다. 이 절은 그것을 **코드 데이터로 옮기는 방법**과 런 상태·스냅숏의 정확한 내용을 정한다. 데이터는 v2와 같이 **Core 코드 정의**(`static readonly`, 읽기 전용 컬렉션)이고 JSON·ScriptableObject는 쓰지 않는다(v1 A-1 유지: 25작품·7책·4엔딩·11장면 — 작고, dotnet 시험이 실제 데이터로 돈다).
+
+## D-310 책 (`BookDefinition`, `BookCatalog.Books`) — CONTENT §3.1·§3.2
+
+| Order | Id | DisplayName | Price | InitiallyOwned | Sellable | Teaches (목차 1줄) | MarginBeatId | 작품 (책 순서) | PageCount | 표지 쪽 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | `B1` | 첫걸음 | 0 | true | true | 접었다 펴기, 자국 자석 | — | plane, house, envelope, hat | 27 | 2, 10, 17, 22 |
+| 2 | `B2` | 문방구 | 30 | false | true | 반 접은 직사각형, 모서리를 가운데 선으로 | — | pencil, rocket, crown, cup | 26 | 2, 8, 14, 20 |
+| 3 | `B3` | 동물 얼굴 | 60 | false | true | 삼각형 기본형, 기준 자국 | `S4` | rabbit, fox, cat, dog | 28 | 2, 8, 14, 20 |
+| 4 | `B4` | 바다 | 100 | false | true | 위 1겹만 접기, 연 기본형 맛보기 | — | sailboat, fish, whale, boat | 26 | 2, 7, 13, 19 |
+| 5 | `B5` | 연 접기 | 200 | false | true | 연 기본형, 기준점에 맞춘 꼭짓점 | — | icecream, tie, penguin, bird | 29 | 2, 9, 16, 22 |
+| 6 | `B6` | 여름밤 | 200 | false | true | 방석 기본형, 다이아몬드 기본형, 위 1·2겹 | — | blintz, tulip, star, cicada | 41 | 2, 10, 17, 29 |
+| 7 | `BOSS` | 마지막 쪽 | 0 | false | false | "" | `S10` | dragon | 12 | 2 |
+
+- 쪽 배치(책마다 같은 틀): [0 목차 (BOSS: 메모 `Note`)][1 접기 기호] + 작품마다 [표지, 1단계 … N단계, 완성]. 단계 n 쪽 = 표지 + n, 완성 = 표지 + N + 1. PageCount = 2 + Σ(N + 2). 위 표의 쪽 수·표지 쪽은 **작품이 다 들어온 뒤**의 값이다(T3 시점 B3 = [dog] → 10쪽 등; 공식 계산이므로 자료를 더하면 저절로 맞다).
+- 책 합계 590(B2~B6). 가격의 정본은 CONTENT §3.1(브리프 B5 150 → 200).
+- `ColorHex`: 7권이 서로 다른 색, 보유/미보유는 Runtime이 밝기로 구별(CONTENT §3.3). T3은 임시 색을 넣고 T13(content-designer)이 CONTENT §6.5 팔레트에서 확정한다(A3-13).
+- 책장 순서 = Order(B1 왼쪽). 책상 위 책 = `GameSnapshot.CurrentBookId`.
+
+## D-311 작품 (`ModelDefinition`, `ModelCatalog.Models`) — CONTENT §1·§4.4
+
+| 필드 | 값의 출처 | 비고 |
+|---|---|---|
+| `Order` | `ModelCatalog.Models` 안 위치 + 1 (계산) | 리터럴로 쓰지 않는다. 카탈로그 순서 = B1 → B6 책 순서, 책 안 순서, dragon 마지막 (R-012 동점) |
+| `Id` | CONTENT §1 ID (`ModelIds` 상수) | 영문 소문자 고정 |
+| `DisplayName` | CONTENT §1 "이름" | |
+| `BookId` | CONTENT §1 "책" | dragon = `BOSS` |
+| `BasePrice` | CONTENT §1 "기본가" | dragon 0 (팔지 않음). 바뀐 v2 값: tulip 12 → 36, cicada 26 → 52 |
+| `Difficulty` | CONTENT §4.4 "책 난이도" ★ 수 | dragon: §4.4의 dragon 행 |
+| `Techniques` | CONTENT §1 "접기 개요" | 표시용 |
+| `CoverRotationDeg` | tulip·cicada 45, 그 밖 0 | T13이 표지 보기 좋게 조정 가능(판정 무관) |
+| `Steps` / `StepTexts` | CONTENT §2 표 (D-312) | `StepTexts[i]` = "책 설명" 열 그대로 |
+| `ActionCount` / `FoldCount` | Steps에서 계산 | CONTENT §1 "동작 (접기 + 접었다 펴기)"와 같아야 함 (시험) |
+
+- 기준 상태·도해·판정 기준 윤곽은 하드코딩하지 않는다(v2 원칙). `ModelDefinition.ReferenceState`/`StateBeforeStep`은 Steps를 Core 엔진(`FoldPlanner.Apply`)에 적용해 한 번 계산한다(인스턴스 `Lazy`).
+
+## D-312 기준 접기 순서 25개의 코드 표현 — CONTENT §2, `balance_check.py` (`REF`, `V3_NEW`)
+
+**파일**: 책마다 `G/Core/Catalog/Books/` 아래 internal 정적 클래스 하나 — `Book1.cs` … `Book6.cs`, `BossBook.cs`(dragon). 공통 도우미는 `BookAuthoring.cs`(T3). 공개 타입 없음(네임스페이스 `Origami.Core.Catalog.Books`).
+
+```csharp
+// G/Core/Catalog/Books/BookAuthoring.cs (internal, T3 — 이후 작업은 이 API를 바꾸지 않는다)
+internal sealed class ModelDraft { Id, DisplayName, BasePrice, Difficulty, Techniques, CoverRotationDeg, FoldStep[] Steps, string[] Texts }
+internal sealed class BookDraft  { Id, DisplayName, Price, Teaches, MarginBeatId, ColorHex, ModelDraft[] Models }
+internal static class BookAuthoring
+{
+    internal static readonly double T = Math.Sqrt(2) - 1;      // Python TQ = S2 − 1 (같은 연산 순서 → 같은 비트)
+    internal static readonly Vec2 C = new Vec2(-1, -1), A = new Vec2(-1, 1), B = new Vec2(1, -1), TR = new Vec2(1, 1), O = new Vec2(0, 0);
+    internal static Vec2 V(double x, double y);
+    internal static FoldStep F(Vec2 g, Vec2 d, bool mountain = false, int layers = 0);   // = FoldStep.Fold
+    internal static FoldStep Cr(Vec2 g, Vec2 d, int layers = 0);                         // = FoldStep.Crease
+    internal static FoldStep[] Tri { get; }     // Python _TRI  = [F(TR, C)]
+    internal static FoldStep[] Half { get; }    // Python _HALF = [F(A, (−1,−1))]
+    internal static FoldStep Diag { get; }      // Python _DIAG = Cr(A, B)
+    internal static FoldStep[] Kite { get; }    // Python _KITE = [Cr(B, A), F(A, (T, T)), F(B, (T, T))]
+    internal static FoldStep KiteHalf { get; }  // Python _KHALF = F((1, 2*T − 1), (2*T − 1, 1))
+    internal static FoldStep[] Blintz { get; }  // Python _BLZ = [Cr(C, TR), Cr(B, A), F(C, O), F(B, O), F(TR, O), F(A, O)], O = (0, 0)
+    internal static FoldStep[] Concat(params object[] parts);   // FoldStep / FoldStep[]를 이어 붙임
+}
+```
+
+**수치 규칙** (CONTENT §0 C-5, §2 머리말 "C# 카탈로그는 같은 식을 쓰거나 Python 값과 1e-9 안에서 같아야 한다")
+
+| 종류 | C# 표현 | 해당 |
+|---|---|---|
+| v2 5작품 | **v2 D-111 그대로**(k = 1 − √2·x₀ = 2·tan(π/8) 계산값, tulip·cicada 6자리 리터럴) | plane, house, dog, tulip, cicada |
+| CONTENT §2에 숫자로 적힌 놓는 점(Python `_fl`의 `_r6` 6자리 반올림 값, 또는 손으로 정한 값) | **리터럴 그대로**(표의 숫자). C#에서 대칭점을 다시 계산하거나 반올림하지 않는다 | hat (0.2, 0.2), rabbit (−1.362353, 0.430588)…, star (±0.88, ±0.88), dragon 7·8단계 (∓0.1, ∓0.1) 등 |
+| t가 든 점(연 기본형·용) | **식**: `T`, `2 * T - 1`, `1 - 2 * T`, `-T` (Python과 같은 연산 순서) | whale·icecream·tie·penguin·bird·dragon의 (t, t), 연 옆 꼭짓점 (1, 2t − 1)·(2t − 1, 1), dragon 4~6단계 |
+| 자석 고정값(Python `_snapfix`) | **Python `repr` 17자리 리터럴**: cup 3단계 놓는 점 (−1.0, −0.17222500000000007), 4단계 (−0.17224236271461257, −0.16686360645793874). 주석에 출처 명령(`cd Games/Origami/Docs/design && python3 -I -c "import balance_check as bc; print(bc.REF['cup'])"`) | cup만 |
+
+- 시험(작품 묶음 작업마다): ① 각 단계 `LineOnPaper`가 CONTENT §2 "선" ±1e-4, ② 각 단계 정확 입력의 `DropSnap.Snap` 종류 = "자석" 열이고 접는 선이 바뀌지 않음(±1e-5), ③ `ActionCount`·`FoldCount` = §1, ④ 기준 순서 그대로 `Ref(m)` = m ★3(일치도 1 ± 0.005), ⑤ 새 작품과 이미 있는 작품의 일치도 = §4.1 ±0.01·< 0.80, ⑥ cup 3·4단계 놓는 점 = 위 리터럴(Python 대조 1e-9), ⑦ 위 N겹 작품(sailboat·tulip·star·cicada)은 그 단계를 전체 겹으로 바꾸면 구겨진 종이(§4.2).
+- `StepTexts`는 CONTENT §2 "책 설명" 그대로. T13이 다듬으면 CONTENT·`V3_TEXT`·C# 세 곳을 같이 고친다(`check_content_tables.py` OK).
+- 정수 범위: 판매가 최대 곱 52 × 150 × 150 = 1,170,000(int 안), 포화 곱 117 × 100. (D-140의 v2 값 585,000 대체.)
+
+## D-313 책 쪽 내용 (`BookPages.Get(책, 쪽, 보유 책)`) — R-010, CONTENT §3.2
+
+- 쪽 **내용**은 상태가 아니라 순수 함수 결과다(v2와 같음, Runtime이 (책, 쪽, 읽을 수 있음)으로 캐시). 게임 상태는 책마다 **현재 쪽**(짝수)만 가진다(D-320).
+- 0쪽 `BookContents` = (책 ID, 이름, Teaches, Price, Owned, Buyable, MarginBeatId, ColorHex, Entries[작품 ID·이름·책 안 표지 쪽·기준 상태 실루엣·표지 회전]). 잠긴 책 표지의 "다음 할당량"은 Book 데이터가 아니라 Runtime이 `GameSnapshot.NextQuota`로 그린다(C-392).
+- 단계 쪽 도해 계산은 v2 C-160 그대로(직전 상태 = `StateBeforeStep(n)`, 선 = `LineOnPaper`, 자석·기준점 = `DropSnap.Snap`).
+
+## D-314 인기 책 (`BookCatalog.PopularBookByDay`) — CONTENT §5, R-015
+
+| 일차 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 인기 책 | B1 | B2 | B1 | B3 | B2 | B4 | B3 | B5 | B4 | B6 | B5 | B6 | (없음) |
+
+- 판매가 표(CONTENT §5, 24 × 3 × 2 × 3칸)는 데이터가 아니라 `Pricing`·`NightRules` 공식의 결과다. T4가 표의 기본가 리터럴로 공식 전 칸을, T9가 `ModelCatalog` 기본가로 다시 전 칸을 시험한다.
+
+## D-315 할당량 (`RunCalendar.Quotas`) — R-022, CONTENT §9.1
+
+| Number | Night | Amount | 누적 |
+|---|---|---|---|
+| 1 | 3 | 30 | 30 |
+| 2 | 6 | 100 | 130 |
+| 3 | 9 | 260 | 390 |
+| 4 | 12 | 610 | 1000 (= `RuleConstants.DebtTotal`) |
+
+- 장: 1장 「빚」 1~3일, 2장 「귀와 꼬리」 4~6일, 3장 「지느러미와 날개」 7~9일, 4장 「머리」 10~12일, 5 = 마지막 밤 「마지막 주름」 13일(`RunCalendar.FinalChapter`). 장 이름 문자열은 `GameTexts.ChapterName`(C-370).
+
+## D-320 런 상태 v3 (`OrigamiGame` 내부, `GameSnapshot`으로만 노출) — R-002, R-020, R-023
+
+**`RunData`(internal) — 장 스냅숏에 그대로 복사되는 것** (R-023 "스냅숏에 드는 것" + HasSat)
+
+| 개념 | 스냅숏 필드 (C-351) | 타입 | `NewRun` 값 (R-002) |
+|---|---|---|---|
+| 일차 | `Day` | int 1..13 | 1 |
+| 돈 | `Money` | int ≥ 0 | 20 |
+| 오늘 남은 종이 | `SheetsLeft` | int 0..6 (13일 0) | 6 |
+| 보유 책 | `OwnedBookIds` | Order 순 목록 | [B1] |
+| 현재 책 | `CurrentBookId` | 책 ID (BOSS 가능) | B1 |
+| 책별 현재 쪽 | `BookPage` / `PageOf(b)` | 책 7권 × 짝수 int | 모두 0 |
+| 첫 종이 무료 남음 | `FreeSheetAvailable` | bool | true |
+| 튜토리얼 끝 | `TutorialFinished` | bool | false |
+| 앉은 적 있음 | `HasSat` | bool | false |
+| 완성 수 | `Completions` | `CompletionCounts` (작품 × ★1~★3) | Empty |
+| 판매 수 | `Sales` | `SalesCounts` | Empty |
+| 실패 수 | `FailureCount` | int (1~12일 구겨짐 + 버림) | 0 |
+| 총 판매액 / 종이값 / 책값 / 기름값 | `TotalSales` / `TotalPaperCost` / `TotalBookCost` / `TotalOilCost` | int | 0 |
+| 낸 할당량 수 / 합계 | `QuotasPaidCount` / `QuotasPaidTotal` | int 0..4 / 0..1000 | 0 / 0 |
+| 이야기 기록 | `StoryLog` | 장면 ID 목록 (발동 순서) | [S1, S2] |
+| 등불 기름 | `LampOil` | bool | false |
+
+**장면 상태 — 스냅숏 밖** (스냅숏 시점의 값은 늘 오른쪽 열이므로 되돌릴 때 이 값으로 둔다)
+
+| 개념 | 필드 | 스냅숏 시점 / `RestoreChapter` 뒤 |
+|---|---|---|
+| 모드 | `Mode` | Walking |
+| 책 펼침 | `BookOpen` | false |
+| 테이블 위 종이 | `Sheet` (+ 내부 `FoldSession`·튜토리얼 종이·가이드 끔·단계 점수) | null |
+| 오늘 진열 | `Display` | 빈 목록 |
+| 보스 | `Boss` | null (보스 시작 안 함) |
+| 종료 | `EndReason` / `EndingId` / `Epilogue` | None / null / false |
+
+**다시 하기 — 스냅숏 밖, `RestoreChapter`가 되돌리지 않음**: 마지막 스냅숏(`RunData` 복제본 1개), 그 장 번호(`RetryChapter` 1..5), 다시 하기 횟수(`RetryCount`). `NewRun`은 셋 다 초기화(스냅숏 = 새 1장, 횟수 0).
+
+- 파생 값(저장하지 않음): `Chapter` = `ChapterOf(Day)`, `PopularBookId` = `PopularBookId(Day)`, `NextQuota` = `NextQuota(Day)`, `OwnedModelIds` = `ModelIdsOf(OwnedBookIds)`, `BookVisible`, `BossPageAvailable`, `CanRestore`, `IsEnded`.
+- 불변식: `Money = 20 + TotalSales − TotalPaperCost − TotalBookCost − TotalOilCost − QuotasPaidTotal`(R-020), `Money ≥ 0`, 모든 현재 쪽 짝수, 종료 ⇔ 엔딩 ⇔ 모드 Ended.
+- `RunData.Clone()`은 목록·배열을 깊게 복사한다(`CompletionCounts`·`SalesCounts`·`PaperState`는 불변이라 참조 공유 가능). 시험: 스냅숏 필드를 모두 건드리는 런(책 2권 사기·두 책의 쪽 넘기기·튜토리얼 끝·완성·판매·실패·종이값·할당량·S4)을 4일 아침까지 진행 → 9일 밤 실패 → `RestoreChapter` 값 = 같은 명령 열을 새 게임에 4일 아침까지 다시 적용한 값(다시 하기 횟수 제외, `GameSnapshot` 공개 프로퍼티 전부).
+
+## D-321 진열 작품 v3 (`DisplayedPiece`)
+
+- (ModelId, BookId, Grade ★1~★3, Score, Percent, Shape = 완성 순간의 `PaperState`, CopyIndex k, Popular, Price). k·Popular·Price는 진열 순간 `NightRules.Price(진열 + 이 작품, 오늘 인기 책)`의 마지막 값으로 정하고 바뀌지 않는다(A3-7, R-015 "놓은 뒤 바뀌지 않음"). 판매대 칸 = 진열 순서(최대 6).
+
+## D-322 정산 v3 (`SettlementResult`, `SaleLine`, `QuotaOutcome`)
+
+- 줄 = (ModelId, BookId, Grade, Popular, CopyIndex, Price) × 진열 순. `Total`, `Quota`(None / Paid(번호·밤·금액) / Failed(+ Shortfall)), `MoneyAfter`(할당량 뒤), `EndReason`(None / QuotaFailed / Bankrupt), `NextDay`, `NextPopularBookId`.
+- 예(F-011 AC-07): 1일 [house ★2, house ★3, house ★1] → 줄 3개 k = 1·2·3, 가격 12·10·2, 합계 24, 할당량 None, 정산 후 40. F-001 AC-08 3일 밤 → 줄 0개, 0, Paid(1, 3, 30), 12, NextDay 4.
+
+## D-325 기록과 결과 화면 (R-020 v3, F-012 AC-08)
+
+| 기록 | 필드 | 종료 전에 끝난 런(보스 전)의 값 |
+|---|---|---|
+| 최종 돈 | `Money` | |
+| 작품별·등급별 완성 수 | `Completions` | |
+| 작품별 판매 수 | `Sales` | |
+| 실패 수 | `FailureCount` | |
+| 총 판매액·종이값·책값·기름값 | `TotalSales`·`TotalPaperCost`·`TotalBookCost`·`TotalOilCost` | |
+| 보유 책 | `OwnedBookIds` | |
+| 낸 할당량 수·합계 | `QuotasPaidCount`·`QuotasPaidTotal` | |
+| 다시 하기 횟수 | `RetryCount` | |
+| 보스 기록 | `Boss.SheetsUsed`·`LampsLost`·`Hits`·`DragonGrade` | `Boss` null → "없음" |
+
+- 예(F-012 AC-08): F-001 AC-05 런(Bankrupt) = 최종 돈 0, 실패 11, 판매액 0, 종이값 20, 낸 할당량 0, 다시 하기 0, 용 등급 없음.
+
+## D-335 엔딩 (`Endings.EndingCatalog`) — R-018 v3, CONTENT §8
+
+| Priority | Id | DisplayName | Retry | 조건 (코드 `EndingRules`) |
+|---|---|---|---|---|
+| 1 | `BAD-1` | 빚 | Chapter | QuotaFailed ∨ Bankrupt |
+| 2 | `BAD-2` | 접힌 밤 | LastNight | BossLost |
+| 3 | `TRUE` | 날아오른 용 | None | BossWon ∧ 용 ★3 ∧ 보유 책 6 |
+| 4 | `GOOD` | 새벽 | None | BossWon |
+
+- `Text` = GAME_RULES R-018 표의 문구(= CONTENT §8) 그대로, 덧붙는 줄 `EpilogueText` = 「공방의 등불은 그 뒤로도 꺼지지 않았다.」(GOOD·TRUE ∧ 돈 ≥ 300). 문구의 따옴표 「」는 GAME_RULES 표기이며 코드 문자열에는 넣지 않는다(본문만). 엔딩 문구 4개 + 덧붙는 줄 = 188자(R-024 글 분량).
+
+## D-340 이야기 장면 (`Story.StoryCatalog.Beats`) — R-024
+
+| Order | Id | Trigger (TriggerNumber / TriggerBookId) | Kind | Rereadable | Text |
+|---|---|---|---|---|---|
+| 1 | S1 | DayMorning (1) | Overlay | 예 | R-024 S1 문구 |
+| 2 | S2 | DayMorning (1) | Prop | 아니오 | "" |
+| 3 | S3 | QuotaPaid (1) | Overlay | 예 | R-024 S3 |
+| 4 | S4 | BookFirstOpen ("B3") | Margin | 아니오 | R-024 S4 |
+| 5 | S5 | QuotaPaid (2) | Overlay | 예 | R-024 S5 |
+| 6 | S6 | DayMorning (8) | Prop | 아니오 | "" |
+| 7 | S7 | QuotaPaid (3) | Overlay | 예 | R-024 S7 |
+| 8 | S8 | QuotaPaid (4) | Overlay | 예 | R-024 S8 |
+| 9 | S9 | BossIntro | Overlay | 아니오 | R-024 S9 |
+| 10 | S10 | BossPhase2 | Overlay | 아니오 | R-024 S10 |
+| 11 | S11 | BossWin | Overlay | 아니오 | R-024 S11 |
+
+- 문구는 GAME_RULES R-024 표의 「」 안 본문 그대로(낫표 제외). 문구 있는 9개 합 339자(F-015 AC-01 시험 — 낫표를 빼고 `string.Length`로 셈: S1 80 · S3 20 · S4 45 · S5 26 · S7 21 · S8 42 · S9 72 · S10 23 · S11 10, ORIGAMI-042가 GAME_RULES 표에서 잰 값).
+- 발동 기록은 `RunData.StoryLog`(스냅숏 안) — 되돌린 뒤 같은 조건이 다시 일어나면 다시 발동한다(R-024). 발동 지점은 C-350(NewRun, 정산의 할당량·새 아침, Interact(bookshelf)·OpenBook의 B3, StartBoss, 보스 Finish).
+- 덮개 대기열·편지 다시 보기는 `ScreenFlow` 상태(스냅숏 밖, A3-5).
+
+## D-350 보스 상태 (`Boss.BossState`) — R-025, R-026, CONTENT §9.4
+
+| 필드 | 시작값 (`BossRules.Start`) | 바뀌는 때 |
+|---|---|---|
+| `Phase` | Demands | Hp가 0이 된 `Finish` → Dragon |
+| `Hp` | 12 (`RuleConstants.BossHp`) | 맞힘마다 −★(0에서 멈춤) |
+| `Lamps` | 3 | 틀림마다 −1 (꺼지는 순서: 벽난로 → 판매대 등불 → 침대 촛불, Runtime) |
+| `SheetsLeft` / `SheetsTotal` | 9 / 9 (기름 있으면 11 / 11) | `TakeSheet` −1 |
+| `Demands` | `DemandList(판매 수)` 4개 | 바뀌지 않음 |
+| `DemandIndex` / `CurrentDemandId` | 0 / Demands[0] | 맞힘마다 다음(순환) / Dragon이면 null |
+| `Hits` / `SheetsUsed` / `LampsLost` | 0 | 맞힘 / 종이 / 틀림 |
+| `DragonGrade` | None | 승리 때 ★2·★3 |
+| `Won` / `Lost` | false | 용 ★2 이상 / 등불 0 ∨ (종이 0 ∧ 테이블 빔) |
+
+- 보스 상태는 스냅숏 밖이다(보스 전야 스냅숏은 보스 전). `BAD-2 → RestoreChapter` = 13일 아침, 보스 null, 기름 없음(F-016 AC-10).
+
+## D-360 시험 시작 상태 (`RunSetup` → `new OrigamiGame(setup)`) — FEATURE "공통 표기", A3-8
+
+입력 (d, M, 책, 판매 수) → d일 아침 걷기 상태:
+
+| 필드 | 값 |
+|---|---|
+| 일차 / 돈 / 보유 책 / 판매 수 | d / M / 책(Order 순) / 판매 수 (없으면 Empty) |
+| 오늘 남은 종이 | d == 13 ? 0 : 6 |
+| 낸 할당량 | `RunCalendar.PaidBefore(d)`: 수 = 개수, 합계 = 금액 합 |
+| 총 책값 | Σ 보유 책 값 |
+| 총 판매액 / 총 종이값 | x = M − 20 + 총 책값 + 낸 할당량 합계; x ≥ 0이면 (x, 0), 아니면 (0, −x) — 돈 불변식이 서게 |
+| 총 기름값·실패 수·완성 수 | 0 / 0 / Empty |
+| 이야기 기록 | [S1, S2] + 낸 할당량 번호의 영수증(S3·S5·S7·S8 순) + (d ≥ 8이면 S6), **표 순서**(S4 없음) |
+| 그 밖 | `NewRun` 값 (첫 종이 무료 남음, 튜토리얼 끝 아님, 앉은 적 없음, 현재 책 B1·쪽 0, 기름 없음) |
+| 마지막 스냅숏 | 이 상태, 장 = `ChapterOf(d)` (13 → 5), 다시 하기 0 |
+
+- 예: `Day(12, 610, {B1})` → 낸 할당량 3번·390, 총 판매액 = 610 − 20 + 0 + 390 = 980, 이야기 [S1, S2, S3, S5, S6, S7]. `Day(2, 0, {B1})` → 총 판매액 0, 총 종이값 20. `Eve(150, {B1}, {plane 10, house 3})` → 13일, 남은 종이 0, 낸 할당량 4번·1000, 이야기 [S1, S2, S3, S5, S6, S7, S8].
+
+## D-370 저장 (v3: 없음)
+
+- D18: 디스크 저장·불러오기는 v3 범위 밖(자르기 목록의 자동 저장). 장 다시 하기는 D-320의 메모리 스냅숏만. 나중에 저장을 넣으면 D-170 방침(JSON DTO, 종이 = 동작 목록)에 `RunData` 필드(D-320 표)와 마지막 스냅숏·다시 하기 횟수를 더한다(architect 작업).

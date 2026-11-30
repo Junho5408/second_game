@@ -8,7 +8,7 @@ using static Origami.Tests.Game.GameScenarios;
 namespace Origami.Tests.Game
 {
     // F-007 AC-03~AC-07 (books, current book and pages, locked books, S4 — R-010, R-024) and F-008 AC-01~AC-03, AC-05 before the
-    // boss (buying books, R-013, R-014). F-008 AC-04 (pencil · cup) is T7; the boss part of AC-05 is T6. Page numbers come from
+    // boss (buying books, R-013, R-014). F-008 AC-04 (pencil · cup) is T7; the boss part of AC-05 is F016BossTests. Page numbers come from
     // BookDefinition (A3-15) except the B1 literals of CONTENT §3.1.
     public class F007F008BookTests
     {
@@ -236,7 +236,7 @@ namespace Origami.Tests.Game
             CollectionAssert.AreEqual(BookIds.Shelf, g.Snapshot.OwnedBookIds);
             Ok(g, g.CloseBook());
             Assert.AreEqual(WorkshopMode.Walking, g.Snapshot.Mode);
-            // StartBoss and the boss-mode rejection of BuyBook come with T6.
+            // StartBoss and the boss-mode rejection of BuyBook: F016BossTests.F008_AC05_BuyTheSixthBookOnTheEve_ThenNoBuyingDuringTheBoss.
         }
 
         [Test]

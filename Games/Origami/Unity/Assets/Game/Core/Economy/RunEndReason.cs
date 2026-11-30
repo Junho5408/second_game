@@ -8,8 +8,10 @@ namespace Origami.Core.Economy
         /// <summary>Run in progress.</summary>
         None = 0,
         /// <summary>
-        /// v2 only (7-day run, rule removed in v3 — never produced). Kept by ORIGAMI-046 only because the T4 test
-        /// <c>GT/Endings/EndingRulesTests</c> (outside its file scope) still names it; delete it with that test line (A3-9).
+        /// v2 only (7-day run, rule removed in v3 — never produced, named by no Core / Runtime code or Core test logic). To be
+        /// deleted (A3-9, value 1 left empty): ORIGAMI-047 moved <c>GT/Endings/EndingRulesTests</c> to <c>(RunEndReason)1</c>; the
+        /// last reference is the surface pin in <c>GT/Economy/EconomySurfaceTests</c> (outside ORIGAMI-047's file scope), which must
+        /// drop "Completed=1" in the same commit as this member.
         /// </summary>
         Completed = 1,
         /// <summary>Money &lt; paper cost at the start of a new day (R-017) → BAD-1.</summary>

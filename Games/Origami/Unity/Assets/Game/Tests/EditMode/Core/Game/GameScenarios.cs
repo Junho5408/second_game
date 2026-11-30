@@ -22,7 +22,8 @@ namespace Origami.Tests.Game
 
         /// <summary>
         /// C-350 invariants: money ≥ 0, money = 20 + sales − paper − books − oil − paid quotas (R-020), 1 ≤ day ≤ 13,
-        /// 0 ≤ sheets ≤ 6 (day 13: 0), every book's page even, ended ⇔ ending ⇔ mode Ended, derived values consistent.
+        /// 0 ≤ sheets ≤ 6 (day 13: 0), boss sheets 0..11, every book's page even, ended ⇔ ending ⇔ mode Ended, derived values
+        /// consistent.
         /// </summary>
         public static void CheckInvariants(OrigamiGame game)
         {
@@ -43,6 +44,20 @@ namespace Origami.Tests.Game
             Assert.That(s.QuotasPaidCount, Is.InRange(0, 4));
             Assert.That(s.RetryChapter, Is.InRange(1, 5));
             Assert.AreEqual(s.IsEnded && s.EndReason != RunEndReason.BossWon, s.CanRestore);
+            // [T6] boss: boss sheets 0..11, the boss exists in boss mode and on day 13 only, boss endings ⇔ the boss is over
+            if (s.Mode == WorkshopMode.Boss) Assert.IsNotNull(s.Boss, "boss mode has a boss state");
+            if (s.Boss != null)
+            {
+                Assert.AreEqual(RuleConstants.BossDay, s.Day, "boss only on day 13");
+                Assert.That(s.Boss.SheetsLeft, Is.InRange(0, RuleConstants.BossSheets + RuleConstants.LampOilBossSheets), "boss sheets");
+                Assert.That(s.Boss.Lamps, Is.InRange(0, RuleConstants.BossLamps));
+                Assert.That(s.Boss.Hp, Is.InRange(0, RuleConstants.BossHp));
+                Assert.AreEqual(s.Boss.Won, s.EndReason == RunEndReason.BossWon, "won ⇔ BossWon");
+                Assert.AreEqual(s.Boss.Lost, s.EndReason == RunEndReason.BossLost, "lost ⇔ BossLost");
+                Assert.AreEqual(s.Boss.IsOver, s.IsEnded, "boss over ⇔ ended");
+            }
+            Assert.AreEqual(s.Boss != null && s.Boss.Phase == Origami.Core.Boss.BossPhase.Dragon && !s.Boss.IsOver, s.BossPageAvailable);
+            if (s.Sheet != null && s.Mode == WorkshopMode.Boss) Assert.IsFalse(s.Sheet.IsTutorial, "A3-6");
         }
 
         public static CommandResult Ok(OrigamiGame game, CommandResult r, string what = "")

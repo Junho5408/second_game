@@ -12,7 +12,8 @@ namespace Origami.Tests.Qa
     /// QA ORIGAMI-010: black-box command driver for <see cref="OrigamiGame"/> written by QA from FEATURE_SPECS "공통 표기"
     /// (Sit, Stand, Ref, Var, Waste, Night). Folding sequences come from the QA transcription of CONTENT §2 (<see cref="V2SpecBook"/>),
     /// not from ModelCatalog or the developer's GameScenarios. Every command is followed by an invariant check (C-350 / R-020 v3),
-    /// and every rejection is checked to leave the snapshot reference unchanged with no story beats (R-019). (v3 migration: ORIGAMI-046.)
+    /// and every rejection is checked to leave the snapshot reference unchanged with no story beats (R-019). (v3 migration: ORIGAMI-046;
+    /// boss night / lamp oil: ORIGAMI-047.)
     /// </summary>
     internal static class WsDriver
     {
@@ -22,7 +23,7 @@ namespace Origami.Tests.Qa
 
         /// <summary>
         /// C-350 invariants: money ≥ 0, R-020 v3 money identity (sales − paper − books − oil − paid quotas), 0 ≤ sheets ≤ 6 (day 13: 0),
-        /// 1 ≤ day ≤ 13, even page inside the current book.
+        /// 1 ≤ day ≤ 13, even page inside the current book; [T6] boss sheets 0..11, a boss only on day 13, boss over ⇔ ended.
         /// </summary>
         public static void Inv(OrigamiGame g, string ctx = "")
         {
@@ -37,6 +38,13 @@ namespace Origami.Tests.Qa
             Assert.That(s.BookPage, Is.InRange(0, Origami.Core.Catalog.BookCatalog.Find(s.CurrentBookId).PageCount - 1), ctx + " page range");
             Assert.That(s.IsEnded, Is.EqualTo(s.Mode == WorkshopMode.Ended), ctx + " ended <=> mode Ended");
             Assert.That(s.EndingId == null, Is.EqualTo(!s.IsEnded), ctx + " ending only when ended");
+            if (s.Mode == WorkshopMode.Boss) Assert.That(s.Boss, Is.Not.Null, ctx + " boss mode has a boss");
+            if (s.Boss != null)
+            {
+                Assert.That(s.Day, Is.EqualTo(13), ctx + " boss on day 13");
+                Assert.That(s.Boss.SheetsLeft, Is.InRange(0, 11), ctx + " boss sheets 0..11");
+                Assert.That(s.Boss.IsOver, Is.EqualTo(s.IsEnded), ctx + " boss over <=> ended");
+            }
         }
 
         public static CommandResult Ok(OrigamiGame g, Func<OrigamiGame, CommandResult> cmd, string ctx = "")
@@ -126,6 +134,24 @@ namespace Origami.Tests.Qa
         {
             if (g.Snapshot.Mode == WorkshopMode.Seated && !g.Snapshot.BookOpen) Ok(g, x => x.OpenBook(null), "open book");
             Ok(g, x => x.BuyBook(bookId), "buy " + bookId);
+        }
+
+        /// <summary>FEATURE "공통 표기" Eve(M, 책, 판매 수) = Day(13, M, 책) with sales counts (C-360). [T6]</summary>
+        public static OrigamiGame Eve(int money, string[] books, params (string Model, int Count)[] sales)
+        {
+            var g = new OrigamiGame(new RunSetup(13, money, books,
+                sales.Select(x => new System.Collections.Generic.KeyValuePair<string, int>(x.Model, x.Count))));
+            Inv(g, "Eve setup");
+            return g;
+        }
+
+        /// <summary>Eve(money, {B1}) → StartBoss: boss mode, phase 1, 9 boss sheets (R-025). [T6]</summary>
+        public static OrigamiGame BossNight(int money = 150)
+        {
+            var g = Eve(money, new[] { "B1" });
+            Ok(g, x => x.StartBoss(), "StartBoss");
+            Assert.That(g.Snapshot.Mode, Is.EqualTo(WorkshopMode.Boss));
+            return g;
         }
 
         /// <summary>FEATURE "공통 표기" Day(d, M, 책) test start state (C-360).</summary>

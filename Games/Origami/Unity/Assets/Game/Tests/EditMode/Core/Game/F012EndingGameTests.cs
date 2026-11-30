@@ -8,8 +8,9 @@ using static Origami.Tests.Game.GameScenarios;
 namespace Origami.Tests.Game
 {
     // F-012 AC-03~AC-08 at game level before the boss (R-018, R-020, R-023): RestoreChapter to chapters 1 and 2, rejections,
-    // repeated retries, the result records. AC-01/AC-02 are the pure Endings/EndingRulesTests (T4); NoRetry after a won boss
-    // night (AC-06) and the boss records come with T6. The full "restore = replay" scenarios of D-320 are R023RestoreTests.
+    // repeated retries, the result records. AC-01/AC-02 are the pure Endings/EndingRulesTests (T4) and, at game level (TRUE / GOOD /
+    // epilogue / BAD-2), F016BossTests (T6), which also has NoRetry after a won boss night (AC-06, also below). The full
+    // "restore = replay" scenarios of D-320 are R023RestoreTests.
     public class F012EndingGameTests
     {
         private static OrigamiGame Ac03Run()
@@ -88,7 +89,20 @@ namespace Origami.Tests.Game
             Times(3, () => Night(g));
             Ok(g, g.RestoreChapter());
             Rejected(g, x => x.RestoreChapter(), RejectReason.WrongMode, "성공 직후 다시");
-            // NoRetry needs a won boss night (EndReason BossWon) — T6 (F-012 AC-06 second clause).
+        }
+
+        [Test]
+        public void F012_AC06_NoRetry_AfterTheF016AC02Win()
+        {
+            // F-012 AC-06 second clause [T6]: 보스 승리(F-016 AC-02) 뒤 RestoreChapter → NoRetry (no RunEnded check, R-023).
+            var g = Eve(150, new[] { BookIds.B1 }, (ModelIds.Plane, 10), (ModelIds.House, 3));
+            Ok(g, g.StartBoss());
+            foreach (var m in new[] { ModelIds.Plane, ModelIds.House, ModelIds.Envelope, ModelIds.Hat, ModelIds.Dragon }) Ref(g, m);
+            Assert.AreEqual(RunEndReason.BossWon, g.Snapshot.EndReason);
+            Rejected(g, x => x.RestoreChapter(), RejectReason.NoRetry);
+            Rejected(g, x => x.StartBoss(), RejectReason.RunEnded);
+            Ok(g, g.NewRun());
+            Rejected(g, x => x.RestoreChapter(), RejectReason.WrongMode, "a new run is not ended");
         }
 
         [Test]
@@ -127,7 +141,7 @@ namespace Origami.Tests.Game
             Assert.IsTrue(s.Sales.Equals(SalesCounts.Empty));
             CollectionAssert.AreEqual(new[] { BookIds.B1 }, s.OwnedBookIds);
             Assert.IsFalse(s.Epilogue);
-            // 용 등급 없음: no boss record before T6 (GameSnapshot.Boss).
+            Assert.IsNull(s.Boss, "용 등급 없음: no boss record (D-325)");
         }
 
         [Test]

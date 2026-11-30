@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using Origami.Core.Catalog;
+using Origami.Core.Economy;
 using Origami.Core.Folding;
 using Origami.Core.Game;
 using Origami.Core.Geometry;
+using Origami.Core.Recognition;
 using Origami.Core.Story;
 using Origami.Core.Texts;
 
@@ -27,6 +29,11 @@ namespace Origami.Core.Screens
     /// open (after <see cref="AcknowledgeSettlement"/> for a settlement). <see cref="RestoreChapter"/> clears it (ORIGAMI-046).</item>
     /// <item><see cref="TurnPageBy"/> = <c>TurnPage(BookPage + delta)</c>, the sum clamped to the int range (no overflow).</item>
     /// <item>A new run keeps the last message (its serial does not change) and clears the post-tutorial hint.</item>
+    /// <item>[T6] Boss night: walking E on the day-13 table = <see cref="StartBoss"/>; the boss mode keys are the seated folding keys
+    /// without SkipGuide / StandUp, Esc = pause (A3-18). A dragon ★1 Finish shows the Info message
+    /// <see cref="GameTexts.DragonTooWeak"/> instead of the recognition line. When an accepted command ends the run and no
+    /// overlay is left to show (BossLost without a story beat), the Result overlay opens at once (the settlement and story overlays
+    /// still come first, A3-16).</item>
     /// </list>
     /// </remarks>
     public sealed class ScreenFlow
@@ -38,6 +45,7 @@ namespace Origami.Core.Screens
         private int _messageSerial;
         private int _changeSerial;
         private bool _postTutorialHint;
+        private bool _bossEveTableUsed;
 
         /// <summary>New run (= <c>NewRun</c> state) with the S1 story overlay open (A3-16).</summary>
         public ScreenFlow()
@@ -95,6 +103,13 @@ namespace Origami.Core.Screens
         /// (also through ToggleBook) or Interact(bookshelf), or a new run.
         /// </summary>
         public bool PostTutorialHintVisible => _postTutorialHint;
+
+        /// <summary>
+        /// [T6] F-013 "테이블에서 E: 마지막 밤" (<see cref="GameTexts.BossEveHint"/>): walking on day 13 before the boss, until the first
+        /// table E (<see cref="StartBoss"/> through the flow) of this morning. A restored boss eve or a new run shows it again.
+        /// </summary>
+        public bool BossEveHintVisible =>
+            Snapshot.Day == RuleConstants.BossDay && Snapshot.Mode == WorkshopMode.Walking && Snapshot.Boss == null && !_bossEveTableUsed;
 
         // =====================================================================================================
         // keys (C-171 table)
@@ -170,9 +185,10 @@ namespace Origami.Core.Screens
                     }
                     if (key == GameKeys.Interact && interactCandidate != null)
                     {
-                        // The door is a ScreenFlow target (letters, F-015); a day-13 table goes to Core and is rejected (WrongMode,
-                        // silent) until T6 adds StartBoss.
+                        // The door is a ScreenFlow target (letters, F-015); the day-13 table starts the boss night (R-025).
                         if (string.Equals(interactCandidate, InteractTargets.Door, StringComparison.Ordinal)) OpenLetters();
+                        else if (string.Equals(interactCandidate, InteractTargets.Table, StringComparison.Ordinal) &&
+                                 s.Day == RuleConstants.BossDay) StartBoss();
                         else Interact(interactCandidate);
                         return true;
                     }
@@ -195,6 +211,24 @@ namespace Origami.Core.Screens
                             TurnPageBy(key == GameKeys.PageLeft ? -2 : 2);
                             return true;
                         default: return false;
+                    }
+                case WorkshopMode.Boss:
+                    switch (key)
+                    {
+                        case GameKeys.Escape: OpenPause(); return true;
+                        case GameKeys.Enter: Finish(); return true;
+                        case GameKeys.TakeSheet: TakeSheet(); return true;
+                        case GameKeys.Discard: Discard(); return true;
+                        case GameKeys.Undo: Undo(); return true;
+                        case GameKeys.Unfold: Unfold(); return true;
+                        case GameKeys.Flip: Flip(); return true;
+                        case GameKeys.Book: ToggleBook(); return true;
+                        case GameKeys.PageLeft:
+                        case GameKeys.PageRight:
+                            if (!s.BookOpen) return false;
+                            TurnPageBy(key == GameKeys.PageLeft ? -2 : 2);
+                            return true;
+                        default: return false;   // Interact, SkipGuide, StandUp: no meaning in the boss night
                     }
                 case WorkshopMode.Bookshelf:
                     switch (key)
@@ -319,6 +353,19 @@ namespace Origami.Core.Screens
         public CommandResult SkipGuide() => Overlay != Overlay.None ? Blocked() : Track(_game.SkipGuide());
 
         /// <summary>
+        /// [T6] <c>OrigamiGame.StartBoss</c> (walking E on the day-13 table); the S9 story overlay follows. Ends the boss-eve hint.
+        /// </summary>
+        public CommandResult StartBoss()
+        {
+            if (Overlay != Overlay.None) return Blocked();
+            if (Snapshot.Day == RuleConstants.BossDay) _bossEveTableUsed = true;
+            return Track(_game.StartBoss());
+        }
+
+        /// <summary>[T6] <c>OrigamiGame.BuyLampOil</c> (the day-13 counter's oil button).</summary>
+        public CommandResult BuyLampOil() => Overlay != Overlay.None ? Blocked() : Track(_game.BuyLampOil());
+
+        /// <summary>
         /// [T5] R-023: only from the Result overlay (or an ended run without overlay) Core's RestoreChapter is called, otherwise
         /// WrongMode without Core. Accepted → no overlay, story queue cleared, sheet change Reset.
         /// </summary>
@@ -334,6 +381,7 @@ namespace Origami.Core.Screens
             CurrentBeatId = null;
             _storyQueue.Clear();
             _postTutorialHint = false;
+            _bossEveTableUsed = false;
             LastSheetChange = new SheetChange(++_changeSerial, SheetChangeKind.Reset, null, previous);
             return r;
         }
@@ -342,10 +390,11 @@ namespace Origami.Core.Screens
         // overlays
         // =====================================================================================================
 
-        /// <summary>Walking ∧ no overlay → PauseMenu; otherwise nothing.</summary>
+        /// <summary>(Walking ∨ Boss) ∧ no overlay → PauseMenu (A3-18); otherwise nothing.</summary>
         public void OpenPause()
         {
-            if (Overlay == Overlay.None && Snapshot.Mode == WorkshopMode.Walking) Overlay = Overlay.PauseMenu;
+            if (Overlay == Overlay.None && (Snapshot.Mode == WorkshopMode.Walking || Snapshot.Mode == WorkshopMode.Boss))
+                Overlay = Overlay.PauseMenu;
         }
 
         /// <summary>PauseMenu / ConfirmNewRun → None; otherwise nothing.</summary>
@@ -375,6 +424,7 @@ namespace Origami.Core.Screens
             CurrentBeatId = null;
             _storyQueue.Clear();
             _postTutorialHint = false;
+            _bossEveTableUsed = false;
             LastSheetChange = new SheetChange(++_changeSerial, SheetChangeKind.Reset, null, previous);
             QueueBeats(r);
             ShowNextStory();
@@ -429,19 +479,20 @@ namespace Origami.Core.Screens
         private static CommandResult Blocked() => CommandResult.Reject(RejectReason.WrongMode);
 
         /// <summary>
-        /// Rejections with a text become a Reject message; the Overlay-kind beats of an accepted command are queued and shown when
-        /// no overlay is open.
+        /// Rejections with a text become a Reject message (wording of the current mode, C-370 [T6]); the Overlay-kind beats of an
+        /// accepted command are queued and shown when no overlay is open; an accepted command that ended the run with nothing left to
+        /// show opens the Result overlay.
         /// </summary>
         private CommandResult Track(CommandResult r)
         {
             if (!r.Accepted)
             {
-                string text = GameTexts.RejectMessage(r.Reason, r.FoldError);
+                string text = GameTexts.RejectMessage(r.Reason, r.FoldError, Snapshot.Mode);
                 if (text.Length > 0) Message = new FlowMessage(++_messageSerial, MessageKind.Reject, text);
                 return r;
             }
             QueueBeats(r);
-            if (Overlay == Overlay.None) ShowNextStory();
+            if (Overlay == Overlay.None && !ShowNextStory() && Snapshot.IsEnded) Overlay = Overlay.Result;
             return r;
         }
 
@@ -482,10 +533,15 @@ namespace Origami.Core.Screens
         private CommandResult RemoveSheet(Func<CommandResult> command)
         {
             bool tutorial = Snapshot.Sheet != null && Snapshot.Sheet.IsTutorial;
+            bool boss = Snapshot.Mode == WorkshopMode.Boss;
             var r = SheetCommand(command, SheetChangeKind.Removed);
             if (!r.Accepted) return r;
-            if (r.Recognition != null)
-                Message = new FlowMessage(++_messageSerial, MessageKind.Recognition, GameTexts.RecognitionLine(r.Recognition));
+            var rec = r.Recognition;
+            // The dragon is a candidate only in boss phase 2, so a dragon ★1 in boss mode is the "아직 모자라" turn (R-025).
+            if (rec != null && boss && rec.Grade == Grade.Star1 && string.Equals(rec.ModelId, ModelIds.Dragon, StringComparison.Ordinal))
+                Message = new FlowMessage(++_messageSerial, MessageKind.Info, GameTexts.DragonTooWeak);
+            else if (rec != null)
+                Message = new FlowMessage(++_messageSerial, MessageKind.Recognition, GameTexts.RecognitionLine(rec));
             if (tutorial) _postTutorialHint = true;
             return r;
         }

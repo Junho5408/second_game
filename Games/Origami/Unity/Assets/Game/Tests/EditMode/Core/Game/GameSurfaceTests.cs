@@ -6,7 +6,7 @@ using Origami.Tests.Folding;
 
 namespace Origami.Tests.Game
 {
-    // C-350 / C-351 / C-360 (v3, ORIGAMI-046; boss members come with T6): pins the public surface.
+    // C-350 / C-351 / C-360 (v3, ORIGAMI-046; boss members ORIGAMI-047): pins the public surface.
     public class GameSurfaceTests
     {
         [Test]
@@ -46,7 +46,9 @@ namespace Origami.Tests.Game
                 "CommandResult Finish()",
                 "CommandResult Discard()",
                 "CommandResult SkipGuide()",
-                "CommandResult RestoreChapter()");
+                "CommandResult RestoreChapter()",
+                "CommandResult BuyLampOil()",
+                "CommandResult StartBoss()");
             ShimAssert.IsShim(t, "OpenBook");
             ShimAssert.IsShim(t, "BuyPage", typeof(string));
             ShimAssert.IsNotShim(t, "OpenBook", typeof(string));
@@ -68,7 +70,7 @@ namespace Origami.Tests.Game
 
         [Test]
         public void WorkshopMode_Values() => SurfaceAssert.EnumIs(typeof(WorkshopMode),
-            "Walking=1", "Seated=2", "Bookshelf=3", "Counter=4", "SleepConfirm=5", "Ended=6");
+            "Walking=1", "Seated=2", "Bookshelf=3", "Counter=4", "SleepConfirm=5", "Ended=6", "Boss=7");
 
         [Test]
         public void RejectReason_Values() => SurfaceAssert.EnumIs(typeof(RejectReason),
@@ -143,7 +145,7 @@ namespace Origami.Tests.Game
                 "Int32 TotalPaperCost {get;}", "Int32 TotalBookCost {get;}", "Int32 TotalOilCost {get;}",
                 "Int32 QuotasPaidCount {get;}", "Int32 QuotasPaidTotal {get;}", "Int32 RetryCount {get;}",
                 "Int32 Chapter {get;}", "String PopularBookId {get;}", "QuotaInfo NextQuota {get;}",
-                "IReadOnlyList`1 StoryLog {get;}", "Boolean LampOil {get;}", "Int32 RetryChapter {get;}", "Boolean CanRestore {get;}",
+                "IReadOnlyList`1 StoryLog {get;}", "Boolean LampOil {get;}", "BossState Boss {get;}", "Boolean BossPageAvailable {get;}", "Int32 RetryChapter {get;}", "Boolean CanRestore {get;}",
                 "RunEndReason EndReason {get;}", "String EndingId {get;}", "Boolean Epilogue {get;}", "Boolean IsEnded {get;}",
                 "String PopularModelId {get;}");
             ShimAssert.IsShim(t, "PopularModelId");

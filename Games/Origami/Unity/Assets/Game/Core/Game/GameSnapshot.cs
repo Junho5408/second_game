@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using Origami.Core.Boss;
 using Origami.Core.Catalog;
 using Origami.Core.Economy;
 using Origami.Core.Run;
@@ -16,7 +17,7 @@ namespace Origami.Core.Game
         private readonly int[] _pages;   // by BookCatalog.Books index
 
         internal GameSnapshot(RunData run, WorkshopMode mode, bool bookOpen, SheetSnapshot sheet, IList<DisplayedPiece> display,
-            int retryCount, int retryChapter, RunEndReason endReason, string endingId, bool epilogue)
+            int retryCount, int retryChapter, RunEndReason endReason, string endingId, bool epilogue, BossState boss)
         {
             Day = run.Day;
             Money = run.Money;
@@ -49,6 +50,7 @@ namespace Origami.Core.Game
             RetryCount = retryCount;
             StoryLog = new ReadOnlyCollection<string>(new List<string>(run.StoryLog));
             LampOil = run.LampOil;
+            Boss = boss;
             RetryChapter = retryChapter;
             EndReason = endReason;
             EndingId = endingId;
@@ -66,11 +68,12 @@ namespace Origami.Core.Game
 
         public WorkshopMode Mode { get; }
 
-        /// <summary>Seated "book open" flag (false in every other mode).</summary>
+        /// <summary>Seated / Boss "book open" flag (false in every other mode).</summary>
         public bool BookOpen { get; }
 
-        /// <summary>Bookshelf, or Seated with the book open.</summary>
-        public bool BookVisible => Mode == WorkshopMode.Bookshelf || (Mode == WorkshopMode.Seated && BookOpen);
+        /// <summary>Bookshelf, or (Seated ∨ Boss) with the book open.</summary>
+        public bool BookVisible =>
+            Mode == WorkshopMode.Bookshelf || ((Mode == WorkshopMode.Seated || Mode == WorkshopMode.Boss) && BookOpen);
 
         /// <summary>[T5] The book on the desk = the book last opened (B1 after NewRun).</summary>
         public string CurrentBookId { get; }
@@ -120,7 +123,7 @@ namespace Origami.Core.Game
         public int TotalPaperCost { get; }
         public int TotalBookCost { get; }
 
-        /// <summary>[T5] Lamp oil bought (T6; 0 until then).</summary>
+        /// <summary>[T5] Lamp oil bought (R-026, 100 per purchase).</summary>
         public int TotalOilCost { get; }
 
         /// <summary>[T5] Quotas paid, 0..4.</summary>
@@ -144,8 +147,16 @@ namespace Origami.Core.Game
         /// <summary>[T5] Story beats fired in this time line, in firing order (R-024).</summary>
         public IReadOnlyList<string> StoryLog { get; }
 
-        /// <summary>[T5] Lamp oil owned (R-026; always false before T6).</summary>
+        /// <summary>[T5] Lamp oil owned (R-026): bought at the day-13 counter, +2 boss sheets.</summary>
         public bool LampOil { get; }
+
+        /// <summary>
+        /// [T6] Boss night state (C-355); null before <c>StartBoss</c> (and after NewRun / RestoreChapter), the last value after the end.
+        /// </summary>
+        public BossState Boss { get; }
+
+        /// <summary>[T6] Boss phase 2 while the boss night is on: the BOSS pages can be read (spine row shows BOSS).</summary>
+        public bool BossPageAvailable => Boss != null && Boss.Phase == BossPhase.Dragon && !Boss.IsOver;
 
         /// <summary>[T5] Chapter of the last snapshot: 1..4, 5 = the last night (R-023).</summary>
         public int RetryChapter { get; }

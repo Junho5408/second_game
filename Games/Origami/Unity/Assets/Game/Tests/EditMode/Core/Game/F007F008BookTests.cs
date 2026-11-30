@@ -46,7 +46,7 @@ namespace Origami.Tests.Game
             // B2's models arrive with T7: the page follows the B2 layout (2 once its models are in, CONTENT §3.1).
             Assert.AreEqual(BookCatalog.Find(BookIds.B2).ClampToSpread(2), g.Snapshot.BookPage);
 
-            // Same rule with a book that already has its model pages: B3 (dog cover at 2).
+            // Same rule with a book that already has its model pages: B3 (rabbit cover at 2, CONTENT §3.1).
             var h = Day(2, 80);
             Shelf(h);
             Ok(h, h.OpenBook(BookIds.B3));
@@ -55,7 +55,7 @@ namespace Origami.Tests.Game
             Ok(h, h.BuyBook(BookIds.B3));
             Ok(h, h.TurnPage(2));
             Assert.AreEqual(2, h.Snapshot.BookPage);
-            Assert.AreEqual(BookCatalog.Find(BookIds.B3).CoverPage(ModelIds.Dog), h.Snapshot.BookPage);
+            Assert.AreEqual(BookCatalog.Find(BookIds.B3).CoverPage(ModelIds.Rabbit), h.Snapshot.BookPage);
         }
 
         [Test]

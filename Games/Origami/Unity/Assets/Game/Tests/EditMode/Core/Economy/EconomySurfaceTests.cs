@@ -85,10 +85,12 @@ namespace Origami.Tests.Economy
                 "Int32 GetHashCode()");
         }
 
-        // A3-9 / C-330 delete v2 Completed (value 1); it stays declared only while GT/Endings/EndingRulesTests (outside ORIGAMI-046's
-        // file scope) still names it. No rule produces it (every v3 end test checks the reason).
+        // A3-9 / C-330: v2 Completed (value 1) is deleted and value 1 stays empty.
         [Test]
-        public void RunEndReason_Values() =>
-            SurfaceAssert.EnumIs(typeof(RunEndReason), "None=0", "Completed=1", "Bankrupt=2", "QuotaFailed=3", "BossLost=4", "BossWon=5");
+        public void RunEndReason_Values()
+        {
+            SurfaceAssert.EnumIs(typeof(RunEndReason), "None=0", "Bankrupt=2", "QuotaFailed=3", "BossLost=4", "BossWon=5");
+            Assert.IsFalse(System.Enum.IsDefined(typeof(RunEndReason), 1));
+        }
     }
 }

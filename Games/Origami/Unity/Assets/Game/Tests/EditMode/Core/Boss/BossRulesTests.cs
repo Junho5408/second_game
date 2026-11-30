@@ -84,8 +84,11 @@ namespace Origami.Tests.Boss
                 BossRules.DemandList(Sales(("plane", 10), ("house", 3))).ToArray());
             CollectionAssert.AreEqual(new[] { "tulip", "plane", "house", "envelope" }, BossRules.DemandList(Sales(("tulip", 2))).ToArray());
             CollectionAssert.AreEqual(new[] { "plane", "house", "envelope", "hat" }, BossRules.DemandList(SalesCounts.Empty).ToArray());
-            // Same property as the AC's {house 3, plane 3, cat 5, dog 5, tulip 1} → [cat, dog, plane, house] with models present at T6:
-            // most sold first, ties in catalogue order (dog B3 before tulip B6; plane before house), the 5th (cicada 1) dropped.
+            // The AC's literal example (cat B2 and dog B3 are in the catalogue since ORIGAMI-048): ties in catalogue order, 5th dropped.
+            CollectionAssert.AreEqual(new[] { "cat", "dog", "plane", "house" },
+                BossRules.DemandList(Sales(("house", 3), ("plane", 3), ("cat", 5), ("dog", 5), ("tulip", 1))).ToArray());
+            // Same property with other models: most sold first, ties in catalogue order (dog B3 before tulip B6; plane before
+            // house), the 5th (cicada 1) dropped.
             CollectionAssert.AreEqual(new[] { "dog", "tulip", "plane", "house" },
                 BossRules.DemandList(Sales(("house", 3), ("plane", 3), ("tulip", 5), ("dog", 5), ("cicada", 1))).ToArray());
         }

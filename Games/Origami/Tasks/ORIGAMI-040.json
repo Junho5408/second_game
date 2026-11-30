@@ -1,0 +1,28 @@
+{
+  "acceptance_criteria": [
+    "python3 Games/Origami/Docs/design/balance_check.py <mode> for recog/shortcut/errors/confusion/econ/boss all exit 0 and print PASS for every gate",
+    "CONTENT §1-§2 define 24 sellable models in 6 books + dragon with exact sequences using only existing ops; tables equal a fresh script run",
+    "v2 model sequences unchanged (plane, house, tulip, dog, cicada); existing balance_check v2 checks still pass or are superseded with a recorded reason",
+    "Economy and boss numbers in CONTENT §5/§9 come from the script"
+  ],
+  "agent": "game-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [],
+  "description": "Rewrite CONTENT_SPECS.md for v3 and extend balance_check.py to v3, from Docs/research/2026-11-30-v3-brief.md §5-§8 and prototypes in Docs/research/2026-11-30-v3-tools/ (c8.py, fin.py, sc.py, econ_v3.py, boss_v3.py). CONTENT: §1 model table (25 = 24 sellable + dragon, catalogue order B1..B6, base prices), §2 exact reference fold sequences for every model (paper coords, existing ops only), §3 books (6 + boss page, layout, step texts), §4 recognition values, §5 prices/popular-book table/saturation, §6 room unchanged except new interactables (door letter, window), §8 endings, §9 balance. balance_check.py v3 modes: recog (25x25 at grid 0.004, < 0.80), shortcut (paid models vs all refs < 0.91), errors (σ1/2/3mm ≥200 trials: ★3@σ1 ≥50%, ★1+@σ2 ≥85%), confusion (σ3 wrong-owned-model < 1%), econ (12 days, quotas, 4 profiles; median margin ≥ ×1.2 each quota, weak fails ≥1, careful ≥600 left), boss MC (median win 80-92%). Every gate must pass; on failure apply brief §6 step 5 (tune / fallback model / cut) and record. Keep v2 models' sequences identical. The script output tables pasted into CONTENT must equal a fresh run.",
+  "file_scope": [
+    "Games/Origami/Docs/design/CONTENT_SPECS.md",
+    "Games/Origami/Docs/design/balance_check.py",
+    "Games/Origami/Docs/design/tools/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "ORIGAMI-040",
+  "title": "v3 콘텐츠: 책 6권·작품 25종 접기 순서·판정 검증(balance_check v3)·경제·보스 수치",
+  "verification": [
+    "review"
+  ]
+}

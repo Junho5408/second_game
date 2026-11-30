@@ -1,0 +1,28 @@
+{
+  "acceptance_criteria": [
+    "All brief decisions D1-D18 appear as rules/constants with the brief's values (or a recorded deviation)",
+    "R-022..R-026, F-015, F-016 exist with expected behaviour, edge cases and rejection order; R-014/R-018/F-008/F-012 replaced",
+    "Story text S1-S11 and ending texts in Korean, total within the ~600-char budget",
+    "v2 rule mapping table present; nothing removed without a mapping"
+  ],
+  "agent": "game-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [],
+  "description": "Rewrite GAME_DESIGN.md, GAME_RULES.md, FEATURE_SPECS.md for v3 from Docs/research/2026-11-30-v3-brief.md (decisions D1-D18, §2 story beats S1-S11, §3 structure, §4 quotas R-022/R-023, §5 economy constants, §7 boss R-025/R-026, §8 endings, §9 v2→v3 mapping). Add R-022..R-026, F-015 (story letters/receipts), F-016 (boss night); replace R-014/R-018, F-008/F-012; every rule with testable expected behaviour and rejection order; mark [Core]/[Unity] acceptance criteria. Keep v2 rules marked keep. Refer to CONTENT_SPECS (written in parallel by ORIGAMI-040) for per-model tables by section name only; do not duplicate model data. Korean docs.",
+  "file_scope": [
+    "Games/Origami/Docs/design/GAME_DESIGN.md",
+    "Games/Origami/Docs/design/GAME_RULES.md",
+    "Games/Origami/Docs/design/FEATURE_SPECS.md"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "ORIGAMI-039",
+  "title": "v3 기획: 스토리·12일+보스·할당량·책 구매·엔딩 (GAME_DESIGN/RULES/FEATURE)",
+  "verification": [
+    "review"
+  ]
+}

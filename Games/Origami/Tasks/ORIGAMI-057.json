@@ -6,7 +6,7 @@
     "check_content_tables.py OK; balance_check.py all ALL PASS"
   ],
   "agent": "game-designer",
-  "base_commit": null,
+  "base_commit": "de5d55d6451ba2ccc458ffe147d33307ad79cef4",
   "deliverables": [],
   "dependencies": [
     "ORIGAMI-054"
@@ -19,7 +19,7 @@
   "priority": "low",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "ORIGAMI-057",
   "title": "v3 기획 문서 마지막 동기화: R-024 9자/536자, CONTENT §6.10 보스 2단계 창, 보스 HUD 인셋",
   "verification": [

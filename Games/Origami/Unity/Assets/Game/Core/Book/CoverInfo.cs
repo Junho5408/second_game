@@ -1,4 +1,3 @@
-using System;
 using Origami.Core.Folding;
 
 namespace Origami.Core.Book
@@ -8,11 +7,8 @@ namespace Origami.Core.Book
     /// </summary>
     public sealed class CoverInfo
     {
-        private readonly int _pagePrice;
-        private readonly bool _owned;
-
         internal CoverInfo(string modelId, string name, PaperState silhouette, double rotationDeg, int difficulty, int actionCount,
-            string techniques, int basePrice, int pagePrice, bool owned)
+            string techniques, int basePrice)
         {
             ModelId = modelId;
             Name = name;
@@ -22,8 +18,6 @@ namespace Origami.Core.Book
             ActionCount = actionCount;
             Techniques = techniques;
             BasePrice = basePrice;
-            _pagePrice = pagePrice;
-            _owned = owned;
         }
 
         public string ModelId { get; }
@@ -41,17 +35,5 @@ namespace Origami.Core.Book
         public int ActionCount { get; }
         public string Techniques { get; }
         public int BasePrice { get; }
-
-        /// <summary>[shim T5→T11] The book price (v2: page price).</summary>
-        [Obsolete("v3 shim — T11에서 삭제: BookContents.Price")]
-        public int PagePrice => _pagePrice;
-
-        /// <summary>[shim T5→T11] Always true in v3 (covers are only shown for readable books).</summary>
-        [Obsolete("v3 shim — T11에서 삭제: BookContents.Owned")]
-        public bool Owned => _owned;
-
-        /// <summary>[shim T5→T11] = !Owned (always false in v3).</summary>
-        [Obsolete("v3 shim — T11에서 삭제: BookContents.Buyable")]
-        public bool Buyable => !_owned;
     }
 }

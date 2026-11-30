@@ -52,6 +52,18 @@ namespace Origami.Runtime.UI
         public const string LettersPick = "다시 읽을 편지를 고르세요";
         public const string LettersNone = "아직 받은 편지가 없어요";
 
+        // C-394 T11 story card titles (Runtime texts; the story sentences themselves are Core StoryCatalog).
+        public const string LetterTitle = "편지";
+        public const string GuestTitle = "밤손님";
+
+        /// <summary>Receipt card / counter title: "영수증 · Q원" (Q = the paid quota, InvariantCulture, no separators).</summary>
+        public static string ReceiptTitle(int amount) =>
+            "영수증 · " + amount.ToString(System.Globalization.CultureInfo.InvariantCulture) + "원";
+
+        // F-016 AC-08 / CONTENT §6.8 "기름 사기(100)": the day-13 counter button (→ ScreenFlow.BuyLampOil).
+        public static readonly string BuyLampOil =
+            "기름 사기 (" + Origami.Core.Economy.RuleConstants.LampOilPrice.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")";
+
         /// <summary>Button of a letter in the list: S1 "첫 편지", the receipts "영수증 n" (n = position in the list).</summary>
         public static string LetterLabel(string beatId, int index) =>
             beatId == Origami.Core.Story.StoryBeatIds.S1

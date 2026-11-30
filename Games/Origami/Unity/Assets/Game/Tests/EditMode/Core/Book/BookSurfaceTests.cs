@@ -1,12 +1,10 @@
-using System.Collections.Generic;
 using NUnit.Framework;
 using Origami.Core.Book;
 using Origami.Tests.Folding;
-using Origami.Tests.Game;
 
 namespace Origami.Tests.Book
 {
-    // C-321 (v3; the v2 members are [shim T5→T11], ARCHITECTURE §15.6): pins the public surface of Origami.Core.Book.
+    // C-321 (v3; the v2 shims of ARCHITECTURE §15.6 were deleted by ORIGAMI-052): pins the public surface of Origami.Core.Book.
     public class BookSurfaceTests
     {
         [Test]
@@ -21,9 +19,7 @@ namespace Origami.Tests.Book
         {
             var t = typeof(BookPages);
             Assert.IsTrue(t.IsAbstract && t.IsSealed, "static class");
-            SurfaceAssert.Is(t, "static BookPage Get(Int32,IEnumerable`1)", "static BookPage Get(String,Int32,IEnumerable`1)");
-            ShimAssert.IsShim(t, "Get", typeof(int), typeof(IEnumerable<string>));
-            ShimAssert.IsNotShim(t, "Get", typeof(string), typeof(int), typeof(IEnumerable<string>));
+            SurfaceAssert.Is(t, "static BookPage Get(String,Int32,IEnumerable`1)");
         }
 
         [Test]
@@ -67,12 +63,7 @@ namespace Origami.Tests.Book
             Assert.IsTrue(t.IsSealed);
             SurfaceAssert.Is(t,
                 "String ModelId {get;}", "String Name {get;}", "PaperState Silhouette {get;}", "Double RotationDeg {get;}",
-                "Int32 Difficulty {get;}", "Int32 ActionCount {get;}", "String Techniques {get;}", "Int32 BasePrice {get;}",
-                "Int32 PagePrice {get;}", "Boolean Owned {get;}", "Boolean Buyable {get;}");
-            ShimAssert.IsShim(t, "PagePrice");
-            ShimAssert.IsShim(t, "Owned");
-            ShimAssert.IsShim(t, "Buyable");
-            ShimAssert.IsNotShim(t, "BasePrice");
+                "Int32 Difficulty {get;}", "Int32 ActionCount {get;}", "String Techniques {get;}", "Int32 BasePrice {get;}");
         }
 
         [Test]
@@ -81,11 +72,8 @@ namespace Origami.Tests.Book
             var t = typeof(ContentsEntry);
             Assert.IsTrue(t.IsSealed);
             SurfaceAssert.Is(t,
-                "String ModelId {get;}", "String Name {get;}", "Boolean Owned {get;}", "Int32 PagePrice {get;}", "Int32 CoverPage {get;}",
+                "String ModelId {get;}", "String Name {get;}", "Int32 CoverPage {get;}",
                 "PaperState Silhouette {get;}", "Double RotationDeg {get;}");
-            ShimAssert.IsShim(t, "Owned");
-            ShimAssert.IsShim(t, "PagePrice");
-            ShimAssert.IsNotShim(t, "CoverPage");
         }
     }
 }

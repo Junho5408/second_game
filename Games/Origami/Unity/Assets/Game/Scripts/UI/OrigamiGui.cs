@@ -1,13 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using Origami.Core.Economy;
 using Origami.Core.Folding;
 using Origami.Core.Game;
+using Origami.Core.Run;
 using Origami.Core.Screens;
 using Origami.Core.Story;
 using Origami.Core.Texts;
 using Origami.Runtime.Book;
 using Origami.Runtime.Gameplay;
+using Origami.Runtime.World;
 using UnityEngine;
 
 namespace Origami.Runtime.UI
@@ -52,6 +55,14 @@ namespace Origami.Runtime.UI
     /// <c>RestoreChapter</c> while <c>CanRestore</c>, else <c>ConfirmNewRun</c>), "처음부터" = <c>ConfirmNewRun</c>. Prompts use
     /// <c>GameTexts.InteractPrompt(candidate, Day)</c>.
     /// </para>
+    /// <para>
+    /// v3 T11 (C-394, ORIGAMI-052): the story card gets its title and mark (<see cref="StoryTitle"/>: S1 "편지" with the red wax dot,
+    /// receipts "영수증 · Q원" with a coin, S9·S11 "밤손님", S10 <c>LastPageTitle</c>); a letter picked at the door is the same card.
+    /// The settlement panel draws its quota line ("빚 …", F-011 AC-09) in gold (<see cref="EmphasizedLines"/>). The result panel puts
+    /// the ending name in the title. The counter screen adds the receipt of a quota morning (<c>StoryPropsView.ReceiptBeatId</c>:
+    /// "영수증 · Q원" + the sentence) and on day 13 the "기름 사기 (100)" button → <c>ScreenFlow.BuyLampOil</c> until the oil is
+    /// bought (F-016 AC-08). Walking on the boss eve shows <c>GameTexts.BossEveHint</c> while <c>BossEveHintVisible</c>.
+    /// </para>
     /// </summary>
     public sealed class OrigamiGui : MonoBehaviour, IAppView
     {
@@ -81,6 +92,12 @@ namespace Origami.Runtime.UI
         private static readonly Color Backdrop = new Color(0f, 0f, 0f, 0.55f);
         private static readonly Color MoneyShadow = new Color(0f, 0f, 0f, 0.75f);
 
+        /// <summary>The letter card's wax dot (CONTENT §6.10 seal red #661710).</summary>
+        internal static readonly Color SealColor = new Color(0x66 / 255f, 0x17 / 255f, 0x10 / 255f, 1f);
+
+        /// <summary>The small mark drawn on the story card (C-394 T11).</summary>
+        internal enum StoryMark { None, Seal, Coin }
+
         /// <summary>Where the screen currently shows the book.</summary>
         internal enum BookPlacement { None, Left, Full }
 
@@ -103,12 +120,14 @@ namespace Origami.Runtime.UI
         private readonly List<string> _cornerLines = new List<string>();
         private readonly List<string> _hintLines = new List<string>();
         private readonly List<string> _panelLines = new List<string>();
+        private readonly HashSet<int> _panelEmphasis = new HashSet<int>();
         private readonly List<GuiButton> _sideButtons = new List<GuiButton>();
         private readonly List<GuiButton> _panelButtons = new List<GuiButton>();
         private readonly List<Rect> _hits = new List<Rect>();
         private string _panelTitle = "";
         private bool _storyCard;
         private string _storyText = "";
+        private StoryMark _storyMark;
         private string _counterBook;
         private string _toast = "";
         private float _toastLeft;
@@ -126,7 +145,7 @@ namespace Origami.Runtime.UI
         private float _night, _wake;
         private bool _sawSettlement;
 
-        private GUIStyle _label, _inkLabel, _small, _title, _button, _toastStyle, _box, _moneyStyle;
+        private GUIStyle _label, _inkLabel, _goldLabel, _small, _title, _button, _toastStyle, _box, _moneyStyle;
         private Func<string, float> _measureLabel, _measureSmall, _measureTitle;
 
         // Review 034 W-2: wrapped/measured text per box, recomputed only when the text, the style or the width changes.
@@ -187,6 +206,51 @@ namespace Origami.Runtime.UI
 
         /// <summary>Text of the story card on screen; "" when none.</summary>
         internal string StoryText => _storyText;
+
+        /// <summary>Mark on the story card on screen (letter seal, receipt coin), None when no card / no mark.</summary>
+        internal StoryMark StoryCardMark => _storyMark;
+
+        /// <summary>Panel lines drawn emphasised (gold): the settlement's quota line (F-011 AC-09). Empty otherwise.</summary>
+        internal IReadOnlyList<string> EmphasizedLines
+        {
+            get
+            {
+                var list = new List<string>();
+                for (int i = 0; i < _panelLines.Count; i++)
+                    if (_panelEmphasis.Contains(i)) list.Add(_panelLines[i]);
+                return list;
+            }
+        }
+
+        /// <summary>
+        /// Title of the story card of <paramref name="beatId"/> (C-394 T11): S1 <see cref="WorkshopTexts.LetterTitle"/>, the receipts
+        /// S3·S5·S7·S8 <see cref="WorkshopTexts.ReceiptTitle"/>(Q of that quota), S9·S11 <see cref="WorkshopTexts.GuestTitle"/>, S10
+        /// <c>StoryCatalog.LastPageTitle</c>; "" for other / unknown beats.
+        /// </summary>
+        internal static string StoryTitle(string beatId)
+        {
+            var beat = StoryCatalog.Find(beatId);
+            if (beat == null) return "";
+            switch (beat.Id)
+            {
+                case StoryBeatIds.S1: return WorkshopTexts.LetterTitle;
+                case StoryBeatIds.S9:
+                case StoryBeatIds.S11: return WorkshopTexts.GuestTitle;
+                case StoryBeatIds.S10: return StoryCatalog.LastPageTitle;
+            }
+            if (beat.Trigger == StoryTriggerKind.QuotaPaid)
+                foreach (var q in RunCalendar.Quotas)
+                    if (q.Number == beat.TriggerNumber) return WorkshopTexts.ReceiptTitle(q.Amount);
+            return "";
+        }
+
+        private static StoryMark MarkOf(string beatId)
+        {
+            var beat = StoryCatalog.Find(beatId);
+            if (beat == null) return StoryMark.None;
+            if (beat.Id == StoryBeatIds.S1) return StoryMark.Seal;
+            return beat.Trigger == StoryTriggerKind.QuotaPaid ? StoryMark.Coin : StoryMark.None;
+        }
 
         /// <summary>
         /// F-011 AC-08: the counter screen draws today's popular book as a spine icon (book colour + shelf number) at the top right
@@ -304,6 +368,7 @@ namespace Origami.Runtime.UI
                     _hintLines.Add(WorkshopTexts.LookHint);
                 }
                 if (flow.TakeSheetHintVisible) _hintLines.Add(GameTexts.TakeSheetHint);
+                if (flow.BossEveHintVisible) _hintLines.Add(GameTexts.BossEveHint);
                 if (flow.PostTutorialHintVisible) _hintLines.Add(GameTexts.PostTutorialHint);
                 var sheet = s.Sheet;
                 if (mode == WorkshopMode.Seated && sheet != null && sheet.GuideVisible && sheet.Guide != null)
@@ -330,6 +395,9 @@ namespace Origami.Runtime.UI
             _visible = new ReadOnlyCollection<string>(lines.ToArray());
             if (frame) GuardCursor();
         }
+
+        /// <summary>Start of the settlement's quota line in Core <c>GameTexts.SettlementLines</c> (C-370: "빚 Q원 냄 → …", "빚 Q원 — 모자람 …").</summary>
+        private const string QuotaLinePrefix = "빚 ";
 
         /// <summary>Start of the seated fold/crease HUD line of Core <c>GameTexts.Hud</c> ("접은 횟수 N · 자국 N").</summary>
         private const string FoldCountPrefix = "접은 횟수";
@@ -463,8 +531,10 @@ namespace Origami.Runtime.UI
             _panelTitle = "";
             _panelLines.Clear();
             _panelButtons.Clear();
+            _panelEmphasis.Clear();
             _storyCard = false;
             _storyText = "";
+            _storyMark = StoryMark.None;
             _counterBook = null;
             switch (flow.Overlay)
             {
@@ -473,7 +543,8 @@ namespace Origami.Runtime.UI
                     var beat = StoryCatalog.Find(flow.CurrentBeatId);
                     _storyCard = true;
                     _storyText = beat != null ? beat.Text : "";
-                    if (beat != null && beat.Id == StoryBeatIds.S10) _panelTitle = StoryCatalog.LastPageTitle;
+                    _panelTitle = StoryTitle(flow.CurrentBeatId);
+                    _storyMark = MarkOf(flow.CurrentBeatId);
                     if (_storyText.Length > 0) _panelLines.Add(_storyText);
                     _panelLines.Add(WorkshopTexts.StoryCloseHint);
                     _panelButtons.Add(new GuiButton(WorkshopTexts.Close, flow.AcknowledgeStory));
@@ -488,6 +559,8 @@ namespace Origami.Runtime.UI
                     {
                         _storyCard = true;
                         _storyText = picked.Text;
+                        _storyMark = MarkOf(picked.Id);
+                        _panelTitle = StoryTitle(picked.Id);
                         _panelLines.Add(picked.Text);
                     }
                     else
@@ -504,7 +577,18 @@ namespace Origami.Runtime.UI
                     return;
                 }
                 case Overlay.Settlement:
-                    if (flow.PendingSettlement != null) _panelLines.AddRange(GameTexts.SettlementLines(flow.PendingSettlement));
+                    if (flow.PendingSettlement != null)
+                    {
+                        var settlement = flow.PendingSettlement;
+                        foreach (var line in GameTexts.SettlementLines(settlement))
+                        {
+                            // F-011 AC-09: the quota line ("빚 Q원 냄 → …" / "빚 Q원 — 모자람 …") stands out.
+                            if (settlement.Quota != null && settlement.Quota.Status != QuotaStatus.None &&
+                                line.StartsWith(QuotaLinePrefix, StringComparison.Ordinal))
+                                _panelEmphasis.Add(_panelLines.Count);
+                            _panelLines.Add(line);
+                        }
+                    }
                     _panelButtons.Add(new GuiButton(s.IsEnded ? WorkshopTexts.ShowResult : WorkshopTexts.NextDay, flow.AcknowledgeSettlement));
                     return;
                 case Overlay.Result:
@@ -526,10 +610,23 @@ namespace Origami.Runtime.UI
             switch (s.Mode)
             {
                 case WorkshopMode.Counter:
+                {
                     _counterBook = s.PopularBookId;
                     _panelLines.AddRange(GameTexts.CounterLines(s));
+                    // CONTENT §6.8: a quota morning shows the receipt sentence (S3·S5·S7·S8) on the counter screen.
+                    var receipt = StoryCatalog.Find(StoryPropsView.ReceiptBeatId(s));
+                    var quota = StoryPropsView.ReceiptQuota(s);
+                    if (receipt != null && quota != null)
+                    {
+                        _panelLines.Add(WorkshopTexts.ReceiptTitle(quota.Amount));
+                        _panelLines.Add(receipt.Text);
+                    }
+                    // F-016 AC-08 / R-026: day 13, oil not bought yet → the buy button (Core decides: money, already owned).
+                    if (s.Day == RuleConstants.BossDay && !s.LampOil)
+                        _panelButtons.Add(new GuiButton(WorkshopTexts.BuyLampOil, () => flow.BuyLampOil()));
                     _panelButtons.Add(new GuiButton(WorkshopTexts.Close, () => flow.CloseCounter()));
                     return;
+                }
                 case WorkshopMode.SleepConfirm:
                     _panelTitle = WorkshopTexts.SleepTitle;
                     _panelLines.Add(WorkshopTexts.YesNoKeys);
@@ -545,7 +642,15 @@ namespace Origami.Runtime.UI
         /// <summary>Result lines + the <c>GameTexts.ResultButtons</c> (first = Enter, A3-17): retry → RestoreChapter, "처음부터" → NewRun.</summary>
         private void AddResult(ScreenFlow flow, GameSnapshot s)
         {
-            _panelLines.AddRange(GameTexts.ResultLines(s));
+            var result = GameTexts.ResultLines(s);
+            // F-012 AC-09: the ending name (first result line when there is an ending) is the panel title.
+            int first = 0;
+            if (s.EndingId != null && result.Count > 0)
+            {
+                _panelTitle = result[0];
+                first = 1;
+            }
+            for (int i = first; i < result.Count; i++) _panelLines.Add(result[i]);
             var labels = GameTexts.ResultButtons(s);
             for (int i = 0; i < labels.Count; i++)
             {
@@ -724,21 +829,24 @@ namespace Origami.Runtime.UI
                 var lineStyle = _storyCard ? _inkLabel : _label;   // C-394: the story card is paper with ink text
                 _panelText.SetTexts(_panelLines, lineStyle, _measureLabel);
                 var lines = _panelText.Wrap(inner);
+                var sources = _panelText.LineSources;
                 _titleText.SetText(_panelTitle, _title, _measureTitle);
                 var title = _titleText.Wrap(inner);   // "" → no lines
                 // A wrapped title takes the room of its extra lines from the body lines.
                 var panel = GuiLayout.PanelRect(space, title.Count > 0, lines.Count + Mathf.Max(0, title.Count - 1) * 2);
                 GUI.Box(panel, GUIContent.none, _storyCard ? WorkshopSkin.Paper : _box);
                 if (_counterBook != null) DrawSpineIcon(new Rect(panel.xMax - 16f - 30f, panel.y + 14f, 30f, 60f), _counterBook);
+                if (_storyCard && _storyMark != StoryMark.None) DrawStoryMark(new Rect(panel.xMax - 16f - 34f, panel.y + 14f, 34f, 34f));
                 float y = panel.y + 16f;
                 foreach (var t in title)
                 {
                     GUI.Label(new Rect(panel.x + GuiLayout.PanelPadX, y, inner, 40f), t, _title);
                     y += 40f + (title.Count > 1 ? 12f : 0f);
                 }
-                foreach (var line in lines)
+                for (int li = 0; li < lines.Count; li++)
                 {
-                    GUI.Label(new Rect(panel.x + GuiLayout.PanelPadX, y, inner, GuiLayout.LineHeight), line, lineStyle);
+                    bool gold = _panelEmphasis.Count > 0 && li < sources.Count && _panelEmphasis.Contains(sources[li]);
+                    GUI.Label(new Rect(panel.x + GuiLayout.PanelPadX, y, inner, GuiLayout.LineHeight), lines[li], gold ? _goldLabel : lineStyle);
                     y += GuiLayout.LineHeight;
                 }
                 float gap = GuiLayout.ButtonGap;
@@ -877,6 +985,25 @@ namespace Origami.Runtime.UI
             return tex;
         }
 
+        /// <summary>The story card's mark (C-394 T11): the letter's red wax dot or the receipt's coin, at the card's top right.</summary>
+        private void DrawStoryMark(Rect r)
+        {
+            var old = GUI.color;
+            if (_storyMark == StoryMark.Seal)
+            {
+                if (_dot == null) _dot = DotTexture();
+                GUI.color = SealColor;
+                GUI.DrawTexture(r, _dot, ScaleMode.StretchToFill, true);
+            }
+            else
+            {
+                if (_coin == null) _coin = CoinTexture();
+                GUI.color = Color.white;
+                GUI.DrawTexture(r, _coin, ScaleMode.StretchToFill, true);
+            }
+            GUI.color = old;
+        }
+
         /// <summary>The popular book's spine icon on the counter screen: the book colour with its shelf number (F-011 AC-08).</summary>
         private void DrawSpineIcon(Rect r, string bookId)
         {
@@ -903,6 +1030,8 @@ namespace Origami.Runtime.UI
             _small = new GUIStyle(_label) { fontSize = SmallFontSize, alignment = TextAnchor.MiddleCenter };
             _inkLabel = new GUIStyle(_label);
             _inkLabel.normal.textColor = WorkshopSkin.Ink;
+            _goldLabel = new GUIStyle(_label) { fontStyle = FontStyle.Bold };
+            _goldLabel.normal.textColor = WorkshopSkin.Gold;
             _title = new GUIStyle(WorkshopSkin.Title) { fontSize = TitleFontSize, padding = new RectOffset(0, 0, 0, 0) };
             _toastStyle = new GUIStyle(_label) { alignment = TextAnchor.MiddleCenter };
             _toastStyle.normal.textColor = new Color(1f, 0.92f, 0.7f);

@@ -51,10 +51,9 @@ namespace Origami.Core.Book
             switch (kind)
             {
                 case BookPageKind.Cover:
-                    // v2 members PagePrice/Owned/Buyable (shim T5→T11): book price / true / false — a cover is only shown readable.
                     var cover = readable
                         ? new CoverInfo(model.Id, model.DisplayName, model.ReferenceState, model.CoverRotationDeg, model.Difficulty,
-                            model.ActionCount, model.Techniques, model.BasePrice, book.Price, true)
+                            model.ActionCount, model.Techniques, model.BasePrice)
                         : null;
                     return new BookPage(book.Id, page, kind, id, !readable, 0, 0, null, cover, null, null, null, null);
                 case BookPageKind.Step:
@@ -65,26 +64,6 @@ namespace Origami.Core.Book
                     return new BookPage(book.Id, page, kind, id, !readable, 0, 0, null, null, readable ? model.ReferenceState : null,
                         null, null, null);
             }
-        }
-
-        /// <summary>
-        /// [shim T5→T11] v2 one-book view for the Runtime = <c>Get(B1, page, books of the owned models)</c> (ARCHITECTURE §15.6).
-        /// B1 is always among those books (every v3 run owns B1, R-002), so the view never seals a B1 page — v2 callers that pass an
-        /// empty list for "just the picture" (World/BoardView) still get the cover data instead of a null cover.
-        /// </summary>
-        /// <exception cref="ArgumentOutOfRangeException">page not in 0..B1 PageCount − 1.</exception>
-        /// <exception cref="ArgumentNullException">ownedModelIds is null.</exception>
-        [Obsolete("v3 shim — T11에서 삭제: Get(bookId, page, ownedBookIds)")]
-        public static BookPage Get(int page, IEnumerable<string> ownedModelIds)
-        {
-            if (ownedModelIds == null) throw new ArgumentNullException(nameof(ownedModelIds));
-            var books = new List<string> { BookIds.B1 };
-            foreach (var id in ownedModelIds)
-            {
-                string b = BookCatalog.BookOf(id);
-                if (b != null) books.Add(b);
-            }
-            return Get(BookIds.B1, page, books);
         }
 
         internal static string Label(int step, int total) =>
@@ -103,8 +82,7 @@ namespace Origami.Core.Book
             for (int i = 0; i < entries.Length; i++)
             {
                 var m = book.Models[i];
-                // v2 members Owned/PagePrice (shim T5→T11) = the book is owned / the book price.
-                entries[i] = new ContentsEntry(m.Id, m.DisplayName, readable, book.Price, book.CoverPage(m.Id), m.ReferenceState,
+                entries[i] = new ContentsEntry(m.Id, m.DisplayName, book.CoverPage(m.Id), m.ReferenceState,
                     m.CoverRotationDeg);
             }
             return new BookContents(book.Id, book.DisplayName, book.Teaches, book.Price, readable, book.Sellable && !readable,

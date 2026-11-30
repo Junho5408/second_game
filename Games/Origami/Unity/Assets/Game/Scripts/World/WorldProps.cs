@@ -9,7 +9,7 @@ namespace Origami.Runtime.World
     /// The room's information props (C-395 v3, CONTENT §6.7, ARCHITECTURE §2 "World"): <see cref="Calendar"/> (13 days, quota nights,
     /// paid quotas), <see cref="PaperStack"/> (sheets left, 0..6), <see cref="DeskBook"/> (book click; the current book's colour),
     /// <see cref="PriceTags"/> (<c>DisplayedPiece.Price</c>, popular, saturation), <see cref="Board"/> (today's popular book) and
-    /// <see cref="Shelf"/> (the six spines, owned bright). They only read <c>ScreenFlow.Snapshot</c> (and the catalogue / calendar
+    /// <see cref="Shelf"/> (the six spines, owned bright) and (T11) <see cref="StoryProps"/> (door letter, receipt, paper scale, lamp oil). They only read <c>ScreenFlow.Snapshot</c> (and the catalogue / calendar
     /// tables) and the only command they issue is <c>ScreenFlow.ToggleBook</c>.
     /// World does not know Gameplay: the owner passes the flow and the table (<see cref="Bind"/>) and drives the frame.
     /// <para>
@@ -54,6 +54,9 @@ namespace Origami.Runtime.World
         public BoardView Board { get; private set; }
         public ShelfView Shelf { get; private set; }
 
+        /// <summary>[T11] Door letter, counter receipt, paper scale and lamp oil (C-395 "이야기 소품", CONTENT §6.10).</summary>
+        public StoryPropsView StoryProps { get; private set; }
+
         /// <summary>Times <see cref="Flow"/>.ToggleBook was called by a book click (tests).</summary>
         internal int BookClicks { get; private set; }
 
@@ -90,6 +93,7 @@ namespace Origami.Runtime.World
             Shelf.Show(snapshot?.OwnedBookIds);
             DeskBook.Show(snapshot?.CurrentBookId);
             if (snapshot != null) Board.Show(snapshot.PopularBookId);
+            StoryProps.Show(snapshot);
         }
 
         /// <summary>One frame (see the class remarks). <paramref name="camera"/> = the rig camera (null → no book click). dt NaN/negative → 0.</summary>
@@ -165,6 +169,7 @@ namespace Origami.Runtime.World
             PriceTags = Child<PriceTagsView>("PriceTags");
             Board = Child<BoardView>("ChalkBoardDrawing");
             Shelf = Child<ShelfView>("ShelfSpines");
+            StoryProps = Child<StoryPropsView>("StoryProps");
         }
 
         private T Child<T>(string name) where T : Component

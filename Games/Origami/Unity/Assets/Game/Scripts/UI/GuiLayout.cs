@@ -295,6 +295,7 @@ namespace Origami.Runtime.UI
     {
         private readonly List<string> _texts = new List<string>();
         private readonly List<string> _lines = new List<string>();
+        private readonly List<int> _sources = new List<int>();
         private readonly string[] _single = new string[1];
         private object _styleKey;
         private Func<string, float> _measure;
@@ -306,6 +307,9 @@ namespace Origami.Runtime.UI
 
         /// <summary>Wrapped lines of the last <see cref="Wrap"/>.</summary>
         public IReadOnlyList<string> Lines => _lines;
+
+        /// <summary>For each wrapped line of <see cref="Lines"/>: the index of the text it came from (ORIGAMI-052: emphasised panel lines).</summary>
+        public IReadOnlyList<int> LineSources => _sources;
 
         /// <summary>Wraps actually computed (tests: cache hits do not count).</summary>
         public int WrapCount { get; private set; }
@@ -343,7 +347,13 @@ namespace Origami.Runtime.UI
             if (!_measured) return _lines;
             if (_wrapped && maxWidth == _width) return _lines;
             _lines.Clear();
-            foreach (var t in _texts) _lines.AddRange(GuiLayout.Wrap(t, maxWidth, _measure));
+            _sources.Clear();
+            for (int i = 0; i < _texts.Count; i++)
+            {
+                var wrapped = GuiLayout.Wrap(_texts[i], maxWidth, _measure);
+                _lines.AddRange(wrapped);
+                for (int k = 0; k < wrapped.Count; k++) _sources.Add(i);
+            }
             _width = maxWidth;
             _wrapped = true;
             WrapCount++;

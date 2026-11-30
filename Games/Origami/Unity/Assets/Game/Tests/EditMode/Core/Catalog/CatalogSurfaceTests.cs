@@ -6,14 +6,14 @@ using Origami.Tests.Game;
 
 namespace Origami.Tests.Catalog
 {
-    // C-320 (v3, ORIGAMI-046: v2 endings removed, ModelDefinition v3, InteractTargets.Door, BookLayout = shim): pins the public surface (INTERFACE_CONTRACTS — a change needs a contract change request).
+    // C-320 (v3, ORIGAMI-046: v2 endings removed, ModelDefinition v3, InteractTargets.Door; the BookLayout shim deleted by ORIGAMI-052): pins the public surface (INTERFACE_CONTRACTS — a change needs a contract change request).
     public class CatalogSurfaceTests
     {
         [Test]
         public void Namespaces_ContainOnlyContractTypes()
         {
             var asm = typeof(Origami.Core.Folding.FoldPlanner).Assembly;
-            SurfaceAssert.NamespaceHasOnly(asm, "Origami.Core.Catalog", "BookCatalog", "BookDefinition", "BookIds", "BookLayout", "BookPageKind", "InteractTargets", "ModelCatalog", "ModelDefinition", "ModelIds");
+            SurfaceAssert.NamespaceHasOnly(asm, "Origami.Core.Catalog", "BookCatalog", "BookDefinition", "BookIds", "BookPageKind", "InteractTargets", "ModelCatalog", "ModelDefinition", "ModelIds");
             // C-320 / CODING_CONVENTION v3: the per-book model files are internal (no public type).
             SurfaceAssert.NamespaceHasOnly(asm, "Origami.Core.Catalog.Books");
         }
@@ -77,24 +77,6 @@ namespace Origami.Tests.Catalog
                 "static IReadOnlyList`1 ShelfBooks {get;}",
                 "static String BookOf(String)",
                 "static String PopularBookId(Int32)");
-        }
-
-        [Test]
-        public void BookLayout_Surface()
-        {
-            // By name: typeof(BookLayout) would compile a use of the [Obsolete] shim (CS0618 in GT/, §15.6).
-            var t = typeof(BookCatalog).Assembly.GetType("Origami.Core.Catalog.BookLayout", true);
-            Assert.IsTrue(t.IsSealed && t.IsPublic);
-            SurfaceAssert.Is(t,
-                "const Int32 ContentsPage",
-                "const Int32 SymbolsPage",
-                "static BookPageKind KindOf(Int32)",
-                "static Int32 ClampToSpread(Int32)",
-                "static Int32 CoverPage(String)",
-                "static Int32 PageCount {get;}",
-                "static Int32 StepAt(Int32)",
-                "static String ModelAt(Int32)");
-            ShimAssert.TypeIsShim(t);   // ARCHITECTURE §15.6: Runtime B1 view until T11
         }
 
         [Test]

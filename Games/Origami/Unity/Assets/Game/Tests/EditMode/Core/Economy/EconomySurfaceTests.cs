@@ -23,7 +23,7 @@ namespace Origami.Tests.Economy
             var t = typeof(RuleConstants);
             Assert.IsTrue(t.IsSealed && t.IsAbstract, "static");
             SurfaceAssert.Is(t,
-                "const Int32 TotalDays", "const Int32 StartMoney", "const Int32 PaperCost", "const Int32 DailySheets",
+                "const Int32 StartMoney", "const Int32 PaperCost", "const Int32 DailySheets",
                 "const Int32 GradePctStar3", "const Int32 GradePctStar2", "const Int32 GradePctStar1",
                 "const Int32 PopularPct", "const Int32 NormalPct", "const Int32 PriceDivisor",
                 "const Int32 WorkDays", "const Int32 BossDay", "const Int32 ChapterDays", "const Int32 ChapterCount",
@@ -31,9 +31,6 @@ namespace Origami.Tests.Economy
                 "const Int32 DebtTotal", "const Int32 LampOilPrice", "const Int32 LampOilMax", "const Int32 LampOilBossSheets",
                 "const Int32 BossHp", "const Int32 BossLamps", "const Int32 BossSheets", "const Int32 BossDemandCount",
                 "const Int32 EpilogueMoney");
-            ShimAssert.IsShim(t, "TotalDays");
-            ShimAssert.IsNotShim(t, "WorkDays");
-            Assert.AreEqual(RuleConstants.WorkDays, ShimAssert.Invoke(t, null, "TotalDays", Type.EmptyTypes), "shim TotalDays = WorkDays (12)");
         }
 
         [Test]
@@ -44,11 +41,8 @@ namespace Origami.Tests.Economy
             SurfaceAssert.Is(t,
                 "static Int32 GradePct(Grade)",
                 "static Int32 SalePrice(Int32,Grade,Boolean)",
-                "static Int32 SalePrice(String,Grade,Int32)",
                 "static Int32 SaturationPct(Int32)",
                 "static Int32 SalePrice(Int32,Grade,Boolean,Int32)");
-            ShimAssert.IsShim(t, "SalePrice", typeof(string), typeof(Grade), typeof(int));
-            ShimAssert.IsNotShim(t, "SalePrice", typeof(int), typeof(Grade), typeof(bool), typeof(int));
         }
 
         [Test]

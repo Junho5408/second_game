@@ -26,6 +26,13 @@ namespace Origami.Runtime.Audio
     /// after its 0.4 s / 0.6 s animation; a fold made directly on the flow has no animation and plays at once; a new change that cuts
     /// a running animation plays the armed sound first).
     /// </para>
+    /// <para>
+    /// v3 (C-397): <c>coin</c> once per accepted BuyBook (<c>TotalBookCost</c> grew, T10) and BuyLampOil (<c>TotalOilCost</c> grew, T11),
+    /// and once at once for a paid quota (<c>PendingSettlement.Quota.Status == Paid</c>, T11 — apart from the scheduled sale coins);
+    /// <c>paper_unfold</c> once when a story card opens (overlay Story with a new <c>CurrentBeatId</c>) or another letter is picked in
+    /// the door's list (<c>SelectedLetterId</c>, T11). A new run's S1 card is part of the new-run base values (no sound, like the rest
+    /// of a new run).
+    /// </para>
     /// </summary>
     /// <remarks>
     /// If several commands are applied between two observations, only the last sheet change is seen (one sound) — the game issues at
@@ -73,6 +80,9 @@ namespace Origami.Runtime.Audio
         private int _bookPage;
         private string _bookId;
         private int _bookCost;
+        private int _oilCost;
+        private string _storyCard;
+        private string _letter;
         private int _display;
         private int _failures;
         private SettlementResult _settlement;
@@ -192,13 +202,24 @@ namespace Origami.Runtime.Audio
             else if (bookVisible && !string.Equals(s.CurrentBookId, _bookId, System.StringComparison.Ordinal)) PlayVariant(SoundIds.Book, 1);
             else if (bookVisible && s.BookPage != _bookPage) Play(SoundIds.PageTurn);
 
-            // Coins (C-397 v3): one per accepted BuyBook — the total book cost grew (a whole book per purchase).
+            // Coins (C-397 v3): one per accepted BuyBook — the total book cost grew (a whole book per purchase) — and (T11) one per
+            // accepted BuyLampOil (the total oil cost grew).
             if (s.TotalBookCost > _bookCost) Play(SoundIds.Coin);
+            if (s.TotalOilCost > _oilCost) Play(SoundIds.Coin);
+
+            // Story cards (C-397 T11, CONTENT §6.9): paper_unfold once when a story card opens (the overlay becomes Story, or the
+            // next queued card replaces it) and when another letter is picked in the door's letter list.
+            string card = StoryCard();
+            if (card != null && !string.Equals(card, _storyCard, System.StringComparison.Ordinal)) Play(SoundIds.PaperUnfold);
+            string letter = Letter();
+            if (letter != null && !string.Equals(letter, _letter, System.StringComparison.Ordinal)) Play(SoundIds.PaperUnfold);
 
             // Sleep(yes) accepted: a new settlement object → sleep now, one coin per sold piece every CoinInterval (Tick).
             if (settlement != null && !ReferenceEquals(settlement, _settlement))
             {
                 Play(SoundIds.Sleep);
+                // T11 (C-397, F-014 AC-04): a paid quota is one coin of its own, at once (the sale coins follow on the schedule).
+                if (settlement.Quota != null && settlement.Quota.Status == Origami.Core.Run.QuotaStatus.Paid) Play(SoundIds.Coin);
                 int lines = settlement.Lines != null ? settlement.Lines.Count : 0;
                 for (int i = 0; i < lines; i++) _coinDue.Add(_time + i * (double)CoinInterval);
             }
@@ -410,12 +431,21 @@ namespace Origami.Runtime.Audio
             _bookPage = s.BookPage;
             _bookId = s.CurrentBookId;
             _bookCost = s.TotalBookCost;
+            _oilCost = s.TotalOilCost;
+            _storyCard = StoryCard();
+            _letter = Letter();
             _display = Len(s.Display);
             _failures = s.FailureCount;
             _settlement = settlement;
         }
 
         private static int Len<T>(IReadOnlyList<T> list) => list != null ? list.Count : 0;
+
+        /// <summary>The story card on screen (overlay Story: <c>CurrentBeatId</c>), else null.</summary>
+        private string StoryCard() => _flow != null && _flow.Overlay == Overlay.Story ? _flow.CurrentBeatId : null;
+
+        /// <summary>The letter read in the door's list (overlay Letters: <c>SelectedLetterId</c>), else null.</summary>
+        private string Letter() => _flow != null && _flow.Overlay == Overlay.Letters ? _flow.SelectedLetterId : null;
 
         private void UpdateMaster()
         {

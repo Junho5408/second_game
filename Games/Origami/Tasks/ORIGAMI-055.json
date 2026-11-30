@@ -21,11 +21,19 @@
     "Games/Origami/Reports/qa/",
     "Games/Origami/Reports/build/"
   ],
-  "notes": [],
+  "notes": [
+    "QA critic verdict: AWAITING_UNITY intended (no Critical/High; all non-CI ACs evidenced, Reports/qa/ORIGAMI-055.md). task.py forbids IN_PROGRESS->AWAITING_UNITY, so set REVIEW: the 4 new QA test files need code-review, then QA->AWAITING_UNITY. Open: BUG-055-gates-1 Medium (boss_window strict shot) will fail AC-3 'screenshots strict' unless fixed before the CI run; Low BUG-055-fullrun-1, BUG-055-fuzz-1."
+  ],
   "priority": "critical",
-  "result": {},
+  "result": {
+    "core-tests": "pass",
+    "unity-build": "pending",
+    "unity-compile": "pending",
+    "unity-editmode": "pending",
+    "unity-playmode": "pending"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "ORIGAMI-055",
   "title": "v3 전체 QA: 12일 전체 런 시나리오·결말 4종·다시 하기·판정 관문·Unity CI 전체",
   "verification": [

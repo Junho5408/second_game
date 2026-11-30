@@ -32,7 +32,9 @@
     "Implemented all ACs except deleting RunEndReason.Completed: GT/Economy/EconomySurfaceTests.cs:92 pins 'Completed=1' and is outside file_scope. EndingRulesTests already uses (RunEndReason)1. Needed: add GT/Economy/EconomySurfaceTests.cs to scope, then delete Completed=1 in RunEndReason.cs and the surface pin in one commit.",
     "reviewer: moved IN_PROGRESS->REVIEW (Orchestrator dispatched review round 1; developer left task IN_PROGRESS)",
     "review r1 CHANGES_REQUESTED: B-1 RunEndReason.Completed not deleted (needs GT/Economy/EconomySurfaceTests.cs in scope); N-1 optional",
-    "fix r1: N-1 fixed (StartBoss hint flag only on accept, regression test N1_RejectedStartBoss_KeepsTheBossEveHint). B-1 still BLOCKED by scope: file_scope still lacks Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Economy/EconomySurfaceTests.cs; Orchestrator must add it, then developer deletes Completed=1 + surface pin in one commit. Left IN_PROGRESS (not REVIEW) because B-1 is open."
+    "fix r1: N-1 fixed (StartBoss hint flag only on accept, regression test N1_RejectedStartBoss_KeepsTheBossEveHint). B-1 still BLOCKED by scope: file_scope still lacks Games/Origami/Unity/Assets/Game/Tests/EditMode/Core/Economy/EconomySurfaceTests.cs; Orchestrator must add it, then developer deletes Completed=1 + surface pin in one commit. Left IN_PROGRESS (not REVIEW) because B-1 is open.",
+    "reviewer: moved IN_PROGRESS->REVIEW for review round 2",
+    "review r2 CHANGES_REQUESTED: N-1 fixed; B-1 still open — Orchestrator must add GT/Economy/EconomySurfaceTests.cs to file_scope (scope-only blocker, not a developer defect)"
   ],
   "priority": "high",
   "result": {
@@ -40,7 +42,7 @@
     "review": "fail"
   },
   "retry_count": 1,
-  "status": "IN_PROGRESS",
+  "status": "FIX_REQUIRED",
   "task_id": "ORIGAMI-047",
   "title": "v3 Core: 보스 밤·등불 기름·용·보스 기록",
   "verification": [

@@ -15,14 +15,16 @@
     "studio/scripts/check_shots.py"
   ],
   "notes": [
-    "VIGNETTE_EXEMPT={'boss_window'} (exact stem, vignette only); missing DIR: strict exit 2, report-only exit 0 if all missing; --json/--contact-sheet parents created; OSError on outputs -> exit 2"
+    "VIGNETTE_EXEMPT={'boss_window'} (exact stem, vignette only); missing DIR: strict exit 2, report-only exit 0 if all missing; --json/--contact-sheet parents created; OSError on outputs -> exit 2",
+    "QA PASS: strict 0 on CI player shots (base 1), missing-folder strict 2/report-only 0, no traceback"
   ],
   "priority": "high",
   "result": {
+    "qa": "pass",
     "review": "pass"
   },
   "retry_count": 0,
-  "status": "QA",
+  "status": "COMPLETED",
   "task_id": "ORIGAMI-058",
   "title": "check_shots: 어두운 중심 샷(boss_window) vignette 예외 + 샷 폴더 없을 때 오류 처리",
   "verification": [

@@ -3,7 +3,7 @@
     "IC-09b·IC-09c·IC-13·IC-14a의 `GameHost`/`ISaveStore`/`MemorySaveStore`/`IRunPersistence`/`LoadError`·`LoadResult`(AD-30) 골격 그대로. `GameHost.MarkInstalled` 중복 예외(AD-33), `RuleSetFactory.CreateSessionOnly`. 배우기 큐 처리(§4.1 4단계, §4.2)와 `SessionTestHooks.GiveExp`는 `Rules.Growth`만 부름 — 가짜 `IGrowthRules`로 호출 시점·순서·결과 이벤트 전달만 시험(R-012 결과는 P08, AD-31). 시험은 설치 결과(Null 슬롯·`InstalledModules` 전체)를 단언하지 않는다(IC-08). 턴 엔진 §4.2(같은 시각 순서, 생성 시각+1, 시작 시각 사건 없음, `ApplyAt` 순서), 거부 우선순위(R-029)·거부 시 지문 불변, `RuleSetFactory` partial 설치 선언 전부 + `InstalledModules`에 `\"session\"`, `FallbackFloorBuilder`, 도착 배치 R-019, 들어섬 처리 순서와 리스너 루프 중단 규칙(IC-09b, AD-26 — 가짜 리스너로 시험), `LogWriter`(모든 이벤트 종류의 한국어 줄, 100줄 보관 — F-024 AC-05). **M1**: F-002 AC-06; F-003 AC-01·02·03·05·06·07·09·10; F-023 AC-01·02·06·07. `ScenarioBuilder`가 IC-13 표의 모든 표기를 지원(각 표기 시험 1개 이상, `Respawn`·`Spawning` 기본값, `SetHp`·`Remove` 의미 포함, `Exp(파티원, n)`은 가짜 `IGrowthRules`로 위임만). Unity EditMode에서 `InternalsVisibleTo(\"SpiritDepths.Tests.EditMode\")`가 동작함(P03 시험이 Unity에서 컴파일·실행됨)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "7953d2cfa20ae141c8bdace53c6d388fa48ded41",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-004",
@@ -22,7 +22,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-006",
   "title": "P04 턴 엔진·세션·이동·자동 행동·호스트 골격·시험 구성",
   "verification": [

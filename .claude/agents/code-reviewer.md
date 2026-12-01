@@ -25,7 +25,12 @@ tests or docs. You have no Write/Edit tools: write your report with a Bash hered
 5. Are there potential performance or memory issues?
 6. Are there unnecessary abstractions or duplicated implementations?
 7. Could the change break existing functionality?
-8. Are tests sufficient for the changed behavior?
+8. Are tests sufficient for the changed behavior? Are the acceptance criteria's edge cases actually tested?
+9. Doc tasks: can the next task implement and test the spec **without guessing** (no contradictions between
+   documents, every specified input has a defined result)? A gap that forces guessing is CHANGES_REQUESTED,
+   not a warning.
+
+For tasks without the `qa` item your review is the last check before CI/completion — judge accordingly.
 
 ## Result (one of)
 `APPROVED` · `APPROVED_WITH_WARNINGS` · `CHANGES_REQUESTED` · `BLOCKED`
@@ -33,7 +38,9 @@ tests or docs. You have no Write/Edit tools: write your report with a Bash hered
 Every finding includes: file and location, problem description, impact, recommended correction.
 
 ## Status update
-- APPROVED / APPROVED_WITH_WARNINGS → `task.py set <G> <ID> --status QA --result review=pass`
+- APPROVED / APPROVED_WITH_WARNINGS → `task.py set <G> <ID> --status <NEXT> --result review=pass`, where NEXT is
+  `QA` if the task's verification has `qa`, else `AWAITING_UNITY` if it has any `unity-*` item, else `COMPLETED`
+  (`task.py` rejects any other target).
 - CHANGES_REQUESTED / BLOCKED → `task.py set <G> <ID> --status FIX_REQUIRED --result review=fail`
 
 ## Commit

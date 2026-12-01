@@ -23,7 +23,7 @@ def test_new_creates_sequential_ids(task_cli, studio_repo):
 
 
 def test_valid_transition_chain(task_cli, studio_repo):
-    tid = new(task_cli)
+    tid = new(task_cli, "t", "developer", "--verify", "qa", "--verify", "unity-editmode")
     for s in ["ASSIGNED", "IN_PROGRESS", "REVIEW", "QA", "AWAITING_UNITY", "COMPLETED"]:
         r = set_status(task_cli, tid, s)
         assert r.returncode == 0, (s, r.stderr)
@@ -31,6 +31,31 @@ def test_valid_transition_chain(task_cli, studio_repo):
             bc = read_task(studio_repo, "Demo", tid)["base_commit"]
             assert len(bc) == 40 and all(c in "0123456789abcdef" for c in bc)
     assert read_task(studio_repo, "Demo", tid)["status"] == "COMPLETED"
+
+
+def advance_to_review(cli, tid):
+    for s in ["ASSIGNED", "IN_PROGRESS", "REVIEW"]:
+        assert set_status(cli, tid, s).returncode == 0
+
+
+def test_review_pass_routes_by_verification(task_cli, studio_repo):
+    cases = [([], "COMPLETED"), (["--verify", "unity-build"], "AWAITING_UNITY"),
+             (["--verify", "qa", "--verify", "unity-build"], "QA")]
+    for extra, target in cases:
+        tid = new(task_cli, "t", "developer", *extra)
+        advance_to_review(task_cli, tid)
+        for wrong in {"QA", "AWAITING_UNITY", "COMPLETED"} - {target}:
+            r = set_status(task_cli, tid, wrong)
+            assert r.returncode == 1 and target in r.stderr, (extra, wrong)
+        assert set_status(task_cli, tid, target).returncode == 0, (extra, target)
+
+
+def test_qa_pass_cannot_skip_unity(task_cli, studio_repo):
+    tid = new(task_cli, "t", "developer", "--verify", "qa", "--verify", "unity-playmode")
+    advance_to_review(task_cli, tid)
+    assert set_status(task_cli, tid, "QA").returncode == 0
+    assert set_status(task_cli, tid, "COMPLETED").returncode == 1
+    assert set_status(task_cli, tid, "AWAITING_UNITY").returncode == 0
 
 
 def test_invalid_transition_rejected(task_cli, studio_repo):

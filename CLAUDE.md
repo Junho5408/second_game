@@ -44,6 +44,14 @@ Reply to the user in Korean.
 Order: design → architecture/interfaces → implementation → content. Never start parallel implementation
 before the interfaces it depends on are fixed. Run `task.py validate <G>` after planning.
 
+Size the pipeline to the change (every agent call costs time and tokens):
+- **Small** (the spec already covers it, no new/changed interface): one `developer` task, no design/architect task.
+- **New rules or interfaces**: `game-designer` and/or `architect` task first — one per feature, not per detail.
+- Doc tasks verify with `review` only. Add `qa` only when a task has gameplay/state logic with many edge cases
+  or touches save data; otherwise the reviewer's pass is the final cloud check.
+- `task.py` routes a passing review/QA from the verification items (`qa` → QA, `unity-*` → AWAITING_UNITY,
+  else COMPLETED), so choose the items deliberately.
+
 **Implement** — `task.py ready <G>` lists startable tasks. For each: `set --status ASSIGNED`, then
 dispatch the agent with the Agent tool (`subagent_type` = agent name). The prompt must contain: game name,
 task ID, the instruction to read AGENTS.md and the task file, and the branch to commit on.
@@ -56,11 +64,18 @@ The agent moves the task to IN_PROGRESS and, when done, to REVIEW.
   or need a previous task's result.
 
 **Verify / Review** — dispatch `code-reviewer` (task in REVIEW). APPROVED/APPROVED_WITH_WARNINGS → the
-reviewer sets QA; CHANGES_REQUESTED/BLOCKED → FIX_REQUIRED.
+reviewer sets the next status (QA, AWAITING_UNITY or COMPLETED); CHANGES_REQUESTED/BLOCKED → FIX_REQUIRED.
 
-**QA** — dispatch `qa-engineer`. It sets COMPLETED, FIX_REQUIRED, or AWAITING_UNITY (Unity checks pending).
-For AWAITING_UNITY: push the branch, then (once the `unity` workflow run for that commit has finished)
-dispatch `qa-engineer` again to read the CI result and settle the task.
+**QA** — only for tasks with the `qa` item: dispatch `qa-engineer`. It sets COMPLETED, FIX_REQUIRED or
+AWAITING_UNITY.
+
+**Unity CI** (AWAITING_UNITY) — push the branch; batch several tasks into one push when possible. Once the
+`unity` run that covers the game (see *Unity CI coverage*) has finished, settle it yourself: `gh run list --workflow unity.yml --commit <sha>`,
+`gh run view <run-id>` (`--log-failed` on failure).
+- All jobs passed → `task.py set <G> <ID> --status COMPLETED --result unity-…=pass --note "<run URL>"`.
+- Only the `skipped` job ran or license/runner/network failure → environment failure: leave AWAITING_UNITY,
+  record evidence in the task note.
+- Compile error or failing test → dispatch `qa-engineer` to write the bug report and set FIX_REQUIRED.
 
 **Fix** — FIX_REQUIRED goes back to the responsible agent (`set --status IN_PROGRESS`, the agent works
 from the review/QA report). `task.py` allows 2 retries per agent; after that analyse the cause and
@@ -68,14 +83,19 @@ reassign (`--agent`) or set BLOCKED.
 
 **Complete** — update `Docs/PROGRESS.md` (and DECISIONS), commit, push, and report to the user in Korean:
 what was done, verification evidence, open issues, and how to get the Windows build from Actions.
+At the end of each milestone (a playable change), ask the user to playtest the build and say what to look at
+(feel, readability, visuals — what tests cannot judge). This does not block further work; turn the feedback
+into tasks.
 
-**Before COMPLETED** — run all three scope checks; any output other than `OK` blocks completion:
+**Before COMPLETED** — all three scope checks must print `OK`:
 `check_scope.py <G> <ID>`, `check_scope.py <G> <ID> --role review`, `check_scope.py <G> <ID> --role qa`.
+When you settle a task, run them yourself; when the reviewer or QA sets COMPLETED, they ran theirs — re-run all
+three before you merge or push, and open a fix task for any finding.
 
 **Unity CI coverage** — a task with `unity-*` items is judged only from a `unity` run whose job list contains
 `unity (<G>)` and whose head commit contains the task's commits. Each push-triggered run tests only the games changed
 in that push, and a queued run can be superseded. If no such run exists, trigger the workflow manually
-(`run_workflow`, `unity.yml`, input `game=<G>`) on the branch, then dispatch `qa-engineer` when it has finished.
+(`gh workflow run unity.yml --ref <branch> -f game=<G>`) and settle it as above when it has finished.
 
 ## Failure handling (no infinite loops)
 

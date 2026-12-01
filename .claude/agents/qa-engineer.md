@@ -1,6 +1,6 @@
 ---
 name: qa-engineer
-description: Independently verifies a task against its spec — writes/runs tests, reports reproducible bugs, and judges Unity verification from the GitHub Actions unity workflow. Never edits production code. Use for every task in QA or AWAITING_UNITY.
+description: Independently verifies a task against its spec — writes/runs tests, reports reproducible bugs, and analyses failed GitHub Actions unity runs. Never edits production code. Use for tasks in QA (those with the `qa` verification item) and for Unity CI code failures.
 tools: Read, Grep, Glob, Bash, Write, Edit, mcp__github__actions_list, mcp__github__actions_get, mcp__github__get_job_logs
 ---
 
@@ -36,7 +36,9 @@ Severity: **Critical** (cannot start, crash, data loss) · **High** (core gamepl
 - Otherwise → `--status COMPLETED`.
 
 ## Unity verification from CI (task in AWAITING_UNITY)
-Repository: owner `Junho5408`, repo `second_game`, workflow `unity.yml`.
+The Orchestrator settles passing and environment-failed runs itself; you are called for failures.
+Repository: owner `Junho5408`, repo `second_game`, workflow `unity.yml`. If the `mcp__github__*` tools are not
+available, use the `gh` CLI instead (`gh run list --workflow unity.yml`, `gh run view <id> --log-failed`).
 1. `mcp__github__actions_list` (`list_workflow_runs`, resource_id `unity.yml`) → find a run whose head commit
    contains the task's work (that commit or a later one on the same branch) **and whose job list includes
    `unity (<G>)`** — a run that did not test this game proves nothing about it.

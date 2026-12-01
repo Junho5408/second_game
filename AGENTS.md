@@ -91,12 +91,13 @@ Run from the repository root.
 | `python3 studio/scripts/check_meta.py Games/<G>/Unity` | missing/orphan `.meta`, duplicate GUIDs |
 | `bash studio/scripts/verify_core.sh <G>` | builds Core against **netstandard2.1 / C# 9** (`Core.Build/`, same API surface as Unity) and runs `dotnet test` (no Unity needed) |
 
-Task states: `BACKLOG → ASSIGNED → IN_PROGRESS → REVIEW → QA → COMPLETED`;
-`QA → AWAITING_UNITY → COMPLETED` when Unity verification is pending in CI;
+Task states: `BACKLOG → ASSIGNED → IN_PROGRESS → REVIEW → [QA] → [AWAITING_UNITY] → COMPLETED`;
+a passing REVIEW/QA goes to the next stage the verification items require (`qa` → QA, `unity-*` →
+AWAITING_UNITY, else COMPLETED) and `task.py` rejects any other target;
 `REVIEW|QA|AWAITING_UNITY → FIX_REQUIRED → IN_PROGRESS`; any open state → `BLOCKED|CANCELLED`.
 
-Verification items: `core-tests` (dotnet, here), `review`, `unity-compile`, `unity-editmode`,
-`unity-playmode`, `unity-build` (GitHub Actions `unity` workflow only).
+Verification items: `core-tests` (dotnet, here), `review`, `qa` (separate qa-engineer pass),
+`unity-compile`, `unity-editmode`, `unity-playmode`, `unity-build` (GitHub Actions `unity` workflow only).
 
 ## 9. Quality Requirements
 

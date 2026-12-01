@@ -7,7 +7,7 @@ STATUSES = ["BACKLOG", "ASSIGNED", "IN_PROGRESS", "REVIEW", "QA", "AWAITING_UNIT
             "COMPLETED", "FIX_REQUIRED", "BLOCKED", "CANCELLED"]
 AGENTS = ["orchestrator", "game-designer", "architect", "developer",
           "content-designer", "code-reviewer", "qa-engineer"]
-VERIFICATIONS = ["core-tests", "review", "unity-compile", "unity-editmode",
+VERIFICATIONS = ["core-tests", "review", "qa", "unity-compile", "unity-editmode",
                  "unity-playmode", "unity-build"]
 PRIORITIES = ["critical", "high", "medium", "low"]
 GAME_NAME_RE = re.compile(r"^[A-Z][A-Za-z0-9]{1,31}$")

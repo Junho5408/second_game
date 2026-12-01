@@ -13,7 +13,7 @@ Unity 에디터 없이 개발하고, Unity 컴파일·테스트·Windows 빌드�
 | `developer` | 게임플레이·시스템·UI 구현 + 테스트 (작업마다 수정 범위 지정) |
 | `content-designer` | 게임 데이터(JSON), 기본 아트/오디오 |
 | `code-reviewer` | 독립 코드 리뷰 (코드 수정 불가) |
-| `qa-engineer` | 명세 대비 검증, 버그 리포트, CI의 Unity 결과 판정 (제품 코드 수정 불가) |
+| `qa-engineer` | 명세 대비 검증·버그 리포트(`qa` 항목이 있는 작업만), Unity CI 실패 분석 (제품 코드 수정 불가) |
 
 규칙: [`AGENTS.md`](AGENTS.md) · Orchestrator 지침: [`CLAUDE.md`](CLAUDE.md) · 에이전트 정의: `.claude/agents/`
 설계 배경: `docs/superpowers/specs/2026-11-27-agent-game-studio-design.md`
@@ -25,7 +25,9 @@ Claude Code 대화에서 그냥 요청하면 됩니다.
 - 새 게임: "2D 로그라이크 카드 게임 만들어줘"
 - 기능 추가: "Sandbox에 일시정지 메뉴 추가해줘"
 
-Orchestrator가 작업을 나누고(`Games/<게임>/Tasks/`), 기획 → 설계 → 구현 → 리뷰 → QA → CI 검증 순서로 진행합니다.
+Orchestrator가 작업을 나누고(`Games/<게임>/Tasks/`), 기획 → 설계 → 구현 → 리뷰 → (QA) → CI 검증 순서로 진행합니다.
+작은 기능은 기획·설계 단계 없이 바로 구현하고, QA는 `qa` 검증 항목이 있는 작업에만 따로 돕니다.
+마일스톤마다 Orchestrator가 빌드 플레이테스트를 요청합니다.
 진행 상황은 `Games/<게임>/Docs/PROGRESS.md`, 결정 기록은 `Docs/DECISIONS.md`에 남습니다.
 
 ## 저장소 구조

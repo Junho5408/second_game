@@ -13,12 +13,22 @@ TRANSITIONS = {
     "BACKLOG": {"ASSIGNED"},
     "ASSIGNED": {"IN_PROGRESS"},
     "IN_PROGRESS": {"REVIEW"},
-    "REVIEW": {"QA", "FIX_REQUIRED"},
+    "REVIEW": {"QA", "AWAITING_UNITY", "COMPLETED", "FIX_REQUIRED"},
     "QA": {"COMPLETED", "AWAITING_UNITY", "FIX_REQUIRED"},
     "AWAITING_UNITY": {"COMPLETED", "FIX_REQUIRED"},
     "FIX_REQUIRED": {"IN_PROGRESS"},
     "BLOCKED": {"ASSIGNED"},
 }
+
+
+def pass_target(task, cur):
+    """The only status a passing REVIEW/QA may move to, from the task's verification items."""
+    v = task.get("verification", [])
+    if cur == "REVIEW" and "qa" in v:
+        return "QA"
+    if any(x.startswith("unity-") for x in v):
+        return "AWAITING_UNITY"
+    return "COMPLETED"
 
 
 def tasks_dir(game):
@@ -81,6 +91,8 @@ def cmd_set(a):
             allowed |= {"BLOCKED", "CANCELLED"}
         if new not in allowed:
             fail(f"{a.id}: transition {cur} -> {new} not allowed")
+        if cur in ("REVIEW", "QA") and new in ("QA", "AWAITING_UNITY", "COMPLETED")                 and new != pass_target(t, cur):
+            fail(f"{a.id}: {cur} passes to {pass_target(t, cur)} (verification items), not {new}")
         if cur == "FIX_REQUIRED" and new == "IN_PROGRESS":
             if a.agent and a.agent != t["agent"]:
                 t["retry_count"] = 0

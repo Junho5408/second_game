@@ -14,11 +14,13 @@
   "file_scope": [
     "Games/SpiritDepths/Docs/tech/INTERFACE_CONTRACTS.md"
   ],
-  "notes": [],
+  "notes": [
+    "IC-01..IC-05 synced to P01 code (review 003 table). HpCause.Recruit documented ahead of P01 fix pass; ElementChart documented with L-03 fixed behaviour."
+  ],
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-018",
   "title": "계약 동기화 1: P01 구현의 공개 추가분을 IC-01~IC-05에 반영",
   "verification": [

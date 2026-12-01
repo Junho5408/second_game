@@ -21,11 +21,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Content/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Support/"
   ],
-  "notes": [],
+  "notes": [
+    "verify_core PASS (492 tests), check_meta OK, check_scope OK. Contract additions/interpretations listed in completion report (BossMusicId, SpawnReason/HpCause members, event ctor (time, fields...), Commands/Events surface tests in GT/Util)."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-003",
   "title": "P01 Core 기반 계약: Util·Json·Content·Commands·Events·AssemblyInfo",
   "verification": [

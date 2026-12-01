@@ -4,7 +4,7 @@
     "DS0 시험이 DS-0 규칙만 단언(CR 단언 없음, version 첫 키를 공백 무관하게 확인), BOM 리터럴은 \\uFEFF 이스케이프"
   ],
   "agent": "content-designer",
-  "base_commit": null,
+  "base_commit": "cf78aff195fca44dfcce8033e4fbcce073d3ce38",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-004"
@@ -13,11 +13,15 @@
   "file_scope": [
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/ContentData/"
   ],
-  "notes": [],
+  "notes": [
+    "W-01..W-03 fixed; verify_core PASS 726/726; sv_SE ContentData 223/223; new culture test fails against old formatter (agiDelta=−4)"
+  ],
   "priority": "low",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-019",
   "title": "P02 후속: 전사 시험 견고성(W-01~W-03)",
   "verification": [

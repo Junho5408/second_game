@@ -1,0 +1,27 @@
+{
+  "acceptance_criteria": [
+    "리뷰 003 '계약 갱신 필요' 표의 모든 항목이 IC-01~IC-05에 정확한 시그니처·의미로 기록됨",
+    "IC-05 보조 열거형(SpawnReason, HpCause(+Recruit), ResistReason, MoveKind, RemoveReason, RemovalReason, PlaceReason, LightBand, RevealReason, AutoStopReason) 전체 멤버 목록이 코드와 일치",
+    "Command 미사용 필드 값(-1/null/None)과 ToString 형식, 이벤트 생성자 규칙((GameTime time, 표 순서 필드), 목록 읽기 전용 복사) 기록"
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-002"
+  ],
+  "description": "Reports/review/SPIRITDEPTHS-003.md '계약 갱신 필요' 표의 승인 항목을 INTERFACE_CONTRACTS.md IC-01~IC-05에 그대로 기록(구현이 정답 — 문서를 코드에 맞춤). HpCause에 Recruit 추가와 IC-05 HpChanged 원인 목록에 '영입' 추가. 실제 코드(Games/SpiritDepths/Unity/Assets/Game/Core/{Util,Json,Content,Commands,Events}/)를 읽고 시그니처를 정확히 옮긴다.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/tech/INTERFACE_CONTRACTS.md"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-018",
+  "title": "계약 동기화 1: P01 구현의 공개 추가분을 IC-01~IC-05에 반영",
+  "verification": [
+    "review"
+  ]
+}

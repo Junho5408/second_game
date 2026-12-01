@@ -213,7 +213,8 @@ public static class JsonWriter
     public static string Write(JsonValue v, bool pretty = false); // 정식: 멤버 순서 그대로, 공백 없음, 문자열 이스케이프 \" \\ \n \r \t \uXXXX(제어 문자만), 한글은 그대로
 }
 
-/// 정식 JSON을 만드는 도우미 (세이브·프로필).
+/// 정식 JSON을 만드는 도우미 (세이브·프로필). 멤버는 Add 순서 그대로.
+/// 모든 Add 오버로드: 중복 키(서수 비교) → ArgumentException, key null → ArgumentNullException (MakeObject와 같은 키 규칙)
 public sealed class JsonObjectBuilder
 {
     public JsonObjectBuilder();                                  // (암시적 기본 생성자)
@@ -628,16 +629,16 @@ public sealed class TileGrid
     public TileGrid(int width, int height, Tile fill);
     public int Width { get; }
     public int Height { get; }
-    public int Version { get; }                   // SetTile마다 +1 (시야 캐시 무효화)
+    public int Version { get; private set; }      // SetTile마다 +1 (시야 캐시 무효화)
     public bool InBounds(Pos p);
-    public int Index(Pos p);                      // y * Width + x
+    public int Index(Pos p);                      // y * Width + x. 격자 밖 → ArgumentOutOfRangeException (인덱서·SetTile도 같음)
     public Pos PosOf(int index);
     public Tile this[Pos p] { get; }
     public void SetTile(Pos p, Tile t);
     public TileGrid Clone();
 }
 
-public interface ISightBlocker { bool BlocksSight(Pos p); }       // 월드가 문 점유까지 반영해 구현
+public interface ISightBlocker { bool BlocksSight(Pos p); }       // 월드가 문 점유까지 반영해 구현(internal World.SightBlocker). 격자 안 칸에만 호출됨
 
 /// 대칭 섀도캐스팅(Albert Ford의 공개 설명을 다시 구현). 결과: 원점 포함, d² ≤ radiusSq인 칸 중 보이는 칸.
 public static class Fov
@@ -650,8 +651,10 @@ public sealed class DistanceField
 {
     public const int Unreachable = int.MaxValue;
     public DistanceField(int width, int height);
+    public int Width { get; }
+    public int Height { get; }
     public void Compute(Pos goal, Func<Pos, bool> passable, Pos? stopWhenReached = null); // goal은 passable과 무관하게 시작점. stopWhenReached의 거리 + 1 층까지 퍼뜨린 뒤 멈춤
-    public int this[Pos p] { get; }
+    public int this[Pos p] { get; }                              // 닿지 못한 칸·격자 밖 → Unreachable
 }
 
 public static class WalkDistance
@@ -666,7 +669,13 @@ public static class StraightLine
 }
 
 public enum StepKind { Step, Arrived, NoCandidate }
-public readonly struct StepDecision { public StepKind Kind { get; } public Dir Dir { get; } public Pos To { get; } }
+public readonly struct StepDecision
+{
+    internal StepDecision(StepKind kind, Dir dir, Pos to);       // 생성자는 internal — StepPlanner만 만든다
+    public StepKind Kind { get; }
+    public Dir Dir { get; }                                      // Arrived·NoCandidate면 의미 없음(N)
+    public Pos To { get; }                                       // Arrived·NoCandidate면 mover 자기 칸
+}
 
 public static class StepPlanner
 {
@@ -683,8 +692,9 @@ public static class StepPlanner
 
 ## IC-07 월드 상태 모델 (`SpiritDepths.Core.State`, P03)
 
-공개 getter는 읽기 전용(`{ get; internal set; }` 또는 읽기 전용 컬렉션). **변경은 Core 안에서만**(시험 어셈블리 두 개는 `InternalsVisibleTo`로 internal API를 쓸 수 있다 — AD-21, CODING_CONVENTION §1.4). 필드 전체 목록과 저장 키는 DS-20.
+공개 getter는 읽기 전용(`{ get; internal set; }`·`{ get; private set; }` 또는 읽기 전용 컬렉션). **변경은 Core 안에서만**(시험 어셈블리 두 개는 `InternalsVisibleTo`로 internal API를 쓸 수 있다 — AD-21, CODING_CONVENTION §1.4). 필드 전체 목록과 저장 키는 DS-20.
 폴더·네임스페이스가 `World`가 아닌 이유: `SpiritDepths.Core.World` 네임스페이스 안의 `World` 타입은 다른 Core 파일에서 CS0118을 낸다(리뷰 002 M-01, AD-20).
+아래 시그니처는 승인된 P03 구현(SPIRITDEPTHS-005, 리뷰 005 2차)에서 그대로 옮겼다. 상태 클래스의 **생성자는 모두 `internal`**이다(Runtime은 상태 객체를 만들지 않는다). 이 절에 적힌 `internal` 멤버는 공개 표면은 아니지만 P04 `ScenarioBuilder`·P05~P09 규칙·P07 생성기·P10 `WorldDecoder`가 그 위에 짓는다 — 이름·의미를 바꾸면 계약 변경 절차를 따른다. 여기 없는 internal 멤버는 구현 재량.
 
 ```csharp
 public sealed class World
@@ -692,183 +702,374 @@ public sealed class World
     public ContentDb Content { get; }
     public RuleSet Rules { get; }
     public RunInfo Run { get; }
-    public GameTime Now { get; }
-    public GameTime TimeEventsDoneAt { get; }
-    public RngStream Progress { get; }
-    public FloorState Floor { get; }
+    public GameTime Now { get; private set; }                    // SetNow
+    public GameTime TimeEventsDoneAt { get; private set; }       // R-002 ① 사건을 이 시각까지(포함) 처리함. SetTimeEventsDoneAt
+    public RngStream Progress { get; internal set; }             // 진행 굴림 흐름(R-001)
+    public FloorState Floor { get; private set; }                // 빈 월드에서 null. SetFloor
     public Party Party { get; }
     public Bag Bag { get; }
-    public int Light { get; }
+    public int Light { get; private set; }                       // SetLight
     public IdentifyState Identify { get; }
-    public GenState Gen { get; }
-    public ItemDeckState DropDecks { get; }
+    public GenState Gen { get; internal set; }
+    public ItemDeckState DropDecks { get; internal set; }
     public PendingState Pending { get; }
     public MessageLog Log { get; }
-    public int? LastHeroTargetId { get; }                        // F-022 직전 대상. 쓰는 곳은 MoveUse.Execute 하나(IC-10a, AD-27). 생물이 사라져도 지우지 않음
+    public int? LastHeroTargetId { get; internal set; }          // F-022 직전 대상. 쓰는 곳은 MoveUse.Execute 하나(IC-10a, AD-27). 생물이 사라져도 지우지 않음
     public IReadOnlyList<Creature> Creatures { get; }            // 현재 층의 살아 있는 생물, Id 오름차순 (= 생성 순)
-    public Creature Hero { get; }
+    public Creature Hero { get; }                                // Party.HeroId == 0 → null
     public Creature Get(int id);                                 // 없으면 null
-    public Creature CreatureAt(Pos p);                           // 없으면 null
-    public IReadOnlyList<Creature> Allies { get; }               // 영입 순
-    public IReadOnlyList<Creature> PartyOrder { get; }           // 주인공 → 동료 영입 순
-    public bool IsPartyVisible(Pos p);                           // 파티 시야 (캐시)
-    public bool SeesFromMember(Creature member, Pos p);          // 그 파티원의 시야
-    public bool Sees(Creature a, Creature b);                    // AD-14: 한쪽이 파티원이면 그 파티원의 시야로 판정
-    public bool IsRemembered(Pos p);
+    public Creature CreatureAt(Pos p);                           // 없으면 null (자리 바꾸기 도중 두 생물이 한 칸이면 Id가 작은 쪽)
+    public IReadOnlyList<Creature> Allies { get; }               // 영입 순 = Party.AllyIds 순. Party.Version이 바뀌었으면 읽을 때 다시 만든다
+    public IReadOnlyList<Creature> PartyOrder { get; }           // 주인공 → 동료 영입 순 (같은 방식으로 다시 만듦)
+    public bool IsPartyVisible(Pos p);                           // 파티 시야 = 파티원 시야의 합 (캐시). 층 없음·격자 밖 → false
+    public bool SeesFromMember(Creature member, Pos p);          // 그 생물(파티원이 아니어도 됨)의 시야. member null → ArgumentNullException, 층 없음·격자 밖 → false
+    public bool Sees(Creature a, Creature b);                    // AD-14: 한쪽이 파티원이면 그 파티원의 시야로, 아니면 a의 시야로 판정. null → ArgumentNullException
+    public bool IsRemembered(Pos p);                             // = Floor.IsRemembered(p), 층 없음 → false
 
-    // ---- Core 내부 전용 (internal) — 아래 목록은 P03이 반드시 제공하는 최소 생성·변경 API(AD-21).
-    //      P03 시험과 ScenarioBuilder(P04)가 이것으로 상태를 만든다. 더 필요한 internal 멤버는 구현 재량(공개 표면 아님).
+    // ---- Core 내부 전용 (internal, AD-21) ----
+    internal const int FirstCreatureId = 1;                      // 생물 Id는 1부터 (0 = "없음", 예: Party.HeroId)
     internal static World CreateBlank(ContentDb content, RuleSet rules, uint seed, string starterId);
     //   빈 월드: Run(seed, starter, None), Now = 0, TimeEventsDoneAt = 0, Progress = Seeds.Create(seed, Progress),
-    //   Floor = null, 생물 없음, Bag 빈 16칸, Light = balance.lightStart, Identify·Gen·DropDecks·Pending 빈 상태, Log 비어 있음
-    internal void SetFloor(FloorState floor);                    // 현재 층 교체(시야 캐시 무효화)
-    internal void Emit(GameEvent e);                             // 현재 단계 이벤트 버퍼
-    internal Creature AddCreature(CreatureInit init);            // Id = NextCreatureId++, Party 목록 갱신(Side가 Hero/Ally면)
-    internal void RemoveCreature(Creature c, RemovalReason r);   // 목록·파티에서 뺌(이벤트는 호출자가)
+    //   Floor = null, 생물 없음, Bag 빈 16칸, Light = balance.lightStart, Identify·Gen·DropDecks·Pending 빈 상태, Log 비어 있음.
+    //   content·rules·starterId null → ArgumentNullException, 없는 스타터 종 → KeyNotFoundException
+    internal void SetFloor(FloorState floor);                    // 현재 층 교체(시야 캐시 무효화). 생물은 건드리지 않음
+    internal void Emit(GameEvent e);                             // 현재 단계 이벤트 버퍼에 추가. null → ArgumentNullException
+    internal IReadOnlyList<GameEvent> PendingEvents { get; }     // 마지막 TakeEvents 뒤 쌓인 이벤트 (버퍼 그대로, 복사 아님)
+    internal List<GameEvent> TakeEvents();                       // 버퍼를 (시각 순) 새 목록으로 돌려주고 비움
+    internal Creature AddCreature(CreatureInit init);            // Id = NextCreatureIdPeek(그 뒤 +1). Hp = init.Hp ?? MaxHp.
+    //   Side Hero → Party.HeroId, Ally → Party.AddAlly(영입 순 끝). 주인공이 이미 있는데 Hero → InvalidOperationException
+    internal void RemoveCreature(Creature c, RemovalReason reason);   // 목록·파티에서 뺌(이벤트·집중 대상 정리는 호출자가). 이미 없는 생물 → 아무것도 안 함
+    internal void SetSide(Creature c, Side side);                // Creature.Side를 바꾸는 유일한 길 — 파티 목록·시야를 함께 맞춘다.
+    //   Wild → Ally = 동료 목록 끝에 추가(영입), Ally → Wild = 목록에서 뺌(놓아주기). 같은 Side → 아무것도 안 함.
+    //   주인공이 이미 있는데 Hero → InvalidOperationException. P08 영입·놓아주기는 반드시 이것을 쓴다
+    internal void RestoreParty(int heroId, IReadOnlyList<int> allyIds);   // 세이브 복원(P10) 전용: 주인공과 동료 영입 순(Id 순과 다를 수 있음)을 그대로 놓는다.
+    //   heroId = 주인공 진영 생물의 Id(없으면 0), allyIds = 동료 진영 생물 전부를 정확히 한 번씩.
+    //   어기면(주인공 불일치·없는 Id·동료 진영 아님·중복·빠짐) ArgumentException, allyIds null → ArgumentNullException. 목록·파티 시야를 다시 만든다
     internal void SetNow(GameTime t);
     internal void SetTimeEventsDoneAt(GameTime t);
     internal void SetLight(int value);
-    internal int NextCreatureIdPeek { get; }
-    // 각 상태 클래스(Creature·Party·Bag·FloorState·IdentifyState·GenState·ItemDeckState·PendingState·MessageLog·RunInfo)의
-    // 프로퍼티는 { get; internal set; }, 컬렉션은 internal 변경 메서드(Add/Remove/Set…)를 가진다.
+    internal int NextCreatureIdPeek { get; }                     // 다음 AddCreature가 쓸 Id (DS-20 nextCreatureId)
+    internal void SetNextCreatureId(int next);                   // 세이브 복원용. next가 기존 생물 Id 이하이거나 1 미만 → ArgumentOutOfRangeException
+    internal void UpdateMemory();                                // R-004 기억: 파티 시야의 모든 칸을 기억하고 그 칸의 현재 맨 위 아이템(없으면 null)을 기록.
+    //   이벤트 없음(VisionChanged는 호출자가). 층 없음 → 아무것도 안 함
+    internal void OnCreatureMoved(Creature c, Pos from, Pos to); // Creature.Pos setter가 부르는 시야 무효화 훅(파티원 이동·문 점유 변화). 직접 부를 일 없음
+    internal ISightBlocker SightBlocker { get; }                 // 월드의 시야 차단: 벽·숨은 비밀 문·키 큰 풀, 문은 아무도 서 있지 않을 때만 막음(R-003)
+    // 각 상태 클래스의 프로퍼티는 { get; internal set; }(또는 위처럼 private set + internal Set 메서드), 컬렉션은 아래의 internal 변경 메서드를 가진다.
 }
 
 internal sealed class CreatureInit                               // internal 생성 인자 (AddCreature)
 {
     internal CreatureInit(string speciesId, int level, Side side, Pos pos, GameTime nextTime);
-    // 나머지는 internal set 필드: Hp(null = 최대), MoveSlots(null = R-021 기본), Ai, IsBoss, IsSummon, BrainId(null = Side로 정함) …
+    internal string SpeciesId { get; }
+    internal int Level { get; }
+    internal Side Side { get; }
+    internal Pos Pos { get; }
+    internal GameTime NextTime { get; }
+    internal int? Hp { get; set; }                               // null = 최대 HP
+    internal IReadOnlyList<string> MoveSlots { get; set; }       // null = R-021 기본(비보스: 계통 기술 중 Lv 이하 마지막 3개, 보스: 현재 페이즈 기술)
+    internal WildAiState Ai { get; set; }                        // 기본 Wandering
+    internal bool? IsBoss { get; set; }                          // null = 종 단계가 Boss이면 true
+    internal bool IsSummon { get; set; }
+    internal string ElementId { get; set; }                      // null = 종 속성(보스: 현재 페이즈 속성)
+    internal int Exp { get; set; }
+    internal int BossPhase { get; set; }                         // 0 = 기본(보스 1, 아니면 0)
+    internal string KnotId { get; set; }
+    internal int PermHp { get; set; }
+    internal int PermAtk { get; set; }
+    internal int PermDef { get; set; }
+    internal StatOverride Override { get; set; }
+    // BrainId 인자는 없다(리뷰 005 R1에서 제거) — Creature.BrainId는 Side·IsBoss에서 계산된다
 }
 
 public sealed class RunInfo
 {
-    uint Seed; string StarterId; RunResult Result; string DeathCause; int MaxFloorReached;
-    IReadOnlyList<string> FinalAllySpeciesIds /* 런 종료 순간 파티에 있던 동료(영입 순), 없으면 빈 목록 = "없음" (F-001 AC-08) */;
-    bool Ended => Result != RunResult.None;
+    internal RunInfo(uint seed, string starterId);               // Result = None
+    public uint Seed { get; internal set; }
+    public string StarterId { get; internal set; }
+    public RunResult Result { get; internal set; }
+    public string DeathCause { get; internal set; }              // "흙강아지 · 기본 공격". 살아 있거나 승리면 null
+    public int MaxFloorReached { get; internal set; }
+    public IReadOnlyList<string> FinalAllySpeciesIds { get; }    // 런 종료 순간 파티에 있던 동료(영입 순), 없으면 빈 목록 = "없음" (F-001 AC-08)
+    public bool Ended { get; }                                   // Result != RunResult.None
+    internal void SetFinalAllies(IEnumerable<string> speciesIds);   // 목록 교체. null → ArgumentNullException
 }
 
 public sealed class Creature
 {
+    // 생성자 internal Creature(World, int id, CreatureInit) — World.AddCreature만 부른다. 없는 종 → KeyNotFoundException
     public int Id { get; }
-    public string SpeciesId { get; }                             // 진화하면 바뀜
-    public SpeciesDef Species { get; }
-    public Side Side { get; }
-    public bool IsBoss { get; }
-    public bool IsSummon { get; }
-    public string ElementId { get; }                             // 현재 속성(벼락종게 2페이즈 → fire)
-    public int Level { get; }
-    public int Exp { get; }
-    public int Hp { get; }
-    public int MaxHp { get; }                                    // = StatCalculator.Get(Hp) 캐시 아님 — 항상 계산값
-    public Pos Pos { get; }
-    public GameTime NextTime { get; }
-    public int PermHp { get; }  public int PermAtk { get; }  public int PermDef { get; }   // 튼튼 이슬·단련 부적
-    public string KnotId { get; }                                // null = 없음
+    public string SpeciesId { get; internal set; }               // 진화하면 바뀜. 없는 종 → KeyNotFoundException
+    public SpeciesDef Species { get; }                           // = Content.Species(SpeciesId)
+    public Side Side { get; private set; }                       // 바꾸기는 internal World.SetSide만(파티 목록·시야 동기화)
+    public bool IsBoss { get; internal set; }
+    public bool IsSummon { get; internal set; }
+    public string ElementId { get; internal set; }               // 현재 속성(벼락종게 2페이즈 → fire)
+    public int Level { get; internal set; }
+    public int Exp { get; internal set; }
+    public int Hp { get; internal set; }
+    public int MaxHp { get; }                                    // = R-005 1~7단계 HP — 캐시 아님, 항상 계산값
+    public Pos Pos { get; internal set; }                        // setter가 World.OnCreatureMoved로 시야를 무효화
+    public GameTime NextTime { get; internal set; }
+    public int PermHp { get; internal set; }                     // 튼튼 이슬
+    public int PermAtk { get; internal set; }                    // 단련 부적
+    public int PermDef { get; internal set; }                    // 단련 부적
+    public string KnotId { get; internal set; }                  // null = 없음
     public IReadOnlyList<string> MoveSlots { get; }              // 비보스: 길이 3, 빈 칸 null. 보스: 현재 페이즈 기술 전부
-    public GameTime CooldownReadyAt(string moveId);              // 없으면 Zero
+    public GameTime CooldownReadyAt(string moveId);              // 없으면 GameTime.Zero
     public IReadOnlyList<StatusInstance> Statuses { get; }       // 적용 순
     public bool HasStatus(string statusId);
-    public GameTime? DazeImmuneFrom { get; }                     // S: [S, S+5) 동안 멍함 무시
-    public StatOverride Override { get; }                        // null = 없음 (시험 Stats(...))
-    public int BossPhase { get; }                                // 1 / 2 (보스 아니면 0)
-    public string ForcedMoveId { get; }                          // 다음 행동 강제 기술(둔덕어미 2페이즈), null
-    public WildAiState Ai { get; }
-    public Pos? AiGoal { get; }                                  // 돌아다님 목표 / 살핌 목표
-    public Pos? LastSeen { get; }                                // 쫓음 마지막 본 칸
-    public int InvestigateWaits { get; }                         // 살핌 도착 기다리기 수 (AD-08 포함)
-    public GameTime? FleeUntil { get; }                          // 특성 도망 끝 시각
-    public bool TraitFleeUsed { get; }
-    public string BrainId { get; }                               // "hero" | "ally" | "wild" | "boss"
+    public StatusInstance FindStatus(string statusId);           // 그 상태의 인스턴스, 없으면 null
+    public GameTime? DazeImmuneFrom { get; internal set; }       // S: [S, S+5) 동안 멍함 무시. null = 없음
+    public StatOverride Override { get; internal set; }          // null = 없음 (시험 Stats(...))
+    public int BossPhase { get; internal set; }                  // 1 / 2 (보스 아니면 0)
+    public string ForcedMoveId { get; internal set; }            // 다음 행동 강제 기술(둔덕어미 2페이즈), null
+    public WildAiState Ai { get; internal set; }
+    public Pos? AiGoal { get; internal set; }                    // 돌아다님 목표 / 살핌 목표
+    public Pos? LastSeen { get; internal set; }                  // 쫓음 마지막 본 칸
+    public int InvestigateWaits { get; internal set; }           // 살핌 도착 기다리기 수 (AD-08 포함)
+    public GameTime? FleeUntil { get; internal set; }            // 특성 도망 끝 시각
+    public bool TraitFleeUsed { get; internal set; }
+    public string BrainId { get; }                               // 계산 속성(setter 없음, 저장 키 없음 — DS-20):
+    //   Side Hero → "hero", Ally → "ally", Wild → IsBoss ? "boss" : "wild". Side·IsBoss가 바뀌면 바로 따라 바뀐다
+
+    internal void SetMoveSlots(IReadOnlyList<string> moves);     // 전부 교체. 비보스: 최대 3개(넘으면 ArgumentException), null로 3칸까지 채움. null → ArgumentNullException
+    internal void SetMoveSlot(int slot, string moveId);          // null = 빈 칸. 범위 밖 → ArgumentOutOfRangeException
+    internal void SetCooldown(string moveId, GameTime readyAt);
+    internal void ClearCooldowns();
+    internal List<KeyValuePair<string, GameTime>> CooldownsSorted();   // 모든 항목(이미 지난 것 포함), 기술 ID 서수 순
+    internal void AddStatus(StatusInstance s);                   // 적용 순 끝에 추가. "상태당 인스턴스 하나"는 호출자가 지킨다
+    internal bool RemoveStatus(string statusId);                 // 그 상태의 인스턴스 전부 제거, 지웠으면 true
+    internal void ClearStatuses();
 }
 
-public sealed class StatusInstance
+public sealed class StatusInstance                               // R-009. Turns 상태는 Duration(t0+1 … t0+d에 틱, t0+d 틱으로 끝), Actions 상태(멍함·잠)는 ActionsLeft, Duration 0
 {
-    string StatusId; GameTime AppliedAt; int Duration /* 턴, Timing=Turns */; int ActionsLeft /* Timing=Actions */;
-    GameTime EndsAt => AppliedAt + Duration턴;  GameTime NextTickAt(GameTime after);
+    internal StatusInstance(string statusId, GameTime appliedAt, int duration, int actionsLeft);   // statusId null → ArgumentNullException, duration·actionsLeft < 0 → ArgumentOutOfRangeException
+    public string StatusId { get; internal set; }
+    public GameTime AppliedAt { get; internal set; }             // t0
+    public int Duration { get; internal set; }                   // 턴 (Timing = Turns)
+    public int ActionsLeft { get; internal set; }                // 남은 행동 수 (Timing = Actions)
+    public GameTime EndsAt { get; }                              // AppliedAt + Duration턴
+    public GameTime NextTickAt(GameTime after);                  // after보다 뒤인 첫 t0 + k (k ≥ 1). EndsAt을 넘을 수 있다(호출자가 ≤ EndsAt 확인)
 }
 
-public sealed class StatOverride { int? Hp; int? Atk; int? Def; int? Agi; }   // R-005 1~3단계 결과를 대신함
+public sealed class StatOverride                                 // R-005 1~3단계 결과를 대신함 (4~7단계는 그대로 적용)
+{
+    internal StatOverride(int? hp, int? atk, int? def, int? agi);
+    public int? Hp { get; }
+    public int? Atk { get; }
+    public int? Def { get; }
+    public int? Agi { get; }
+    public int? Get(StatKind stat);                              // 그 능력치의 대체값, null = 대체 안 함
+}
 
+/// 구성원 변경은 World.AddCreature/RemoveCreature/SetSide/RestoreParty로 한다(생물의 Side도 함께 맞춤).
+/// 아래 internal 변경자(HeroId set·AddAlly·RemoveAlly·ClearAllies)는 모두 Version을 올리므로 직접 불러도 World.Allies·PartyOrder·파티 시야가
+/// 낡지 않는다(World가 다음 읽기 때 다시 만듦) — 다만 생물의 Side와는 어긋날 수 있다.
 public sealed class Party
 {
-    int HeroId; IReadOnlyList<int> AllyIds /* 영입 순 */; PartyMode Mode; int? FocusId; int FocusUnseenTurns;
+    internal Party();                                            // Mode = Follow
+    public int HeroId { get; internal set; }                     // 0 = 주인공 없음. 값이 바뀔 때만 Version +1
+    public IReadOnlyList<int> AllyIds { get; }                   // 영입 순
+    public PartyMode Mode { get; internal set; }
+    public int? FocusId { get; internal set; }                   // 집중 대상, null = 없음
+    public int FocusUnseenTurns { get; internal set; }
+    internal int Version { get; private set; }                   // 구성원(주인공·동료)이 바뀔 때마다 +1
+    internal void AddAlly(int id);                               // 끝에 추가. 이미 있으면 아무것도 안 함
+    internal bool RemoveAlly(int id);                            // 뺐으면 true
+    internal void ClearAllies();
 }
 
-public sealed class ItemStack { string ItemId; int Count; }
+public sealed class ItemStack
+{
+    internal ItemStack(string itemId, int count);                // itemId null → ArgumentNullException, count < 1 → ArgumentOutOfRangeException
+    public string ItemId { get; internal set; }
+    public int Count { get; internal set; }
+}
 public sealed class Bag
 {
     public const int Slots = 16;                                 // 값은 balance.json bagSlots와 같아야 함(검증)
-    public ItemStack this[int slot] { get; }                     // 빈 칸 null
-    public int Count(string itemId);
+    internal Bag();
+    public ItemStack this[int slot] { get; }                     // 빈 칸 null. 0..15 밖 → ArgumentOutOfRangeException
+    public int Count(string itemId);                             // 모든 칸의 합
     public int FreeSlots { get; }
-    public int CanAccept(string itemId, int count, int stackMax); // 넣을 수 있는 개수 (R-022: 같은 종류 칸부터 20까지, 남으면 빈 칸)
-    internal int Add(string itemId, int count, int stackMax);   // 실제 넣은 개수
-    internal void RemoveAt(int slot, int count);
+    public int CanAccept(string itemId, int count, int stackMax); // 넣을 수 있는 개수 (R-022: 같은 종류 칸부터 stackMax까지, 남으면 빈 칸)
+    internal int Add(string itemId, int count, int stackMax);   // 같은 종류 칸(칸 순) → 빈 칸(칸 순). 실제 넣은 개수
+    internal void RemoveAt(int slot, int count);                 // 0이 되면 빈 칸. 빈 칸 → InvalidOperationException, count가 1..칸 개수 밖 → ArgumentOutOfRangeException
+    internal void SetSlot(int slot, string itemId, int count);   // 칸 덮어쓰기(itemId null = 빈 칸). 복원·자리 바꾸기용, 쌓기 규칙 없음
 }
 
-public sealed class FloorState
+public sealed class FloorState                                   // 함정·더미는 칸 (y,x) 순, 더미 안 스택은 아래 → 위
 {
-    int Number; string RegionId; FloorKind Kind; bool IsTestRoom; TileGrid Grid;
-    bool[] Remembered; string[] RememberedTopItem /* 칸 인덱스 → 마지막으로 본 맨 위 아이템, null */;
-    IReadOnlyList<TrapState> Traps;                              // 칸 (y,x) 순
-    IReadOnlyList<ItemPile> Piles;                               // 칸 (y,x) 순, 더미는 아래 → 위
-    Pos Arrival; Pos? StairsDown; Pos? BossStairsCell; bool ShrineUsed /* Spring → SpringDry로도 알 수 있음 */;
-    Deck SpawnDeck; int InitialWildCount; GameTime ArrivalTime; bool RespawnEnabled; int RespawnsDone;
-    FloorDiagnostics Diagnostics;
-    public TrapState TrapAt(Pos p);  public ItemPile PileAt(Pos p);
-}
-public sealed class TrapState { Pos Cell; string TrapId; bool Hidden; }
-public sealed class ItemPile { Pos Cell; IReadOnlyList<ItemStack> Stacks /* [0] = 맨 아래, 마지막 = 맨 위 */; }
-public sealed class FloorDiagnostics
-{
-    int Attempts; IReadOnlyList<RoomInfo> Rooms;                 // 방 사각형·종류·입구/출구/특수/비밀
-    IReadOnlyDictionary<string,int> DeckDraws;                   // "roomDeck","specialDeck","trapDeck","genCategory","genKind:dew",… 이 층이 뽑은 수 (C-02). 직렬화는 키 서수(Ordinal) 정렬 (W-07)
-    int SecretExtraKnots; IReadOnlyList<ItemPlacement> Placements; // 아이템 출처(무작위/보장/열매/등잔/특수/비밀)
-}
-public sealed class RoomInfo { int X; int Y; int W; int H; string RoomTypeId; RoomRole Role /* Entrance, Exit, Normal, Special, Secret */; }
-public sealed class ItemPlacement { Pos Cell; string ItemId; PlacementSource Source; }
+    internal FloorState(int number, string regionId, FloorKind kind, TileGrid grid);   // 기억 없음, 함정·더미 없음, Diagnostics = 빈 것. grid null → ArgumentNullException
+    public int Number { get; internal set; }
+    public string RegionId { get; internal set; }
+    public FloorKind Kind { get; internal set; }
+    public bool IsTestRoom { get; internal set; }
+    public TileGrid Grid { get; }
+    public IReadOnlyList<bool> Remembered { get; }               // 칸 인덱스(TileGrid.Index) → 기억함(R-004). 길이 = W×H (.Count)
+    public IReadOnlyList<string> RememberedTopItem { get; }      // 칸 인덱스 → 마지막으로 본 맨 위 아이템, null = 없음 (.Count = W×H)
+    public IReadOnlyList<TrapState> Traps { get; }               // 칸 (y,x) 순
+    public IReadOnlyList<ItemPile> Piles { get; }                // 칸 (y,x) 순
+    public Pos Arrival { get; internal set; }                    // 입구(도착 칸)
+    public Pos? StairsDown { get; internal set; }                // 일반 층, null = 없음
+    public Pos? BossStairsCell { get; internal set; }            // 보스 층: 승리 뒤 계단이 나타날 칸, null = 없음
+    public bool ShrineUsed { get; }                              // = SpringDry 칸이 있음(따로 저장 안 함, Grid.Version마다 캐시)
+    public Deck SpawnDeck { get; internal set; }                 // null = 없음(보스 층, 재출현 없는 시험 방)
+    public int InitialWildCount { get; internal set; }
+    public GameTime ArrivalTime { get; internal set; }
+    public bool RespawnEnabled { get; internal set; }
+    public int RespawnsDone { get; internal set; }
+    public FloorDiagnostics Diagnostics { get; internal set; }
+    public TrapState TrapAt(Pos p);                              // 없으면 null
+    public ItemPile PileAt(Pos p);                               // 없으면 null
+    public bool IsRemembered(Pos p);                             // 격자 밖 → false
 
-public sealed class IdentifyState
+    internal void SetRemembered(Pos p, bool value);              // 격자 밖 → ArgumentOutOfRangeException (TileGrid.Index)
+    internal void SetRememberedTopItem(Pos p, string itemId);    // null = 없음. 격자 밖 → ArgumentOutOfRangeException
+    internal TrapState AddTrap(Pos cell, string trapId, bool hidden);   // (y,x) 순 삽입. 격자 밖 → ArgumentOutOfRangeException, 그 칸에 이미 함정 → InvalidOperationException
+    internal bool RemoveTrap(Pos cell);                          // 지웠으면 true
+    internal ItemPile PutItem(Pos cell, string itemId, int count);   // 그 칸 더미 맨 위에 놓음(R-022 LIFO, 맨 위가 같은 종류면 그 스택에 합침). 더미가 없으면 (y,x) 순 자리에 만듦.
+    //   검사(격자 밖 → ArgumentOutOfRangeException, itemId null → ArgumentNullException, count < 1 → ArgumentOutOfRangeException)는 더미를 만들기 전
+    internal void TakeTopItem(Pos cell, int count);              // 맨 위 스택에서 count개 뺌(0이면 스택 제거), 더미가 비면 더미 제거. 더미 없음 → InvalidOperationException
+}
+public sealed class TrapState
 {
-    IReadOnlyDictionary<string,string> AssignedName;             // 이슬·부적 ItemId → 색/무늬 ID (직렬화 = 아이템 정의 순서)
-    bool IsIdentified(string itemId);                            // 미확인 대상이 아니면 항상 true
-    IReadOnlyList<string> IdentifiedIds;                         // 정의 순서
+    internal TrapState(Pos cell, string trapId, bool hidden);
+    public Pos Cell { get; }
+    public string TrapId { get; internal set; }
+    public bool Hidden { get; internal set; }
+}
+public sealed class ItemPile
+{
+    internal ItemPile(Pos cell);
+    public Pos Cell { get; }
+    public IReadOnlyList<ItemStack> Stacks { get; }              // [0] = 맨 아래, 마지막 = 맨 위. 바닥에 있는 동안 비지 않음
+    public ItemStack Top { get; }                                // 맨 위 스택, 빈 더미 → null
+    // internal Push/TakeTop은 FloorState.PutItem/TakeTopItem이 부른다(직접 쓰지 않음 — 빈 더미가 남을 수 있음)
+}
+public sealed class FloorDiagnostics                             // C-02. 생성기(P07)가 쓴다
+{
+    internal FloorDiagnostics();
+    public int Attempts { get; internal set; }                   // 생성 시도 수 (AD-03)
+    public IReadOnlyList<RoomInfo> Rooms { get; }                // 방 사각형·종류·입구/출구/특수/비밀
+    public IReadOnlyDictionary<string, int> DeckDraws { get; }   // "roomDeck","specialDeck","trapDeck","genCategory","genKind:dew",… 이 층이 뽑은 수 (C-02). 직렬화는 키 서수(Ordinal) 정렬 (W-07)
+    public int SecretExtraKnots { get; internal set; }
+    public IReadOnlyList<ItemPlacement> Placements { get; }      // 아이템 출처(무작위/보장/열매/등잔/특수/비밀)
+    internal void AddRoom(RoomInfo room);                        // null → ArgumentNullException
+    internal void SetDeckDraws(string key, int draws);           // key null → ArgumentNullException
+    internal void AddPlacement(ItemPlacement p);                 // null → ArgumentNullException
+}
+public sealed class RoomInfo
+{
+    internal RoomInfo(int x, int y, int w, int h, string roomTypeId, RoomRole role);
+    public int X { get; }  public int Y { get; }  public int W { get; }  public int H { get; }
+    public string RoomTypeId { get; }                            // rooms.json ID, 종류 없는 역할이면 null
+    public RoomRole Role { get; }
+}
+public enum RoomRole { Entrance, Exit, Normal, Special, Secret }
+public sealed class ItemPlacement
+{
+    internal ItemPlacement(Pos cell, string itemId, PlacementSource source);
+    public Pos Cell { get; }
+    public string ItemId { get; }
+    public PlacementSource Source { get; }
+}
+public enum PlacementSource { Random, Guarantee, Fruit, Lamp, Special, Secret }
+
+public sealed class IdentifyState                                // R-023
+{
+    internal IdentifyState(ContentDb content);
+    public IReadOnlyDictionary<string, string> AssignedName { get; }   // 이슬·부적 ItemId → 색/무늬 ID (직렬화 = 아이템 정의 순서)
+    public bool IsIdentified(string itemId);                     // 미확인 대상이 아니면(없는 ID 포함) 항상 true. null → false
+    public IReadOnlyList<string> IdentifiedIds { get; }          // 식별된 미확인 대상, 아이템 정의 순서 (다음 실제 Identify까지 같은 인스턴스)
+    internal void Assign(string itemId, string nameId);          // null → ArgumentNullException
+    internal void Identify(string itemId);                       // 미확인 대상이 아니면 무시. null → ArgumentNullException
 }
 
 public sealed class GenState
 {
     // 사전 계열 직렬화 순서(W-07, DS-20): RoomDecks·TrapDecks = regions.json 정의 순서, GuaranteeRemaining = 묶음·아이템 정의 순서
-    IReadOnlyDictionary<string, Deck> RoomDecks;                 // 지역 ID → 일반 방 종류 덱
-    Deck SpecialRoomDeck;
-    IReadOnlyDictionary<string, Deck> TrapDecks;                 // 지역 ID → 함정 덱
-    ItemDeckState GenDecks;                                      // 생성용 분류·종류 덱
-    IReadOnlyDictionary<string,int> GuaranteeRemaining;          // "<묶음 번호>:<아이템 ID>" → 남은 수
-    int LampFloor; bool LampPlaced;
-    GenState Clone();                                            // 다시 생성 복원용
+    internal GenState();                                         // 덱 없음, SpecialRoomDeck null, GenDecks = 빈 ItemDeckState, LampFloor 0
+    public IReadOnlyDictionary<string, Deck> RoomDecks { get; }  // 지역 ID → 일반 방 종류 덱
+    public Deck SpecialRoomDeck { get; internal set; }           // null = 아직 준비 안 됨
+    public IReadOnlyDictionary<string, Deck> TrapDecks { get; }  // 지역 ID → 함정 덱
+    public ItemDeckState GenDecks { get; internal set; }         // 생성용 분류·종류 덱
+    public IReadOnlyDictionary<string, int> GuaranteeRemaining { get; }   // "<묶음>:<아이템 ID>" → 남은 수. 묶음 = item_decks.json bundles의 0부터 인덱스
+    public int LampFloor { get; internal set; }
+    public bool LampPlaced { get; internal set; }
+    public GenState Clone();                                     // 깊은 복사(덱 포함) — 다시 생성 복원용(AD-03)
+    internal void SetRoomDeck(string regionId, Deck deck);       // deck null = 그 지역 덱 제거. regionId null → ArgumentNullException
+    internal void SetTrapDeck(string regionId, Deck deck);       // 같음
+    internal void SetGuarantee(int bundle, string itemId, int remaining);   // 키 "<bundle>:<itemId>"(bundle 0부터). bundle < 0 → ArgumentOutOfRangeException, itemId null → ArgumentNullException
 }
-public sealed class ItemDeckState { Deck Category; IReadOnlyDictionary<ItemCategory, Deck> Kinds /* 직렬화 = categoryDeck 순서 */; ItemDeckState Clone(); }
-
-public sealed class LearnRequest { int MemberId; string MoveId; }
-public sealed class ItemChoice { string ItemId; IReadOnlyList<ChoiceRef> Candidates; GameTime ReadAt; }
-public sealed class PendingState
+public sealed class ItemDeckState
 {
-    IReadOnlyList<LearnRequest> LearnQueue;                      // [0]이 현재 처리할 것
-    LearnRequest CurrentLearn /* 선택 대기 중이면 [0], 아니면 null */;
-    ItemChoice Item /* null */;
-    bool Any { get; }
+    internal ItemDeckState();                                    // Category null, 종류 덱 없음
+    public Deck Category { get; internal set; }                  // null = 아직 준비 안 됨
+    public IReadOnlyDictionary<ItemCategory, Deck> Kinds { get; }   // 직렬화 = categoryDeck 순서
+    public ItemDeckState Clone();                                // 깊은 복사
+    internal void SetKind(ItemCategory category, Deck deck);     // deck null = 제거
 }
 
-public sealed class LogLine { GameTime Time; string Text; LogCategory Category; }
-public sealed class MessageLog { public const int Capacity = 100; IReadOnlyList<LogLine> Lines /* 오래된 것 → 새 것 */; }
+public sealed class LearnRequest { internal LearnRequest(int memberId, string moveId); public int MemberId { get; } public string MoveId { get; } }
+public sealed class ItemChoice                                   // R-022 단련·감정 부적의 대상 선택 대기
+{
+    internal ItemChoice(string itemId, IEnumerable<ChoiceRef> candidates, GameTime readAt);   // null → ArgumentNullException
+    public string ItemId { get; }
+    public IReadOnlyList<ChoiceRef> Candidates { get; }          // 파티 순(단련) 또는 가방 칸 순(감정)
+    public GameTime ReadAt { get; }                              // 부적을 읽은 시각
+}
+public sealed class PendingState                                 // R-013·R-022·AD-16
+{
+    internal PendingState();
+    public IReadOnlyList<LearnRequest> LearnQueue { get; }       // [0]이 다음에 처리할 것
+    public bool LearnWaiting { get; internal set; }              // 배우기 선택 대기 중 (DS-20 learnWaiting). P08(배우기 처리·LearnChoice)이 세우고 지운다
+    public LearnRequest CurrentLearn { get; }                    // LearnWaiting && 큐가 비지 않음 → [0], 아니면 null
+    public ItemChoice Item { get; internal set; }                // null = 없음
+    public bool Any { get; }                                     // CurrentLearn != null || Item != null
+    internal void EnqueueLearn(LearnRequest r);                  // 끝에 추가. null → ArgumentNullException
+    internal LearnRequest DequeueLearn();                        // [0]을 빼서 돌려줌(LearnWaiting은 그대로). 빈 큐 → InvalidOperationException
+    internal void ClearLearnQueue();                             // 큐를 비우고 LearnWaiting = false
+}
+
+public sealed class LogLine { internal LogLine(GameTime time, string text, LogCategory category); public GameTime Time { get; } public string Text { get; } public LogCategory Category { get; } }
+public sealed class MessageLog
+{
+    public const int Capacity = 100;
+    internal MessageLog();
+    public IReadOnlyList<LogLine> Lines { get; }                 // 오래된 것 → 새 것
+    internal void Add(LogLine line);                             // 끝에 추가, Capacity를 넘으면 가장 오래된 줄을 버림. null → ArgumentNullException
+    internal void Clear();
+}
 
 /// 월드 전체 상태의 정식 JSON (DS-20의 "world" 본문). P03이 만든다 — 모든 필드를 정의한 모듈이 직렬화도 맡는다.
 /// 같은 상태 ⇔ 같은 문자열. 모든 작업의 시험이 "상태 불변"·결정성 비교에 쓴다(GameSession.Fingerprint).
 public static class WorldJson
 {
-    public static JsonValue ToJson(World w);
+    public static JsonValue ToJson(World w);                     // w null → ArgumentNullException. 층 없는 월드 → "floor": null
     public static string Encode(World w);                        // JsonWriter.Write(ToJson(w))
+    internal static char TileChar(Tile t);                       // DS-20 타일 글자 (디코더가 역표를 만들 때 기준)
 }
 ```
-(역방향 `World` 복원은 `Save/WorldDecoder`(P10). P10의 왕복 시험이 두 쪽이 맞는지 지킨다.)
+(역방향 `World` 복원은 `Save/WorldDecoder`(P10, 절차는 IC-14b). P10의 왕복 시험이 두 쪽이 맞는지 지킨다.)
+
+**internal API 목록 (리뷰 005 §9)** — 위 블록에 시그니처가 있는 것 중 뒤 작업이 그 위에 짓는 것. 이름·의미를 바꾸면 계약 변경이다.
+
+| 타입 | 멤버 | 주로 쓰는 작업 |
+|---|---|---|
+| `World` | `CreateBlank`, `SetFloor`, `Emit`, `PendingEvents`, `TakeEvents`, `AddCreature`, `RemoveCreature`, `SetSide`, `RestoreParty(heroId, allyIds)`, `SetNow`, `SetTimeEventsDoneAt`, `SetLight`, `NextCreatureIdPeek`, `SetNextCreatureId`, `UpdateMemory`, `OnCreatureMoved`(`Creature.Pos` setter 경유), `SightBlocker`, `Progress`·`Gen`·`DropDecks`·`LastHeroTargetId`의 internal set | P04 세션·ScenarioBuilder, P07, P08(`SetSide`), P10 |
+| `Party` | `Version`(internal get), `HeroId` internal set, `AddAlly`, `RemoveAlly`, `ClearAllies` — 모두 `Version`을 올려 World가 다음 읽기에 목록을 다시 만든다 | World, P10 |
+| `FloorState` | `SetRemembered`, `SetRememberedTopItem`, `AddTrap`, `RemoveTrap`, `PutItem`, `TakeTopItem` | P04, P07, P08, P09, P10 |
+| `Bag` | `Add`, `RemoveAt`, `SetSlot` | P08, P09, P10 |
+| `Creature` | `SetMoveSlots`, `SetMoveSlot`, `SetCooldown`, `ClearCooldowns`, `CooldownsSorted`, `AddStatus`, `RemoveStatus`, `ClearStatuses` (+ 프로퍼티 internal set, `Side`만 예외 → `World.SetSide`) | P05, P08, P10 |
+| `PendingState` | `EnqueueLearn`, `DequeueLearn`, `ClearLearnQueue`, `LearnWaiting` internal set | P08, P10 |
+| `GenState` / `ItemDeckState` | `SetRoomDeck`, `SetTrapDeck`, `SetGuarantee` / `SetKind` | P07, P10 |
+| `IdentifyState` | `Assign`, `Identify` | P07, P08, P09, P10 |
+| `RunInfo` | `SetFinalAllies` | P04, P10 |
+| `MessageLog` | `Add`, `Clear` | P04, P10 |
+| `FloorDiagnostics` | `AddRoom`, `SetDeckDraws`, `AddPlacement` | P07, P10 |
+| 생성자 | `CreatureInit`, `FloorState`, `StatusInstance`, `StatOverride`, `ItemStack`, `TrapState`, `RoomInfo`, `ItemPlacement`, `LearnRequest`, `ItemChoice`, `LogLine`, `GenState`, `ItemDeckState`, `FloorDiagnostics` (모두 internal) | P04, P07, P10 |
 
 ## IC-08 `RuleSet`·확장 지점·설치 partial (`SpiritDepths.Core.State` P03, 설치 선언 `SpiritDepths.Core.Session` P04)
 
@@ -878,13 +1079,15 @@ public static class WorldJson
 public sealed class RuleSet : IBehaviourCatalog
 {
     public static RuleSet CreateBare();                          // 모든 슬롯 Null 기본값, 목록 비어 있음
-    public bool Frozen { get; }
+    public bool Frozen { get; private set; }
     public void Freeze();                                        // 목록을 Order로 안정 정렬 후 잠금. 이후 변경 → InvalidOperationException
 
-    // 단일 슬롯 (기본값 = Null 구현)
+    // 단일 슬롯 (기본값 = Null 구현 — 모두 internal sealed, Core/State/: NullCombatRules·NullStatusRules·NullFloorBuilder·
+    //            NullGrowthRules·NullReviver·NullBossRules). null 대입 → ArgumentNullException, Frozen 뒤 대입 → InvalidOperationException
     public ICombatRules Combat { get; set; }                     // P05. Null: Bump → InvalidOperationException("combat not installed"), ApplyDamage는 HP만 줄임(쓰러짐 처리 없음)
     public IStatusRules Status { get; set; }                     // P05. Null: 강제 기다리기 없음, 비용 100, Apply는 인스턴스만 추가
-    public IFloorBuilder Floors { get; set; }                    // P07. 기본 = FallbackFloorBuilder(P04 설치)
+    public IFloorBuilder Floors { get; set; }                    // P07. CreateBare 기본 = NullFloorBuilder: SetupRun은 아무것도 안 함, Build → InvalidOperationException("floor builder not installed").
+                                                                 //      P04 InstallSession이 FallbackFloorBuilder를 넣고(CreateDefault·CreateSessionOnly), P07이 생성기로 바꾼다
     public IGrowthRules Growth { get; set; }                     // P08 (AD-31). Null: GiveExp → InvalidOperationException("growth not installed"), ProcessLearnQueue는 아무것도 안 함
     public IReviver Reviver { get; set; }                        // P09. Null: false
     public IBossRules Boss { get; set; }                         // P10. Null: 스크립트 행동 없음, OnDefeated는 아무것도 안 함
@@ -938,7 +1141,8 @@ public interface IStatModifierSource
     int AddFor(World w, Creature c, StatKind stat);              // Knot·Terrain·StatusAdd 단계: 더할 값(0 = 변화 없음)
     int PercentFor(World w, Creature c, StatKind stat);          // StatusMul 단계: 백분율(100 = 변화 없음)
 }
-// StatCalculator: 4·5·6단계는 단계마다 AddFor 합을 더하고(6단계 뒤 최소 0), 7단계는 PercentFor를 모두 곱한 뒤 한 번 내림(AD-18).
+// StatCalculator(계산은 internal State.StatPipeline, IC-09a): 4·5·6단계는 단계마다 AddFor 합을 더하고(6단계 뒤 최소 0),
+// 7단계는 PercentFor를 모두 곱한 뒤 한 번 내림(AD-18). PercentFor < 0 → InvalidOperationException
 
 /// 행동 종류 (비용 배율·로그). State에 둔다 — IStatusRules가 쓰므로(순환 방지).
 public enum ActionKind { Move, Attack, Item, Wait, Search, Other }
@@ -1036,14 +1240,22 @@ namespace SpiritDepths.Core.Session
 
 ### IC-09a 능력치 (`SpiritDepths.Core.Rules.Stats`, P03)
 
+공개 표면은 `StatCalculator`·`TerrainStatSource` 그대로다. R-005 계산 자체는 **`internal static class StatPipeline`(`Core/State/StatPipeline.cs`)**에 있다 — `Creature.MaxHp`가 항상 계산값이어야 하는데 State는 Rules/Stats를 참조할 수 없으므로(ARCHITECTURE §3.1 의존 방향). `StatCalculator`의 세 메서드는 같은 이름의 `StatPipeline` 메서드에 그대로 위임한다. 다른 모듈은 `StatCalculator`를 쓴다.
+
 ```csharp
 public static class StatCalculator
 {
     public static int Get(World w, Creature c, StatKind stat);   // R-005 1~7단계. Hp = 최대 HP
-    public static int LevelValue(SpeciesDef s, StatKind stat, int level);   // floor((base×10 + growth10×(L−1))/10), 보스는 base
-    public static int BaseBeforeModifiers(World w, Creature c, StatKind stat);  // 1~3단계 (Override가 있으면 그 값)
+    public static int LevelValue(SpeciesDef s, StatKind stat, int level);   // floor((base×10 + growth10×(L−1))/10), 보스는 base. s null → ArgumentNullException, 비보스 level < 1 → ArgumentOutOfRangeException
+    public static int BaseBeforeModifiers(World w, Creature c, StatKind stat);  // 1~3단계 (Override가 있으면 그 값). w·c null → ArgumentNullException
 }
-public sealed class TerrainStatSource : IStatModifierSource { /* Order 500, 물 속성 + Water 칸 → AGI +3 (balance.waterAgiBonus) */ }
+public sealed class TerrainStatSource : IStatModifierSource      // 상태 없음. 세션(P04)이 설치
+{
+    public int Order { get; }                                    // RuleOrder.Terrain (500)
+    public StatStage Stage { get; }                              // StatStage.Terrain
+    public int AddFor(World w, Creature c, StatKind stat);       // Agi이고 층이 있고 c.ElementId == "water"이고 c.Pos 칸이 Water → balance.waterAgiBonus(3), 아니면 0. w·c null → ArgumentNullException
+    public int PercentFor(World w, Creature c, StatKind stat);   // 항상 100
+}
 ```
 
 ### IC-09b 이동 (`SpiritDepths.Core.Rules.Movement`, P04)
@@ -1607,6 +1819,22 @@ public static class WorldDecoder { public static World Decode(JsonValue world, C
 public sealed class RunPersistence : IRunPersistence { }
 public static class RecordKeeper { void OnRunEnd(Profile p, World w); void OnAbandon(Profile p, World saved); }
 ```
+
+**`WorldDecoder` 복원 절차 (리뷰 005 §10)** — DS-20의 키를 IC-07의 internal API로 되돌린다. 복원 중에는 규칙을 돌리지 않는다(`Emit`·`UpdateMemory`·리스너 호출 없음, 기억·시야 값은 저장된 것 그대로).
+`ArgumentException`(파생 포함)·`KeyNotFoundException`·`InvalidOperationException`·`JsonException`은 모두 `FormatException`으로 감싸 `Corrupt`가 된다.
+
+1. `World.CreateBlank(db, rules, run.seed, run.starter)`. `run`: `Result`·`DeathCause`·`MaxFloorReached` internal set, `SetFinalAllies(finalAllies)`.
+2. `SetNow(now)`, `SetTimeEventsDoneAt(timeEventsDoneAt)`, `Progress = new RngStream(StreamKind.Progress, new Pcg32(state, inc))`(16자리 hex), `SetLight(light)`, `LastHeroTargetId`.
+3. `bag`: 칸마다 `Bag.SetSlot(i, item, count)`(null = 빈 칸). `identify`: `Identify.Assign(itemId, nameId)`, `Identify.Identify(itemId)`.
+4. DECK: `new Deck(cards의 (id, weight))` → `Deck.Restore(remaining 목록, draws, refills)`. `gen`: `SetRoomDeck`·`SetTrapDeck`·`SpecialRoomDeck`·`GenDecks`(ITEMDECKS: `Category` + `SetKind`)·`SetGuarantee(bundle, item, remaining)`(bundle 0부터)·`LampFloor`·`LampPlaced`. `dropDecks`도 ITEMDECKS로.
+5. `pending`: `EnqueueLearn(new LearnRequest(member, move))`를 저장 순서대로, 그 뒤 `LearnWaiting`, `Item = new ItemChoice(item, candidates, readAt)`(`ChoiceRef.Creature(id)`·`ChoiceRef.ItemKind(id)`).
+6. `floor`(null이면 건너뜀): `new TileGrid(width, height, …)` + `SetTile`(DS-20 타일 글자) → `new FloorState(number, region, kind, grid)` → `IsTestRoom`, `SetRemembered`, `SetRememberedTopItem`, `AddTrap`, 더미마다 스택을 아래 → 위로 `PutItem`, `Arrival`·`StairsDown`·`BossStairsCell`·`SpawnDeck`·`InitialWildCount`·`ArrivalTime`·`RespawnEnabled`·`RespawnsDone`, `Diagnostics`(`Attempts`·`AddRoom`·`SetDeckDraws`·`SecretExtraKnots`·`AddPlacement`) → `SetFloor(floor)`. (`ShrineUsed`는 타일에서 계산 — 키 없음.)
+7. `creatures`: **Id 오름차순으로, 각 생물마다 `SetNextCreatureId(id)`를 부른 다음 `AddCreature(init)`**. `CreatureInit`에 species·level·side·x,y·next와 `Hp`·`MoveSlots`·`Ai`·`IsBoss`·`IsSummon`·`ElementId`·`Exp`·`BossPhase`·`KnotId`·`Perm*`·`Override`를 모두 명시한다(기본값에 기대지 않음). 그 뒤 `DazeImmuneFrom`·`ForcedMoveId`·`AiGoal`·`LastSeen`·`InvestigateWaits`·`FleeUntil`·`TraitFleeUsed` internal set, `SetCooldown`, `AddStatus(new StatusInstance(id, at, dur, actions))`(적용 순). Id가 오름차순이 아니면 `SetNextCreatureId`가 `ArgumentOutOfRangeException`. `BrainId`는 저장하지 않는다(Side·IsBoss에서 계산).
+8. `party`: **생물을 모두 넣은 뒤 `RestoreParty(hero ?? 0, allies)`** — 저장된 영입 순 그대로(`AddCreature`가 만든 Id 순 목록을 바꾼다). `hero`가 주인공 진영 생물이 아니거나, 동료 진영 생물이 정확히 한 번씩 나열되지 않으면 예외. 그 뒤 `Mode`·`FocusId`·`FocusUnseenTurns`.
+9. `log`: 줄마다 `Log.Add(new LogLine(t, text, category))`.
+10. **마지막으로 `SetNextCreatureId(nextCreatureId)`** (7단계가 마지막 생물 Id + 1로 옮겨 둔 값을 저장값으로 덮는다).
+
+**왕복 시험(P10)**: `Encode(Decode(Encode(w))) == Encode(w)`로 비교한다 — 이미 지난 재사용 대기는 저장하지 않으므로 메모리 객체끼리가 아니라 `Encode` 출력끼리 비교한다. 그와 함께 **리뷰 005 W7의 리프 값을 직접 단언**한다(위치 y·함정/더미/배치 y·`progress.inc`·`override` 칸 순서·`identified`/`finalAllies` ID·후보 creature Id): 상수를 쓰는 인코더와 상수를 읽는 디코더는 `Encode`만 비교하는 왕복을 통과하기 때문이다.
 
 ## IC-15 정보 조회·자동 조준·가이드
 

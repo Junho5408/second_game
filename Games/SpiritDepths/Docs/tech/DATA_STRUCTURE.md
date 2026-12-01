@@ -355,13 +355,13 @@ P02의 `GT/ContentData/` 시험은 여기에 더해 CONTENT 표의 대표값을 
 | `progress` | `{"state": "<16자리 hex>", "inc": "<16자리 hex>"}` | 진행 흐름 PCG32 (소문자 hex, 0 채움) |
 | `light` | int | |
 | `lastHeroTarget` | int·null | F-022 |
-| `party` | `{hero, allies[], mode, focus, focusUnseen}` | mode `"follow"`/`"fight"`/`"hold"` |
+| `party` | `{"hero": int·null, "allies": [int], "mode", "focus": int·null, "focusUnseen": int}` | hero null = 주인공 없음(메모리 `Party.HeroId == 0`). allies = 영입 순(Id 순과 다를 수 있음 — 복원은 `RestoreParty`, IC-14b). mode `"follow"`/`"fight"`/`"hold"` |
 | `bag` | 길이 16 배열: `{"item","count"}`·null | 칸 순서 |
 | `identify` | `{"assigned": [[itemId, nameId], …], "identified": [itemId, …]}` | 둘 다 아이템 정의 순서. identified는 미확인 대상(이슬·부적) 중 식별된 것만 |
 | `gen` | GEN | 아래 |
 | `dropDecks` | ITEMDECKS | 아래 |
 | `pending` | `{"learnQueue": [{"member","move"}], "learnWaiting": bool, "item": ITEMCHOICE·null}` | |
-| `floor` | FLOOR | 아래 |
+| `floor` | FLOOR·null | 층이 없는 월드(빈 월드) → `null` |
 | `creatures` | [CREATURE] | Id 오름차순 (현재 층의 살아 있는 생물 전부, 파티 포함) |
 | `log` | `[{"t": int, "c": "<category>", "text": "…"}]` | 최근 100줄, 오래된 것 먼저 |
 
@@ -372,7 +372,7 @@ DECK        = {"cards": [[id, weight, remaining], …], "draws": int, "refills":
 ITEMDECKS   = {"category": DECK, "kinds": [{"category": "dew", "deck": DECK}, …]}        // categoryDeck 순서
 GEN         = {"roomDecks": [{"region": id, "deck": DECK}], "specialDeck": DECK,
                "trapDecks": [{"region": id, "deck": DECK}], "genDecks": ITEMDECKS,
-               "guarantees": [{"bundle": int, "item": id, "remaining": int}],             // 묶음·아이템 정의 순서
+               "guarantees": [{"bundle": int, "item": id, "remaining": int}],             // 묶음·아이템 정의 순서. bundle = item_decks.json bundles의 0부터 인덱스
                "lampFloor": int, "lampPlaced": bool}
 ITEMCHOICE  = {"item": id, "candidates": [{"creature": int} | {"item": id}], "readAt": int}
 FLOOR       = {"number", "region", "kind": "normal"|"boss", "testRoom": bool, "width", "height",
@@ -393,6 +393,10 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
                "ai": "sleeping"|"wandering"|"hunting"|"investigating"|"fleeing", "aiGoal": [x,y]|null, "lastSeen": [x,y]|null,
                "investigateWaits", "fleeUntil": int|null, "traitFleeUsed": bool}
 ```
+
+- **보장 키**: 메모리의 `GenState.GuaranteeRemaining` 키는 `"<묶음>:<아이템 ID>"`(묶음 = 0부터 인덱스, `internal GenState.SetGuarantee(bundle, itemId, n)`로 씀). JSON은 이 키를 `bundle`·`item`으로 나눠 쓴다.
+- **두뇌 ID는 저장하지 않는다**: `CREATURE`에 `"brain"` 키가 없다. `Creature.BrainId`는 `side`·`boss`에서 계산되는 속성이다(`"hero"`/`"ally"`, 야생은 boss면 `"boss"` 아니면 `"wild"` — IC-07).
+- `pending.learnWaiting` = `PendingState.LearnWaiting`(배우기 선택 대기). `CurrentLearn`은 이것이 true이고 큐가 비지 않을 때만 `learnQueue[0]`.
 
 타일 글자: `#` Wall · `.` Floor · `+` Door · `"` TallGrass · `,` ShortGrass · `~` Water · `<` StairsUp · `>` StairsDown · `S` SecretDoor(숨김) · `*` Spring · `o` SpringDry · `:` Ash.
 

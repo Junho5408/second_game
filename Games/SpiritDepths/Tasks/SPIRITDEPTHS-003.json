@@ -22,14 +22,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Support/"
   ],
   "notes": [
-    "verify_core PASS (492 tests), check_meta OK, check_scope OK. Contract additions/interpretations listed in completion report (BossMusicId, SpawnReason/HpCause members, event ctor (time, fields...), Commands/Events surface tests in GT/Util)."
+    "verify_core PASS (492 tests), check_meta OK, check_scope OK. Contract additions/interpretations listed in completion report (BossMusicId, SpawnReason/HpCause members, event ctor (time, fields...), Commands/Events surface tests in GT/Util).",
+    "review CHANGES_REQUESTED: C-01 starter id/order unvalidated, C-02 spawnDeck non-column species accepted, C-03 IC-05 ctor order untested; L-01..L-08 recommended. See Reports/review/SPIRITDEPTHS-003.md"
   ],
   "priority": "high",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "fail"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-003",
   "title": "P01 Core 기반 계약: Util·Json·Content·Commands·Events·AssemblyInfo",
   "verification": [

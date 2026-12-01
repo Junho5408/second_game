@@ -13,11 +13,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/State/WorldJsonTests.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/State/StateFixtures.cs"
   ],
-  "notes": [],
+  "notes": [
+    "969/969 dotnet; 18 encoder mutations (W7 leaves) each fail >=1 test; Core diff empty"
+  ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-020",
   "title": "P03 후속: WorldJson 인코딩 시험 강화(W7)",
   "verification": [

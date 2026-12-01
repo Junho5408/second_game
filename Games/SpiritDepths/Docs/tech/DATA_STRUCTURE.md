@@ -1,7 +1,474 @@
 # SpiritDepths 데이터 구조
 
-> 담당: architect
+> 담당: architect · 기준 태스크: SPIRITDEPTHS-002. CONTENT_SPECS의 표를 옮길 JSON 형식(DS-1~DS-16), Unity 로드 경로(DS-17),
+> 월드 상태·세이브(DS-20)·프로필(DS-21), 픽셀아트·소리 자료(DS-30~DS-32). C# 타입은 INTERFACE_CONTRACTS IC-03·IC-07·IC-17.
+> 값은 CONTENT_SPECS가 기준이다. 여기의 예시 값은 형식 설명용이며, 표와 다르면 CONTENT_SPECS를 따른다.
 
-## 데이터 모델
+## DS-0 공통 규칙 (모든 콘텐츠 파일)
 
-## 데이터 파일 (JSON) 형식
+| 항목 | 규칙 |
+|---|---|
+| 인코딩 | UTF-8(BOM 없음), JSON(RFC 8259). 주석·후행 쉼표 금지(Core `JsonReader`가 거부) |
+| 최상위 | 객체. 첫 키 `"version": 1`. 버전이 다르면 로드 오류 |
+| ID | `^[a-z][a-z0-9_]*$`(영문 소문자·숫자·밑줄), 파일 안에서 유일. 가이드만 `^G[0-9]{2}$`. 덱의 특수 표식 `@unchosen1`·`@unchosen2` |
+| 순서 | **배열 순서가 의미**다: 정의 순서 = 덱 카드 순서 = 표시 순서 = 동률 처리 순서. 순서가 중요한 표는 객체가 아닌 배열로 쓴다 |
+| 숫자 | 정수. 예외: 종 성장률(`growth`)만 소수 1자리(`4.5`) — 로더가 1/10 정수로 바꾼다(AD-15). 확률·배율은 백분율 정수(`67`, `150`) |
+| 문자열 | 화면 이름·설명은 CONTENT_SPECS의 한국어 그대로. IP 원칙(GAME_DESIGN) |
+| 색 | `"#RRGGBB"` |
+| 모르는 키 | 오류(오타 방지). 선택 키는 표에 "선택"으로 적은 것만 생략 가능 |
+| 참조 | 다른 파일의 ID를 가리키는 값은 그 ID가 있어야 한다(DS-16) |
+
+오류 메시지 형식: `<파일>.json <경로>: <내용>` (예: `species.json species[3].growth.hp: 소수 2자리`).
+
+## DS-1 `elements.json` (CONTENT §1, R-007)
+
+```json
+{
+  "version": 1,
+  "ring": ["water", "fire", "ice", "earth", "electric"],
+  "multipliers": { "strong": 150, "normal": 100, "weak": 67 },
+  "elements": [
+    { "id": "water", "name": "물", "color": "#4A9BE8", "immuneStatus": "soaked" },
+    { "id": "plain", "name": "무", "color": "#C8C8C8", "immuneStatus": null }
+  ]
+}
+```
+
+- `ring`: 5개, 서로 다름, `plain` 아님. ring[i]가 ring[(i+1)%5]에 강함(150), 반대 방향 약함(67), 나머지 100. `plain` 공격은 항상 100.
+- `elements`: ring의 5개 + `plain` 정확히 6개(순서 = §1 표). `immuneStatus`는 statuses의 ID 또는 null(`plain`은 null).
+
+## DS-2 `species.json` (CONTENT §2, §2.1)
+
+```json
+{
+  "version": 1,
+  "species": [
+    {
+      "id": "sparknut", "name": "불씨톨", "element": "fire", "stage": "first", "evolvesTo": "hearthtail",
+      "base": { "hp": 20, "atk": 7, "def": 4, "agi": 6 },
+      "growth": { "hp": 4.0, "atk": 1.5, "def": 0.9, "agi": 0.6 },
+      "speed": "normal", "fleeThreshold": null, "recruitable": true, "starter": true,
+      "learnset": [ { "level": 1, "move": "spark_flick" }, { "level": 3, "move": "cinder_nip" }, { "level": 5, "move": "hearth_glow" } ]
+    },
+    {
+      "id": "moundmother", "name": "둔덕어미", "element": "earth", "stage": "boss", "evolvesTo": null,
+      "base": { "hp": 180, "atk": 13, "def": 13, "agi": 3 },
+      "speed": "normal", "fleeThreshold": null, "recruitable": false, "starter": false, "learnset": [],
+      "boss": {
+        "displayLevel": 8, "script": "moundmother",
+        "phases": [
+          { "element": "earth", "atkPct": 100, "moves": ["mud_toss", "sludge_snare", "mound_quake"] },
+          { "element": "earth", "atkPct": 100, "moves": ["mud_toss", "sludge_snare", "mound_quake", "burrow_call"] }
+        ]
+      }
+    }
+  ]
+}
+```
+
+| 키 | 타입 | 규칙 |
+|---|---|---|
+| `id`, `name` | string | §2 |
+| `element` | 속성 ID | ring 안. 보스는 1페이즈 속성 |
+| `stage` | `"first"`·`"second"`·`"single"`·`"boss"` | §2 "단계" 열(1·2·단일·보스) |
+| `evolvesTo` | 종 ID·null | `first`만 필수, 대상은 같은 속성의 `second`. 그 밖은 null. 각 `second`는 정확히 한 `first`에서 옴 |
+| `base` | {hp, atk, def, agi} | 정수, hp·atk·def ≥ 1, agi ≥ 0. 보스는 고정 능력치 |
+| `growth` | {hp, atk, def, agi} | 소수 ≤ 1자리, ≥ 0. 보스는 생략 |
+| `speed` | `"normal"`·`"fast"` | "빠름" = fast |
+| `fleeThreshold` | 정수 1..99·null | §2 "도망 임계" |
+| `recruitable` | bool | 보스 false |
+| `starter` | bool | 정확히 3종, 모두 `first`. **파일 안 순서 = 스타터 순서**(sparknut, puddlit, frostbun — `@unchosen1/2` 해석 순서) |
+| `learnset` | [{level, move}] | 레벨 오름차순(같은 레벨은 §2.1 순서), 1..20, 기술은 `bossOnly` 아님. `first`·`single`은 레벨 1 기술 ≥ 1. 보스는 빈 배열 |
+| `boss` | 객체(보스만) | `displayLevel`(표시용), `script`(행동 ID — BossScript), `phases` 정확히 2개: `element`, `atkPct`(100 또는 120), `moves`(기술 ID, 슬롯 제한 없음) |
+
+진화 레벨은 `progression.json`의 `evolveLevel`(모든 계통 7).
+
+## DS-3 `moves.json` (CONTENT §3, R-008)
+
+```json
+{
+  "version": 1,
+  "moves": [
+    { "id": "bump", "name": "기본 공격", "element": "plain", "shape": "melee", "range": 1, "power": 4, "accuracy": 90, "cooldown": 0, "bossOnly": false, "effects": [] },
+    { "id": "cinder_nip", "name": "불씨 깨물기", "element": "fire", "shape": "melee", "range": 1, "power": 9, "accuracy": 95, "cooldown": 3, "bossOnly": false,
+      "effects": [ { "type": "status", "status": "burn", "turns": 3, "chance": 30 } ] },
+    { "id": "hearth_glow", "name": "화롯불 지피기", "element": "fire", "shape": "self", "range": 0, "power": 0, "accuracy": null, "cooldown": 12, "bossOnly": false,
+      "effects": [ { "type": "selfStatus", "status": "empowered", "turns": 5 } ] },
+    { "id": "burrow_call", "name": "흙강아지 부르기", "element": "earth", "shape": "summon", "range": 0, "power": 0, "accuracy": null, "cooldown": 15, "bossOnly": true,
+      "effects": [ { "type": "summon", "species": "clodpup", "level": 5, "max": 2, "cap": 4 } ] }
+  ]
+}
+```
+
+| 키 | 규칙 |
+|---|---|
+| `shape` | `melee`(근접)·`bolt`(탄)·`beam`(줄기)·`burst`(퍼짐)·`self`(자신)·`ally`(아군)·`summon`(소환) |
+| `range` | melee 1 / bolt·beam 1..7 / burst = 반경 1..3 / ally 1..5 / self·summon 0 |
+| `power` | ≥ 0. self·ally·summon은 0 |
+| `accuracy` | 1..100, self·ally·summon만 null("—" = 항상 성공) |
+| `element` | ring 속성. `plain`은 `bump`만 |
+| `bossOnly` | §3 "(보스 전용)" |
+| `effects[]` | 아래 효과 객체 0개 이상 |
+
+| `type` | 필드 | 쓰는 기술(§3) | 행동 등록 |
+|---|---|---|---|
+| `status` | `status`, `turns`(행동 수 상태는 행동 수), `chance` 1..100(필수) | cinder_nip, ash_wave, bonfire_lance, drench, ripple_ring, frost_snare, snow_lull, mud_toss, sludge_snare, static_tap, crackle_ring, bell_storm, molten_rain | P05 |
+| `selfStatus` | `status`, `turns` (확률 없음) | hearth_glow, snow_quilt, clay_shell, quick_current | P05 |
+| `healPct` | `pct`(최대 HP ×pct/100, 최소 1) | spring_mend(30) | P05 |
+| `drain` | `pct`(대상이 실제로 잃은 HP ×pct/100) | warmth_steal(50) | P05 |
+| `summon` | `species`, `level`, `max`(한 번에), `cap`(동시 최대) | burrow_call | P10 |
+
+- `bump`는 반드시 있고 위 예와 같은 값이어야 한다. 기술 31개(= §3 표 행 수, `bump` 포함).
+
+## DS-4 `statuses.json` (CONTENT §4, R-009)
+
+```json
+{
+  "version": 1,
+  "statuses": [
+    { "id": "burn", "name": "그을음", "polarity": "bad", "timing": "turns", "immuneElement": "fire",
+      "bossImmune": false, "bossHalfDuration": false, "wildOnly": false, "iconColor": "#F26B3A",
+      "params": { "tickPct": 5, "bossTickPct": 2 } },
+    { "id": "dazed", "name": "멍함", "polarity": "bad", "timing": "actions", "immuneElement": "electric",
+      "bossImmune": true, "bossHalfDuration": false, "wildOnly": false, "iconColor": "#F2D74A",
+      "params": { "immuneTurns": 5 } }
+  ]
+}
+```
+
+- 정확히 11개, ID = R-009 표(burn, icebound, soaked, dazed, slowed, asleep, empowered, guarded, hasted, regrowth, scared), 순서도 그대로.
+- `timing`: dazed·asleep만 `actions`. `bossImmune`: dazed·asleep·scared. `bossHalfDuration`: icebound·slowed. `wildOnly`: scared.
+- `params` 허용 키(상태별 정확히 이것만): burn {tickPct, bossTickPct} · soaked {agiDelta} · dazed {immuneTurns} · slowed {costPct} · empowered {atkPct} · guarded {defPct} · hasted {costPct} · regrowth {tickPct} · 그 밖 {}.
+- `immuneElement` ↔ `elements[].immuneStatus` 양방향 일치. `iconColor`는 §4 색 이름에 맞춰 content-designer가 고른 hex.
+
+## DS-5 `items.json` (CONTENT §5.1~§5.3, R-022)
+
+```json
+{
+  "version": 1,
+  "items": [
+    { "id": "glow_fruit", "name": "빛열매", "category": "fruit", "unidentified": false, "stackMax": 20,
+      "description": "빛을 300 채워요.", "params": { "light": 300 } },
+    { "id": "dew_heal", "name": "회복 이슬", "category": "dew", "unidentified": true, "stackMax": 20,
+      "description": "HP를 크게 회복하고 그을음을 씻어 내요.", "params": { "healPct": 60 } }
+  ]
+}
+```
+
+| `category` | 아이템(정확히 이 수) | `params` |
+|---|---|---|
+| `fruit` | glow_fruit {light: 300}, small_glow_fruit {light: 150} | |
+| `ribbon` | bond_ribbon {} | |
+| `special` | revival_lamp {hpPct: 50} | |
+| `knot` | sturdy_knot {def: 3}, nimble_knot {agi: 3}, resonance_knot {stab: 150} | |
+| `dew` (7) | dew_heal {healPct: 60}, dew_sturdy {maxHp: 6}, dew_cleanse {}, dew_haste {turns: 10}, dew_insight {}, dew_cinder {drinkTurns: 5, shatterTurns: 4}, dew_slumber {drinkTurns: 6, shatterTurns: 4} | |
+| `charm` (6) | charm_temper {atk: 1, def: 1}, charm_map {}, charm_identify {}, charm_blink {minWalk: 10}, charm_dread {turns: 8}, charm_lure {} | |
+
+- `unidentified` = (category가 dew 또는 charm). `stackMax` = 20(R-022). 합계 20종. 설명 문구는 content-designer가 §5 효과를 짧게(정보 누출 없는 이름은 Runtime이 R-023으로 바꿔 보인다).
+
+## DS-6 `traps.json` (CONTENT §5.4, R-025)
+
+```json
+{ "version": 1, "traps": [
+  { "id": "trap_spike", "name": "가시 함정", "description": "밟으면 최대 HP의 15%만큼 다쳐요.", "params": { "damagePct": 15 } },
+  { "id": "trap_bog", "name": "늪 함정", "description": "…", "params": { "turns": 4 } },
+  { "id": "trap_alarm", "name": "경보 함정", "description": "…", "params": {} },
+  { "id": "trap_warp", "name": "순간이동 함정", "description": "…", "params": {} } ] }
+```
+지역별 함정 덱 가중치는 `regions.json`(DS-9).
+
+## DS-7 `names.json` (CONTENT §6, R-023)
+
+```json
+{ "version": 1,
+  "dewColors": [ { "id": "red", "name": "붉은", "color": "#D8453A" }, { "id": "orange", "name": "주황", "color": "#…" } ],
+  "charmGlyphs": [ { "id": "star", "name": "별" }, { "id": "moon", "name": "달" } ] }
+```
+- `dewColors` 정확히 8(붉은·주황·노란·초록·푸른·보라·하얀·회색 — ID red, orange, yellow, green, blue, purple, white, gray), `charmGlyphs` 정확히 8(별·달·물고기·나뭇잎·눈송이·열쇠·고리·새 — star, moon, fish, leaf, snowflake, key, ring, bird). 배정 수(7·6)는 아이템 수에서 나온다. 화면 이름 = `"<name> 이슬"` / `"<name> 부적"`. 색은 아이콘 바꿈 색(DS-30).
+
+## DS-8 `floors.json` (CONTENT §7, §7.1)
+
+```json
+{ "version": 1, "floors": [
+  { "floor": 1, "region": "moss", "kind": "normal", "normalRooms": 5, "initialWilds": 4, "levelMin": 1, "levelMax": 2,
+    "traps": 1, "randomItemsMin": 3, "randomItemsMax": 4, "specialRooms": 1, "secretRoomPct": 0, "sleepPct": 70,
+    "spawnDeck": [ { "id": "frostcap", "weight": 3 }, { "id": "diverbug", "weight": 1 }, { "id": "clodpup", "weight": 3 },
+                   { "id": "staticfluff", "weight": 1 }, { "id": "@unchosen1", "weight": 1 }, { "id": "@unchosen2", "weight": 1 } ] },
+  { "floor": 5, "region": "moss", "kind": "boss", "boss": "moundmother" } ] }
+```
+
+- 10행, `floor` 1..10 순서. `kind` boss = 5·10층(그 행은 `floor`, `region`, `kind`, `boss`만).
+- `spawnDeck`: §7.1 표의 가중치 > 0인 열만, **표의 열 순서**(frostcap, diverbug, clodpup, staticfluff, foxfire, flickfinch, cairnhound, stormjelly, @unchosen1, @unchosen2). `@unchosen1/2` = 고르지 않은 스타터 두 종을 스타터 순서로(예: 퐁당이 런 → sparknut, frostbun). 종은 보스 아님. 덱 합 > 초기 야생 + 둥지 3 + 보물방 1.
+- `sleepPct`: 초기 야생 자는 중 비율(R-017: 1층 70, 그 밖 60). `secretRoomPct`: §7(1층 0, 그 밖 35).
+
+## DS-9 `regions.json` (CONTENT §7.2, §5.4)
+
+```json
+{ "version": 1, "bossMusic": "bgm_boss", "regions": [
+  { "id": "moss", "name": "이끼 굴", "floors": [1, 2, 3, 4, 5], "palette": "moss", "music": "bgm_moss",
+    "roomDeck": [ { "id": "room_empty", "weight": 4 }, { "id": "room_pillars", "weight": 2 }, { "id": "room_grass", "weight": 3 }, { "id": "room_pond", "weight": 3 } ],
+    "trapDeck": [ { "id": "trap_spike", "weight": 3 }, { "id": "trap_bog", "weight": 3 }, { "id": "trap_alarm", "weight": 1 }, { "id": "trap_warp", "weight": 1 } ] },
+  { "id": "kiln", "name": "가마 광맥", "floors": [6, 7, 8, 9, 10], "palette": "kiln", "music": "bgm_kiln", "roomDeck": [ … ], "trapDeck": [ … ] } ] }
+```
+- 모든 층이 정확히 한 지역에. `roomDeck` ID는 `rooms.json`의 kind `normal`, `trapDeck` ID는 traps. `palette`는 아트 타일 이름 앞부분(DS-31), `music`·`bossMusic`은 `music.json` 트랙 ID.
+
+## DS-10 `rooms.json` (CONTENT §7.2, §8, R-020)
+
+```json
+{ "version": 1,
+  "roomTypes": [
+    { "id": "room_empty",   "name": "빈 방",     "kind": "normal",  "params": {} },
+    { "id": "room_pillars", "name": "기둥 방",   "kind": "normal",  "params": { "minInner": 6, "pillarsMin": 2, "pillarsMax": 4 } },
+    { "id": "room_grass",   "name": "풀숲 방",   "kind": "normal",  "params": { "minPct": 40, "maxPct": 60 } },
+    { "id": "room_pond",    "name": "물웅덩이 방", "kind": "normal", "params": { "minPct": 30, "maxPct": 50 } },
+    { "id": "room_ash",     "name": "잿더미 방", "kind": "normal",  "params": {} },
+    { "id": "room_shrine",  "name": "샘터",      "kind": "special", "params": {} },
+    { "id": "room_nest",    "name": "둥지",      "kind": "special", "params": { "wilds": 3, "items": 1, "levelBonus": 0 } },
+    { "id": "room_vault",   "name": "보물방",    "kind": "special", "params": { "items": 2, "guardians": 1, "levelBonus": 1 } },
+    { "id": "room_secret",  "name": "비밀 방",   "kind": "secret",  "params": { "items": 1, "extraKnotPct": 30 } } ],
+  "specialDeck": [ { "id": "room_shrine", "weight": 3 }, { "id": "room_nest", "weight": 3 }, { "id": "room_vault", "weight": 2 } ],
+  "layout": { "mapWidth": 40, "mapHeight": 30, "roomMin": 4, "roomMax": 8, "endRoomMin": 4, "endRoomMax": 6,
+              "minStairsWalk": 20, "minWildWalk": 8, "trapClearance": 2, "maxAttempts": 100 } }
+```
+- 방 종류 ID = 방 페인터 행동 ID(9개, P07 등록). 입구·출구 방은 역할이며 `room_empty`로 칠한다. `levelBonus`: 둥지 = 층 최대 Lv + 0, 보물방 = + 1(§8). `maxAttempts`: 다시 생성 상한(AD-03).
+
+## DS-11 `item_decks.json` (CONTENT §9, R-024)
+
+```json
+{ "version": 1,
+  "categoryDeck": [ { "id": "dew", "weight": 6 }, { "id": "charm", "weight": 5 }, { "id": "fruit", "weight": 2 }, { "id": "ribbon", "weight": 1 }, { "id": "knot", "weight": 1 } ],
+  "kindDecks": [
+    { "category": "dew", "kinds": [ { "id": "dew_heal", "weight": 4 }, { "id": "dew_cleanse", "weight": 2 }, { "id": "dew_haste", "weight": 2 },
+                                    { "id": "dew_insight", "weight": 1 }, { "id": "dew_cinder", "weight": 2 }, { "id": "dew_slumber", "weight": 2 } ] },
+    { "category": "charm", "kinds": [ … ] }, { "category": "fruit", "kinds": [ … ] }, { "category": "ribbon", "kinds": [ … ] }, { "category": "knot", "kinds": [ … ] } ],
+  "guarantees": [
+    { "floors": [1, 2, 3, 4], "items": [ { "item": "dew_sturdy", "count": 2 }, { "item": "charm_temper", "count": 3 }, { "item": "bond_ribbon", "count": 2 } ] },
+    { "floors": [6, 7, 8, 9], "items": [ … 같은 구성 … ] } ],
+  "floorFruit": "glow_fruit",
+  "lamp": { "item": "revival_lamp", "floors": [2, 3, 4, 6, 7, 8] },
+  "startBag": [ { "item": "bond_ribbon", "count": 1 }, { "item": "small_glow_fruit", "count": 1 } ],
+  "dropChancePct": 10 }
+```
+- 생성 덱과 드롭 덱은 **이 한 구성**으로 각각 따로 만든다(R-024). `categoryDeck`의 모든 분류에 `kindDecks`가 정확히 하나, 종류는 그 분류의 아이템.
+- `dew_sturdy`·`charm_temper`·`revival_lamp`는 어떤 덱에도 없다. 보장 묶음 층은 일반 층. 묶음 안 아이템 순서 = 놓는 굴림 순서.
+
+## DS-12 `bosses.json` (CONTENT §10, R-026)
+
+```json
+{ "version": 1, "bosses": [
+  { "species": "moundmother", "floor": 5,
+    "map": [ "#####################", "#####################", "#####################", "###...............###",
+             "###.......x.......###", "…(21행, CONTENT §10.1 그대로)…", "##########<##########", "#####################" ],
+    "phase2HpPct": 50,
+    "phase2": { "selfStatus": "guarded", "selfStatusTurns": 10, "forcedMove": "burrow_call", "clearStatuses": false },
+    "reward": [ { "item": "dew_sturdy", "count": 1 }, { "item": "bond_ribbon", "count": 1 }, { "item": "glow_fruit", "count": 1 } ],
+    "killExp": 40, "victory": false, "expectedAllyCells": [ [10, 18], [10, 17] ] },
+  { "species": "bellcrab", "floor": 10, "map": [ … §10.2 … ], "phase2HpPct": 50,
+    "phase2": { "selfStatus": null, "selfStatusTurns": 0, "forcedMove": null, "clearStatuses": true },
+    "reward": [], "killExp": 0, "victory": true, "expectedAllyCells": [ [10, 18], [10, 17] ] } ] }
+```
+- `map` 기호(고정): `#` 벽, `.` 바닥, `P` 기둥(벽), `B` 보스 시작(바닥), `<` 도착 계단(입구), `x` 처치 후 내려가는 계단이 생길 칸(바닥), `w` 얕은 물. 정확히 21행 × 21열, 둘레는 벽, `B`·`<` 각 1개, `x` 0~1개.
+- 속성 변화·ATK 배율·기술 교체는 `species.json`의 `boss.phases`. `reward` 순서 = 쌓는 순서(마지막이 맨 위). `expectedAllyCells`는 시험 기대값(R-019 계산 결과와 같아야 함 — P07·P10 시험).
+
+## DS-13 `progression.json` (CONTENT §11, R-012·R-014)
+
+```json
+{ "version": 1, "maxLevel": 20, "evolveLevel": 7, "need": { "mul": 5, "add": 1 }, "killExpBase": 2,
+  "decay": [ { "maxDiff": 2, "pct": 100 }, { "maxDiff": 4, "pct": 50 }, { "maxDiff": null, "pct": 0 } ] }
+```
+- need(L) = mul × (L + add). `decay`: (받는 쪽 Lv − 적 Lv) ≤ maxDiff인 첫 행, 마지막 행은 maxDiff null. 보스 경험치는 `bosses.json`의 `killExp`.
+
+## DS-14 `balance.json` (CONTENT §13.3, R-006·R-010·R-011·R-015~R-017·R-021·R-022·R-025)
+
+```json
+{ "version": 1, "values": {
+  "wildHpPct": 75, "wildAtkPct": 70, "respawnInterval": 60,
+  "regenInterval": 10, "regenPct": 5, "restMaxTurns": 200,
+  "lightMax": 500, "lightStart": 500, "lightDim": 100, "lightOutHpInterval": 5,
+  "sightRadiusSq": 72, "bagSlots": 16, "throwRange": 5, "searchRadius": 3, "manualDiscoverPct": 25, "hiddenTrapPct": 60,
+  "waterAgiBonus": 3, "hitMin": 20, "hitMax": 100, "hitAgiFactor": 3, "varianceMin": 90, "varianceMax": 110,
+  "stabPct": 125, "wakePct": 30, "investigateWaits": 3, "traitFleeTurns": 8, "focusUnseenTurns": 5,
+  "allyHealHpPct": 40, "allyFollowDistance": 2, "followTargetRange": 3, "buffRange": 3,
+  "recruitBase": 20, "recruitHpFactorTenths": 6, "recruitStatusBonus": 15, "recruitLevelPenalty": 10, "recruitMin": 5, "recruitMax": 95,
+  "reviveHpPct": 50, "respawnMinWalk": 10 } }
+```
+- 키 집합은 위와 **정확히 같아야** 한다(빠짐·추가 = 오류). Core 규칙 코드는 이 값을 `db.Balance.Get("key")`로 읽고 리터럴로 쓰지 않는다(CODING_CONVENTION). 명령 기본 비용(1.0·2.0·0)은 GAME_RULES 명령 표에서 오는 규칙 상수라 코드 상수(`RuleCosts`)다.
+
+## DS-15 `guides.json` (CONTENT §12)
+
+```json
+{ "version": 1, "guides": [ { "id": "G01", "text": "적을 보면 이동이 멈춰요. …" } ] }
+```
+- 정확히 12개(G01~G12, 순서대로), 문구는 §12 그대로. 조건은 코드(`Guides/GuideConditions`, P11).
+
+## DS-16 파일 사이 검증 (`ContentValidator.ValidateData`)
+
+| 검사 | 내용 |
+|---|---|
+| 참조 | 종의 속성·진화·기술, 기술의 속성·상태·소환 종, 상태의 면역 속성, 층의 지역·보스·출현 종, 지역의 방·함정, 아이템 덱의 아이템, 보장·시작 가방·보상 아이템, 보스의 종·상태·기술 — 모두 존재 |
+| 수 | 종 16(보스 2, 스타터 3), 기술 31, 상태 11, 아이템 20, 함정 4, 이름 풀 8·8, 층 10, 지역 2, 방 종류 9, 보스 2, 가이드 12 |
+| 진화 | `first` → `second` 1:1, 같은 속성, 진화 레벨 = `evolveLevel` |
+| 속성 면역 | elements ↔ statuses 양방향 |
+| 덱 | 모든 가중치 ≥ 1, 합 > 0. 출현 덱 합 > 초기 야생 + 4 |
+| 보스 지도 | DS-12 모양 규칙, `B` 칸 = 보스 시작, `<` = 입구 |
+| 균형 상수 | DS-14 키 집합 |
+| 행동 ID | (`ValidateBehaviours`, 등록된 뒤) 기술 효과 `type`, 아이템 ID(효과), 상태 ID, 함정 ID, 방 종류 ID, 보스 `script` |
+
+P02의 `GT/ContentData/` 시험은 여기에 더해 CONTENT 표의 대표값을 직접 대조한다(ARCHITECTURE §14 P02).
+
+## DS-17 Unity에서 읽는 경로와 Core로 넘기는 방식
+
+| 자료 | 파일 (`G/` = `Unity/Assets/Game/`) | Resources 키 | 읽는 곳 |
+|---|---|---|---|
+| 규칙 콘텐츠 15개 | `G/Data/Resources/Content/<이름>.json` | `Content/<이름>` | Runtime `ContentBoot` → `IContentSource` → `ContentLoader.Load` |
+| 픽셀아트 | `G/Art/Resources/Art/{creatures,tiles,items,ui}.json` | `Art/<이름>` | `SpriteBank` → `PixelArtLibrary.Parse` |
+| 소리 | `G/Audio/Resources/Audio/{sfx,music}.json` | `Audio/<이름>` | `SoundBoard` → `AudioLibrary.Parse` |
+| 중단 저장 | `Application.persistentDataPath/run.json` | — | `FileSaveStore` |
+| 기록·설정 | `Application.persistentDataPath/profile.json` | — | `FileSaveStore` |
+
+- `.json`은 Unity가 `TextAsset`으로 가져온다(가져오기 설정 불필요). 새 파일마다 `gen_meta.py`.
+- 시험(dotnet·EditMode)은 디스크의 같은 파일을 읽는다(아트·소리 JSON도 같은 도우미로 `Art/Resources/Art`·`Audio/Resources/Audio`를 찾는다): `GT/Support/TestContent`가 `TestContext.CurrentContext.TestDirectory`와 현재 디렉터리에서 위로 올라가며 `Unity/Assets/Game/Data/Resources/Content` 또는 `Assets/Game/Data/Resources/Content`를 찾는다(dotnet은 `Core.Tests/bin/…`, Unity는 프로젝트 루트에서 시작).
+
+---
+
+## DS-20 월드 상태 JSON (세이브 본문 · 상태 지문)
+
+`WorldJson.Encode`(P03)가 만들고 `WorldDecoder`(P10)가 읽는다. 세이브 파일 = 머리 + 본문:
+
+```json
+{ "saveVersion": 1, "gameVersion": "0.1.0", "world": { … 아래 … } }
+```
+
+**정식 규칙**: 키는 아래 표 순서 그대로, 공백 없음, 숫자 정수(시각은 **0.25 단위 정수** `Quarters`), 컬렉션 순서 고정(생물 Id 오름차순, 칸 (y, x) 순, 정의 순서), 없는 값 = `null`. 같은 상태 ⇔ 같은 문자열.
+
+### `world` 최상위 (이 순서)
+
+| 키 | 값 | 비고 |
+|---|---|---|
+| `run` | `{seed, starter, result, cause, maxFloor, finalAllies}` | result `"none"`/`"victory"`/`"defeat"`, finalAllies = 종 ID 배열 |
+| `now` | int | 현재 시각(Quarters) |
+| `timeEventsDoneAt` | int | |
+| `nextCreatureId` | int | |
+| `progress` | `{"state": "<16자리 hex>", "inc": "<16자리 hex>"}` | 진행 흐름 PCG32 (소문자 hex, 0 채움) |
+| `light` | int | |
+| `lastHeroTarget` | int·null | F-022 |
+| `party` | `{hero, allies[], mode, focus, focusUnseen}` | mode `"follow"`/`"fight"`/`"hold"` |
+| `bag` | 길이 16 배열: `{"item","count"}`·null | 칸 순서 |
+| `identify` | `{"assigned": [[itemId, nameId], …], "identified": [itemId, …]}` | 둘 다 아이템 정의 순서. identified는 미확인 대상(이슬·부적) 중 식별된 것만 |
+| `gen` | GEN | 아래 |
+| `dropDecks` | ITEMDECKS | 아래 |
+| `pending` | `{"learnQueue": [{"member","move"}], "learnWaiting": bool, "item": ITEMCHOICE·null}` | |
+| `floor` | FLOOR | 아래 |
+| `creatures` | [CREATURE] | Id 오름차순 (현재 층의 살아 있는 생물 전부, 파티 포함) |
+| `log` | `[{"t": int, "c": "<category>", "text": "…"}]` | 최근 100줄, 오래된 것 먼저 |
+
+### 부분 구조
+
+```text
+DECK        = {"cards": [[id, weight, remaining], …], "draws": int, "refills": int}      // 카드 = 정의 순서
+ITEMDECKS   = {"category": DECK, "kinds": [{"category": "dew", "deck": DECK}, …]}        // categoryDeck 순서
+GEN         = {"roomDecks": [{"region": id, "deck": DECK}], "specialDeck": DECK,
+               "trapDecks": [{"region": id, "deck": DECK}], "genDecks": ITEMDECKS,
+               "guarantees": [{"bundle": int, "item": id, "remaining": int}],             // 묶음·아이템 정의 순서
+               "lampFloor": int, "lampPlaced": bool}
+ITEMCHOICE  = {"item": id, "candidates": [{"creature": int} | {"item": id}], "readAt": int}
+FLOOR       = {"number", "region", "kind": "normal"|"boss", "testRoom": bool, "width", "height",
+               "tiles": ["<width 글자>", …height 행],
+               "remembered": ["<width 글자 0/1>", …],
+               "rememberedItems": [[x, y, itemId], …],                                       // (y,x) 순
+               "traps": [{"x", "y", "trap", "hidden"}], "piles": [{"x", "y", "stacks": [{"item", "count"}]}],  // 더미 아래 → 위
+               "arrival": [x, y], "stairsDown": [x, y]|null, "bossStairs": [x, y]|null,
+               "spawnDeck": DECK|null, "initialWilds", "arrivalTime", "respawn": bool, "respawnsDone",
+               "diagnostics": {"attempts", "rooms": [{"x","y","w","h","type","role"}], "deckDraws": [[key, n], …], "secretExtraKnots",
+                               "placements": [{"x","y","item","source"}]}}
+CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "summon": bool, "element", "level", "exp", "hp",
+               "x", "y", "next", "perm": [hp, atk, def], "knot": id|null, "moves": [id|null, …],
+               "cooldowns": [[moveId, readyAt], …],                 // readyAt > now 인 것만, 기술 ID 서수 순
+               "statuses": [{"id", "at", "dur", "actions"}],        // 적용 순
+               "dazeImmuneFrom": int|null, "override": [hp|null, atk|null, def|null, agi|null]|null,
+               "bossPhase", "forcedMove": id|null,
+               "ai": "sleeping"|"wandering"|"hunting"|"investigating"|"fleeing", "aiGoal": [x,y]|null, "lastSeen": [x,y]|null,
+               "investigateWaits", "fleeUntil": int|null, "traitFleeUsed": bool}
+```
+
+타일 글자: `#` Wall · `.` Floor · `+` Door · `"` TallGrass · `,` ShortGrass · `~` Water · `<` StairsUp · `>` StairsDown · `S` SecretDoor(숨김) · `*` Spring · `o` SpringDry · `:` Ash.
+
+### 저장하지 않는 것
+
+`ContentDb`, `RuleSet`, 시야 캐시(불러온 뒤 다시 계산), 시험 훅(강제 굴림·`ApplyAt`), 자동 행동(저장 전 멈춤), 층 생성·런 준비·장식 흐름(다시 만들 수 있음 — AD-03).
+
+### 버전
+
+- `saveVersion` ≠ 1 → `LoadError.Version`(월드 만들지 않음, F-019 AC-04). 머리를 못 읽거나 `world` 모양·ID 오류 → `LoadError.Corrupt`. 둘 다 UI에서 "이어할 수 없는 저장"(삭제만, 기록 없음).
+- 형식이 바뀌면 `saveVersion`을 올린다. v1은 다른 버전을 거부(DECISIONS 2026-12-01, 마이그레이션 없음).
+
+## DS-21 프로필 `profile.json` (R-027·R-028, F-001, F-021, 설정)
+
+```json
+{ "profileVersion": 1, "totalRuns": 3, "wins": 1,
+  "winsByStarter": [ ["sparknut", 1], ["puddlit", 0], ["frostbun", 0] ],
+  "bestFloor": 10,
+  "recent": [ { "result": "victory", "floor": 10, "starter": "sparknut", "hero": "hearthtail", "level": 14,
+                "time": "2981.5", "allies": ["wellfawn"], "cause": null, "seed": 1234 } ],
+  "guidesSeen": ["G01", "G02"], "guidesEnabled": true,
+  "settings": { "bgmVolume": 80, "sfxVolume": 80, "fastMoves": false, "fullscreen": false } }
+```
+- `recent` 최대 10, 새 것 먼저. result에 `"abandon"`(포기) 포함. `guidesSeen`은 G 번호 순.
+- `profileVersion` ≠ 1이거나 읽기 실패 → 새 프로필로 시작(기록 파일은 덮어씀 — v1 범위).
+
+---
+
+## DS-30 픽셀아트 파일 형식 (`Art/Resources/Art/*.json`, CONTENT §14)
+
+```json
+{ "version": 1,
+  "palette": { ".": null, "k": "#1B1426", "w": "#F4F1E8", "o": "#F26B3A", "y": "#F2D74A", "1": "#D8453A", "2": "#8E2A24" },
+  "recolor": ["1", "2"],
+  "sprites": [
+    { "id": "creature_sparknut", "w": 16, "h": 16, "frames": [
+      [ "................", "......kkkk......", "…16행…" ],
+      [ "…두 번째 프레임 16행…" ] ] } ] }
+```
+
+- 파일마다 팔레트 하나(글자 1개 → 색, `.`은 투명 필수). 행 길이 = `w`, 행 수 = `h`, 모든 글자는 팔레트에 있음, 프레임 1~4개(같은 크기).
+- `recolor`(선택): 실행 중 바꿀 글자. 미확인 이슬은 `1` = 배정 색, `2` = 그 색을 어둡게(×0.6), 부적 종이는 `1` = 배정 색 없이 종이색 + 무늬 덮어 그림. 바꿈 색은 `names.json`의 색에서만(진짜 종류 정보 누출 금지).
+- ID 규칙: `creature_<종>`, `creature_<종>_p2`(보스 2페이즈), `tile_<지역>_<이름>`, `tile_trap_<함정 끝 이름>`, `item_<아이템>`, `item_dew_template`, `item_charm_template`, `glyph_<무늬>`, `icon_element_<속성>`, `icon_status_<상태>`, `ui_<이름>`. 파일 사이에서도 유일.
+- 그림 원칙(§14·§2.2): 외곽선 1 px 어두운 색, 둥글고 큰 눈, 몸 주색 = 속성 색. 다른 작품 생물과 닮지 않게(GAME_DESIGN IP 원칙).
+
+## DS-31 필수 그림 목록 (`MediaValidator`)
+
+| 파일 | 스프라이트 |
+|---|---|
+| `creatures.json` | 종 16개 `creature_<id>` 각 2프레임. 일반 16×16, 보스 32×32. `creature_bellcrab_p2` 32×32 2프레임 |
+| `tiles.json` | 지역 `moss`·`kiln` 각각: `floor_0`, `floor_1`(변형 ≥ 2, 장식 흐름으로 고름), `wall`, `door_closed`, `door_open`, `grass_tall`, `grass_short`, `water`, `stairs_up`, `stairs_down`, `spring`, `spring_dry`, `ash` (16×16). 공용: `tile_trap_spike`, `tile_trap_bog`, `tile_trap_alarm`, `tile_trap_warp` |
+| `items.json` | 처음부터 식별된 아이템 7개 `item_<id>`, `item_dew_template`, `item_charm_template`(16×16), `glyph_<무늬>` 8개(8×8, 부적 위에 덮음) |
+| `ui.json` | `icon_element_<id>` 6개, `icon_status_<id>` 11개(8×8), `ui_cursor`, `ui_target`, `ui_target_bad`, `ui_alert`(!), `ui_focus`, `ui_stairs_hint` (16×16) |
+
+## DS-32 소리 레시피 (`Audio/Resources/Audio/sfx.json`, `music.json`)
+
+```json
+{ "version": 1, "sounds": [
+  { "id": "sfx_hit", "volume": 0.6, "layers": [
+    { "wave": "noise", "start": 0.0, "length": 0.06, "attack": 0.002, "release": 0.05, "gain": 0.5 },
+    { "wave": "square", "duty": 0.25, "freq": [220, 110], "start": 0.0, "length": 0.10, "attack": 0.002, "release": 0.08, "gain": 0.6 } ] } ] }
+```
+
+| 필드 | 규칙 |
+|---|---|
+| `wave` | `square`·`triangle`·`saw`·`sine`·`noise` |
+| `freq` | [시작 Hz, 끝 Hz] 선형 미끄럼(noise는 생략). 20..8000 |
+| `duty` | square만, 0.1..0.9(선택, 기본 0.5) |
+| `start`, `length` | 초. 소리 전체 길이 ≤ 1.5 |
+| `attack`, `release` | 초, 선형 엔벨로프(나머지는 유지) |
+| `gain`, `volume` | 0..1. 합성 결과는 [−1, 1]로 자름 |
+
+```json
+{ "version": 1, "tracks": [
+  { "id": "bgm_moss", "bpm": 92, "beatsPerBar": 4, "bars": 8, "volume": 0.35, "voices": [
+    { "wave": "triangle", "gain": 0.5, "notes": "C4/1 E4/1 G4/2 R/1 A3/1 C4/2 …" },
+    { "wave": "square", "duty": 0.25, "gain": 0.25, "notes": "C3/2 G2/2 …" } ] } ] }
+```
+
+- `notes`: 공백으로 나눈 토큰 `<음이름><옥타브>/<박>`(음이름 A~G, `#`·`b` 가능, 옥타브 1~7) 또는 쉼표 `R/<박>`. 박은 0.25의 배수. 목소리마다 박 합 = `bars × beatsPerBar`. 한 바퀴 ≤ 32초.
+- 필수 ID: 효과음 11 — `sfx_move`, `sfx_hit`, `sfx_hit_strong`, `sfx_miss`, `sfx_reject`, `sfx_level_up`, `sfx_evolve`, `sfx_recruit_ok`, `sfx_recruit_fail`, `sfx_item`, `sfx_stairs`. 배경음 3 — `bgm_moss`, `bgm_kiln`, `bgm_boss`. 미확인 아이템 종류에 따라 다른 소리를 쓰지 않는다(§14).
+- 합성 방식(AD-12): 실행 중 `Synth`(Core `Media`, 22,050 Hz 모노, 잡음은 고정 시드 PCG32) → Runtime `AudioClip`. 외부 음원·바이너리 소리 파일 없음.

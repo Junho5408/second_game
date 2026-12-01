@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Tests.Support;
@@ -43,13 +44,13 @@ namespace SpiritDepths.Tests.ContentData
         {
             string text = TestContent.ReadContent(file);
             Assert.IsNotNull(text, file + ".json missing");
-            Assert.AreNotEqual('﻿', text[0], file + ".json starts with a BOM");
-            string head = text.TrimStart();
-            Assert.IsTrue(head.StartsWith("{", System.StringComparison.Ordinal), file);
-            head = head.Substring(1).TrimStart();
-            StringAssert.StartsWith("\"version\": 1,", head, file + ".json: first key must be \"version\": 1");
-            Assert.IsFalse(text.Contains("\r"), file + ".json: LF line endings");
+            Assert.IsNotEmpty(text, file + ".json is empty");
+            Assert.AreNotEqual('\uFEFF', text[0], file + ".json starts with a BOM");
+            // DS-0: the root object's first key is "version" with value 1 (whitespace-insensitive). Line endings are not part of DS-0.
+            Assert.IsTrue(VersionFirstKey.IsMatch(text), file + ".json: first key must be \"version\": 1");
         }
+
+        private static readonly Regex VersionFirstKey = new Regex(@"^\s*\{\s*""version""\s*:\s*1\s*,", RegexOptions.CultureInvariant);
 
         private static IEnumerable<string> FileNames() => ContentFiles.All;
 

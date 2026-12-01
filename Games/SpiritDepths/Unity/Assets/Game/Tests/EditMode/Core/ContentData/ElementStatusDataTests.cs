@@ -78,6 +78,29 @@ namespace SpiritDepths.Tests.ContentData
             Assert.AreEqual(7, s.IconColorHex.Length);
         }
 
+        /// <summary>
+        /// CODING_CONVENTION §1.7: the row strings do not depend on the machine culture. sv-SE (also fi-FI, nb-NO) renders
+        /// a negative sign as U+2212; a clone of InvariantCulture with that sign stands in for it so the test does not need ICU data.
+        /// </summary>
+        [Test]
+        public void Content4_ParamsFormatIsCultureFree()
+        {
+            var saved = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                var minus = (System.Globalization.CultureInfo)System.Globalization.CultureInfo.InvariantCulture.Clone();
+                minus.NumberFormat.NegativeSign = "−";
+                System.Globalization.CultureInfo.CurrentCulture = minus;
+                Assert.AreEqual("−4", (-4).ToString(), "culture switch took effect");
+                Assert.AreEqual("agiDelta=-4", ContentDataFormat.Params(TestContent.Db.Status("soaked").Params));
+                Assert.AreEqual("-4 0 7", ContentDataFormat.Ints(new[] { -4, 0, 7 }));
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentCulture = saved;
+            }
+        }
+
         [Test]
         public void R009_ElevenStatusesInTableOrder()
         {

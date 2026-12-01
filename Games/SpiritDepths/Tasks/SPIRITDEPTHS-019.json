@@ -1,0 +1,27 @@
+{
+  "acceptance_criteria": [
+    "ContentDataFormat의 모든 정수가 InvariantCulture로 서식, sv-SE 문화권에서도 전사 시험 통과(문화권 전환 시험 1개 추가)",
+    "DS0 시험이 DS-0 규칙만 단언(CR 단언 없음, version 첫 키를 공백 무관하게 확인), BOM 리터럴은 \\uFEFF 이스케이프"
+  ],
+  "agent": "content-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-004"
+  ],
+  "description": "Reports/review/SPIRITDEPTHS-004.md W-01(ContentDataFormat 정수 서식 InvariantCulture), W-02(DS0 시험에서 CR 단언 제거·version 첫 키 구조적 검사), W-03(BOM 리터럴 이스케이프) 수정.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/ContentData/"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-019",
+  "title": "P02 후속: 전사 시험 견고성(W-01~W-03)",
+  "verification": [
+    "core-tests",
+    "review"
+  ]
+}

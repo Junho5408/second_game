@@ -8,7 +8,7 @@
   "dependencies": [
     "SPIRITDEPTHS-012"
   ],
-  "description": "ARCHITECTURE.md §14.2 P11 행과 §14.3 메모가 작업 정의다. 계약은 Docs/tech/ (IC/DS/CONV), 규칙은 Docs/design/. 공통 금지(§14 머리말) 준수.",
+  "description": "ARCHITECTURE.md §14.2 P11 행과 §14.3 메모가 작업 정의다. 계약은 Docs/tech/ (IC/DS/CONV), 규칙은 Docs/design/. 공통 금지(§14 머리말) 준수. 주의(리뷰 004 I-01): 미확인 아이템의 ItemInfo.Description에 실제 효과 설명을 넣지 말 것(R-023·CONTENT §14 정보 누출 금지) — 미확인일 때 보일 문구를 정해 시험.",
   "file_scope": [
     "Games/SpiritDepths/Unity/Assets/Game/Core/Query/",
     "Games/SpiritDepths/Unity/Assets/Game/Core/Guides/",

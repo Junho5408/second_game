@@ -19,12 +19,15 @@
 - **이름 충돌 금지(AD-20)**: 어떤 타입 이름도 `SpiritDepths.Core.*`·`SpiritDepths.Tests.*`·`SpiritDepths.Runtime.*`의 네임스페이스 마디(ARCHITECTURE §2.1 목록 — 예: `State`, `Movement`, `Growth`, `Recruit`, `Status`, `Items`, `Testing`)와 같으면 안 된다(C#은 맨 위 `using`보다 둘러싼 네임스페이스의 하위 네임스페이스를 먼저 찾음 → CS0118/CS0234). 규칙 정적 클래스는 `…Rules`로 끝낸다. 새 폴더를 만들 때도 그 이름의 타입이 없는지 확인한다.
 - 클래스 멤버 이름이 같은 이름의 타입을 가리면(예: `ScenarioBuilder.Bag(…)` 안에서 상태 타입 `Bag`) 그 파일은 `using BagState = SpiritDepths.Core.State.Bag;` 같은 별칭을 쓴다. `System.Array`·`String`·`Object`를 가리는 멤버 이름은 만들지 않는다(`JsonValue.MakeArray`…, CS0119).
 - `Media`는 Util·Json·Content(읽기 전용)만 참조하고, 어떤 Core 모듈도 `Media`를 참조하지 않는다(Runtime만 씀, AD-28).
-- `Testing`은 시험 전용이지만 Core 어셈블리에 들어간다(내부 상태를 만들어야 하므로). Core의 다른 모듈은 `Testing`을 참조하면 안 된다. Runtime에서는 `ShotTour` 장면 구성(설치 파일의 `ShotPose.Prepare`)에서만 쓸 수 있다(결과 화면 장면을 고정 구성으로 만들기 위해, IC-18).
+- `Testing`은 시험 전용이지만 Core 어셈블리에 들어간다(내부 상태를 만들어야 하므로). Core의 다른 모듈은 `Testing`을 참조하면 안 된다. **유일한 예외**: `GameSession.Testing` 속성의 반환 타입 `SessionTestHooks`(IC-09c·IC-13, W2-01) — Session 코드는 그 밖의 `Testing` 타입·멤버를 쓰지 않고, 훅 자료는 Testing 밖(`RngStream`·`GameSession` internal)에 둔다. Runtime에서는 `ShotTour` 장면 구성(설치 파일의 `ShotPose.Prepare`)에서만 쓸 수 있다(결과 화면 장면을 고정 구성으로 만들기 위해, IC-18).
 
 ### 1.3 설치 파일 (유일한 네임스페이스 예외)
 
 - 모듈은 자기 폴더의 `<모듈>Install.cs` 하나에서 `RuleSetFactory`(또는 `HostWiring`)의 partial 메서드를 구현해 자기를 끼운다(IC-08, IC-14). 이 파일만 `namespace SpiritDepths.Core.Session`을 쓴다.
-- 설치 파일에는 그 메서드 하나만 있고, 본문은 **첫 줄 `r.MarkInstalled("<모듈>")`**(IC-08 이름 표) + 자기 모듈 객체를 만들어 넣는 것뿐(로직 금지). 모듈 작업은 `RuleSetFactory.CreateDefault().InstalledModules`에 자기 이름이 있음을 시험한다(AD-23 — 구현 없는 partial은 조용히 사라지므로).
+- 설치 파일에는 그 메서드 하나만 있고, 본문은 **첫 줄 설치 표시** + 자기 모듈 객체를 만들어 넣는 것뿐(로직 금지). 설치 표시는 그 partial이 받는 객체에 한다(AD-23·AD-33 — 구현 없는 partial은 조용히 사라지므로):
+  - `RuleSetFactory.InstallX(RuleSet r)` → `r.MarkInstalled("<모듈>")`(IC-08 이름 표). 시험: `RuleSetFactory.CreateDefault().InstalledModules`에 자기 이름.
+  - `HostWiring.InstallX(GameHost h)` → `h.MarkInstalled("persistence"|"guides")`(IC-14a — `h.Rules`는 이미 동결돼 있으므로 `h.Rules.MarkInstalled`는 쓰지 않는다). 시험: `new GameHost(db, new MemorySaveStore()).InstalledModules`에 자기 이름.
+- 앞 작업의 시험은 설치 결과(슬롯이 Null인지, `InstalledModules` 전체)를 단언하지 않는다 — 뒤 작업이 설치하면 바뀐다. 가짜 구현이 필요하면 `RuleSet.CreateBare()`·`RuleSetFactory.CreateSessionOnly()`에 넣고 `Freeze()`(IC-08).
 - Runtime도 같은 방식: `AppWiring`의 partial을 P14·P15가 각자 폴더의 설치 파일에서 구현(`namespace SpiritDepths.Runtime.Systems`), 첫 줄 `s.MarkInstalled("screens"|"windows")`. 호출은 `GameApp.Boot`의 `AppWiring.Install(services)` 한 곳(IC-18).
 
 ### 1.4 상태와 변경
@@ -90,20 +93,20 @@
 - 연출 시간·트윈·애니메이션 콜백에서 Core를 부르지 않는다(자동 행동의 `Continue`는 `GameApp`이 재생이 끝난 뒤 다음 프레임에 부름). 연출이 어떻게 되든 규칙 결과는 같다.
 - **`Update`는 `GameApp` 하나.** 다른 컴포넌트는 `Tick(float dt)`/`Refresh()`를 공개하고 `GameApp`이 정한 순서로 부른다. `Time.deltaTime`을 읽는 곳은 `GameApp.Update` 한 곳.
 - 정적 상태: `GameApp.Current`(시험 접근점)만 허용. 그 밖 static 가변 필드 금지(글꼴도 정적 캐시 없이 `UiRoot`가 가짐).
-- **`UnityEngine`·`System`과 겹치는 타입 이름 금지(AD-20)**: Runtime 파일은 보통 `using System; using UnityEngine;`와 Core 네임스페이스를 함께 쓰므로 `Grid`·`AppContext`·`Event`·`Light`·`Time`·`Random`·`Object`·`Cursor`·`Debug` 같은 이름의 타입을 Core·Runtime에 만들지 않는다(CS0104). 이미 있는 Core 이름과 Unity 이름이 부딪히면 그 파일에서 별칭을 쓴다.
+- **`UnityEngine`·`System`과 겹치는 타입 이름 금지(AD-20)**: Runtime 파일은 보통 `using System; using UnityEngine;`와 Core 네임스페이스를 함께 쓰므로 `Grid`·`AppContext`·`Event`·`Light`·`Time`·`Random`·`Object`·`Cursor`·`Debug` 같은 이름의 타입을 Core·Runtime에 만들지 않는다(CS0104). 이미 있는 Core 이름과 Unity 이름이 부딪히면 그 파일에서 별칭을 쓴다. 파괴는 `MonoBehaviour` 안에서 상속된 `Destroy(…)`, 그 밖(시험·정적 메서드·일반 클래스)에서는 `UnityEngine.Object.Destroy(…)`로 쓴다(맨 `Object`는 `System.Object`와 CS0104, W2-03).
 - 씬·프리팹 YAML 금지. 오브젝트는 코드로 만든다. `Bootstrap.cs`는 템플릿에 `GameApp.Boot(AppOptions.Default())` 한 줄만 추가(P12). 앱을 만드는 길은 `GameApp.Boot` 하나(IC-18).
 - 입력: 레거시 Input Manager만, 읽는 곳은 `InputReader` 하나(`InputFrame`으로 넘김). `com.unity.inputsystem` 쓰지 않음.
-- UI: **IMGUI, 코드로 구성**(AD-11 개정). `OnGUI`는 `UiRoot` 하나뿐이고 `UiItem` 목록을 그리기만 한다. 화면·HUD·창은 `IUiLayer.Build`에서(= `OnGUI` 밖, `UiRoot.Refresh` 때) 항목을 만든다. `GUILayout` 금지 — 사각형은 `UiLayout`(P14) 순수 함수에서. 버튼 동작은 `UiItem.OnClick` 하나(OnGUI의 `GUI.Button`과 시험의 `Click(name)`이 같은 것을 부름). 항목 `Name`은 IC-18 표(시험이 찾음). 문자열은 상태가 바뀔 때만 다시 만든다. UI Toolkit(`UIDocument`·`PanelSettings`·UXML·USS)은 쓰지 않는다.
+- UI: **IMGUI, 코드로 구성**(AD-11 개정). `OnGUI`는 `UiRoot` 하나뿐이고 `UiItem` 목록을 그리기만 한다. 화면·HUD·창은 `IUiLayer.Build`에서(= `OnGUI` 밖, `UiRoot.Refresh` 때) 항목을 만든다. `GUILayout` 금지 — 사각형은 `UiLayout`(P14) 순수 함수에서. 버튼 동작은 `UiItem.OnClick` 하나이고 실행 경로는 `UiRoot.Click(name)` 하나다(OnGUI의 `GUI.Button`은 이름만 기억하고 다음 `ProcessFrame` 처음에 `Click(name)` — `OnGUI` 안에서 항목 목록을 바꾸지 않음, IC-18). 스타일은 `UiItem.Style` 번호 + `UiRoot.Skin`(`IUiSkin`, AD-32). 항목 `Name`은 IC-18 표(시험이 찾음). 문자열은 상태가 바뀔 때만 다시 만든다. UI Toolkit(`UIDocument`·`PanelSettings`·UXML·USS)은 쓰지 않는다.
 - `Physics`·`Physics2D`·Collider·Rigidbody 금지. 칸 ↔ 화면 변환은 `BoardView` 한 곳.
-- `Resources.Load`는 `ContentBoot`·`SpriteBank`·`SoundBoard`에서만. 만든 `Texture2D`·`Sprite`·`AudioClip`·`Font`(KoreanFont)·스킨 텍스처는 만든 컴포넌트가 `OnDestroy`에서 `Destroy`.
+- `Resources.Load`는 `ContentBoot`·`SpriteBank`·`SoundBoard`에서만. 만든 `Texture2D`·`Sprite`·`AudioClip`·`Font`(KoreanFont)는 만든 컴포넌트가 `OnDestroy`에서 `Destroy`. 스킨 텍스처·`GUIStyle`은 `IUiSkin` 구현이 `OnGUI` 안에서 처음 만들고 `Release()`에서 놓는다 — `Release()`는 `UiRoot`가 `OnDestroy`와 스킨 교체 때 부른다(AD-32).
 - 소리: `AudioSource`는 `SoundBoard`만 만든다. 소리 실패(장치 없음·합성 예외)는 조용히 무음으로(경고 한 번).
 - 로그: 정상 경로에서 `Debug.LogError`/`LogException` 금지(PlayMode 시험이 실패함). 대체 경로(글꼴·그림 없음, 화면 미설치 임시 진입)는 경고 한 번. `ShotTour`는 `[ShotTour]` 접두 로그 한 줄씩(디버그 도구 예외).
-- 저장: `FileSaveStore`만 파일을 쓴다(쓰기 순서 ARCHITECTURE §8). 에디터 기본 루트는 `temporaryCachePath/EditorSave`(AD-24).
+- 저장: `FileSaveStore`만 파일을 쓴다(쓰기 순서·`.bak` 복구 ARCHITECTURE §8, AD-34). 입출력 예외는 `FileSaveStore` 안에서 경고 한 번으로 끝내고 위로 던지지 않는다. 에디터 기본 루트는 `temporaryCachePath/EditorSave`(AD-24).
 - Unity 객체 null 검사는 `!= null`(가짜 null). public 프로퍼티는 진짜 null로 정규화.
 
 ## 4. PlayMode 시험 (`Assets/Game/Tests/PlayMode/`)
 
-- 네임스페이스 `SpiritDepths.Tests.PlayMode.<폴더>`. 앱은 `GameApp.Boot(AppOptions.ForTests(store))`(MemorySaveStore, 자동 Update 끔)로 만들고 `TearDown`에서 파괴. 입력은 `GameApp.Current.ProcessFrame(frame, dt)`로 넣고, 연출은 `EventPlayer.FinishAll()`로 건너뛴다(실시간 대기 최소화). 런 상태는 `ScenarioBuilder` → `GameHost.Attach` → `GameApp.AttachHost`(IC-18).
+- 네임스페이스 `SpiritDepths.Tests.PlayMode.<폴더>`. 앱은 `GameApp.Boot(AppOptions.ForTests(store))`(MemorySaveStore, 자동 Update 끔)로 만들고 `TearDown`에서 `GameApp.Shutdown()`. 입력은 `GameApp.Current.ProcessFrame(frame, dt)`(`InputFrame.Key(GameKey…)`·`Click(cell)`·`Empty`, IC-18)로 넣고, 연출은 `EventPlayer.FinishAll()`로 건너뛴다(실시간 대기 최소화). 런 상태는 `ScenarioBuilder` → `GameHost.Attach` → `GameApp.AttachHost`(IC-18). `Boot`·`AttachHost`·`Ui.Click`은 끝에 `Ui.Refresh()`를 부르므로 바로 `Find`한다. 다른 경로로 상태를 바꿨으면 `ProcessFrame(InputFrame.Empty, 0f)` 한 번 뒤 단언.
 - **실제 저장 폴더(`persistentDataPath`)를 읽거나 쓰지 않는다.** `FileSaveStore` 시험은 임시 폴더를 만들고 `TearDown`에서 지운다.
 - 화면 상태는 `Services.Ui.Find(name)`·`Click(name)`·`UiItem.Text`로 단언한다. 배치 모드 에디터는 `OnGUI`를 부르지 않으므로 `OnGuiPasses`나 화면 픽셀에 기대지 않는다.
 - 화면 배치 시험(F-024 AC-02)은 `UiLayout.Hud(w, h)`를 1920×1080·1280×720·1024×720·1280×800·1024×768에서 불러 화면 안·최상위 겹침 없음·자식 ⊂ 부모를 검사한다(`Screen.SetResolution`은 배치 모드에서 효과가 없으므로 쓰지 않음, AD-25).

@@ -784,6 +784,7 @@ public sealed class RuleSet : IBehaviourCatalog
     public ICombatRules Combat { get; set; }                     // P05. Null: Bump → InvalidOperationException("combat not installed"), ApplyDamage는 HP만 줄임(쓰러짐 처리 없음)
     public IStatusRules Status { get; set; }                     // P05. Null: 강제 기다리기 없음, 비용 100, Apply는 인스턴스만 추가
     public IFloorBuilder Floors { get; set; }                    // P07. 기본 = FallbackFloorBuilder(P04 설치)
+    public IGrowthRules Growth { get; set; }                     // P08 (AD-31). Null: GiveExp → InvalidOperationException("growth not installed"), ProcessLearnQueue는 아무것도 안 함
     public IReviver Reviver { get; set; }                        // P09. Null: false
     public IBossRules Boss { get; set; }                         // P10. Null: 스크립트 행동 없음, OnDefeated는 아무것도 안 함
 
@@ -865,6 +866,14 @@ public interface IAiBrain
     void TakeTurn(World w, Creature self);                       // 반드시 시각을 쓴다(행동 또는 기다리기)
 }
 
+/// 성장 슬롯 (AD-31, 리뷰 002 N-03). 턴 엔진(P04)과 SessionTestHooks.GiveExp(P04)가 P08의 R-012·R-013을 부르는 유일한 길.
+/// 구현 GrowthSlot(P08, IC-10d)은 GrowthRules의 같은 이름 정적 메서드에 위임만 한다. P08 이후 모듈은 GrowthRules를 직접 불러도 된다.
+public interface IGrowthRules
+{
+    void GiveExp(World w, Creature member, int amount);         // R-012: 레벨업 끝까지·동료 상한·Lv20·진화·배우기 큐 적재 (그 하나에게만)
+    void ProcessLearnQueue(World w);                             // R-013/AD-16: 큐 앞에서부터 처리, 가득이면 Pending 대기를 만들고 멈춤
+}
+
 public interface IReviver
 {
     bool TryRevive(World w, Creature hero);                      // true면 쓰러짐 취소(HP·상태 처리 포함)
@@ -898,6 +907,7 @@ namespace SpiritDepths.Core.Session
     public static partial class RuleSetFactory
     {
         public static RuleSet CreateDefault();   // CreateBare → InstallSession(기본 명령·FallbackFloorBuilder·Terrain 소스, MarkInstalled("session")) → 아래 partial 순서대로 → Freeze
+        public static RuleSet CreateSessionOnly();   // 시험용(리뷰 002 N-03): CreateBare → InstallSession만, Freeze 안 함. 시험이 가짜 구현·리스너를 넣고 Freeze()한 뒤 넘긴다
         static partial void InstallCombat(RuleSet r);     // P05  Core/Rules/Combat/CombatInstall.cs
         static partial void InstallStatus(RuleSet r);     // P05  Core/Rules/Status/StatusInstall.cs
         static partial void InstallMoves(RuleSet r);      // P05  Core/Rules/Moves/MovesInstall.cs
@@ -915,7 +925,9 @@ namespace SpiritDepths.Core.Session
 ```
 
 - 설치 파일은 `namespace SpiritDepths.Core.Session { public static partial class RuleSetFactory { static partial void InstallX(RuleSet r) { r.MarkInstalled("x"); … } } }` 한 개 메서드만 담는다. 본문은 첫 줄 `MarkInstalled` + 자기 모듈의 공개/internal 클래스를 만들어 `r`에 넣는 것뿐.
-- 설치 이름(= `MarkInstalled` 인자, 소문자): `session`(P04), `combat`·`status`·`moves`(P05), `ai`(P06), `gen`(P07), `growth`·`recruit`·`inventory`(P08), `items`·`survival`·`traps`(P09), `boss`(P10). 각 작업은 `RuleSetFactory.CreateDefault().InstalledModules`에 자기 이름이 있음을 시험하고, P11이 13개 전부를 단언한다.
+- 설치 이름(= `MarkInstalled` 인자, 소문자): `session`(P04), `combat`·`status`·`moves`(P05), `ai`(P06), `gen`(P07), `growth`·`recruit`·`inventory`(P08), `items`·`survival`·`traps`(P09), `boss`(P10). 각 작업은 `RuleSetFactory.CreateDefault().InstalledModules`에 자기 이름이 있음을 시험하고, P11이 13개 전부를 단언한다. 호스트 설치(`HostWiring`)는 `RuleSet`이 아니라 `GameHost`에 표시한다(IC-14a, AD-33).
+- **앞 작업의 시험은 설치 결과를 단언하지 않는다**: `CreateDefault()`의 슬롯이 Null인지, `InstalledModules` 전체가 무엇인지는 뒤 작업이 설치하면 바뀐다. Null 동작·가짜 구현 시험은 `RuleSet.CreateBare()`(P03) 또는 `RuleSetFactory.CreateSessionOnly()`(P04 — 세션 설치만, 동결 전)에 가짜를 넣고 `Freeze()`한 `RuleSet`으로 한다(예: P04의 가짜 `IMovementListener`·가짜 `IGrowthRules`). 각 작업은 "자기 이름이 있다"만 단언한다(전체 목록은 P11).
+- 성장 슬롯: `GrowthInstall`(P08)이 `r.Growth = new GrowthSlot();`을 넣는다. `AwardKill`(`IKillReward`)은 P08 안에서 `GrowthRules.GiveExp`를 직접 부른다.
 - 명령 처리기 소유: P04 `Move`·`Wait`·`Rest`·`Descend`·`Travel` / P05 `UseMove` / P06 `SetPartyMode`·`Focus` / P08 `PickUp`·`Drop`·`UseItem`·`ChooseItemTarget`·`Release`·`LearnChoice` / P09 `Throw`·`Equip`·`Unequip`·`Search`. 처리기가 없는 명령 → `NotSupported`.
 - 기술 효과 소유: P05 `status`·`selfStatus`·`healPct`·`drain` / P10 `summon`. 아이템 효과: P08 `bond_ribbon` / P09 나머지 전부.
 
@@ -993,7 +1005,7 @@ public sealed class GameSession
     public StepResult RunAuto(int maxSteps = 10000);             // Continue 반복 (봇·시험)
     public void StopAuto();                                      // 자동 행동 취소(상태 변화 없음, 이벤트 AutoStopped(Interrupted))
     public string Fingerprint();                                 // = WorldJson.Encode(World) (P03) — 시험 상태 비교용
-    public SessionTestHooks Testing { get; }                     // IC-13
+    public SessionTestHooks Testing { get; }                     // IC-13 (Session → Testing의 유일한 예외, CODING_CONVENTION §1.2)
 }
 
 public sealed class FallbackFloorBuilder : IFloorBuilder         // P04: 생성 모듈 전 임시. 9×9 방(입구 (1,1), 내려가는 계단 (9,9)), 야생·아이템 없음
@@ -1102,6 +1114,8 @@ public static class GrowthRules                                 // 이름이 Gro
     public static void ResolveLearnChoice(World w, int memberId, int slotOrSkip);
     public static void SetLevel(World w, Creature c, int level, bool keepHpRatio);  // 영입·깨달음 이슬 보조
 }
+public sealed class GrowthSlot : IGrowthRules                   // RuleSet.Growth 구현(AD-31). GrowthRules.GiveExp·ProcessLearnQueue에 위임만. GrowthInstall이 넣음
+{ }
 ```
 
 ### IC-10e 영입 (`SpiritDepths.Core.Rules.Recruit`, P08)
@@ -1256,6 +1270,7 @@ public sealed class PreviewFloor                               // 리뷰 002 W-0
 ## IC-13 시험 구성 API (`SpiritDepths.Core.Testing`, P04)
 
 FEATURE_SPECS "공통 표기"를 그대로 옮긴다. 시험은 `using SpiritDepths.Core.Testing;`.
+`Session → Testing` 참조는 `GameSession.Testing` 속성의 반환 타입 `SessionTestHooks` **하나만** 허용된 예외다(CODING_CONVENTION §1.2, 리뷰 002 W2-01). 훅이 쓰는 자료는 Testing 밖에 있다 — 강제 굴림은 진행 흐름 `RngStream`(IC-01), `ApplyAt` 목록은 `GameSession`의 internal 필드(세이브·지문에 넣지 않음, DS-20 "저장하지 않는 것") — 그리고 `SessionTestHooks`는 그것을 채우는 얇은 창구다 — Session 코드는 그 밖의 `Testing` 타입·멤버를 쓰지 않는다.
 `ScenarioBuilder`는 상태를 IC-07의 internal API로 만든다(같은 어셈블리). 메서드 `Bag(…)`이 클래스 안에서 상태 타입 `Bag`을 가리므로 `ScenarioBuilder.cs`는 `using BagState = SpiritDepths.Core.State.Bag;` 별칭으로 그 타입을 쓴다(AD-20, scratch 컴파일 확인).
 
 ```csharp
@@ -1335,7 +1350,10 @@ public sealed class PutSpec
 
 public sealed class SessionTestHooks                             // session.Testing
 {
-    public StepResult GiveExp(int memberId, int amount);         // Exp(파티원, n): R-012 규칙(동료 상한 포함)으로 그 하나에게만
+    public StepResult GiveExp(int memberId, int amount);         // Exp(파티원, n): w.Rules.Growth.GiveExp(그 하나) → w.Rules.Growth.ProcessLearnQueue → LogWriter.
+                                                                 // 결과 = 그 사이 이벤트(LeveledUp·Evolved·MoveLearned·LearnChoiceRequired…)와 상태(대기면 AwaitingLearnChoice). 시각은 흐르지 않음.
+                                                                 // R-012 규칙(동료 상한 등)은 P08 GrowthSlot이 한다(AD-31). Growth 미설치 → InvalidOperationException.
+                                                                 // P04는 가짜 IGrowthRules로 위임·호출 순서만 시험하고, R-012 결과 시험은 P08
     public void Roll(params int[] values);                       // 진행 중 추가 강제 굴림
     public void ApplyAt(double t, int creatureId, string statusId, int amount);
     public StepResult WaitUntil(double t);                       // 주인공 Wait 반복 (시각 ≥ t인 주인공 차례까지)
@@ -1385,11 +1403,24 @@ public sealed class MemorySaveStore : ISaveStore { public int RunWrites { get; }
 
 public enum SaveSlotStatus { None, Resumable, Incompatible }
 
+/// 불러오기 결과 (AD-30, 리뷰 002 N-01): Session(P04)이 정의하고 Save(P10)가 만든다(Save → Session 허용, 반대는 금지).
+public enum LoadError { None, Version, Corrupt }
+public sealed class LoadResult
+{
+    public bool Ok { get; }                                      // Error == None && World != null
+    public LoadError Error { get; }
+    public int FoundVersion { get; }                             // 머리에서 읽은 saveVersion, 못 읽으면 0
+    public World World { get; }                                  // Ok일 때만, 아니면 null
+    public string Message { get; }                               // 진단 문구(영문, 로그·시험용). 없으면 null
+    public static LoadResult Success(World w, int foundVersion);              // w null → ArgumentNullException
+    public static LoadResult Failure(LoadError error, int foundVersion, string message);   // error == None → ArgumentException
+}
+
 public interface IRunPersistence                                // 기본 NullRunPersistence(저장 안 함, 기록 안 함). P10이 RunPersistence 설치
 {
-    SaveSlotStatus Probe(string runJson);
-    string EncodeRun(World w);
-    LoadResult DecodeRun(string runJson, ContentDb db, RuleSet rules);
+    SaveSlotStatus Probe(string runJson);                        // Null: 언제나 None
+    string EncodeRun(World w);                                   // Null: null (호스트는 null이면 쓰지 않음)
+    LoadResult DecodeRun(string runJson, ContentDb db, RuleSet rules);   // Null: Failure(Corrupt, 0, "persistence not installed")
     Profile DecodeProfile(string json);                          // null·오류 → 새 Profile
     string EncodeProfile(Profile p);
     void RecordRunEnd(Profile p, World w);                       // 승리·패배 (R-027)
@@ -1416,8 +1447,13 @@ public sealed class Settings { int BgmVolume /* 0..100 */; int SfxVolume; bool F
 
 public sealed partial class GameHost
 {
-    public GameHost(ContentDb content, ISaveStore store, RuleSet rules = null);   // 프로필 읽기 + HostWiring 설치
-    public static GameHost Attach(GameSession s, ISaveStore store, Profile profile = null);   // 시험: 기존 세션에 호스트 붙이기
+    /// 순서(리뷰 002 W2-06): rules null → RuleSetFactory.CreateDefault() → Persistence = NullRunPersistence, Observers 비움
+    ///   → HostWiring.Install(this) → Profile = Persistence.DecodeProfile(store.ReadProfile()) → SaveStatus = Persistence.Probe(store.ReadRun()).
+    /// (설치가 먼저여야 P10의 RunPersistence가 저장된 기록을 읽는다.)
+    public GameHost(ContentDb content, ISaveStore store, RuleSet rules = null);
+    /// 시험·ShotTour: 기존 세션에 호스트를 붙인다. Content·Rules = s.World의 것. 생성자와 같은 순서로 HostWiring.Install을 하고,
+    /// profile이 null이면 store에서 읽고(Persistence.DecodeProfile), 아니면 그 Profile을 쓴다. Session = s. 저장 상태는 store에서 Probe.
+    public static GameHost Attach(GameSession s, ISaveStore store, Profile profile = null);
     public ContentDb Content { get; }
     public RuleSet Rules { get; }
     public ISaveStore Store { get; }
@@ -1437,22 +1473,27 @@ public sealed partial class GameHost
     public void UpdateSettings(Settings s);
     public void SetGuidesEnabled(bool on);
     public void ResetGuides();
+
+    // 호스트 설치 표시 (AD-33, 리뷰 002 N-04): RuleSet은 이미 동결돼 있으므로 HostWiring 설치는 호스트 자신에 표시한다
+    public IReadOnlyList<string> InstalledModules { get; }       // 설치 순서
+    public void MarkInstalled(string module);                    // 같은 이름 두 번 → InvalidOperationException
 }
 
 public static partial class HostWiring
 {
-    internal static void Install(GameHost h);                    // 아래 partial 순서대로
-    static partial void InstallPersistence(GameHost h);          // P10 Core/Save/SaveInstall.cs
-    static partial void InstallGuides(GameHost h);               // P11 Core/Guides/GuidesInstall.cs
+    internal static void Install(GameHost h);                    // 아래 partial 순서대로. GameHost 생성자·Attach만 부름
+    static partial void InstallPersistence(GameHost h);          // P10 Core/Save/SaveInstall.cs: h.MarkInstalled("persistence"); h.Persistence = new RunPersistence();
+    static partial void InstallGuides(GameHost h);               // P11 Core/Guides/GuidesInstall.cs: h.MarkInstalled("guides"); h.Observers.Add(new GuideTracker());
 }
 ```
 
+- 호스트 설치 이름: `persistence`(P10), `guides`(P11). P10은 `new GameHost(db, new MemorySaveStore()).InstalledModules`에 `persistence`가 있고 `Persistence is RunPersistence`임을, P11은 `guides`가 있고 `Observers`에 `GuideTracker`가 있음을 시험한다. P11 완전성 시험은 호스트 이름 2개 전부도 단언한다. P04는 `MarkInstalled` 중복 예외만 시험한다(설치 결과는 단언하지 않음, IC-08).
+
 ### IC-14b 세이브 (`SpiritDepths.Core.Save`, P10)
 
-```csharp
-public enum LoadError { None, Version, Corrupt }
-public sealed class LoadResult { public bool Ok { get; } public LoadError Error { get; } public int FoundVersion { get; } public World World { get; } public string Message { get; } }
+`LoadError`·`LoadResult`는 IC-14a(`SpiritDepths.Core.Session`)의 것이다. `Save`는 `using SpiritDepths.Core.Session;`으로 쓴다.
 
+```csharp
 public static class SaveCodec
 {
     public const int Version = 1;
@@ -1584,18 +1625,23 @@ public sealed class AppOptions
 
 public sealed class GameApp : MonoBehaviour
 {
-    public static GameApp Current { get; }       // 마지막으로 Boot된 앱(파괴되면 null). Runtime의 유일한 정적 가변 상태
-    /// 유일한 생성 경로. 이미 Current가 있으면 그 GameObject를 즉시 비활성화한 뒤 Destroy(Bootstrap이 만든 앱도 교체됨).
+    public static GameApp Current { get; }       // 마지막으로 Boot된 앱, Shutdown 뒤 null. Runtime의 유일한 정적 가변 상태
+                                                 // OnDestroy는 `if (Current == this) Current = null;` — Destroy는 프레임 끝까지 미뤄지므로 옛 앱이 새 Current를 지우지 않게(W2-03)
+    /// 유일한 생성 경로. 이미 Current(옛 앱)가 있으면: 옛 GameObject를 즉시 SetActive(false) → 새 앱을 만들고 Current = 새 앱 → 옛 GameObject를 Destroy
+    /// (Bootstrap이 만든 앱도 교체됨).
     /// 순서: "[GameApp]" GameObject(DontDestroyOnLoad) + GameApp + UiRoot → 콘텐츠 로드(오류면 오류 화면, Services.ContentErrors)
     ///       → GameHost(options.Store) → SpriteBank·SoundBoard·EventPlayer·BoardView·WindowHost → AppWiring.Install(Services)
-    ///       → Services.Screens != null ? Screens.ShowTitle() : 임시 진입(새 런, 경고 로그 1줄) → ShotDirectory면 ShotTour.Begin.
+    ///       → Services.Screens != null ? Screens.ShowTitle() : 임시 진입(새 런, 경고 로그 1줄) → ShotDirectory면 ShotTour.Begin
+    ///       → 마지막에 Ui.Refresh()(W2-04 — 자동 Update가 꺼진 시험도 Boot 직후 Find가 됨).
     /// options null → ArgumentNullException.
     public static GameApp Boot(AppOptions options);
+    /// 시험 TearDown용(W2-03): Current가 있으면 그 GameObject를 SetActive(false), Current = null, UnityEngine.Object.Destroy. 없으면 아무것도 안 함.
+    public static void Shutdown();
     public AppServices Services { get; }
     public void ProcessFrame(InputFrame frame, float dt);   // Update가 부르는 것과 같은 한 프레임(입력 → 명령 → 재생 → UiRoot.Refresh). 시험의 입력·시간 주입점
     public bool IsPlaying { get; }               // 이벤트 재생 중
     /// 시험·ShotTour용: ScenarioBuilder로 만든 세션을 GameHost.Attach로 감싼 호스트로 바꾼다. 재생 큐를 비우고 BoardView.SyncFromWorld,
-    /// 그 뒤 Screens?.OnHostAttached(host)(끝난 런 → 결과 화면, 아니면 게임 화면). host null → ArgumentNullException.
+    /// 그 뒤 Screens?.OnHostAttached(host)(끝난 런 → 결과 화면, 아니면 게임 화면), 마지막에 Ui.Refresh(). host null → ArgumentNullException.
     public void AttachHost(GameHost host);
 }
 
@@ -1625,18 +1671,50 @@ public interface IScreenFlow                     // P12 정의, P14 구현
 public static partial class AppWiring
 {
     internal static void Install(AppServices s);                 // InstallScreens(s); InstallWindows(s);  (P12)
-    static partial void InstallScreens(AppServices s);           // P14 Scripts/UI/Screens/ScreensInstall.cs: s.MarkInstalled("screens"); s.Screens = …; s.Ui.Register(…); 장면 등록
+    static partial void InstallScreens(AppServices s);           // P14 Scripts/UI/Screens/ScreensInstall.cs: s.MarkInstalled("screens"); s.Ui.Skin = new UiSkin(); s.Screens = …; s.Ui.Register(…); 장면 등록
     static partial void InstallWindows(AppServices s);           // P15 Scripts/UI/Windows/WindowsInstall.cs: s.MarkInstalled("windows"); s.Windows.Register(…); 장면 등록
 }
 
 public sealed class FileSaveStore : ISaveStore
 {
-    public FileSaveStore(string rootDirectory);  // 폴더가 없으면 만들고, 남은 *.json.tmp를 지운다(ARCHITECTURE §8 쓰기 순서)
+    /// 폴더가 없으면 만들고, 이름(run·profile)마다 복구한다(ARCHITECTURE §8, W2-05): 대상 없음 + .bak 있음 → .bak을 대상으로 옮김,
+    /// 대상 있음 + .bak 있음 → .bak 지움, 그 뒤 남은 .tmp 지움(내용을 믿지 않음).
+    public FileSaveStore(string rootDirectory);
     public static FileSaveStore Default();       // 에디터(Application.isEditor): temporaryCachePath/EditorSave, 플레이어: persistentDataPath
     public string RootDirectory { get; }
+    // 입출력 실패(IOException·UnauthorizedAccessException): 공개 메서드는 던지지 않는다. Debug.LogWarning 한 번(종류별) 후
+    // 쓰기는 포기(남은 .tmp는 지우기 시도), 읽기는 null(= 저장 없음/프로필 없음). 규칙 결과에는 영향 없음
 }
 
-public readonly struct InputFrame { /* 눌린 키 비트(GameKey), 마우스 칸, 왼/오른 클릭, 휠 */ }
+/// 논리 키 (F-024 표 + F-022·F-026 창 키, W2-02). InputReader가 Input.GetKeyDown을 이것으로 바꾼다(WASD·방향키를 합치지 않음 — 매핑은 InputMapper).
+public enum GameKey
+{
+    None = 0,
+    Up, Down, Left, Right,                       // 방향키
+    W, A, S, D, Q, E, Z, C,                      // 직교·대각 이동 (가방 칸 이동에도 W·A·S·D)
+    Num1, Num2, Num3, Num4, Num5, Num6, Num7, Num8, Num9,   // 숫자패드 (Num5 = 기다리기)
+    Alpha1, Alpha2, Alpha3, Alpha4,              // 숫자 줄: 기술 1~3, 메뉴·선택 창 번호, 배우기 창 4 = 배우지 않기
+    Space, Enter, Escape, Tab, Greater,          // Enter = Return·KeypadEnter, Greater = '>' 문자 입력(Shift+.)
+    R, G, I, P, F, X, L, N, Y,                   // 쉬기·줍기·가방·파티·찾기·정보 커서·로그·아니오·예
+    F1, F2, F3, F4                               // 파티 모드 3종·집중
+}
+
+/// 한 프레임의 입력 (W2-02). 보드 마우스는 칸 좌표(BoardView.ScreenToCell 결과)이고, 마우스가 보이는 UiItem 위면 InputReader가 칸 값을 넣지 않는다
+/// (UI 버튼은 OnGUI의 GUI.Button / 시험의 Ui.Click(name)으로만 누른다).
+public readonly struct InputFrame
+{
+    public InputFrame(ulong keyBits, Pos? hoverCell, Pos? clickCell, bool rightClick, int wheel);
+    public static InputFrame Empty { get; }      // = default: 키·클릭 없음, dt만 흐르는 프레임
+    public static InputFrame Key(GameKey key);   // 그 키 하나가 이번 프레임에 눌림 (GameKey.None → ArgumentException)
+    public static InputFrame Click(Pos cell, bool right = false);   // 보드 칸 왼/오른 클릭 (그 칸에 올려 둔 상태 포함)
+    public static InputFrame Hover(Pos cell);    // 올려 두기만(정보 보기 F-020)
+    public static InputFrame Wheel(int delta);
+    public InputFrame With(GameKey key);         // 키 하나 더 (같은 프레임에 여러 키)
+    public bool Pressed(GameKey key);
+    public ulong KeyBits { get; }                // 비트 i = (GameKey)i
+    public Pos? HoverCell { get; }  public Pos? ClickCell { get; }  public bool RightClick { get; }  public int WheelDelta { get; }
+    public bool AnyInput { get; }                // 키·클릭·휠 중 하나라도 — 자동 행동 중단(F-023 AC-09)·연출 빨리 감기(F-024 AC-04) 판정
+}
 public enum WindowId { Bag, ItemMenu, Party, ItemChoice, LearnChoice, ReleaseConfirm, EscMenu, Settings, Info, Cursor, Log, Records }
 public interface IWindow : IUiLayer { WindowId Id { get; } bool IsOpen { get; } void Open(object arg); void Close(); bool HandleInput(InputFrame f); /* 먹었으면 true */ bool IsModal { get; } }
 public sealed class WindowHost { void Register(IWindow w) /* UiRoot 레이어로도 등록 */; void Open(WindowId id, object arg = null); bool AnyModalOpen { get; } }   // 등록 안 된 창 Open → 무시(경고 1회)
@@ -1652,7 +1730,7 @@ public sealed class UiItem
     public bool Visible = true, Enabled = true;
     public float Fill;                           // Bar: 0..1
     public string SpriteKey;                     // Icon: SpriteKeys(IC-17)
-    public int Style;                            // UiSkin 스타일 번호(P14). 0 = 기본
+    public int Style;                            // 스킨 스타일 번호 — 뜻은 IUiSkin 구현(P14 UiSkin)이 정함. 0 = 그 종류의 기본
     public Action OnClick;                       // Button
 }
 public interface IUiLayer
@@ -1661,13 +1739,27 @@ public interface IUiLayer
     bool Visible { get; }
     void Build(int screenWidth, int screenHeight, IList<UiItem> into);   // Refresh 때(OnGUI 밖) 항목을 추가. 문자열은 상태가 바뀔 때만 다시 만든다
 }
+/// 스킨 접점 (AD-32, 리뷰 002 N-02): P12가 정의하고 UiRoot.OnGUI가 부른다. 구현 UiSkin은 P14(UI/Kit/)가 만들고 ScreensInstall이 s.Ui.Skin에 넣는다.
+public interface IUiSkin
+{
+    /// OnGUI 안에서만 불린다(GUI.skin·GUIStyle 복사는 OnGUI 밖에서 쓸 수 없음). 처음 불릴 때 GUIStyle·텍스처를 만들고 인스턴스 필드에 캐시한다
+    /// (키 = kind, style, fontSize). font는 UiRoot.Font(null이면 기본 글꼴). null을 돌려주면 UiRoot가 기본 스타일을 쓴다.
+    GUIStyle Get(UiItemKind kind, int style, Font font, int fontSize);
+    /// 만든 텍스처를 UnityEngine.Object.Destroy로 파괴하고 스타일 캐시를 비운다. UiRoot.OnDestroy와 Skin 교체 때 UiRoot가 부른다(CODING_CONVENTION §3).
+    void Release();
+}
 public sealed class UiRoot : MonoBehaviour      // 게임의 유일한 OnGUI. 항목을 Order 순서로 그리기만 한다(GUILayout 금지)
 {
     public void Register(IUiLayer layer);
-    public void Refresh();                       // ScreenSize로 레이어 Build → Items 교체. GameApp.ProcessFrame 끝에서 부름
+    public void Refresh();                       // ScreenSize로 레이어 Build → Items 교체. GameApp.ProcessFrame·Boot·AttachHost·Click 끝에서 부름
     public IReadOnlyList<UiItem> Items { get; }
     public UiItem Find(string name);             // 보이는 항목 중 그 이름(위 레이어 우선), 없으면 null
-    public bool Click(string name);              // 보이고 Enabled인 Button의 OnClick 실행(OnGUI의 GUI.Button과 같은 동작). 없으면 false
+    public bool Click(string name);              // 보이고 Enabled인 Button의 OnClick 실행 뒤 Refresh(). 없으면 false
+                                                 // OnGUI에서 GUI.Button이 눌리면 이름만 기억하고, 다음 GameApp.ProcessFrame 처음에 Click(name)으로 실행한다
+                                                 // (OnGUI 안에서 Items를 바꾸지 않음 — 그래서 실제 클릭과 시험의 Click이 같은 길)
+    /// 스킨(AD-32). null(P12 기본) → OnGUI가 내장 GUI.skin의 box(Panel·Bar 바탕)·label(Label)·button(Button) 스타일에 Font만 입혀 그림.
+    /// 다른 값을 넣으면 이전 스킨의 Release()를 부른다. 설치(AppWiring.Install) 안에서 한 번 넣는 것이 정상 경로.
+    public IUiSkin Skin { get; set; }
     public Vector2Int ScreenSize { get; set; }   // 기본 (Screen.width, Screen.height). 시험이 지정 가능
     public Font Font { get; }                    // KoreanFont.TryCreate 결과, 실패면 null(기본 글꼴)
     public int OnGuiPasses { get; }              // OnGUI가 실제로 그린 횟수(배치 모드 에디터는 0일 수 있음 — 시험은 이것에 기대지 않음)
@@ -1708,12 +1800,12 @@ public static class UiLayout                     // 순수 함수(프레임·화
 }
 ```
 
-- **PlayMode 시험 규칙(리뷰 002 M-12)**: 앱은 `GameApp.Boot(AppOptions.ForTests(store))`로 만들고 `TearDown`에서 `Object.Destroy(GameApp.Current.gameObject)`. 진행은 `ProcessFrame(frame, dt)`·`EventPlayer.FinishAll()`. 저장 상태가 필요한 AC(이어하기 버튼, 이어할 수 없는 저장 F-019 AC-06·07)는 `MemorySaveStore`에 `WriteRun(…)`으로 미리 넣고 `Boot`. 런 상태가 필요한 AC(결과 화면, 가방, 보스 막대)는 `ScenarioBuilder`(Core `Testing`, 공개) → `GameHost.Attach(session, store)` → `AttachHost`. 화면 상태 단언은 `Services.Ui.Find(name)`·`Click(name)`·`Text`, 규칙 상태 단언은 `World`. 실제 `persistentDataPath`를 쓰는 시험 금지(`FileSaveStore` 시험은 임시 폴더).
+- **PlayMode 시험 규칙(리뷰 002 M-12)**: 앱은 `GameApp.Boot(AppOptions.ForTests(store))`로 만들고 `TearDown`에서 `GameApp.Shutdown()`(W2-03 — `using System; using UnityEngine;` 파일에서 맨 `Object`는 CS0104이므로 직접 파괴하지 않음). 진행은 `ProcessFrame(frame, dt)`(키 없는 프레임은 `InputFrame.Empty`)·`EventPlayer.FinishAll()`. `Boot`·`AttachHost`·`Ui.Click` 뒤에는 이미 `Ui.Refresh()`가 불렸으므로 바로 `Find`할 수 있다(W2-04). 그 밖의 경로(직접 `Host.Submit` 등)로 상태를 바꿨으면 `ProcessFrame(InputFrame.Empty, 0f)` 한 번 뒤에 단언한다. 저장 상태가 필요한 AC(이어하기 버튼, 이어할 수 없는 저장 F-019 AC-06·07)는 `MemorySaveStore`에 `WriteRun(…)`으로 미리 넣고 `Boot`. 런 상태가 필요한 AC(결과 화면, 가방, 보스 막대)는 `ScenarioBuilder`(Core `Testing`, 공개) → `GameHost.Attach(session, store)` → `AttachHost`. 화면 상태 단언은 `Services.Ui.Find(name)`·`Click(name)`·`Text`, 규칙 상태 단언은 `World`. 실제 `persistentDataPath`를 쓰는 시험 금지(`FileSaveStore` 시험은 임시 폴더).
 - **HUD 배치 시험(F-024 AC-02, M-13)**: `UiLayout.Hud(w, h)`를 (1920, 1080), (1280, 720), (1024, 720), (1280, 800), (1024, 768)에서 불러 ① 모든 사각형이 `[0, w] × [0, h]` 안, ② `ParentOf`가 null인 항목끼리 겹침 없음, ③ 자식은 부모 안. `UiRoot`의 HUD 레이어는 반드시 이 함수의 사각형을 그대로 쓴다(리뷰가 코드로 확인).
 - **이벤트 → 효과음 ID**(P12 `SoundBoard`, P13 데이터): 주인공 `CreatureMoved(Step)` → `sfx_move`, `AttackResolved` 명중 → `sfx_hit`(Effectiveness 150 → `sfx_hit_strong`), 빗나감 → `sfx_miss`, `CommandRejected` → `sfx_reject`, `LeveledUp` → `sfx_level_up`, `Evolved` → `sfx_evolve`, `RecruitAttempted` 성공/실패 → `sfx_recruit_ok`/`sfx_recruit_fail`, `ItemPickedUp`·`ItemUsed` → `sfx_item`, `FloorEntered` → `sfx_stairs`. 배경음: 지역 `MusicId`(`bgm_moss`·`bgm_kiln`), 보스 층 `bgm_boss`. 한 단계에서 같은 효과음은 한 번(F-024 AC-07).
 - **UI 항목 이름**(`UiItem.Name`, PlayMode 시험이 `Services.Ui.Find(name)`으로 찾음): 화면 `screen-title`, `screen-starter`, `screen-game`, `screen-result`, `screen-error`(P12); 타이틀 버튼 `btn-new-run`, `btn-continue`, `btn-delete-save`, `btn-records`, `btn-settings`; HUD `hud-party`, `hud-member-0..2`, `hud-light`, `hud-exp`, `hud-floor`, `hud-time`, `hud-bar`(아래 줄: `hud-moves`·`hud-mode`를 담음), `hud-moves`, `hud-move-1..3`, `hud-mode`, `hud-log`, `hud-boss`; 결과 `result-outcome`, `result-floor`, `result-hero`, `result-time`, `result-ally`, `result-cause`, `result-seed`, `btn-retry`, `btn-title`; 창 `win-bag`, `bag-slot-0..15`, `win-item-menu`, `win-party`, `modal-item-choice`, `modal-learn`, `modal-release`, `menu-esc`, `win-settings`, `panel-info`, `toast-guide`, `log-full`.
 - **ShotTour 장면 이름**: `board`(P12 임시 진입 1층), `title`·`starter`·`game`·`result`(P14), `bag`·`info`(P15). 결과 장면은 `ScenarioBuilder`로 끝낸 런을 `AttachHost`로 붙인다(시드·구성 고정).
-- 키 표는 F-024 그대로(`InputMapper`). Enter는 게임 화면에서 계단 위면 `Descend`, 창·커서가 열려 있으면 그 창이 먼저 먹는다.
+- 키 표는 F-024 그대로(`InputMapper`, 키 이름은 `GameKey`). Enter는 게임 화면에서 계단 위면 `Descend`, 창·커서가 열려 있으면 그 창이 먼저 먹는다. PlayMode 입력 시험(F-024 AC-01·07, F-022 AC-06, F-009 AC-15)은 `ProcessFrame(InputFrame.Key(GameKey.X), dt)`·`InputFrame.Click(cell)`로 넣는다.
 
 ---
 

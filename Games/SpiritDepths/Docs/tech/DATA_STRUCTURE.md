@@ -326,7 +326,7 @@ P02의 `GT/ContentData/` 시험은 여기에 더해 CONTENT 표의 대표값을 
 | 중단 저장 | `Application.persistentDataPath/run.json` | — | `FileSaveStore` |
 | 기록·설정 | `Application.persistentDataPath/profile.json` | — | `FileSaveStore` |
 
-- `FileSaveStore`의 루트: 플레이어 = `persistentDataPath`, 에디터(PlayMode 시험 포함) = `temporaryCachePath/EditorSave`(AD-24). 쓰기 = `.tmp`에 쓴 뒤 `File.Replace`/`File.Move`(ARCHITECTURE §8), 남은 `.tmp`는 생성 때 지움.
+- `FileSaveStore`의 루트: 플레이어 = `persistentDataPath`, 에디터(PlayMode 시험 포함) = `temporaryCachePath/EditorSave`(AD-24). 쓰기 = `.tmp`에 쓴 뒤 `File.Replace`/`File.Move`, 대체 경로는 대상을 `.bak`으로 옮긴 뒤 교체(ARCHITECTURE §8, AD-34). 생성 때 대상 없이 `.bak`만 있으면 복원, 둘 다 있으면 `.bak` 지움, 남은 `.tmp`는 지움. 입출력 예외는 경고 한 번(쓰기 포기·읽기 null).
 
 - `.json`은 Unity가 `TextAsset`으로 가져온다(가져오기 설정 불필요). 새 파일마다 `gen_meta.py`.
 - 시험(dotnet·EditMode)은 디스크의 같은 파일을 읽는다(아트·소리 JSON도 같은 도우미로 `Art/Resources/Art`·`Audio/Resources/Audio`를 찾는다): `GT/Support/TestContent`가 `TestContext.CurrentContext.TestDirectory`와 현재 디렉터리에서 위로 올라가며 `Unity/Assets/Game/Data/Resources/Content` 또는 `Assets/Game/Data/Resources/Content`를 찾는다(dotnet은 `Core.Tests/bin/…`, Unity는 프로젝트 루트에서 시작).
@@ -402,7 +402,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 
 ### 버전
 
-- `saveVersion` ≠ 1 → `LoadError.Version`(월드 만들지 않음, F-019 AC-04). 머리를 못 읽거나 `world` 모양·ID 오류 → `LoadError.Corrupt`. 둘 다 UI에서 "이어할 수 없는 저장"(삭제만, 기록 없음).
+- (`LoadError`·`LoadResult`는 `SpiritDepths.Core.Session` 소유, IC-14a·AD-30.) `saveVersion` ≠ 1 → `LoadError.Version`(월드 만들지 않음, F-019 AC-04). 머리를 못 읽거나 `world` 모양·ID 오류 → `LoadError.Corrupt`. 둘 다 UI에서 "이어할 수 없는 저장"(삭제만, 기록 없음).
 - 형식이 바뀌면 `saveVersion`을 올린다. v1은 다른 버전을 거부(DECISIONS 2026-12-01, 마이그레이션 없음).
 
 ## DS-21 프로필 `profile.json` (R-027·R-028, F-001, F-021, 설정)

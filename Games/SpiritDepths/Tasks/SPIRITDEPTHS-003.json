@@ -3,7 +3,7 @@
     "IC-01~IC-05 표면 그대로(`Tile`·`Tiles`는 IC-01 `Util`). `AssemblyInfo.cs`에 `InternalsVisibleTo(\"Core.Tests\")`·`(\"SpiritDepths.Tests.EditMode\")` 두 줄(AD-21) + dotnet 시험이 Core의 internal 멤버 하나를 쓰는 시험 1개. PCG32 기준값(IC-01 시험 벡터: 시드 → 첫 5개 출력)·`Below` 거절·`Seeds.Create` 고정값, `GameTime` 연산·문자열, `Deck` 즉시 재충전·`DrawCount`·`Clone`, `RngStream` 강제 값(d100·V만, 범위 검사). JSON: RFC 8259 읽기(중복 키·주석·후행 쉼표 거부, 줄·열 오류 위치), `AsDouble`(불변 문화권, NaN·Infinity 거부), 정식 쓰기 왕복, 팩토리 `MakeNull`…`MakeObject`(AD-20). `ContentLoader`가 DS-1~DS-16 15개 파일을 읽고 `ContentValidator.ValidateData`가 DS의 검증 규칙 전부를 오류로 보고(규칙마다 인라인 픽스처 시험 1개 이상). `ElementChart`가 R-007 표 25칸 + 무속성(F-004 AC-13, 픽스처 고리로). 모든 이벤트 클래스·명령 팩토리 존재(표면 시험). `TestContent`(디스크에서 `Data/Resources/Content`·`Art/Resources/Art`·`Audio/Resources/Audio` 찾기 — dotnet·Unity 경로 둘 다, 못 찾으면 시도한 경로를 담은 예외)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "e42dd66797f0296198b5d72cf04720b26d397b17",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-002"
@@ -25,7 +25,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-003",
   "title": "P01 Core 기반 계약: Util·Json·Content·Commands·Events·AssemblyInfo",
   "verification": [

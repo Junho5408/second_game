@@ -14,11 +14,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Data/Resources/Content/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/ContentData/"
   ],
-  "notes": [],
+  "notes": [
+    "15 JSON files + GT/ContentData (222 tests). verify_core PASS 725/725, check_meta OK, check_scope OK. Values cross-checked against P01 ContentFixture: no value differences (fixture only has placeholder descriptions/guide texts)."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-004",
   "title": "P02 규칙 데이터 JSON (CONTENT §1~§13 전사)",
   "verification": [

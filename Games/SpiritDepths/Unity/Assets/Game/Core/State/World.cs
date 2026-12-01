@@ -1,0 +1,379 @@
+using System;
+using System.Collections.Generic;
+using SpiritDepths.Core.Content;
+using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Map;
+using SpiritDepths.Core.Util;
+
+namespace SpiritDepths.Core.State
+{
+    /// <summary>
+    /// The whole game state (IC-07, DS-20). Public members are read-only; Core changes state through the internal API below
+    /// (the two test assemblies may use it too, AD-21). No static state: every session owns its own World.
+    /// Vision (AD-14, R-004): symmetric shadowcasting with radius d² ≤ balance.sightRadiusSq; walls, hidden secret doors,
+    /// tall grass and unoccupied doors block sight. Per-creature fields of view are cached and recomputed only when the
+    /// creature's cell, the grid <see cref="TileGrid.Version"/>, the floor, door occupancy or party membership changes.
+    /// </summary>
+    public sealed class World
+    {
+        private readonly List<Creature> _creatures = new List<Creature>();
+        private readonly Dictionary<int, Creature> _byId = new Dictionary<int, Creature>();
+        private readonly List<GameEvent> _events = new List<GameEvent>();
+        private readonly List<Creature> _allies = new List<Creature>();
+        private readonly List<Creature> _partyOrder = new List<Creature>();
+        private readonly Dictionary<int, FovCache> _fov = new Dictionary<int, FovCache>();
+        private readonly DoorAwareBlocker _blocker;
+        private int _nextCreatureId = FirstCreatureId;
+        private int _visionVersion;
+        private bool[] _partyVisible;
+        private FloorState _partyVisibleFloor;
+        private int _partyVisibleGridVersion = -1;
+        private int _partyVisibleVision = -1;
+
+        /// <summary>Creature Ids start at 1 (0 = "no creature", e.g. <see cref="Party.HeroId"/>).</summary>
+        internal const int FirstCreatureId = 1;
+
+        private World(ContentDb content, RuleSet rules, uint seed, string starterId)
+        {
+            Content = content ?? throw new ArgumentNullException(nameof(content));
+            Rules = rules ?? throw new ArgumentNullException(nameof(rules));
+            if (starterId == null) throw new ArgumentNullException(nameof(starterId));
+            content.Species(starterId); // unknown starter → KeyNotFoundException
+            Run = new RunInfo(seed, starterId);
+            Progress = new RngStream(StreamKind.Progress, Seeds.Create(seed, StreamKind.Progress));
+            Party = new Party();
+            Bag = new Bag();
+            Light = content.Balance.Get("lightStart");
+            Identify = new IdentifyState(content);
+            Gen = new GenState();
+            DropDecks = new ItemDeckState();
+            Pending = new PendingState();
+            Log = new MessageLog();
+            Creatures = _creatures.AsReadOnly();
+            Allies = _allies.AsReadOnly();
+            PartyOrder = _partyOrder.AsReadOnly();
+            _blocker = new DoorAwareBlocker(this);
+        }
+
+        public ContentDb Content { get; }
+
+        public RuleSet Rules { get; }
+
+        public RunInfo Run { get; }
+
+        public GameTime Now { get; private set; }
+
+        /// <summary>Time events (R-002 ①) are processed up to and including this time.</summary>
+        public GameTime TimeEventsDoneAt { get; private set; }
+
+        /// <summary>Progress roll stream (R-001).</summary>
+        public RngStream Progress { get; internal set; }
+
+        /// <summary>Current floor; null in a blank world.</summary>
+        public FloorState Floor { get; private set; }
+
+        public Party Party { get; }
+
+        public Bag Bag { get; }
+
+        public int Light { get; private set; }
+
+        public IdentifyState Identify { get; }
+
+        public GenState Gen { get; internal set; }
+
+        public ItemDeckState DropDecks { get; internal set; }
+
+        public PendingState Pending { get; }
+
+        public MessageLog Log { get; }
+
+        /// <summary>F-022 previous target (AD-27). Written only by MoveUse.Execute; never cleared. null = none.</summary>
+        public int? LastHeroTargetId { get; internal set; }
+
+        /// <summary>Living creatures of the current floor, Id ascending (= creation order).</summary>
+        public IReadOnlyList<Creature> Creatures { get; }
+
+        /// <summary>null when there is no hero.</summary>
+        public Creature Hero => Party.HeroId == 0 ? null : Get(Party.HeroId);
+
+        /// <summary>None → null.</summary>
+        public Creature Get(int id) => _byId.TryGetValue(id, out Creature c) ? c : null;
+
+        /// <summary>Creature standing on <paramref name="p"/>; none → null (lowest Id if two share a cell mid-swap).</summary>
+        public Creature CreatureAt(Pos p)
+        {
+            for (int i = 0; i < _creatures.Count; i++)
+            {
+                if (_creatures[i].Pos == p) return _creatures[i];
+            }
+            return null;
+        }
+
+        /// <summary>Recruit order.</summary>
+        public IReadOnlyList<Creature> Allies { get; }
+
+        /// <summary>Hero → allies in recruit order.</summary>
+        public IReadOnlyList<Creature> PartyOrder { get; }
+
+        /// <summary>Party vision = union of the party members' fields of view (cached).</summary>
+        public bool IsPartyVisible(Pos p)
+        {
+            if (Floor == null || !Floor.Grid.InBounds(p)) return false;
+            bool[] vis = PartyVisibility();
+            return vis[Floor.Grid.Index(p)];
+        }
+
+        /// <summary>Whether <paramref name="p"/> is in <paramref name="member"/>'s own field of view (any creature works).</summary>
+        public bool SeesFromMember(Creature member, Pos p)
+        {
+            if (member == null) throw new ArgumentNullException(nameof(member));
+            if (Floor == null || !Floor.Grid.InBounds(p) || !Floor.Grid.InBounds(member.Pos)) return false;
+            return FovOf(member)[Floor.Grid.Index(p)];
+        }
+
+        /// <summary>AD-14: if one side is a party member, that member's field of view decides; otherwise a's.
+        /// (Symmetric shadowcasting makes the choice irrelevant for non-blocking cells.)</summary>
+        public bool Sees(Creature a, Creature b)
+        {
+            if (a == null) throw new ArgumentNullException(nameof(a));
+            if (b == null) throw new ArgumentNullException(nameof(b));
+            if (IsPartySide(a)) return SeesFromMember(a, b.Pos);
+            if (IsPartySide(b)) return SeesFromMember(b, a.Pos);
+            return SeesFromMember(a, b.Pos);
+        }
+
+        public bool IsRemembered(Pos p) => Floor != null && Floor.IsRemembered(p);
+
+        // =====================================================================================
+        // internal construction / mutation API (IC-07, AD-21)
+        // =====================================================================================
+
+        /// <summary>
+        /// Blank world: Run(seed, starter, None), Now = 0, TimeEventsDoneAt = 0, Progress = Seeds.Create(seed, Progress),
+        /// Floor = null, no creatures, empty 16-slot bag, Light = balance.lightStart, empty Identify/Gen/DropDecks/Pending/Log.
+        /// </summary>
+        internal static World CreateBlank(ContentDb content, RuleSet rules, uint seed, string starterId) =>
+            new World(content, rules, seed, starterId);
+
+        /// <summary>Replaces the current floor (vision caches invalidated). Creatures are not touched.</summary>
+        internal void SetFloor(FloorState floor)
+        {
+            Floor = floor;
+            _fov.Clear();
+            _visionVersion++;
+        }
+
+        /// <summary>Appends to the current step's event buffer.</summary>
+        internal void Emit(GameEvent e) => _events.Add(e ?? throw new ArgumentNullException(nameof(e)));
+
+        /// <summary>Events emitted since the last <see cref="TakeEvents"/>.</summary>
+        internal IReadOnlyList<GameEvent> PendingEvents => _events;
+
+        /// <summary>Returns the buffered events (time order) and clears the buffer.</summary>
+        internal List<GameEvent> TakeEvents()
+        {
+            var list = new List<GameEvent>(_events);
+            _events.Clear();
+            return list;
+        }
+
+        /// <summary>
+        /// Adds a creature with Id = NextCreatureId++ (party lists updated for Hero/Ally). HP defaults to the maximum.
+        /// A second hero → <see cref="InvalidOperationException"/>.
+        /// </summary>
+        internal Creature AddCreature(CreatureInit init)
+        {
+            if (init == null) throw new ArgumentNullException(nameof(init));
+            if (init.Side == Side.Hero && Hero != null) throw new InvalidOperationException("the world already has a hero (#" + Party.HeroId + ")");
+            var c = new Creature(this, _nextCreatureId, init);
+            _nextCreatureId++;
+            _creatures.Add(c);
+            _byId.Add(c.Id, c);
+            c.Hp = init.Hp ?? c.MaxHp;
+            if (c.Side == Side.Hero) Party.HeroId = c.Id;
+            else if (c.Side == Side.Ally) Party.AddAlly(c.Id);
+            RebuildParty();
+            if (IsPartySide(c) || IsDoor(c.Pos)) _visionVersion++;
+            return c;
+        }
+
+        /// <summary>Removes from the creature list and the party (events are the caller's job). Focus is left to the rules.</summary>
+        internal void RemoveCreature(Creature c, RemovalReason reason)
+        {
+            if (c == null) throw new ArgumentNullException(nameof(c));
+            if (!_byId.Remove(c.Id)) return;
+            _creatures.Remove(c);
+            _fov.Remove(c.Id);
+            if (Party.HeroId == c.Id) Party.HeroId = 0;
+            Party.RemoveAlly(c.Id);
+            RebuildParty();
+            if (IsPartySide(c) || IsDoor(c.Pos)) _visionVersion++;
+        }
+
+        /// <summary>Changes a creature's side and keeps the party lists in sync (recruit: Wild → Ally appends to the allies;
+        /// release: Ally → Wild removes it). A second hero → <see cref="InvalidOperationException"/>.</summary>
+        internal void SetSide(Creature c, Side side)
+        {
+            if (c == null) throw new ArgumentNullException(nameof(c));
+            if (c.Side == side) return;
+            if (side == Side.Hero && Hero != null) throw new InvalidOperationException("the world already has a hero");
+            if (Party.HeroId == c.Id) Party.HeroId = 0;
+            Party.RemoveAlly(c.Id);
+            c.SetSideInternal(side);
+            if (side == Side.Hero) Party.HeroId = c.Id;
+            else if (side == Side.Ally) Party.AddAlly(c.Id);
+            RebuildParty();
+            _visionVersion++;
+        }
+
+        internal void SetNow(GameTime t) => Now = t;
+
+        internal void SetTimeEventsDoneAt(GameTime t) => TimeEventsDoneAt = t;
+
+        internal void SetLight(int value) => Light = value;
+
+        /// <summary>Id the next <see cref="AddCreature"/> will use.</summary>
+        internal int NextCreatureIdPeek => _nextCreatureId;
+
+        /// <summary>For the save decoder: the next Id must be larger than every existing Id.</summary>
+        internal void SetNextCreatureId(int next)
+        {
+            foreach (Creature c in _creatures)
+            {
+                if (c.Id >= next) throw new ArgumentOutOfRangeException(nameof(next), "next creature id must exceed #" + c.Id);
+            }
+            if (next < FirstCreatureId) throw new ArgumentOutOfRangeException(nameof(next));
+            _nextCreatureId = next;
+        }
+
+        /// <summary>R-004 memory: every party-visible cell becomes remembered with its current top item (null = none).
+        /// No event (VisionChanged is the caller's).</summary>
+        internal void UpdateMemory()
+        {
+            if (Floor == null) return;
+            bool[] vis = PartyVisibility();
+            TileGrid g = Floor.Grid;
+            for (int i = 0; i < vis.Length; i++)
+            {
+                if (!vis[i]) continue;
+                Pos p = g.PosOf(i);
+                Floor.SetRemembered(p, true);
+                ItemPile pile = Floor.PileAt(p);
+                Floor.SetRememberedTopItem(p, pile?.Top?.ItemId);
+            }
+        }
+
+        /// <summary>Creature position hook: invalidates vision when a party member moved or door occupancy may have changed.</summary>
+        internal void OnCreatureMoved(Creature c, Pos from, Pos to)
+        {
+            if (!_byId.ContainsKey(c.Id)) return;
+            if (IsPartySide(c) || IsDoor(from) || IsDoor(to)) _visionVersion++;
+        }
+
+        /// <summary>The world's sight blocker (door occupancy included).</summary>
+        internal ISightBlocker SightBlocker => _blocker;
+
+        // ---- private ----
+
+        private static bool IsPartySide(Creature c) => c.Side == Side.Hero || c.Side == Side.Ally;
+
+        private bool IsDoor(Pos p) => Floor != null && Floor.Grid.InBounds(p) && Floor.Grid[p] == Tile.Door;
+
+        private void RebuildParty()
+        {
+            _allies.Clear();
+            for (int i = 0; i < Party.AllyIds.Count; i++)
+            {
+                Creature a = Get(Party.AllyIds[i]);
+                if (a != null) _allies.Add(a);
+            }
+            _partyOrder.Clear();
+            Creature hero = Hero;
+            if (hero != null) _partyOrder.Add(hero);
+            _partyOrder.AddRange(_allies);
+        }
+
+        private int SightRadiusSq => Content.Balance.Get("sightRadiusSq");
+
+        private bool[] FovOf(Creature c)
+        {
+            TileGrid g = Floor.Grid;
+            if (!_fov.TryGetValue(c.Id, out FovCache cache) || cache.Vis.Length != g.Width * g.Height)
+            {
+                cache = new FovCache(new bool[g.Width * g.Height]);
+                _fov[c.Id] = cache;
+            }
+            else if (cache.Floor == Floor && cache.Origin == c.Pos && cache.GridVersion == g.Version && cache.VisionVersion == _visionVersion)
+            {
+                return cache.Vis;
+            }
+            Fov.Compute(g, _blocker, c.Pos, SightRadiusSq, cache.Vis);
+            cache.Floor = Floor;
+            cache.Origin = c.Pos;
+            cache.GridVersion = g.Version;
+            cache.VisionVersion = _visionVersion;
+            return cache.Vis;
+        }
+
+        private bool[] PartyVisibility()
+        {
+            TileGrid g = Floor.Grid;
+            if (_partyVisible != null && _partyVisibleFloor == Floor && _partyVisibleGridVersion == g.Version
+                && _partyVisibleVision == _visionVersion && _partyVisible.Length == g.Width * g.Height)
+            {
+                return _partyVisible;
+            }
+            if (_partyVisible == null || _partyVisible.Length != g.Width * g.Height) _partyVisible = new bool[g.Width * g.Height];
+            else Array.Clear(_partyVisible, 0, _partyVisible.Length);
+            for (int m = 0; m < _partyOrder.Count; m++)
+            {
+                Creature member = _partyOrder[m];
+                if (!g.InBounds(member.Pos)) continue;
+                bool[] vis = FovOf(member);
+                for (int i = 0; i < vis.Length; i++)
+                {
+                    if (vis[i]) _partyVisible[i] = true;
+                }
+            }
+            _partyVisibleFloor = Floor;
+            _partyVisibleGridVersion = g.Version;
+            _partyVisibleVision = _visionVersion;
+            return _partyVisible;
+        }
+
+        private sealed class FovCache
+        {
+            internal FovCache(bool[] vis)
+            {
+                Vis = vis;
+                GridVersion = -1;
+                VisionVersion = -1;
+            }
+
+            internal bool[] Vis { get; }
+            internal FloorState Floor { get; set; }
+            internal Pos Origin { get; set; }
+            internal int GridVersion { get; set; }
+            internal int VisionVersion { get; set; }
+        }
+
+        /// <summary>Walls, hidden secret doors, tall grass block; a door blocks only while nobody stands on it (R-003).</summary>
+        private sealed class DoorAwareBlocker : ISightBlocker
+        {
+            private readonly World _w;
+
+            internal DoorAwareBlocker(World w)
+            {
+                _w = w;
+            }
+
+            public bool BlocksSight(Pos p)
+            {
+                Tile t = _w.Floor.Grid[p];
+                if (t == Tile.Door) return _w.CreatureAt(p) == null;
+                return Tiles.BlocksSightBase(t);
+            }
+        }
+    }
+}

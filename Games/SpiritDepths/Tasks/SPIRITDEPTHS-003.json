@@ -25,15 +25,16 @@
     "verify_core PASS (492 tests), check_meta OK, check_scope OK. Contract additions/interpretations listed in completion report (BossMusicId, SpawnReason/HpCause members, event ctor (time, fields...), Commands/Events surface tests in GT/Util).",
     "review CHANGES_REQUESTED: C-01 starter id/order unvalidated, C-02 spawnDeck non-column species accepted, C-03 IC-05 ctor order untested; L-01..L-08 recommended. See Reports/review/SPIRITDEPTHS-003.md",
     "fix pass 1: review C-01..C-03 + low items",
-    "fix pass 1: C-01, C-02, C-03, L-01..L-08 fixed; verify_core PASS 503, check_meta OK, check_scope OK. Product fixes have regression tests that fail on the pre-fix Core (9 failures); test-only items checked by mutation."
+    "fix pass 1: C-01, C-02, C-03, L-01..L-08 fixed; verify_core PASS 503, check_meta OK, check_scope OK. Product fixes have regression tests that fail on the pre-fix Core (9 failures); test-only items checked by mutation.",
+    "re-review APPROVED: C-01..C-03, L-01..L-08 resolved; verify_core PASS 503, check_meta OK, check_scope OK. Reports/review/SPIRITDEPTHS-003.md"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-003",
   "title": "P01 Core 기반 계약: Util·Json·Content·Commands·Events·AssemblyInfo",
   "verification": [

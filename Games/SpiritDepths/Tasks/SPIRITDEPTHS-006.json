@@ -18,11 +18,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Movement/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Testing/"
   ],
-  "notes": [],
+  "notes": [
+    "verify_core PASS 1118/1118 (new: 128 tests in GT/Session, GT/Rules/Movement, GT/Testing); check_meta OK; check_scope OK. Deviations/requests in completion report: RuleCosts in Rules/Movement (Combat cannot see Session), World-owned BFS buffer missing (Approach allocates), extra public members (LogWriter.SilentKinds, Texts.ItemName/LightOut/Unknown, Profile.WinsOf/RecentCapacity, Settings.Default/DefaultVolume/MaxVolume, FallbackFloorBuilder.RoomSize), Texts.DeathCause(World, HpCause, Creature, string)."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-006",
   "title": "P04 턴 엔진·세션·이동·자동 행동·호스트 골격·시험 구성",
   "verification": [

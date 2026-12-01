@@ -7,7 +7,7 @@
     "구현 작업 분해안: 작업별 file_scope·의존·병렬 가능 여부가 서로 충돌 없이 제시됨"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "3098ec7c46c9060b84919d6d6e0d170f01acb19a",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-001"
@@ -16,11 +16,13 @@
   "file_scope": [
     "Games/SpiritDepths/Docs/tech/"
   ],
-  "notes": [],
+  "notes": [
+    "Docs/tech 4종 작성. 결정 AD-01~AD-19(ARCHITECTURE §13)를 DECISIONS에 옮겨 적을 것(C-04=AD-08, C-05=AD-09, C-06=AD-10 포함). 구현 분해 P01~P15(§14)."
+  ],
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-002",
   "title": "SpiritDepths 아키텍처·인터페이스·데이터 구조 설계",
   "verification": [

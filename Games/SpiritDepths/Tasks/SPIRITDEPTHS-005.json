@@ -23,7 +23,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-005",
   "title": "P03 지도·상태 모델·능력치 단계",
   "verification": [

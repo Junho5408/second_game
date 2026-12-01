@@ -20,3 +20,22 @@
 | 2026-12-01 | 주인공보다 높은 레벨 영입 시 주인공 레벨로 낮추고 익힌 기술은 유지 | SPIRITDEPTHS-001 fix M-01 | game-designer |
 | 2026-12-01 | 새 속성 체계에 맞춘 시작 몬스터: 불씨톨(불)·퐁당이(물)·서리토(얼음), 보스 둔덕어미(땅)·벼락종게(전기→불) | 사용자 속성 결정 반영, 시작 몬스터 약점 비중복 | game-designer |
 | 2026-12-01 | 보이지 않는 공격자에게 맞아 깨어난 야생은 공격자 칸을 '마지막 본 칸'으로 삼아 쫓는다 | SPIRITDEPTHS-001 fix R-01, 키 큰 풀 너머 무반응 저격 방지 | game-designer |
+| 2026-12-01 | AD-01: Core = 단일 스레드 동기식 결정적 시뮬레이션. 명령 → 입력 필요까지 진행 → 이벤트 목록. Runtime은 재생만 | REFERENCE_SPD "따라 하지 않을 것", 시험 가능성 | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-02: 시각 = 0.25 단위 정수 `GameTime` | 최소 비용 0.25(R-002), 부동소수 오차 없음 | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-03: PRNG PCG32 + SplitMix64 시드 파생, R-001 흐름 4개. 층 생성은 (층, 시도 번호)로 다시 시드, 실패 시 생성 상태 복제본 버림 | R-001·R-020, 포터블 | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-04: 덱은 마지막 카드를 뽑는 즉시 다시 채움 | F-012 AC-01 | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-05: 자체 JSON 파서(패키지 추가 없음). 콘텐츠는 `Data/Resources/Content/*.json` → `TextAsset` | netstandard2.1, dotnet·Unity 같은 코드 | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-06: 행동은 ID 등록 C# 클래스, 앞 모듈이 뒤 모듈을 부르는 곳은 `RuleSet` 인터페이스·순서 있는 리스너, 각 모듈은 설치 파일(partial)로 끼움 | 작업 범위 비중첩, 단계마다 컴파일 | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-07: 세이브 = 정식 JSON, `saveVersion` 1 외 거부, 인코딩 문자열 = 상태 지문 | R-028, 결정성 시험 | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-08: (C-04) 살핌의 후보 없음 기다리기도 3번에 셈, 돌아다님은 후보 없으면 목표 버림 | AI 정지 방지 | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-09: (C-05) "보이는 생물만"은 파티원 이동에만 | R-003·F-010 AC-18과 일치 | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-10: (C-06) 시험 구성 `Status`·`ApplyAt` | 시작 상태·시각 t 적용 표기 | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-11: UI = UI Toolkit 코드 구성 + OS 한글 글꼴, 입력 = 레거시 Input Manager | AGENTS §5, 패키지·설정 변경 없음 | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-12: 픽셀아트 = JSON 문자 격자, 소리 = JSON 레시피를 실행 중 합성. 해석·합성은 Core `Media`(엔진 없음, dotnet 시험) | CONTENT §14 | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-13: 무거운 [Sim]은 dotnet 전용(`#if !UNITY_5_3_OR_NEWER`), 시험 코드에서만 병렬 | Unity CI 시간 제한 | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-14: 시야 = 대칭 섀도캐스팅(반경 d² ≤ 72). "야생이 파티원을 본다" = 그 파티원의 시야에 야생 칸이 있음 | R-004 대칭, 성능 | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-15: 규칙 수치는 전부 정수(성장률 1/10, 백분율, 피해 분자 `long`) | R-005·R-007 내림 일치 | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-16: 배우기 대기는 큐로 쌓고 행동 끝·다음 행동자 전에 처리 | 행동 도중 멈춤 없이 R-013 결과 유지 | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-17: 시험 `Roll`은 진행 흐름 d100·V만 대신함(균등 선택은 PRNG) | 공통 표기 "d100 또는 V" | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-18: 같은 단계의 배율 여럿은 곱한 뒤 한 번 내림 | R-005 "각 단계 뒤 내림" | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-19: 시작 시각의 시각 사건은 처리된 것으로 봄 | F-016 AC-03(시각 0 회복 없음) | architect (SPIRITDEPTHS-002) |

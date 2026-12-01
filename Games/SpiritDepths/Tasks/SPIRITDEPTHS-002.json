@@ -17,12 +17,15 @@
     "Games/SpiritDepths/Docs/tech/"
   ],
   "notes": [
-    "Docs/tech 4종 작성. 결정 AD-01~AD-19(ARCHITECTURE §13)를 DECISIONS에 옮겨 적을 것(C-04=AD-08, C-05=AD-09, C-06=AD-10 포함). 구현 분해 P01~P15(§14)."
+    "Docs/tech 4종 작성. 결정 AD-01~AD-19(ARCHITECTURE §13)를 DECISIONS에 옮겨 적을 것(C-04=AD-08, C-05=AD-09, C-06=AD-10 포함). 구현 분해 P01~P15(§14).",
+    "review: CHANGES_REQUESTED (M-01~M-14 필수, W-01~W-12 경고) — Reports/review/SPIRITDEPTHS-002.md"
   ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "review": "fail"
+  },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-002",
   "title": "SpiritDepths 아키텍처·인터페이스·데이터 구조 설계",
   "verification": [

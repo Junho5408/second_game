@@ -1,0 +1,27 @@
+{
+  "acceptance_criteria": [
+    "GAME_DESIGN: 콘셉트·핵심 루프·진행/성장·범위(하지 않을 것 포함) 정의",
+    "GAME_RULES: 턴/시간 규칙, 전투 공식(명중·데미지·속성 배율 표), 상태이상, AI 상태, 영입·진화·레벨업, 층 구성, 승패 조건이 수치와 함께 정의",
+    "FEATURE_SPECS: 기능별(F-xxx) 동작·엣지 케이스·테스트 가능한 수용 기준(구체 수치)",
+    "CONTENT_SPECS: 오리지널 속성·몬스터 종·기술·아이템·층/지역·보스 목록과 수치, 드롭/출현 덱 가중치, 보장 자원 규칙",
+    "UI/UX: 정보 보기, 상황 가이드, 자동 조준, 적 발견 시 이동 중단, 파티 명령, 조작(키보드·마우스) 정의"
+  ],
+  "agent": "game-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [],
+  "description": "오리지널 정령 몬스터 턴제 로그라이크의 기획 문서 4종 작성. 참고: Docs/REFERENCE_SPD.md, Docs/DECISIONS.md. 확정 사항: 주인공=정령 몬스터, 동료 최대 2, 귀여운 정령 테마, 10층(보스 5·10층) 약 30분, 영구 죽음. SPD의 시간표 턴·덱 확률·성장자원 보장·3단계 던전 생성·미확인 아이템·UX 장치를 반영. 타사 IP 이름/디자인 금지. 범위는 작은 인디(종 12~16, 기술 ~30, 아이템 ~20).",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/design/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-001",
+  "title": "SpiritDepths 게임 기획 (정령 몬스터 로그라이크)",
+  "verification": [
+    "review"
+  ]
+}

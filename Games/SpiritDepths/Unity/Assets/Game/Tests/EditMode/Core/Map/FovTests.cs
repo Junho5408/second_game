@@ -7,6 +7,9 @@ namespace SpiritDepths.Tests.Map
 {
     public class FovTests
     {
+        // Measured 305,385 mutually visible pairs with these seeds; the bound only rules out a degenerate FOV.
+        private const int MutualPairsLowerBound = 150000;
+
         [Test]
         public void F003_AC05_SightRadiusIsCircular()
         {
@@ -113,6 +116,25 @@ namespace SpiritDepths.Tests.Map
         }
 
         [Test]
+        public void R004_RoomWallsAtObliqueAnglesAreVisible()
+        {
+            // Review R4: "막는 칸 자체는 보임" for blockers off the axes — the room's corner and side walls seen at an angle
+            // are revealed even though the symmetric floor test alone would not reveal them.
+            TileGrid g = MapGrids.Room(7, 3);
+            var origin = new Pos(1, 2);
+            bool[] vis = MapGrids.Vision(g, origin);
+            Assert.IsTrue(MapGrids.At(g, vis, 8, 0), "far corner (d² = 53)");
+            Assert.IsTrue(MapGrids.At(g, vis, 7, 0), "top wall at an angle");
+            Assert.IsTrue(MapGrids.At(g, vis, 8, 4), "far bottom corner");
+            Assert.IsTrue(MapGrids.At(g, vis, 8, 2), "far side wall straight ahead");
+            Assert.IsTrue(MapGrids.At(g, vis, 0, 0), "near corner");
+            for (int i = 0; i < vis.Length; i++)
+            {
+                if (vis[i]) Assert.IsTrue(Pos.DistSq(g.PosOf(i), origin) <= 72, g.PosOf(i).ToString());
+            }
+        }
+
+        [Test]
         public void R004_GridEdgeIsSafe()
         {
             // No border walls: the scan must stop at the grid edge without throwing.
@@ -143,6 +165,7 @@ namespace SpiritDepths.Tests.Map
             // For every pair of non-blocking cells A, B: A sees B ⇔ B sees A (R-004, AD-14).
             const int size = 18;
             int checkedPairs = 0;
+            int mutualPairs = 0;
             for (int map = 0; map < 100; map++)
             {
                 Pcg32 rng = Seeds.Create((uint)(1000 + map), StreamKind.Gen);
@@ -174,10 +197,14 @@ namespace SpiritDepths.Tests.Map
                         if (vis[a][b] != vis[b][a])
                             Assert.Fail("map " + map + ": " + g.PosOf(a) + " sees " + g.PosOf(b) + " = " + vis[a][b] + " but reverse = " + vis[b][a]);
                         checkedPairs++;
+                        if (vis[a][b]) mutualPairs++;
                     }
                 }
             }
             Assert.Greater(checkedPairs, 100000);
+            // Review W5: a degenerate FOV (nothing visible) is trivially symmetric, so also require many mutually visible pairs.
+            TestContext.WriteLine("checked pairs " + checkedPairs + ", mutually visible " + mutualPairs);
+            Assert.Greater(mutualPairs, MutualPairsLowerBound);
         }
     }
 }

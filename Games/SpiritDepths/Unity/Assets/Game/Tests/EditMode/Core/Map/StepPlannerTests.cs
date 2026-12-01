@@ -117,10 +117,12 @@ namespace SpiritDepths.Tests.Map
         }
 
         [Test]
-        public void F010_AC18_SameGoalConvergence()
+        public void F010_AC18_SameGoalConvergence_Part()
         {
             // Room(15,3); wild A (13,2), B (14,2), both investigating goal (12,2). Wild policy: every creature blocks (AD-09).
-            // Pure-function part of F-010 AC-18; the AI turn loop (waits, state change at time 4) is P06.
+            // _Part (C-01): only the pure step choices of F-010 AC-18 (A onto G, B to (13,2), both "arrived" at time 1).
+            // Missing here and owned by P06 (Ai): the turn loop — waits at times 1·2·3, state stays 살핌, both switch to 돌아다님
+            // on their time-4 turn.
             TileGrid g = MapGrids.Room(15, 3);
             var goal = new Pos(12, 2);
             var a = new Pos(13, 2);

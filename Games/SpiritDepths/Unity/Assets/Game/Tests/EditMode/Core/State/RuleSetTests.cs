@@ -82,8 +82,12 @@ namespace SpiritDepths.Tests.State
             Creature hero = StateFixtures.Put(w, "sparknut", 1, Side.Hero, 1, 1);
             var ex = Assert.Throws<InvalidOperationException>(() => w.Rules.Growth.GiveExp(w, hero, 10));
             StringAssert.Contains("growth not installed", ex.Message);
+            // Review W4: a non-empty queue, so a Null implementation that dequeued or started a choice would be caught.
+            w.Pending.EnqueueLearn(new LearnRequest(hero.Id, "cinder_nip"));
             string before = WorldJson.Encode(w);
             w.Rules.Growth.ProcessLearnQueue(w);
+            Assert.AreEqual(1, w.Pending.LearnQueue.Count);
+            Assert.IsFalse(w.Pending.LearnWaiting);
             Assert.AreEqual(before, WorldJson.Encode(w));
         }
 

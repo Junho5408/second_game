@@ -17,6 +17,8 @@ namespace SpiritDepths.Core.State
         private readonly string[] _rememberedTop;
         private readonly List<TrapState> _traps = new List<TrapState>();
         private readonly List<ItemPile> _piles = new List<ItemPile>();
+        private int _shrineCheckedVersion = -1;
+        private bool _shrineUsed;
 
         internal FloorState(int number, string regionId, FloorKind kind, TileGrid grid)
         {
@@ -64,19 +66,25 @@ namespace SpiritDepths.Core.State
         /// <summary>Boss floor: where the stairs appear after victory; null = none.</summary>
         public Pos? BossStairsCell { get; internal set; }
 
-        /// <summary>The shrine was used = a dried spring tile exists (not stored separately, DS-20).</summary>
+        /// <summary>The shrine was used = a dried spring tile exists (not stored separately, DS-20).
+        /// Cached per <see cref="TileGrid.Version"/> (the grid scan runs only after a tile change).</summary>
         public bool ShrineUsed
         {
             get
             {
-                for (int y = 0; y < Grid.Height; y++)
+                if (_shrineCheckedVersion == Grid.Version) return _shrineUsed;
+                _shrineUsed = false;
+                for (int y = 0; y < Grid.Height && !_shrineUsed; y++)
                 {
                     for (int x = 0; x < Grid.Width; x++)
                     {
-                        if (Grid[new Pos(x, y)] == Tile.SpringDry) return true;
+                        if (Grid[new Pos(x, y)] != Tile.SpringDry) continue;
+                        _shrineUsed = true;
+                        break;
                     }
                 }
-                return false;
+                _shrineCheckedVersion = Grid.Version;
+                return _shrineUsed;
             }
         }
 
@@ -146,6 +154,9 @@ namespace SpiritDepths.Core.State
         internal ItemPile PutItem(Pos cell, string itemId, int count)
         {
             if (!Grid.InBounds(cell)) throw new ArgumentOutOfRangeException(nameof(cell));
+            // Validate before creating a pile so a rejected call leaves no empty pile behind (review W2).
+            if (itemId == null) throw new ArgumentNullException(nameof(itemId));
+            if (count < 1) throw new ArgumentOutOfRangeException(nameof(count), "count must be >= 1");
             ItemPile pile = PileAt(cell);
             if (pile == null)
             {

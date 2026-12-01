@@ -41,9 +41,6 @@ namespace SpiritDepths.Core.State
 
         internal bool IsSummon { get; set; }
 
-        /// <summary>null = derived from side ("hero" / "ally" / "wild", or "boss" for a wild boss).</summary>
-        internal string BrainId { get; set; }
-
         /// <summary>null = species element (boss: element of the current phase).</summary>
         internal string ElementId { get; set; }
 

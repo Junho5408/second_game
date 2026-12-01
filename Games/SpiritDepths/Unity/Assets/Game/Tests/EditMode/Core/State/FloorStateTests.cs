@@ -63,6 +63,17 @@ namespace SpiritDepths.Tests.State
         }
 
         [Test]
+        public void IC07_PutItemValidatesBeforeCreatingAPile()
+        {
+            // Review W2: a rejected PutItem must not leave an empty pile behind (it would be encoded as "stacks":[]).
+            FloorState f = StateFixtures.Room(5, 5);
+            Assert.Throws<ArgumentOutOfRangeException>(() => f.PutItem(new Pos(2, 2), "dew_heal", 0));
+            Assert.Throws<ArgumentNullException>(() => f.PutItem(new Pos(2, 2), null, 1));
+            Assert.AreEqual(0, f.Piles.Count);
+            Assert.IsNull(f.PileAt(new Pos(2, 2)));
+        }
+
+        [Test]
         public void IC07_ShrineUsedFollowsDriedSpring()
         {
             FloorState f = StateFixtures.Room(3, 3);

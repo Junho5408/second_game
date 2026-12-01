@@ -21,6 +21,9 @@ namespace SpiritDepths.Core.State
         private readonly List<GameEvent> _events = new List<GameEvent>();
         private readonly List<Creature> _allies = new List<Creature>();
         private readonly List<Creature> _partyOrder = new List<Creature>();
+        private readonly IReadOnlyList<Creature> _alliesView;
+        private readonly IReadOnlyList<Creature> _partyOrderView;
+        private int _partyBuiltVersion = -1;
         private readonly Dictionary<int, FovCache> _fov = new Dictionary<int, FovCache>();
         private readonly DoorAwareBlocker _blocker;
         private int _nextCreatureId = FirstCreatureId;
@@ -50,8 +53,8 @@ namespace SpiritDepths.Core.State
             Pending = new PendingState();
             Log = new MessageLog();
             Creatures = _creatures.AsReadOnly();
-            Allies = _allies.AsReadOnly();
-            PartyOrder = _partyOrder.AsReadOnly();
+            _alliesView = _allies.AsReadOnly();
+            _partyOrderView = _partyOrder.AsReadOnly();
             _blocker = new DoorAwareBlocker(this);
         }
 
@@ -110,11 +113,25 @@ namespace SpiritDepths.Core.State
             return null;
         }
 
-        /// <summary>Recruit order.</summary>
-        public IReadOnlyList<Creature> Allies { get; }
+        /// <summary>Recruit order (rebuilt from <see cref="Party.AllyIds"/> whenever the party changed).</summary>
+        public IReadOnlyList<Creature> Allies
+        {
+            get
+            {
+                EnsureParty();
+                return _alliesView;
+            }
+        }
 
         /// <summary>Hero → allies in recruit order.</summary>
-        public IReadOnlyList<Creature> PartyOrder { get; }
+        public IReadOnlyList<Creature> PartyOrder
+        {
+            get
+            {
+                EnsureParty();
+                return _partyOrderView;
+            }
+        }
 
         /// <summary>Party vision = union of the party members' fields of view (cached).</summary>
         public bool IsPartyVisible(Pos p)
@@ -193,7 +210,7 @@ namespace SpiritDepths.Core.State
             c.Hp = init.Hp ?? c.MaxHp;
             if (c.Side == Side.Hero) Party.HeroId = c.Id;
             else if (c.Side == Side.Ally) Party.AddAlly(c.Id);
-            RebuildParty();
+            EnsureParty();
             if (IsPartySide(c) || IsDoor(c.Pos)) _visionVersion++;
             return c;
         }
@@ -207,7 +224,7 @@ namespace SpiritDepths.Core.State
             _fov.Remove(c.Id);
             if (Party.HeroId == c.Id) Party.HeroId = 0;
             Party.RemoveAlly(c.Id);
-            RebuildParty();
+            EnsureParty();
             if (IsPartySide(c) || IsDoor(c.Pos)) _visionVersion++;
         }
 
@@ -223,9 +240,41 @@ namespace SpiritDepths.Core.State
             c.SetSideInternal(side);
             if (side == Side.Hero) Party.HeroId = c.Id;
             else if (side == Side.Ally) Party.AddAlly(c.Id);
-            RebuildParty();
+            EnsureParty();
             _visionVersion++;
         }
+
+        /// <summary>
+        /// Save decoder (P10): sets the hero and the allies' recruit order directly (it may differ from Id order).
+        /// <paramref name="heroId"/> must be the hero-side creature (0 only if there is none); <paramref name="allyIds"/> must list
+        /// every ally-side creature exactly once. Violations → <see cref="ArgumentException"/>. Rebuilds lists and party vision.
+        /// </summary>
+        internal void RestoreParty(int heroId, IReadOnlyList<int> allyIds)
+        {
+            if (allyIds == null) throw new ArgumentNullException(nameof(allyIds));
+            int heroSide = 0;
+            int allySide = 0;
+            foreach (Creature c in _creatures)
+            {
+                if (c.Side == Side.Hero) heroSide = c.Id;
+                else if (c.Side == Side.Ally) allySide++;
+            }
+            if (heroId != heroSide) throw new ArgumentException("hero id " + heroId + " is not the hero-side creature (" + heroSide + ")", nameof(heroId));
+            var seen = new HashSet<int>();
+            foreach (int id in allyIds)
+            {
+                Creature c = Get(id);
+                if (c == null) throw new ArgumentException("ally #" + id + " does not exist", nameof(allyIds));
+                if (c.Side != Side.Ally) throw new ArgumentException("#" + id + " is not on the ally side", nameof(allyIds));
+                if (!seen.Add(id)) throw new ArgumentException("ally #" + id + " listed twice", nameof(allyIds));
+            }
+            if (seen.Count != allySide) throw new ArgumentException("every ally-side creature must be listed", nameof(allyIds));
+            Party.HeroId = heroId;
+            Party.ClearAllies();
+            foreach (int id in allyIds) Party.AddAlly(id);
+            EnsureParty();
+        }
+
 
         internal void SetNow(GameTime t) => Now = t;
 
@@ -280,8 +329,12 @@ namespace SpiritDepths.Core.State
 
         private bool IsDoor(Pos p) => Floor != null && Floor.Grid.InBounds(p) && Floor.Grid[p] == Tile.Door;
 
-        private void RebuildParty()
+        /// <summary>Rebuilds Allies/PartyOrder when <see cref="Party.Version"/> moved (also invalidates party vision).</summary>
+        private void EnsureParty()
         {
+            if (_partyBuiltVersion == Party.Version) return;
+            _partyBuiltVersion = Party.Version;
+            _visionVersion++;
             _allies.Clear();
             for (int i = 0; i < Party.AllyIds.Count; i++)
             {
@@ -318,6 +371,7 @@ namespace SpiritDepths.Core.State
 
         private bool[] PartyVisibility()
         {
+            EnsureParty();
             TileGrid g = Floor.Grid;
             if (_partyVisible != null && _partyVisibleFloor == Floor && _partyVisibleGridVersion == g.Version
                 && _partyVisibleVision == _visionVersion && _partyVisible.Length == g.Width * g.Height)

@@ -11,6 +11,7 @@ namespace SpiritDepths.Core.State
         private readonly ContentDb _content;
         private readonly Dictionary<string, string> _assigned = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly HashSet<string> _identified = new HashSet<string>(StringComparer.Ordinal);
+        private IReadOnlyList<string> _identifiedView;
 
         internal IdentifyState(ContentDb content)
         {
@@ -34,12 +35,15 @@ namespace SpiritDepths.Core.State
         {
             get
             {
+                // Cached until the next Identify (review W6: no allocation per read).
+                if (_identifiedView != null) return _identifiedView;
                 var list = new List<string>();
                 foreach (ItemDef d in _content.ItemList)
                 {
                     if (d.Unidentified && _identified.Contains(d.Id)) list.Add(d.Id);
                 }
-                return list.AsReadOnly();
+                _identifiedView = list.AsReadOnly();
+                return _identifiedView;
             }
         }
 
@@ -54,7 +58,7 @@ namespace SpiritDepths.Core.State
         internal void Identify(string itemId)
         {
             if (itemId == null) throw new ArgumentNullException(nameof(itemId));
-            if (_content.TryGetItem(itemId, out ItemDef def) && def.Unidentified) _identified.Add(itemId);
+            if (_content.TryGetItem(itemId, out ItemDef def) && def.Unidentified && _identified.Add(itemId)) _identifiedView = null;
         }
 
         internal ContentDb Content => _content;

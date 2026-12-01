@@ -40,7 +40,6 @@ namespace SpiritDepths.Core.State
             Override = init.Override;
             BossPhase = init.BossPhase > 0 ? init.BossPhase : (IsBoss ? 1 : 0);
             Ai = init.Ai;
-            BrainId = init.BrainId ?? DefaultBrain(Side, IsBoss);
             BossPhaseDef phase = CurrentPhaseDef(species);
             ElementId = init.ElementId ?? (phase != null && phase.ElementId != null ? phase.ElementId : species.ElementId);
             MoveSlots = _moveSlots.AsReadOnly();
@@ -155,8 +154,9 @@ namespace SpiritDepths.Core.State
 
         public bool TraitFleeUsed { get; internal set; }
 
-        /// <summary>"hero" | "ally" | "wild" | "boss". Not saved (derived from side and boss flag on load).</summary>
-        public string BrainId { get; internal set; }
+        /// <summary>"hero" | "ally" | "wild" | "boss" — always derived from <see cref="Side"/> and <see cref="IsBoss"/>
+        /// (a wild boss uses "boss"), so it cannot go stale and needs no DS-20 key (review R1).</summary>
+        public string BrainId => DefaultBrain(Side, IsBoss);
 
         // ---- internal mutation API (AD-21) ----
 

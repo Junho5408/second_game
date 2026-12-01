@@ -22,14 +22,15 @@
     "fix pass 1: review M-01..M-14 + W-01..W-12",
     "fix pass 1: M-01~M-14, W-01~W-12 반영. 새 결정 AD-20~AD-29, AD-11 개정(UI Toolkit → IMGUI). §14 작업표 갱신(P14 의존에 P05 추가, P05·P07 unity 항목 추가, P13 unity-editmode 제거, 중간 폴더 .meta 항목).",
     "re-review (fix pass 1): CHANGES_REQUESTED — N-01..N-04 required (LoadResult in Session, UI skin seam, growth RuleSet slot, HostWiring install marker), warnings W2-01..W2-06; M-01..M-14 resolved (M-12 partial)",
-    "fix pass 2: re-review N-01..N-04 + W2-01..W2-06"
+    "fix pass 2: re-review N-01..N-04 + W2-01..W2-06",
+    "fix pass 2 (cb393f5): N-01..N-04 + W2-01..W2-06 반영. 새 결정 AD-30(LoadResult는 Session 소유), AD-31(RuleSet.Growth 슬롯 + CreateSessionOnly), AD-32(IUiSkin/UiRoot.Skin), AD-33(GameHost 설치 표시·설치→프로필 순서·앞 작업 시험은 설치 결과 단언 금지), AD-34(FileSaveStore .bak 복구·입출력 예외 흡수). scratch 컴파일 /tmp/claude-0/archcheck2 통과"
   ],
   "priority": "high",
   "result": {
     "review": "fail"
   },
   "retry_count": 2,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-002",
   "title": "SpiritDepths 아키텍처·인터페이스·데이터 구조 설계",
   "verification": [

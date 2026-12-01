@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "traps": [
+    {"id": "trap_spike", "name": "가시 함정", "description": "밟으면 최대 HP의 15%만큼 다쳐요.", "params": {"damagePct": 15}},
+    {"id": "trap_bog", "name": "늪 함정", "description": "밟으면 4턴 동안 둔해져요.", "params": {"turns": 4}},
+    {"id": "trap_alarm", "name": "경보 함정", "description": "밟으면 경보가 울려 야생 정령들이 이곳으로 살피러 와요.", "params": {}},
+    {"id": "trap_warp", "name": "순간이동 함정", "description": "밟은 생물을 층의 아무 곳으로 옮겨요.", "params": {}}
+  ]
+}

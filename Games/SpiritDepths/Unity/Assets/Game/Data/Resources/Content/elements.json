@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "ring": ["water", "fire", "ice", "earth", "electric"],
+  "multipliers": {"strong": 150, "normal": 100, "weak": 67},
+  "elements": [
+    {"id": "water", "name": "물", "color": "#4A9BE8", "immuneStatus": "soaked"},
+    {"id": "fire", "name": "불", "color": "#F26B3A", "immuneStatus": "burn"},
+    {"id": "ice", "name": "얼음", "color": "#A8E6F0", "immuneStatus": "icebound"},
+    {"id": "earth", "name": "땅", "color": "#B5835A", "immuneStatus": "slowed"},
+    {"id": "electric", "name": "전기", "color": "#F2D74A", "immuneStatus": "dazed"},
+    {"id": "plain", "name": "무", "color": "#C8C8C8", "immuneStatus": null}
+  ]
+}

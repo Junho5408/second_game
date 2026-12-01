@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "bossMusic": "bgm_boss",
+  "regions": [
+    {"id": "moss", "name": "이끼 굴", "floors": [1, 2, 3, 4, 5], "palette": "moss", "music": "bgm_moss", "roomDeck": [{"id": "room_empty", "weight": 4}, {"id": "room_pillars", "weight": 2}, {"id": "room_grass", "weight": 3}, {"id": "room_pond", "weight": 3}], "trapDeck": [{"id": "trap_spike", "weight": 3}, {"id": "trap_bog", "weight": 3}, {"id": "trap_alarm", "weight": 1}, {"id": "trap_warp", "weight": 1}]},
+    {"id": "kiln", "name": "가마 광맥", "floors": [6, 7, 8, 9, 10], "palette": "kiln", "music": "bgm_kiln", "roomDeck": [{"id": "room_empty", "weight": 4}, {"id": "room_pillars", "weight": 4}, {"id": "room_grass", "weight": 1}, {"id": "room_pond", "weight": 1}, {"id": "room_ash", "weight": 3}], "trapDeck": [{"id": "trap_spike", "weight": 3}, {"id": "trap_bog", "weight": 2}, {"id": "trap_alarm", "weight": 2}, {"id": "trap_warp", "weight": 2}]}
+  ]
+}

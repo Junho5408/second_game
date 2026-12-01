@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "dewColors": [
+    {"id": "red", "name": "붉은", "color": "#D8453A"},
+    {"id": "orange", "name": "주황", "color": "#E8873A"},
+    {"id": "yellow", "name": "노란", "color": "#E8D43A"},
+    {"id": "green", "name": "초록", "color": "#4AB84A"},
+    {"id": "blue", "name": "푸른", "color": "#3A6AD8"},
+    {"id": "purple", "name": "보라", "color": "#8A4AC8"},
+    {"id": "white", "name": "하얀", "color": "#F0F0F0"},
+    {"id": "gray", "name": "회색", "color": "#8A8A8A"}
+  ],
+  "charmGlyphs": [
+    {"id": "star", "name": "별"},
+    {"id": "moon", "name": "달"},
+    {"id": "fish", "name": "물고기"},
+    {"id": "leaf", "name": "나뭇잎"},
+    {"id": "snowflake", "name": "눈송이"},
+    {"id": "key", "name": "열쇠"},
+    {"id": "ring", "name": "고리"},
+    {"id": "bird", "name": "새"}
+  ]
+}

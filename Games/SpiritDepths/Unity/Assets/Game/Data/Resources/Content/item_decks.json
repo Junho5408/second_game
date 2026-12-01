@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "categoryDeck": [
+    {"id": "dew", "weight": 6},
+    {"id": "charm", "weight": 5},
+    {"id": "fruit", "weight": 2},
+    {"id": "ribbon", "weight": 1},
+    {"id": "knot", "weight": 1}
+  ],
+  "kindDecks": [
+    {"category": "dew", "kinds": [{"id": "dew_heal", "weight": 4}, {"id": "dew_cleanse", "weight": 2}, {"id": "dew_haste", "weight": 2}, {"id": "dew_insight", "weight": 1}, {"id": "dew_cinder", "weight": 2}, {"id": "dew_slumber", "weight": 2}]},
+    {"category": "charm", "kinds": [{"id": "charm_map", "weight": 3}, {"id": "charm_identify", "weight": 3}, {"id": "charm_blink", "weight": 2}, {"id": "charm_dread", "weight": 2}, {"id": "charm_lure", "weight": 2}]},
+    {"category": "fruit", "kinds": [{"id": "small_glow_fruit", "weight": 3}, {"id": "glow_fruit", "weight": 1}]},
+    {"category": "ribbon", "kinds": [{"id": "bond_ribbon", "weight": 1}]},
+    {"category": "knot", "kinds": [{"id": "sturdy_knot", "weight": 1}, {"id": "nimble_knot", "weight": 1}, {"id": "resonance_knot", "weight": 1}]}
+  ],
+  "guarantees": [
+    {"floors": [1, 2, 3, 4], "items": [{"item": "dew_sturdy", "count": 2}, {"item": "charm_temper", "count": 3}, {"item": "bond_ribbon", "count": 2}]},
+    {"floors": [6, 7, 8, 9], "items": [{"item": "dew_sturdy", "count": 2}, {"item": "charm_temper", "count": 3}, {"item": "bond_ribbon", "count": 2}]}
+  ],
+  "floorFruit": "glow_fruit",
+  "lamp": {"item": "revival_lamp", "floors": [2, 3, 4, 6, 7, 8]},
+  "startBag": [
+    {"item": "bond_ribbon", "count": 1},
+    {"item": "small_glow_fruit", "count": 1}
+  ],
+  "dropChancePct": 10
+}

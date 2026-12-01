@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "roomTypes": [
+    {"id": "room_empty", "name": "빈 방", "kind": "normal", "params": {}},
+    {"id": "room_pillars", "name": "기둥 방", "kind": "normal", "params": {"minInner": 6, "pillarsMin": 2, "pillarsMax": 4}},
+    {"id": "room_grass", "name": "풀숲 방", "kind": "normal", "params": {"minPct": 40, "maxPct": 60}},
+    {"id": "room_pond", "name": "물웅덩이 방", "kind": "normal", "params": {"minPct": 30, "maxPct": 50}},
+    {"id": "room_ash", "name": "잿더미 방", "kind": "normal", "params": {}},
+    {"id": "room_shrine", "name": "샘터", "kind": "special", "params": {}},
+    {"id": "room_nest", "name": "둥지", "kind": "special", "params": {"wilds": 3, "items": 1, "levelBonus": 0}},
+    {"id": "room_vault", "name": "보물방", "kind": "special", "params": {"items": 2, "guardians": 1, "levelBonus": 1}},
+    {"id": "room_secret", "name": "비밀 방", "kind": "secret", "params": {"items": 1, "extraKnotPct": 30}}
+  ],
+  "specialDeck": [
+    {"id": "room_shrine", "weight": 3},
+    {"id": "room_nest", "weight": 3},
+    {"id": "room_vault", "weight": 2}
+  ],
+  "layout": {"mapWidth": 40, "mapHeight": 30, "roomMin": 4, "roomMax": 8, "endRoomMin": 4, "endRoomMax": 6, "minStairsWalk": 20, "minWildWalk": 8, "trapClearance": 2, "maxAttempts": 100}
+}

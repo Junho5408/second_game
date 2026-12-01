@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "statuses": [
+    {"id": "burn", "name": "그을음", "polarity": "bad", "timing": "turns", "immuneElement": "fire", "bossImmune": false, "bossHalfDuration": false, "wildOnly": false, "iconColor": "#F26B3A", "params": {"tickPct": 5, "bossTickPct": 2}},
+    {"id": "icebound", "name": "꽁꽁", "polarity": "bad", "timing": "turns", "immuneElement": "ice", "bossImmune": false, "bossHalfDuration": true, "wildOnly": false, "iconColor": "#A8E6F0", "params": {}},
+    {"id": "soaked", "name": "젖음", "polarity": "bad", "timing": "turns", "immuneElement": "water", "bossImmune": false, "bossHalfDuration": false, "wildOnly": false, "iconColor": "#4A9BE8", "params": {"agiDelta": -4}},
+    {"id": "dazed", "name": "멍함", "polarity": "bad", "timing": "actions", "immuneElement": "electric", "bossImmune": true, "bossHalfDuration": false, "wildOnly": false, "iconColor": "#F2D74A", "params": {"immuneTurns": 5}},
+    {"id": "slowed", "name": "둔화", "polarity": "bad", "timing": "turns", "immuneElement": "earth", "bossImmune": false, "bossHalfDuration": true, "wildOnly": false, "iconColor": "#B5835A", "params": {"costPct": 200}},
+    {"id": "asleep", "name": "꾸벅잠", "polarity": "bad", "timing": "actions", "immuneElement": null, "bossImmune": true, "bossHalfDuration": false, "wildOnly": false, "iconColor": "#3A4A8C", "params": {}},
+    {"id": "empowered", "name": "강화", "polarity": "good", "timing": "turns", "immuneElement": null, "bossImmune": false, "bossHalfDuration": false, "wildOnly": false, "iconColor": "#D83A3A", "params": {"atkPct": 130}},
+    {"id": "guarded", "name": "단단함", "polarity": "good", "timing": "turns", "immuneElement": null, "bossImmune": false, "bossHalfDuration": false, "wildOnly": false, "iconColor": "#9A9A9A", "params": {"defPct": 150}},
+    {"id": "hasted", "name": "신속", "polarity": "good", "timing": "turns", "immuneElement": null, "bossImmune": false, "bossHalfDuration": false, "wildOnly": false, "iconColor": "#F4F4F4", "params": {"costPct": 50}},
+    {"id": "regrowth", "name": "재생", "polarity": "good", "timing": "turns", "immuneElement": null, "bossImmune": false, "bossHalfDuration": false, "wildOnly": false, "iconColor": "#5AC85A", "params": {"tickPct": 5}},
+    {"id": "scared", "name": "겁먹음", "polarity": "bad", "timing": "turns", "immuneElement": null, "bossImmune": true, "bossHalfDuration": false, "wildOnly": true, "iconColor": "#9A5AC8", "params": {}}
+  ]
+}

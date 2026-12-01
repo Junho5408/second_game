@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "maxLevel": 20,
+  "evolveLevel": 7,
+  "need": {"mul": 5, "add": 1},
+  "killExpBase": 2,
+  "decay": [
+    {"maxDiff": 2, "pct": 100},
+    {"maxDiff": 4, "pct": 50},
+    {"maxDiff": null, "pct": 0}
+  ]
+}

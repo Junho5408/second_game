@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "items": [
+    {"id": "glow_fruit", "name": "빛열매", "category": "fruit", "unidentified": false, "stackMax": 20, "description": "먹으면 빛을 300 채워요(최대 500).", "params": {"light": 300}},
+    {"id": "small_glow_fruit", "name": "작은 빛열매", "category": "fruit", "unidentified": false, "stackMax": 20, "description": "먹으면 빛을 150 채워요(최대 500).", "params": {"light": 150}},
+    {"id": "bond_ribbon", "name": "인연 리본", "category": "ribbon", "unidentified": false, "stackMax": 20, "description": "옆에 있는 야생 정령에게 건네 친구가 되어 달라고 부탁해요.", "params": {}},
+    {"id": "revival_lamp", "name": "되살림 등잔", "category": "special", "unidentified": false, "stackMax": 20, "description": "가방에 있으면 주인공이 쓰러질 때 저절로 켜져 HP 50%로 되살려요.", "params": {"hpPct": 50}},
+    {"id": "sturdy_knot", "name": "단단 매듭", "category": "knot", "unidentified": false, "stackMax": 20, "description": "지닌 정령의 DEF가 3 올라요.", "params": {"def": 3}},
+    {"id": "nimble_knot", "name": "날쌘 매듭", "category": "knot", "unidentified": false, "stackMax": 20, "description": "지닌 정령의 AGI가 3 올라요.", "params": {"agi": 3}},
+    {"id": "resonance_knot", "name": "공명 매듭", "category": "knot", "unidentified": false, "stackMax": 20, "description": "지닌 정령의 공명 보너스가 125에서 150으로 올라요.", "params": {"stab": 150}},
+    {"id": "dew_heal", "name": "회복 이슬", "category": "dew", "unidentified": true, "stackMax": 20, "description": "마시면 최대 HP의 60%를 회복하고 그을음을 씻어 내요.", "params": {"healPct": 60}},
+    {"id": "dew_sturdy", "name": "튼튼 이슬", "category": "dew", "unidentified": true, "stackMax": 20, "description": "마시면 최대 HP가 6 영구히 올라요.", "params": {"maxHp": 6}},
+    {"id": "dew_cleanse", "name": "정화 이슬", "category": "dew", "unidentified": true, "stackMax": 20, "description": "마시면 나쁜 상태(그을음·꽁꽁·젖음·멍함·둔화·꾸벅잠)를 모두 없애요.", "params": {}},
+    {"id": "dew_haste", "name": "신속 이슬", "category": "dew", "unidentified": true, "stackMax": 20, "description": "마시면 10턴 동안 신속해져요.", "params": {"turns": 10}},
+    {"id": "dew_insight", "name": "깨달음 이슬", "category": "dew", "unidentified": true, "stackMax": 20, "description": "마시면 정확히 1레벨 올라요. 동료는 주인공 레벨을 넘지 못해요.", "params": {}},
+    {"id": "dew_cinder", "name": "불티 이슬", "category": "dew", "unidentified": true, "stackMax": 20, "description": "마시면 5턴 그을음. 던져 깨면 주변 3×3의 모든 생물이 4턴 그을음.", "params": {"drinkTurns": 5, "shatterTurns": 4}},
+    {"id": "dew_slumber", "name": "잠 이슬", "category": "dew", "unidentified": true, "stackMax": 20, "description": "마시면 6턴 꾸벅잠. 던져 깨면 주변 3×3의 모든 생물이 4턴 꾸벅잠.", "params": {"drinkTurns": 6, "shatterTurns": 4}},
+    {"id": "charm_temper", "name": "단련 부적", "category": "charm", "unidentified": true, "stackMax": 20, "description": "고른 파티원의 ATK와 DEF가 1씩 영구히 올라요.", "params": {"atk": 1, "def": 1}},
+    {"id": "charm_map", "name": "지도 부적", "category": "charm", "unidentified": true, "stackMax": 20, "description": "층 전체 지형과 비밀 문, 바닥의 아이템 위치를 알려 줘요.", "params": {}},
+    {"id": "charm_identify", "name": "감정 부적", "category": "charm", "unidentified": true, "stackMax": 20, "description": "가방의 미확인 아이템 한 종류를 골라 정체를 알아내요.", "params": {}},
+    {"id": "charm_blink", "name": "순간이동 부적", "category": "charm", "unidentified": true, "stackMax": 20, "description": "주인공을 멀리 떨어진 곳(걸음 거리 10 이상)으로 옮겨요.", "params": {"minWalk": 10}},
+    {"id": "charm_dread", "name": "위협 부적", "category": "charm", "unidentified": true, "stackMax": 20, "description": "보이는 야생 정령을 모두 8턴 겁먹게 해요(보스는 면역).", "params": {"turns": 8}},
+    {"id": "charm_lure", "name": "부름 부적", "category": "charm", "unidentified": true, "stackMax": 20, "description": "층의 야생 정령들이 주인공이 있는 곳으로 살피러 와요.", "params": {}}
+  ]
+}

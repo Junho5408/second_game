@@ -3,7 +3,7 @@
     "DS-1~DS-16 형식으로 15개 파일. `ContentLoader.Load` 오류 0. 전사 시험: 종 16(스타터 3·보스 2, 공통 표기 \"자주 쓰는 값\" 9개 = R-005 계산), 기술 31(§3 표 전 열), 상태 11, 아이템 20(`revival_lamp.hpPct` 50 — 되살림 HP의 유일한 출처, AD-29), 함정 4·지역 덱 합 8·9, 미확인 풀 8·8, 층 10행(§7), 출현 덱 8층(합 10·11·12·12·13·14·14·14), 방 덱(§7.2·§8), 아이템 덱(분류 합 15, 종류 덱 §9), 보장 묶음 2, 시작 가방, 보스 지도 2장(21×21, §10 좌표 표의 모든 칸), 경험치 표(§11 누적 Lv7 135·Lv13 450·Lv20 1045), 가이드 12. IP 원칙(이름 한국어 원문 그대로)"
   ],
   "agent": "content-designer",
-  "base_commit": null,
+  "base_commit": "026395ae6518043e9f133325bf420165ddf6bb07",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-003"
@@ -18,7 +18,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-004",
   "title": "P02 규칙 데이터 JSON (CONTENT §1~§13 전사)",
   "verification": [

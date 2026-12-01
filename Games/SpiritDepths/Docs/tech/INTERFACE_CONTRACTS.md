@@ -61,7 +61,10 @@ public readonly struct Pos : IEquatable<Pos>
     public static int Chebyshev(Pos a, Pos b);                   // 거리 (공통 약속)
     public static int DistSq(Pos a, Pos b);                      // dx² + dy²
     public static int CompareYX(Pos a, Pos b);                   // (y, x) 오름차순 비교 — 굴림 순서·후보 정렬
-    public override string ToString();                           // "(3,2)"
+    public static bool operator ==(Pos a, Pos b);                // X·Y가 같음 (리뷰 003에서 승인된 추가분)
+    public static bool operator !=(Pos a, Pos b);
+    // Equals(Pos), Equals(object), GetHashCode
+    public override string ToString();                           // "(3,2)" (InvariantCulture)
 }
 
 public enum Dir { N = 0, NE = 1, E = 2, SE = 3, S = 4, SW = 5, W = 6, NW = 7 }   // = 방향 고정 순서
@@ -138,10 +141,10 @@ public sealed class RngStream
 
 public sealed class DeckCard
 {
-    public DeckCard(string id, int weight);
+    public DeckCard(string id, int weight);                      // id null → ArgumentNullException, weight < 1 → ArgumentOutOfRangeException
     public string Id { get; }
     public int Weight { get; }
-    public int Remaining { get; }
+    public int Remaining { get; }                                // 공개 읽기 전용 (setter는 internal — Deck만 바꿈)
 }
 
 /// 덱(R-021·R-024·R-025·§7.2·§8·§9). 카드 순서 = 정의 순서.
@@ -186,9 +189,9 @@ public sealed class JsonValue
     public static JsonValue MakeNull();
     public static JsonValue MakeBool(bool b);
     public static JsonValue MakeNumber(long v);
-    public static JsonValue MakeString(string s);
-    public static JsonValue MakeArray(IEnumerable<JsonValue> items);
-    public static JsonValue MakeObject(IEnumerable<KeyValuePair<string, JsonValue>> members);   // 중복 키 → ArgumentException
+    public static JsonValue MakeString(string s);                // s null → ArgumentNullException (JSON null은 MakeNull)
+    public static JsonValue MakeArray(IEnumerable<JsonValue> items);   // items null → ArgumentNullException, null 항목 → ArgumentException (MakeNull 사용)
+    public static JsonValue MakeObject(IEnumerable<KeyValuePair<string, JsonValue>> members);   // 중복 키·null 키·null 값 → ArgumentException, members null → ArgumentNullException
 }
 
 public static class JsonReader
@@ -198,9 +201,11 @@ public static class JsonReader
 
 public sealed class JsonException : Exception
 {
-    public int Line { get; }                                     // 1부터, 해석 오류일 때
-    public int Column { get; }
-    public string JsonPath { get; }
+    public JsonException(string message, int line, int column);  // 해석(문법) 오류. Message = "line L, column C: …", JsonPath = ""
+    public JsonException(string message, string jsonPath);       // 값 접근 오류(종류 다름·정수 아님 등). Message = "<path 또는 (root)>: …", Line = Column = 0
+    public int Line { get; }                                     // 1부터, 해석 오류일 때 (접근 오류면 0)
+    public int Column { get; }                                   // 1부터(UTF-16 코드 단위), 접근 오류면 0
+    public string JsonPath { get; }                              // 접근 오류의 값 경로, 해석 오류·루트면 ""
 }
 
 public static class JsonWriter
@@ -211,10 +216,11 @@ public static class JsonWriter
 /// 정식 JSON을 만드는 도우미 (세이브·프로필).
 public sealed class JsonObjectBuilder
 {
+    public JsonObjectBuilder();                                  // (암시적 기본 생성자)
     public JsonObjectBuilder Add(string key, long v);
     public JsonObjectBuilder Add(string key, bool v);
     public JsonObjectBuilder Add(string key, string v);          // null → JSON null
-    public JsonObjectBuilder Add(string key, JsonValue v);
+    public JsonObjectBuilder Add(string key, JsonValue v);       // null → JSON null
     public JsonValue Build();
 }
 ```
@@ -222,6 +228,11 @@ public sealed class JsonObjectBuilder
 ## IC-03 콘텐츠 (`SpiritDepths.Core.Content`, P01)
 
 모든 정의 클래스는 불변(생성자 + 읽기 전용 프로퍼티). 필드 의미·JSON 키는 DATA_STRUCTURE DS-1~DS-16과 1:1이다. 아래는 요약 시그니처.
+
+생성자 규칙(리뷰 003 승인, 구현 기준):
+- 정의 클래스(`ElementDef`, `StatBlock`, `GrowthBlock`, `LearnEntry`, `BossPhaseDef`, `SpeciesDef`, `MoveEffectDef`, `MoveDef`, `StatusDef`, `ItemDef`, `TrapDef`, `NamePoolEntry`, `NamePools`, `WeightedId`, `FloorDef`, `RegionDef`, `RoomTypeDef`, `LayoutDef`, `ItemCount`, `KindDeckDef`, `GuaranteeBundleDef`, `ItemDecksDef`, `BossDef`, `ProgressionDef`, `GuideDef`)는 **공개 생성자 하나**를 가지며 **인자 순서 = 아래 필드 순서**, 인자 이름 = 필드 이름의 camelCase(C# 키워드는 `@base`, `@params`). 계산 프로퍼티 `ElementDef.IsPlain`·`MoveDef.IsBump`는 인자가 아니다. 예: `new SpeciesDef(id, name, elementId, stage, evolvesToId, evolvesFromId, @base, growth, fast, fleeThresholdPct, recruitable, learnset, isStarter, starterOrder, bossPhases, bossDisplayLevel, bossScriptId)`.
+- 생성자는 값을 검증하지 않는다(검증은 `ContentValidator`). 목록·사전 인자는 읽기 전용 복사본으로 보관한다(null → 빈 목록/사전).
+- `ContentDb` 생성자는 `internal`(로더만 만든다). `ContentError(file, path, message)`, `ContentException(errors)`, `BalanceDef(values)`, `ElementChart(ring, strong, normal, weak)`는 공개(아래).
 
 ```csharp
 public enum StatKind { Hp, Atk, Def, Agi }
@@ -231,15 +242,22 @@ public enum ItemCategory { Dew, Charm, Fruit, Ribbon, Knot, Special }
 public enum StatusTiming { Turns, Actions }
 public enum FloorKind { Normal, Boss }
 
-public sealed class ElementDef { string Id; string Name; string ColorHex; string ImmuneStatusId /* null 가능 */; bool IsPlain; }
+public sealed class ElementDef { string Id; string Name; string ColorHex; string ImmuneStatusId /* null 가능 */; bool IsPlain /* 계산: Id == PlainId */;
+                                 public const string PlainId = "plain"; }
 public sealed class ElementChart
 {
-    public int Multiplier(string attackElement, string defendElement);   // 150 / 100 / 67 (plain 공격은 항상 100)
+    public ElementChart(IEnumerable<string> ring, int strong, int normal, int weak);   // elements.json ring·multipliers (F-004 AC-13 시험용 고리도 이것으로)
     public IReadOnlyList<string> Ring { get; }                           // water, fire, ice, earth, electric
+    public int Strong { get; }                                           // 150
+    public int Normal { get; }                                           // 100
+    public int Weak { get; }                                             // 67
+    public int Multiplier(string attackElement, string defendElement);   // ring[i] → ring[(i+1)%n] = Strong, 반대 방향 = Weak, 나머지 Normal.
+                                                                         // plain 공격(또는 plain 방어)은 항상 Normal. ring에도 plain에도 없는 인자(null 포함) → ArgumentException
 }
 
 public sealed class StatBlock { int Hp; int Atk; int Def; int Agi; int Get(StatKind k); }
-public sealed class GrowthBlock { int HpTenths; int AtkTenths; int DefTenths; int AgiTenths; int GetTenths(StatKind k); }
+public sealed class GrowthBlock { int HpTenths; int AtkTenths; int DefTenths; int AgiTenths; int GetTenths(StatKind k);
+                                  public static readonly GrowthBlock Zero; /* (0,0,0,0) — 보스 성장 */ }
 public sealed class LearnEntry { int Level; string MoveId; }
 public sealed class BossPhaseDef { string ElementId; IReadOnlyList<string> Moves; int AtkPct; /* 100 또는 120 */ }
 public sealed class SpeciesDef
@@ -255,7 +273,8 @@ public sealed class MoveEffectDef { string Type; string StatusId; int Turns; int
 public sealed class MoveDef
 {
     string Id; string Name; string ElementId; MoveShape Shape; int Range; int Power; int? Accuracy /* null = 항상 성공 */;
-    int Cooldown; bool BossOnly; IReadOnlyList<MoveEffectDef> Effects; bool IsBump /* id == "bump" */;
+    int Cooldown; bool BossOnly; IReadOnlyList<MoveEffectDef> Effects; bool IsBump /* 계산: Id == BumpId */;
+    public const string BumpId = "bump";
 }
 
 public sealed class StatusDef
@@ -276,6 +295,8 @@ public sealed class FloorDef
     int RandomItemsMin; int RandomItemsMax; int SpecialRooms; int SecretRoomPct; int SleepPct;
     IReadOnlyList<WeightedId> SpawnDeck;   // Id = 종 ID 또는 "@unchosen1" / "@unchosen2"
     string BossSpeciesId;                  // 보스 층만
+    public const string Unchosen1 = "@unchosen1";
+    public const string Unchosen2 = "@unchosen2";
 }
 public sealed class RegionDef { string Id; string Name; IReadOnlyList<int> Floors; IReadOnlyList<WeightedId> RoomDeck; IReadOnlyList<WeightedId> TrapDeck; string PaletteId; string MusicId; }
 public sealed class RoomTypeDef { string Id; string Name; string Kind /* normal | special | secret | end */; IReadOnlyDictionary<string,int> Params; }
@@ -297,7 +318,12 @@ public sealed class BossDef
     string Phase2ForcedMoveId; bool Phase2ClearStatuses; IReadOnlyList<Pos> ExpectedAllyCells;
 }
 public sealed class ProgressionDef { int MaxLevel; int EvolveLevel; int NeedMul; int NeedAdd; int KillExpBase; IReadOnlyList<(int? maxDiff, int pct)> Decay; /* 마지막 행 maxDiff null */ }
-public sealed class BalanceDef { int Get(string key); IReadOnlyDictionary<string,int> All; }      // DS-14 키 (없는 키 → KeyNotFoundException)
+public sealed class BalanceDef
+{
+    public BalanceDef(IEnumerable<KeyValuePair<string, int>> values);   // 읽기 전용 복사 (null → 빈 사전)
+    public IReadOnlyDictionary<string, int> All { get; }
+    public int Get(string key);                                  // DS-14 키 (없는 키·null → KeyNotFoundException)
+}
 public sealed class GuideDef { string Id; string Text; }
 
 public sealed class ContentDb
@@ -312,6 +338,7 @@ public sealed class ContentDb
     public NamePools Names { get; }
     public IReadOnlyList<FloorDef> Floors { get; }               // 1..10
     public IReadOnlyList<RegionDef> Regions { get; }
+    public string BossMusicId { get; }                           // regions.json `bossMusic` (DS-9)
     public IReadOnlyList<RoomTypeDef> RoomTypes { get; }
     public IReadOnlyList<WeightedId> SpecialRoomDeck { get; }
     public LayoutDef Layout { get; }
@@ -320,8 +347,8 @@ public sealed class ContentDb
     public ProgressionDef Progression { get; }
     public BalanceDef Balance { get; }
     public IReadOnlyList<GuideDef> Guides { get; }
-    public IReadOnlyList<SpeciesDef> Starters { get; }           // StarterOrder 순
-    public SpeciesDef Species(string id);                        // 없으면 KeyNotFoundException
+    public IReadOnlyList<SpeciesDef> Starters { get; }           // StarterOrder 순 (= 파일 순서)
+    public SpeciesDef Species(string id);                        // 없으면(null 포함) KeyNotFoundException — 아래 조회 전부 같음
     public MoveDef Move(string id);
     public StatusDef Status(string id);
     public ItemDef Item(string id);
@@ -330,9 +357,17 @@ public sealed class ContentDb
     public RegionDef Region(string id);
     public RoomTypeDef RoomType(string id);
     public BossDef BossForFloor(int floor);                      // 없으면 null
-    public bool TryGetSpecies(string id, out SpeciesDef d);      // (Move·Item 등도 같은 TryGet 형태)
+    public bool TryGetElement(string id, out ElementDef d);      // 없으면(null 포함) false, d = null
+    public bool TryGetSpecies(string id, out SpeciesDef d);
+    public bool TryGetMove(string id, out MoveDef d);
+    public bool TryGetStatus(string id, out StatusDef d);
+    public bool TryGetItem(string id, out ItemDef d);
+    public bool TryGetTrap(string id, out TrapDef d);
+    public bool TryGetRegion(string id, out RegionDef d);
+    public bool TryGetRoomType(string id, out RoomTypeDef d);
     public int NeedExp(int level);                               // NeedMul × (level + NeedAdd) = 5 × (L + 1)
 }
+// ID 조회는 같은 ID의 첫 정의를 쓴다(중복은 검증기가 보고).
 
 public interface IContentSource
 {
@@ -345,9 +380,20 @@ public static class ContentFiles
                                                                  // regions, rooms, item_decks, bosses, progression, balance, guides
 }
 
-public sealed class ContentError { string File; string Path; string Message; }   // ToString() = "species.json species[3].growth.hp: …"
+public sealed class ContentError
+{
+    public ContentError(string file, string path, string message);   // null 인자 → ""
+    public string File { get; }                                  // 확장자 포함 "species.json"
+    public string Path { get; }                                  // "species[3].growth.hp", 파일 전체 오류면 ""
+    public string Message { get; }
+    public override string ToString();                           // "species.json species[3].growth.hp: …" (Path가 ""이면 "species.json: …")
+}
 
-public sealed class ContentException : Exception { IReadOnlyList<ContentError> Errors; }
+public sealed class ContentException : Exception
+{
+    public ContentException(IReadOnlyList<ContentError> errors); // 읽기 전용 복사 (null → 빈 목록)
+    public IReadOnlyList<ContentError> Errors { get; }
+}
 
 public static class ContentLoader
 {
@@ -387,21 +433,26 @@ public enum TargetKind { None, Creature, Cell }
 public readonly struct TargetRef
 {
     public TargetKind Kind { get; }
-    public int CreatureId { get; }
-    public Pos Cell { get; }
-    public static TargetRef None { get; }
+    public int CreatureId { get; }                               // Kind != Creature면 0
+    public Pos Cell { get; }                                     // Kind != Cell이면 (0,0)
+    public static TargetRef None { get; }                        // = default(TargetRef)
     public static TargetRef Creature(int id);
     public static TargetRef At(Pos cell);
+    public override string ToString();                           // Creature "#5", Cell "(4,2)", None "none"
 }
 
 public enum ChoiceKind { Creature, ItemKind }
 public readonly struct ChoiceRef : IEquatable<ChoiceRef>
 {
     public ChoiceKind Kind { get; }
-    public int CreatureId { get; }
-    public string ItemId { get; }
+    public int CreatureId { get; }                               // Kind != Creature면 0
+    public string ItemId { get; }                                // Kind != ItemKind면 null
     public static ChoiceRef Creature(int id);                    // 단련 부적 후보
-    public static ChoiceRef ItemKind(string itemId);             // 감정 부적 후보
+    public static ChoiceRef ItemKind(string itemId);             // 감정 부적 후보. itemId null → ArgumentNullException
+    public static bool operator ==(ChoiceRef a, ChoiceRef b);    // Kind·CreatureId·ItemId(Ordinal) 비교
+    public static bool operator !=(ChoiceRef a, ChoiceRef b);
+    // Equals(ChoiceRef), Equals(object), GetHashCode
+    public override string ToString();                           // Creature "#2", ItemKind는 ItemId 그대로 ("spark_dew")
 }
 
 public sealed class Command
@@ -435,7 +486,7 @@ public sealed class Command
     public static Command Focus(int wildId);
     public static Command Release(int allyId);
     public static Command LearnChoice(int memberId, int slotOrSkip);
-    public override string ToString();      // "Move(E)", "UseMove(1,(4,2))" — 로그·실패 메시지용
+    public override string ToString();      // 로그·실패 메시지용 (아래 형식 표)
 }
 
 /// R-029 + 개발 중 전용 NotSupported (처리기가 아직 설치되지 않은 명령. P11 완전성 시험 뒤에는 나오면 안 됨)
@@ -446,6 +497,27 @@ public enum RejectReason
     NoChoicePending, InvalidChoice, NotSupported
 }
 ```
+
+`Command` 세부(리뷰 003 승인, 구현 기준):
+- 생성자는 private — 팩토리로만 만든다. 팩토리는 규칙 범위(슬롯 1..3, 가방 0..15 등)를 검사하지 않는다. 잘못된 명령은 세션이 거부한다(R-029).
+- **그 종류가 쓰지 않는 필드의 값**: `Slot`·`BagSlot`·`CreatureId` = **−1**, `Cell` = `null`, `Target` = `TargetRef.None`, `Dir` = `Dir.N`, `Mode` = `PartyMode.Follow`, `Choice` = `default(ChoiceRef)`. (`LearnChoice`의 `Slot` 0은 `LearnSkip`이지 미사용이 아니다.)
+- `UseMove(slot)`처럼 대상 칸이 없으면 `Cell` = `null`. `UseItem(bagSlot)`의 기본 대상은 `TargetRef.None`.
+- `ToString()` 형식(정수는 InvariantCulture, 칸은 `Pos.ToString()`, 생물은 `#id`):
+
+| 종류 | 형식 | 예 |
+|---|---|---|
+| Move | `Move(<Dir>)` | `Move(E)` |
+| UseMove | `UseMove(<slot>)` / 대상 칸이 있으면 `UseMove(<slot>,<cell>)` | `UseMove(1)`, `UseMove(1,(4,2))` |
+| UseItem | `UseItem(<bagSlot>)` / 대상이 있으면 `UseItem(<bagSlot>,<TargetRef>)` | `UseItem(3)`, `UseItem(3,#5)`, `UseItem(3,(4,2))` |
+| ChooseItemTarget | `ChooseItemTarget(<ChoiceRef>)` | `ChooseItemTarget(#2)`, `ChooseItemTarget(spark_dew)` |
+| Throw | `Throw(<bagSlot>,<cell>)` | `Throw(3,(4,2))` |
+| Drop | `Drop(<bagSlot>)` | `Drop(3)` |
+| Equip | `Equip(<bagSlot>,#<memberId>)` | `Equip(3,#1)` |
+| Unequip·Focus·Release | `<Kind>(#<id>)` | `Unequip(#1)`, `Focus(#7)`, `Release(#2)` |
+| Travel | `Travel(<cell>)` | `Travel((4,2))` |
+| SetPartyMode | `SetPartyMode(<PartyMode>)` | `SetPartyMode(Fight)` |
+| LearnChoice | `LearnChoice(#<memberId>,<slot>)` | `LearnChoice(#1,0)`, `LearnChoice(#1,2)` |
+| Wait·Rest·Search·PickUp·Descend | `<Kind>()` | `Wait()` |
 
 ## IC-05 이벤트 (`SpiritDepths.Core.Events`, P01)
 
@@ -461,6 +533,11 @@ public enum EventKind { /* 아래 표의 클래스 이름에서 "Event" 접미�
 
 모든 이벤트는 `sealed class <이름>Event : GameEvent`, 생성자 인자 = 표의 필드 순서, 필드는 읽기 전용 프로퍼티. 생물은 `int` Id로 가리키고, 사라진 뒤에도 Runtime이 그릴 수 있도록 필요한 값(종·칸·HpAfter)을 함께 싣는다.
 
+생성자 규칙(리뷰 003 승인, 구현 기준):
+- 각 이벤트 클래스는 **공개 생성자를 정확히 하나** 가진다: `(GameTime time, <표의 필드를 표 순서대로>)`. 인자 이름 = 필드 이름의 camelCase(예: `new HpChangedEvent(time, id, delta, hpAfter, maxHp, cause)`). 필드가 없는 이벤트(`VisionChanged`, `MapRevealed`)는 `(GameTime time)`.
+- `Kind`는 같은 이름의 `EventKind` 값을 돌려준다(`EventKind` = 아래 표 순서: `RunStarted, FloorEntered, …, GuideTriggered, LogLine`).
+- 목록 필드(`IReadOnlyList<…>`: `MoveUsed.Area`, `ItemThrown.Path`, `ItemShattered.AffectedIds`, `ItemChoiceRequired.Candidates`, `AlarmRaised.AffectedIds`)는 생성 시 **읽기 전용 복사본**으로 보관한다(null → 빈 목록). 그 밖의 인자는 검사하지 않고 그대로 싣는다(문자열 null 허용 — 예: `MoveLearned.ReplacedMoveId`).
+
 | 클래스 | 필드 | 언제 |
 |---|---|---|
 | `RunStartedEvent` | `uint Seed, string StarterId` | 새 런 |
@@ -472,7 +549,7 @@ public enum EventKind { /* 아래 표의 클래스 이름에서 "Event" 접미�
 | `VisionChangedEvent` | — | 파티 시야·기억이 바뀐 걸음 뒤 (Runtime이 `World`에서 다시 읽음) |
 | `MoveUsedEvent` | `int UserId, string MoveId, Pos? TargetCell, IReadOnlyList<Pos> Area` | 기술·기본 공격 시작 (연출용 범위·경로) |
 | `AttackResolvedEvent` | `int UserId, int TargetId, string MoveId, bool Hit, bool AlwaysHit, int Damage, int Effectiveness, int HpAfter` | 대상마다(빗나감 포함). Effectiveness = 150/100/67 |
-| `HpChangedEvent` | `int Id, int Delta, int HpAfter, int MaxHp, HpCause Cause` | 모든 HP 변화(공격·그을음·재생·함정·빛·회복·흡수·레벨업·진화·부활·샘터·이슬) |
+| `HpChangedEvent` | `int Id, int Delta, int HpAfter, int MaxHp, HpCause Cause` | 모든 HP 변화(공격·그을음·재생·함정·빛·회복·흡수·레벨업·진화·부활·샘터·이슬·영입) |
 | `StatusAppliedEvent` | `int Id, string StatusId, int Amount, bool Restarted` | Amount = 턴 또는 행동 수 |
 | `StatusResistedEvent` | `int Id, string StatusId, ResistReason Reason` | `Immune`(속성·보스), `DazeImmune`(멍함 면역 구간) — 로그 "면역". 다시 적용 무시(`Weaker`)는 로그 없음 |
 | `StatusRemovedEvent` | `int Id, string StatusId, RemoveReason Reason` | `Expired`/`Water`/`Soaked`/`Damage`/`Item`/`Shrine`/`Revive`/`Recruit`/`Phase` |
@@ -513,7 +590,31 @@ public enum EventKind { /* 아래 표의 클래스 이름에서 "Event" 접미�
 | `GuideTriggeredEvent` | `string GuideId` | 호스트 관찰자(P11)가 덧붙임 |
 | `LogLineEvent` | `string Text, LogCategory Category` | `LogWriter`가 단계 끝에 덧붙임 |
 
-보조 열거형(같은 네임스페이스): `Side { Hero, Ally, Wild }`, `WildAiState { Sleeping, Wandering, Hunting, Investigating, Fleeing }`, `SpawnReason`, `MoveKind`, `HpCause`, `ResistReason`, `RemoveReason`, `RemovalReason`, `PlaceReason`, `LightBand`, `RevealReason`, `RunResult { None, Victory, Defeat, Abandon }`, `AutoStopReason`, `LogCategory { Combat, Status, Growth, Party, Item, Trap, Floor, Boss, System, Reject }`. (`Tile`은 IC-01 `Util`.)
+보조 열거형(같은 네임스페이스, 전체 멤버·순서 = 코드. 값은 선언 순서의 기본값 0, 1, …이며 `AutoStopReason`만 명시 값):
+
+```csharp
+public enum Side { Hero, Ally, Wild }
+public enum WildAiState { Sleeping, Wandering, Hunting, Investigating, Fleeing }
+public enum SpawnReason { Respawn, Summon }                                   // 재출현·소환
+public enum MoveKind { Step, Swap, Teleport, Place }                          // 걸음·자리 바꿈·순간이동·도착 배치(R-019)
+public enum HpCause { Attack, Burn, Regrowth, Trap, Light, NaturalRegen, Heal, Drain, LevelUp, Evolve, Revive, Shrine, Dew, Recruit }
+                                                                              // Recruit = R-015 성공 3단계(영입 시 최대·현재 HP 변경). 맨 끝에 덧붙임(이벤트는 저장되지 않음)
+public enum ResistReason { Immune, DazeImmune, Weaker }                       // Immune(속성·보스)·DazeImmune → 로그 "면역", Weaker → 로그 없음
+public enum RemoveReason { Expired, Water, Soaked, Damage, Item, Shrine, Revive, Recruit, Phase }   // 상태 끝남
+public enum RemovalReason { Fainted, Released, SummonDispelled }              // 생물이 층에서 빠짐
+public enum PlaceReason { Drop, Loot, KnotFall, Reward, Thrown, BagOverflow }
+public enum LightBand { Normal, Dim, Out }                                    // Dim ≤ 100, Out = 0
+public enum RevealReason { Manual, Search, Trigger }
+public enum RunResult { None, Victory, Defeat, Abandon }                      // Abandon은 호스트 기록만
+public enum AutoStopReason
+{
+    NewWildSeen = 1, WildAdjacent = 2, PartyHurt = 3, LightBand = 4, GrowthOrChoice = 5, TrapEvent = 6, NoStep = 7,   // F-023 조건 번호
+    Arrived, RestFull, RestLimit, Interrupted                                 // = 8, 9, 10, 11
+}
+public enum LogCategory { Combat, Status, Growth, Party, Item, Trap, Floor, Boss, System, Reject }
+```
+
+(`Tile`은 IC-01 `Util`.)
 `Side`와 `WildAiState`를 Events에 두는 이유: State가 Events를 참조하므로 순환을 피한다. 이벤트 필드 타입은 `Util`·`Commands`·`Events`의 것만 쓴다(Events → Util, Commands — P01 범위 안에서 컴파일됨).
 
 ## IC-06 지도 (`SpiritDepths.Core.Map`, P03)

@@ -5,7 +5,7 @@
     "Command 미사용 필드 값(-1/null/None)과 ToString 형식, 이벤트 생성자 규칙((GameTime time, 표 순서 필드), 목록 읽기 전용 복사) 기록"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "414a57902cab32ad66ef3deaf636f52adf0a6232",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-002"
@@ -14,11 +14,13 @@
   "file_scope": [
     "Games/SpiritDepths/Docs/tech/INTERFACE_CONTRACTS.md"
   ],
-  "notes": [],
+  "notes": [
+    "IC-01..IC-05 synced to P01 code (review 003 table). HpCause.Recruit documented ahead of P01 fix pass; ElementChart documented with L-03 fixed behaviour."
+  ],
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-018",
   "title": "계약 동기화 1: P01 구현의 공개 추가분을 IC-01~IC-05에 반영",
   "verification": [

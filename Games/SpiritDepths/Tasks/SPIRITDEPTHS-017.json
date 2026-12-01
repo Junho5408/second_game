@@ -1,0 +1,35 @@
+{
+  "acceptance_criteria": [
+    "`WindowsInstall`이 창 등록 + `MarkInstalled(\"windows\")` + 장면 `bag`·`info` 등록, 시험: `InstalledModules`에 `screens`·`windows` 둘 다(AD-23). F-026 AC-01~08; F-009 AC-15; F-018 AC-14; F-019 AC-06·07(`MemorySaveStore`에 다른 버전·깨진 run.json을 넣고 `Boot`); F-020 AC-05; F-021 AC-06; F-022 AC-06; F-024 AC-01·07"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-013",
+    "SPIRITDEPTHS-015",
+    "SPIRITDEPTHS-016"
+  ],
+  "description": "ARCHITECTURE.md §14.2 P15 행과 §14.3 메모가 작업 정의다. 계약은 Docs/tech/ (IC/DS/CONV), 규칙은 Docs/design/. 공통 금지(§14 머리말) 준수.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Windows/",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Cursor/",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Info/",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Menus/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Windows/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-017",
+  "title": "P15 창·모달·커서·정보 패널·메뉴·설정·가이드 알림·보스 막대",
+  "verification": [
+    "review",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build"
+  ]
+}

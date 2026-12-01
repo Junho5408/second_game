@@ -1,0 +1,30 @@
+{
+  "acceptance_criteria": [
+    "DS-30~DS-32 형식. 종 16(2프레임, 보스 32×32), 지형(지역 2 × 바닥 변형 ≥ 2 등 DS-31 목록), 아이템 아이콘 20 + 미확인 템플릿 2·무늬 8, 속성 아이콘 6, 상태 아이콘 11, 커서·표시. 효과음 11종·배경음 3곡(DS-32). `MediaValidator` 오류 0, 모든 콘텐츠 ID에 그림 있음(시험). IP 원칙·§2.2 생김새. (Unity 쪽 로드는 P12 `board` 캡처와 P15 PlayMode가 확인)"
+  ],
+  "agent": "content-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-014"
+  ],
+  "description": "ARCHITECTURE.md §14.2 P13 행과 §14.3 메모가 작업 정의다. 계약은 Docs/tech/ (IC/DS/CONV), 규칙은 Docs/design/. 공통 금지(§14 머리말) 준수.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Art/Resources.meta",
+    "Games/SpiritDepths/Unity/Assets/Game/Art/Resources/Art/",
+    "Games/SpiritDepths/Unity/Assets/Game/Audio/Resources.meta",
+    "Games/SpiritDepths/Unity/Assets/Game/Audio/Resources/Audio/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-015",
+  "title": "P13 픽셀아트·소리 데이터 (CONTENT §14)",
+  "verification": [
+    "core-tests",
+    "review"
+  ]
+}

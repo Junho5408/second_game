@@ -1,0 +1,29 @@
+{
+  "acceptance_criteria": [
+    "IC-11 표면. AD-08(C-04)·AD-09(C-05) 그대로. 설치 표시 `ai`. **M1**: F-001 AC-05(패배·사인 \"흙강아지 · 기본 공격\"·이후 RunEnded 부분만, `_Part` — 저장·기록은 P10); F-002 AC-01; F-004 AC-09; F-010 AC-01~04·06·08·13·18; F-023 AC-03·10. **M2**: F-009 AC-01~11·13·14, AC-12 첫 문장(드러난 함정을 돌아감, `_Part` — 숨은 함정 발동은 P09); F-010 AC-05·12·15·16·17. **M4(두뇌만)**: F-010 AC-11; F-018 AC-11·13. C-04 결정 시험 2개(1칸 복도를 막은 자는 야생: 살핌 3번 뒤 돌아다님, 돌아다님 목표 다시 고름)"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-007",
+    "SPIRITDEPTHS-009"
+  ],
+  "description": "ARCHITECTURE.md §14.2 P06 행과 §14.3 메모가 작업 정의다. 계약은 Docs/tech/ (IC/DS/CONV), 규칙은 Docs/design/. 공통 금지(§14 머리말) 준수.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Ai/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Ai/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-008",
+  "title": "P06 AI: 야생·동료·파티 명령·행동 선택·보스 두뇌",
+  "verification": [
+    "core-tests",
+    "review",
+    "qa"
+  ]
+}

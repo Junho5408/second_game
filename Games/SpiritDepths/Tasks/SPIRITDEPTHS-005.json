@@ -1,0 +1,33 @@
+{
+  "acceptance_criteria": [
+    "IC-06·IC-07(internal 생성·변경 API 목록 포함 — 시험은 이것으로 상태를 만든다, AD-21)·IC-08(인터페이스·`RuleSet` 기본값 — 성장 슬롯 `Growth`의 Null 동작 포함(AD-31)·`Freeze`·`MarkInstalled`/`InstalledModules`)·IC-09a `StatCalculator` 그대로. 시야: F-003 AC-05의 반경 칸, 닫힌 문·키 큰 풀 막힘(칸 자체는 보임), 대칭성 무작위 지도 100개 검사. `DistanceField`·걸음 거리(벽·숨은 비밀 문만 막음), `StraightLine`(F-005 AC-17 칸 목록), `StepPlanner`(공통 약속 1~4단계·도착 정의, F-010 AC-18의 A·B 선택을 순수 함수로). 능력치: R-005 예(흙강아지 Lv5 야생 40→30·11→7), 공통 표기 \"자주 쓰는 값\" 9개, `StatOverride`, 수정자 단계·내림 순서(가짜 소스로). `Bag` 쌓기 규칙(R-022: 20·16칸·일부 넣기), 바닥 더미 LIFO·합치기. `WorldJson.Encode`가 DS-20 \"world\" 본문의 모든 필드를 정해진 순서(사전 계열은 DS-20 순서 규칙, W-07)로 씀(필드마다 internal API로 값을 바꾸면 문자열이 바뀌는 시험). 시험 콘텐츠는 인라인 JSON"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-003"
+  ],
+  "description": "ARCHITECTURE.md §14.2 P03 행과 §14.3 메모가 작업 정의다. 계약은 Docs/tech/ (IC/DS/CONV), 규칙은 Docs/design/. 공통 금지(§14 머리말) 준수.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Map/",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/State/",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Rules.meta",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Stats/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Map/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/State/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules.meta",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Stats/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-005",
+  "title": "P03 지도·상태 모델·능력치 단계",
+  "verification": [
+    "core-tests",
+    "review"
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "acceptance_criteria": [
+    "IC-10h·IC-14 표면, DS-20·DS-21 형식. 설치 표시 `boss`. 호스트 설치 `SaveInstall`: `h.MarkInstalled(\"persistence\")` + `RunPersistence`(AD-33 — 시험: `new GameHost(db, new MemorySaveStore()).InstalledModules`에 `persistence`, `Persistence is RunPersistence`, 기록이 든 `profile.json`을 미리 넣은 `MemorySaveStore`로 만든 호스트·`Attach` 호스트의 `Profile`에 그 기록이 있음 — W2-06 순서). `SaveCodec.Decode`는 Session의 `LoadResult`를 돌려줌(AD-30). **M4**: F-001 AC-01(중단 저장 있음), AC-05(중단 저장 없음·기록 총 런 +1·승리 불변), AC-07, AC-10; F-015 AC-08; F-018 AC-01~10·12·15; F-019 AC-01~05·08~10. `WorldDecoder` + 지문 왕복(모든 필드를 바꾼 월드 → Encode → Decode → Encode 같음)"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-011"
+  ],
+  "description": "ARCHITECTURE.md §14.2 P10 행과 §14.3 메모가 작업 정의다. 계약은 Docs/tech/ (IC/DS/CONV), 규칙은 Docs/design/. 공통 금지(§14 머리말) 준수. 리뷰 Reports/review/SPIRITDEPTHS-002.md의 넘긴 경고 W3-06도 이 작업에서 처리.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Boss/",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Save/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Boss/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Save/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-012",
+  "title": "P10 보스·저장·기록",
+  "verification": [
+    "core-tests",
+    "review",
+    "qa",
+    "unity-editmode"
+  ]
+}

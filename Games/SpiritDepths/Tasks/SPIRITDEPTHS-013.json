@@ -1,0 +1,32 @@
+{
+  "acceptance_criteria": [
+    "IC-15·IC-16 표면. **M4**: F-001 AC-03; F-020 AC-01~04; F-021 AC-01~05; F-022 AC-01~05(AC-02의 직전 대상은 AD-27 규칙으로 P05가 기록); F-025 AC-01·02, AC-03은 측정 보고(`BalanceReport` 마크다운과 Sim 명령 결과를 완료 보고에, AD-22). 완전성 시험: 모든 `CommandKind`에 처리기, 콘텐츠의 모든 행동 ID 등록(`NotSupported` 거부가 나오지 않음), `InstalledModules` = 설치 이름 13개(`session` + IC-08의 12개) 전부(AD-23), 호스트 `InstalledModules` = `persistence`·`guides`(AD-33). 호스트 설치 `GuidesInstall`: `h.MarkInstalled(\"guides\")` + `GuideTracker`(시험: 이름과 `Observers`에 `GuideTracker`). 성능 예산(§11) 측정 보고"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-012"
+  ],
+  "description": "ARCHITECTURE.md §14.2 P11 행과 §14.3 메모가 작업 정의다. 계약은 Docs/tech/ (IC/DS/CONV), 규칙은 Docs/design/. 공통 금지(§14 머리말) 준수.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Query/",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Guides/",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Bot/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Query/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Guides/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Bot/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-013",
+  "title": "P11 정보 조회·자동 조준·상황 가이드·기준 봇·밸런스 시뮬",
+  "verification": [
+    "core-tests",
+    "review",
+    "qa"
+  ]
+}

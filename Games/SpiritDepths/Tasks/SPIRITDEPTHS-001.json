@@ -16,14 +16,15 @@
   ],
   "notes": [
     "design docs v1: GAME_DESIGN, GAME_RULES(R-001~R-030), FEATURE_SPECS(F-001~F-025), CONTENT_SPECS(§1~§15)",
-    "review: CHANGES_REQUESTED (M-01~M-11), Reports/review/SPIRITDEPTHS-001.md"
+    "review: CHANGES_REQUESTED (M-01~M-11), Reports/review/SPIRITDEPTHS-001.md",
+    "fix pass 1: address review M-01..M-11 and warnings (Reports/review/SPIRITDEPTHS-001.md)"
   ],
   "priority": "high",
   "result": {
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-001",
   "title": "SpiritDepths 게임 기획 (정령 몬스터 로그라이크)",
   "verification": [

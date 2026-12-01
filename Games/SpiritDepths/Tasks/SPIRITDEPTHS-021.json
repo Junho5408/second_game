@@ -1,0 +1,27 @@
+{
+  "acceptance_criteria": [
+    "리뷰 005 '계약 갱신 필요' 모든 항목이 정확한 시그니처·의미로 기록됨(BrainId 계산 속성, RestoreParty, Party.Version, 내부 API 목록, P10 디코더 절차, DS-20 hero null·0-based bundle 등)",
+    "IC-02 JsonObjectBuilder.Add 중복 키·null 키 예외 기록"
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-005"
+  ],
+  "description": "Reports/review/SPIRITDEPTHS-005.md '계약 갱신 필요' 10항목을 문서에 반영(구현이 정답). 실제 코드 Core/Map, Core/State, Core/Rules/Stats를 읽고 시그니처를 정확히 옮김. 리뷰 018의 W-01(JsonObjectBuilder.Add 키 규칙)도 IC-02에 추가.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/tech/INTERFACE_CONTRACTS.md",
+    "Games/SpiritDepths/Docs/tech/DATA_STRUCTURE.md"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-021",
+  "title": "계약 동기화 2: P03 구현을 IC-06·07·08·09a·DS-20·IC-14b에 반영",
+  "verification": [
+    "review"
+  ]
+}

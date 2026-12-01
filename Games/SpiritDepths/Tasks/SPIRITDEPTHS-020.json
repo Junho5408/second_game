@@ -1,0 +1,27 @@
+{
+  "acceptance_criteria": [
+    "W7에 나열된 각 리프를 상수로 바꾸는 변형이 최소 1개 시험을 실패시킨다(변형별로 확인해 보고)"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-005"
+  ],
+  "description": "Reports/review/SPIRITDEPTHS-005.md W7: 위치 y, traps/piles/placements y, progress.inc, override 슬롯 순서, identified·finalAllies id, 후보 creature id를 고립 변형 또는 값 단언으로 고정. 시험만 변경.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/State/WorldJsonTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/State/StateFixtures.cs"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-020",
+  "title": "P03 후속: WorldJson 인코딩 시험 강화(W7)",
+  "verification": [
+    "core-tests",
+    "review"
+  ]
+}

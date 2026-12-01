@@ -4,7 +4,7 @@
     "IC-02 JsonObjectBuilder.Add 중복 키·null 키 예외 기록"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "7953d2cfa20ae141c8bdace53c6d388fa48ded41",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-005"
@@ -14,11 +14,13 @@
     "Games/SpiritDepths/Docs/tech/INTERFACE_CONTRACTS.md",
     "Games/SpiritDepths/Docs/tech/DATA_STRUCTURE.md"
   ],
-  "notes": [],
+  "notes": [
+    "IC-02/06/07/08/09a/14b + DS-20 synced to P03 code (review 005 items 1-10, review 018 W-01). Commit 1c4cd90."
+  ],
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-021",
   "title": "계약 동기화 2: P03 구현을 IC-06·07·08·09a·DS-20·IC-14b에 반영",
   "verification": [

@@ -16,7 +16,7 @@ def run_script(name, *args, cwd=None, env_root=None):
         env["STUDIO_ROOT"] = str(env_root)
     return subprocess.run(
         [sys.executable, str(SCRIPTS / name), *map(str, args)],
-        capture_output=True, text=True, cwd=cwd, env=env,
+        capture_output=True, text=True, encoding="utf-8", cwd=cwd, env=env,
     )
 
 
@@ -46,4 +46,4 @@ def task_cli(studio_repo):
 
 
 def read_task(root, game, task_id):
-    return json.loads((root / "Games" / game / "Tasks" / f"{task_id}.json").read_text())
+    return json.loads((root / "Games" / game / "Tasks" / f"{task_id}.json").read_text(encoding="utf-8"))

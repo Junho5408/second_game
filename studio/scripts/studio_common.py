@@ -1,7 +1,12 @@
 """Shared constants and helpers for studio scripts."""
 import os
 import re
+import sys
 from pathlib import Path
+
+# Korean Windows defaults to cp949; task titles and paths are UTF-8 (pipes to agents included).
+for _s in (sys.stdout, sys.stderr):
+    _s.reconfigure(encoding="utf-8")
 
 STATUSES = ["BACKLOG", "ASSIGNED", "IN_PROGRESS", "REVIEW", "QA", "AWAITING_UNITY",
             "COMPLETED", "FIX_REQUIRED", "BLOCKED", "CANCELLED"]

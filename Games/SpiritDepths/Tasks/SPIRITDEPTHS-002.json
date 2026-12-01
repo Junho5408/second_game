@@ -1,0 +1,29 @@
+{
+  "acceptance_criteria": [
+    "ARCHITECTURE: Core/Runtime 모듈 구성, 시뮬레이션 루프, 이벤트 흐름, 의존 방향, 폴더 구조(Core 하위 네임스페이스) 정의",
+    "INTERFACE_CONTRACTS: World/GameSession 공개 API(명령 입력, 진행, 이벤트 조회), 이벤트 타입 목록과 필드, RNG/주사위 주입, 콘텐츠 레지스트리, 세이브 API를 C# 시그니처 수준으로 정의",
+    "DATA_STRUCTURE: CONTENT_SPECS 표를 옮길 JSON 스키마(파일별 필드·타입·ID 규칙·검증 규칙), 세이브 포맷과 버전 필드, Core 로드 방식(Unity에서 TextAsset 전달 등) 정의",
+    "CODING_CONVENTION: C#9/netstandard2.1, 네임스페이스, 테스트 규칙(결정적 시드, 테스트 맵 DSL), 금지 사항(static 가변 상태, UnityEngine in Core) 명시",
+    "구현 작업 분해안: 작업별 file_scope·의존·병렬 가능 여부가 서로 충돌 없이 제시됨"
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-001"
+  ],
+  "description": "Docs/design/ 전체와 Docs/REFERENCE_SPD.md의 '따라 하지 않을 것'을 반영해 Docs/tech/ 4종 작성. Core 동기식 시뮬레이션(입력 필요 시까지 진행) + 이벤트 발행, Runtime은 이벤트 재생만. 전역 static 금지(World/GameState 전달), 명명된 RNG 스트림(층별 시드 파생, 포터블 PRNG), 테스트용 주사위 고정·테스트 맵 빌더, 수정자 인터페이스 기반 상태/버프, 데이터 JSON(ID 키)+행동 C# 등록, 세이브 버전·마이그레이션. 또한 이후 구현 작업 분해안(모듈별 file_scope가 겹치지 않게, 의존 순서, 병렬 가능 여부)을 ARCHITECTURE.md 마지막 절에 제안.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/tech/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-002",
+  "title": "SpiritDepths 아키텍처·인터페이스·데이터 구조 설계",
+  "verification": [
+    "review"
+  ]
+}

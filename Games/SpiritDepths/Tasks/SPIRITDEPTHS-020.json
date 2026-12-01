@@ -3,7 +3,7 @@
     "W7에 나열된 각 리프를 상수로 바꾸는 변형이 최소 1개 시험을 실패시킨다(변형별로 확인해 보고)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "7953d2cfa20ae141c8bdace53c6d388fa48ded41",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-005"
@@ -17,7 +17,7 @@
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-020",
   "title": "P03 후속: WorldJson 인코딩 시험 강화(W7)",
   "verification": [

@@ -80,7 +80,7 @@ namespace SpiritDepths.Tests.Content
         [Test]
         public void DS0_ByteOrderMarkIsRejected()
         {
-            var src = new FixtureSource().Text("guides", "﻿" + ContentFixture.Json("guides"));
+            var src = new FixtureSource().Text("guides", "\uFEFF" + ContentFixture.Json("guides"));
             src.Load(out IReadOnlyList<ContentError> errors);
             ContentAssert.Has(errors, "guides", "", "byte order mark");
         }

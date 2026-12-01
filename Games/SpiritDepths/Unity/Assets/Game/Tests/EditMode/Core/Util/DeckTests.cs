@@ -74,11 +74,13 @@ namespace SpiritDepths.Tests.Util
         {
             Deck d = Abc();
             RngStream rng = Rng(5);
-            d.Draw(rng);
-            d.Draw(rng);
+            for (int i = 0; i < 8; i++) d.Draw(rng); // past one refill (review L-05)
             Deck copy = d.Clone();
+            Assert.AreEqual(1, d.RefillCount);
+            Assert.AreEqual(1, copy.RefillCount);
+            Assert.AreEqual(6, copy.Size);
             Assert.AreEqual(d.Remaining, copy.Remaining);
-            Assert.AreEqual(d.DrawCount, copy.DrawCount);
+            Assert.AreEqual(8, copy.DrawCount);
             for (int i = 0; i < 3; i++) Assert.AreEqual(d.Cards[i].Remaining, copy.Cards[i].Remaining);
 
             // Same rolls → same draws; drawing from the copy leaves the original unchanged.
@@ -86,8 +88,8 @@ namespace SpiritDepths.Tests.Util
             RngStream r2 = Rng(8);
             Assert.AreEqual(d.Draw(r1), copy.Draw(r2));
             copy.Draw(r2);
-            Assert.AreEqual(3, d.DrawCount);
-            Assert.AreEqual(4, copy.DrawCount);
+            Assert.AreEqual(9, d.DrawCount);
+            Assert.AreEqual(10, copy.DrawCount);
         }
 
         [Test]

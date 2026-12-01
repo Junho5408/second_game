@@ -105,12 +105,49 @@ namespace SpiritDepths.Tests.Util
             Assert.IsNotNull(ctor, name + "Event(GameTime, " + fields + ") constructor missing");
             Assert.AreEqual(1, t.GetConstructors().Length, name + "Event has exactly one public constructor");
 
+            // Review C-03: the argument order is the contract (IC-05 "생성자 인자 = 표의 필드 순서").
+            // Every argument gets a distinct value and must land in the property of the same position.
+            ParameterInfo[] ps = ctor.GetParameters();
+            Assert.AreEqual("time", ps[0].Name, name + " first parameter");
             var args = new object[paramTypes.Count];
             args[0] = new GameTime(6);
-            for (int i = 1; i < args.Length; i++) args[i] = paramTypes[i].IsValueType ? Activator.CreateInstance(paramTypes[i]) : null;
+            for (int i = 1; i < args.Length; i++)
+            {
+                string camel = char.ToLowerInvariant(names[i - 1][0]) + names[i - 1].Substring(1);
+                Assert.AreEqual(camel, ps[i].Name, name + " parameter " + i);
+                args[i] = Distinct(paramTypes[i], i);
+            }
             var ev = (GameEvent)ctor.Invoke(args);
             Assert.AreEqual(new GameTime(6), ev.Time);
             Assert.AreEqual((EventKind)Enum.Parse(typeof(EventKind), name), ev.Kind);
+            for (int i = 1; i < args.Length; i++)
+            {
+                object actual = t.GetProperty(names[i - 1]).GetValue(ev);
+                if (args[i] is System.Collections.IEnumerable list && !(args[i] is string))
+                    CollectionAssert.AreEqual(list, (System.Collections.IEnumerable)actual, name + "." + names[i - 1]);
+                else
+                    Assert.AreEqual(args[i], actual, name + "." + names[i - 1]);
+            }
+        }
+
+        /// <summary>A value of the type that differs for every argument position i (1-based).</summary>
+        private static object Distinct(Type type, int i)
+        {
+            if (type == typeof(int) || type == typeof(int?)) return 100 + i;
+            if (type == typeof(uint)) return (uint)(1000 + i);
+            if (type == typeof(bool)) return i % 2 == 1;
+            if (type == typeof(string)) return "s" + i;
+            if (type == typeof(Pos) || type == typeof(Pos?)) return new Pos(i, 20 + i);
+            if (type == typeof(IReadOnlyList<Pos>)) return new List<Pos> { new Pos(i, 40 + i) };
+            if (type == typeof(IReadOnlyList<int>)) return new List<int> { 200 + i };
+            if (type == typeof(IReadOnlyList<ChoiceRef>)) return new List<ChoiceRef> { ChoiceRef.Creature(300 + i) };
+            if (type == typeof(Command)) return Command.Focus(400 + i);
+            if (type.IsEnum)
+            {
+                Array values = Enum.GetValues(type);
+                return values.GetValue(i % values.Length);
+            }
+            throw new ArgumentException("no distinct value for " + type);
         }
 
         [Test]
@@ -211,6 +248,11 @@ namespace SpiritDepths.Tests.Util
             CollectionAssert.AreEqual(new[] { "Normal", "Dim", "Out" }, Enum.GetNames(typeof(LightBand)));
             CollectionAssert.AreEqual(new[] { "Manual", "Search", "Trigger" }, Enum.GetNames(typeof(RevealReason)));
             CollectionAssert.AreEqual(new[] { "Immune", "DazeImmune", "Weaker" }, Enum.GetNames(typeof(ResistReason)));
+            // Review L-01: Recruit appended (R-015 step 3 changes HP on recruitment).
+            CollectionAssert.AreEqual(new[]
+            {
+                "Attack", "Burn", "Regrowth", "Trap", "Light", "NaturalRegen", "Heal", "Drain", "LevelUp", "Evolve", "Revive", "Shrine", "Dew", "Recruit",
+            }, Enum.GetNames(typeof(HpCause)));
             Assert.AreEqual(1, (int)AutoStopReason.NewWildSeen);
             Assert.AreEqual(2, (int)AutoStopReason.WildAdjacent);
             Assert.AreEqual(3, (int)AutoStopReason.PartyHurt);

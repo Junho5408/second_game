@@ -59,8 +59,12 @@ namespace SpiritDepths.Tests.Content
         [Test]
         public void DS16_KnotsAndLampNeedNoItemEffect()
         {
-            FakeCatalog c = Full().Remove(BehaviourKind.ItemEffect, "sturdy_knot");
+            FakeCatalog c = Full();
+            foreach (string id in new[] { "sturdy_knot", "nimble_knot", "resonance_knot", "revival_lamp" })
+                Assert.IsFalse(c.Has(BehaviourKind.ItemEffect, id), id + " must not be registered for this test");
             Assert.AreEqual(0, ContentValidator.ValidateBehaviours(FixtureSource.ValidDb(), c).Count);
+            // Contrast: a usable item without a registered effect is reported.
+            Assert.AreEqual(1, ContentValidator.ValidateBehaviours(FixtureSource.ValidDb(), Full().Remove(BehaviourKind.ItemEffect, "dew_cleanse")).Count);
         }
 
         [Test]

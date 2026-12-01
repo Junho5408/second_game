@@ -52,6 +52,13 @@ namespace SpiritDepths.Tests.Content
             Assert.Throws<ArgumentException>(() => chart.Multiplier("wind", "water"));
             Assert.Throws<ArgumentException>(() => chart.Multiplier("water", "wind"));
             Assert.Throws<ArgumentException>(() => chart.Multiplier(null, "water"));
+            // Review L-03: plain does not hide an unknown other side.
+            Assert.Throws<ArgumentException>(() => chart.Multiplier("wind", "plain"));
+            Assert.Throws<ArgumentException>(() => chart.Multiplier("plain", "wind"));
+            Assert.Throws<ArgumentException>(() => chart.Multiplier(null, "plain"));
+            Assert.Throws<ArgumentException>(() => chart.Multiplier("plain", null));
+            Assert.AreEqual(100, chart.Multiplier("plain", "plain"));
+            Assert.AreEqual(100, chart.Multiplier("fire", "plain"));
         }
     }
 }

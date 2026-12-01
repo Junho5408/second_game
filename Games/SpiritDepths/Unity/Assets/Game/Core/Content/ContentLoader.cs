@@ -172,7 +172,7 @@ namespace SpiritDepths.Core.Content
                 r.Error("", "file is missing");
                 return null;
             }
-            if (text.Length > 0 && text[0] == '﻿')
+            if (text.Length > 0 && text[0] == '\uFEFF')
             {
                 r.Error("", "UTF-8 byte order mark is not allowed");
                 return null;

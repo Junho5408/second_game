@@ -16,6 +16,9 @@ namespace SpiritDepths.Core.Content
 
         private static readonly IReadOnlyList<string> StatusIds = Array.AsReadOnly(new string[] { "burn", "icebound", "soaked", "dazed", "slowed", "asleep", "empowered", "guarded", "hasted", "regrowth", "scared" });
 
+        /// <summary>DS-2: starters in file order (= @unchosen1/2 resolution order).</summary>
+        private static readonly IReadOnlyList<string> StarterIds = Array.AsReadOnly(new string[] { "sparknut", "puddlit", "frostbun" });
+
         private static readonly IReadOnlyList<string> DewColorIds = Array.AsReadOnly(new string[] { "red", "orange", "yellow", "green", "blue", "purple", "white", "gray" });
         private static readonly IReadOnlyList<string> CharmGlyphIds = Array.AsReadOnly(new string[] { "star", "moon", "fish", "leaf", "snowflake", "key", "ring", "bird" });
 
@@ -475,6 +478,15 @@ namespace SpiritDepths.Core.Content
                 }
                 if (bosses != BossSpeciesCount) Err(f, "species", "expected exactly " + BossSpeciesCount + " boss species, found " + bosses);
                 if (starters != StarterCount) Err(f, "species", "expected exactly " + StarterCount + " starters, found " + starters);
+                var starterIds = new List<string>();
+                foreach (SpeciesDef s in list)
+                {
+                    if (s.IsStarter) starterIds.Add(s.Id ?? "null");
+                }
+                bool sameStarters = starterIds.Count == StarterIds.Count;
+                for (int i = 0; sameStarters && i < starterIds.Count; i++) sameStarters = starterIds[i] == StarterIds[i];
+                if (!sameStarters)
+                    Err(f, "species", "starters in file order must be " + string.Join(", ", StarterIds) + " (found " + string.Join(", ", starterIds) + ")");
                 for (int i = 0; i < list.Count; i++)
                 {
                     SpeciesDef s = list[i];
@@ -750,6 +762,10 @@ namespace SpiritDepths.Core.Content
                         {
                             if (column < lastColumn) Err(f, ip, "spawn deck must follow the CONTENT §7.1 column order");
                             lastColumn = Math.Max(lastColumn, column);
+                        }
+                        else
+                        {
+                            Err(f, ip, "\"" + w.Id + "\" is not a CONTENT §7.1 spawn column");
                         }
                     }
                     if (sum <= fl.InitialWilds + NestAndVaultWilds)

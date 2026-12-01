@@ -1,4 +1,7 @@
+using System.Collections.Generic;
 using NUnit.Framework;
+using SpiritDepths.Core.Content;
+using SpiritDepths.Core.Json;
 using SpiritDepths.Tests.Support;
 
 namespace SpiritDepths.Tests.Content
@@ -65,6 +68,7 @@ namespace SpiritDepths.Tests.Content
         [TestCase("bossPhaseMoves", "species[14].boss.phases[1].moves[3]", "'nope'", "species[14].boss.phases[1].moves[3]", "unknown move")]
         [TestCase("bossPhaseMovesEmpty", "species[14].boss.phases[0].moves", "[]", "species[14].boss.phases[0].moves", "must not be empty")]
         [TestCase("bossElementIsPhase1", "species[15].element", "'fire'", "species[15].element", "phase 1 element")]
+        [TestCase("starterIdentity", "species[0].id", "'emberseed'", "species", "starters in file order must be sparknut, puddlit, frostbun")]
         public void DS2_Species(string rule, string path, string raw, string errorPath, string messagePart)
         {
             ContentAssert.Reports("species", path, raw, "species", errorPath, messagePart);
@@ -199,6 +203,8 @@ namespace SpiritDepths.Tests.Content
         [TestCase("specialRooms", "floors[0].specialRooms", "-1", "floors[0].specialRooms", "must be >= 0")]
         [TestCase("secretRoomPct", "floors[1].secretRoomPct", "101", "floors[1].secretRoomPct", "0..100")]
         [TestCase("sleepPct", "floors[0].sleepPct", "-1", "floors[0].sleepPct", "0..100")]
+        [TestCase("spawnNotAColumnStarter", "floors[0].spawnDeck[0].id", "'sparknut'", "floors[0].spawnDeck[0].id", "not a CONTENT §7.1 spawn column")]
+        [TestCase("spawnNotAColumnSecond", "floors[0].spawnDeck[0].id", "'hearthtail'", "floors[0].spawnDeck[0].id", "not a CONTENT §7.1 spawn column")]
         public void DS8_Floors(string rule, string path, string raw, string errorPath, string messagePart)
         {
             ContentAssert.Reports("floors", path, raw, "floors", errorPath, messagePart);
@@ -340,6 +346,27 @@ namespace SpiritDepths.Tests.Content
         public void DS15_Guides(string rule, string path, string raw, string errorPath, string messagePart)
         {
             ContentAssert.Reports("guides", path, raw, "guides", errorPath, messagePart);
+        }
+
+        [Test]
+        public void DS2_StartersMustBeTheThreeFixedSpecies()
+        {
+            // C-01: another first-stage species marked as starter instead of sparknut (count stays 3).
+            var src = new FixtureSource().Set("species", "species[0].starter", "false").Set("species", "species[6].starter", "true");
+            src.Load(out IReadOnlyList<ContentError> errors);
+            ContentAssert.Has(errors, "species", "species", "starters in file order must be sparknut, puddlit, frostbun (found puddlit, frostbun, clodpup)");
+        }
+
+        [Test]
+        public void DS2_StarterFileOrderIsTheStarterOrder()
+        {
+            // C-01: puddlit and sparknut swapped in the file → @unchosen order would change.
+            JsonValue species = JsonReader.Parse(ContentFixture.Json("species"))["species"];
+            string sparknut = JsonWriter.Write(species.Items[0]);
+            string puddlit = JsonWriter.Write(species.Items[2]);
+            var src = new FixtureSource().Set("species", "species[0]", puddlit).Set("species", "species[2]", sparknut);
+            src.Load(out IReadOnlyList<ContentError> errors);
+            ContentAssert.Has(errors, "species", "species", "(found puddlit, sparknut, frostbun)");
         }
     }
 }

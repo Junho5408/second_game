@@ -16,6 +16,7 @@ namespace SpiritDepths.Tests.Json
         [TestCase("0.9", 9)]
         [TestCase("-0.5", -5)]
         [TestCase("-3", -30)]
+        [TestCase("214748364.7", 2147483647)]
         public void IC02_AsTenths(string text, int expected)
         {
             Assert.AreEqual(expected, Num(text).AsTenths);
@@ -27,6 +28,17 @@ namespace SpiritDepths.Tests.Json
         public void IC02_AsTenthsRejectsTwoDecimalsOrExponent(string text)
         {
             Assert.Throws<JsonException>(() => { int _ = Num(text).AsTenths; });
+        }
+
+        [TestCase("1844674407370955162")]
+        [TestCase("-1844674407370955162")]
+        [TestCase("214748365")]
+        [TestCase("99999999999999999999")]
+        public void IC02_AsTenthsRejectsOutOfRange(string text)
+        {
+            // Review L-02: the whole part must not wrap around when multiplied by 10.
+            var e = Assert.Throws<JsonException>(() => { int _ = Num(text).AsTenths; });
+            StringAssert.Contains("out of range", e.Message);
         }
 
         [Test]

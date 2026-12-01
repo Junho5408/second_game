@@ -16,5 +16,6 @@ namespace SpiritDepths.Core.Events
         Revive,
         Shrine,
         Dew,
+        Recruit,
     }
 }

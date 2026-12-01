@@ -45,6 +45,33 @@ namespace SpiritDepths.Tests.Content
         }
 
         [Test]
+        public void DS17_DataDirectoriesUseTheirOwnFolders()
+        {
+            // Review L-06: each property searches its own folder (works before and after P02/P13 add the data).
+            AssertFolder(() => TestContent.ContentDir, TestContent.ContentFolder);
+            AssertFolder(() => TestContent.ArtDir, TestContent.ArtFolder);
+            AssertFolder(() => TestContent.AudioDir, TestContent.AudioFolder);
+        }
+
+        private static void AssertFolder(System.Func<string> dir, string folder)
+        {
+            string expected = folder.Replace('/', Path.DirectorySeparatorChar);
+            string path;
+            try
+            {
+                path = dir();
+            }
+            catch (DirectoryNotFoundException e)
+            {
+                StringAssert.Contains("Assets/Game/" + folder + " not found", e.Message);
+                StringAssert.Contains(expected, e.Message);
+                return;
+            }
+            Assert.IsTrue(path.EndsWith(expected, System.StringComparison.Ordinal), path);
+            Assert.IsTrue(Directory.Exists(path));
+        }
+
+        [Test]
         public void DS17_ContentArtAudioFolderNames()
         {
             Assert.AreEqual("Data/Resources/Content", TestContent.ContentFolder);

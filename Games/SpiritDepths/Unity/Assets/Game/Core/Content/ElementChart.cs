@@ -36,11 +36,15 @@ namespace SpiritDepths.Core.Content
         /// </summary>
         public int Multiplier(string attackElement, string defendElement)
         {
-            if (attackElement == ElementDef.PlainId || defendElement == ElementDef.PlainId) return Normal;
-            if (attackElement == null || !_index.TryGetValue(attackElement, out int a))
+            // Validate both arguments first (ring or plain), then apply the plain rule (review L-03).
+            bool attackPlain = attackElement == ElementDef.PlainId;
+            bool defendPlain = defendElement == ElementDef.PlainId;
+            int a = -1, d = -1;
+            if (!attackPlain && (attackElement == null || !_index.TryGetValue(attackElement, out a)))
                 throw new ArgumentException("unknown attack element: " + attackElement, nameof(attackElement));
-            if (defendElement == null || !_index.TryGetValue(defendElement, out int d))
+            if (!defendPlain && (defendElement == null || !_index.TryGetValue(defendElement, out d)))
                 throw new ArgumentException("unknown defend element: " + defendElement, nameof(defendElement));
+            if (attackPlain || defendPlain) return Normal;
             int n = Ring.Count;
             if (d == (a + 1) % n) return Strong;
             if (a == (d + 1) % n) return Weak;

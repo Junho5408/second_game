@@ -102,6 +102,11 @@ namespace SpiritDepths.Tests.Util
             Assert.AreEqual(CommandKind.LearnChoice, c.Kind);
             Assert.AreEqual(1, c.CreatureId);
             Assert.AreEqual(0, c.Slot);
+
+            // Review L-04: a real slot is kept too.
+            c = Command.LearnChoice(1, 2);
+            Assert.AreEqual(2, c.Slot);
+            Assert.AreEqual(1, c.CreatureId);
         }
 
         [Test]
@@ -132,6 +137,7 @@ namespace SpiritDepths.Tests.Util
             Assert.AreEqual("Travel((4,2))", Command.Travel(new Pos(4, 2)).ToString());
             Assert.AreEqual("SetPartyMode(Fight)", Command.SetPartyMode(PartyMode.Fight).ToString());
             Assert.AreEqual("LearnChoice(#1,0)", Command.LearnChoice(1, Command.LearnSkip).ToString());
+            Assert.AreEqual("LearnChoice(#1,2)", Command.LearnChoice(1, 2).ToString());
         }
 
         [Test]

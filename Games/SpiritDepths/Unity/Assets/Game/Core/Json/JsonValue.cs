@@ -108,6 +108,9 @@ namespace SpiritDepths.Core.Json
                 bool negative = whole.StartsWith("-", StringComparison.Ordinal);
                 if (!long.TryParse(negative ? whole.Substring(1) : whole, NumberStyles.None, CultureInfo.InvariantCulture, out long w))
                     throw new JsonException("number out of range: " + t, Path);
+                // Reject before multiplying: w * 10 could overflow long and wrap (review L-02).
+                if (w > int.MaxValue / 10 + 1)
+                    throw new JsonException("number out of range: " + t, Path);
                 long tenths = w * 10 + (frac.Length == 1 ? frac[0] - '0' : 0);
                 if (negative) tenths = -tenths;
                 if (tenths < int.MinValue || tenths > int.MaxValue)

@@ -30,7 +30,7 @@
 | 2026-12-01 | AD-08: (C-04) 살핌의 후보 없음 기다리기도 3번에 셈, 돌아다님은 후보 없으면 목표 버림 | AI 정지 방지 | architect (SPIRITDEPTHS-002) |
 | 2026-12-01 | AD-09: (C-05) "보이는 생물만"은 파티원 이동에만 | R-003·F-010 AC-18과 일치 | architect (SPIRITDEPTHS-002) |
 | 2026-12-01 | AD-10: (C-06) 시험 구성 `Status`·`ApplyAt` | 시작 상태·시각 t 적용 표기 | architect (SPIRITDEPTHS-002) |
-| 2026-12-01 | AD-11: UI = UI Toolkit 코드 구성 + OS 한글 글꼴, 입력 = 레거시 Input Manager | AGENTS §5, 패키지·설정 변경 없음 | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | ~~(폐기, AD-11 개정으로 대체)~~ AD-11: UI = UI Toolkit 코드 구성 + OS 한글 글꼴, 입력 = 레거시 Input Manager | AGENTS §5, 패키지·설정 변경 없음 | architect (SPIRITDEPTHS-002) |
 | 2026-12-01 | AD-12: 픽셀아트 = JSON 문자 격자, 소리 = JSON 레시피를 실행 중 합성. 해석·합성은 Core `Media`(엔진 없음, dotnet 시험) | CONTENT §14 | architect (SPIRITDEPTHS-002) |
 | 2026-12-01 | AD-13: 무거운 [Sim]은 dotnet 전용(`#if !UNITY_5_3_OR_NEWER`), 시험 코드에서만 병렬 | Unity CI 시간 제한 | architect (SPIRITDEPTHS-002) |
 | 2026-12-01 | AD-14: 시야 = 대칭 섀도캐스팅(반경 d² ≤ 72). "야생이 파티원을 본다" = 그 파티원의 시야에 야생 칸이 있음 | R-004 대칭, 성능 | architect (SPIRITDEPTHS-002) |
@@ -39,3 +39,15 @@
 | 2026-12-01 | AD-17: 시험 `Roll`은 진행 흐름 d100·V만 대신함(균등 선택은 PRNG) | 공통 표기 "d100 또는 V" | architect (SPIRITDEPTHS-002) |
 | 2026-12-01 | AD-18: 같은 단계의 배율 여럿은 곱한 뒤 한 번 내림 | R-005 "각 단계 뒤 내림" | architect (SPIRITDEPTHS-002) |
 | 2026-12-01 | AD-19: 시작 시각의 시각 사건은 처리된 것으로 봄 | F-016 AC-03(시각 0 회복 없음) | architect (SPIRITDEPTHS-002) |
+| 2026-12-01 | AD-11 (개정): (리뷰 002 M-14로 개정) UI = **IMGUI 코드 구성**(`OnGUI`는 `UiRoot` 하나, 항목 모델은 `OnGUI` 밖에서 만듦) + OS 한글 글꼴(`KoreanFont`), 입력 = 레거시 Input Manager. UI Toolkit은 쓰지 않는다 | 코드만으로는 UI Toolkit 테마·글꼴이 정해지지 않고 CI 플레이어에서 확인된 선례가 없음. IMGUI + OS 글꼴은 Origami CI 플레이어 캡처에서 한글 표시 확인(ORIGAMI-022), Sandbox도 같은 이유로 IMGUI. 패키지·설정 변경 없음 | architect (SPIRITDEPTHS-002 fix 1) |
+| 2026-12-01 | AD-20: 타입 이름 ≠ 네임스페이스 마디. 상태 폴더 = `Core/State/`(`SpiritDepths.Core.State`), 규칙 정적 클래스는 `…Rules`(`MovementRules`·`GrowthRules`·`RecruitRules`). Runtime이 `UnityEngine`·`System`과 함께 쓰는 Core/Runtime 타입은 그 이름과 겹치지 않게(`Grid` → `TileGrid`, `AppContext` → `AppServices`). 클래스 멤버가 같은 이름의 타입을 가리면(`ScenarioBuilder.Bag`) 그 파일은 `using` 별칭을 쓴다 | 리뷰 002 M-01·W-05·W-06: CS0118·CS0104·CS0119 (scratch 컴파일로 재현) | architect (SPIRITDEPTHS-002 fix 1) |
+| 2026-12-01 | AD-21: `Core/AssemblyInfo.cs`(P01)의 `InternalsVisibleTo("Core.Tests")`·`("SpiritDepths.Tests.EditMode")`. 두 시험 어셈블리만 internal 생성·변경 API(IC-07)를 쓴다. 규칙 시험은 P04 이후 `ScenarioBuilder`를 우선 | 리뷰 002 M-03: P03은 `ScenarioBuilder`(P04) 전에 상태를 만들어야 함. 공개 setter를 열지 않음 | architect (SPIRITDEPTHS-002 fix 1) |
+| 2026-12-01 | AD-22: 무거운 [Sim]은 `[Category("Sim"), Explicit]` — `verify_core.sh`에서 빠지고 `dotnet test … --filter TestCategory=Sim`으로만 돈다. Sim이 있는 작업은 REVIEW 전에 이 명령 결과를 보고 | 리뷰 002 W-09: 평소 검증 시간. NUnit3TestAdapter 4.6에서 필터 없으면 제외·필터로 선택하면 실행됨을 scratch로 확인 | architect (SPIRITDEPTHS-002 fix 1) |
+| 2026-12-01 | AD-23: 설치 partial은 첫 줄에 `MarkInstalled("<모듈>")`. 모듈 작업은 자기 이름이 `InstalledModules`에 있음을 시험하고, P11(Core 13개)·P15(Runtime 2개)가 전부를 단언 | 리뷰 002 M-11: 구현 없는 `partial void`는 조용히 사라짐 | architect (SPIRITDEPTHS-002 fix 1) |
+| 2026-12-01 | AD-24: Runtime 시험 접점: `GameApp.Boot(AppOptions)`(기존 앱 교체), `AppOptions.ForTests`(MemorySaveStore·자동 Update 끔), `GameApp.AttachHost(GameHost)`, `AppWiring.Install` 명시 호출. 에디터의 기본 저장 폴더 = `temporaryCachePath/EditorSave`. PlayMode 시험은 실제 저장 폴더를 건드리지 않음 | 리뷰 002 M-11·M-12 | architect (SPIRITDEPTHS-002 fix 1) |
+| 2026-12-01 | AD-25: HUD 배치 = 순수 함수 `UiLayout.Hud(w, h)`를 다섯 크기(1920×1080·1280×720·1024×720·1280×800·1024×768)에서 시험. 플레이어 그림 확인 = `Systems/ShotTour.cs`(`-origami-shots`, 장면은 설치 파일이 등록) → `unity.yml` `screenshots` 작업 | 리뷰 002 M-13·M-14: 배치 모드에서 해상도 변경 불가, CI 플레이어 경로 필요. F-024 AC-02 "스크린숏 검사"의 1920×1080 실화면은 사용자 플레이테스트로 넘김 | architect (SPIRITDEPTHS-002 fix 1) |
+| 2026-12-01 | AD-26: 칸에 들어설 때 리스너 루프는 리스너 하나가 끝날 때마다 "생물이 아직 `to`에 있고 살아 있고 런이 안 끝났는가"를 보고 아니면 멈춘다. 순간이동은 도착 칸에서 들어섬 처리 전체(리스너 포함)를 새로 돈다 | 리뷰 002 M-09, R-025 "순간이동이면 도착 칸에서 수동 발견" — 굴림 한 번·도착 칸 기준 | architect (SPIRITDEPTHS-002 fix 1) |
+| 2026-12-01 | AD-27: `World.LastHeroTargetId` = 주인공이 받아들여진 `UseMove`로 **노린** 칸에 있던 야생의 Id(근접·탄·줄기, 명중 여부 무관). 퍼짐·자신·아군·소환·기본 공격(`Move`)·조준 칸에 야생 없음 → 바꾸지 않음. 생물이 사라져도 지우지 않는다(Id는 재사용되지 않고 `Targeting`이 후보가 아니면 무시) | 리뷰 002 M-08, F-022 "직전에 주인공이 기술로 노린 야생" | architect (SPIRITDEPTHS-002 fix 1) |
+| 2026-12-01 | AD-28: `Media → Content`(읽기 전용) 허용, `MediaValidator`가 `ContentDb`에서 필수 그림 ID를 얻음. 어떤 Core 모듈도 `Media`를 참조하지 않음 | 리뷰 002 M-10: 문서 모순 해소 | architect (SPIRITDEPTHS-002 fix 1) |
+| 2026-12-01 | AD-29: 되살림 HP%의 출처는 `items.json` `revival_lamp.params.hpPct` 하나(balance의 `reviveHpPct` 삭제). 기술 모양·대상 판정(`MoveShapes`)은 `Rules/Combat`(Moves가 Combat을 참조하므로 순환 방지) | 리뷰 002 W-02, 의존 방향 정리 | architect (SPIRITDEPTHS-002 fix 1) |
+| 2026-12-01 | F-024 AC-02(해상도별 화면 검사)는 순수 레이아웃 함수 5개 해상도 시험 + CI 플레이어 스크린숏으로 검증하고, 실제 1920×1080 화면 확인은 사용자 플레이테스트 항목으로 둔다 | batchmode CI에서 해상도 변경 불가(AD-25) | Orchestrator |

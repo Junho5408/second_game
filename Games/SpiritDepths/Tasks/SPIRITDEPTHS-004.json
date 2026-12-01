@@ -15,14 +15,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/ContentData/"
   ],
   "notes": [
-    "15 JSON files + GT/ContentData (222 tests). verify_core PASS 725/725, check_meta OK, check_scope OK. Values cross-checked against P01 ContentFixture: no value differences (fixture only has placeholder descriptions/guide texts)."
+    "15 JSON files + GT/ContentData (222 tests). verify_core PASS 725/725, check_meta OK, check_scope OK. Values cross-checked against P01 ContentFixture: no value differences (fixture only has placeholder descriptions/guide texts).",
+    "review APPROVED_WITH_WARNINGS: W-01 culture-dependent int formatting in ContentDataFormat (CONV 1.7), W-02 DS0 test asserts LF/exact spacing, W-03 raw U+FEFF literal — see Reports/review/SPIRITDEPTHS-004.md"
   ],
   "priority": "high",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-004",
   "title": "P02 규칙 데이터 JSON (CONTENT §1~§13 전사)",
   "verification": [

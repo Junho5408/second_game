@@ -1,70 +1,75 @@
-# 코드 리뷰: SPIRITDEPTHS-002 (Docs/tech 4종) — 재리뷰 (수정 1회차 후)
+# 코드 리뷰: SPIRITDEPTHS-002 (Docs/tech 4종): 3차 재리뷰 (수정 2회차 후, 마지막 재시도)
 
-- 리뷰어: code-reviewer · 브랜치: claude/blissful-albattani-jbtdzm · base_commit: 3098ec7 · 이번 범위: `git diff 521fae4`(6ebb418 수정, 9a529cd, orchestrator 73fa721·e91f435)
-- **결과: CHANGES_REQUESTED** (필수 4건: N-01~N-04)
+- 리뷰어: code-reviewer
+- 브랜치: claude/blissful-albattani-jbtdzm
+- base_commit: 3098ec7
+- 이번 범위: `git diff 5063c96 HEAD -- Games/SpiritDepths/Docs/tech/` (cb393f5 수정, 0cd440a, orchestrator 4ca8e0e·86f21ec)
+- **결과: APPROVED_WITH_WARNINGS**: 필수 N-01~N-04가 모두 해소됐다. 남은 항목은 모두 경고이고, 아래 표에서 담당 구현 작업(P04·P10·P12·P14·P15)에 넘긴다.
 
 ## 이력
-- **1차(521fae4)**: CHANGES_REQUESTED — 필수 M-01~M-14(이름 충돌 CS0118, Events→Map 의존, P03 상태 구성 수단 없음, 중간 폴더 .meta, 의존 없는 AC 배정, LastHeroTargetId 소유, 순간이동 리스너 중첩, Media 의존 모순, partial 설치 감지, PlayMode 시험 접점, 해상도 시험, UI Toolkit CI 경로), 경고 W-01~W-12.
-- **2차(이번)**: M-01~M-14는 모두 해소(M-12는 일부만, 아래 W2-02). AD-11 개정(UI Toolkit → IMGUI)은 의도된 변경으로 받아들인다. 그러나 수정 과정에서 생긴 새 빈틈과 1차에서 놓친 빈틈 4건이 추측이나 컴파일 실패를 강요한다.
+- **1차 (521fae4)**: CHANGES_REQUESTED. 필수 M-01~M-14, 경고 W-01~W-12.
+- **2차 (5063c96)**: CHANGES_REQUESTED. M-01~M-14는 해소됐다(M-12는 일부). 새 필수 항목 N-01~N-04:
+  - N-01: LoadResult를 Session으로 옮긴다.
+  - N-02: UI 스킨 접점을 만든다.
+  - N-03: RuleSet 성장 슬롯을 만든다.
+  - N-04: HostWiring 설치 표시를 만든다.
+  - 경고 W2-01~W2-06.
+- **3차 (이번)**: N-01~N-04와 W2-01·03·04·06이 해소됐다. W2-02·W2-05는 해소됐지만 남은 빈틈이 있다(아래 경고).
 
 ## 실행한 검증
 | 명령 | 결과 |
 |---|---|
 | `python3 studio/scripts/check_scope.py SpiritDepths SPIRITDEPTHS-002` | OK |
-| `bash studio/scripts/verify_core.sh SpiritDepths` | PASS (1/1, 문서 태스크라 코드 변경 없음) |
+| `bash studio/scripts/verify_core.sh SpiritDepths` | PASS (1/1). 문서 작업이라 코드 변경은 없다 |
 | `python3 studio/scripts/check_meta.py Games/SpiritDepths/Unity` | OK |
-| `git diff 521fae4 --stat` | 구현자 커밋은 `Docs/tech/` 4개 문서와 자기 작업 파일만 수정. DECISIONS.md는 orchestrator 커밋 |
+| `git diff 5063c96 HEAD --stat` | 구현자는 `Docs/tech/` 4개 문서와 자기 작업 파일만 수정했다. DECISIONS.md(AD-30~34)는 orchestrator 커밋이다 |
 
-## M-01~M-14 해소 확인
+사전 검토의 scratch 컴파일(netstandard2.1/C# 9, UnityEngine 스텁)은 오류 0건이다. 확인한 모양:
+- `LoadResult`(Session)와 Save의 반환 타입
+- `IGrowthRules`, `GrowthSlot`, `GrowthInstall`
+- `GameHost.MarkInstalled`와 `HostWiring` partial
+- `GameKey`(44개, ulong에 들어감)와 `InputFrame`
+- `IUiSkin`
+
+이 결과는 문서 원문과 대조해 다시 확인했다.
+
+## 필수 항목 해소 확인
 | ID | 판정 | 근거 |
 |---|---|---|
-| M-01 | 해소 | `Core/State/`(`SpiritDepths.Core.State`), `MovementRules`·`GrowthRules`·`RecruitRules`. CONV §1.2 AD-20 규칙. `Core.World`·`GT/World`는 IC-07 l.586 설명문에만 남음 |
-| M-02 | 해소 | `Tile`이 IC-01 `Util`(l.69-70), ARCH §2.1 Util 행, P01 AC |
-| M-03 | 해소 | AD-21 `InternalsVisibleTo` 두 어셈블리(P01 `AssemblyInfo.cs`), IC-07 internal API 목록(`CreateBlank`·`AddCreature`…), CONV §1.4 |
-| M-04 | 해소 | §14 머리말과 P02·P03·P13 범위의 파일 항목 `…/Rules.meta`·`…/Resources.meta`. check_scope `_match`에서 `path == entry`로 맞음 |
-| M-05 | 해소 | F-001 AC-05(패배 부분 `_Part`)·F-004 AC-09를 P06 M1로 옮김. P06 의존 P05·P07 |
-| M-06 | 해소 | `ScenarioBuilder.Spawning(n, a)`, `SetHp` 범위·의미, `SessionTestHooks.Remove` |
-| M-07 | 해소 | F-009 AC-12 분할(P06/P09), F-011 AC-02 분할(P07 `_Part`/P09 전체), P14 의존에 P05 추가 |
-| M-08 | 해소 | AD-27, P05 AC에 기록 규칙 시험 |
-| M-09 | 해소 | AD-26 리스너 루프 중단·도착 칸 재처리, P09 시험 |
-| M-10 | 해소 | AD-28 `Media → Content`(읽기 전용)가 ARCH·CONV·IC-17에서 일치 |
-| M-11 | 해소 | `AppWiring.Install` 명시 호출 + `AppServices.MarkInstalled`/`InstalledModules`, `RuleSet.MarkInstalled`(AD-23). 단 Core `HostWiring`은 빠짐(N-04) |
-| M-12 | 일부 | `AppOptions.ForTests`·`Boot`·`AttachHost`·`ProcessFrame`·에디터 저장 폴더(AD-24)는 정의됨. `InputFrame` 구성 수단이 없음(W2-02), 수명·Refresh 세부(W2-03·W2-04) |
-| M-13 | 해소 | 순수 함수 `UiLayout.Hud(w, h)`를 다섯 크기(비 16:9 포함)에서 시험(AD-25) |
-| M-14 | 해소(새 빈틈 발생) | AD-11 개정: IMGUI + `KoreanFont` + `ShotTour`(`check_shots.py --games-with-tour`가 `ShotTour.cs`로 게임을 고름 — 확인). 분할된 그리기에 스킨 접점이 없음(N-02) |
-
-## 필수 수정 (CHANGES_REQUESTED 사유)
-
-| ID | 위치 | 문제 | 영향 | 수정 |
-|---|---|---|---|---|
-| N-01 (high) [regression-05] | IC-14a l.1392 `IRunPersistence.DecodeRun` → `LoadResult`, l.1430 `GameHost.ContinueRun()` → `LoadResult`; IC-14b l.1453-1454 `LoadError`/`LoadResult`(`SpiritDepths.Core.Save`, P10); ARCH §2.1 Save → Session | Session(P04)의 공개 시그니처가 Save(P10, 여섯 작업 뒤)의 타입을 쓴다. Session → Save 의존은 금지이고 순환이다. 1차부터 있던 문제로 1차 리뷰가 놓쳤다 | P04는 자기 범위(`G/Core/Session/`) 안에서 계약대로 컴파일할 수 없다 | `LoadError`·`LoadResult`를 IC-14a(`SpiritDepths.Core.Session`, P04, `SaveSlotStatus` 옆)로 옮긴다. IC-14b `SaveCodec.Decode`는 그대로 그 타입을 돌려준다(Save → Session 허용). ARCH §8 l.246, DS l.405의 표기는 그대로 둬도 된다 |
-| N-02 (medium) [resolution-01 = regression-03] | IC-18 l.1655 `UiItem.Style` "UiSkin 스타일 번호(P14)"; `UiRoot` l.1663-1676; `AppServices` l.1602-1617; ARCH §2.2 l.77(`UiSkin`은 P14 `UI/Kit/`) | 그리기가 두 작업으로 나뉘었는데 둘 사이에 계약이 없다. 유일한 `OnGUI`인 `UiRoot`(P12)는 `Style` 번호를 `GUIStyle`로 바꿔야 한다. 스타일 표 `UiSkin`은 P14 타입이다. 그런데 `UiRoot.Skin`도, `AppServices` 스킨 칸도, `AppWiring`의 스킨 단계도 없다. `GUI.skin`은 `OnGUI` 안에서만 바꿀 수 있다 | P12는 아직 없는 P14 타입을 참조할 수 없고, P14는 `Scripts/Systems/`를 수정할 수 없다. 누군가 접점을 만들어 내거나 계약 변경 요청으로 작업이 멈춘다 | IC-18에 P12 소유 접점을 정의한다. 예: `public interface IUiSkin { GUIStyle Get(UiItemKind kind, int style, Font font); }`와 `UiRoot.Skin { get; set; }`(null → 내장 `GUI.skin` 스타일, P12 기본). `ScreensInstall`(P14)이 `s.Ui.Skin = new UiSkin(...)`을 넣는다. GUIStyle·텍스처는 `OnGUI` 안에서 처음 만들거나 읽는다는 것과, 텍스처 파괴 책임(CONV §3)을 적는다. §14.2 P12·P14 행에도 반영한다 |
-| N-03 (medium) [regression-06] | IC-13 l.1338 `SessionTestHooks.GiveExp`(P04, "R-012 규칙(동료 상한 포함)"); ARCH §4.1 l.135, §4.2 l.159·169(P04 턴 엔진의 "배우기 대기 큐 처리"); IC-10d l.1098-1100 `GrowthRules.GiveExp`·`ProcessLearnQueue`(P08); IC-08 l.783-801(성장 슬롯 없음) | P04의 두 동작이 P08의 성장 로직을 필요로 한다. 하나는 시험 훅 `Exp(파티원, n)`(레벨업·동료 상한·진화·배우기 큐)이고, 다른 하나는 매 행동 뒤 턴 엔진이 큐를 처리하는 단계다. 그런데 RuleSet에 성장 슬롯이 없다. CONV §1.2에 따라 앞 작업은 뒤 작업을 RuleSet으로만 부를 수 있다. P04 AC에는 "IC-13 표의 모든 표기 지원(각 표기 시험 1개 이상)"이 들어 있다 | P04는 R-012와 큐 처리를 Session에 다시 구현해 P08과 중복시키거나 슬롯을 지어내야 한다. `s.Testing.GiveExp`를 쓰는 P08의 F-007 시험은 P04가 어느 쪽을 골랐는지에 따라 달라진다 | IC-08에 `IGrowthRules Growth { get; set; }`(State, P03)를 추가한다. 멤버는 `GiveExp(World, Creature, int)`와 `ProcessLearnQueue(World)`이고, Null 기본값은 GiveExp가 `InvalidOperationException("growth not installed")`, 큐는 비어 있음/처리 안 함으로 정한다. P08 `GrowthInstall`이 이 슬롯을 채운다. `SessionTestHooks.GiveExp`와 턴 엔진은 `w.Rules.Growth`를 부른다고 적는다. P04 AC에는 "Exp 표기는 가짜 IGrowthRules로 호출 위임만 시험, R-012 결과는 P08"을 넣는다 |
-| N-04 (medium) [regression-02] | CONV §1.3 l.26-27; IC-14a l.1442-1446 `HostWiring`; IC-08 l.807(Frozen 뒤 `MarkInstalled` → 예외), l.900 `CreateDefault` … → Freeze | AD-23 규칙은 `HostWiring` 설치에도 "첫 줄 `r.MarkInstalled`"를 요구한다. 하지만 `InstallPersistence(GameHost h)`·`InstallGuides(GameHost h)`에는 `RuleSet r`이 없고, `GameHost`에는 `MarkInstalled`·`InstalledModules`가 없다. `h.Rules.MarkInstalled`는 이미 동결된 RuleSet에 대해 예외를 던진다 | P10·P11은 규칙을 글자대로 따르면 실행 중 예외가 나고, 따르지 않으면 M-11과 같은 조용히 사라지는 partial이 남는다 | `GameHost`(IC-14a, P04)에 `IReadOnlyList<string> InstalledModules`와 `MarkInstalled(string)`을 추가하고, 이름(`persistence` P10, `guides` P11)과 각 작업의 시험을 정한다. 또는 CONV §1.3의 첫 줄 규칙을 RuleSetFactory·AppWiring으로 좁히고 HostWiring의 확인 방법(예: `new GameHost(...).Persistence is RunPersistence`)을 P10·P11 AC에 넣는다 |
-
-## 경고 (같은 수정 회차에 함께 고치길 권장. 남기면 괄호 안 작업에 넘긴다)
-
-| ID | 위치 | 문제 / 수정 |
-|---|---|---|
-| W2-01 (low, P04) [regression-01] | CONV §1.2 l.22 "Core의 다른 모듈은 `Testing`을 참조하면 안 된다" ↔ IC-09c l.996 `GameSession.Testing` → `SessionTestHooks`(IC-13 `SpiritDepths.Core.Testing`); ARCH §2.1 l.50, §3.1 l.94(Testing → Session) | 수정 회차에서 문장이 더 엄격해지면서 P04 자기 표면과 모순이 생겼다(Session → Testing, 순환). 같은 어셈블리라 컴파일은 된다. `SessionTestHooks`를 `SpiritDepths.Core.Session`(`Core/Session/`)에 두고 IC-13 머리를 고치거나, CONV §1.2·ARCH §2.1에 "Session은 `SessionTestHooks`만 참조" 예외를 적는다 |
-| W2-02 (low, P12) [resolution-03] | IC-18 l.1639 `InputFrame { /* … GameKey … */ }` | 생성자·팩토리가 없고 `GameKey`가 정의되어 있지 않다. P15의 PlayMode 입력 AC(F-024 AC-01·07, F-022 AC-06, F-009 AC-15)는 P12가 만든 것에 기대게 된다. P14·P15는 P12 뒤에 직렬로 오므로 영향은 작다. F-024 키 표를 반영한 `enum GameKey`와 `InputFrame.Empty`·`Key(GameKey)`·`Click(Pos, bool right = false)`·`Wheel(int)`을 IC-18에 추가한다 |
-| W2-03 (low, P12) [compile-unity-01 + resolution-04] | IC-18 l.1587-1588 `Current`("파괴되면 null"), l.1711 TearDown `Object.Destroy(GameApp.Current.gameObject)`; CONV §3 l.93 | (a) `Destroy`는 프레임 끝까지 미뤄진다. 그래서 TearDown 뒤 다음 시험의 `Boot`, 또는 Bootstrap 앱을 교체한 직후에 옛 앱의 `OnDestroy`가 새 `Current`를 null로 만들 수 있다. `OnDestroy`는 `if (Current == this) Current = null;`로 정하고, Boot는 새 앱을 `Current`에 넣은 뒤 옛 앱을 파괴한다고 적는다. (b) `using System; using UnityEngine;`가 함께 있으면 `Object`가 CS0104다(CONV §3이 직접 든 이름). `UnityEngine.Object.DestroyImmediate(...)`로 쓰거나 `GameApp.Shutdown()` 시험 도우미를 둔다 |
-| W2-04 (low, P12) [compile-unity-02] | IC-18 l.1667 `UiRoot.Refresh`("ProcessFrame 끝에서"), `Boot`·`AttachHost` 설명 | `ForTests`는 자동 Update를 끈다. 그래서 `Boot`나 `AttachHost` 직후 `Find("btn-continue")`나 결과 7항목을 찾으면 Refresh 전이라 null이 나온다. `Boot`·`AttachHost`·`Click`이 끝에 `Ui.Refresh()`를 부른다고 적거나, PlayMode 규칙에 "Boot/AttachHost/Click 뒤 `ProcessFrame(default, 0f)`"를 넣는다 |
-| W2-05 (low, P12) [compile-unity-03] | ARCH §8 l.243 ③; IC-18 l.1634; DS l.329 | 대비 경로 ③은 대상 파일을 지운 뒤 `.tmp`를 옮긴다. 그 사이에 멈추면 완전한 사본은 `.tmp` 하나뿐인데, 생성자가 그것을 무조건 지운다. 대상 파일을 지우지 말고 `.bak`으로 바꾼 뒤 옮기고, 생성자에서 대상이 없고 `.bak`이 있으면 복원한다. `UnauthorizedAccessException`을 잡을지 위로 올려 보낼지도 정한다(`File.Replace(tmp, dst, null)`의 netstandard2.1 컴파일은 사전 검토 scratch에서 확인됨) |
-| W2-06 (low, P04/P10, 추가 발견) | IC-14a l.1419 `GameHost(…)` "프로필 읽기 + HostWiring 설치", `GameHost.Attach` | 순서가 정해져 있지 않다. 프로필 해석은 `Persistence.DecodeProfile`인데, HostWiring보다 먼저 읽으면 Null 영속성이 새 Profile을 돌려주고 저장된 기록이 무시된다. 또 `Attach`가 HostWiring을 설치하는지도 적혀 있지 않다. "HostWiring.Install → 프로필 읽기" 순서로 정하고, `Attach`도 설치하는지(PlayMode 결과 화면 시험이 기록을 쓰므로) 명시한다 |
-
-1차 경고 W-01~W-12는 모두 반영됐다(W-02→AD-29, W-03→CONV §2 허용 목록, W-05·W-06→AD-20, W-08→§8 쓰기 순서(W2-05 참고), W-09→AD-22, W-10→§14.3 분할안, W-11·W-12→§14 표).
+| N-01 | 해소 | IC-14a에 `LoadError`·`LoadResult`가 정의됐다(`Success`/`Failure` 팩토리 포함, `SpiritDepths.Core.Session`, P04). IC-14b의 정의는 지우고 `using SpiritDepths.Core.Session;`으로 바꿨다. ARCH §2.1 Session·Save 행, §3.1 `Save ─▶ Session`, AD-30, P04·P10 행, DS가 모두 일치한다. Session → Save 참조는 없다 |
+| N-02 | 해소 | `IUiSkin`(P12, Systems)과 `UiRoot.Skin`이 정의됐다(null이면 내장 box/label/button에 Font를 입힌다. 교체할 때와 OnDestroy에서 `Release()`). `InstallScreens`가 `s.Ui.Skin = new UiSkin()`을 넣고, P14 `UI/Kit/`가 구현한다. CONV §3에 수명 규칙이 있다. 남은 빈틈은 fontSize의 출처다(W3-02) |
+| N-03 | 해소 | `RuleSet.Growth`(`IGrowthRules`, P03)의 Null 동작은 GiveExp에서 `InvalidOperationException`을 던지고 큐 처리는 아무것도 하지 않는다. `GrowthSlot`(P08)은 위임만 한다. §4.1·§4.2의 턴 엔진과 `SessionTestHooks.GiveExp`는 이 슬롯만 부른다. 시험 배분은 P04가 가짜로 위임만 보고 P08이 실제 R-012를 본다. `CreateSessionOnly()`가 IC-08, CONV, AD-31, P04에서 일치한다 |
+| N-04 | 해소 | `GameHost.InstalledModules`/`MarkInstalled`(중복이면 예외)가 생겼다. HostWiring 본문은 `h.MarkInstalled("persistence"/"guides")`다. CONV §1.3은 `h.Rules.MarkInstalled`를 금지한다. P10·P11의 구체 시험과 P11 완전성 시험(호스트 2개)이 있다 |
+| W2-01 | 해소 | CONV §1.2, IC-13, IC-09c, ARCH §2.1·§3.1이 "`GameSession.Testing` 반환 타입 하나만 예외"로 일치한다. 문구 다듬기는 W3-07 |
+| W2-02 | 해소 (빈틈 1) | `GameKey`와 `InputFrame` 생성자·팩토리가 생겼다. CONV §4와 IC-18 PlayMode 규칙이 이것을 쓴다. 숫자 줄이 Alpha4에서 끝난다(W3-01) |
+| W2-03 | 해소 | `OnDestroy`는 `Current == this`일 때만 null로 만든다. Boot 순서는 비활성 → 새 Current → 옛 앱 Destroy이고, `GameApp.Shutdown()`이 생겼다. CONV §3에 `UnityEngine.Object.Destroy` 규칙이 있다. P12에 Boot 두 번 시험이 있다 |
+| W2-04 | 해소 | Boot·AttachHost·Click은 끝에 `Ui.Refresh()`를 부른다. 다른 경로는 `ProcessFrame(InputFrame.Empty, 0f)`를 쓴다. IC-18, ARCH §9, CONV §4가 일치한다 |
+| W2-05 | 해소 (빈틈 2) | 대상을 `.bak`으로 옮긴 뒤 교체하고, 생성자에서 복구한다. 예외 정책은 경고 한 번이다. ARCH, IC, DS, CONV가 일치한다. 남은 빈틈은 실패 경로 롤백(W3-04)과 CI에서 재현되지 않는 시험(W3-05)이다 |
+| W2-06 | 해소 (빈틈 1) | 순서는 Install → DecodeProfile → Probe이고, `Attach`도 같다. Probe(null)의 결과가 정해져 있지 않다(W3-06) |
 
 ## 사전 검토 결과 처리
-- 10건 모두 문서에서 다시 확인했고 사실이다. 기각한 항목은 없다.
-- 병합: resolution-01 = regression-03 → N-02. compile-unity-01 + resolution-04 → W2-03.
-- 심각도: regression-05(high, 컴파일 불가)는 필수 N-01. regression-02·03·06(medium, 다음 작업이 추측하거나 따를 수 없는 규칙)은 필수 N-02~N-04. 나머지 low는 경고로 두었다.
-- 추가 발견: W2-06.
+- 23건을 모두 문서 원문에서 다시 확인했다. 기각한 항목은 없다.
+- A-N01~A-N04, A-W2-01~06, A-X01·A-X02, B-00은 "해소/일치" 확인이다. 위 표에 반영했다.
+- 같은 문제는 합쳤다:
+  - A-D1 = B-01 → W3-01
+  - A-D2 = B-05 → W3-02
+  - A-D4 = B-04 → W3-04
+- 필수로 올리지 않은 이유: 남은 7건은 모두 컴파일 문제가 아니다. 또 각 수정이 한 줄로 정해져 있고 담당 작업이 자기 범위 안에서 할 수 있다(W3-01·W3-02는 정의 소유자 P12가 소비자 P14·P15보다 먼저 한다). 그래서 이 경고를 담당 작업의 수용 기준에 붙이면 구현자가 추측할 필요가 없다.
+- F-026 확인: FEATURE_SPECS l.545 "번호 1~n, 숫자 키"이고, 이슬 메뉴는 인접 동료 2마리일 때 5항목이다. 그래서 W3-01은 사실이다.
+- CI 확인: unity.yml l.119-125가 `unityci/editor:ubuntu-…` 컨테이너다. 그래서 W3-05는 사실이다.
 
-## 재리뷰 시 확인할 것
-N-01~N-04 해소. 특히 다음을 본다.
-- N-01: `LoadResult`를 옮긴 뒤 IC-14a·IC-14b·ARCH §2.1·P04/P10 행이 일치하는가.
-- N-02: 스킨 접점이 P12 범위(`Scripts/Systems/`)에 있고, P14는 설치 파일에서만 넣는가.
-- N-03: Null 성장 슬롯의 기본 동작과 P04/P08의 시험 배정.
-- N-04: HostWiring 설치 확인 방법이 P10·P11 AC에 있는가.
-경고 W2-01~W2-06은 이 회차에 함께 고치는 것을 권장한다(모두 한두 줄 수정).
+## 넘기는 경고 (Orchestrator: 담당 작업의 수용 기준·메모에 붙일 것)
+
+| ID | 담당 | 위치 | 문제 | 영향 | 수정 |
+|---|---|---|---|---|---|
+| W3-01 (medium) | **P12** (P15가 소비) | IC-18 `enum GameKey` `Alpha1..Alpha4` | F-026 행동 메뉴는 숫자 키 1~n으로 고르고, n은 5 이상일 수 있다(이슬과 인접 동료 2마리 → 5항목. 감정 선택 창은 미확인 종류 수만큼). `GameKey`는 P12 소유라 P15가 추가할 수 없다 | 계약 그대로면 P15는 5번 이상 항목의 숫자 선택을 구현할 수 없다 | P12가 `Alpha5..Alpha9`를 추가한다(총 49개, ulong 안). 주석은 "숫자 줄 = 메뉴·선택 창 번호 1~9"로 쓴다. 그래도 10번 이상 항목은 방향키+Enter·클릭으로만 고른다 |
+| W3-02 (medium) | **P12** (P14 맞춤) | IC-18 `IUiSkin.Get(…, int fontSize)`, `UiItem`(크기 필드 없음), `UiLayout.Scale`(P14), ARCH §9 "글자 크기 = round(기준 × 배율)", `KoreanFont.TryCreate(int size)` | `UiRoot`(P12)가 넘길 fontSize의 출처가 없다. "기준" 크기 값이 정의되지 않았고, 배율 함수는 P14 소유다 | P12와 P14가 서로 다른 크기를 추측한다. 화면 모양만 달라지는 문제다 | P12가 `UiRoot`에 기준 크기 상수(예: 16)를 두고 `round(16 × max(0.75, min(w/1280, h/720)))`를 `ScreenSize`로 직접 계산해 넘긴다(Systems는 UI를 참조하지 않으므로 식을 복제한다). P14 `UiSkin`은 그 값을 기준으로 스타일마다 배수만 적용한다. 같은 값을 `KoreanFont.TryCreate`에도 쓴다 |
+| W3-03 (medium) | **P12** (P14·P15는 따르기만) | CONV §1.3·AD-33 "앞 작업의 시험은 설치 결과를 단언하지 않는다"가 Core에만 적혀 있음. P12 행: `UiRoot.Skin`(null → 내장), 임시 진입 | P12 PlayMode 시험이 `Ui.Skin == null`, "Boot → 임시 진입(`screen-game`)", `AppServices.InstalledModules` 전체를 단언하면 P14의 `ScreensInstall`이 들어오는 순간 깨진다. P14·P15는 `GP/BootstrapTests.cs`·`GP/Systems/`를 고칠 수 없다 | 다른 작업 범위에 깨진 시험이 남는다 | P12 시험은 AppWiring 설치 결과를 단언하지 않는다. null 스킨 경로는 `Skin = null`을 명시로 넣은 UiRoot로 시험한다. 임시 진입은 `!Services.InstalledModules.Contains("screens")`일 때만 단언한다(아니면 `Assert.Ignore`). Runtime 전체 목록 단언은 P15만 한다 |
+| W3-04 (low) | **P12** | ARCH §8 ③ "쓰기는 포기(이전 파일 그대로)", IC-18 FileSaveStore, `ISaveStore.DeleteRun` | ③에서 `Move(대상→bak)`이 성공하고 `Move(tmp→대상)`이 실패하면 이전 저장은 `.bak`에만 남는다. 그 세션 동안 `ReadRun`은 null이고 `HasRun`은 false다. 그래서 새 런이 포기 기록을 건너뛴다. 또 `DeleteRun`이 `.bak`을 지우지 않으면 다음 시작 때 지운 저장이 되살아난다 | 드문 입출력 실패 경로에서 저장이 잠깐 사라지거나 되살아난다 | ③ 뒤쪽 단계가 실패하면 경고 전에 `Move(bak→대상)`로 되돌린다. `DeleteRun`/`DeleteProfile`은 `<이름>.json.bak`도 지운다. 두 경우를 임시 폴더 시험에 넣는다 |
+| W3-05 (medium) | **P12** | P12 행 AC "읽기 전용 파일에 쓰기 → 예외 없이 경고" | CI는 Linux 컨테이너(root)다. 거기서는 `File.Replace`/`File.Move`(rename)가 대상의 읽기 전용 속성을 무시하므로 실패가 일어나지 않는다(사전 검토 scratch에서 재현) | 경고를 기대하는 시험은 CI에서 실패하고, 기대하지 않는 시험은 아무것도 확인하지 않는다 | 실패는 모든 플랫폼과 root에서 재현되게 만든다. 대상 경로(`<root>/run.json`)에 **폴더**를 만들어 두면 쓰기(`File.Move` → IOException)와 읽기(UnauthorizedAccessException)가 모두 실패한다. 또는 FileSaveStore 안에 internal 파일 연산 접점을 둔다. 읽기 전용 파일 경우는 버리거나 Windows 전용으로 둔다 |
+| W3-06 (low) | **P10** (P04는 순서만) | IC-14a `IRunPersistence.Probe` ("Null: 언제나 None"만 있음), `GameHost` 생성자 `Probe(store.ReadRun())` | 저장이 없거나 FileSaveStore가 읽기 오류를 흡수하면 `ReadRun()`은 null이다. 그런데 `RunPersistence.Probe(null)`의 결과가 정해져 있지 않다 | P10이 null에서 예외를 던지거나 Incompatible을 돌려주면, 저장이 없는 호스트가 "이어할 수 없는 저장"으로 보인다 | 모든 구현에서 `Probe(null 또는 빈 문자열)`은 `SaveSlotStatus.None`이다. P10 시험에 넣는다(빈 `MemorySaveStore`로 만든 호스트의 `SaveStatus == None`) |
+| W3-07 (low) | **P04** | CONV §1.2 l.22, IC-13 "Session 코드는 그 밖의 `Testing` 타입·멤버를 쓰지 않는다" | `GameSession`은 훅 객체를 만들어야 한다(`new SessionTestHooks(this)`). 글자 그대로 읽으면 금지된 멤버 사용이다 | 문구 문제다. 구현에는 영향이 없다 | 예외에 "생성자 `internal SessionTestHooks(GameSession)` 호출 포함"이 들어간 것으로 보고 구현한다 |
+| W3-08 (medium) | **P12** (P14·P15가 이름을 붙임) | IC-18 `UiRoot.Click` 주석 "OnGUI의 GUI.Button은 이름만 기억 → 다음 ProcessFrame에서 Click(name)", `UiItem.Name` "장식이면 null" | 실제 마우스 클릭은 이름으로만 실행된다. 그래서 Name이 null인 Button은 동작하지 않는다. 보이는 Button 이름이 겹치면 위 레이어 것만 실행된다. 이름 표에는 메뉴 항목·선택 후보·[보내기]/[취소] 같은 선택지 버튼 이름이 없다. 배치 모드 CI는 OnGUI를 부르지 않으므로 시험으로 잡히지 않는다 | 이름 없는 버튼이나 겹치는 버튼의 마우스 클릭이 조용히 깨진 채 출시될 수 있다 | P12가 OnGUI에서 이름 대신 눌린 `UiItem` 참조를 기억하고, 다음 ProcessFrame에서 그 항목이 아직 `Items`에 있으면 OnClick을 실행한다(`Click(name)`은 시험 입구로 남긴다). 이름 방식을 유지한다면 `Refresh`가 Button의 null 이름이나 보이는 항목 사이의 중복 이름을 경고하고, P14·P15는 모든 Button에 고유 이름(`<창>-opt-<i>`)을 붙인다 |
+
+## 결론
+P04·P10·P12·P14·P15는 위 경고를 수용 기준에 넣고 시작하면 추측 없이 진행할 수 있다. 이 문서 작업(verification: review만)은 COMPLETED로 넘긴다.

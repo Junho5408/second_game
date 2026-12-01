@@ -18,10 +18,11 @@
   ],
   "priority": "low",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-019",
   "title": "P02 후속: 전사 시험 견고성(W-01~W-03)",
   "verification": [

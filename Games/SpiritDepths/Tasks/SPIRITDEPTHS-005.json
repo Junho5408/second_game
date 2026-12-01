@@ -21,15 +21,16 @@
   ],
   "notes": [
     "Branch worktree-agent-a796fc04b8ea77680 commit ec7d9e5. verify_core PASS (695 tests), check_meta OK, check_scope OK. Contract deviations/additions listed in completion report (FloorState.Remembered/RememberedTopItem as IReadOnlyList, PendingState.LearnWaiting, Creature.FindStatus, ItemPile.Top, StatOverride.Get, FloorState.IsRemembered, DistanceField.Width/Height; stat pipeline lives in State/StatPipeline (internal) so Creature.MaxHp needs no State->Rules.Stats reference).",
-    "review CHANGES_REQUESTED: R1 BrainId stale/unsaved via SetSide; R2 deck mutation tests vacuous; R3 leaf value asserts; R4 oblique blocker reveal test; R5 World radius test. See Reports/review/SPIRITDEPTHS-005.md"
+    "review CHANGES_REQUESTED: R1 BrainId stale/unsaved via SetSide; R2 deck mutation tests vacuous; R3 leaf value asserts; R4 oblique blocker reveal test; R5 World radius test. See Reports/review/SPIRITDEPTHS-005.md",
+    "fix pass 1: review R1..R5 + warnings"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-005",
   "title": "P03 지도·상태 모델·능력치 단계",
   "verification": [

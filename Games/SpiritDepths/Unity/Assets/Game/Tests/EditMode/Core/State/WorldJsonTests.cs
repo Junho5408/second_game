@@ -25,6 +25,7 @@ namespace SpiritDepths.Tests.State
         {
             World w = StateFixtures.Blank(seed: 7);
             w.Run.MaxFloorReached = 2;
+            w.Run.SetFinalAllies(new[] { "clodpup" }); // W7: one id so a same-length replacement is a leaf change
             w.SetNow(GameTime.FromTurns(3));
             w.SetTimeEventsDoneAt(GameTime.FromTurns(3));
             w.SetLight(400);
@@ -51,11 +52,13 @@ namespace SpiritDepths.Tests.State
 
             Creature hero = StateFixtures.Put(w, "sparknut", 3, Side.Hero, 1, 1);
             hero.Exp = 12;
-            StateFixtures.Put(w, "clodpup", 2, Side.Ally, 2, 1);
+            Creature ally = StateFixtures.Put(w, "clodpup", 2, Side.Ally, 2, 1);
+            ally.Override = new StatOverride(11, 22, 33, 44); // W7: four distinct values pin the slot order
             Creature wild = StateFixtures.Put(w, "frostcap", 2, Side.Wild, 4, 3);
             wild.SetCooldown("snow_lull", GameTime.FromTurns(6));
             wild.AddStatus(new StatusInstance("slowed", GameTime.FromTurns(2), 4, 0));
             wild.AiGoal = new Pos(2, 2);
+            wild.LastSeen = new Pos(3, 2);
             StateFixtures.Put(w, "puddlit", 1, Side.Ally, 5, 2); // second ally (#4): recruit order can be permuted
 
             w.Party.Mode = PartyMode.Fight;
@@ -245,6 +248,23 @@ namespace SpiritDepths.Tests.State
             Assert.AreEqual(4, wild["statuses"].Items[0]["dur"].AsInt);
             Assert.AreEqual("slowed", wild["statuses"].Items[0]["id"].AsString);
             Assert.AreEqual("snow_lull", wild["cooldowns"].Items[0].Items[0].AsString);
+
+            // Review W7: second coordinates, id lists, slot order and the stream increment, as whole values.
+            Assert.AreEqual("[1,1]", JsonWriter.Write(j["floor"]["arrival"]));
+            Assert.AreEqual("[5,1]", JsonWriter.Write(j["floor"]["stairsDown"]));
+            Assert.AreEqual("[2,2]", JsonWriter.Write(wild["aiGoal"]));
+            Assert.AreEqual("[3,2]", JsonWriter.Write(wild["lastSeen"]));
+            Assert.AreEqual("{\"x\":4,\"y\":4,\"trap\":\"trap_spike\",\"hidden\":true}", JsonWriter.Write(j["floor"]["traps"].Items[0]));
+            Assert.AreEqual("{\"x\":2,\"y\":3,\"stacks\":[{\"item\":\"glow_fruit\",\"count\":2}]}",
+                JsonWriter.Write(j["floor"]["piles"].Items[0]));
+            Assert.AreEqual("{\"x\":2,\"y\":3,\"item\":\"glow_fruit\",\"source\":\"fruit\"}",
+                JsonWriter.Write(j["floor"]["diagnostics"]["placements"].Items[0]));
+            Assert.AreEqual(Seeds.Create(7, StreamKind.Progress).Inc.ToString("x16", System.Globalization.CultureInfo.InvariantCulture),
+                j["progress"]["inc"].AsString, "progress.inc = the run-seed-7 Progress stream increment");
+            Assert.AreEqual("[11,22,33,44]", JsonWriter.Write(j["creatures"].Items[1]["override"]), "override = [hp, atk, def, agi]");
+            Assert.AreEqual("[\"charm_map\"]", JsonWriter.Write(j["identify"]["identified"]));
+            Assert.AreEqual("[\"clodpup\"]", JsonWriter.Write(j["run"]["finalAllies"]));
+            Assert.AreEqual("[{\"creature\":1},{\"item\":\"dew_heal\"}]", JsonWriter.Write(candidates));
         }
 
         [Test]
@@ -307,8 +327,12 @@ namespace SpiritDepths.Tests.State
             // Identify: item definition order (dew_heal before charm_map, both after the fruits).
             w.Identify.Assign("charm_map", "glyph_a");
             w.Identify.Assign("dew_heal", "red");
+            // Identified ids: identified in reverse, written in item definition order (review W7: two distinct ids, not a constant).
+            w.Identify.Identify("charm_map");
+            w.Identify.Identify("dew_heal");
 
             JsonValue j = Parsed(w);
+            Assert.AreEqual("[\"dew_heal\",\"charm_map\"]", JsonWriter.Write(j["identify"]["identified"]));
             Assert.AreEqual("moss", j["gen"]["roomDecks"].Items[0]["region"].AsString);
             Assert.AreEqual("kiln", j["gen"]["roomDecks"].Items[1]["region"].AsString);
             Assert.AreEqual("moss", j["gen"]["trapDecks"].Items[0]["region"].AsString);
@@ -389,7 +413,7 @@ namespace SpiritDepths.Tests.State
             { "run.result", new Mutation("run.result", w => w.Run.Result = RunResult.Defeat) },
             { "run.cause", new Mutation("run.cause", w => w.Run.DeathCause = "그을음") },
             { "run.maxFloor", new Mutation("run.maxFloor", w => w.Run.MaxFloorReached = 3) },
-            { "run.finalAllies", new Mutation("run.finalAllies", w => w.Run.SetFinalAllies(new[] { "clodpup" })) },
+            { "run.finalAllies", new Mutation("run.finalAllies", w => w.Run.SetFinalAllies(new[] { "clodpup", "puddlit" })) },
             { "now", new Mutation("now", w => w.SetNow(GameTime.FromDouble(3.25))) },
             { "timeEventsDoneAt", new Mutation("timeEventsDoneAt", w => w.SetTimeEventsDoneAt(GameTime.FromTurns(2))) },
             { "nextCreatureId", new Mutation("nextCreatureId", w => w.SetNextCreatureId(10)) },
@@ -596,6 +620,54 @@ namespace SpiritDepths.Tests.State
             Assert.IsTrue(hit, field + ": expected a change at " + m.Path + ", got [" + string.Join(", ", diffs) + "]");
             if (!m.Path.StartsWith("progress", StringComparison.Ordinal))
                 CollectionAssert.DoesNotContain(diffs, "progress.state", field + " must not consume progress rolls");
+        }
+
+        // ---- review W7: single-leaf mutations ----
+        //
+        // Each entry changes exactly one leaf of Rich() (the key) and nothing else, so an encoder that writes a constant or the wrong
+        // slot for that leaf produces no diff (or a diff elsewhere) and fails. Stricter than the table above: the diff list must equal [key].
+
+        private static FloorDiagnostics DiagnosticsWithPlacement(ItemPlacement p) =>
+            Diagnostics(new RoomInfo(1, 1, 5, 4, "room_empty", RoomRole.Entrance), p);
+
+        private static readonly IReadOnlyDictionary<string, Action<World>> LeafMutations = new Dictionary<string, Action<World>>
+        {
+            { "floor.arrival[1]", w => w.Floor.Arrival = new Pos(1, 2) },
+            { "floor.stairsDown[1]", w => w.Floor.StairsDown = new Pos(5, 2) },
+            { "creatures[2].aiGoal[1]", w => w.Get(3).AiGoal = new Pos(2, 3) },
+            { "creatures[2].lastSeen[1]", w => w.Get(3).LastSeen = new Pos(3, 3) },
+            { "floor.traps[0].y", w =>
+            {
+                w.Floor.RemoveTrap(new Pos(4, 4));
+                w.Floor.AddTrap(new Pos(4, 3), "trap_spike", true);
+            } },
+            { "floor.piles[0].y", w =>
+            {
+                w.Floor.TakeTopItem(new Pos(2, 3), 2);
+                w.Floor.PutItem(new Pos(2, 2), "glow_fruit", 2);
+            } },
+            { "floor.diagnostics.placements[0].y", w => w.Floor.Diagnostics =
+                DiagnosticsWithPlacement(new ItemPlacement(new Pos(2, 4), "glow_fruit", PlacementSource.Fruit)) },
+            { "run.finalAllies[0]", w => w.Run.SetFinalAllies(new[] { "puddlit" }) },
+            { "pending.item.candidates[0].creature", w => w.Pending.Item = new ItemChoice("charm_temper",
+                new[] { ChoiceRef.Creature(2), ChoiceRef.ItemKind("dew_heal") }, GameTime.FromTurns(3)) },
+            { "creatures[1].override[0]", w => w.Get(2).Override = new StatOverride(12, 22, 33, 44) },
+            { "creatures[1].override[1]", w => w.Get(2).Override = new StatOverride(11, 23, 33, 44) },
+            { "creatures[1].override[2]", w => w.Get(2).Override = new StatOverride(11, 22, 34, 44) },
+            { "creatures[1].override[3]", w => w.Get(2).Override = new StatOverride(11, 22, 33, 45) },
+        };
+
+        private static IEnumerable<string> LeafMutationPaths() => LeafMutations.Keys;
+
+        [TestCaseSource(nameof(LeafMutationPaths))]
+        public void W7_SingleLeafMutationChangesExactlyThatLeaf(string path)
+        {
+            World w = Rich();
+            JsonValue before = Parsed(w);
+            LeafMutations[path](w);
+            var diffs = new List<string>();
+            Diff(before, Parsed(w), "", diffs);
+            CollectionAssert.AreEqual(new[] { path }, diffs);
         }
 
         [Test]

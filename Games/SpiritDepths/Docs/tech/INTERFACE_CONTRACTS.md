@@ -4,29 +4,30 @@
 > 계약 ID = IC-xx. 각 계약: 위치(폴더·네임스페이스), 시그니처, 동작, 소유 작업(ARCHITECTURE §14의 P번호).
 > 표기: 아래 시그니처는 **공개 표면**이다. 여기 없는 공개 멤버를 추가해도 되지만(문서 갱신 요청과 함께), 여기 있는 것을 바꾸거나 빼면 계약 변경이다.
 > C# 9 / netstandard2.1: `record`·`init` 금지 → 불변 클래스는 생성자 + 읽기 전용 프로퍼티. `IReadOnlyList<T>`는 내부 복사본을 감싼 것.
+> 이름 규칙(AD-20): 타입 이름은 네임스페이스 마디와 같으면 안 되고(ARCHITECTURE §2.1 목록), Runtime에서 `UnityEngine`·`System` 타입과 겹치면 안 된다. 위험한 모양은 scratch 컴파일(netstandard2.1, C# 9)로 확인했다: `State` 네임스페이스 + `World` 타입, `…Rules` 클래스, `InternalsVisibleTo`(dotnet `Core.Tests`), `MarkInstalled` + 구현 없는 partial, `using` 별칭으로 가려진 타입 쓰기, `[Explicit]` Sim 필터.
 
 ## 목차
 
 | ID | 계약 | 위치 | 작업 |
 |---|---|---|---|
-| IC-01 | 시각·좌표·방향·난수·덱 | `Core/Util/` | P01 |
+| IC-01 | 시각·좌표·방향·난수·덱·지형 종류(`Tile`) | `Core/Util/` | P01 |
 | IC-02 | JSON | `Core/Json/` | P01 |
 | IC-03 | 콘텐츠 정의·로더·검증기 | `Core/Content/` | P01 |
 | IC-04 | 명령·거부 사유 | `Core/Commands/` | P01 |
 | IC-05 | 이벤트 | `Core/Events/` | P01 |
 | IC-06 | 지도·시야·경로·직선·한 칸 다가가기 | `Core/Map/` | P03 |
-| IC-07 | 월드 상태 모델 | `Core/World/` | P03 |
-| IC-08 | `RuleSet`·확장 지점·설치 partial | `Core/World/`, `Core/Session/` | P03, P04 |
+| IC-07 | 월드 상태 모델(+ internal 생성·변경 API) | `Core/State/` | P03 |
+| IC-08 | `RuleSet`·확장 지점·설치 partial·설치 표시 | `Core/State/`, `Core/Session/` | P03, P04 |
 | IC-09 | 세션·턴 엔진·이동·능력치 | `Core/Session/`, `Core/Rules/Movement/`, `Core/Rules/Stats/` | P03, P04 |
 | IC-10 | 규칙 모듈 공개 API | `Core/Rules/*` | P05, P08, P09, P10 |
 | IC-11 | AI | `Core/Ai/` | P06 |
 | IC-12 | 생성 | `Core/Gen/` | P07 |
-| IC-13 | 시험 구성 API (FEATURE_SPECS 공통 표기) | `Core/Testing/` | P04 |
+| IC-13 | 시험 구성 API (FEATURE_SPECS 공통 표기, 재출현·제거 훅) | `Core/Testing/` | P04 |
 | IC-14 | 호스트·세이브·기록 | `Core/Session/`, `Core/Save/` | P04, P10 |
 | IC-15 | 정보 조회·자동 조준·가이드 | `Core/Query/`, `Core/Guides/` | P11 |
 | IC-16 | 기준 봇·밸런스 | `Core/Bot/` | P11 |
 | IC-17 | 미디어(픽셀아트·합성) | `Core/Media/` | P12 |
-| IC-18 | Runtime 계약 | `Scripts/` | P12, P14, P15 |
+| IC-18 | Runtime 계약(앱·시험 접점·설치·IMGUI 항목 모델·배치·ShotTour) | `Scripts/` | P12, P14, P15 |
 
 ---
 
@@ -64,6 +65,22 @@ public readonly struct Pos : IEquatable<Pos>
 }
 
 public enum Dir { N = 0, NE = 1, E = 2, SE = 3, S = 4, SW = 5, W = 6, NW = 7 }   // = 방향 고정 순서
+
+/// 지형 종류. Util에 둔다 — 이벤트(TileChangedEvent, P01)와 지도(P03)가 함께 쓰므로 (리뷰 002 M-02).
+public enum Tile : byte
+{
+    Wall, Floor, Door, TallGrass, ShortGrass, Water, StairsUp, StairsDown, SecretDoor, Spring, SpringDry, Ash
+}
+// Pillar(P)는 Wall. Ash = 잿더미 장식(규칙상 Floor와 같음). SecretDoor = 숨은 비밀 문(드러나면 Door로 바뀜).
+// 문 열림은 상태가 아니라 "그 칸에 생물이 있음"에서 나온다(R-003).
+
+public static class Tiles
+{
+    public static bool Passable(Tile t);          // Wall, SecretDoor → false
+    public static bool IsFloorLike(Tile t);       // Floor, ShortGrass, TallGrass, Water, Ash, Spring, SpringDry (아이템·생물·함정 배치 후보 판단용)
+    public static bool BlocksSightBase(Tile t);   // Wall, SecretDoor, TallGrass, Door(닫힘일 때 — 호출자가 점유로 판단)
+    public static bool BlocksLineBase(Tile t);    // Wall, SecretDoor, Door(닫힘일 때)
+}
 
 public static class Dirs
 {
@@ -158,23 +175,25 @@ public sealed class JsonValue
     public long AsLong { get; }                                  // 정수가 아니면 JsonException
     public int AsInt { get; }
     public int AsTenths { get; }                                 // "4.5" → 45, "4" → 40. 소수 2자리 이상 → JsonException (성장률 전용)
+    public double AsDouble { get; }                              // double.Parse(NumberText, NumberStyles.Float, InvariantCulture). NaN·Infinity·범위 밖 → JsonException. Media(DS-30~32)와 시험 표시용 — 규칙 수치에 쓰지 않음(AD-15)
     public IReadOnlyList<JsonValue> Items { get; }               // Array
     public IReadOnlyList<KeyValuePair<string, JsonValue>> Members { get; }   // Object, 원문 순서 유지
     public JsonValue this[string key] { get; }                   // 없으면 null
     public bool Has(string key);
     public string Path { get; }                                  // "species[3].growth.hp" (오류 메시지용)
 
-    public static JsonValue Null();
-    public static JsonValue Bool(bool b);
-    public static JsonValue Number(long v);
-    public static JsonValue String(string s);
-    public static JsonValue Array(IEnumerable<JsonValue> items);
-    public static JsonValue Object(IEnumerable<KeyValuePair<string, JsonValue>> members);   // 중복 키 → ArgumentException
+    // 팩토리 이름에 Make를 붙인다 — `Array`·`String`·`Object`라는 멤버는 클래스 안에서 System.Array 등을 가린다(CS0119, AD-20)
+    public static JsonValue MakeNull();
+    public static JsonValue MakeBool(bool b);
+    public static JsonValue MakeNumber(long v);
+    public static JsonValue MakeString(string s);
+    public static JsonValue MakeArray(IEnumerable<JsonValue> items);
+    public static JsonValue MakeObject(IEnumerable<KeyValuePair<string, JsonValue>> members);   // 중복 키 → ArgumentException
 }
 
 public static class JsonReader
 {
-    public static JsonValue Parse(string text);                  // RFC 8259. 중복 키·주석·후행 쉼표·NaN → JsonException
+    public static JsonValue Parse(string text);                  // RFC 8259. 중복 키·주석·후행 쉼표·NaN → JsonException. 숫자 해석은 InvariantCulture
 }
 
 public sealed class JsonException : Exception
@@ -278,7 +297,7 @@ public sealed class BossDef
     string Phase2ForcedMoveId; bool Phase2ClearStatuses; IReadOnlyList<Pos> ExpectedAllyCells;
 }
 public sealed class ProgressionDef { int MaxLevel; int EvolveLevel; int NeedMul; int NeedAdd; int KillExpBase; IReadOnlyList<(int? maxDiff, int pct)> Decay; /* 마지막 행 maxDiff null */ }
-public sealed class BalanceDef { int Get(string key); IReadOnlyDictionary<string,int> All; }      // DS-15 키
+public sealed class BalanceDef { int Get(string key); IReadOnlyDictionary<string,int> All; }      // DS-14 키 (없는 키 → KeyNotFoundException)
 public sealed class GuideDef { string Id; string Text; }
 
 public sealed class ContentDb
@@ -494,30 +513,18 @@ public enum EventKind { /* 아래 표의 클래스 이름에서 "Event" 접미�
 | `GuideTriggeredEvent` | `string GuideId` | 호스트 관찰자(P11)가 덧붙임 |
 | `LogLineEvent` | `string Text, LogCategory Category` | `LogWriter`가 단계 끝에 덧붙임 |
 
-보조 열거형(같은 네임스페이스): `Side { Hero, Ally, Wild }`, `WildAiState { Sleeping, Wandering, Hunting, Investigating, Fleeing }`, `SpawnReason`, `MoveKind`, `HpCause`, `ResistReason`, `RemoveReason`, `RemovalReason`, `PlaceReason`, `LightBand`, `RevealReason`, `RunResult { None, Victory, Defeat, Abandon }`, `AutoStopReason`, `LogCategory { Combat, Status, Growth, Party, Item, Trap, Floor, Boss, System, Reject }`. (`Tile`은 IC-06.)
-`Side`와 `WildAiState`를 Events에 두는 이유: World가 Events를 참조하므로 순환을 피한다.
+보조 열거형(같은 네임스페이스): `Side { Hero, Ally, Wild }`, `WildAiState { Sleeping, Wandering, Hunting, Investigating, Fleeing }`, `SpawnReason`, `MoveKind`, `HpCause`, `ResistReason`, `RemoveReason`, `RemovalReason`, `PlaceReason`, `LightBand`, `RevealReason`, `RunResult { None, Victory, Defeat, Abandon }`, `AutoStopReason`, `LogCategory { Combat, Status, Growth, Party, Item, Trap, Floor, Boss, System, Reject }`. (`Tile`은 IC-01 `Util`.)
+`Side`와 `WildAiState`를 Events에 두는 이유: State가 Events를 참조하므로 순환을 피한다. 이벤트 필드 타입은 `Util`·`Commands`·`Events`의 것만 쓴다(Events → Util, Commands — P01 범위 안에서 컴파일됨).
 
 ## IC-06 지도 (`SpiritDepths.Core.Map`, P03)
 
 ```csharp
-public enum Tile : byte
-{
-    Wall, Floor, Door, TallGrass, ShortGrass, Water, StairsUp, StairsDown, SecretDoor, Spring, SpringDry, Ash
-}
-// Pillar(P)는 Wall. Ash = 잿더미 장식(규칙상 Floor와 같음). SecretDoor = 숨은 비밀 문(드러나면 Door로 바뀜).
-// 문 열림은 상태가 아니라 "그 칸에 생물이 있음"에서 나온다(R-003).
+// Tile·Tiles는 IC-01(Util)에 있다.
 
-public static class Tiles
+/// 이름이 Grid가 아닌 이유: Runtime에서 UnityEngine.Grid와 CS0104 모호성 (AD-20, 리뷰 002 W-05)
+public sealed class TileGrid
 {
-    public static bool Passable(Tile t);          // Wall, SecretDoor → false
-    public static bool IsFloorLike(Tile t);       // Floor, ShortGrass, TallGrass, Water, Ash, Spring, SpringDry (아이템·생물·함정 배치 후보 판단용)
-    public static bool BlocksSightBase(Tile t);   // Wall, SecretDoor, TallGrass, Door(닫힘일 때 — 호출자가 점유로 판단)
-    public static bool BlocksLineBase(Tile t);    // Wall, SecretDoor, Door(닫힘일 때)
-}
-
-public sealed class Grid
-{
-    public Grid(int width, int height, Tile fill);
+    public TileGrid(int width, int height, Tile fill);
     public int Width { get; }
     public int Height { get; }
     public int Version { get; }                   // SetTile마다 +1 (시야 캐시 무효화)
@@ -526,7 +533,7 @@ public sealed class Grid
     public Pos PosOf(int index);
     public Tile this[Pos p] { get; }
     public void SetTile(Pos p, Tile t);
-    public Grid Clone();
+    public TileGrid Clone();
 }
 
 public interface ISightBlocker { bool BlocksSight(Pos p); }       // 월드가 문 점유까지 반영해 구현
@@ -534,7 +541,7 @@ public interface ISightBlocker { bool BlocksSight(Pos p); }       // 월드가 �
 /// 대칭 섀도캐스팅(Albert Ford의 공개 설명을 다시 구현). 결과: 원점 포함, d² ≤ radiusSq인 칸 중 보이는 칸.
 public static class Fov
 {
-    public static void Compute(Grid grid, ISightBlocker blocker, Pos origin, int radiusSq, bool[] visibleOut);   // visibleOut 길이 = W×H, 먼저 false로 지움
+    public static void Compute(TileGrid grid, ISightBlocker blocker, Pos origin, int radiusSq, bool[] visibleOut);   // visibleOut 길이 = W×H, 먼저 false로 지움
 }
 
 /// 8방향 BFS 거리(대각 비용 1). 재사용 버퍼.
@@ -548,7 +555,7 @@ public sealed class DistanceField
 
 public static class WalkDistance
 {
-    public static int Between(Grid grid, Pos a, Pos b);          // "걸음 거리": Wall·SecretDoor만 막음. 경로 없음 → DistanceField.Unreachable
+    public static int Between(TileGrid grid, Pos a, Pos b);          // "걸음 거리": Wall·SecretDoor만 막음. 경로 없음 → DistanceField.Unreachable
 }
 
 public static class StraightLine
@@ -568,14 +575,15 @@ public static class StepPlanner
     /// Arrived: mover == goal, 또는 goalHasBlockingCreature && Chebyshev(mover, goal) == 1.
     /// Step: 후보 = 인접 8칸 중 !blocked && (칸 ≠ goal || !goalHasBlockingCreature) && dist(칸) == dist(mover) − 1,
     ///       d²(칸, goal) 최소 → 방향 고정 순서. NoCandidate: 후보 없음(호출자가 기다리기 1.0).
-    public static StepDecision Next(Grid grid, Pos mover, Pos goal, Func<Pos, bool> blocked,
+    public static StepDecision Next(TileGrid grid, Pos mover, Pos goal, Func<Pos, bool> blocked,
                                     bool goalHasBlockingCreature, DistanceField buffer);
 }
 ```
 
-## IC-07 월드 상태 모델 (`SpiritDepths.Core.World`, P03)
+## IC-07 월드 상태 모델 (`SpiritDepths.Core.State`, P03)
 
-공개 getter는 읽기 전용(`{ get; internal set; }` 또는 읽기 전용 컬렉션). **변경은 Core 안에서만**. 필드 전체 목록과 저장 키는 DS-20.
+공개 getter는 읽기 전용(`{ get; internal set; }` 또는 읽기 전용 컬렉션). **변경은 Core 안에서만**(시험 어셈블리 두 개는 `InternalsVisibleTo`로 internal API를 쓸 수 있다 — AD-21, CODING_CONVENTION §1.4). 필드 전체 목록과 저장 키는 DS-20.
+폴더·네임스페이스가 `World`가 아닌 이유: `SpiritDepths.Core.World` 네임스페이스 안의 `World` 타입은 다른 Core 파일에서 CS0118을 낸다(리뷰 002 M-01, AD-20).
 
 ```csharp
 public sealed class World
@@ -595,7 +603,7 @@ public sealed class World
     public ItemDeckState DropDecks { get; }
     public PendingState Pending { get; }
     public MessageLog Log { get; }
-    public int? LastHeroTargetId { get; }                        // F-022 직전 대상
+    public int? LastHeroTargetId { get; }                        // F-022 직전 대상. 쓰는 곳은 MoveUse.Execute 하나(IC-10a, AD-27). 생물이 사라져도 지우지 않음
     public IReadOnlyList<Creature> Creatures { get; }            // 현재 층의 살아 있는 생물, Id 오름차순 (= 생성 순)
     public Creature Hero { get; }
     public Creature Get(int id);                                 // 없으면 null
@@ -607,13 +615,27 @@ public sealed class World
     public bool Sees(Creature a, Creature b);                    // AD-14: 한쪽이 파티원이면 그 파티원의 시야로 판정
     public bool IsRemembered(Pos p);
 
-    // ---- Core 내부 전용 (internal) ----
+    // ---- Core 내부 전용 (internal) — 아래 목록은 P03이 반드시 제공하는 최소 생성·변경 API(AD-21).
+    //      P03 시험과 ScenarioBuilder(P04)가 이것으로 상태를 만든다. 더 필요한 internal 멤버는 구현 재량(공개 표면 아님).
+    internal static World CreateBlank(ContentDb content, RuleSet rules, uint seed, string starterId);
+    //   빈 월드: Run(seed, starter, None), Now = 0, TimeEventsDoneAt = 0, Progress = Seeds.Create(seed, Progress),
+    //   Floor = null, 생물 없음, Bag 빈 16칸, Light = balance.lightStart, Identify·Gen·DropDecks·Pending 빈 상태, Log 비어 있음
+    internal void SetFloor(FloorState floor);                    // 현재 층 교체(시야 캐시 무효화)
     internal void Emit(GameEvent e);                             // 현재 단계 이벤트 버퍼
-    internal Creature AddCreature(CreatureInit init);            // Id = NextCreatureId++
-    internal void RemoveCreature(Creature c, RemovalReason r);
+    internal Creature AddCreature(CreatureInit init);            // Id = NextCreatureId++, Party 목록 갱신(Side가 Hero/Ally면)
+    internal void RemoveCreature(Creature c, RemovalReason r);   // 목록·파티에서 뺌(이벤트는 호출자가)
     internal void SetNow(GameTime t);
+    internal void SetTimeEventsDoneAt(GameTime t);
+    internal void SetLight(int value);
     internal int NextCreatureIdPeek { get; }
-    // … (상태 변경 메서드는 구현 재량, 공개 표면 아님)
+    // 각 상태 클래스(Creature·Party·Bag·FloorState·IdentifyState·GenState·ItemDeckState·PendingState·MessageLog·RunInfo)의
+    // 프로퍼티는 { get; internal set; }, 컬렉션은 internal 변경 메서드(Add/Remove/Set…)를 가진다.
+}
+
+internal sealed class CreatureInit                               // internal 생성 인자 (AddCreature)
+{
+    internal CreatureInit(string speciesId, int level, Side side, Pos pos, GameTime nextTime);
+    // 나머지는 internal set 필드: Hp(null = 최대), MoveSlots(null = R-021 기본), Ai, IsBoss, IsSummon, BrainId(null = Side로 정함) …
 }
 
 public sealed class RunInfo
@@ -684,7 +706,7 @@ public sealed class Bag
 
 public sealed class FloorState
 {
-    int Number; string RegionId; FloorKind Kind; bool IsTestRoom; Grid Grid;
+    int Number; string RegionId; FloorKind Kind; bool IsTestRoom; TileGrid Grid;
     bool[] Remembered; string[] RememberedTopItem /* 칸 인덱스 → 마지막으로 본 맨 위 아이템, null */;
     IReadOnlyList<TrapState> Traps;                              // 칸 (y,x) 순
     IReadOnlyList<ItemPile> Piles;                               // 칸 (y,x) 순, 더미는 아래 → 위
@@ -698,7 +720,7 @@ public sealed class ItemPile { Pos Cell; IReadOnlyList<ItemStack> Stacks /* [0] 
 public sealed class FloorDiagnostics
 {
     int Attempts; IReadOnlyList<RoomInfo> Rooms;                 // 방 사각형·종류·입구/출구/특수/비밀
-    IReadOnlyDictionary<string,int> DeckDraws;                   // "roomDeck","specialDeck","trapDeck","genCategory","genKind:dew",… 이 층이 뽑은 수 (C-02)
+    IReadOnlyDictionary<string,int> DeckDraws;                   // "roomDeck","specialDeck","trapDeck","genCategory","genKind:dew",… 이 층이 뽑은 수 (C-02). 직렬화는 키 서수(Ordinal) 정렬 (W-07)
     int SecretExtraKnots; IReadOnlyList<ItemPlacement> Placements; // 아이템 출처(무작위/보장/열매/등잔/특수/비밀)
 }
 public sealed class RoomInfo { int X; int Y; int W; int H; string RoomTypeId; RoomRole Role /* Entrance, Exit, Normal, Special, Secret */; }
@@ -706,13 +728,14 @@ public sealed class ItemPlacement { Pos Cell; string ItemId; PlacementSource Sou
 
 public sealed class IdentifyState
 {
-    IReadOnlyDictionary<string,string> AssignedName;             // 이슬·부적 ItemId → 색/무늬 ID
+    IReadOnlyDictionary<string,string> AssignedName;             // 이슬·부적 ItemId → 색/무늬 ID (직렬화 = 아이템 정의 순서)
     bool IsIdentified(string itemId);                            // 미확인 대상이 아니면 항상 true
     IReadOnlyList<string> IdentifiedIds;                         // 정의 순서
 }
 
 public sealed class GenState
 {
+    // 사전 계열 직렬화 순서(W-07, DS-20): RoomDecks·TrapDecks = regions.json 정의 순서, GuaranteeRemaining = 묶음·아이템 정의 순서
     IReadOnlyDictionary<string, Deck> RoomDecks;                 // 지역 ID → 일반 방 종류 덱
     Deck SpecialRoomDeck;
     IReadOnlyDictionary<string, Deck> TrapDecks;                 // 지역 ID → 함정 덱
@@ -721,7 +744,7 @@ public sealed class GenState
     int LampFloor; bool LampPlaced;
     GenState Clone();                                            // 다시 생성 복원용
 }
-public sealed class ItemDeckState { Deck Category; IReadOnlyDictionary<ItemCategory, Deck> Kinds; ItemDeckState Clone(); }
+public sealed class ItemDeckState { Deck Category; IReadOnlyDictionary<ItemCategory, Deck> Kinds /* 직렬화 = categoryDeck 순서 */; ItemDeckState Clone(); }
 
 public sealed class LearnRequest { int MemberId; string MoveId; }
 public sealed class ItemChoice { string ItemId; IReadOnlyList<ChoiceRef> Candidates; GameTime ReadAt; }
@@ -746,9 +769,9 @@ public static class WorldJson
 ```
 (역방향 `World` 복원은 `Save/WorldDecoder`(P10). P10의 왕복 시험이 두 쪽이 맞는지 지킨다.)
 
-## IC-08 `RuleSet`·확장 지점·설치 partial (`SpiritDepths.Core.World` P03, 설치 선언 `SpiritDepths.Core.Session` P04)
+## IC-08 `RuleSet`·확장 지점·설치 partial (`SpiritDepths.Core.State` P03, 설치 선언 `SpiritDepths.Core.Session` P04)
 
-이 절의 모든 인터페이스와 `ICombatRules`(IC-10a)·`IStatusRules`(IC-10b)·`IFloorBuilder`(IC-12)·`RuleOrder`·`ActionKind`·`StatusApplyResult`는 **파일이 `Core/World/`에 있다(P03)**. 구현만 각 모듈 작업이 한다.
+이 절의 모든 인터페이스와 `ICombatRules`(IC-10a)·`IStatusRules`(IC-10b)·`IFloorBuilder`(IC-12)·`RuleOrder`·`ActionKind`·`StatusApplyResult`는 **파일이 `Core/State/`에 있다(P03)**. 구현만 각 모듈 작업이 한다.
 
 ```csharp
 public sealed class RuleSet : IBehaviourCatalog
@@ -778,6 +801,10 @@ public sealed class RuleSet : IBehaviourCatalog
     public IDictionary<string, IItemEffect> ItemEffects { get; } // ItemId → 행동
     public IList<IBehaviourCatalog> SubCatalogs { get; }         // 모듈 내부 등록표(상태·함정·페인터·보스 스크립트)
     public bool Has(BehaviourKind kind, string id);              // IBehaviourCatalog
+
+    // 설치 표시 (AD-23, 리뷰 002 M-11): 구현 없는 partial void는 조용히 사라지므로 설치 여부를 눈에 보이게 한다
+    public IReadOnlyList<string> InstalledModules { get; }       // 설치 순서
+    public void MarkInstalled(string module);                    // 같은 이름 두 번 또는 Frozen 뒤 → InvalidOperationException
 }
 
 // ---- Order 상수 (RuleOrder 정적 클래스, const int) ----
@@ -811,7 +838,7 @@ public interface IStatModifierSource
 }
 // StatCalculator: 4·5·6단계는 단계마다 AddFor 합을 더하고(6단계 뒤 최소 0), 7단계는 PercentFor를 모두 곱한 뒤 한 번 내림(AD-18).
 
-/// 행동 종류 (비용 배율·로그). World에 둔다 — IStatusRules가 쓰므로(순환 방지).
+/// 행동 종류 (비용 배율·로그). State에 둔다 — IStatusRules가 쓰므로(순환 방지).
 public enum ActionKind { Move, Attack, Item, Wait, Search, Other }
 public enum StatusApplyResult { Applied, Restarted, IgnoredWeaker, Immune, DazeImmune }
 
@@ -870,7 +897,7 @@ namespace SpiritDepths.Core.Session
 {
     public static partial class RuleSetFactory
     {
-        public static RuleSet CreateDefault();   // CreateBare → InstallSession(기본 명령·FallbackFloorBuilder·Terrain 소스) → 아래 partial 순서대로 → Freeze
+        public static RuleSet CreateDefault();   // CreateBare → InstallSession(기본 명령·FallbackFloorBuilder·Terrain 소스, MarkInstalled("session")) → 아래 partial 순서대로 → Freeze
         static partial void InstallCombat(RuleSet r);     // P05  Core/Rules/Combat/CombatInstall.cs
         static partial void InstallStatus(RuleSet r);     // P05  Core/Rules/Status/StatusInstall.cs
         static partial void InstallMoves(RuleSet r);      // P05  Core/Rules/Moves/MovesInstall.cs
@@ -887,7 +914,8 @@ namespace SpiritDepths.Core.Session
 }
 ```
 
-- 설치 파일은 `namespace SpiritDepths.Core.Session { public static partial class RuleSetFactory { static partial void InstallX(RuleSet r) { … } } }` 한 개 메서드만 담는다. 본문은 자기 모듈의 공개/internal 클래스를 만들어 `r`에 넣는 것뿐.
+- 설치 파일은 `namespace SpiritDepths.Core.Session { public static partial class RuleSetFactory { static partial void InstallX(RuleSet r) { r.MarkInstalled("x"); … } } }` 한 개 메서드만 담는다. 본문은 첫 줄 `MarkInstalled` + 자기 모듈의 공개/internal 클래스를 만들어 `r`에 넣는 것뿐.
+- 설치 이름(= `MarkInstalled` 인자, 소문자): `session`(P04), `combat`·`status`·`moves`(P05), `ai`(P06), `gen`(P07), `growth`·`recruit`·`inventory`(P08), `items`·`survival`·`traps`(P09), `boss`(P10). 각 작업은 `RuleSetFactory.CreateDefault().InstalledModules`에 자기 이름이 있음을 시험하고, P11이 13개 전부를 단언한다.
 - 명령 처리기 소유: P04 `Move`·`Wait`·`Rest`·`Descend`·`Travel` / P05 `UseMove` / P06 `SetPartyMode`·`Focus` / P08 `PickUp`·`Drop`·`UseItem`·`ChooseItemTarget`·`Release`·`LearnChoice` / P09 `Throw`·`Equip`·`Unequip`·`Search`. 처리기가 없는 명령 → `NotSupported`.
 - 기술 효과 소유: P05 `status`·`selfStatus`·`healPct`·`drain` / P10 `summon`. 아이템 효과: P08 `bond_ribbon` / P09 나머지 전부.
 
@@ -908,7 +936,7 @@ public sealed class TerrainStatSource : IStatModifierSource { /* Order 500, 물 
 ### IC-09b 이동 (`SpiritDepths.Core.Rules.Movement`, P04)
 
 ```csharp
-// ActionKind는 World(IC-08)에 있다.
+// ActionKind는 State(IC-08)에 있다.
 public static class ActionClock
 {
     /// NextTime += baseQuarters × (빠른 종 && kind==Move ? 50 : 100)% × Status.CostPercent(c, kind)% (모두 정수, 0.25 단위로 나누어떨어짐 보장)
@@ -923,18 +951,19 @@ public static class MovePolicy                                  // C-05 / AD-09
     public static Func<Pos, bool> ForTravel(World w);                        // 벽·숨은 비밀 문·보이는 야생·드러난 함정·기억/시야 밖 칸 (동료는 통과)
 }
 
-public static class Movement
+public static class MovementRules                               // 이름이 Movement가 아닌 이유: 네임스페이스 Rules.Movement (AD-20)
 {
     public static RejectReason ValidateHeroMove(World w, Dir d); // Blocked / Icebound (R-003)
-    public static void HeroMove(World w, Dir d);                 // 빈 칸 → Step, 동료 → Swap, 야생 → Rules.Combat.Bump
+    public static void HeroMove(World w, Dir d);                 // 빈 칸 → Step, 동료 → Swap, 야생 → w.Rules.Combat.Bump
     public static bool Step(World w, Creature c, Dir d);         // AI용 한 걸음(검사 포함). 문·풀·물·리스너 처리, 시각은 호출자가 ActionClock
-    public static void Teleport(World w, Creature c, Pos to);    // 순간이동(리스너 호출, MoveKind.Teleport)
+    public static void Teleport(World w, Creature c, Pos to);    // 순간이동: 도착 칸에서 들어섬 처리 전체(아래 순서, MoveKind.Teleport)
     public static StepDecision Approach(World w, Creature c, Pos goal, Func<Pos, bool> policy);   // StepPlanner 감싸기
     public static void PlaceArrivals(World w);                   // R-019: 주인공 = 입구, 동료 영입 순으로 후보 칸
 }
 ```
 
-- 칸에 들어설 때 처리 순서(`Step`/`Swap`/`Teleport` 공통): 위치 변경 → 문 열림·닫힘(이전 칸 문이 비면 닫힘) → 키 큰 풀 → 짧은 풀 → 얕은 물(그을음 제거: `Rules.Status.Remove(c, "burn", Water)`) → 파티 시야 갱신 → `MovementListeners`(함정 → 샘터 → 수동 발견).
+- 칸에 들어설 때 처리 순서(`Step`/`Swap`/`Teleport` 공통): 위치 변경 → 문 열림·닫힘(이전 칸 문이 비면 닫힘) → 키 큰 풀 → 짧은 풀 → 얕은 물(그을음 제거: `w.Rules.Status.Remove(w, c, "burn", RemoveReason.Water)`) → 파티 시야 갱신 → `MovementListeners`(함정 → 샘터 → 수동 발견).
+- **리스너 루프 중단 규칙(AD-26, 리뷰 002 M-09)**: 리스너 하나가 끝날 때마다 `c`가 아직 살아 있고, `c.Pos == to`이고, 런이 끝나지 않았는지 본다. 하나라도 아니면 남은 리스너를 부르지 않는다. 순간이동 함정이 리스너 안에서 `Teleport`를 부르면 도착 칸에서 들어섬 처리 전체(리스너 포함)가 **중첩으로 한 번** 돌고, 바깥 루프는 그 뒤 위치가 `to`가 아니므로 멈춘다. 그래서 샘터·수동 발견은 도착 칸에서만, 각각 한 번만 일어난다(R-025 "순간이동이면 도착 칸에서"). 리스너는 기준 칸으로 언제나 `c.Pos`(= 그 호출의 `to`)를 쓴다.
 
 ### IC-09c 세션 (`SpiritDepths.Core.Session`, P04)
 
@@ -989,7 +1018,7 @@ public static class Texts                                       // 한국어 고
 ### IC-10a 전투 (`SpiritDepths.Core.Rules.Combat`, P05)
 
 ```csharp
-public interface ICombatRules                                   // World/RuleSet에 정의 (P03), 구현 CombatRules (P05)
+public interface ICombatRules                                   // State/RuleSet 옆에 정의 (P03), 구현 CombatRules (P05)
 {
     void Bump(World w, Creature attacker, Creature target);      // 기본 공격(이동 명령에서). 시각 1.0
     void ApplyDamage(World w, Creature target, int amount, HpCause cause, Creature source, bool deferFaint);
@@ -1010,14 +1039,23 @@ public static class MoveUse
     public static RejectReason Validate(World w, Creature user, int slot, Pos? target);      // NoMove / OnCooldown / NoTarget (R-008)
     public static RejectReason ValidateMove(World w, Creature user, string moveId, Pos? target); // AI·보스용(기술 ID로)
     public static IReadOnlyList<Creature> Targets(World w, Creature user, MoveDef move, Pos? target); // 굴림 순서대로 정렬된 대상
-    public static void Execute(World w, Creature user, string moveId, Pos? target);          // ①~③ + 재사용 + 쓰러짐 처리 + 시각 1.0
+    public static void Execute(World w, Creature user, string moveId, Pos? target);          // ①~③ + 재사용 + 쓰러짐 처리 + 시각 1.0 + 직전 조준 대상 기록
+}
+
+/// 기술 모양별 범위·대상 칸 (리뷰 002 정리: Moves가 Combat을 참조하므로 모양 계산은 Combat에 둔다 — AD-29)
+public static class MoveShapes
+{
+    public static IReadOnlyList<Pos> Area(World w, Creature user, MoveDef move, Pos? target);     // 연출용 칸(직선·퍼짐 범위)
+    public static bool InRange(World w, Creature user, MoveDef move, Pos target);
 }
 ```
+
+- **`World.LastHeroTargetId`(AD-27, 리뷰 002 M-08)**: `MoveUse.Execute`만 쓴다. `user`가 주인공이고 기술 모양이 근접·탄·줄기이며 명령의 조준 칸(`target`)에 Execute 시작 시점에 야생이 있으면 그 야생의 Id로 바꾼다(명중·빗나감·처치 여부와 무관 — "노린" 대상). 퍼짐·자신·아군·소환, 조준 칸에 야생이 없음, 기본 공격(`Move`로 부딪힘)은 값을 바꾸지 않는다. 생물이 사라지거나 층이 바뀌어도 지우지 않는다(Id는 재사용되지 않고, `Targeting.ForMove`는 현재 후보가 아닌 Id를 없는 것으로 본다). P05가 이 규칙을 시험하고 P11 `Targeting`(F-022 AC-02)이 읽는다.
 
 ### IC-10b 상태 (`SpiritDepths.Core.Rules.Status`, P05)
 
 ```csharp
-public interface IStatusRules                                   // World/RuleSet에 정의 (P03), 구현 StatusRules (P05)
+public interface IStatusRules                                   // State/RuleSet 옆에 정의 (P03), 구현 StatusRules (P05)
 {
     StatusApplyResult Apply(World w, Creature target, string statusId, int amount, Creature source); // 면역·보스 절반·멍함 면역·다시 적용(R-009)
     void Remove(World w, Creature target, string statusId, RemoveReason reason);
@@ -1027,7 +1065,7 @@ public interface IStatusRules                                   // World/RuleSet
     int CostPercent(World w, Creature c, ActionKind kind);       // 신속 50 × 둔화 200 / 100
     bool IsImmune(World w, Creature c, string statusId);
 }
-// StatusApplyResult는 World(IC-08)에 있다.
+// StatusApplyResult는 State(IC-08)에 있다.
 
 public interface IStatusBehaviour                               // 상태 ID별 (Rules/Status 내부 등록표)
 {
@@ -1047,18 +1085,14 @@ public interface IStatusBehaviour                               // 상태 ID별 
 ### IC-10c 기술 효과 (`SpiritDepths.Core.Rules.Moves`, P05)
 
 ```csharp
-public static class MoveShapes
-{
-    public static IReadOnlyList<Pos> Area(World w, Creature user, MoveDef move, Pos? target);     // 연출용 칸(직선·퍼짐 범위)
-    public static bool InRange(World w, Creature user, MoveDef move, Pos target);
-}
+// MoveShapes는 IC-10a(Rules.Combat)에 있다. 이 모듈은 IMoveEffect 구현과 등록만 가진다.
 // 등록 효과 Type: "status"(대상, 확률), "selfStatus"(자신, 확률 없음), "healPct"(아군 대상 최대HP×pct/100, 최소 1), "drain"(대상이 실제로 잃은 HP×pct/100)
 ```
 
 ### IC-10d 성장 (`SpiritDepths.Core.Rules.Growth`, P08)
 
 ```csharp
-public static class Growth
+public static class GrowthRules                                 // 이름이 Growth가 아닌 이유: 네임스페이스 Rules.Growth (AD-20)
 {
     public static int KillExp(int receiverLevel, int wildLevel, ProgressionDef p);  // floor((2+Lv)×감쇠/100)
     public static void GiveExp(World w, Creature member, int amount);              // 레벨업 끝까지·동료 상한(주인공 현재 Lv)·Lv20·진화·배우기 큐 적재
@@ -1073,7 +1107,7 @@ public static class Growth
 ### IC-10e 영입 (`SpiritDepths.Core.Rules.Recruit`, P08)
 
 ```csharp
-public static class Recruit
+public static class RecruitRules                                // 이름이 Recruit가 아닌 이유: 네임스페이스 Rules.Recruit (AD-20)
 {
     public static int Chance(World w, Creature wild);            // R-015 확률 (정보 보기도 같은 값, F-020 AC-03)
     public static bool IsRecruitable(Creature wild);             // 보스·소환물·Recruitable=false → false
@@ -1116,7 +1150,7 @@ public static class ItemRules        // Rules.Items
     public static Pos BlinkDestination(World w);                 // 순간이동 부적 칸(대체 규칙 포함, F-013 AC-24)
 }
 public sealed class KnotStatSource : IStatModifierSource { }    // Order 400
-public sealed class LampReviver : IReviver { }
+public sealed class LampReviver : IReviver { }                  // HP = max(1, 최대 HP × items.json revival_lamp.params.hpPct / 100) (AD-29)
 
 public static class SurvivalRules    // Rules.Survival
 {
@@ -1129,7 +1163,8 @@ public static class TrapRules        // Rules.Traps
     public static void Search(World w);                          // 거리 3, 굴림 없음, 시각 2.0
     public static void Reveal(World w, Pos cell, RevealReason r);
 }
-// MovementListeners: TrapTriggerListener(100, 파티원만), ManualDiscoveryListener(300, 주인공만, (y,x) 순 d100 ≤ 25)
+// MovementListeners: TrapTriggerListener(100, 파티원만), ManualDiscoveryListener(300, 주인공만, c.Pos 기준 (y,x) 순 d100 ≤ 25)
+// 순간이동 함정: TrapTriggerListener가 MovementRules.Teleport를 부른다 → 도착 칸에서 리스너 전체가 중첩으로 돌고 바깥 루프는 멈춘다(IC-09b 중단 규칙, AD-26)
 ```
 
 ### IC-10h 보스 (`SpiritDepths.Core.Rules.Boss`, P10)
@@ -1148,7 +1183,7 @@ public sealed class BossRules : IBossRules { }                  // 보스 종 ID
 ```csharp
 public sealed class WildBrain : IAiBrain { }      // "wild": R-017 표 + AD-08 + 특성 도망·겁먹음
 public sealed class AllyBrain : IAiBrain { }      // "ally": R-016 1~5단계
-public sealed class BossBrain : IAiBrain { }      // "boss": 자는 중/쫓음만, Rules.Boss.TryScriptedAction 먼저
+public sealed class BossBrain : IAiBrain { }      // "boss": 자는 중/쫓음만, w.Rules.Boss.TryScriptedAction 먼저
 
 public static class ActionScoring                // R-018
 {
@@ -1184,7 +1219,7 @@ public static class AlarmRules
 ## IC-12 생성 (`SpiritDepths.Core.Gen`, P07)
 
 ```csharp
-public interface IFloorBuilder                                  // World/RuleSet에 정의 (P03)
+public interface IFloorBuilder                                  // State/RuleSet 옆에 정의 (P03)
 {
     void SetupRun(World w);                                      // 런 준비: GenState 덱·보장 남은 수·등잔 층·드롭 덱·미확인 배정(Setup 흐름). 시작 가방·빛은 NewRun(P04)이 콘텐츠에서 넣음
     FloorState Build(World w, int floor);                        // 층 생성 흐름 (시도 반복 포함). 생성 야생은 World에 추가, NextTime = 도착 시각 + 1
@@ -1192,7 +1227,7 @@ public interface IFloorBuilder                                  // World/RuleSet
 
 public sealed class DungeonGenerator : IFloorBuilder { }
 public interface IRoomPainter { string RoomTypeId { get; } void Paint(PaintContext ctx, RoomInfo room); }   // 9종 등록
-public sealed class PaintContext { Grid Grid; RngStream Rng; ContentDb Content; FloorDef Floor; /* + 배치 도우미 */ }
+public sealed class PaintContext { TileGrid Grid; RngStream Rng; ContentDb Content; FloorDef Floor; /* + 배치 도우미 */ }
 
 public static class FloorConstraints
 {
@@ -1209,13 +1244,19 @@ public sealed class RespawnPhase : ITimePhase { }               // Order 400, a+
 
 public static class GenPreview                                 // Sim·시험용: 플레이 없이 층 1..N 연속 생성
 {
-    public static IReadOnlyList<FloorState> Generate(ContentDb db, RuleSet rules, uint seed, string starterId, int upToFloor);
+    public static IReadOnlyList<PreviewFloor> Generate(ContentDb db, RuleSet rules, uint seed, string starterId, int upToFloor);
+}
+public sealed class PreviewFloor                               // 리뷰 002 W-01: 생성 야생도 함께 돌려준다
+{
+    public FloorState Floor { get; }
+    public IReadOnlyList<Creature> Wilds { get; }              // 그 층 생성 직후의 야생, Id 순 = 초기 → 둥지 → 보물방 순
 }
 ```
 
 ## IC-13 시험 구성 API (`SpiritDepths.Core.Testing`, P04)
 
 FEATURE_SPECS "공통 표기"를 그대로 옮긴다. 시험은 `using SpiritDepths.Core.Testing;`.
+`ScenarioBuilder`는 상태를 IC-07의 internal API로 만든다(같은 어셈블리). 메서드 `Bag(…)`이 클래스 안에서 상태 타입 `Bag`을 가리므로 `ScenarioBuilder.cs`는 `using BagState = SpiritDepths.Core.State.Bag;` 별칭으로 그 타입을 쓴다(AD-20, scratch 컴파일 확인).
 
 ```csharp
 public sealed class ScenarioBuilder
@@ -1246,6 +1287,12 @@ public sealed class ScenarioBuilder
     public ScenarioBuilder Identified(params string[] itemIds);
     public ScenarioBuilder Mode(PartyMode mode);
     public ScenarioBuilder Respawn(bool on);
+    //   기본 꺼짐(Room). on이면 FloorState: RespawnEnabled = true, RespawnsDone = 0,
+    //   SpawnDeck = Floor(n)의 floors.json spawnDeck으로 새로 만든 덱(Starter로 @unchosen 해석; 보스 층·덱 없음 → ArgumentException),
+    //   InitialWildCount = Build 시점의 야생 Put 수(소환물 제외), ArrivalTime = 시작 시각 Time(t).
+    public ScenarioBuilder Spawning(int initialWilds, double arrivalTime);
+    //   리뷰 002 M-06: Respawn(true) + InitialWildCount·ArrivalTime을 직접 지정(살아 있는 야생 수는 Put으로 따로 정함).
+    //   예 F-012 AC-04: .Spawning(4, 0) + 야생 Put 3 → 시각 60 출현. AC-05: .Spawning(n, 12.5) → 검사 시각 73, 133, …
     public ScenarioBuilder Roll(params int[] values);            // Roll(a, b, …): 진행 흐름 d100·V 강제 (AD-17)
     public ScenarioBuilder ApplyAt(double t, PutSpec who, string statusId, int amount);   // C-06: 시각 t의 ① 앞에 R-009 적용
 
@@ -1261,7 +1308,7 @@ public sealed class ScenarioBuilder
     public ScenarioBuilder MoveHero(int x, int y);
     public ScenarioBuilder MoveCreature(int id, int x, int y);
 
-    public GameSession Build();                                  // 구성 → 검증(겹침·벽 위 생물·주인공 1) → Start(). 시작 이벤트는 session.LastResult
+    public GameSession Build();                                  // 구성 → 검증(겹침·벽 위 생물·주인공 1, 위반 → InvalidOperationException) → Start(). 시작 이벤트는 session.LastResult
     public GameSession BuildWithoutStart();                      // Start 전 상태 (턴 엔진 시험용)
 }
 
@@ -1294,7 +1341,9 @@ public sealed class SessionTestHooks                             // session.Test
     public StepResult WaitUntil(double t);                       // 주인공 Wait 반복 (시각 ≥ t인 주인공 차례까지)
     public StepResult Repeat(Command c, int times);
     public PutSpec Spawn(string speciesId, int level, Side side, int x, int y);   // 진행 중 추가 (다음 Submit 전에 반영)
-    public void SetHp(int creatureId, int hp);
+    public void SetHp(int creatureId, int hp);                   // 1 ≤ hp ≤ MaxHp만(그 밖 → ArgumentOutOfRangeException). 이벤트·리스너·쓰러짐 없음
+    public void Remove(int creatureId);                          // 생물을 조용히 없앰(이벤트·경험치·드롭·매듭 떨굼 없음, 주인공 → InvalidOperationException).
+                                                                 // "살아 있는 야생 3" 같은 상태 구성용 (리뷰 002 M-06)
 }
 ```
 
@@ -1317,6 +1366,8 @@ public sealed class SessionTestHooks                             // session.Test
 | `Roll(a, b, …)` | `b.Roll(a, b, …)` / `s.Testing.Roll(…)` |
 | `NewRun(seed, 스타터)` | `GameSession.NewRun(db, seed, "sparknut")` 또는 `GameHost.NewRun`(저장·기록이 필요한 AC) |
 | 가방·빛·시각·식별 | `b.Bag(…)`, `b.Light(n)`, `b.Time(t)`, `b.Identified(…)` |
+| "도착 시각 a, 초기 n" (재출현, F-012) | `b.Floor(k).Spawning(n, a)` (+ 야생 `Put`으로 살아 있는 수) |
+| "야생 하나가 이미 쓰러져 없음" | `s.Testing.Remove(id)` |
 | "10층에서 벼락종게…" | `ScenarioBuilder.FromNewRun(db, 1, "sparknut", floor: 10).FindFirst("bellcrab").Hp(1).Phase(2)` |
 | "거부(사유)" | `Assert.AreEqual(RejectReason.X, r.Reject)` + 명령 전후 `Fingerprint()` 같음 |
 
@@ -1354,7 +1405,7 @@ public sealed class Profile
 {
     public int TotalRuns { get; internal set; }  public int Wins { get; internal set; }
     public IReadOnlyDictionary<string,int> WinsByStarter { get; }
-    public int BestFloor { get; internal set; }
+    public int BestFloor { get; internal set; }                  // WinsByStarter 직렬화 = 스타터 순서, 세 종 항상 (W-07, DS-21)
     public IReadOnlyList<RunRecord> Recent { get; }              // 최근 10, 새 것 먼저
     public IReadOnlyList<string> GuidesSeen { get; }             // G01~ 순서
     public bool GuidesEnabled { get; internal set; }
@@ -1480,7 +1531,9 @@ public sealed class BalanceSummary { /* §13.1 각 지표 값 + 목표 범위 + 
 public static class BalanceReport { public static BalanceSummary Aggregate(IReadOnlyList<BotRunResult> runs); }
 ```
 
-## IC-17 미디어 (`SpiritDepths.Core.Media`, P12) — Runtime 전용 자료 해석기, 규칙 모듈은 참조 금지
+## IC-17 미디어 (`SpiritDepths.Core.Media`, P12) — Runtime 전용 자료 해석기
+
+의존: Util, Json, Content(읽기 전용 — 필수 그림 ID를 `ContentDb`에서 얻음). 어떤 Core 모듈도 `Media`를 참조하지 않는다(AD-28, 리뷰 002 M-10).
 
 ```csharp
 public sealed class PixelSprite { string Id; int Width; int Height; IReadOnlyList<int[]> Frames /* 팔레트 인덱스, −1 투명, 행 우선 위→아래 */; IReadOnlyList<uint> Palette /* 0xRRGGBBAA */; IReadOnlyList<char> RecolorKeys; }
@@ -1504,43 +1557,162 @@ public static class Synth
 }
 public static class MediaValidator
 {
-    public static IReadOnlyList<string> Validate(PixelArtLibrary art, AudioLibrary audio, ContentDb content);   // DS-31·DS-32 필수 목록
+    public static IReadOnlyList<string> Validate(PixelArtLibrary art, AudioLibrary audio, ContentDb content);   // DS-31·DS-32 필수 목록 (종·아이템·속성·상태·함정·지역 팔레트·음악 ID는 content에서)
 }
 ```
 
 ## IC-18 Runtime 계약 (`SpiritDepths.Runtime.*`)
 
+UI는 IMGUI다(AD-11 개정). 이 절은 P12가 만드는 앱·시험 접점·설치·IMGUI 바탕, P14가 만드는 배치 함수, P15가 쓰는 창 등록을 정한다.
+아래 Runtime 시그니처는 Unity 타입(`MonoBehaviour`, `Rect`, `Font`)을 쓰므로 scratch에서는 그 타입을 흉내 낸 스텁으로 C# 모양(설치 partial + 명시 `Install`, 정적 `Boot`, 이름 충돌)만 컴파일 확인했다.
+
 ```csharp
 namespace SpiritDepths.Runtime.Systems   // P12
+
+/// 앱 구성 (리뷰 002 M-12). Bootstrap은 Default(), PlayMode 시험은 ForTests(…)를 쓴다.
+public sealed class AppOptions
+{
+    public ISaveStore Store;                     // null → FileSaveStore.Default()
+    public IContentSource Content;               // null → Resources "Content/<이름>" (ContentBoot)
+    public bool AutoUpdate = true;               // false → Update()는 아무것도 안 함. 시험이 ProcessFrame(frame, dt)로 진행
+    public uint? Seed;                           // 새 런 시드 고정. null → Runtime이 시각에서 만듦(Core 결정성과 무관)
+    public string TemporaryStarterId = "sparknut";   // 화면 설치(P14) 전 임시 진입 스타터
+    public string ShotDirectory;                 // null이 아니면 Boot 뒤 ShotTour 시작(Default()는 명령줄 -origami-shots에서 채움)
+    public static AppOptions Default();
+    public static AppOptions ForTests(ISaveStore store = null);   // store null → new MemorySaveStore(); AutoUpdate = false; Seed = 1; ShotDirectory = null
+}
+
 public sealed class GameApp : MonoBehaviour
 {
-    public static GameApp Current { get; }                       // Runtime의 유일한 정적 접근점 (PlayMode 시험용)
-    public AppContext Context { get; }
-    public void ProcessFrame(InputFrame frame);                  // 시험이 입력을 넣는 곳
-    public bool IsPlaying { get; }                               // 이벤트 재생 중
+    public static GameApp Current { get; }       // 마지막으로 Boot된 앱(파괴되면 null). Runtime의 유일한 정적 가변 상태
+    /// 유일한 생성 경로. 이미 Current가 있으면 그 GameObject를 즉시 비활성화한 뒤 Destroy(Bootstrap이 만든 앱도 교체됨).
+    /// 순서: "[GameApp]" GameObject(DontDestroyOnLoad) + GameApp + UiRoot → 콘텐츠 로드(오류면 오류 화면, Services.ContentErrors)
+    ///       → GameHost(options.Store) → SpriteBank·SoundBoard·EventPlayer·BoardView·WindowHost → AppWiring.Install(Services)
+    ///       → Services.Screens != null ? Screens.ShowTitle() : 임시 진입(새 런, 경고 로그 1줄) → ShotDirectory면 ShotTour.Begin.
+    /// options null → ArgumentNullException.
+    public static GameApp Boot(AppOptions options);
+    public AppServices Services { get; }
+    public void ProcessFrame(InputFrame frame, float dt);   // Update가 부르는 것과 같은 한 프레임(입력 → 명령 → 재생 → UiRoot.Refresh). 시험의 입력·시간 주입점
+    public bool IsPlaying { get; }               // 이벤트 재생 중
+    /// 시험·ShotTour용: ScenarioBuilder로 만든 세션을 GameHost.Attach로 감싼 호스트로 바꾼다. 재생 큐를 비우고 BoardView.SyncFromWorld,
+    /// 그 뒤 Screens?.OnHostAttached(host)(끝난 런 → 결과 화면, 아니면 게임 화면). host null → ArgumentNullException.
+    public void AttachHost(GameHost host);
 }
-public sealed class AppContext
+
+public sealed class AppServices                  // 이름이 AppContext가 아닌 이유: System.AppContext와 CS0104 (AD-20, W-05)
 {
-    ContentDb Content; GameHost Host; SpriteBank Sprites; SoundBoard Sound; WindowHost Windows; EventPlayer Player; BoardView Board;
-    event Action<StepResult> StepPlayed;                         // 재생 시작 시 알림 (HUD 갱신)
+    public AppOptions Options { get; }
+    public ContentDb Content { get; }            // 로드 실패면 null
+    public IReadOnlyList<ContentError> ContentErrors { get; }   // 비어 있으면 정상
+    public GameHost Host { get; }                // AttachHost가 바꿈
+    public SpriteBank Sprites { get; }  public SoundBoard Sound { get; }  public WindowHost Windows { get; }
+    public EventPlayer Player { get; }  public BoardView Board { get; }  public UiRoot Ui { get; }
+    public IScreenFlow Screens { get; set; }     // P14 설치가 넣음. null = 화면 미설치(임시 진입)
+    public IList<ShotPose> ShotPoses { get; }    // 설치 파일들이 장면을 더함(P12 "board", P14, P15)
+    public IReadOnlyList<string> InstalledModules { get; }      // AD-23
+    public void MarkInstalled(string module);    // 같은 이름 두 번 → InvalidOperationException
+    public event Action<StepResult> StepPlayed;  // 재생 시작 시 알림 (HUD 갱신)
 }
-public readonly struct InputFrame { /* 눌린 키 비트(GameKey), 마우스 칸, 왼/오른 클릭, 휠 */ }
-public enum WindowId { Bag, ItemMenu, Party, ItemChoice, LearnChoice, ReleaseConfirm, EscMenu, Settings, Info, Cursor, Log, Records }
-public interface IWindow { WindowId Id { get; } bool IsOpen { get; } void Open(object arg); void Close(); bool HandleInput(InputFrame f); /* 먹었으면 true */ bool IsModal { get; } }
-public sealed class WindowHost { void Register(IWindow w); void Open(WindowId id, object arg = null); bool AnyModalOpen { get; } }   // 등록 안 된 창 Open → 무시(경고 1회)
+
+public interface IScreenFlow                     // P12 정의, P14 구현
+{
+    void ShowTitle();                            // Boot 직후
+    void OnHostAttached(GameHost host);          // AttachHost 뒤
+    void OnRunEnded(StepResult r);               // RunEnded 이벤트 재생이 끝난 뒤 → 결과 화면
+}
+
+/// 설치 진입점 (리뷰 002 M-11). Install은 GameApp.Boot만 부른다. 구현 없는 partial은 사라지므로 설치 여부는 InstalledModules로 시험한다.
 public static partial class AppWiring
 {
-    static partial void InstallScreens(AppContext ctx);          // P14 Scripts/UI/Screens/ScreensInstall.cs (없으면 임시 진입: 바로 새 런)
-    static partial void InstallWindows(AppContext ctx);          // P15 Scripts/UI/Windows/WindowsInstall.cs
+    internal static void Install(AppServices s);                 // InstallScreens(s); InstallWindows(s);  (P12)
+    static partial void InstallScreens(AppServices s);           // P14 Scripts/UI/Screens/ScreensInstall.cs: s.MarkInstalled("screens"); s.Screens = …; s.Ui.Register(…); 장면 등록
+    static partial void InstallWindows(AppServices s);           // P15 Scripts/UI/Windows/WindowsInstall.cs: s.MarkInstalled("windows"); s.Windows.Register(…); 장면 등록
+}
+
+public sealed class FileSaveStore : ISaveStore
+{
+    public FileSaveStore(string rootDirectory);  // 폴더가 없으면 만들고, 남은 *.json.tmp를 지운다(ARCHITECTURE §8 쓰기 순서)
+    public static FileSaveStore Default();       // 에디터(Application.isEditor): temporaryCachePath/EditorSave, 플레이어: persistentDataPath
+    public string RootDirectory { get; }
+}
+
+public readonly struct InputFrame { /* 눌린 키 비트(GameKey), 마우스 칸, 왼/오른 클릭, 휠 */ }
+public enum WindowId { Bag, ItemMenu, Party, ItemChoice, LearnChoice, ReleaseConfirm, EscMenu, Settings, Info, Cursor, Log, Records }
+public interface IWindow : IUiLayer { WindowId Id { get; } bool IsOpen { get; } void Open(object arg); void Close(); bool HandleInput(InputFrame f); /* 먹었으면 true */ bool IsModal { get; } }
+public sealed class WindowHost { void Register(IWindow w) /* UiRoot 레이어로도 등록 */; void Open(WindowId id, object arg = null); bool AnyModalOpen { get; } }   // 등록 안 된 창 Open → 무시(경고 1회)
+
+// ---- IMGUI 바탕 (P12) ----
+public enum UiItemKind { Panel, Label, Button, Bar, Icon }
+public sealed class UiItem
+{
+    public string Name;                          // 아래 이름 표(시험이 찾음). 장식이면 null
+    public UiItemKind Kind;
+    public Rect Rect;                            // 화면 픽셀, 왼쪽 위 원점 (GUI 좌표)
+    public string Text;                          // 표시 문자열(한국어). Bar·Icon은 선택
+    public bool Visible = true, Enabled = true;
+    public float Fill;                           // Bar: 0..1
+    public string SpriteKey;                     // Icon: SpriteKeys(IC-17)
+    public int Style;                            // UiSkin 스타일 번호(P14). 0 = 기본
+    public Action OnClick;                       // Button
+}
+public interface IUiLayer
+{
+    int Order { get; }                           // 그리기 순서: 화면 100, HUD 200, 창 300, 모달 400, 알림 500, 오류 900
+    bool Visible { get; }
+    void Build(int screenWidth, int screenHeight, IList<UiItem> into);   // Refresh 때(OnGUI 밖) 항목을 추가. 문자열은 상태가 바뀔 때만 다시 만든다
+}
+public sealed class UiRoot : MonoBehaviour      // 게임의 유일한 OnGUI. 항목을 Order 순서로 그리기만 한다(GUILayout 금지)
+{
+    public void Register(IUiLayer layer);
+    public void Refresh();                       // ScreenSize로 레이어 Build → Items 교체. GameApp.ProcessFrame 끝에서 부름
+    public IReadOnlyList<UiItem> Items { get; }
+    public UiItem Find(string name);             // 보이는 항목 중 그 이름(위 레이어 우선), 없으면 null
+    public bool Click(string name);              // 보이고 Enabled인 Button의 OnClick 실행(OnGUI의 GUI.Button과 같은 동작). 없으면 false
+    public Vector2Int ScreenSize { get; set; }   // 기본 (Screen.width, Screen.height). 시험이 지정 가능
+    public Font Font { get; }                    // KoreanFont.TryCreate 결과, 실패면 null(기본 글꼴)
+    public int OnGuiPasses { get; }              // OnGUI가 실제로 그린 횟수(배치 모드 에디터는 0일 수 있음 — 시험은 이것에 기대지 않음)
+}
+internal static class KoreanFont                 // 정적 캐시 없음: UiRoot가 한 번 만들고 OnDestroy에서 Destroy
+{
+    public static Font TryCreate(int size);      // 후보 Malgun Gothic → Apple SD Gothic Neo → Noto Sans CJK KR → NanumGothic → Arial 중 설치된 것만
+                                                 // Font.CreateDynamicFontFromOSFont, 실패·예외 → null, 로그 없음 (Origami KoreanFont와 같음)
+}
+
+// ---- 플레이어 캡처 (P12, AD-25) ----
+public sealed class ShotPose { public string Name; public Action<GameApp> Prepare; }   // Prepare가 상태를 만들고(AttachHost·화면 전환), ShotTour가 프레임을 기다린 뒤 찍음
+public sealed class ShotTour : MonoBehaviour
+{
+    public const string Argument = "-origami-shots";             // unity.yml screenshots 작업이 넘기는 고정 인자
+    public const string ReportFile = "shots.json";
+    public const int FirstPoseFrames = 10, PoseFrames = 5;        // 렌더된 프레임 수
+    public const float TimeLimitSeconds = 180f;
+    public enum ExitCode { Ok = 0, Error = 2, Timeout = 3 }
+    public static string ParseArgument(string[] args);            // 인자 뒤 폴더, 없으면 null
+    public static ShotTour Begin(GameApp app, string outputDir, bool quitWhenDone);   // Services.ShotPoses 차례로: Prepare → 대기 → ScreenCapture "<Name>.png"
+                                                                                       // → shots.json → (플레이어) Application.Quit(ExitCode). "[ShotTour]" 로그 한 줄씩
 }
 
 namespace SpiritDepths.Runtime.Gameplay  // P12
 public sealed class EventPlayer { void Enqueue(StepResult r); void Tick(float dt); void FinishAll(); bool Busy { get; } float MoveSeconds /* 0.12 / 빠름 0.06 */; }
 public sealed class BoardView { void SyncFromWorld(World w); Vector2Int ScreenToCell(Vector3 screenPos); }
+
+namespace SpiritDepths.Runtime.UI        // P14
+public static class UiLayout                     // 순수 함수(프레임·화면 불필요) — F-024 AC-02 시험 대상 (AD-25)
+{
+    public const int RefWidth = 1280, RefHeight = 720;
+    public static float Scale(int width, int height);                                  // max(0.75, min(w/1280, h/720))
+    public static IReadOnlyDictionary<string, Rect> Hud(int width, int height);        // HUD 이름 → 사각형 (아래 이름 표의 hud-*)
+    public static string ParentOf(string name);                                        // hud-member-* → hud-party, hud-move-* → hud-moves, hud-moves·hud-mode → hud-bar, 그 밖 null
+    public static IReadOnlyDictionary<string, Rect> Title(int width, int height);
+    public static IReadOnlyDictionary<string, Rect> Result(int width, int height);
+}
 ```
 
+- **PlayMode 시험 규칙(리뷰 002 M-12)**: 앱은 `GameApp.Boot(AppOptions.ForTests(store))`로 만들고 `TearDown`에서 `Object.Destroy(GameApp.Current.gameObject)`. 진행은 `ProcessFrame(frame, dt)`·`EventPlayer.FinishAll()`. 저장 상태가 필요한 AC(이어하기 버튼, 이어할 수 없는 저장 F-019 AC-06·07)는 `MemorySaveStore`에 `WriteRun(…)`으로 미리 넣고 `Boot`. 런 상태가 필요한 AC(결과 화면, 가방, 보스 막대)는 `ScenarioBuilder`(Core `Testing`, 공개) → `GameHost.Attach(session, store)` → `AttachHost`. 화면 상태 단언은 `Services.Ui.Find(name)`·`Click(name)`·`Text`, 규칙 상태 단언은 `World`. 실제 `persistentDataPath`를 쓰는 시험 금지(`FileSaveStore` 시험은 임시 폴더).
+- **HUD 배치 시험(F-024 AC-02, M-13)**: `UiLayout.Hud(w, h)`를 (1920, 1080), (1280, 720), (1024, 720), (1280, 800), (1024, 768)에서 불러 ① 모든 사각형이 `[0, w] × [0, h]` 안, ② `ParentOf`가 null인 항목끼리 겹침 없음, ③ 자식은 부모 안. `UiRoot`의 HUD 레이어는 반드시 이 함수의 사각형을 그대로 쓴다(리뷰가 코드로 확인).
 - **이벤트 → 효과음 ID**(P12 `SoundBoard`, P13 데이터): 주인공 `CreatureMoved(Step)` → `sfx_move`, `AttackResolved` 명중 → `sfx_hit`(Effectiveness 150 → `sfx_hit_strong`), 빗나감 → `sfx_miss`, `CommandRejected` → `sfx_reject`, `LeveledUp` → `sfx_level_up`, `Evolved` → `sfx_evolve`, `RecruitAttempted` 성공/실패 → `sfx_recruit_ok`/`sfx_recruit_fail`, `ItemPickedUp`·`ItemUsed` → `sfx_item`, `FloorEntered` → `sfx_stairs`. 배경음: 지역 `MusicId`(`bgm_moss`·`bgm_kiln`), 보스 층 `bgm_boss`. 한 단계에서 같은 효과음은 한 번(F-024 AC-07).
-- **UI 요소 `name`**(PlayMode 시험이 `Q<VisualElement>(name)`으로 찾음): 화면 `screen-title`, `screen-starter`, `screen-game`, `screen-result`; 타이틀 버튼 `btn-new-run`, `btn-continue`, `btn-delete-save`, `btn-records`, `btn-settings`; HUD `hud-party`, `hud-member-0..2`, `hud-light`, `hud-exp`, `hud-floor`, `hud-time`, `hud-moves`, `hud-move-1..3`, `hud-bar`, `hud-mode`, `hud-log`, `hud-boss`; 결과 `result-outcome`, `result-floor`, `result-hero`, `result-time`, `result-ally`, `result-cause`, `result-seed`, `btn-retry`, `btn-title`; 창 `win-bag`, `bag-slot-0..15`, `win-item-menu`, `win-party`, `modal-item-choice`, `modal-learn`, `modal-release`, `menu-esc`, `win-settings`, `panel-info`, `toast-guide`, `log-full`.
+- **UI 항목 이름**(`UiItem.Name`, PlayMode 시험이 `Services.Ui.Find(name)`으로 찾음): 화면 `screen-title`, `screen-starter`, `screen-game`, `screen-result`, `screen-error`(P12); 타이틀 버튼 `btn-new-run`, `btn-continue`, `btn-delete-save`, `btn-records`, `btn-settings`; HUD `hud-party`, `hud-member-0..2`, `hud-light`, `hud-exp`, `hud-floor`, `hud-time`, `hud-bar`(아래 줄: `hud-moves`·`hud-mode`를 담음), `hud-moves`, `hud-move-1..3`, `hud-mode`, `hud-log`, `hud-boss`; 결과 `result-outcome`, `result-floor`, `result-hero`, `result-time`, `result-ally`, `result-cause`, `result-seed`, `btn-retry`, `btn-title`; 창 `win-bag`, `bag-slot-0..15`, `win-item-menu`, `win-party`, `modal-item-choice`, `modal-learn`, `modal-release`, `menu-esc`, `win-settings`, `panel-info`, `toast-guide`, `log-full`.
+- **ShotTour 장면 이름**: `board`(P12 임시 진입 1층), `title`·`starter`·`game`·`result`(P14), `bag`·`info`(P15). 결과 장면은 `ScenarioBuilder`로 끝낸 런을 `AttachHost`로 붙인다(시드·구성 고정).
 - 키 표는 F-024 그대로(`InputMapper`). Enter는 게임 화면에서 계단 위면 `Descend`, 창·커서가 열려 있으면 그 창이 먼저 먹는다.
 
 ---

@@ -8,11 +8,12 @@
 ## 0. 요약
 
 - **Core**(`SpiritDepths.Core`, 엔진 없음)가 게임 전부를 판정한다. 명령 하나를 받으면 **주인공의 다음 입력이 필요할 때까지 동기식으로 진행**하고, 그동안 일어난 일을 **순서 있는 이벤트 목록**으로 돌려준다. 스레드·전역 가변 상태·`UnityEngine` 없음.
-- 모든 상태는 `World` 객체 하나에 있다. 굴림은 R-001의 네 흐름(층 생성·진행·런 준비·장식)으로 나뉜 **PCG32** 흐름에서만 나온다. 시각은 0.25 단위 정수(`GameTime`)다.
+- 모든 상태는 `World` 객체 하나에 있다(`SpiritDepths.Core.State`). 굴림은 R-001의 네 흐름(층 생성·진행·런 준비·장식)으로 나뉜 **PCG32** 흐름에서만 나온다. 시각은 0.25 단위 정수(`GameTime`)다.
 - **Runtime**(`SpiritDepths.Runtime`)은 입력을 명령으로 바꿔 넘기고, 받은 이벤트를 **재생만** 한다. 연출 시간·트윈·소리는 규칙 결과에 영향이 없다. 재생이 끝나면 `World`를 읽어 화면을 맞춘다.
 - 수치는 JSON(ID 키, `Data/Resources/Content/`), 행동(기술 효과·아이템 효과·상태·AI·방 페인터·보스 스크립트)은 ID로 등록하는 C# 클래스다. `ContentValidator`가 데이터와 등록을 시험에서 검사한다.
 - 세이브는 Core가 만드는 **정식(canonical) JSON**(버전 1, 다른 버전 거부)이다. 같은 상태면 같은 문자열이므로 이 문자열이 결정성 시험의 "상태 지문"이다.
-- FEATURE_SPECS "공통 표기"(`Room`/`Put`/`Roll`/…)는 Core의 `ScenarioBuilder`(IC-13)로 그대로 옮겨 쓰며, 모든 [Core]·[Sim] AC는 dotnet(`Core.Tests`)과 Unity EditMode 양쪽에서 도는 NUnit 시험이 된다(무거운 [Sim]은 dotnet 전용).
+- FEATURE_SPECS "공통 표기"(`Room`/`Put`/`Roll`/…)는 Core의 `ScenarioBuilder`(IC-13)로 그대로 옮겨 쓰며, 모든 [Core]·[Sim] AC는 dotnet(`Core.Tests`)과 Unity EditMode 양쪽에서 도는 NUnit 시험이 된다(무거운 [Sim]은 dotnet 전용이고 `[Explicit]` — 별도 명령으로 돌림, AD-22).
+- UI는 **IMGUI**(`OnGUI` 하나, 코드로 그림)와 OS 한글 글꼴 — 스튜디오에서 CI Windows 플레이어 화면 캡처로 한글 표시가 확인된 유일한 방식이다(AD-11).
 - 구현은 15개 작업으로 나눈다(§14). Core 뼈대는 직렬, 생성·전투·Runtime·콘텐츠는 범위가 겹치지 않게 병렬.
 
 ## 1. 설계 원칙 — SPD에서 "따라 하지 않을 것"의 대응
@@ -31,47 +32,49 @@
 ### 2.1 Core (`Unity/Assets/Game/Core/`, 어셈블리 `SpiritDepths.Core`, `noEngineReferences: true`)
 
 네임스페이스 = 폴더(`SpiritDepths.Core.<폴더 경로를 점으로>`). 작업 번호는 §14.
+**이름 규칙(AD-20)**: 어떤 타입 이름도 네임스페이스 마디(`Util`, `Json`, `Content`, `Commands`, `Events`, `Map`, `State`, `Rules`, `Stats`, `Movement`, `Session`, `Testing`, `Combat`, `Status`, `Moves`, `Ai`, `Gen`, `Growth`, `Recruit`, `Inventory`, `Items`, `Survival`, `Traps`, `Boss`, `Save`, `Query`, `Guides`, `Bot`, `Media`, 시험 쪽 `Support`·`ContentData`·`MediaData`·`Qa`·`PlayMode`)와 같으면 안 된다. C#은 파일 맨 위 `using`보다 둘러싼 네임스페이스의 멤버(하위 네임스페이스)를 먼저 찾기 때문이다(`World`라는 폴더 안의 `World` 타입 → CS0118). 그래서 상태 폴더는 `State/`이고 규칙 정적 클래스는 `MovementRules`·`GrowthRules`·`RecruitRules`처럼 `…Rules`로 끝난다.
 
 | 폴더 / 네임스페이스 | 책임 | 의존(using 허용) | 작업 |
 |---|---|---|---|
 | (루트) `SpiritDepths.Core` | `GameInfo`(이름·버전) | — | 기존 |
-| `Util/` | `GameTime`, `Pos`, `Dir`, `Pcg32`, `RngStream`, `Seeds`, `Deck`, `IntMath` | — | P01 |
+| (루트) `AssemblyInfo.cs` | `[assembly: InternalsVisibleTo("Core.Tests")]`, `[assembly: InternalsVisibleTo("SpiritDepths.Tests.EditMode")]` — 두 시험 어셈블리만 internal 생성·변경 API를 쓴다(AD-21, CODING_CONVENTION §1.4) | — | P01 |
+| `Util/` | `GameTime`, `Pos`, `Dir`, `Pcg32`, `RngStream`, `Seeds`, `Deck`, `IntMath`, `Tile`·`Tiles`(지형 종류 — 이벤트와 지도가 함께 씀) | — | P01 |
 | `Json/` | 자체 JSON 읽기·쓰기(`JsonValue`, `JsonReader`, `JsonWriter`) | Util | P01 |
 | `Content/` | 정의 클래스(`SpeciesDef`…), `ContentDb`, `ContentLoader`, `ContentValidator`, `ElementChart` | Util, Json | P01 |
 | `Commands/` | `Command`, `CommandKind`, `RejectReason`, `TargetRef`, `ChoiceRef`, `PartyMode` | Util | P01 |
 | `Events/` | `GameEvent`와 모든 이벤트 클래스, `EventKind` | Util, Commands | P01 |
-| `Map/` | `Tile`, `Grid`, 시야(대칭 섀도캐스팅), `DistanceField`(8방향 BFS), `StraightLine`, `StepPlanner`(한 칸 다가가기) | Util | P03 |
-| `World/` | 상태 모델(`World`, `Creature`, `Party`, `Bag`, `FloorState`, `GenState`, `PendingState`, …), `RuleSet`과 확장 인터페이스, `WorldJson`(상태 → 정식 JSON = 지문) | Util, Json, Content, Commands, Events, Map | P03 |
-| `Rules/Stats/` | R-005 능력치 단계 계산 | World, Content, Map | P03 |
-| `Rules/Movement/` | `Move`·자리 바꾸기·문·풀·물, 이동 정책(C-05), 도착 배치(R-019) | World, Map, Rules/Stats | P04 |
+| `Map/` | `TileGrid`, 시야(대칭 섀도캐스팅), `DistanceField`(8방향 BFS), `StraightLine`, `StepPlanner`(한 칸 다가가기) | Util | P03 |
+| `State/` | 상태 모델(`World`, `Creature`, `Party`, `Bag`, `FloorState`, `GenState`, `PendingState`, …)과 internal 생성·변경 API(IC-07), `RuleSet`과 확장 인터페이스, `WorldJson`(상태 → 정식 JSON = 지문) | Util, Json, Content, Commands, Events, Map | P03 |
+| `Rules/Stats/` | R-005 능력치 단계 계산 | State, Content, Map | P03 |
+| `Rules/Movement/` | `MovementRules`(`Move`·자리 바꾸기·문·풀·물·순간이동), 이동 정책(C-05), 도착 배치(R-019) | State, Map, Rules/Stats | P04 |
 | `Session/` | `GameSession`(명령 → 진행 → 이벤트), 턴 엔진, 명령 분배·거부 우선순위, Travel/Rest 자동 행동, `LogWriter`(한국어 로그), `RuleSetFactory`, `GameHost`(런·세이브·기록 창구 골격), `ISaveStore` | 위 전부 + Rules/Movement | P04 |
-| `Testing/` | `ScenarioBuilder`(시험 구성 API), `SessionTestHooks` | Session, World, Map, Content, Rules/Stats, Rules/Movement | P04 |
-| `Rules/Combat/` | 명중·피해·상성·쓰러짐 처리·회복, `UseMove` 명령 | World, Map, Rules/Stats, Rules/Movement (상태·기술 효과는 `RuleSet`으로) | P05 |
-| `Rules/Status/` | 상태 11종 행동(`IStatusBehaviour`), 적용·다시 적용·면역·틱·만료, 강제 기다리기, 비용 배율 | World, Rules/Stats, Rules/Movement, Rules/Combat | P05 |
-| `Rules/Moves/` | 기술 모양별 대상 판정, 효과 등록(`status`·`selfStatus`·`healPct`·`drain`) | World, Map, Rules/Combat, Rules/Status | P05 |
-| `Ai/` | 야생 AI(R-017), 동료 AI·파티 명령(R-016), 행동 선택 점수(R-018), 보스 두뇌(R-017 보스 줄) | World, Map, Rules/* (P05까지) | P06 |
-| `Gen/` | 런 준비(미확인 이름·등잔 층·덱 초기화), 일반 층 3단계 생성·제약 검사·다시 생성, 방 페인터 등록, 보스 지도, 출현 덱·재출현 | World, Map, Content, Rules/Stats | P07 |
-| `Rules/Growth/` | 경험치·레벨업·배우기 대기 큐·진화 | World, Rules/Stats | P08 |
-| `Rules/Recruit/` | 영입 확률·성공 처리·보내기 | World, Rules/Stats, Rules/Status | P08 |
-| `Rules/Inventory/` | 가방 명령(`PickUp`·`Drop`·`UseItem` 분배·`ChooseItemTarget`), 식별, 리본 효과 | World, Rules/Recruit | P08 |
-| `Rules/Items/` | 이슬·부적·열매·매듭 효과, `Throw`·`Equip`·`Unequip`, 드롭 굴림, 되살림 등잔 | World, Map, Rules/* (P08까지), Ai | P09 |
-| `Rules/Survival/` | 빛 게이지, 자연 회복, 샘터 | World, Rules/Combat, Rules/Status | P09 |
-| `Rules/Traps/` | 함정 4종 발동, 수동 발견, `Search`, 비밀 문 | World, Map, Rules/* (P08까지), Ai | P09 |
-| `Rules/Boss/` | 보스 스크립트(페이즈·강제 소환·보상·승리), `summon` 기술 효과 | World, Map, Rules/*, Ai, Gen | P10 |
-| `Save/` | `SaveCodec`(버전 머리 + `WorldJson` 본문, `WorldDecoder`로 복원), `ProfileCodec`, 기록 갱신(`RecordKeeper`), 호스트 저장 설치 | World, Session, Json, Content, Map | P10 |
-| `Query/` | 정보 보기(F-020), 자동 조준 후보(F-022) | World, Map, Rules/*, Ai | P11 |
-| `Guides/` | 상황 가이드 G01~G12 판정(F-021) | Session, World, Query | P11 |
-| `Bot/` | 기준 봇(§13.2), `BotRunner`, 밸런스 지표 집계(§13.1) | Session, Query, World, Map, Rules/*, Ai | P11 |
-| `Media/` | 픽셀아트 JSON 해석·검증, 소리 레시피 합성(PCM float 배열). **규칙 모듈은 참조 금지**(Runtime 전용 자료 해석기) | Util, Json | P12 |
+| `Testing/` | `ScenarioBuilder`(시험 구성 API), `SessionTestHooks` | Session, State, Map, Content, Rules/Stats, Rules/Movement | P04 |
+| `Rules/Combat/` | 명중·피해·상성·쓰러짐 처리·회복, `UseMove` 명령, 기술 모양별 범위·대상(`MoveShapes`), 직전 조준 대상 기록 | State, Map, Rules/Stats, Rules/Movement (상태·기술 효과는 `RuleSet`으로) | P05 |
+| `Rules/Status/` | 상태 11종 행동(`IStatusBehaviour`), 적용·다시 적용·면역·틱·만료, 강제 기다리기, 비용 배율 | State, Rules/Stats, Rules/Movement, Rules/Combat | P05 |
+| `Rules/Moves/` | 기술 효과 등록(`status`·`selfStatus`·`healPct`·`drain`) — 모양·대상 판정은 Combat(순환 방지) | State, Map, Rules/Combat, Rules/Status | P05 |
+| `Ai/` | 야생 AI(R-017), 동료 AI·파티 명령(R-016), 행동 선택 점수(R-018), 보스 두뇌(R-017 보스 줄) | State, Map, Rules/* (P05까지) | P06 |
+| `Gen/` | 런 준비(미확인 이름·등잔 층·덱 초기화), 일반 층 3단계 생성·제약 검사·다시 생성, 방 페인터 등록, 보스 지도, 출현 덱·재출현 | State, Map, Content, Rules/Stats | P07 |
+| `Rules/Growth/` | `GrowthRules`: 경험치·레벨업·배우기 대기 큐·진화 | State, Rules/Stats | P08 |
+| `Rules/Recruit/` | `RecruitRules`: 영입 확률·성공 처리·보내기 | State, Rules/Stats, Rules/Status | P08 |
+| `Rules/Inventory/` | 가방 명령(`PickUp`·`Drop`·`UseItem` 분배·`ChooseItemTarget`), 식별, 리본 효과 | State, Rules/Recruit | P08 |
+| `Rules/Items/` | 이슬·부적·열매·매듭 효과, `Throw`·`Equip`·`Unequip`, 드롭 굴림, 되살림 등잔 | State, Map, Rules/* (P08까지), Ai | P09 |
+| `Rules/Survival/` | 빛 게이지, 자연 회복, 샘터 | State, Rules/Combat, Rules/Status | P09 |
+| `Rules/Traps/` | 함정 4종 발동, 수동 발견, `Search`, 비밀 문 | State, Map, Rules/* (P08까지), Ai | P09 |
+| `Rules/Boss/` | 보스 스크립트(페이즈·강제 소환·보상·승리), `summon` 기술 효과 | State, Map, Rules/*, Ai, Gen | P10 |
+| `Save/` | `SaveCodec`(버전 머리 + `WorldJson` 본문, `WorldDecoder`로 복원), `ProfileCodec`, 기록 갱신(`RecordKeeper`), 호스트 저장 설치 | State, Session, Json, Content, Map | P10 |
+| `Query/` | 정보 보기(F-020), 자동 조준 후보(F-022) | State, Map, Rules/*, Ai | P11 |
+| `Guides/` | 상황 가이드 G01~G12 판정(F-021) | Session, State, Query | P11 |
+| `Bot/` | 기준 봇(§13.2), `BotRunner`, 밸런스 지표 집계(§13.1) | Session, Query, State, Map, Rules/*, Ai | P11 |
+| `Media/` | 픽셀아트 JSON 해석·검증, 소리 레시피 합성(PCM float 배열). **어떤 Core 모듈도 `Media`를 참조하지 않는다**(Runtime 전용 자료 해석기). `Content`는 필수 그림 ID 목록을 얻으려고 읽기만 한다(AD-28) | Util, Json, Content(읽기 전용) | P12 |
 
 ### 2.2 Runtime (`Unity/Assets/Game/Scripts/`, 어셈블리 `SpiritDepths.Runtime`)
 
 | 폴더 / 네임스페이스 | 책임 | 작업 |
 |---|---|---|
-| `Bootstrap.cs` (`SpiritDepths.Runtime`) | 템플릿 진입점. `GameApp`을 루트에 붙이는 한 줄만 추가 | P12 |
-| `Systems/` (`.Systems`) | `GameApp`(유일한 `Update`), `AppContext`, `ContentBoot`(Resources → `ContentDb`), `FileSaveStore`, `InputReader`/`InputFrame`, `SoundBoard`(합성 → `AudioClip`), `SpriteBank`(픽셀아트 → `Sprite`), `WindowHost`(창 등록·입력 층) | P12 |
+| `Bootstrap.cs` (`SpiritDepths.Runtime`) | 템플릿 진입점. `GameApp.Boot(AppOptions.Default())` 한 줄만 추가 | P12 |
+| `Systems/` (`.Systems`) | `GameApp`(유일한 `Update`, `Boot`·시험 접점), `AppOptions`, `AppServices`, `AppWiring`(설치 진입점), `ContentBoot`(Resources → `ContentDb`), `FileSaveStore`, `InputReader`/`InputFrame`, `SoundBoard`(합성 → `AudioClip`), `SpriteBank`(픽셀아트 → `Sprite`), `WindowHost`(창 등록·입력 층), **IMGUI 바탕**: `UiRoot`(게임의 유일한 `OnGUI`), `UiItem`/`IUiLayer`(그릴 항목 모델), `KoreanFont`(OS 한글 글꼴), `ShotTour`(CI 플레이어 화면 캡처, AD-25) | P12 |
 | `Gameplay/` (`.Gameplay`) | `BoardView`(지형 텍스처·생물·아이템), `EventPlayer`(이벤트 재생·빨리 감기), `CameraRig`, `InputMapper`(키 → 명령, F-024 표), 피해 숫자·탄 연출 | P12 |
-| `UI/Kit/`, `UI/Screens/`, `UI/Hud/` (`.UI`) | UI Toolkit 루트(코드 생성 `PanelSettings`·한글 글꼴), 타이틀·스타터 선택·결과·HUD·로그 | P14 |
+| `UI/Kit/`, `UI/Screens/`, `UI/Hud/` (`.UI`) | IMGUI 스킨(`UiSkin`: 코드 생성 텍스처·스타일), 배치 순수 함수(`UiLayout`), 타이틀·스타터 선택·결과·HUD·로그, ShotTour 화면 장면 등록 | P14 |
 | `UI/Windows/`, `UI/Cursor/`, `UI/Info/`, `UI/Menus/` (`.UI`) | 가방·행동 메뉴·파티 창·선택 모달·보내기 확인·Esc 메뉴·설정·조준/던지기 커서·정보 패널·가이드 알림·보스 HP 막대 | P15 |
 
 데이터·아트·소리 파일(content-designer): `Data/Resources/Content/*.json`(P02), `Art/Resources/Art/*.json`, `Audio/Resources/Audio/*.json`(P13).
@@ -84,7 +87,7 @@
 Util ◀─ Json ◀─ Content ◀──────────────┐
   ▲       ▲                            │
   ├─ Commands ◀─ Events ◀──────────────┤
-  └─ Map ◀────────────────────────── World (+RuleSet 인터페이스)
+  └─ Map ◀────────────────────────── State (+RuleSet 인터페이스)
                                        ▲
                 Rules/Stats ───────────┤
                 Rules/Movement ────────┤
@@ -98,20 +101,21 @@ Util ◀─ Json ◀─ Content ◀──────────────┐
      Rules/Boss ───────────────────────┤
      Save ◀─ (Session.GameHost가 인터페이스로 호출)
      Query ◀─ Guides, Bot
-Media ─▶ Util, Json (다른 Core 모듈과 무관)
+Media ─▶ Util, Json, Content(읽기 전용)   (어떤 Core 모듈도 Media를 참조하지 않음)
 
-Runtime ─▶ Core (Session, World, Query, Media, Commands, Events, Content)
+Runtime ─▶ Core (Session, State, Query, Media, Commands, Events, Content)
 Tests/EditMode/Core ─▶ Core 전부 (UnityEngine 금지)
 Tests/PlayMode ─▶ Runtime, Core
 ```
 
 ### 3.2 왜 `RuleSet`인가 (작업 순서와 의존 방향을 맞추는 방법)
 
-턴 엔진(P04)은 전투(P05)·AI(P06)·생성(P07)·아이템(P09)보다 먼저 만들어지지만 그것들을 불러야 한다. 그래서 **앞 모듈이 뒤 모듈을 부르는 곳만** `World/RuleSet`의 인터페이스·리스너 목록으로 연다(IC-08).
+턴 엔진(P04)은 전투(P05)·AI(P06)·생성(P07)·아이템(P09)보다 먼저 만들어지지만 그것들을 불러야 한다. 그래서 **앞 모듈이 뒤 모듈을 부르는 곳만** `State/RuleSet`의 인터페이스·리스너 목록으로 연다(IC-08).
 뒤 모듈은 자기 폴더의 **설치 파일**(`<모듈>Install.cs`)에서 `RuleSetFactory`의 partial 메서드를 구현해 자기를 끼운다. 설치 파일은 물리적으로 그 모듈 폴더에 있지만 네임스페이스는 `SpiritDepths.Core.Session`이다(CODING_CONVENTION의 유일한 예외). 이렇게 하면
 
 - 어떤 작업도 다른 작업의 파일을 고치지 않는다(범위가 겹치지 않음).
 - 어느 단계에서도 컴파일된다(구현 없는 partial void 메서드는 호출째 사라짐).
+- 그 대가로 "설치가 빠져도 조용하다"는 위험이 있으므로 **설치 표시로 크게 실패하게 한다**(AD-23): 설치 메서드 본문의 첫 줄은 `r.MarkInstalled("<모듈>")`이고(같은 이름 두 번 → `InvalidOperationException`), 각 모듈 작업은 `RuleSetFactory.CreateDefault().InstalledModules`에 자기 이름이 있음을 시험한다. P11 완전성 시험은 13개 이름(`session` + IC-08의 12개) 전부를 단언한다. Runtime `AppWiring`도 같은 방식(`AppServices.InstalledModules`, IC-18).
 - 아직 없는 모듈은 `RuleSet`의 빈 기본값(Null 구현)으로 돈다: AI 없음 → 야생은 기다리기, 생성 없음 → `FallbackFloorBuilder`의 빈 방, 회복·빛 없음 등.
 
 열리는 지점(전부 IC-08): `ICombatRules`(이동 중 부딪힘 공격·피해 입구), `IStatusRules`(차례 시작 강제 기다리기·비용 배율·상태 적용 입구), `IFloorBuilder`(런 준비·층 생성), `IAiBrain`(두뇌 ID별), `IReviver`(되살림 등잔), 순서 있는 목록 `TimePhases`·`StatSources`·`MovementListeners`·`DamageListeners`·`KillRewards`, 등록표 `CommandHandlers`·`MoveEffects`·`ItemEffects`, 호스트 쪽 `IRunPersistence`·`IStepObserver`(GameHost).
@@ -235,7 +239,8 @@ Advance():
 
 ## 8. 저장 전략 (R-028, F-019)
 
-- 저장 칸 1개 = `run.json`, 기록·설정 = `profile.json`, 위치 `Application.persistentDataPath`(Runtime `FileSaveStore`: 임시 파일에 쓰고 바꿔치기). Core는 문자열만 다룬다(`ISaveStore`).
+- 저장 칸 1개 = `run.json`, 기록·설정 = `profile.json`, 위치 `Application.persistentDataPath`(플레이어). Core는 문자열만 다룬다(`ISaveStore`).
+- `FileSaveStore` 쓰기 순서(W-08 — netstandard2.1에는 `File.Move(…, overwrite)`가 없다): ① `<이름>.json.tmp`에 UTF-8(BOM 없음)로 전부 쓴다 → ② 대상이 있으면 `File.Replace(tmp, 대상, null)`, 없으면 `File.Move(tmp, 대상)` → ③ ②가 `IOException`·`PlatformNotSupportedException`이면 `File.Delete(대상)` 후 `File.Move(tmp, 대상)`. 읽기는 대상 파일만 읽고, 남은 `.tmp`는 쓰다 끊긴 것이므로 `FileSaveStore` 생성 때 지운다(내용을 믿지 않음). 루트 폴더는 생성자 인자(시험은 임시 폴더, §9 "시험 접점").
 - `SaveCodec.Encode(World)` = `{saveVersion, gameVersion, world}`이고 `world` 본문은 `WorldJson`(P03 — 모든 필드를 정의한 모듈이 직렬화도 맡음)이 만든 정식 JSON: 키 순서 고정, 숫자 불변 문화권, 공백 없음, 컬렉션은 정해진 순서(생물 Id 순, 칸 인덱스 순, 정의 순서). 내용: 버전 1, 런 정보, 시각, `TimeEventsDoneAt`, 다음 생물 Id, 진행 흐름 PCG 상태, 현재 층 전부(타일·기억·함정·바닥 더미·출현 덱·재출현 기준·생성 진단), 모든 생물(상태·재사용·AI 필드 포함), 파티, 가방, 빛, 식별·미확인 배정, 생성 상태(모든 덱·보장 남은 수·등잔 층), 드롭 덱, 선택 대기, 로그 100줄, 직전 조준 대상. 전체 필드는 DS-20.
 - 저장하지 않는 것: `ContentDb`·`RuleSet`(다시 로드), 시험 훅(강제 굴림·`ApplyAt`), 자동 행동, 시야 캐시(불러온 뒤 다시 계산).
 - `SaveCodec.Decode` → `LoadResult{Ok | Version | Corrupt}`. 버전 ≠ 1이면 월드를 만들지 않고 `Version`(F-019 AC-04). 알 수 없는 ID·모양 오류는 `Corrupt` — UI는 둘 다 "이어할 수 없는 저장"(삭제만, 기록에 넣지 않음, F-019 AC-07·AC-10).
@@ -245,23 +250,27 @@ Advance():
 
 ## 9. Runtime 구조
 
-- **진입**: `Bootstrap`(템플릿) → 루트 오브젝트에 `GameApp` 추가. `GameApp`이 유일한 `MonoBehaviour.Update` 소유자: `InputReader.Read()` → `WindowHost`(맨 위 창이 입력을 먹음) → `InputMapper`(게임 화면) → `GameHost.Submit` → `EventPlayer.Enqueue` → 매 프레임 `EventPlayer.Tick(dt)`·`BoardView.Tick(dt)`·`SoundBoard.Tick`. `Time.deltaTime`을 읽는 곳은 `GameApp.Update` 한 곳.
+- **진입**: `Bootstrap`(템플릿) → `GameApp.Boot(AppOptions.Default())`. `Boot`는 `[GameApp]` 오브젝트에 `GameApp`·`UiRoot`를 붙이고, 콘텐츠를 읽고(오류면 오류 화면), `GameHost`를 만들고, `AppWiring.Install(services)`(IC-18)를 **명시적으로** 부른다. 그 뒤 `services.Screens`가 있으면(P14 설치) 타이틀, 없으면 P12의 임시 진입(고정 스타터로 바로 새 런) + 경고 로그 한 줄. `GameApp`이 유일한 `MonoBehaviour.Update` 소유자: `InputReader.Read()` → `ProcessFrame(frame, dt)` = `WindowHost`(맨 위 창이 입력을 먹음) → `InputMapper`(게임 화면) → `GameHost.Submit` → `EventPlayer.Enqueue` → `EventPlayer.Tick(dt)`·`BoardView.Tick(dt)`·`SoundBoard.Tick` → `UiRoot.Refresh()`. `Time.deltaTime`을 읽는 곳은 `GameApp.Update` 한 곳.
+- **시험 접점(AD-24, IC-18)**: `GameApp.Boot(AppOptions)`는 이미 있는 앱(Bootstrap이 만든 것 포함)을 없애고 새로 만든다. `AppOptions.ForTests(store)`는 `MemorySaveStore`·자동 `Update` 끔(시험이 `ProcessFrame(frame, dt)`로 직접 진행)·고정 시드. `GameApp.AttachHost(GameHost)`는 `ScenarioBuilder`로 만든 세션을 붙인 호스트로 바꿔 게임(또는 끝난 런이면 결과) 화면을 띄운다. 저장 폴더: 에디터(`Application.isEditor` — PlayMode 시험 포함)에서 `AppOptions.Default()`의 `FileSaveStore`는 `Application.temporaryCachePath/EditorSave`를 쓴다. 그래서 Bootstrap이 시험 시작 때 자동으로 만든 앱도 실제 저장 폴더를 건드리지 않는다. 규칙: **PlayMode 시험은 실제 `persistentDataPath`를 읽거나 쓰지 않는다**(`FileSaveStore` 자체 시험은 임시 폴더를 만들고 `TearDown`에서 지움).
 - **보드**: 1칸 = 1 월드 단위, 스프라이트 16 px(PPU 16), 점 필터, 정수 배율 정사영 카메라(주인공 따라가기, 지도 가장자리에서 멈춤). 지형은 층마다 `Texture2D` 하나(640×480)에 칸 단위로 그리고 시야/기억 음영을 덮는다(바뀐 칸만 다시 그림). 생물·아이템·연출은 `SpriteRenderer` 풀. 정렬: 지형 0 < 보스 2×2 그림 5 < 아이템 10 < 생물 20 < 연출 30 < 커서 40(CONTENT §14 "이웃 칸 생물·아이템·커서는 보스 그림 위").
-- **UI**: **UI Toolkit, 코드로 구성**(UXML/USS 파일 없음). `PanelSettings`·빈 `ThemeStyleSheet`를 `ScriptableObject.CreateInstance`로 만들고, 기준 해상도 1280×720(`ScaleWithScreenSize`, 높이 맞춤). 한글 글꼴은 OS 글꼴(Malgun Gothic 등, Origami `KoreanFont`와 같은 후보 목록)로 만든 `Font` → `FontDefinition`, 실패 시 기본 글꼴(CI에서 글자가 □여도 시험은 요소·문자열로 검사). 요소 `name`은 계약(IC-18). 이 경로가 CI 플레이어에서 글자를 못 그리면 P14가 막힘으로 보고하고 architect가 IMGUI 대체를 결정한다. (AD-11)
-- **입력**: 레거시 Input Manager만(`Input.GetKeyDown`…), 읽는 곳은 `InputReader` 하나. `InputFrame`(구조체) → 처리 분리, PlayMode 시험은 `GameApp.Current.ProcessFrame(frame)`로 넣는다.
+- **UI (AD-11 개정)**: **IMGUI, 코드로 구성**. 게임 전체에서 `OnGUI`는 `UiRoot` 하나다. 화면·HUD·창(`IUiLayer`)은 `Refresh()` 때(= `OnGUI` 밖에서) 그릴 항목 목록(`UiItem`: 이름·사각형·문자열·종류·동작)을 만들고, `OnGUI`는 그 목록을 그리기만 한다(`GUILayout` 금지, 사각형은 `UiLayout`이 계산). 이유: (1) 코드만으로 만든 UI Toolkit 패널은 `PanelSettings`의 테마 스타일시트(에디터에서 만든 에셋)가 없으면 기본 컨트롤 모양과 글꼴이 정해지지 않고, 런타임 기본 테마를 코드로 얻는 길이 없다(Sandbox `ScoreView`가 같은 이유로 IMGUI를 택함). (2) Origami는 IMGUI + `Font.CreateDynamicFontFromOSFont`(맑은 고딕) 조합으로 CI Windows 플레이어(WARP) 화면 캡처에서 한글 HUD가 그려진 것을 확인했다(리뷰 ORIGAMI-022 "player/desk.png"). (3) 배치 모드 에디터는 `OnGUI`를 부르지 않으므로(Origami DECISIONS 2026-11-27) 시험은 항목 모델(`UiRoot.Find(name)`·`Click(name)`)과 배치 순수 함수로 하고, 실제 그림은 ShotTour 캡처로 본다. 한글 글꼴은 `KoreanFont`(Origami와 같은 후보 목록: Malgun Gothic → Apple SD Gothic Neo → Noto Sans CJK KR → NanumGothic → Arial, 설치된 이름만 요청, 실패하면 null → 기본 글꼴, 오류 로그 없음). 기준 해상도 1280×720, 배율 = min(w/1280, h/720)을 0.75 이상으로 자름, 글자 크기 = round(기준 × 배율).
+- **화면 배치 시험(F-024 AC-02, AD-25)**: 배치는 순수 함수 `UiLayout.Hud(int width, int height)`(P14)가 이름 → 사각형 표를 돌려주고 `UiRoot`는 그 사각형에 그린다. PlayMode 시험이 이 함수를 **1920×1080, 1280×720, 1024×720(CI 플레이어 창 크기), 1280×800(16:10), 1024×768(4:3)**에서 불러 모든 항목이 화면 안이고 서로 겹치지 않음을 검사한다(배치 모드에서 `Screen.SetResolution`은 효과가 없으므로 해상도를 실제로 바꾸지 않는다). 비 16:9 크기에서는 왼쪽·오른쪽·아래 고정 영역이 실제로 다른 위치가 된다. "스크린숏 검사"는 ShotTour가 CI Windows 플레이어에서 찍은 게임 화면(창 1280×720 요청 — 러너 화면 때문에 실제로는 1024×720일 수 있음)으로 하고, 1920×1080 실제 화면은 사용자 플레이테스트 항목이다.
+- **플레이어 캡처(ShotTour, AD-25)**: `Systems/ShotTour.cs`(P12)는 Origami와 같은 인자 `-origami-shots <폴더>`(스튜디오 `unity.yml`이 고정으로 넘기는 이름)가 있을 때만 켜진다. `AppServices.ShotPoses`에 등록된 장면을 차례로 만들고(각 장면 = 이름 + 상태를 만드는 동작), 렌더된 프레임 10개(첫 장면)·5개를 기다려 `ScreenCapture`로 `<이름>.png`를 저장하고, `shots.json`을 쓰고, 종료 코드 0으로 끝낸다(제한 180초, 실패 2, 시간 초과 3). P12는 `board`(임시 진입 1층), P14는 `title`·`starter`·`game`·`result`, P15는 `bag`·`info`를 설치 파일에서 등록한다. `ShotTour.cs`가 생기면 `check_shots.py --games-with-tour`가 이 게임을 고르므로 `unity.yml`의 `screenshots` 작업(Windows, D3D11/WARP)이 돈다. 한글이 실제로 그려졌는지는 리뷰어가 `player/*.png`를 열어 확인하고 리뷰 보고에 적는다(픽셀 검사는 보고 전용).
+- **입력**: 레거시 Input Manager만(`Input.GetKeyDown`…), 읽는 곳은 `InputReader` 하나. `InputFrame`(구조체) → 처리 분리, PlayMode 시험은 `GameApp.Current.ProcessFrame(frame, dt)`로 넣는다.
 - **소리**: `SoundBoard`만 `AudioSource`를 만든다. Core `Media.Synth`가 만든 float 배열 → `AudioClip.Create` + `SetData`. 이벤트 → 효과음 ID 표(IC-18).
 - **그림**: `SpriteBank`가 Core `Media.PixelArtLibrary` → `Texture2D`(점 필터) → `Sprite`. 미확인 이슬·부적은 템플릿 그림의 바꿈 색 문자에 그 런의 배정 색을 넣는다(진짜 종류와 무관, CONTENT §14). 그림이 없으면 속성 색 사각형 + 글자(대체 그림)로 그리고 경고 한 번.
-- **세이브**: `FileSaveStore : ISaveStore`. 창 닫기: `Application.wantsToQuit`에서 `GameHost.SaveNow()`(런 진행 중일 때).
+- **세이브**: `FileSaveStore : ISaveStore`(쓰기 순서 §8). 창 닫기: `Application.wantsToQuit`에서 `GameHost.SaveNow()`(런 진행 중일 때).
 - **설정**: 음량(배경음·효과음), 가이드 켜기/끄기·초기화, 이동 연출 속도, 전체 화면 — `Profile.Settings`에 저장, Runtime이 적용(`Screen.fullScreen`). ProjectSettings·패키지는 바꾸지 않는다.
 
 ## 10. 테스트 전략
 
 | 종류 | 위치 | 실행 | 내용 |
 |---|---|---|---|
-| [Core] | `Tests/EditMode/Core/<모듈 폴더>/` | dotnet(`verify_core.sh`) + Unity EditMode | 명령 열 시험. `ScenarioBuilder`로 구성, `Roll`로 굴림 고정, 이벤트·`World` 단언 |
-| [Sim] | 같은 폴더, 파일 전체를 `#if !UNITY_5_3_OR_NEWER`로 감싸고 `[Category("Sim")]` | dotnet만 | 시드 범위 대량 실행(생성 제약·비율·봇 런). 같은 폴더에 1~3 시드짜리 가벼운 판은 감싸지 않음(Unity에서도 컴파일·실행 확인) |
+| [Core] | `Tests/EditMode/Core/<모듈 폴더>/` | dotnet(`verify_core.sh`) + Unity EditMode | 명령 열 시험. `ScenarioBuilder`로 구성, `Roll`로 굴림 고정, 이벤트·`World` 단언. P03처럼 `ScenarioBuilder`보다 먼저 오는 작업은 internal 생성 API(IC-07, AD-21) |
+| [Sim] | 같은 폴더, 파일 전체를 `#if !UNITY_5_3_OR_NEWER`로 감싸고 클래스에 `[Category("Sim"), Explicit("Sim")]` | dotnet만, **별도 명령** `dotnet test Games/SpiritDepths/Core.Tests --filter TestCategory=Sim`(AD-22). `verify_core.sh`(필터 없음)는 `[Explicit]`을 건너뛴다 | 시드 범위 대량 실행(생성 제약·비율·봇 런). 같은 폴더에 1~3 시드짜리 가벼운 판은 감싸지도 `Explicit`도 붙이지 않음(평소 검증·Unity에서도 실행). [Sim]이 있는 작업은 REVIEW 전에 위 명령을 돌려 결과 줄을 완료 보고에 적고, 리뷰어·QA도 같은 명령을 다시 돌린다 |
 | 콘텐츠 데이터 | `Tests/EditMode/Core/ContentData/`, `…/MediaData/` | 둘 다 | 실제 JSON이 검증기를 통과, 기획 표의 대표값 전사 확인 |
-| [Unity] | `Tests/PlayMode/<영역>/` | Unity CI | 부팅·보드·입력·창·HUD 배치(1920×1080·1280×720)·소리 사건 |
+| [Unity] | `Tests/PlayMode/<영역>/` | Unity CI | 부팅·보드·입력·창·소리 사건. 앱은 `GameApp.Boot(AppOptions.ForTests(…))`, 화면 상태는 `UiRoot` 항목 모델, HUD 배치는 `UiLayout.Hud`를 다섯 크기에서(§9) |
+| 플레이어 캡처 | `Scripts/Systems/ShotTour.cs` + 설치 파일의 장면 등록 | Unity CI `screenshots` 작업(Windows 플레이어) | 종료 코드 0·PNG ≥ 1(작업 실패 조건), 한글·배치는 리뷰어가 그림으로 확인 |
 | QA | `Tests/EditMode/Core/Qa/` | 둘 다(무거우면 Sim 규칙) | qa-engineer |
 
 - FEATURE_SPECS 표기 ↔ API 대응은 IC-13 표. 시험 이름에 AC ID(`F004_AC01_…`).
@@ -277,16 +286,17 @@ Advance():
 | 기준 봇 1런(≤ 15,000 시각) | 평균 ≤ 0.5 s (단일 스레드) |
 | F-025 AC-01(900런) + §13.1 지표 집계(같은 런 재사용) | ≤ 3분(4 병렬) |
 | 생성 전용 Sim(F-011·F-015·F-010 AC-10, 시드 ≤ 1,000 × 9층) | ≤ 1분 |
-| `verify_core.sh SpiritDepths` 전체 | ≤ 8분 |
+| `verify_core.sh SpiritDepths`(Sim 제외) | ≤ 3분 |
+| Sim 명령(`--filter TestCategory=Sim`) 전체 | ≤ 6분 |
 | Unity EditMode의 Core 시험(Sim 제외) | ≤ 3분 (Unity CI 시험 단계 25분 제한 안) |
 
-수단: 시야는 파티원마다 캐시(위치·`Grid.Version` 바뀔 때만 다시 계산), 야생의 "보인다"는 대칭성으로 파티원 시야에서 판정(야생 시야를 따로 계산하지 않음, AD-14), BFS는 `World`가 가진 재사용 버퍼(`DistanceField`)로 하고 목표에서 거꾸로 퍼뜨려 이동자 칸 + 1층에서 멈춤, 규칙 경로에 LINQ·박싱·문자열 결합 금지, 이벤트 객체는 단계당 한 번 할당. P11이 [Sim] 시험 안에서 시간을 측정해 보고하고, 예산을 넘으면 Orchestrator에 알린다(시험 실패 조건은 아님 — CI 기계 편차).
+수단: 시야는 파티원마다 캐시(위치·`TileGrid.Version` 바뀔 때만 다시 계산), 야생의 "보인다"는 대칭성으로 파티원 시야에서 판정(야생 시야를 따로 계산하지 않음, AD-14), BFS는 `World`가 가진 재사용 버퍼(`DistanceField`)로 하고 목표에서 거꾸로 퍼뜨려 이동자 칸 + 1층에서 멈춤, 규칙 경로에 LINQ·박싱·문자열 결합 금지, 이벤트 객체는 단계당 한 번 할당. P11이 [Sim] 시험 안에서 시간을 측정해 보고하고, 예산을 넘으면 Orchestrator에 알린다(시험 실패 조건은 아님 — CI 기계 편차).
 
 ## 12. 넘겨받은 경고 처리 (C-01~C-07)
 
 | ID | 처리 |
 |---|---|
-| C-01 | §14 작업표에서 F-001 AC-01을 나눴다: 층·시각·능력치·기술·동료·입구·종료 아님 = P07(M1), 빛 500·가방 = P09(M3), 중단 저장 있음 = P10(M4). AC-05: 패배·사인·RunEnded = P05(M1), 중단 저장 없음·기록 = P10(M4) |
+| C-01 | §14 작업표에서 F-001 AC-01을 나눴다: 층·시각·능력치·기술·동료·입구·종료 아님 = P07(M1), 빛 500·가방 = P09(M3), 중단 저장 있음 = P10(M4). AC-05: 패배·사인·RunEnded = P06(M1 — 야생이 자기 차례에 공격해야 하므로 야생 두뇌가 필요), 중단 저장 없음·기록 = P10(M4) |
 | C-02 | P07의 F-011 AC-09 시험은 리뷰의 세 식을 검사한다: 종류 덱 뽑기 합 = 생성 덱 아이템 수, 분류 덱 뽑기 = 생성 덱 아이템 수 − 비밀 방 추가 매듭 수, 매듭 종류 덱 = 분류에서 나온 매듭 + 추가 매듭. 이를 위해 `Deck.DrawCount`와 `FloorState.Diagnostics`(IC-07)를 둔다 |
 | C-03 | P05의 F-003 AC-08·F-006 AC-07 시험은 불이 아닌 종(흙강아지·서리토)으로 그을음을 건다 |
 | C-04 | **결정 AD-08**: 살핌에서 "후보 없음"으로 한 기다리기도 3번에 센다. 돌아다님에서 후보 없음이면 기다리기 후 목표를 버려 다음 차례에 새 목표를 고른다. 보스는 그대로 기다린다. 다른 AC 결과는 바뀌지 않는다(F-010 AC-04·16·18, F-018 AC-11 확인). Orchestrator가 DECISIONS에 기록하고 다음 기획 수정 때 R-017에 반영 |
@@ -308,7 +318,7 @@ Advance():
 | AD-08 | (C-04) 살핌의 후보 없음 기다리기도 3번에 셈, 돌아다님은 후보 없으면 목표 버림 | AI 정지 방지 |
 | AD-09 | (C-05) "보이는 생물만"은 파티원 이동에만 | R-003·F-010 AC-18과 일치 |
 | AD-10 | (C-06) 시험 구성 `Status`·`ApplyAt` | 시작 상태·시각 t 적용 표기 |
-| AD-11 | UI = UI Toolkit 코드 구성 + OS 한글 글꼴, 입력 = 레거시 Input Manager | AGENTS §5, 패키지·설정 변경 없음 |
+| AD-11 | (리뷰 002 M-14로 개정) UI = **IMGUI 코드 구성**(`OnGUI`는 `UiRoot` 하나, 항목 모델은 `OnGUI` 밖에서 만듦) + OS 한글 글꼴(`KoreanFont`), 입력 = 레거시 Input Manager. UI Toolkit은 쓰지 않는다 | 코드만으로는 UI Toolkit 테마·글꼴이 정해지지 않고 CI 플레이어에서 확인된 선례가 없음. IMGUI + OS 글꼴은 Origami CI 플레이어 캡처에서 한글 표시 확인(ORIGAMI-022), Sandbox도 같은 이유로 IMGUI. 패키지·설정 변경 없음 |
 | AD-12 | 픽셀아트 = JSON 문자 격자, 소리 = JSON 레시피를 실행 중 합성. 해석·합성은 Core `Media`(엔진 없음, dotnet 시험) | CONTENT §14 |
 | AD-13 | 무거운 [Sim]은 dotnet 전용(`#if !UNITY_5_3_OR_NEWER`), 시험 코드에서만 병렬 | Unity CI 시간 제한 |
 | AD-14 | 시야 = 대칭 섀도캐스팅(반경 d² ≤ 72). "야생이 파티원을 본다" = 그 파티원의 시야에 야생 칸이 있음 | R-004 대칭, 성능 |
@@ -317,53 +327,69 @@ Advance():
 | AD-17 | 시험 `Roll`은 진행 흐름 d100·V만 대신함(균등 선택은 PRNG) | 공통 표기 "d100 또는 V" |
 | AD-18 | 같은 단계의 배율 여럿은 곱한 뒤 한 번 내림 | R-005 "각 단계 뒤 내림" |
 | AD-19 | 시작 시각의 시각 사건은 처리된 것으로 봄 | F-016 AC-03(시각 0 회복 없음) |
+| AD-20 | 타입 이름 ≠ 네임스페이스 마디. 상태 폴더 = `Core/State/`(`SpiritDepths.Core.State`), 규칙 정적 클래스는 `…Rules`(`MovementRules`·`GrowthRules`·`RecruitRules`). Runtime이 `UnityEngine`·`System`과 함께 쓰는 Core/Runtime 타입은 그 이름과 겹치지 않게(`Grid` → `TileGrid`, `AppContext` → `AppServices`). 클래스 멤버가 같은 이름의 타입을 가리면(`ScenarioBuilder.Bag`) 그 파일은 `using` 별칭을 쓴다 | 리뷰 002 M-01·W-05·W-06: CS0118·CS0104·CS0119 (scratch 컴파일로 재현) |
+| AD-21 | `Core/AssemblyInfo.cs`(P01)의 `InternalsVisibleTo("Core.Tests")`·`("SpiritDepths.Tests.EditMode")`. 두 시험 어셈블리만 internal 생성·변경 API(IC-07)를 쓴다. 규칙 시험은 P04 이후 `ScenarioBuilder`를 우선 | 리뷰 002 M-03: P03은 `ScenarioBuilder`(P04) 전에 상태를 만들어야 함. 공개 setter를 열지 않음 |
+| AD-22 | 무거운 [Sim]은 `[Category("Sim"), Explicit]` — `verify_core.sh`에서 빠지고 `dotnet test … --filter TestCategory=Sim`으로만 돈다. Sim이 있는 작업은 REVIEW 전에 이 명령 결과를 보고 | 리뷰 002 W-09: 평소 검증 시간. NUnit3TestAdapter 4.6에서 필터 없으면 제외·필터로 선택하면 실행됨을 scratch로 확인 |
+| AD-23 | 설치 partial은 첫 줄에 `MarkInstalled("<모듈>")`. 모듈 작업은 자기 이름이 `InstalledModules`에 있음을 시험하고, P11(Core 13개)·P15(Runtime 2개)가 전부를 단언 | 리뷰 002 M-11: 구현 없는 `partial void`는 조용히 사라짐 |
+| AD-24 | Runtime 시험 접점: `GameApp.Boot(AppOptions)`(기존 앱 교체), `AppOptions.ForTests`(MemorySaveStore·자동 Update 끔), `GameApp.AttachHost(GameHost)`, `AppWiring.Install` 명시 호출. 에디터의 기본 저장 폴더 = `temporaryCachePath/EditorSave`. PlayMode 시험은 실제 저장 폴더를 건드리지 않음 | 리뷰 002 M-11·M-12 |
+| AD-25 | HUD 배치 = 순수 함수 `UiLayout.Hud(w, h)`를 다섯 크기(1920×1080·1280×720·1024×720·1280×800·1024×768)에서 시험. 플레이어 그림 확인 = `Systems/ShotTour.cs`(`-origami-shots`, 장면은 설치 파일이 등록) → `unity.yml` `screenshots` 작업 | 리뷰 002 M-13·M-14: 배치 모드에서 해상도 변경 불가, CI 플레이어 경로 필요. F-024 AC-02 "스크린숏 검사"의 1920×1080 실화면은 사용자 플레이테스트로 넘김 |
+| AD-26 | 칸에 들어설 때 리스너 루프는 리스너 하나가 끝날 때마다 "생물이 아직 `to`에 있고 살아 있고 런이 안 끝났는가"를 보고 아니면 멈춘다. 순간이동은 도착 칸에서 들어섬 처리 전체(리스너 포함)를 새로 돈다 | 리뷰 002 M-09, R-025 "순간이동이면 도착 칸에서 수동 발견" — 굴림 한 번·도착 칸 기준 |
+| AD-27 | `World.LastHeroTargetId` = 주인공이 받아들여진 `UseMove`로 **노린** 칸에 있던 야생의 Id(근접·탄·줄기, 명중 여부 무관). 퍼짐·자신·아군·소환·기본 공격(`Move`)·조준 칸에 야생 없음 → 바꾸지 않음. 생물이 사라져도 지우지 않는다(Id는 재사용되지 않고 `Targeting`이 후보가 아니면 무시) | 리뷰 002 M-08, F-022 "직전에 주인공이 기술로 노린 야생" |
+| AD-28 | `Media → Content`(읽기 전용) 허용, `MediaValidator`가 `ContentDb`에서 필수 그림 ID를 얻음. 어떤 Core 모듈도 `Media`를 참조하지 않음 | 리뷰 002 M-10: 문서 모순 해소 |
+| AD-29 | 되살림 HP%의 출처는 `items.json` `revival_lamp.params.hpPct` 하나(balance의 `reviveHpPct` 삭제). 기술 모양·대상 판정(`MoveShapes`)은 `Rules/Combat`(Moves가 Combat을 참조하므로 순환 방지) | 리뷰 002 W-02, 의존 방향 정리 |
 
 ## 14. 구현 작업 분해 (Orchestrator가 `task.py new`로 만든다)
 
 `--scope` 표기: `G/` = `Games/SpiritDepths/Unity/Assets/Game/`, `GT/` = `G/Tests/EditMode/Core/`, `GP/` = `G/Tests/PlayMode/`. 폴더는 끝에 `/`. 새 파일·폴더의 `.meta`는 각 범위에 포함(`gen_meta.py`).
+**중간 폴더 `.meta`(M-04)**: `check_scope.py`의 `_match`는 범위 항목 `X/`에 대해 `X/` 아래 파일, `X` 자신, `X.meta`만 허용하고 **부모 폴더의 `.meta`는 허용하지 않는다**. 아직 없는 중간 폴더 `G/Core/Rules`, `GT/Rules`, `G/Data/Resources`, `G/Art/Resources`, `G/Audio/Resources`의 `.meta`는 그 폴더를 처음 만드는 작업의 범위에 **파일 항목**(`…/Rules.meta` — `path == entry`로 맞음)으로 넣었다. 폴더 하나의 `.meta`는 정확히 한 작업에만 있다. 이미 있는 폴더(2026-12-01): `Core/`, `Scripts/{Systems,Gameplay,UI}/`, `Tests/EditMode/Core/`, `Tests/PlayMode/`, `Data/`, `Art/`, `Audio/`, `Editor/`, `Prefabs/` — 그 바로 아래 폴더(`G/Core/Util/` 등)의 `.meta`는 폴더 항목 자신으로 맞는다. 보고 전 `check_scope.py`와 `check_meta.py`를 둘 다 돌린다(CODING_CONVENTION §6).
 **공통 금지**(모든 작업): asmdef, `G/Editor/`, `Unity/Packages/`, `Unity/ProjectSettings/`, `Core.Build/`, `Core.Tests/`, `Docs/`, 다른 작업의 폴더. 범위 밖 공개 표면이 바뀌어야 하면 구현하지 말고 계약 변경을 요청한다(INTERFACE_CONTRACTS 끝 절).
 작업 번호 P01~P15는 계획 번호다(실제 ID는 Orchestrator가 SPIRITDEPTHS-003부터 붙인다).
 
 ### 14.1 순서 (DAG)
 
 ```
-P01 ─┬─▶ P02 ─────────────┐
-     └─▶ P03 ─────────────┴─▶ P04 ─┬─▶ P05 ──┐
-                                   ├─▶ P07 ──┴─▶ P06 ─▶ P08 ─▶ P09 ─▶ P10 ─▶ P11 ─┐
-                                   └─▶ P12 ─┬─▶ P13 ───────────────────────────────┼─▶ P15
-                                            └─▶ P14 ───────────────────────────────┘
+P01 → P02, P03
+P02, P03 → P04
+P04 → P05, P07, P12            (병렬)
+P05, P07 → P06 → P08 → P09 → P10 → P11
+P12 → P13
+P05, P12 → P14
+P11, P13, P14 → P15
 ```
 
-- **병렬 가능**: P02 ∥ P03(데이터 vs 지도·월드, P03 시험은 인라인 JSON). P04 뒤: **P05 ∥ P07 ∥ P12**(Rules/Combat·Status·Moves vs Gen vs Runtime — 범위 겹침 없음, 서로의 결과 불필요). P12 뒤: **P13 ∥ P14**, 그리고 이 둘은 P06~P11(Core)과도 병렬.
-- **직렬**: Core 뼈대 P01 → P03 → P04. M2~M4 Core(P06 → P08 → P09 → P10 → P11)는 앞 작업의 공개 클래스를 쓰므로 직렬. P15는 Core 마지막(P11)·그림(P13)·화면(P14) 뒤.
-- 마일스톤: **M1** = P01~P05, P07, P12, P14(+P06의 M1 AC) / **M2** = P06·P08 / **M3** = P09, P13 / **M4** = P10, P11, P15. GAME_DESIGN의 "각 AC는 쓰는 기능이 모두 들어온 마일스톤에서 검증" 원칙에 따라 AC를 아래처럼 작업에 나눴다(C-01 반영).
+- **병렬 가능**: P02 ∥ P03(데이터 vs 지도·상태, P03 시험은 인라인 JSON). P04 뒤: **P05 ∥ P07 ∥ P12**(Rules/Combat·Status·Moves vs Gen vs Runtime — 범위 겹침 없음, 서로의 결과 불필요). P12 뒤: **P13**, P05·P12 뒤: **P14**. P13·P14는 P06~P11(Core)과도 병렬.
+- **직렬**: Core 뼈대 P01 → P03 → P04. M2~M4 Core(P06 → P08 → P09 → P10 → P11)는 앞 작업의 공개 클래스를 쓰므로 직렬. P06은 P05(전투)와 P07(실제 생성 층 — F-009 AC-11) 둘 다 끝난 뒤. P14는 결과 화면 AC(F-001 AC-11)가 런을 실제로 끝내야 하므로 P05 뒤(그을음 틱으로 주인공이 쓰러짐). P15는 Core 마지막(P11)·그림(P13)·화면(P14) 뒤.
+- 마일스톤: **M1** = P01~P05, P07, P12, P14(+P06의 M1 AC) / **M2** = P06·P08 / **M3** = P09, P13 / **M4** = P10, P11, P15. GAME_DESIGN의 "각 AC는 쓰는 기능이 모두 들어온 마일스톤에서 검증" 원칙에 따라 AC를 아래처럼 작업에 나눴다(C-01 반영). **배정 규칙**: AC는 그 AC의 모든 단계(구성·명령·판정)가 그 작업과 그 작업의 의존 작업만으로 실행되는 작업에 둔다. 한 AC가 두 작업에 걸치면 앞 작업은 `_Part`(빠진 부분과 맡은 작업을 주석에), 뒤 작업이 전체를 시험한다.
 
 ### 14.2 작업표
 
 | P | 담당 | 제목 | 의존 | file_scope | verify (권장) | 수용 기준 (작업 파일에 그대로) |
 |---|---|---|---|---|---|---|
-| P01 | developer | Core 기반 계약: Util·Json·Content·Commands·Events | 002 | `G/Core/Util/`, `G/Core/Json/`, `G/Core/Content/`, `G/Core/Commands/`, `G/Core/Events/`, `GT/Util/`, `GT/Json/`, `GT/Content/`, `GT/Support/` | core-tests, review | IC-01~IC-05 표면 그대로. PCG32 기준값(IC-01 시험 벡터: 시드 → 첫 5개 출력)·`Below` 거절·`Seeds.Create` 고정값, `GameTime` 연산·문자열, `Deck` 즉시 재충전·`DrawCount`·`Clone`, `RngStream` 강제 값(d100·V만, 범위 검사). JSON: RFC 8259 읽기(중복 키·주석·후행 쉼표 거부, 줄·열 오류 위치), 정식 쓰기 왕복. `ContentLoader`가 DS-1~DS-16 15개 파일을 읽고 `ContentValidator.ValidateData`가 DS의 검증 규칙 전부를 오류로 보고(규칙마다 인라인 픽스처 시험 1개 이상). `ElementChart`가 R-007 표 25칸 + 무속성(F-004 AC-13, 픽스처 고리로). 모든 이벤트 클래스·명령 팩토리 존재(표면 시험). `TestContent`(디스크에서 `Data/Resources/Content`·`Art/Resources/Art`·`Audio/Resources/Audio` 찾기 — dotnet·Unity 경로 둘 다, 못 찾으면 시도한 경로를 담은 예외) |
-| P02 | content-designer | 규칙 데이터 JSON (CONTENT §1~§13 전사) | P01 | `G/Data/Resources/Content/`, `GT/ContentData/` | core-tests, review | DS-1~DS-16 형식으로 15개 파일. `ContentLoader.Load` 오류 0. 전사 시험: 종 16(스타터 3·보스 2, 공통 표기 "자주 쓰는 값" 9개 = R-005 계산), 기술 31(§3 표 전 열), 상태 11, 아이템 20, 함정 4·지역 덱 합 8·9, 미확인 풀 8·8, 층 10행(§7), 출현 덱 8층(합 10·11·12·12·13·14·14·14), 방 덱(§7.2·§8), 아이템 덱(분류 합 15, 종류 덱 §9), 보장 묶음 2, 시작 가방, 보스 지도 2장(21×21, §10 좌표 표의 모든 칸), 경험치 표(§11 누적 Lv7 135·Lv13 450·Lv20 1045), 가이드 12. IP 원칙(이름 한국어 원문 그대로) |
-| P03 | developer | 지도·월드 모델·능력치 단계 | P01 | `G/Core/Map/`, `G/Core/World/`, `G/Core/Rules/Stats/`, `GT/Map/`, `GT/World/`, `GT/Rules/Stats/` | core-tests, review | IC-06·IC-07·IC-08(인터페이스·`RuleSet` 기본값·`Freeze`)·IC-09의 `StatCalculator` 그대로. 시야: F-003 AC-05의 반경 칸, 닫힌 문·키 큰 풀 막힘(칸 자체는 보임), 대칭성 무작위 지도 100개 검사. `DistanceField`·걸음 거리(벽·숨은 비밀 문만 막음), `StraightLine`(F-005 AC-17 칸 목록), `StepPlanner`(공통 약속 1~4단계·도착 정의, F-010 AC-18의 A·B 선택을 순수 함수로). 능력치: R-005 예(흙강아지 Lv5 야생 40→30·11→7), 공통 표기 "자주 쓰는 값" 9개, `StatOverride`, 수정자 단계·내림 순서(가짜 소스로). `Bag` 쌓기 규칙(R-022: 20·16칸·일부 넣기), 바닥 더미 LIFO·합치기. `WorldJson.Encode`가 DS-20 "world" 본문의 모든 필드를 정해진 순서로 씀(필드마다 값을 바꾸면 문자열이 바뀌는 시험). 시험 콘텐츠는 인라인 JSON |
-| P04 | developer | 턴 엔진·세션·이동·자동 행동·호스트 골격·시험 구성 | P02, P03 | `G/Core/Session/`, `G/Core/Rules/Movement/`, `G/Core/Testing/`, `GT/Session/`, `GT/Rules/Movement/`, `GT/Testing/` | core-tests, review, qa, unity-compile, unity-editmode | IC-09·IC-13·IC-14의 `GameHost`/`ISaveStore`/`MemorySaveStore`/`IRunPersistence` 골격 그대로. 턴 엔진 §4.2(같은 시각 순서, 생성 시각+1, 시작 시각 사건 없음, `ApplyAt` 순서), 거부 우선순위(R-029)·거부 시 지문 불변, `RuleSetFactory` partial 설치 선언 전부, `FallbackFloorBuilder`, 도착 배치 R-019, `LogWriter`(모든 이벤트 종류의 한국어 줄, 100줄 보관 — F-024 AC-05). **M1**: F-002 AC-06; F-003 AC-01·02·03·05·06·07·09·10; F-023 AC-01·02·06·07. `ScenarioBuilder`가 IC-13 표의 모든 표기를 지원(각 표기 시험 1개 이상) |
-| P05 | developer | 전투·상태·기술 | P04 | `G/Core/Rules/Combat/`, `G/Core/Rules/Status/`, `G/Core/Rules/Moves/`, `GT/Rules/Combat/`, `GT/Rules/Status/`, `GT/Rules/Moves/` | core-tests, review, qa | IC-10 Combat·Status·Moves 표면. 쓰러짐 처리 §4.3, `DamageListeners`/`KillRewards`/`IReviver` 호출 순서. **M1**: F-001 AC-05(패배·사인 "흙강아지 · 기본 공격"·이후 RunEnded 부분만); F-002 AC-02; F-004 AC-01·02·03·06·07·08·09·12. **M2**: F-001 AC-08; F-002 AC-03·04·07·08; F-003 AC-04·08·11(C-03: 불 아닌 종); F-004 AC-04·05·11; F-005 AC-01~14·16·17, AC-15(b); F-006 AC-01~12(C-03); F-008 AC-07. 상태 11종 `IStatusBehaviour` 등록, 기술 효과 4종 등록 + 콘텐츠의 이 ID들 `ValidateBehaviours` 통과 |
-| P06 | developer | AI: 야생·동료·파티 명령·행동 선택·보스 두뇌 | P05, P07 | `G/Core/Ai/`, `GT/Ai/` | core-tests, review, qa | IC-11 표면. AD-08(C-04)·AD-09(C-05) 그대로. **M1**: F-002 AC-01; F-010 AC-01~04·06·08·13·18; F-023 AC-03·10. **M2**: F-009 AC-01~14; F-010 AC-05·12·15·16·17. **M4(두뇌만)**: F-010 AC-11; F-018 AC-11·13. C-04 결정 시험 2개(1칸 복도를 막은 자는 야생: 살핌 3번 뒤 돌아다님, 돌아다님 목표 다시 고름) |
-| P07 | developer | 던전 생성·런 준비·출현 덱·재출현 | P04 | `G/Core/Gen/`, `GT/Gen/` | core-tests, review, qa | IC-12 표면. 방 페인터 9종 등록, 다시 생성(AD-03) 진단(시도 수). **M1**: F-001 AC-01(층 1·시각 0·주인공 Lv1·HP 20/20·ATK 7·DEF 4·AGI 6·경험치 0·기술·동료 0·입구·종료 아님 — 빛·가방·저장 제외), AC-02, AC-04; F-002 AC-05; F-010 AC-10; F-011 AC-01~09(AC-09는 C-02의 세 식). **M3**: F-012 AC-01~07; F-014 AC-01·02; F-015 AC-01~06. 생성 Sim 시간(§11) 보고 |
-| P08 | developer | 성장·영입·가방 명령·식별 | P06 | `G/Core/Rules/Growth/`, `G/Core/Rules/Recruit/`, `G/Core/Rules/Inventory/`, `GT/Rules/Growth/`, `GT/Rules/Recruit/`, `GT/Rules/Inventory/` | core-tests, review, qa | IC-10 Growth·Recruit·Inventory 표면. 배우기 큐(AD-16), `KillRewards` 경험치(Order 100), 리본 `IItemEffect`. **M2**: F-007 AC-01~07·09~14(AC-14는 C-07 구성); F-008 AC-01~06·08~11. **M3**: F-013 AC-01·02·11·21·22·25 |
-| P09 | developer | 아이템 효과·던지기·매듭·빛·회복·샘터·함정·드롭·등잔 | P07, P08 | `G/Core/Rules/Items/`, `G/Core/Rules/Survival/`, `G/Core/Rules/Traps/`, `GT/Rules/Items/`, `GT/Rules/Survival/`, `GT/Rules/Traps/` | core-tests, review, qa | IC-10 Items·Survival·Traps 표면. **M3**: F-001 AC-01(빛 500·가방 {리본 1, 작은 빛열매 1} 부분), AC-06, AC-09; F-004 AC-10; F-005 AC-15(a); F-006 AC-13; F-007 AC-08; F-010 AC-07·09·14; F-013 AC-03~10·12~20·23·24; F-014 AC-03~08; F-015 AC-07·09; F-016 AC-01~10; F-017 AC-01~08; F-023 AC-04·05·08. 아이템·함정 행동 ID 전부 등록 |
-| P10 | developer | 보스·저장·기록 | P09 | `G/Core/Rules/Boss/`, `G/Core/Save/`, `GT/Rules/Boss/`, `GT/Save/` | core-tests, review, qa, unity-editmode | IC-10 Boss·IC-14 표면, DS-20·DS-21 형식. **M4**: F-001 AC-01(중단 저장 있음), AC-05(중단 저장 없음·기록 총 런 +1·승리 불변), AC-07, AC-10; F-015 AC-08; F-018 AC-01~10·12·15; F-019 AC-01~05·08~10. `WorldDecoder` + 지문 왕복(모든 필드를 바꾼 월드 → Encode → Decode → Encode 같음) |
-| P11 | developer | 정보 조회·자동 조준·상황 가이드·기준 봇·밸런스 시뮬 | P10 | `G/Core/Query/`, `G/Core/Guides/`, `G/Core/Bot/`, `GT/Query/`, `GT/Guides/`, `GT/Bot/` | core-tests, review, qa | IC-15·IC-16 표면. **M4**: F-001 AC-03; F-020 AC-01~04; F-021 AC-01~05; F-022 AC-01~05; F-025 AC-01·02, AC-03은 측정 보고(`BalanceReport` 마크다운을 완료 보고에). 완전성 시험: 모든 `CommandKind`에 처리기, 콘텐츠의 모든 행동 ID 등록(`NotSupported` 거부가 나오지 않음). 성능 예산(§11) 측정 보고 |
-| P12 | developer | Runtime 기반: 앱 루프·보드·이벤트 재생·입력·저장 파일·Media | P04 | `G/Scripts/Bootstrap.cs`, `G/Scripts/Systems/`, `G/Scripts/Gameplay/`, `G/Core/Media/`, `GT/Media/`, `GP/BootstrapTests.cs`, `GP/Board/` | core-tests, review, unity-compile, unity-editmode, unity-playmode, unity-build | IC-17·IC-18 표면. Resources에서 콘텐츠 로드(오류 화면), `GameHost`로 새 런(스타터 고정 임시 진입 — P14가 화면으로 대체), 보드 그리기(시야·기억 음영, 대체 그림), 키·마우스 → 명령(F-024 표의 게임 화면 키), Travel 클릭·중단. **M1**: F-023 AC-09; F-024 AC-04·06. Media: 픽셀아트 형식(DS-30) 해석·검증 오류, 합성 결정성(같은 레시피 = 같은 배열)·범위 [−1, 1] |
-| P13 | content-designer | 픽셀아트·소리 데이터 (CONTENT §14) | P12 | `G/Art/Resources/Art/`, `G/Audio/Resources/Audio/`, `GT/MediaData/` | core-tests, review, unity-editmode | DS-30~DS-32 형식. 종 16(2프레임, 보스 32×32), 지형(지역 2 × 바닥 변형 ≥ 2 등 DS-31 목록), 아이템 아이콘 20 + 미확인 템플릿 2·무늬 8, 속성 아이콘 6, 상태 아이콘 11, 커서·표시. 효과음 11종·배경음 3곡(DS-32). `MediaValidator` 오류 0, 모든 콘텐츠 ID에 그림 있음(시험). IP 원칙·§2.2 생김새 |
-| P14 | developer | UI Toolkit 기반·타이틀·스타터 선택·결과·HUD·로그 | P12 | `G/Scripts/UI/Kit/`, `G/Scripts/UI/Screens/`, `G/Scripts/UI/Hud/`, `GP/Screens/` | review, unity-compile, unity-editmode, unity-playmode, unity-build | IC-18 UI 이름 계약. 타이틀(새 런·이어하기(`SaveStatus`에 따라)·기록·설정 자리), 스타터 선택, 결과 화면 7항목, HUD(F-024 목록), 로그 4줄/전체 100줄, 거부 사유 문구. F-001 AC-11; F-024 AC-02·03 |
-| P15 | developer | 창·모달·커서·정보 패널·메뉴·설정·가이드 알림·보스 막대 | P11, P13, P14 | `G/Scripts/UI/Windows/`, `G/Scripts/UI/Cursor/`, `G/Scripts/UI/Info/`, `G/Scripts/UI/Menus/`, `GP/Windows/` | review, unity-compile, unity-editmode, unity-playmode, unity-build | F-026 AC-01~08; F-009 AC-15; F-018 AC-14; F-019 AC-06·07; F-020 AC-05; F-021 AC-06; F-022 AC-06; F-024 AC-01·07 |
+| P01 | developer | Core 기반 계약: Util·Json·Content·Commands·Events·AssemblyInfo | 002 | `G/Core/AssemblyInfo.cs`, `G/Core/Util/`, `G/Core/Json/`, `G/Core/Content/`, `G/Core/Commands/`, `G/Core/Events/`, `GT/Util/`, `GT/Json/`, `GT/Content/`, `GT/Support/` | core-tests, review | IC-01~IC-05 표면 그대로(`Tile`·`Tiles`는 IC-01 `Util`). `AssemblyInfo.cs`에 `InternalsVisibleTo("Core.Tests")`·`("SpiritDepths.Tests.EditMode")` 두 줄(AD-21) + dotnet 시험이 Core의 internal 멤버 하나를 쓰는 시험 1개. PCG32 기준값(IC-01 시험 벡터: 시드 → 첫 5개 출력)·`Below` 거절·`Seeds.Create` 고정값, `GameTime` 연산·문자열, `Deck` 즉시 재충전·`DrawCount`·`Clone`, `RngStream` 강제 값(d100·V만, 범위 검사). JSON: RFC 8259 읽기(중복 키·주석·후행 쉼표 거부, 줄·열 오류 위치), `AsDouble`(불변 문화권, NaN·Infinity 거부), 정식 쓰기 왕복, 팩토리 `MakeNull`…`MakeObject`(AD-20). `ContentLoader`가 DS-1~DS-16 15개 파일을 읽고 `ContentValidator.ValidateData`가 DS의 검증 규칙 전부를 오류로 보고(규칙마다 인라인 픽스처 시험 1개 이상). `ElementChart`가 R-007 표 25칸 + 무속성(F-004 AC-13, 픽스처 고리로). 모든 이벤트 클래스·명령 팩토리 존재(표면 시험). `TestContent`(디스크에서 `Data/Resources/Content`·`Art/Resources/Art`·`Audio/Resources/Audio` 찾기 — dotnet·Unity 경로 둘 다, 못 찾으면 시도한 경로를 담은 예외) |
+| P02 | content-designer | 규칙 데이터 JSON (CONTENT §1~§13 전사) | P01 | `G/Data/Resources.meta`, `G/Data/Resources/Content/`, `GT/ContentData/` | core-tests, review | DS-1~DS-16 형식으로 15개 파일. `ContentLoader.Load` 오류 0. 전사 시험: 종 16(스타터 3·보스 2, 공통 표기 "자주 쓰는 값" 9개 = R-005 계산), 기술 31(§3 표 전 열), 상태 11, 아이템 20(`revival_lamp.hpPct` 50 — 되살림 HP의 유일한 출처, AD-29), 함정 4·지역 덱 합 8·9, 미확인 풀 8·8, 층 10행(§7), 출현 덱 8층(합 10·11·12·12·13·14·14·14), 방 덱(§7.2·§8), 아이템 덱(분류 합 15, 종류 덱 §9), 보장 묶음 2, 시작 가방, 보스 지도 2장(21×21, §10 좌표 표의 모든 칸), 경험치 표(§11 누적 Lv7 135·Lv13 450·Lv20 1045), 가이드 12. IP 원칙(이름 한국어 원문 그대로) |
+| P03 | developer | 지도·상태 모델·능력치 단계 | P01 | `G/Core/Map/`, `G/Core/State/`, `G/Core/Rules.meta`, `G/Core/Rules/Stats/`, `GT/Map/`, `GT/State/`, `GT/Rules.meta`, `GT/Rules/Stats/` | core-tests, review | IC-06·IC-07(internal 생성·변경 API 목록 포함 — 시험은 이것으로 상태를 만든다, AD-21)·IC-08(인터페이스·`RuleSet` 기본값·`Freeze`·`MarkInstalled`/`InstalledModules`)·IC-09a `StatCalculator` 그대로. 시야: F-003 AC-05의 반경 칸, 닫힌 문·키 큰 풀 막힘(칸 자체는 보임), 대칭성 무작위 지도 100개 검사. `DistanceField`·걸음 거리(벽·숨은 비밀 문만 막음), `StraightLine`(F-005 AC-17 칸 목록), `StepPlanner`(공통 약속 1~4단계·도착 정의, F-010 AC-18의 A·B 선택을 순수 함수로). 능력치: R-005 예(흙강아지 Lv5 야생 40→30·11→7), 공통 표기 "자주 쓰는 값" 9개, `StatOverride`, 수정자 단계·내림 순서(가짜 소스로). `Bag` 쌓기 규칙(R-022: 20·16칸·일부 넣기), 바닥 더미 LIFO·합치기. `WorldJson.Encode`가 DS-20 "world" 본문의 모든 필드를 정해진 순서(사전 계열은 DS-20 순서 규칙, W-07)로 씀(필드마다 internal API로 값을 바꾸면 문자열이 바뀌는 시험). 시험 콘텐츠는 인라인 JSON |
+| P04 | developer | 턴 엔진·세션·이동·자동 행동·호스트 골격·시험 구성 | P02, P03 | `G/Core/Session/`, `G/Core/Rules/Movement/`, `G/Core/Testing/`, `GT/Session/`, `GT/Rules/Movement/`, `GT/Testing/` | core-tests, review, qa, unity-compile, unity-editmode | IC-09b·IC-09c·IC-13·IC-14a의 `GameHost`/`ISaveStore`/`MemorySaveStore`/`IRunPersistence` 골격 그대로. 턴 엔진 §4.2(같은 시각 순서, 생성 시각+1, 시작 시각 사건 없음, `ApplyAt` 순서), 거부 우선순위(R-029)·거부 시 지문 불변, `RuleSetFactory` partial 설치 선언 전부 + `InstalledModules`에 `"session"`, `FallbackFloorBuilder`, 도착 배치 R-019, 들어섬 처리 순서와 리스너 루프 중단 규칙(IC-09b, AD-26 — 가짜 리스너로 시험), `LogWriter`(모든 이벤트 종류의 한국어 줄, 100줄 보관 — F-024 AC-05). **M1**: F-002 AC-06; F-003 AC-01·02·03·05·06·07·09·10; F-023 AC-01·02·06·07. `ScenarioBuilder`가 IC-13 표의 모든 표기를 지원(각 표기 시험 1개 이상, `Respawn`·`Spawning` 기본값, `SetHp`·`Remove` 의미 포함). Unity EditMode에서 `InternalsVisibleTo("SpiritDepths.Tests.EditMode")`가 동작함(P03 시험이 Unity에서 컴파일·실행됨) |
+| P05 | developer | 전투·상태·기술 | P04 | `G/Core/Rules/Combat/`, `G/Core/Rules/Status/`, `G/Core/Rules/Moves/`, `GT/Rules/Combat/`, `GT/Rules/Status/`, `GT/Rules/Moves/` | core-tests, review, qa, unity-compile, unity-editmode | IC-10a·IC-10b·IC-10c 표면(`MoveShapes`는 Combat). 쓰러짐 처리 §4.3, `DamageListeners`/`KillRewards`/`IReviver` 호출 순서. `LastHeroTargetId`(AD-27: 탄 조준 → 그 야생, 빗나가도 설정, 퍼짐·기본 공격·빈 칸 조준 → 불변). 설치 표시 `combat`·`status`·`moves`. **M1**: F-002 AC-02; F-004 AC-01·02·03·06·07·08·12. **M2**: F-001 AC-08; F-002 AC-03·04·07·08; F-003 AC-04·08·11(C-03: 불 아닌 종); F-004 AC-04·05·11; F-005 AC-01~14·16·17, AC-15(b); F-006 AC-01~12(C-03); F-008 AC-07. 상태 11종 `IStatusBehaviour` 등록, 기술 효과 4종 등록 + 콘텐츠의 이 ID들 `ValidateBehaviours` 통과 |
+| P06 | developer | AI: 야생·동료·파티 명령·행동 선택·보스 두뇌 | P05, P07 | `G/Core/Ai/`, `GT/Ai/` | core-tests, review, qa | IC-11 표면. AD-08(C-04)·AD-09(C-05) 그대로. 설치 표시 `ai`. **M1**: F-001 AC-05(패배·사인 "흙강아지 · 기본 공격"·이후 RunEnded 부분만, `_Part` — 저장·기록은 P10); F-002 AC-01; F-004 AC-09; F-010 AC-01~04·06·08·13·18; F-023 AC-03·10. **M2**: F-009 AC-01~11·13·14, AC-12 첫 문장(드러난 함정을 돌아감, `_Part` — 숨은 함정 발동은 P09); F-010 AC-05·12·15·16·17. **M4(두뇌만)**: F-010 AC-11; F-018 AC-11·13. C-04 결정 시험 2개(1칸 복도를 막은 자는 야생: 살핌 3번 뒤 돌아다님, 돌아다님 목표 다시 고름) |
+| P07 | developer | 던전 생성·런 준비·출현 덱·재출현 | P04 | `G/Core/Gen/`, `GT/Gen/` | core-tests, review, qa, unity-compile, unity-editmode | IC-12 표면(`GenPreview`는 생성 야생 포함). 방 페인터 9종 등록, 다시 생성(AD-03) 진단(시도 수). 설치 표시 `gen`. **M1**: F-001 AC-01(층 1·시각 0·주인공 Lv1·HP 20/20·ATK 7·DEF 4·AGI 6·경험치 0·기술·동료 0·입구·종료 아님 — 빛·가방·저장 제외), AC-02, AC-04; F-002 AC-05; F-010 AC-10; F-011 AC-01, AC-02(`_Part`: 두 번 생성 같음 + 1·2층을 서로 다른 이동·기다리기·걸린 시각으로 지나도 3층 같음 — 처치·드롭·아이템 사용 차이는 P09), AC-03~09(AC-09는 C-02의 세 식). **M3**: F-012 AC-01~07(AC-04·05는 `ScenarioBuilder.Spawning`); F-014 AC-01·02; F-015 AC-01~06. 생성 Sim 시간(§11)과 Sim 명령 결과 보고(AD-22) |
+| P08 | developer | 성장·영입·가방 명령·식별 | P06 | `G/Core/Rules/Growth/`, `G/Core/Rules/Recruit/`, `G/Core/Rules/Inventory/`, `GT/Rules/Growth/`, `GT/Rules/Recruit/`, `GT/Rules/Inventory/` | core-tests, review, qa | IC-10d·IC-10e·IC-10f 표면(`GrowthRules`·`RecruitRules`). 배우기 큐(AD-16), `KillRewards` 경험치(Order 100), 리본 `IItemEffect`. 설치 표시 `growth`·`recruit`·`inventory`. **M2**: F-007 AC-01~07·09~14(AC-14는 C-07 구성); F-008 AC-01~06·08~11. **M3**: F-013 AC-01·02·11·21·22·25 |
+| P09 | developer | 아이템 효과·던지기·매듭·빛·회복·샘터·함정·드롭·등잔 | P07, P08 | `G/Core/Rules/Items/`, `G/Core/Rules/Survival/`, `G/Core/Rules/Traps/`, `GT/Rules/Items/`, `GT/Rules/Survival/`, `GT/Rules/Traps/` | core-tests, review, qa | IC-10g 표면. `LampReviver`는 `revival_lamp.params.hpPct`를 읽음(AD-29). 설치 표시 `items`·`survival`·`traps`. AD-26 시험: 숨은 순간이동 함정을 밟음 → 원래 칸의 샘터·수동 발견 없음, 도착 칸 주변으로 수동 발견 d100이 (y, x) 순으로 한 번씩만(`Roll` 소비 수로 확인). **M3**: F-001 AC-01(빛 500·가방 {리본 1, 작은 빛열매 1} 부분), AC-06, AC-09; F-004 AC-10; F-005 AC-15(a); F-006 AC-13; F-007 AC-08; F-009 AC-12 둘째 문장(숨은 함정은 동료가 밟으면 발동, `_Part`); F-010 AC-07·09·14; F-011 AC-02(전체: 처치·드롭·아이템 사용이 다른 플레이 — `GenPreview`·`FromNewRun` 비교, Sim 아님); F-013 AC-03~10·12~20·23·24; F-014 AC-03~08; F-015 AC-07·09; F-016 AC-01~10; F-017 AC-01~08; F-023 AC-04·05·08. 아이템·함정 행동 ID 전부 등록 |
+| P10 | developer | 보스·저장·기록 | P09 | `G/Core/Rules/Boss/`, `G/Core/Save/`, `GT/Rules/Boss/`, `GT/Save/` | core-tests, review, qa, unity-editmode | IC-10h·IC-14 표면, DS-20·DS-21 형식. 설치 표시 `boss`. **M4**: F-001 AC-01(중단 저장 있음), AC-05(중단 저장 없음·기록 총 런 +1·승리 불변), AC-07, AC-10; F-015 AC-08; F-018 AC-01~10·12·15; F-019 AC-01~05·08~10. `WorldDecoder` + 지문 왕복(모든 필드를 바꾼 월드 → Encode → Decode → Encode 같음) |
+| P11 | developer | 정보 조회·자동 조준·상황 가이드·기준 봇·밸런스 시뮬 | P10 | `G/Core/Query/`, `G/Core/Guides/`, `G/Core/Bot/`, `GT/Query/`, `GT/Guides/`, `GT/Bot/` | core-tests, review, qa | IC-15·IC-16 표면. **M4**: F-001 AC-03; F-020 AC-01~04; F-021 AC-01~05; F-022 AC-01~05(AC-02의 직전 대상은 AD-27 규칙으로 P05가 기록); F-025 AC-01·02, AC-03은 측정 보고(`BalanceReport` 마크다운과 Sim 명령 결과를 완료 보고에, AD-22). 완전성 시험: 모든 `CommandKind`에 처리기, 콘텐츠의 모든 행동 ID 등록(`NotSupported` 거부가 나오지 않음), `InstalledModules` = 설치 이름 13개(`session` + IC-08의 12개) 전부(AD-23). 성능 예산(§11) 측정 보고 |
+| P12 | developer | Runtime 기반: 앱 루프·시험 접점·IMGUI 바탕·보드·이벤트 재생·입력·저장 파일·ShotTour·Media | P04 | `G/Scripts/Bootstrap.cs`, `G/Scripts/Systems/`, `G/Scripts/Gameplay/`, `G/Core/Media/`, `GT/Media/`, `GP/BootstrapTests.cs`, `GP/Board/`, `GP/Systems/` | core-tests, review, unity-compile, unity-editmode, unity-playmode, unity-build | IC-17·IC-18 표면. `GameApp.Boot`/`AppOptions`/`AttachHost`/`AppWiring.Install`(명시 호출, `InstalledModules`), 에디터 기본 저장 폴더(AD-24), `FileSaveStore` 쓰기 순서(§8, 임시 폴더 시험: 새로 쓰기·덮어쓰기·남은 `.tmp` 지움). Resources에서 콘텐츠 로드(오류 화면 = `UiRoot` 항목), `GameHost`로 새 런(스타터 고정 임시 진입 + 경고 한 줄 — P14가 설치되면 타이틀), `UiRoot`(유일한 `OnGUI`, 항목 모델 `Find`/`Click`)·`KoreanFont`, 보드 그리기(시야·기억 음영, 대체 그림), 키·마우스 → 명령(F-024 표의 게임 화면 키), Travel 클릭·중단. `ShotTour`(`-origami-shots`, 장면 `board`) — `unity.yml` `screenshots` 작업 통과(종료 0, PNG ≥ 1). **M1**: F-023 AC-09; F-024 AC-04·06. Media: 픽셀아트 형식(DS-30) 해석·검증 오류, 합성 결정성(같은 레시피 = 같은 배열)·범위 [−1, 1] |
+| P13 | content-designer | 픽셀아트·소리 데이터 (CONTENT §14) | P12 | `G/Art/Resources.meta`, `G/Art/Resources/Art/`, `G/Audio/Resources.meta`, `G/Audio/Resources/Audio/`, `GT/MediaData/` | core-tests, review | DS-30~DS-32 형식. 종 16(2프레임, 보스 32×32), 지형(지역 2 × 바닥 변형 ≥ 2 등 DS-31 목록), 아이템 아이콘 20 + 미확인 템플릿 2·무늬 8, 속성 아이콘 6, 상태 아이콘 11, 커서·표시. 효과음 11종·배경음 3곡(DS-32). `MediaValidator` 오류 0, 모든 콘텐츠 ID에 그림 있음(시험). IP 원칙·§2.2 생김새. (Unity 쪽 로드는 P12 `board` 캡처와 P15 PlayMode가 확인) |
+| P14 | developer | IMGUI 화면: 스킨·배치·타이틀·스타터 선택·결과·HUD·로그 | P12, P05 | `G/Scripts/UI/Kit/`, `G/Scripts/UI/Screens/`, `G/Scripts/UI/Hud/`, `GP/Screens/` | review, unity-compile, unity-editmode, unity-playmode, unity-build | IC-18 UI 항목 이름 계약. `ScreensInstall`이 `services.Screens`를 넣고 `MarkInstalled("screens")`, 장면 `title`·`starter`·`game`·`result` 등록. 타이틀(새 런·이어하기(`SaveStatus`에 따라)·기록·설정 자리), 스타터 선택, 결과 화면 7항목, HUD(F-024 목록), 로그 4줄/전체 100줄, 거부 사유 문구. F-001 AC-11(`ScenarioBuilder`로 그을음 3 + HP 1인 불 속성 아닌 주인공(퐁당이) → `Wait` → 그을음 틱으로 패배 → `AttachHost` → 결과 7항목 → `Click("btn-retry")` → `screen-starter`); F-024 AC-02(`UiLayout.Hud` 다섯 크기, AD-25 — 1920×1080 실화면은 플레이테스트)·AC-03. 리뷰어가 CI `screenshots`의 `player/title.png`·`player/game.png`에서 한글이 □ 없이 보이는지 확인 |
+| P15 | developer | 창·모달·커서·정보 패널·메뉴·설정·가이드 알림·보스 막대 | P11, P13, P14 | `G/Scripts/UI/Windows/`, `G/Scripts/UI/Cursor/`, `G/Scripts/UI/Info/`, `G/Scripts/UI/Menus/`, `GP/Windows/` | review, unity-compile, unity-editmode, unity-playmode, unity-build | `WindowsInstall`이 창 등록 + `MarkInstalled("windows")` + 장면 `bag`·`info` 등록, 시험: `InstalledModules`에 `screens`·`windows` 둘 다(AD-23). F-026 AC-01~08; F-009 AC-15; F-018 AC-14; F-019 AC-06·07(`MemorySaveStore`에 다른 버전·깨진 run.json을 넣고 `Boot`); F-020 AC-05; F-021 AC-06; F-022 AC-06; F-024 AC-01·07 |
 
 ### 14.3 작업별 메모
 
 - **P02**는 데이터만 쓴다. 표 값이 기획과 다르게 보이면 고치지 말고 보고(기획 수정은 game-designer).
 - **P04**가 가장 크다. 너무 크면 Orchestrator가 **같은 범위·직렬**로 P04a(Session·Movement — 턴 엔진·명령·자동 행동·로그·호스트 골격)와 P04b(Testing — `ScenarioBuilder`·훅)로 나눌 수 있다. 단 P04a의 시험은 P04b 없이 쓰기 어렵다 — 권장: 나누지 않음.
+- **미리 정한 직렬 분할안(W-10)** — 너무 크면 Orchestrator가 이대로 나눈다(폴더가 이미 나뉘어 있어 범위가 겹치지 않음). AC는 §14.1 배정 규칙으로 옮긴다.
+  - **P05a** 전투·상태(`Rules/Combat/`, `Rules/Status/` + 시험 폴더) → **P05b** 기술 효과(`Rules/Moves/` + 시험 폴더, 의존 P05a). 기술 효과(`status`·`selfStatus`·`healPct`·`drain`)가 필요한 AC(F-005 대부분, F-006의 기술로 거는 상태, F-003 AC-08·11 등)는 P05b, 나머지는 P05a.
+  - **P09a** 아이템(`Rules/Items/` + 시험 폴더) → **P09b** 생존·함정(`Rules/Survival/`, `Rules/Traps/` + 시험 폴더, 의존 P09a). 빛·자연 회복·샘터·함정·수동 발견·`Search`가 필요한 AC(F-016, F-017, F-001 AC-01 빛 부분, F-009 AC-12 숨은 함정, F-010 AC-09·14, F-023 AC-04·05·08, AD-26 시험, 빛·함정이 섞인 F-011 AC-02 전체)는 P09b, 나머지는 P09a.
 - **P05·P07·P12 병렬**: 셋 다 `RuleSetFactory`의 서로 다른 partial을 자기 폴더의 설치 파일로 구현한다(P12는 Core 설치 없음). 병합 충돌이 없어야 한다.
-- **P06**이 P07 뒤인 이유: F-009 AC-11이 실제 생성 층을 쓴다. P07이 늦으면 P06은 AC-11만 남기고 REVIEW로 올리지 말고 기다린다.
+- **P06**은 의존(P05, P07)이 둘 다 COMPLETED가 된 뒤 시작한다(F-009 AC-11이 실제 생성 층을, F-001 AC-05·F-004 AC-09가 전투를 쓴다).
 - **P10**의 `IRunPersistence` 구현(`RunPersistence` — 세이브·프로필 코덱·`RecordKeeper`)은 `Save/` 안의 설치 파일(`HostWiring.InstallPersistence` partial)로 끼운다. **P11**의 가이드는 `Guides/` 안의 설치 파일로 `IStepObserver`를 끼운다.
-- **P12**는 P14 이전에 쓸 임시 진입(새 런 바로 시작)을 `Systems/`에 둔다. P14가 `AppWiring.InstallScreens`(partial)를 구현하면 임시 진입 대신 타이틀이 뜬다(P12 파일 수정 없이). P15는 `AppWiring.InstallWindows`로 창을 등록한다.
-- **QA 추천**: `qa`는 상태·규칙 엣지가 많은 P04~P11. Unity 항목은 Runtime 작업과 Core 마일스톤 마감 작업(P04·P10)에만 — Core 변경도 Unity EditMode에서 컴파일·시험되므로 마일스톤마다 한 번 확인.
+- **P12**는 `GameApp.Boot`에서 `AppWiring.Install(services)`를 명시적으로 부른 뒤 `services.Screens == null`이면 임시 진입(새 런 바로 시작)과 경고 한 줄(`[GameApp] screens not installed — temporary entry`)을 낸다. P14가 `Scripts/UI/Screens/ScreensInstall.cs`에서 `AppWiring.InstallScreens`를 구현해 `services.Screens`를 넣으면 P12 파일 수정 없이 타이틀이 뜬다. P15는 `Scripts/UI/Windows/WindowsInstall.cs`의 `AppWiring.InstallWindows`로 창을 등록한다. 빠진 설치는 `InstalledModules` 시험(P14·P15)이 잡는다(AD-23).
+- **Unity·QA 항목**: `qa`는 상태·규칙 엣지가 많은 P04~P11. Unity 항목은 Runtime 작업(P12, P14, P15)과 Core 마일스톤 마감 작업(M1: P04·P05·P07, M4 저장: P10)에만 — Core 시험은 Unity EditMode(NUnit 3.5 계열)에서도 컴파일·실행되므로 마일스톤마다 확인한다(CODING_CONVENTION §2 시험 API 허용 목록). 콘텐츠 작업(P02·P13)은 Unity 항목 없음 — Unity 쪽 로드는 Runtime 작업의 PlayMode·캡처가 확인한다.

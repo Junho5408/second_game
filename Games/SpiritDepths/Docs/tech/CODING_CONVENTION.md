@@ -14,22 +14,25 @@
 
 ### 1.2 네임스페이스와 의존
 
-- 네임스페이스 = 폴더: `SpiritDepths.Core.Util`, `.Json`, `.Content`, `.Commands`, `.Events`, `.Map`, `.World`, `.Rules.Stats`, `.Rules.Movement`, `.Session`, `.Testing`, `.Rules.Combat`, `.Rules.Status`, `.Rules.Moves`, `.Ai`, `.Gen`, `.Rules.Growth`, `.Rules.Recruit`, `.Rules.Inventory`, `.Rules.Items`, `.Rules.Survival`, `.Rules.Traps`, `.Rules.Boss`, `.Save`, `.Query`, `.Guides`, `.Bot`, `.Media`. 루트 `SpiritDepths.Core`는 `GameInfo`만.
+- 네임스페이스 = 폴더: `SpiritDepths.Core.Util`, `.Json`, `.Content`, `.Commands`, `.Events`, `.Map`, `.State`, `.Rules.Stats`, `.Rules.Movement`, `.Session`, `.Testing`, `.Rules.Combat`, `.Rules.Status`, `.Rules.Moves`, `.Ai`, `.Gen`, `.Rules.Growth`, `.Rules.Recruit`, `.Rules.Inventory`, `.Rules.Items`, `.Rules.Survival`, `.Rules.Traps`, `.Rules.Boss`, `.Save`, `.Query`, `.Guides`, `.Bot`, `.Media`. 루트 `SpiritDepths.Core`는 `GameInfo`만.
 - `using`은 ARCHITECTURE §2.1 "의존" 열에 있는 것만. 역방향·순환 금지. 앞 작업 모듈이 뒤 작업 모듈을 부를 때는 `RuleSet`(IC-08)만 쓴다.
-- `Media`는 다른 Core 모듈을 참조하지 않고, 다른 Core 모듈도 `Media`를 참조하지 않는다(Runtime만 씀).
-- `Testing`은 시험 전용이지만 Core 어셈블리에 들어간다(내부 상태를 만들어야 하므로). 규칙 코드가 `Testing`을 참조하면 안 된다.
+- **이름 충돌 금지(AD-20)**: 어떤 타입 이름도 `SpiritDepths.Core.*`·`SpiritDepths.Tests.*`·`SpiritDepths.Runtime.*`의 네임스페이스 마디(ARCHITECTURE §2.1 목록 — 예: `State`, `Movement`, `Growth`, `Recruit`, `Status`, `Items`, `Testing`)와 같으면 안 된다(C#은 맨 위 `using`보다 둘러싼 네임스페이스의 하위 네임스페이스를 먼저 찾음 → CS0118/CS0234). 규칙 정적 클래스는 `…Rules`로 끝낸다. 새 폴더를 만들 때도 그 이름의 타입이 없는지 확인한다.
+- 클래스 멤버 이름이 같은 이름의 타입을 가리면(예: `ScenarioBuilder.Bag(…)` 안에서 상태 타입 `Bag`) 그 파일은 `using BagState = SpiritDepths.Core.State.Bag;` 같은 별칭을 쓴다. `System.Array`·`String`·`Object`를 가리는 멤버 이름은 만들지 않는다(`JsonValue.MakeArray`…, CS0119).
+- `Media`는 Util·Json·Content(읽기 전용)만 참조하고, 어떤 Core 모듈도 `Media`를 참조하지 않는다(Runtime만 씀, AD-28).
+- `Testing`은 시험 전용이지만 Core 어셈블리에 들어간다(내부 상태를 만들어야 하므로). Core의 다른 모듈은 `Testing`을 참조하면 안 된다. Runtime에서는 `ShotTour` 장면 구성(설치 파일의 `ShotPose.Prepare`)에서만 쓸 수 있다(결과 화면 장면을 고정 구성으로 만들기 위해, IC-18).
 
 ### 1.3 설치 파일 (유일한 네임스페이스 예외)
 
 - 모듈은 자기 폴더의 `<모듈>Install.cs` 하나에서 `RuleSetFactory`(또는 `HostWiring`)의 partial 메서드를 구현해 자기를 끼운다(IC-08, IC-14). 이 파일만 `namespace SpiritDepths.Core.Session`을 쓴다.
-- 설치 파일에는 그 메서드 하나만 있고, 본문은 자기 모듈 객체를 만들어 넣는 것뿐(로직 금지).
-- Runtime도 같은 방식: `AppWiring`의 partial을 P14·P15가 각자 폴더의 설치 파일에서 구현(`namespace SpiritDepths.Runtime.Systems`).
+- 설치 파일에는 그 메서드 하나만 있고, 본문은 **첫 줄 `r.MarkInstalled("<모듈>")`**(IC-08 이름 표) + 자기 모듈 객체를 만들어 넣는 것뿐(로직 금지). 모듈 작업은 `RuleSetFactory.CreateDefault().InstalledModules`에 자기 이름이 있음을 시험한다(AD-23 — 구현 없는 partial은 조용히 사라지므로).
+- Runtime도 같은 방식: `AppWiring`의 partial을 P14·P15가 각자 폴더의 설치 파일에서 구현(`namespace SpiritDepths.Runtime.Systems`), 첫 줄 `s.MarkInstalled("screens"|"windows")`. 호출은 `GameApp.Boot`의 `AppWiring.Install(services)` 한 곳(IC-18).
 
 ### 1.4 상태와 변경
 
 - **정적 가변 상태 금지**: `static` 필드는 `const` 또는 `static readonly` + 불변 값(읽기 전용 컬렉션)만. 캐시가 필요하면 `World` 인스턴스 필드(재사용 버퍼 포함).
 - 모든 게임 상태는 `World`에 있다. 행동 클래스(`IAiBrain`, `IMoveEffect`, `IItemEffect`, `IStatusBehaviour`, `IRoomPainter`, `IBossScript`, 리스너, 명령 처리기)는 **상태 없음** — 필드는 생성자에서 받은 불변 값만.
-- `World` 계열 타입의 공개 setter 금지(`{ get; internal set; }`). Runtime·시험은 읽기만 한다. 시험의 상태 설정은 `ScenarioBuilder`·`SessionTestHooks`로만.
+- `World` 계열 타입의 공개 setter 금지(`{ get; internal set; }`). Runtime은 읽기만 한다.
+- **시험의 상태 설정(AD-21)**: 기본은 `ScenarioBuilder`·`SessionTestHooks`(공개). 예외: `Core/AssemblyInfo.cs`의 `InternalsVisibleTo("Core.Tests")`·`("SpiritDepths.Tests.EditMode")` 덕분에 **이 두 시험 어셈블리**는 internal 생성·변경 API(IC-07 목록: `World.CreateBlank`, `SetFloor`, `AddCreature`, `internal set` 등)를 쓸 수 있다. 쓰는 곳은 `ScenarioBuilder`보다 먼저 오는 작업(P01·P03)의 시험과, 공개 구성 API로 만들 수 없는 상태를 시험하는 경우뿐이다(이유를 주석에). PlayMode 시험·Runtime에는 internal 접근이 없다. 시험을 위해 공개 setter를 추가하지 않는다.
 - 새 상태 필드가 필요하면 계약 변경(IC-07 + DS-20 + `WorldJson` + `WorldDecoder`를 함께). 모듈이 자기만의 숨은 상태를 만들지 않는다(세이브에서 빠지므로).
 - 명령: `Validate`는 상태를 바꾸지 않는다. 모든 검사를 통과한 뒤에만 `Execute`. 거부 시 지문(`Fingerprint`)·시각이 그대로여야 한다(R-029). 규칙 위반을 예외로 알리지 않는다.
 - 프로그래머 오류(잘못된 인자, 설치 안 된 모듈, 시험 굴림 범위 밖)는 `ArgumentException`/`ArgumentOutOfRangeException`/`InvalidOperationException`.
@@ -51,7 +54,7 @@
 ### 1.7 문자열·문구
 
 - 한국어 문구는 `Session/Texts`(로그·거부 사유·사인 형식)와 콘텐츠 JSON(이름·설명·가이드)에만. IP 원칙: 상성 문구는 "상성 유리!"·"상성 불리…"만.
-- 비교는 `StringComparison.Ordinal`, 숫자 서식은 `CultureInfo.InvariantCulture`.
+- 비교는 `StringComparison.Ordinal`, 숫자 서식과 **숫자 해석**(`JsonReader`, `JsonValue.AsDouble`, `int.Parse` 등)은 `CultureInfo.InvariantCulture`.
 
 ### 1.8 이벤트
 
@@ -62,11 +65,12 @@
 ### 1.9 성능 (ARCHITECTURE §11)
 
 - 턴 루프·AI·시야·경로 같은 뜨거운 경로에서 LINQ·람다 캡처 할당·박싱·문자열 결합 금지. 재사용 버퍼는 `World`가 가진다.
-- 시야는 캐시(위치·`Grid.Version`이 바뀔 때만 다시 계산). 야생의 "보인다"는 파티원 시야로 판정(AD-14).
+- 시야는 캐시(위치·`TileGrid.Version`이 바뀔 때만 다시 계산). 야생의 "보인다"는 파티원 시야로 판정(AD-14).
 
 ## 2. Core 시험 (`Assets/Game/Tests/EditMode/Core/`)
 
-- NUnit, `UnityEngine` 금지(dotnet과 Unity EditMode 양쪽에서 컴파일·실행). 네임스페이스 `SpiritDepths.Tests.<폴더>`(예: `SpiritDepths.Tests.Rules.Combat`).
+- NUnit, `UnityEngine` 금지(dotnet과 Unity EditMode 양쪽에서 컴파일·실행). 네임스페이스 `SpiritDepths.Tests.<폴더>`(예: `SpiritDepths.Tests.State`, `SpiritDepths.Tests.Rules.Combat`). 시험 클래스 이름도 네임스페이스 마디와 같으면 안 된다(§1.2 — `…Tests`로 끝냄).
+- **시험 API 허용 목록(W-03)** — dotnet은 NUnit 3.14(net8.0), Unity는 Test Framework의 NUnit 3.5 계열(netstandard)이라 **둘 다에 있는 것만** 쓴다: `[Test]`, `[TestCase]`(`ExpectedResult` 포함), `[TestCaseSource]`, `[SetUp]`/`[TearDown]`, `[OneTimeSetUp]`/`[OneTimeTearDown]`, `[Category]`, `[Explicit]`, `Assert.AreEqual/AreNotEqual/AreSame/IsTrue/IsFalse/IsNull/IsNotNull/IsEmpty/IsNotEmpty/Greater/Less/Throws<T>/DoesNotThrow/Fail/Pass/Ignore`, `Assert.That` + `Is.EqualTo/Is.True/Is.Null/Is.Empty/Is.EquivalentTo/Is.InRange`·`Has.Count.EqualTo`·`Does.Contain`, `CollectionAssert.*`, `StringAssert.Contains/StartsWith`, `TestContext.WriteLine`, `TestContext.CurrentContext.TestDirectory`. 금지: `Assert.Multiple`, `Assert.ThrowsAsync`·async 시험, `ClassicAssert`(NUnit 4), `[Order]`, `[Parallelizable]`·`[NonParallelizable]`, `Assert.Warn`, C# 10 이상 문법, netstandard2.1에 없는 BCL API(`Random.Shared`, `File.Move(…, overwrite)` 등). Unity 컴파일은 Core 마일스톤 마감 작업의 `unity-editmode` 항목이 확인한다(ARCHITECTURE §14.3).
 - 폴더 = 작업 소유(ARCHITECTURE §14): `GT/<Core 모듈 경로>/`, 데이터 전사 `GT/ContentData/`(P02)·`GT/MediaData/`(P13), 공용 도우미 `GT/Support/`(P01), QA `GT/Qa/`.
 - **이름에 명세 ID**: `F004_AC01_BumpHitsClodpupForSix`, `R020_RetryRestoresGenState`, `IC01_Pcg32Vector`. AC 하나 = 시험 하나(값 표는 `[TestCase]`). AC 문장 일부만 검증하면 이름에 `_Part`를 붙이고 주석에 빠진 부분과 맡은 작업을 적는다(C-01).
 - 구성은 `ScenarioBuilder`(IC-13 표기 대응표 그대로), 콘텐츠는 `TestContent.Db`. 시험 안에서 콘텐츠를 고치지 않는다(필요하면 인라인 JSON으로 별도 `ContentDb`).
@@ -74,7 +78,7 @@
 - **거부 시험**: 거부 사유 + 명령 전후 `Fingerprint()` 같음 + 시각 같음.
 - 기대값은 명세의 숫자를 리터럴로 쓴다(코드로 다시 계산해 비교하지 않는다). 명세에 없는 세부값을 쓸 때는 계산 근거를 주석에.
 - C-03: 그을음 시험 대상은 불 속성이 아닌 종. C-07: F-007 AC-14 셋째 문장은 리뷰 구성 그대로.
-- **[Sim] 시험**: 파일 이름 `…SimTests.cs`, 파일 전체를 `#if !UNITY_5_3_OR_NEWER … #endif`로 감싸고 `[Category("Sim")]`. 같은 기능의 1~3 시드짜리 가벼운 시험은 감싸지 않은 파일에 둔다. 시드 범위는 AC 그대로. 병렬(`Parallel.For`)은 [Sim] 시험 코드에서만 허용하고 결과는 **시드 순서**로 모아 집계. 측정값은 `TestContext.WriteLine`으로 남긴다.
+- **[Sim] 시험(AD-22)**: 파일 이름 `…SimTests.cs`, 파일 전체를 `#if !UNITY_5_3_OR_NEWER … #endif`로 감싸고 클래스에 `[Category("Sim"), Explicit("Sim — dotnet test --filter TestCategory=Sim")]`. `verify_core.sh`(필터 없음)는 이 시험을 실행하지 않고, `dotnet test Games/SpiritDepths/Core.Tests --filter TestCategory=Sim`이 실행한다(NUnit3TestAdapter 4.6 동작, scratch로 확인). Sim이 있는 작업은 REVIEW 전에 이 명령을 돌려 결과 줄을 완료 보고에 적는다(리뷰·QA도 다시 돌림). 같은 기능의 1~3 시드짜리 가벼운 시험은 감싸지도 `Explicit`도 붙이지 않은 파일에 둔다(평소 검증에 포함). 시드 범위는 AC 그대로. 병렬(`Parallel.For`)은 [Sim] 시험 코드에서만 허용하고 결과는 **시드 순서**로 모아 집계. 측정값은 `TestContext.WriteLine`으로 남긴다.
 - 실패하는 시험을 `[Ignore]`·조건 완화로 숨기지 않는다(AGENTS §11). 아직 없는 모듈에 기대는 AC는 그 모듈 작업이 쓴다(ARCHITECTURE §14 배정표).
 - 시험 도우미는 각 폴더 안의 `internal static` 클래스. `GT/Support/`의 공용 도우미는 P01 소유(다른 작업은 추가 요청).
 - 파일 입출력은 `TestContent`(디스크의 콘텐츠·아트·소리 JSON 읽기)에서만.
@@ -85,21 +89,25 @@
 - **규칙은 Core에만.** Runtime은 입력 읽기, 명령 만들기(`InputMapper`), 이벤트 재생, 그리기, 소리. Core 상태를 바꾸는 길은 `GameHost`의 공개 메서드(`NewRun`·`ContinueRun`·`Submit`·`Continue`·`StopAuto`·`SaveNow`·설정)뿐.
 - 연출 시간·트윈·애니메이션 콜백에서 Core를 부르지 않는다(자동 행동의 `Continue`는 `GameApp`이 재생이 끝난 뒤 다음 프레임에 부름). 연출이 어떻게 되든 규칙 결과는 같다.
 - **`Update`는 `GameApp` 하나.** 다른 컴포넌트는 `Tick(float dt)`/`Refresh()`를 공개하고 `GameApp`이 정한 순서로 부른다. `Time.deltaTime`을 읽는 곳은 `GameApp.Update` 한 곳.
-- 정적 상태: `GameApp.Current`(시험 접근점)만 허용. 그 밖 static 가변 필드 금지.
-- 씬·프리팹 YAML 금지. 오브젝트는 코드로 만든다. `Bootstrap.cs`는 템플릿에 `GameApp` 붙이는 한 줄만 추가(P12).
+- 정적 상태: `GameApp.Current`(시험 접근점)만 허용. 그 밖 static 가변 필드 금지(글꼴도 정적 캐시 없이 `UiRoot`가 가짐).
+- **`UnityEngine`·`System`과 겹치는 타입 이름 금지(AD-20)**: Runtime 파일은 보통 `using System; using UnityEngine;`와 Core 네임스페이스를 함께 쓰므로 `Grid`·`AppContext`·`Event`·`Light`·`Time`·`Random`·`Object`·`Cursor`·`Debug` 같은 이름의 타입을 Core·Runtime에 만들지 않는다(CS0104). 이미 있는 Core 이름과 Unity 이름이 부딪히면 그 파일에서 별칭을 쓴다.
+- 씬·프리팹 YAML 금지. 오브젝트는 코드로 만든다. `Bootstrap.cs`는 템플릿에 `GameApp.Boot(AppOptions.Default())` 한 줄만 추가(P12). 앱을 만드는 길은 `GameApp.Boot` 하나(IC-18).
 - 입력: 레거시 Input Manager만, 읽는 곳은 `InputReader` 하나(`InputFrame`으로 넘김). `com.unity.inputsystem` 쓰지 않음.
-- UI: **UI Toolkit, 코드로 구성**. 요소 `name`은 IC-18 표(시험이 찾음). 문자열은 이벤트 재생·`Refresh` 때 갱신하고 매 프레임 다시 만들지 않는다. IMGUI(`OnGUI`) 금지.
+- UI: **IMGUI, 코드로 구성**(AD-11 개정). `OnGUI`는 `UiRoot` 하나뿐이고 `UiItem` 목록을 그리기만 한다. 화면·HUD·창은 `IUiLayer.Build`에서(= `OnGUI` 밖, `UiRoot.Refresh` 때) 항목을 만든다. `GUILayout` 금지 — 사각형은 `UiLayout`(P14) 순수 함수에서. 버튼 동작은 `UiItem.OnClick` 하나(OnGUI의 `GUI.Button`과 시험의 `Click(name)`이 같은 것을 부름). 항목 `Name`은 IC-18 표(시험이 찾음). 문자열은 상태가 바뀔 때만 다시 만든다. UI Toolkit(`UIDocument`·`PanelSettings`·UXML·USS)은 쓰지 않는다.
 - `Physics`·`Physics2D`·Collider·Rigidbody 금지. 칸 ↔ 화면 변환은 `BoardView` 한 곳.
-- `Resources.Load`는 `ContentBoot`·`SpriteBank`·`SoundBoard`에서만. 만든 `Texture2D`·`Sprite`·`AudioClip`·`PanelSettings`는 만든 컴포넌트가 `OnDestroy`에서 `Destroy`.
+- `Resources.Load`는 `ContentBoot`·`SpriteBank`·`SoundBoard`에서만. 만든 `Texture2D`·`Sprite`·`AudioClip`·`Font`(KoreanFont)·스킨 텍스처는 만든 컴포넌트가 `OnDestroy`에서 `Destroy`.
 - 소리: `AudioSource`는 `SoundBoard`만 만든다. 소리 실패(장치 없음·합성 예외)는 조용히 무음으로(경고 한 번).
-- 로그: 정상 경로에서 `Debug.LogError`/`LogException` 금지(PlayMode 시험이 실패함). 대체 경로(글꼴·그림 없음)는 경고 한 번.
+- 로그: 정상 경로에서 `Debug.LogError`/`LogException` 금지(PlayMode 시험이 실패함). 대체 경로(글꼴·그림 없음, 화면 미설치 임시 진입)는 경고 한 번. `ShotTour`는 `[ShotTour]` 접두 로그 한 줄씩(디버그 도구 예외).
+- 저장: `FileSaveStore`만 파일을 쓴다(쓰기 순서 ARCHITECTURE §8). 에디터 기본 루트는 `temporaryCachePath/EditorSave`(AD-24).
 - Unity 객체 null 검사는 `!= null`(가짜 null). public 프로퍼티는 진짜 null로 정규화.
 
 ## 4. PlayMode 시험 (`Assets/Game/Tests/PlayMode/`)
 
-- 네임스페이스 `SpiritDepths.Tests.PlayMode.<폴더>`. 입력은 `GameApp.Current.ProcessFrame(InputFrame)`로 넣고, 연출은 `EventPlayer.FinishAll()`로 건너뛴다(실시간 대기 최소화).
-- 화면 배치 시험(F-024 AC-02)은 요소의 `worldBound`가 화면 안이고 서로 겹치지 않음을 검사한다(1920×1080, 1280×720).
-- 게임 상태 단언은 Core `World`에서 읽는다(화면 픽셀로 규칙을 확인하지 않음).
+- 네임스페이스 `SpiritDepths.Tests.PlayMode.<폴더>`. 앱은 `GameApp.Boot(AppOptions.ForTests(store))`(MemorySaveStore, 자동 Update 끔)로 만들고 `TearDown`에서 파괴. 입력은 `GameApp.Current.ProcessFrame(frame, dt)`로 넣고, 연출은 `EventPlayer.FinishAll()`로 건너뛴다(실시간 대기 최소화). 런 상태는 `ScenarioBuilder` → `GameHost.Attach` → `GameApp.AttachHost`(IC-18).
+- **실제 저장 폴더(`persistentDataPath`)를 읽거나 쓰지 않는다.** `FileSaveStore` 시험은 임시 폴더를 만들고 `TearDown`에서 지운다.
+- 화면 상태는 `Services.Ui.Find(name)`·`Click(name)`·`UiItem.Text`로 단언한다. 배치 모드 에디터는 `OnGUI`를 부르지 않으므로 `OnGuiPasses`나 화면 픽셀에 기대지 않는다.
+- 화면 배치 시험(F-024 AC-02)은 `UiLayout.Hud(w, h)`를 1920×1080·1280×720·1024×720·1280×800·1024×768에서 불러 화면 안·최상위 겹침 없음·자식 ⊂ 부모를 검사한다(`Screen.SetResolution`은 배치 모드에서 효과가 없으므로 쓰지 않음, AD-25).
+- 게임 상태 단언은 Core `World`에서 읽는다(화면 픽셀로 규칙을 확인하지 않음). 실제 그림·한글 확인은 ShotTour 캡처를 리뷰어가 본다.
 
 ## 5. 콘텐츠 자료 (content-designer)
 
@@ -109,6 +117,6 @@
 
 ## 6. 공통
 
-- 커밋: 구현 `<ID>: …`, 리뷰 `review(<ID>): …`, QA `qa(<ID>): …`, Orchestrator `orchestrator: …`(AGENTS §7). 보고 전에 `python3 studio/scripts/check_scope.py SpiritDepths <ID>`, Core 변경은 `bash studio/scripts/verify_core.sh SpiritDepths`, Unity 파일 변경은 `python3 studio/scripts/check_meta.py Games/SpiritDepths/Unity`.
+- 커밋: 구현 `<ID>: …`, 리뷰 `review(<ID>): …`, QA `qa(<ID>): …`, Orchestrator `orchestrator: …`(AGENTS §7). 보고 전에 `python3 studio/scripts/check_scope.py SpiritDepths <ID>`, Core 변경은 `bash studio/scripts/verify_core.sh SpiritDepths`(+ Sim이 있으면 `dotnet test Games/SpiritDepths/Core.Tests --filter TestCategory=Sim`), Unity 파일 변경은 `python3 studio/scripts/check_meta.py Games/SpiritDepths/Unity`. 새 중간 폴더의 `.meta`가 범위에 있는지는 ARCHITECTURE §14 머리말.
 - 공개 표면(IC-xx)을 바꿔야 하면 구현하지 말고 계약 변경을 요청한다(INTERFACE_CONTRACTS 끝 절).
 - `GameInfo.Version`은 세이브의 `gameVersion`에 들어간다(형식 버전과 별개, 바꿔도 세이브 호환에 영향 없음).

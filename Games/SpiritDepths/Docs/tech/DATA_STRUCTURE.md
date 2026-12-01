@@ -12,7 +12,7 @@
 | 최상위 | 객체. 첫 키 `"version": 1`. 버전이 다르면 로드 오류 |
 | ID | `^[a-z][a-z0-9_]*$`(영문 소문자·숫자·밑줄), 파일 안에서 유일. 가이드만 `^G[0-9]{2}$`. 덱의 특수 표식 `@unchosen1`·`@unchosen2` |
 | 순서 | **배열 순서가 의미**다: 정의 순서 = 덱 카드 순서 = 표시 순서 = 동률 처리 순서. 순서가 중요한 표는 객체가 아닌 배열로 쓴다 |
-| 숫자 | 정수. 예외: 종 성장률(`growth`)만 소수 1자리(`4.5`) — 로더가 1/10 정수로 바꾼다(AD-15). 확률·배율은 백분율 정수(`67`, `150`) |
+| 숫자 | 정수. 예외: 종 성장률(`growth`)만 소수 1자리(`4.5`) — 로더가 1/10 정수로 바꾼다(AD-15). 확률·배율은 백분율 정수(`67`, `150`). (그림·소리 파일 DS-30~DS-32의 소수는 `JsonValue.AsDouble`, 불변 문화권) |
 | 문자열 | 화면 이름·설명은 CONTENT_SPECS의 한국어 그대로. IP 원칙(GAME_DESIGN) |
 | 색 | `"#RRGGBB"` |
 | 모르는 키 | 오류(오타 방지). 선택 키는 표에 "선택"으로 적은 것만 생략 가능 |
@@ -159,7 +159,7 @@
 |---|---|---|
 | `fruit` | glow_fruit {light: 300}, small_glow_fruit {light: 150} | |
 | `ribbon` | bond_ribbon {} | |
-| `special` | revival_lamp {hpPct: 50} | |
+| `special` | revival_lamp {hpPct: 50} — 되살림 HP%의 **유일한 출처**(`LampReviver`가 읽음, balance에는 없음, AD-29) | |
 | `knot` | sturdy_knot {def: 3}, nimble_knot {agi: 3}, resonance_knot {stab: 150} | |
 | `dew` (7) | dew_heal {healPct: 60}, dew_sturdy {maxHp: 6}, dew_cleanse {}, dew_haste {turns: 10}, dew_insight {}, dew_cinder {drinkTurns: 5, shatterTurns: 4}, dew_slumber {drinkTurns: 6, shatterTurns: 4} | |
 | `charm` (6) | charm_temper {atk: 1, def: 1}, charm_map {}, charm_identify {}, charm_blink {minWalk: 10}, charm_dread {turns: 8}, charm_lure {} | |
@@ -290,9 +290,9 @@
   "stabPct": 125, "wakePct": 30, "investigateWaits": 3, "traitFleeTurns": 8, "focusUnseenTurns": 5,
   "allyHealHpPct": 40, "allyFollowDistance": 2, "followTargetRange": 3, "buffRange": 3,
   "recruitBase": 20, "recruitHpFactorTenths": 6, "recruitStatusBonus": 15, "recruitLevelPenalty": 10, "recruitMin": 5, "recruitMax": 95,
-  "reviveHpPct": 50, "respawnMinWalk": 10 } }
+  "respawnMinWalk": 10 } }
 ```
-- 키 집합은 위와 **정확히 같아야** 한다(빠짐·추가 = 오류). Core 규칙 코드는 이 값을 `db.Balance.Get("key")`로 읽고 리터럴로 쓰지 않는다(CODING_CONVENTION). 명령 기본 비용(1.0·2.0·0)은 GAME_RULES 명령 표에서 오는 규칙 상수라 코드 상수(`RuleCosts`)다.
+- 키 집합은 위와 **정확히 같아야** 한다(빠짐·추가 = 오류). 되살림 HP%는 여기 두지 않는다 — `items.json`의 `revival_lamp.params.hpPct`(DS-5) 하나만(같은 값을 두 곳에 두지 않음, 리뷰 002 W-02). Core 규칙 코드는 이 값을 `db.Balance.Get("key")`로 읽고 리터럴로 쓰지 않는다(CODING_CONVENTION). 명령 기본 비용(1.0·2.0·0)은 GAME_RULES 명령 표에서 오는 규칙 상수라 코드 상수(`RuleCosts`)다.
 
 ## DS-15 `guides.json` (CONTENT §12)
 
@@ -326,6 +326,8 @@ P02의 `GT/ContentData/` 시험은 여기에 더해 CONTENT 표의 대표값을 
 | 중단 저장 | `Application.persistentDataPath/run.json` | — | `FileSaveStore` |
 | 기록·설정 | `Application.persistentDataPath/profile.json` | — | `FileSaveStore` |
 
+- `FileSaveStore`의 루트: 플레이어 = `persistentDataPath`, 에디터(PlayMode 시험 포함) = `temporaryCachePath/EditorSave`(AD-24). 쓰기 = `.tmp`에 쓴 뒤 `File.Replace`/`File.Move`(ARCHITECTURE §8), 남은 `.tmp`는 생성 때 지움.
+
 - `.json`은 Unity가 `TextAsset`으로 가져온다(가져오기 설정 불필요). 새 파일마다 `gen_meta.py`.
 - 시험(dotnet·EditMode)은 디스크의 같은 파일을 읽는다(아트·소리 JSON도 같은 도우미로 `Art/Resources/Art`·`Audio/Resources/Audio`를 찾는다): `GT/Support/TestContent`가 `TestContext.CurrentContext.TestDirectory`와 현재 디렉터리에서 위로 올라가며 `Unity/Assets/Game/Data/Resources/Content` 또는 `Assets/Game/Data/Resources/Content`를 찾는다(dotnet은 `Core.Tests/bin/…`, Unity는 프로젝트 루트에서 시작).
 
@@ -340,6 +342,7 @@ P02의 `GT/ContentData/` 시험은 여기에 더해 CONTENT 표의 대표값을 
 ```
 
 **정식 규칙**: 키는 아래 표 순서 그대로, 공백 없음, 숫자 정수(시각은 **0.25 단위 정수** `Quarters`), 컬렉션 순서 고정(생물 Id 오름차순, 칸 (y, x) 순, 정의 순서), 없는 값 = `null`. 같은 상태 ⇔ 같은 문자열.
+**사전 계열 순서(리뷰 002 W-07)** — 메모리에서 `Dictionary`여도 쓸 때는 아래 순서로 배열을 만든다(`Dictionary` 열거 순서에 기대지 않음): `gen.roomDecks`·`gen.trapDecks` = `regions.json`의 지역 정의 순서, `gen.guarantees` = 묶음 순서 → 묶음 안 아이템 순서, `*.kinds` = `categoryDeck` 순서, `identify.assigned` = 아이템 정의 순서, `floor.diagnostics.deckDraws` = 키 서수(`StringComparer.Ordinal`) 정렬, `cooldowns` = 기술 ID 서수 정렬. 프로필 `winsByStarter` = 스타터 순서(DS-21).
 
 ### `world` 최상위 (이 순서)
 
@@ -413,7 +416,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
   "guidesSeen": ["G01", "G02"], "guidesEnabled": true,
   "settings": { "bgmVolume": 80, "sfxVolume": 80, "fastMoves": false, "fullscreen": false } }
 ```
-- `recent` 최대 10, 새 것 먼저. result에 `"abandon"`(포기) 포함. `guidesSeen`은 G 번호 순.
+- `recent` 최대 10, 새 것 먼저. result에 `"abandon"`(포기) 포함. `guidesSeen`은 G 번호 순. `winsByStarter`는 스타터 순서(sparknut, puddlit, frostbun)로 세 종 항상(0 포함).
 - `profileVersion` ≠ 1이거나 읽기 실패 → 새 프로필로 시작(기록 파일은 덮어씀 — v1 범위).
 
 ---
@@ -461,6 +464,8 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 | `start`, `length` | 초. 소리 전체 길이 ≤ 1.5 |
 | `attack`, `release` | 초, 선형 엔벨로프(나머지는 유지) |
 | `gain`, `volume` | 0..1. 합성 결과는 [−1, 1]로 자름 |
+
+소수 값(`start`·`length`·`gain` 등)은 `JsonValue.AsDouble`(불변 문화권, NaN·Infinity 거부)로 읽는다.
 
 ```json
 { "version": 1, "tracks": [

@@ -8,3 +8,8 @@
 | 2026-12-01 | 저장소: second_game의 Games/SpiritDepths (third_game 아님) | 스튜디오 도구·에이전트·Unity CI 라이선스 시크릿이 second_game에만 있음 | Orchestrator |
 | 2026-12-01 | 2D, 코드 생성 픽셀아트, Windows 빌드 대상 | 스튜디오 표준(에디터 없이 코드 우선) | Orchestrator |
 | 2026-12-01 | SPD는 GPL-3.0 → 코드·그림·텍스트 복사 금지, 메커니즘만 참고 (`Docs/REFERENCE_SPD.md`) | 라이선스 오염 방지 | Orchestrator |
+| 2026-12-01 | 세이브: 중단 저장 1슬롯(층 도착·저장 후 종료·창 닫기 시 기록, 사망/승리 시 삭제), 계단은 내려가기만 | SPIRITDEPTHS-001 기획 결정. SPD 수준의 관용 | game-designer |
+| 2026-12-01 | 동료 최대 2, 기절 시 런에서 이탈, 레벨은 플레이어 이하. 영입은 소모품 '인연 리본' + 확률식 | SPIRITDEPTHS-001 | game-designer |
+| 2026-12-01 | 기술은 PP 대신 쿨다운, 슬롯 3 + 기본 공격. 야생 개체는 HP×0.75·공격×0.70 보정(영입 시 해제) | SPIRITDEPTHS-001 | game-designer |
+| 2026-12-01 | 오리지널 5속성 순환(샘→등불→이끼→진흙→방울→샘, 150/100/67%), 타사 용어와 겹치는 이름 회피 | SPIRITDEPTHS-001, IP 원칙 | game-designer |
+| 2026-12-01 | 밸런스 목표: 기준 봇 승률 20–40%, 승리 런 2,400–3,600턴, 보스1 진입 Lv6–8 / 보스2 Lv12–14 | SPIRITDEPTHS-001 CONTENT §13, QA 시뮬레이션 기준 | game-designer |

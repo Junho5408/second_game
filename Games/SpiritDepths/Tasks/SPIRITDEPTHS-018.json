@@ -15,12 +15,15 @@
     "Games/SpiritDepths/Docs/tech/INTERFACE_CONTRACTS.md"
   ],
   "notes": [
-    "IC-01..IC-05 synced to P01 code (review 003 table). HpCause.Recruit documented ahead of P01 fix pass; ElementChart documented with L-03 fixed behaviour."
+    "IC-01..IC-05 synced to P01 code (review 003 table). HpCause.Recruit documented ahead of P01 fix pass; ElementChart documented with L-03 fixed behaviour.",
+    "review APPROVED_WITH_WARNINGS (W-01 JsonObjectBuilder.Add key rules undocumented, W-02 AutoStopReason listed twice) — Reports/review/SPIRITDEPTHS-018.md"
   ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "review": "pass"
+  },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-018",
   "title": "계약 동기화 1: P01 구현의 공개 추가분을 IC-01~IC-05에 반영",
   "verification": [

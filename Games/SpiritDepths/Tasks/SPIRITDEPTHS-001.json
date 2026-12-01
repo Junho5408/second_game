@@ -20,14 +20,15 @@
     "fix pass 1: address review M-01..M-11 and warnings (Reports/review/SPIRITDEPTHS-001.md)",
     "fix pass 1: M-01..M-11 all fixed (recruit above hero Lv -> lowered to hero Lv, moves kept; ItemChoicePending + ChooseItemTarget; RNG streams + separate drop deck so floor N = f(seed, starter, N); exp order hero->allies, cap uses post-levelup hero Lv; boss immune scared/ignores lure+alarm, lost-sight = go to last seen then wait; first action = creation time +1.0; roll consumption rule; wake turn = wait, other transitions act same turn; status reapply restarts phase, daze immunity [S,S+5); impossible ACs fixed incl. Room*/Wall test configs; F-026 bag/choice/party/menu UI). W-01..W-30, N-01, N-02 done. USER change: elements now 물>불>얼음>땅>전기>물, roster re-themed (IP-close lines redesigned).",
     "re-review after fix pass 1: CHANGES_REQUESTED (R-01..R-06; M-01..M-11 resolved), Reports/review/SPIRITDEPTHS-001.md",
-    "fix pass 2: re-review R-01..R-06 + W2-01..W2-06"
+    "fix pass 2: re-review R-01..R-06 + W2-01..W2-06",
+    "fix pass 2 (dcb8738): R-01..R-06 fixed (last-seen cell rule R-017 + AI=쫓음 default; approach/arrival with occupied G; regeneration restores generation state R-020; light metric = dim with no fruit; F-006 AC-13 via ally; F-013 AC-15 Room(15,15) + AC-24 fallback). W2-01..W2-06 done (NoChoicePending/InvalidChoice; milestone AC split; species in status ACs; light expectation in §9; floor 1-2 decks rebalanced, F-012 AC-01 updated; F-xxx/R table synced). New ACs: F-007 AC-14, F-010 AC-16..18, F-011 AC-09, F-013 AC-24/25, F-018 AC-15."
   ],
   "priority": "high",
   "result": {
     "review": "fail"
   },
   "retry_count": 2,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-001",
   "title": "SpiritDepths 게임 기획 (정령 몬스터 로그라이크)",
   "verification": [

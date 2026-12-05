@@ -247,7 +247,7 @@ namespace SpiritDepths.Core.Session
 
         private StepResult Proceed(bool processLearnQueue)
         {
-            if (processLearnQueue) World.Rules.Growth.ProcessLearnQueue(World); // §4.1 step 4
+            if (processLearnQueue && !World.Run.Ended) World.Rules.Growth.ProcessLearnQueue(World); // §4.1 step 4; R-027: not after the end
             AdvanceStop stop = TurnEngine.Advance(this);
             AutoStopReason? autoStop = _auto != null ? EvaluateAutomation(ref stop) : null;
             return Finish(stop, autoStop);
@@ -282,7 +282,7 @@ namespace SpiritDepths.Core.Session
                 return AdvanceStop.HeroTurn;
             }
             h.Execute(w, pick);
-            w.Rules.Growth.ProcessLearnQueue(w);
+            if (!w.Run.Ended) w.Rules.Growth.ProcessLearnQueue(w);
             return TurnEngine.Advance(this);
         }
 

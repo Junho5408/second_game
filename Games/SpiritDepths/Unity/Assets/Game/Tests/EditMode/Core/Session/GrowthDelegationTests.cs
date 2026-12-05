@@ -109,6 +109,35 @@ namespace SpiritDepths.Tests.Session
             CollectionAssert.AreEqual(new[] { "process@0", "phase@1", "process@1:1" }, log);
         }
 
+        [TestCase("command")]
+        [TestCase("wild")]
+        [TestCase("time")]
+        public void R027_NoQueueProcessingAfterTheRunEnded(string endedBy)
+        {
+            // Review L1: once the run is over (R-027 "즉시 런 종료"), the learn queue is not processed any more.
+            var log = new List<string>();
+            var b = SessionFixtures.SessionOnly(r =>
+            {
+                r.Growth = new FakeGrowth(log);
+                if (endedBy == "command") r.CommandHandlers[CommandKind.Search] = new EndRunHandler();
+                if (endedBy == "wild") r.Brains["wild"] = new RecordingBrain("wild", log, (w, self) => w.Run.Result = RunResult.Defeat);
+                if (endedBy == "time") r.TimePhases.Add(new RecordingPhase("end", 100, log, (w, t) => w.Run.Result = RunResult.Defeat));
+            });
+            b.Room(3, 3);
+            b.Hero("sparknut", 1, 1, 1);
+            if (endedBy == "wild") b.Put("clodpup", 1, Side.Wild, 3, 3);
+            GameSession s = b.Build();
+            log.Clear();
+
+            StepResult r1 = s.Submit(endedBy == "command" ? Command.Search() : Command.Wait());
+
+            Assert.AreEqual(SessionState.RunEnded, r1.State);
+            string[] expected = endedBy == "command" ? new string[0]
+                : endedBy == "wild" ? new[] { "process@0", "wild#2@0" }
+                : new[] { "process@0", "end@1" };
+            CollectionAssert.AreEqual(expected, log);
+        }
+
         [Test]
         public void AD31_GiveExpCallsTheSlotThenTheQueueWithoutTime()
         {

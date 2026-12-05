@@ -48,7 +48,7 @@ namespace SpiritDepths.Core.Session
                 if (tEvt <= tAct)
                 {
                     RunTimeEvents(w, s, tEvt);
-                    w.Rules.Growth.ProcessLearnQueue(w);
+                    if (!w.Run.Ended) w.Rules.Growth.ProcessLearnQueue(w); // R-027: nothing after the run ended
                     continue;
                 }
                 if (tAct < w.Now) throw new InvalidOperationException("creature #" + actor.Id + " acts at " + tAct + " before now " + w.Now);
@@ -65,7 +65,7 @@ namespace SpiritDepths.Core.Session
                 if (!w.Rules.Status.ConsumeForcedWait(w, actor)) TakeTurn(w, actor);
                 if (w.Get(actor.Id) == actor && actor.Hp > 0 && actor.NextTime <= before)
                     throw new InvalidOperationException("creature #" + actor.Id + " (" + actor.BrainId + ") did not spend time");
-                w.Rules.Growth.ProcessLearnQueue(w); // e.g. a wild fainted by this action (AD-16)
+                if (!w.Run.Ended) w.Rules.Growth.ProcessLearnQueue(w); // e.g. a wild fainted by this action (AD-16)
             }
         }
 

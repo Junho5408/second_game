@@ -371,4 +371,16 @@ namespace SpiritDepths.Tests.Session
         {
         }
     }
+
+    /// <summary>Command handler fake whose action ends the run (defeat).</summary>
+    internal sealed class EndRunHandler : ICommandHandler
+    {
+        public RejectReason Validate(World w, Command c) => RejectReason.None;
+
+        public void Execute(World w, Command c)
+        {
+            w.Run.Result = RunResult.Defeat;
+            ActionClock.Wait(w, w.Hero);
+        }
+    }
 }

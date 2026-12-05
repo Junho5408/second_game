@@ -51,7 +51,7 @@
 
 - 규칙 계산은 **정수만**(AD-15). `float`·`double` 금지. 예외: `GameTime.FromDouble`·`AsDouble`(시험·표시), `Media`(합성은 `float` 허용).
 - 내림은 음이 아닌 정수 나눗셈 또는 `IntMath`. 곱셈 먼저, 나눗셈 나중(`v * pct / 100`). 피해 분자는 `long`.
-- 시각은 `GameTime`(0.25 단위 정수)만. 비용은 `RuleCosts`(Session의 상수: Move/Attack/UseMove/Wait/PickUp/UseItem/Throw/Drop/Equip 4, Search 8, 시각 0 명령 0).
+- 시각은 `GameTime`(0.25 단위 정수)만. 비용은 `SpiritDepths.Core.Rules.Movement.RuleCosts`의 상수(IC-09b): Move/Attack/UseMove/Wait/PickUp/UseItem/Throw/Drop/Equip 4, Search 8, `Free` 0(시각 0 명령), R-002 속도 `FastMovePercent` 50·`PercentBase` 100. Session이 아니라 Rules/Movement에 두는 이유: P05 이후 규칙 모듈은 Rules/Movement는 참조할 수 있지만 Session은 참조할 수 없다(ARCHITECTURE §2.1). 행동 시각은 `ActionClock.Spend(w, c, RuleCosts.X, kind)`로 쓴다(IC-09b).
 - 밸런스·공식 상수는 `db.Balance.Get("…")`(DS-14)·콘텐츠 정의에서 읽는다. 규칙 코드에 숫자 리터럴 금지(0·1, 배열 인덱스, `RuleCosts`·`RuleOrder` 상수 제외).
 
 ### 1.7 문자열·문구

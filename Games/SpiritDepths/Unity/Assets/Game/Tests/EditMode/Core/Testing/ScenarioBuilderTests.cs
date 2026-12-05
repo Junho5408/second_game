@@ -442,6 +442,28 @@ namespace SpiritDepths.Tests.Testing
             Assert.Throws<InvalidOperationException>(() => b.Build());
         }
 
+        [TestCase("moveHeroOntoWall")]
+        [TestCase("wallUnderHero")]
+        [TestCase("secretDoorUnderHero")]
+        [TestCase("moveHeroOutside")]
+        [TestCase("moveOntoAnother")]
+        public void IC13_FromNewRunBuildRejectsCreaturesOnWallsOutsideOrOverlapping(string what)
+        {
+            // Review F1: the wall / overlap check covers existing creatures after every base, move and terrain step.
+            ScenarioBuilder b = ScenarioBuilder.FromNewRun(Db, 1, "sparknut", rules: Rules());
+            PutSpec wild = b.Put("clodpup", 1, Side.Wild, 5, 5);
+            switch (what)
+            {
+                case "moveHeroOntoWall": b.MoveHero(0, 0); break;
+                case "wallUnderHero": b.Wall((1, 1)); break;
+                case "secretDoorUnderHero": b.SecretDoor((1, 1)); break;
+                case "moveHeroOutside": b.MoveHero(40, 40); break;
+                case "moveOntoAnother": b.MoveCreature(wild.Id, 1, 1); break;
+            }
+
+            Assert.Throws<InvalidOperationException>(() => b.Build());
+        }
+
         [Test]
         public void IC13_BuildWithoutStartAndBuildOnce()
         {

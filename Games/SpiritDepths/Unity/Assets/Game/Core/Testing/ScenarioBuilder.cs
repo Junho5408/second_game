@@ -468,12 +468,22 @@ namespace SpiritDepths.Core.Testing
             }
         }
 
+        /// <summary>After every base, move, terrain and Put step (review F1): each creature inside the grid, on passable terrain,
+        /// alone on its cell; exactly one hero.</summary>
         private static void CheckCreatures(World w)
         {
             int heroes = 0;
+            TileGrid g = w.Floor.Grid;
             for (int i = 0; i < w.Creatures.Count; i++)
             {
-                if (w.Creatures[i].Side == Side.Hero) heroes++;
+                Creature c = w.Creatures[i];
+                if (c.Side == Side.Hero) heroes++;
+                if (!g.InBounds(c.Pos)) throw new InvalidOperationException("creature #" + c.Id + " is outside the grid at " + c.Pos);
+                if (!Tiles.Passable(g[c.Pos])) throw new InvalidOperationException("creature #" + c.Id + " stands on impassable " + g[c.Pos] + " at " + c.Pos);
+                for (int j = 0; j < i; j++)
+                {
+                    if (w.Creatures[j].Pos == c.Pos) throw new InvalidOperationException("creature #" + c.Id + " overlaps #" + w.Creatures[j].Id + " at " + c.Pos);
+                }
             }
             if (heroes != 1) throw new InvalidOperationException("a scenario needs exactly one hero (found " + heroes + ")");
         }

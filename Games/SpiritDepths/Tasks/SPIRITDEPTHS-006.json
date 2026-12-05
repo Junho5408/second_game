@@ -22,15 +22,16 @@
     "verify_core PASS 1118/1118 (new: 128 tests in GT/Session, GT/Rules/Movement, GT/Testing); check_meta OK; check_scope OK. Deviations/requests in completion report: RuleCosts in Rules/Movement (Combat cannot see Session), World-owned BFS buffer missing (Approach allocates), extra public members (LogWriter.SilentKinds, Texts.ItemName/LightOut/Unknown, Profile.WinsOf/RecentCapacity, Settings.Default/DefaultVolume/MaxVolume, FallbackFloorBuilder.RoomSize), Texts.DeathCause(World, HpCause, Creature, string).",
     "review: CHANGES_REQUESTED — see Reports/review/SPIRITDEPTHS-006.md (F1-F4 medium, L1-L8 low, contract updates 1-6)",
     "fix pass 1: review F1..F4 + low items",
-    "fix pass 1: F1-F4 and L1-L8 from Reports/review/SPIRITDEPTHS-006.md; verify_core PASS 1133/1133, check_meta OK, check_scope OK; each behaviour fix has a test that failed before (or a recorded mutation run)."
+    "fix pass 1: F1-F4 and L1-L8 from Reports/review/SPIRITDEPTHS-006.md; verify_core PASS 1133/1133, check_meta OK, check_scope OK; each behaviour fix has a test that failed before (or a recorded mutation run).",
+    "re-review: APPROVED_WITH_WARNINGS — F1-F4, L1-L8 resolved; W1 (AutoPickUp R-027 guard untested), W2 (IC-14a StepResult wording, contract update 7). Reports/review/SPIRITDEPTHS-006.md"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "SPIRITDEPTHS-006",
   "title": "P04 턴 엔진·세션·이동·자동 행동·호스트 골격·시험 구성",
   "verification": [

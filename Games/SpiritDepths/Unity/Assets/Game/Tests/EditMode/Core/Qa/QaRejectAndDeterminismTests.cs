@@ -103,9 +103,11 @@ namespace SpiritDepths.Tests.Qa
 
         // ---- determinism (R-001, F-001 AC-03 at P04 scale) ----
 
+        // Session-only rules (IC-08, CODING_CONVENTION §1.3): the script walks the FallbackFloorBuilder layout
+        // (entrance (1,1), stairs (9,9)), so it must not depend on which floor builder a later install puts in CreateDefault.
         private static List<string> PlayNewRun(uint seed, string starter, List<string> eventTrace)
         {
-            GameSession s = GameSession.NewRun(TestContent.Db, seed, starter, RuleSetFactory.CreateDefault());
+            GameSession s = GameSession.NewRun(TestContent.Db, seed, starter, QaFixtures.Rules());
             var prints = new List<string> { s.Fingerprint() };
             Command[] script =
             {

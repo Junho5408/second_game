@@ -21,15 +21,16 @@
   ],
   "notes": [
     "P12 done on branch worktree-agent-a58bf902f814bffa5. verify_core PASS (1278, Media 85). Runtime/PlayMode compiled + run against a scratch Unity API fake (78/78) — real Unity verification is CI only (unity-compile/editmode/playmode/build + screenshots). Contract additions listed in the completion report.",
-    "review: CHANGES_REQUESTED — F1 AC-06 test, F2 AC-09 any input, F3 remembered door leak, F4 cosmetic floor variant; see Reports/review/SPIRITDEPTHS-014.md"
+    "review: CHANGES_REQUESTED — F1 AC-06 test, F2 AC-09 any input, F3 remembered door leak, F4 cosmetic floor variant; see Reports/review/SPIRITDEPTHS-014.md",
+    "fix pass 1: review F1..F4 + low items"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-014",
   "title": "P12 Runtime 기반: 앱 루프·시험 접점·IMGUI 바탕·보드·이벤트 재생·입력·저장 파일·ShotTour·Media",
   "verification": [

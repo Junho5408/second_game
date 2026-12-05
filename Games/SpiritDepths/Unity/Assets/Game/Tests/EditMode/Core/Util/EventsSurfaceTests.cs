@@ -43,7 +43,7 @@ namespace SpiritDepths.Tests.Util
         [TestCase("StatusResisted", "int Id, string StatusId, ResistReason Reason")]
         [TestCase("StatusRemoved", "int Id, string StatusId, RemoveReason Reason")]
         [TestCase("StatusTicked", "int Id, string StatusId")]
-        [TestCase("CreatureFainted", "int Id, string SpeciesId, Side Side, Pos Cell, string Cause")]
+        [TestCase("CreatureFainted", "int Id, string SpeciesId, Side Side, Pos Cell, HpCause Cause")]
         [TestCase("CreatureRevived", "int Id, int HpAfter")]
         [TestCase("CreatureRemoved", "int Id, RemovalReason Reason")]
         [TestCase("AiStateChanged", "int Id, WildAiState From, WildAiState To")]

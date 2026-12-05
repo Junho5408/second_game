@@ -348,7 +348,7 @@ namespace SpiritDepths.Tests.Session
                 case "lightNoCross": return new LightChangedEvent(t, 99, LightBand.Dim, false);
                 case "level": return new LeveledUpEvent(t, 1, 2, 4);
                 case "evolve": return new EvolvedEvent(t, 1, "sparknut", "hearthtail");
-                case "allyDown": return new CreatureFaintedEvent(t, 77, "clodpup", Side.Ally, new Pos(1, 1), null);
+                case "allyDown": return new CreatureFaintedEvent(t, 77, "clodpup", Side.Ally, new Pos(1, 1), HpCause.Attack);
                 case "trap": return new TrapRevealedEvent(t, new Pos(9, 9), "trap_spike", RevealReason.Manual);
                 case "trapHit": return new TrapTriggeredEvent(t, new Pos(9, 9), "trap_spike", 1);
                 case "wildHurt": return new HpChangedEvent(t, 2, -3, 10, 13, HpCause.Burn);

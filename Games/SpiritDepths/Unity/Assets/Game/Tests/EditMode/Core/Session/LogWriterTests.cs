@@ -45,7 +45,7 @@ namespace SpiritDepths.Tests.Session
                 case EventKind.StatusResisted: return new StatusResistedEvent(T, 3, "icebound", ResistReason.Immune);
                 case EventKind.StatusRemoved: return new StatusRemovedEvent(T, 1, "burn", RemoveReason.Water);
                 case EventKind.StatusTicked: return new StatusTickedEvent(T, 1, "burn");
-                case EventKind.CreatureFainted: return new CreatureFaintedEvent(T, 3, "frostcap", Side.Wild, new Pos(5, 5), null);
+                case EventKind.CreatureFainted: return new CreatureFaintedEvent(T, 3, "frostcap", Side.Wild, new Pos(5, 5), HpCause.Attack);
                 case EventKind.CreatureRevived: return new CreatureRevivedEvent(T, 1, 10);
                 case EventKind.CreatureRemoved: return new CreatureRemovedEvent(T, 3, RemovalReason.SummonDispelled);
                 case EventKind.AiStateChanged: return new AiStateChangedEvent(T, 3, WildAiState.Sleeping, WildAiState.Hunting);
@@ -139,7 +139,7 @@ namespace SpiritDepths.Tests.Session
         public void R030_ACreatureThatLeftIsNamedFromTheStepEvents()
         {
             World w = SampleWorld();
-            var fainted = new CreatureFaintedEvent(T, 99, "clodpup", Side.Wild, new Pos(3, 3), null);
+            var fainted = new CreatureFaintedEvent(T, 99, "clodpup", Side.Wild, new Pos(3, 3), HpCause.Attack);
             var attack = new AttackResolvedEvent(T, 1, 99, "bump", true, false, 5, 100, 0);
 
             IReadOnlyList<LogLineEvent> lines = LogWriter.Describe(w, new GameEvent[] { attack, fainted });
@@ -213,13 +213,24 @@ namespace SpiritDepths.Tests.Session
         [Test]
         public void R027_DeathCauseTexts()
         {
+            // AD-35: the source is a species Id (the attacker may be gone at the end of the step).
             World w = SampleWorld();
-            Creature wild = w.Get(3);
 
-            Assert.AreEqual("서리갓 · 기본 공격", Texts.DeathCause(w, HpCause.Attack, wild, "bump"));
-            Assert.AreEqual("그을음", Texts.DeathCause(w, HpCause.Burn, null, null));
+            Assert.AreEqual("서리갓 · 기본 공격", Texts.DeathCause(w, HpCause.Attack, "frostcap", "bump"));
+            Assert.AreEqual("흙강아지 · 기본 공격", Texts.DeathCause(w, HpCause.Drain, "clodpup", "bump"), "Drain like Attack");
+            Assert.AreEqual("알 수 없음 · 기본 공격", Texts.DeathCause(w, HpCause.Attack, null, "bump"));
+            Assert.AreEqual("알 수 없음 · 기본 공격", Texts.DeathCause(w, HpCause.Attack, "nobody", "bump"));
+            Assert.AreEqual("흙강아지 · 알 수 없음", Texts.DeathCause(w, HpCause.Attack, "clodpup", null));
+            Assert.AreEqual("흙강아지 · 알 수 없음", Texts.DeathCause(w, HpCause.Attack, "clodpup", "no_such_move"));
+            Assert.AreEqual("그을음", Texts.DeathCause(w, HpCause.Burn, "clodpup", "bump"), "source/detail unused");
             Assert.AreEqual("빛이 꺼짐", Texts.DeathCause(w, HpCause.Light, null, null));
             Assert.AreEqual("가시 함정", Texts.DeathCause(w, HpCause.Trap, null, "trap_spike"));
+            Assert.AreEqual(Texts.Unknown, Texts.DeathCause(w, HpCause.Trap, null, null));
+            Assert.AreEqual(Texts.Unknown, Texts.DeathCause(w, HpCause.Trap, null, "no_such_trap"));
+            Assert.AreEqual("흙강아지", Texts.DeathCause(w, HpCause.Heal, "clodpup", "bump"), "other causes: the species name");
+            Assert.AreEqual(Texts.Unknown, Texts.DeathCause(w, HpCause.Heal, null, null));
+            Assert.AreEqual(Texts.Unknown, Texts.DeathCause(w, HpCause.Heal, "nobody", null));
+            Assert.Throws<ArgumentNullException>(() => Texts.DeathCause(null, HpCause.Light, null, null));
         }
 
         [Test]

@@ -120,8 +120,8 @@ namespace SpiritDepths.Tests.Session
             {
                 r.Growth = new FakeGrowth(log);
                 if (endedBy == "command") r.CommandHandlers[CommandKind.Search] = new EndRunHandler();
-                if (endedBy == "wild") r.Brains["wild"] = new RecordingBrain("wild", log, (w, self) => w.Run.Result = RunResult.Defeat);
-                if (endedBy == "time") r.TimePhases.Add(new RecordingPhase("end", 100, log, (w, t) => w.Run.Result = RunResult.Defeat));
+                if (endedBy == "wild") r.Brains["wild"] = new RecordingBrain("wild", log, (w, self) => w.EndInDefeat(HpCause.Attack, self.SpeciesId, "bump"));
+                if (endedBy == "time") r.TimePhases.Add(new RecordingPhase("end", 100, log, (w, t) => w.EndInDefeat(HpCause.Burn, null, null)));
             });
             b.Room(3, 3);
             b.Hero("sparknut", 1, 1, 1);

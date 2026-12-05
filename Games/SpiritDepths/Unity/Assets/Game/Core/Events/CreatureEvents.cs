@@ -51,10 +51,11 @@ namespace SpiritDepths.Core.Events
         public MoveKind How { get; }
     }
 
-    /// <summary>쓰러짐 (Cause = 사인 문자열, R-027)</summary>
+    /// <summary>쓰러짐. Cause = 그 HP를 0으로 만든 피해의 원인(AD-35 — 규칙은 문장을 만들지 않는다; 주인공 패배의 사인 문장은
+    /// RunEnded.Cause·Run.DeathCause)</summary>
     public sealed class CreatureFaintedEvent : GameEvent
     {
-        public CreatureFaintedEvent(GameTime time, int id, string speciesId, Side side, Pos cell, string cause)
+        public CreatureFaintedEvent(GameTime time, int id, string speciesId, Side side, Pos cell, HpCause cause)
             : base(time)
         {
             Id = id;
@@ -74,7 +75,7 @@ namespace SpiritDepths.Core.Events
 
         public Pos Cell { get; }
 
-        public string Cause { get; }
+        public HpCause Cause { get; }
     }
 
     /// <summary>되살림 등잔</summary>

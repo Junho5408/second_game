@@ -270,6 +270,12 @@ namespace SpiritDepths.Tests.Session
 
         internal World DecodedWorld { get; set; }
 
+        /// <summary>Run.DeathCause at the last RecordRunEnd (AD-35: already filled by the Session's announcement).</summary>
+        internal string RecordedCause { get; private set; }
+
+        /// <summary>Run.FinalAllySpeciesIds at the last RecordRunEnd.</summary>
+        internal List<string> RecordedAllies { get; private set; }
+
         public SaveSlotStatus Probe(string runJson)
         {
             if (string.IsNullOrEmpty(runJson)) return SaveSlotStatus.None;
@@ -303,6 +309,8 @@ namespace SpiritDepths.Tests.Session
         public void RecordRunEnd(Profile p, World w)
         {
             Calls.Add("runEnd:" + w.Run.Result);
+            RecordedCause = w.Run.DeathCause;
+            RecordedAllies = new List<string>(w.Run.FinalAllySpeciesIds);
             p.TotalRuns++;
         }
 
@@ -376,14 +384,14 @@ namespace SpiritDepths.Tests.Session
         }
     }
 
-    /// <summary>Command handler fake whose action ends the run (defeat).</summary>
+    /// <summary>Command handler fake whose action ends the run (defeat, AD-35: through World.EndInDefeat like P05).</summary>
     internal sealed class EndRunHandler : ICommandHandler
     {
         public RejectReason Validate(World w, Command c) => RejectReason.None;
 
         public void Execute(World w, Command c)
         {
-            w.Run.Result = RunResult.Defeat;
+            w.EndInDefeat(HpCause.Attack, "clodpup", "bump");
             ActionClock.Wait(w, w.Hero);
         }
     }

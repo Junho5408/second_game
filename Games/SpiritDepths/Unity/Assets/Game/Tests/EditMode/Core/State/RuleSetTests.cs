@@ -110,9 +110,9 @@ namespace SpiritDepths.Tests.State
             var ex = Assert.Throws<InvalidOperationException>(() => w.Rules.Combat.Bump(w, hero, wild));
             StringAssert.Contains("combat not installed", ex.Message);
 
-            w.Rules.Combat.ApplyDamage(w, wild, 5, HpCause.Attack, hero, false);
+            w.Rules.Combat.ApplyDamage(w, wild, 5, HpCause.Attack, hero, "bump", false);
             Assert.AreEqual(11, wild.Hp, "16 − 5");
-            w.Rules.Combat.ApplyDamage(w, wild, 50, HpCause.Attack, hero, false);
+            w.Rules.Combat.ApplyDamage(w, wild, 50, HpCause.Attack, hero, "bump", false);
             Assert.AreEqual(0, wild.Hp, "floored at 0, no faint handling");
             Assert.AreSame(wild, w.Get(wild.Id), "still in the world");
             Assert.AreEqual(0, w.PendingEvents.Count, "no events");

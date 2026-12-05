@@ -12,7 +12,7 @@ namespace SpiritDepths.Core.State
             throw new InvalidOperationException("combat not installed");
         }
 
-        public void ApplyDamage(World w, Creature target, int amount, HpCause cause, Creature source, bool deferFaint)
+        public void ApplyDamage(World w, Creature target, int amount, HpCause cause, Creature source, string detailId, bool deferFaint)
         {
             if (target == null) throw new ArgumentNullException(nameof(target));
             if (amount <= 0) return;

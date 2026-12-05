@@ -79,10 +79,7 @@ namespace SpiritDepths.Tests.Session
             var store = new MemorySaveStore();
             store.WriteRun("old");
             var b = SessionFixtures.SessionOnly(r => r.TimePhases.Add(new RecordingPhase("end", 100, null, (w, t) =>
-            {
-                w.Run.Result = RunResult.Defeat;
-                w.Emit(new RunEndedEvent(t, RunResult.Defeat, "그을음"));
-            })));
+                w.EndInDefeat(HpCause.Burn, null, null)))); // AD-35: the Session announces RunEnded
             b.Room(3, 3);
             b.Hero("sparknut", 1, 2, 2);
             GameHost h = GameHost.Attach(b.Build(), store);
@@ -94,6 +91,7 @@ namespace SpiritDepths.Tests.Session
             Assert.AreEqual(SessionState.RunEnded, r.State);
             Assert.IsFalse(store.HasRun, "the save is deleted");
             CollectionAssert.Contains(fake.Calls, "runEnd:Defeat");
+            Assert.AreEqual("그을음", fake.RecordedCause);
             Assert.AreEqual("profile:1", store.ReadProfile());
             Assert.AreEqual(SaveSlotStatus.None, h.SaveStatus);
 

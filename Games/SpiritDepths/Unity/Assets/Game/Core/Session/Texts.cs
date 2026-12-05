@@ -52,13 +52,15 @@ namespace SpiritDepths.Core.Session
         }
 
         /// <summary>
-        /// R-027 death cause of the last damage: Attack/Drain → "흙강아지 · 기본 공격" (<paramref name="source"/>'s species name ·
-        /// move <paramref name="detailId"/>'s name), Burn → the burn status name ("그을음"), Light → <see cref="LightOut"/>,
-        /// Trap → trap <paramref name="detailId"/>'s name ("가시 함정"). Missing source/detail → <see cref="Unknown"/> parts.
+        /// R-027 death cause of the last damage (IC-09c table; the arguments are a DeathRecord's three values, AD-35):
+        /// Attack/Drain → "흙강아지 · 기본 공격" (species <paramref name="sourceSpeciesId"/>'s name · move <paramref name="detailId"/>'s
+        /// name), Burn → the burn status name ("그을음"), Light → <see cref="LightOut"/>, Trap → trap <paramref name="detailId"/>'s
+        /// name ("가시 함정"), any other cause → the source species name. A null or unknown Id → <see cref="Unknown"/> for that part.
+        /// Called by the Session's run-end announcement (the attacker may be gone by then, hence a species Id).
         /// </summary>
-        /// <param name="source">Attacker; may be null.</param>
-        /// <param name="detailId">Move id (Attack) or trap id (Trap); may be null.</param>
-        public static string DeathCause(World w, HpCause cause, Creature source, string detailId)
+        /// <param name="sourceSpeciesId">Species Id of the damaging creature; may be null.</param>
+        /// <param name="detailId">Move id (Attack/Drain) or trap id (Trap); may be null.</param>
+        public static string DeathCause(World w, HpCause cause, string sourceSpeciesId, string detailId)
         {
             if (w == null) throw new ArgumentNullException(nameof(w));
             ContentDb db = w.Content;
@@ -66,9 +68,8 @@ namespace SpiritDepths.Core.Session
             {
                 case HpCause.Attack:
                 case HpCause.Drain:
-                    string who = source != null ? source.Species.Name : Unknown;
                     string move = detailId != null && db.TryGetMove(detailId, out MoveDef m) ? m.Name : Unknown;
-                    return who + " · " + move;
+                    return SpeciesNameOrUnknown(db, sourceSpeciesId) + " · " + move;
                 case HpCause.Burn:
                     return db.TryGetStatus("burn", out StatusDef burn) ? burn.Name : Unknown;
                 case HpCause.Light:
@@ -76,9 +77,12 @@ namespace SpiritDepths.Core.Session
                 case HpCause.Trap:
                     return detailId != null && db.TryGetTrap(detailId, out TrapDef t) ? t.Name : Unknown;
                 default:
-                    return source != null ? source.Species.Name : Unknown;
+                    return SpeciesNameOrUnknown(db, sourceSpeciesId);
             }
         }
+
+        private static string SpeciesNameOrUnknown(ContentDb db, string speciesId) =>
+            speciesId != null && db.TryGetSpecies(speciesId, out SpeciesDef d) ? d.Name : Unknown;
 
         /// <summary>
         /// Shown item name (R-023): an unidentified kind shows its assigned colour/glyph ("붉은 이슬", "별 부적"), otherwise the

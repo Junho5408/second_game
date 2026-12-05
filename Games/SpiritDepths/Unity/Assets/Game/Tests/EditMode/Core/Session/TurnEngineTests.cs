@@ -191,11 +191,7 @@ namespace SpiritDepths.Tests.Session
             var log = new List<string>();
             var b = SessionFixtures.SessionOnly(r =>
             {
-                r.TimePhases.Add(new RecordingPhase("burn", RuleOrder.StatusTicks, log, (w, t) =>
-                {
-                    w.Run.Result = RunResult.Defeat;
-                    w.Emit(new RunEndedEvent(t, RunResult.Defeat, "그을음"));
-                }));
+                r.TimePhases.Add(new RecordingPhase("burn", RuleOrder.StatusTicks, log, (w, t) => w.EndInDefeat(HpCause.Burn, null, null)));
                 r.TimePhases.Add(new RecordingPhase("regen", RuleOrder.Regen, log));
                 r.Brains["wild"] = new RecordingBrain("wild", log);
             });

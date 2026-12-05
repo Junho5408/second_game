@@ -123,6 +123,25 @@ namespace SpiritDepths.Tests.Testing
         }
 
         [Test]
+        public void IC13_LiveStatsChecksTheHpRange()
+        {
+            // Review 023 X-1: a live Stats after Hp must check HP against the new maximum (IC-13 "진행 중 PutSpec").
+            GameSession s = Room();
+            PutSpec spec = s.Testing.Spawn("clodpup", 2, Side.Wild, 5, 3).Hp(15);
+            Creature c = s.World.Get(spec.Id);
+
+            spec.Stats(40, null, null, null);
+            Assert.AreEqual(15, c.Hp, "HP set by Hp is kept while it fits");
+            Assert.AreEqual(40, c.MaxHp);
+
+            var ex = Assert.Throws<InvalidOperationException>(() => spec.Stats(10, null, null, null));
+            StringAssert.Contains("outside 1..10", ex.Message);
+
+            PutSpec other = s.Testing.Spawn("clodpup", 2, Side.Wild, 4, 3).Stats(12, null, null, null);
+            Assert.AreEqual(12, s.World.Get(other.Id).Hp, "without Hp: the new maximum");
+        }
+
+        [Test]
         public void IC13_SetHpChangesOnlyHp()
         {
             GameSession s = Room(null, b => b.Put("clodpup", 1, Side.Wild, 5, 3));

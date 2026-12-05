@@ -14,7 +14,8 @@ namespace SpiritDepths.Core.Session
     /// One run in progress (IC-09c, ARCHITECTURE §4.1). <see cref="Submit"/> runs synchronously until the hero needs the
     /// next input: common rejects (RunEnded → LearnPending → ItemChoicePending, R-029) → handler Validate (a rejection changes
     /// nothing: same state, time and fingerprint) → Execute → Growth.ProcessLearnQueue → <see cref="TurnEngine"/> →
-    /// Travel/Rest stop check → <see cref="LogWriter"/> lines (added to World.Log only for accepted steps).
+    /// Travel/Rest stop check → run-end announcement (AD-35: death-cause sentence + the step's single RunEndedEvent) →
+    /// <see cref="LogWriter"/> lines (added to World.Log only for accepted steps).
     /// <para>Session-only data (never saved, DS-20): the Travel/Rest automation and the test ApplyAt hooks.</para>
     /// <para>The only Session → Testing reference is <see cref="Testing"/> (its type and the internal SessionTestHooks
     /// constructor — CODING_CONVENTION §1.2 exception, W2-01, W3-07). Hook data lives here, not in Testing.</para>
@@ -304,10 +305,12 @@ namespace SpiritDepths.Core.Session
             return reason;
         }
 
-        /// <summary>Takes the step's events, appends the log lines (also to World.Log), sets State and LastResult.</summary>
+        /// <summary>Announces a run end of this step, takes the step's events, appends the log lines (also to World.Log), sets
+        /// State and LastResult. Every accepted step (Start, Submit, Continue, RunOutsideCommand) ends here.</summary>
         private StepResult Finish(AdvanceStop stop, AutoStopReason? autoStop)
         {
             World w = World;
+            AnnounceRunEnd(w);
             List<GameEvent> stepEvents = w.TakeEvents();
             var events = new List<GameEvent>();
             AutoStopReason? interrupted = TakeInterrupted(events);
@@ -323,6 +326,26 @@ namespace SpiritDepths.Core.Session
             State = ToState(stop);
             LastResult = new StepResult(true, RejectReason.None, events, State, autoStop ?? interrupted);
             return LastResult;
+        }
+
+        /// <summary>
+        /// IC-09c "런 종료 알림" (AD-35, ARCHITECTURE §4.1 step 5a) — the only path that makes the death-cause sentence and the
+        /// RunEndedEvent. If a rule ended the run in this step (Run.EndPending): a defeat gets Run.DeathCause =
+        /// Texts.DeathCause(record) (no record → <see cref="Texts.Unknown"/>), a victory keeps it null; then one
+        /// RunEndedEvent(Now, Result, DeathCause) is emitted — the step's last rule event — and the hand-over is cleared.
+        /// Rejected steps never get here (nothing changes, R-029).
+        /// </summary>
+        private static void AnnounceRunEnd(World w)
+        {
+            RunInfo run = w.Run;
+            if (!run.EndPending) return;
+            if (run.Result == RunResult.Defeat)
+            {
+                DeathRecord d = run.PendingDeath;
+                run.DeathCause = d != null ? Texts.DeathCause(w, d.Cause, d.SourceSpeciesId, d.DetailId) : Texts.Unknown;
+            }
+            w.Emit(new RunEndedEvent(w.Now, run.Result, run.DeathCause));
+            run.ClearEndPending();
         }
 
         /// <summary>Moves a pending Submit interruption (if any) into <paramref name="events"/>; returns its reason or null.</summary>

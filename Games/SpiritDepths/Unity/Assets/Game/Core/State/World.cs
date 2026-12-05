@@ -33,6 +33,8 @@ namespace SpiritDepths.Core.State
         private int _partyVisibleGridVersion = -1;
         private int _partyVisibleVision = -1;
         private DistanceField _pathBuffer;
+        private readonly List<PendingFaint> _pendingFaints = new List<PendingFaint>();
+        private readonly IReadOnlyList<PendingFaint> _pendingFaintsView;
 
         /// <summary>Creature Ids start at 1 (0 = "no creature", e.g. <see cref="Party.HeroId"/>).</summary>
         internal const int FirstCreatureId = 1;
@@ -56,6 +58,7 @@ namespace SpiritDepths.Core.State
             Creatures = _creatures.AsReadOnly();
             _alliesView = _allies.AsReadOnly();
             _partyOrderView = _partyOrder.AsReadOnly();
+            _pendingFaintsView = _pendingFaints.AsReadOnly();
             _blocker = new DoorAwareBlocker(this);
         }
 
@@ -282,6 +285,58 @@ namespace SpiritDepths.Core.State
         internal void SetTimeEventsDoneAt(GameTime t) => TimeEventsDoneAt = t;
 
         internal void SetLight(int value) => Light = value;
+
+        /// <summary>
+        /// AD-35: hero defeat (R-027). Only P05's faint handling calls this, with the values of the damage that brought the hero's
+        /// HP to 0. Already ended (<see cref="RunInfo.Ended"/>) → false and nothing changes (the first end wins — F-001 "승리가
+        /// 먼저"). Otherwise Run.SetEnded(Defeat, record), the final allies (recruit order) and an empty deferred-faint list → true.
+        /// Arguments are not checked (null = unknown). No event: the Session announces the end (IC-09c).
+        /// </summary>
+        internal bool EndInDefeat(HpCause cause, string sourceSpeciesId, string detailId) =>
+            End(RunResult.Defeat, new DeathRecord(cause, sourceSpeciesId, detailId));
+
+        /// <summary>AD-35: victory (R-027). Only P10's boss script calls this. Already ended → false; otherwise
+        /// Run.SetEnded(Victory, null), the final allies and an empty deferred-faint list → true.</summary>
+        internal bool EndInVictory() => End(RunResult.Victory, null);
+
+        private bool End(RunResult result, DeathRecord death)
+        {
+            if (Run.Ended) return false;
+            Run.SetEnded(result, death);
+            IReadOnlyList<Creature> allies = Allies;
+            var ids = new List<string>(allies.Count);
+            for (int i = 0; i < allies.Count; i++) ids.Add(allies[i].SpeciesId);
+            Run.SetFinalAllies(ids);
+            _pendingFaints.Clear();
+            return true;
+        }
+
+        // ---- deferred-faint list (AD-35, ARCHITECTURE §4.3 step 3): lives within one attack action. Not saved, not in the
+        //      fingerprint (DS-20): between steps it is always empty. ----
+
+        /// <summary>Insertion order (= target roll order). The buffer itself, not a copy.</summary>
+        internal IReadOnlyList<PendingFaint> PendingFaints => _pendingFaintsView;
+
+        /// <summary>Appends <paramref name="f"/>; an entry with the same TargetId already in the list → ignored (the damage that
+        /// first brought HP to 0 is the cause). null → <see cref="ArgumentNullException"/>.</summary>
+        internal void AddPendingFaint(PendingFaint f)
+        {
+            if (f == null) throw new ArgumentNullException(nameof(f));
+            for (int i = 0; i < _pendingFaints.Count; i++)
+            {
+                if (_pendingFaints[i].TargetId == f.TargetId) return;
+            }
+            _pendingFaints.Add(f);
+        }
+
+        /// <summary>Returns the list (insertion order) as a new List and empties it; empty → an empty List. ResolvePendingFaints
+        /// calls this before processing, so an EndIn… emptying the list midway cannot disturb the taken copy.</summary>
+        internal List<PendingFaint> TakePendingFaints()
+        {
+            var list = new List<PendingFaint>(_pendingFaints);
+            _pendingFaints.Clear();
+            return list;
+        }
 
         /// <summary>Id the next <see cref="AddCreature"/> will use.</summary>
         internal int NextCreatureIdPeek => _nextCreatureId;

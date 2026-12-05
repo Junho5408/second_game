@@ -109,11 +109,13 @@ namespace SpiritDepths.Core.Testing
             return Live(ApplyAi);
         }
 
-        /// <summary>Stats(HP,ATK,DEF,AGI): final stage 1–3 values ("·" = null keeps the computed value). HP defaults to the new maximum.</summary>
+        /// <summary>Stats(HP,ATK,DEF,AGI): final stage 1–3 values ("·" = null keeps the computed value). HP defaults to the new maximum.
+        /// Live: an HP set earlier by <see cref="Hp"/> outside 1..the new maximum → <see cref="InvalidOperationException"/>
+        /// (review 023 X-1).</summary>
         public PutSpec Stats(int? hp, int? atk, int? def, int? agi)
         {
             _stats = new StatOverride(hp, atk, def, agi);
-            return Live(ApplyStats);
+            return Live(ApplyStatsChecked);
         }
 
         /// <summary>Next=t (must not be before the start time / now).</summary>
@@ -310,6 +312,14 @@ namespace SpiritDepths.Core.Testing
         {
             c.Override = _stats;
             if (!_hp.HasValue) c.Hp = c.MaxHp;
+        }
+
+        /// <summary>Live Stats: applied at once, so HP is checked against the new maximum at once. (The builder's Modify applies
+        /// Hp after Stats and clamps otherwise, so it uses <see cref="ApplyStats"/> without the check.)</summary>
+        private void ApplyStatsChecked(World w, Creature c)
+        {
+            ApplyStats(w, c);
+            CheckHp(c);
         }
 
         private void ApplyNext(World w, Creature c)

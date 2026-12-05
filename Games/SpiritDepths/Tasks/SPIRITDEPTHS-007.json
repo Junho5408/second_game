@@ -6,7 +6,8 @@
   "base_commit": null,
   "deliverables": [],
   "dependencies": [
-    "SPIRITDEPTHS-006"
+    "SPIRITDEPTHS-006",
+    "SPIRITDEPTHS-023"
   ],
   "description": "ARCHITECTURE.md §14.2 P05 행과 §14.3 메모가 작업 정의다. 계약은 Docs/tech/ (IC/DS/CONV), 규칙은 Docs/design/. 공통 금지(§14 머리말) 준수.",
   "file_scope": [

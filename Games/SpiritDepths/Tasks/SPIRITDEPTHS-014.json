@@ -19,11 +19,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Systems/"
   ],
-  "notes": [],
+  "notes": [
+    "P12 done on branch worktree-agent-a58bf902f814bffa5. verify_core PASS (1278, Media 85). Runtime/PlayMode compiled + run against a scratch Unity API fake (78/78) — real Unity verification is CI only (unity-compile/editmode/playmode/build + screenshots). Contract additions listed in the completion report."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-014",
   "title": "P12 Runtime 기반: 앱 루프·시험 접점·IMGUI 바탕·보드·이벤트 재생·입력·저장 파일·ShotTour·Media",
   "verification": [

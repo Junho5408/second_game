@@ -1,0 +1,30 @@
+{
+  "acceptance_criteria": [
+    "Approach·도착 배치가 World.PathBuffer를 재사용(같은 크기 지도에서 두 번 호출 시 같은 인스턴스), 지도 크기가 바뀌면 재할당",
+    "동작 불변: 전체 Core 시험 통과, 지문(fingerprint) 불변"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-006"
+  ],
+  "description": "INTERFACE_CONTRACTS IC-09b 메모(계약 동기화 3): MovementRules.Approach가 호출마다 DistanceField를 새로 할당. internal DistanceField World.PathBuffer(크기 변경 시 재할당)를 추가하고 Approach/PlaceArrivals가 재사용. 동작 불변(기존 시험 모두 통과) + 버퍼 재사용 시험. ARCH §11 성능 목표 참고.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Core/State/World.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Movement/MovementRules.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Session/FloorTransition.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/State/PathBufferTests.cs"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-024",
+  "title": "성능: World 소유 BFS 버퍼(PathBuffer)로 Approach 할당 제거",
+  "verification": [
+    "core-tests",
+    "review"
+  ]
+}

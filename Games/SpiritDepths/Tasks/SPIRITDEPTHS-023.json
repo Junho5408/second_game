@@ -1,0 +1,26 @@
+{
+  "acceptance_criteria": [
+    "ARCHITECTURE §2.1·§13(AD-35)·IC 해당 절에 사인 기록·문장화 경로가 의존 방향 위반 없이 정의됨",
+    "P05·P09가 사인을 기록하는 정확한 API(시그니처)와 Session/LogWriter 쪽 처리 시점이 명시됨, 기존 P04 코드 변경이 필요하면 그 범위를 보고"
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-022"
+  ],
+  "description": "리뷰/보고 SPIRITDEPTHS-022 미해결 1: Texts.DeathCause가 Session에 있으나 Rules/Combat(P05)·Rules/Traps·Survival(P09)은 Session을 참조 불가(ARCH §2.1). Run.Cause(DS-20 run.cause 문자열)를 누가 언제 쓰는지 포함해 경로를 결정하고 문서화. 선택지: (a) Rules는 구조화된 사인(HpCause·원인 종·detailId)만 World에 기록하고 Session이 RunEnded 처리 때 문장으로 바꿈, (b) Texts/DeathCause를 하위 계층으로 이동, (c) RuleSet 슬롯. 최소 변경을 고르고 P05/P09 작업 설명에 반영할 문장을 보고에 포함.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/tech/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-023",
+  "title": "설계 결정: 사인(DeathCause) 문장 생성 경로 (P05/P09가 Session을 참조할 수 없음)",
+  "verification": [
+    "review"
+  ]
+}

@@ -1,64 +1,44 @@
-# Review: SPIRITDEPTHS-023: death-cause (DeathCause) text path, AD-35, plus IC-13 W1 fix
+# Review: SPIRITDEPTHS-023: death-cause (DeathCause) text path, AD-35, plus IC-13 W1 fix (re-review)
 
 - Reviewer: code-reviewer
-- Base: a8d7ee4 → b3b9ad7 (+ 6a41c0f status commit)
-- Changed: `Docs/tech/ARCHITECTURE.md`, `CODING_CONVENTION.md`, `DATA_STRUCTURE.md`, `INTERFACE_CONTRACTS.md`, task file
-- **Result: CHANGES_REQUESTED**
+- Round 2 (re-review after fix pass 1): f51bb15 → 51ac4d1 (+ 2a6e26d status commit). Full change since base: a8d7ee4 → 2a6e26d
+- Changed in fix pass: `Docs/tech/ARCHITECTURE.md`, `DATA_STRUCTURE.md`, `INTERFACE_CONTRACTS.md`, task file
+- **Result: APPROVED_WITH_WARNINGS**
 
-## Verification
+## History
+- **Round 1 (f51bb15): CHANGES_REQUESTED.** One blocking finding: C1, the deferred-faint list (which now carries the AD-35 cause fields) had no State home. `CombatRules` is stateless (ARCH §3.2), `ResolvePendingFaints(World)` takes only `World`, and P05's scope excludes `Core/State/`. Three warnings: W1, the AD-35 P03 file count was wrong; W2, the IC header note left out IC-14b; W3, IC-13 did not cover the timing of checks on a live `PutSpec`. The approved parts were option (a) (rules → State, text in Session/Texts), the run-end notice in `GameSession.Finish`, first ending wins, exact P05/P09/P10 calls, the `Texts.DeathCause` table, the §14.3 follow-up, and the IC-13 fix for review 022 W1.
+
+## Verification (round 2)
 | Command | Result |
 |---|---|
 | `check_scope.py SpiritDepths SPIRITDEPTHS-023` | OK |
-| `verify_core.sh SpiritDepths` | PASS, 969/969 (docs-only, so no code change expected) |
+| `verify_core.sh SpiritDepths` | PASS, 969/969 (docs-only change) |
 | `check_meta.py Games/SpiritDepths/Unity` | OK |
-| Cross-check against P04 code on main (1bcd520, includes the 38d4e84 merge) | see below |
+| Checked against `PutSpec.cs` on main (claude/blissful-albattani-jbtdzm, 93df9ca) | see X-1 |
+| `grep` for 미룬/PendingFaint/deferFaint across `Docs/` | consistent: every mention points to `World` (State) |
 
-An independent checker also compiled the three signature changes against a copy of main. Core compiled. The only compile errors were in `AutomationTests:351`, `LogWriterTests:48,142,219` and `RuleSetTests:113,115`. All of these are inside the §14.3 "AD-35 적용" scope (`GT/Session/`, `GT/State/`, `GT/Util/EventsSurfaceTests.cs`). I confirmed those file locations.
+## Round-1 items
+| Item | Status | Evidence |
+|---|---|---|
+| C1: no home for the deferred-faint list | **Resolved** | IC-07 `World`: `PendingFaints` (in order, the buffer itself), `AddPendingFaint` (first entry per TargetId wins, null → ANE), `TakePendingFaints` (returns a copy and clears). New internal `PendingFaint(targetId, cause, sourceSpeciesId, detailId)` in `State/PendingFaint.cs`. `EndInDefeat`/`EndInVictory` also clear the list. Owner-table row added (P05 only). DS-20 "저장하지 않는 것" lists it. ARCH §4.3 step 3, AD-35 ⑥ and the IC-10a "사인 기록" and `ResolvePendingFaints` comments agree with each other. §14.3 "AD-35 적용" adds `PendingFaint.cs` to the State scope, with tests for order, dedupe, take-then-empty, cleared by EndInDefeat, and encode unchanged. P05 can now implement the deferred defeat path without guessing and without leaving its scope. Taking a copy before processing also makes "stop when the run ends" safe when an `EndIn…` call clears the list partway through. |
+| W1: P03 file count | Resolved | AD-35 now reads "P03 6파일 — ICombatRules·NullCombatRules·RunInfo·World + 새 DeathRecord·PendingFaint" |
+| W2: header note left out IC-14b | Resolved | Header line 7 now includes the deferred-faint list in IC-07 and "IC-14b 복원(EndPending false)" |
+| W3: live PutSpec check timing | Resolved (one sentence overclaims; see X-1) | `PutSpec.Phase` comment and a new "진행 중 PutSpec" bullet. `Next`, `Phase` and `Hp` timing match the code. |
 
-## What is right
-- Option (a) keeps the dependency direction (ARCH §2.1). Rules write only through State (`World.EndInDefeat`/`EndInVictory`, and `DeathRecord` uses `HpCause` from Events, which State already references). Korean text stays in `Session/Texts`, which matches CODING_CONVENTION §1.7. The DS-20 `run.cause` format does not change.
-- Run-end notice timing (IC-09c, ARCH §4.1 5a): it happens in `GameSession.Finish`, before `TakeEvents`/`LogWriter`. Every step path goes through `Finish`, so `RunEnded` is the last rule event and comes before the LogLines. The `Rejected` path is not affected. `GameHost.AfterStep` sees `DeathCause` and `FinalAllies` already filled.
-- The first ending wins (F-001 "승리가 먼저"). `Run.Ended` turns true immediately, so the §4.2 engine stop and `ITimePhase` early return still work.
-- P05, P09 and P10 call rules are stated exactly (IC-10a "사인 기록", IC-10g comment, IC-10h comment, ARCH §14 rows). The `Texts.DeathCause` argument table is updated to the species-Id form, and every input has a defined result (null or unknown Id → `Unknown`).
-- The §14.3 follow-up lists every caller that has to change, with concrete tests (content names check out: 흙강아지 / 기본 공격 / 가시 함정 / 그을음).
-- IC-13 W1: the immediate exceptions and the Build-time exceptions now match ScenarioBuilder/PutSpec on main, including `Phase(n)` > phase count → AOORE at Build (PutSpec.cs:336).
+## Findings (round 2)
 
-## Findings
+### X-1 (warning): the live `PutSpec` bullet says live `Stats` checks HP, but it does not
+- **Where:** `Docs/tech/INTERFACE_CONTRACTS.md` IC-13, bullet "진행 중 `PutSpec`" (~line 1841): "`Hp`/`Stats` 뒤 HP가 1..최대 HP 밖 → `InvalidOperationException`".
+- **Problem (confirmed in code):** On main, `PutSpec.Stats` goes to `Live(ApplyStats)`, and `ApplyStats` only does `c.Override = _stats; if (!_hp.HasValue) c.Hp = c.MaxHp;`. It never calls `CheckHp`. `Creature.Override` is a plain `internal set` (Creature.cs:133) and does not clamp HP. So `s.Testing.Spawn(...).Hp(30).Stats(10, null, null, null)` leaves HP 30 above MaxHp 10, and nothing is thrown. The builder paths are correct: `ApplyAfterCreate` calls `CheckHp`, and `ApplyToExisting` applies `Hp` last.
+- **Impact:** Low. A test written from this sentence (`Assert.Throws` around a live `Stats` call) would fail, or a test could quietly run with HP above the maximum. No P05/P09 implementation path depends on it.
+- **Fix:** Either narrow the sentence, for example "`Hp(n)`이 그 시점 최대 HP 기준 1..최대 HP 밖 → InvalidOperationException; live `Stats`는 HP를 검사하지 않음(`Hp` 없이 부르면 HP를 새 최대로 채움) — `Stats`를 `Hp`보다 먼저 부를 것", or make live `ApplyStats` call `CheckHp`. The code change is a follow-up developer task, because `Core/Testing/` is outside this task's docs scope. Either option can be bundled into the "AD-35 적용" task or the next IC-13 touch.
 
-### C1 (CHANGES_REQUESTED): the deferred-faint list has no defined home
-- **Where:** INTERFACE_CONTRACTS IC-10a "사인 기록" (line ~1503: "미룬 쓰러짐(`deferFaint`)은 미룬 목록 항목에 세 값을 함께 담아 `ResolvePendingFaints`에서"); ARCH §4.3 step 3 ("목록에 모아 두고"); IC-07 (`World`, `PendingState`); DS-20 "저장하지 않는 것"; ARCH §14.3 "AD-35 적용".
-- **Problem:** AD-35 now requires each deferred-faint entry to hold (target, cause, sourceSpeciesId, detailId) until `ResolvePendingFaints(World w)` runs. No contract says where that list lives:
-  - IC-07 `World`/`PendingState` and `Core/State/*.cs` have no such member.
-  - ARCH §3.2 (line 125, "행동 객체는 상태가 없다… RuleSet은 Freeze()한 뒤 여러 세션이 공유") and CODING_CONVENTION §2 line 36 forbid keeping it as an instance field on `CombatRules`.
-  - `ResolvePendingFaints` takes only `World`, so the list cannot be a local passed in.
-  - P05's file scope excludes `Core/State/`, so P05 cannot add it either.
-  
-  The list itself predates this task. But this task makes the list carry the death-cause data, and its acceptance criterion is "P05·P09가 사인을 기록하는 정확한 API(시그니처)" for every path. That makes the gap blocking.
-- **Impact:** P05 cannot implement the deferred defeat path without guessing. The likely guesses (a mutable field on the shared, frozen `CombatRules`, or a static weak table) break the statelessness rule and parallel-simulation safety. Otherwise P05 has to go outside its scope.
-- **Fix:** Define a step-local internal list in State and add it to the "AD-35 적용" follow-up, which already owns `G/Core/State/`. For example:
-  - Add `PendingState.Faints` or `World.PendingFaints` (`internal`), with an internal entry type `PendingFaint(int targetId, HpCause cause, string sourceSpeciesId, string detailId)` and `Add` / `Clear` / read-in-order.
-  - State in IC-07 that it is cleared by `ResolvePendingFaints` (and dropped when the run ends).
-  - List it in DS-20 "저장하지 않는 것" (always empty between steps, like `EndPending`).
-  - Add an IC-07 owner-table row (P05).
-  - Add one State test (add → read in order → clear) to the §14.3 test list.
+## 계약 갱신 필요 (follow-ups for the Orchestrator)
+- **"AD-35 적용" developer task (ARCH §14.3) before P05.** Scope: `G/Core/Events/CreatureEvents.cs`, `G/Core/State/` (now includes `DeathRecord.cs` and `PendingFaint.cs`), `G/Core/Session/GameSession.cs`, `G/Core/Session/Texts.cs`, `GT/Util/EventsSurfaceTests.cs`, `GT/State/`, `GT/Session/`. The contracts in IC-05/07/08/09c/10a/10g/10h/14b are marked "아직 코드에 없음" until that task lands. Known compile breaks it must fix: `AutomationTests:351`, `LogWriterTests:48,142,219`, `RuleSetTests:113,115`.
+- **Sentences for the P05/P09 task descriptions (from the round-1 report, still valid):**
+  - P05: on a hero HP-0 with failed revive, call `w.EndInDefeat(cause, source?.SpeciesId, detailId)` with the values of the damage that brought HP to 0. Deferred faints go through `w.AddPendingFaint(new PendingFaint(...))`, and `ResolvePendingFaints` calls `w.TakePendingFaints()`. Never write `Run.Result`/`DeathCause` or emit `RunEndedEvent`.
+  - P09: pass `detailId` (trap Id for `Trap`, null for Light/Burn ticks) to `ApplyDamage`.
+- **X-1:** narrow the IC-13 live-PutSpec HP sentence, or add `CheckHp` to live `ApplyStats` (developer, `Core/Testing/PutSpec.cs`).
 
-### W1 (warning): the AD-35 file count is wrong
-- **Where:** ARCH §13 AD-35, last sentence: "P01 1파일·P03 4파일·P04 2파일".
-- **Problem:** P03 actually touches 5 files: `ICombatRules.cs`, `NullCombatRules.cs`, `RunInfo.cs`, `World.cs` and the new `DeathRecord.cs`. It would be 6 or more if C1 adds a type or file.
-- **Impact:** Low. The §14.3 scope is given as folders, so the follow-up is not blocked.
-- **Fix:** Correct the count, or say "+ new DeathRecord.cs".
-
-### W2 (warning): the AD-35 header note leaves out IC-14b
-- **Where:** INTERFACE_CONTRACTS line 7 (the AD-35 change note).
-- **Problem:** It lists IC-05/07/08/09c/10a/10g/10h but not IC-14b, which gained the `WorldDecoder` "EndPending은 false 그대로" sentence.
-- **Impact:** Low. A reader using the header to find changed sections misses one.
-- **Fix:** Add IC-14b (and the C1 additions) to the list.
-
-### W3 (warning): IC-13 does not cover the timing of live PutSpec checks
-- **Where:** INTERFACE_CONTRACTS IC-13 `PutSpec.Phase` comment (line ~1795, "(Build 시)") and the "ScenarioBuilder 검증 규칙" bullets.
-- **Problem:** A live `PutSpec` returned by `SessionTestHooks.Spawn` applies `Hp`, `Next`, `Phase` and the others immediately through `Live(...)` (PutSpec.cs:277). So `Phase` on a non-boss or out of range throws at the call (PutSpec.cs:334/336), not at Build. The contract only describes builder timing. This goes beyond review 022 W1, which is fully fixed.
-- **Impact:** Low. A test author who uses `Spawn(...).Phase(n)` and wraps a later call in `Assert.Throws` would guess the wrong place.
-- **Fix:** Add one sentence: "Spawn이 돌려준 PutSpec은 각 메서드 호출 시 즉시 적용·검사(같은 예외 종류)".
-
-## Required for re-review
-Fix C1, and preferably W1 to W3 in the same pass. All are doc-only edits inside `Docs/tech/`.
+## Conclusion
+The blocking item C1 is fixed, and the death-cause path is fully specified for P05/P09/P10 and the AD-35 follow-up. The only thing left is a small overclaim in an IC-13 test-hook sentence (X-1), so this is approved with warnings. Verification is `review` only → COMPLETED.

@@ -402,7 +402,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 
 ### 저장하지 않는 것
 
-`ContentDb`, `RuleSet`, 시야 캐시(불러온 뒤 다시 계산), 시험 훅(강제 굴림·`ApplyAt`), 자동 행동(저장 전 멈춤), 층 생성·런 준비·장식 흐름(다시 만들 수 있음 — AD-03), 런 종료 인계 `RunInfo.EndPending`·`PendingDeath`(AD-35 — 규칙이 런을 끝낸 그 단계 안에서 Session이 문장(`run.cause`)과 `RunEnded`로 바꾸고 지우므로 단계 사이에는 언제나 없다. 형식을 바꾸지 않는 이유: 끝난 런은 저장되지 않고(R-028 삭제) 지문은 결과로 보이는 값(문장)을 비교하면 충분하다).
+`ContentDb`, `RuleSet`, 시야 캐시(불러온 뒤 다시 계산), 시험 훅(강제 굴림·`ApplyAt`), 자동 행동(저장 전 멈춤), 층 생성·런 준비·장식 흐름(다시 만들 수 있음 — AD-03), 미룬 쓰러짐 목록 `World.PendingFaints`(AD-35 — 공격 행동 하나 안에서만 살고 `ResolvePendingFaints`·`EndIn…`이 비우므로 단계 사이에는 언제나 비어 있음), 런 종료 인계 `RunInfo.EndPending`·`PendingDeath`(AD-35 — 규칙이 런을 끝낸 그 단계 안에서 Session이 문장(`run.cause`)과 `RunEnded`로 바꾸고 지우므로 단계 사이에는 언제나 없다. 형식을 바꾸지 않는 이유: 끝난 런은 저장되지 않고(R-028 삭제) 지문은 결과로 보이는 값(문장)을 비교하면 충분하다).
 
 ### 버전
 

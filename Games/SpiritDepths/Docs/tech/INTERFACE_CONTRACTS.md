@@ -4,7 +4,7 @@
 > 계약 ID = IC-xx. 각 계약: 위치(폴더·네임스페이스), 시그니처, 동작, 소유 작업(ARCHITECTURE §14의 P번호).
 > 표기: 아래 시그니처는 **공개 표면**이다. 여기 없는 공개 멤버를 추가해도 되지만(문서 갱신 요청과 함께), 여기 있는 것을 바꾸거나 빼면 계약 변경이다.
 > C# 9 / netstandard2.1: `record`·`init` 금지 → 불변 클래스는 생성자 + 읽기 전용 프로퍼티. `IReadOnlyList<T>`는 내부 복사본을 감싼 것.
-> **AD-35 계약 변경(SPIRITDEPTHS-023, 아직 코드에 없음)** — 사인 경로: IC-05 `CreatureFaintedEvent.Cause` 타입·`RunEndedEvent` 발행자, IC-07 `World.EndInDefeat`/`EndInVictory`·`RunInfo` 런 종료 인계·`DeathRecord`, IC-08 `ITimePhase.Run` 주석, IC-09c `Texts.DeathCause` 출처 인자·"런 종료 알림", IC-10a `ApplyDamage`의 `detailId`·사인 기록, IC-10g·IC-10h 호출 규칙. 구현은 ARCHITECTURE §14.3 "AD-35 적용" 작업(P05 전).
+> **AD-35 계약 변경(SPIRITDEPTHS-023, 아직 코드에 없음)** — 사인 경로: IC-05 `CreatureFaintedEvent.Cause` 타입·`RunEndedEvent` 발행자, IC-07 `World.EndInDefeat`/`EndInVictory`·`RunInfo` 런 종료 인계·`DeathRecord`·미룬 쓰러짐 목록(`World.AddPendingFaint`/`TakePendingFaints`·`PendingFaint`), IC-08 `ITimePhase.Run` 주석, IC-09c `Texts.DeathCause` 출처 인자·"런 종료 알림", IC-10a `ApplyDamage`의 `detailId`·사인 기록, IC-10g·IC-10h 호출 규칙, IC-14b 복원(`EndPending` false). 구현은 ARCHITECTURE §14.3 "AD-35 적용" 작업(P05 전).
 > 이름 규칙(AD-20): 타입 이름은 네임스페이스 마디와 같으면 안 되고(ARCHITECTURE §2.1 목록), Runtime에서 `UnityEngine`·`System` 타입과 겹치면 안 된다. 위험한 모양은 scratch 컴파일(netstandard2.1, C# 9)로 확인했다: `State` 네임스페이스 + `World` 타입, `…Rules` 클래스, `InternalsVisibleTo`(dotnet `Core.Tests`), `MarkInstalled` + 구현 없는 partial, `using` 별칭으로 가려진 타입 쓰기, `[Explicit]` Sim 필터.
 
 ## 목차
@@ -751,8 +751,13 @@ public sealed class World
     internal void SetLight(int value);
     internal bool EndInDefeat(HpCause cause, string sourceSpeciesId, string detailId);   // AD-35: 주인공 패배(R-027). 부르는 곳은 P05 쓰러짐 처리 하나.
     //   이미 끝남(Run.Ended) → false, 아무것도 안 바꿈(먼저 끝난 쪽이 이김). 아니면 Run.SetEnded(Defeat, new DeathRecord(cause, sourceSpeciesId, detailId)),
-    //   Run.SetFinalAllies(지금 Allies의 종 Id, 영입 순) → true. 인자는 검사하지 않는다(null = 모름 → 문장에서 Texts.Unknown)
-    internal bool EndInVictory();                                // AD-35: 승리(R-027). 부르는 곳은 P10 보스 스크립트 하나. 이미 끝남 → false. 아니면 SetEnded(Victory, null)·SetFinalAllies → true
+    //   Run.SetFinalAllies(지금 Allies의 종 Id, 영입 순), 미룬 쓰러짐 목록을 비움 → true. 인자는 검사하지 않는다(null = 모름 → 문장에서 Texts.Unknown)
+    internal bool EndInVictory();                                // AD-35: 승리(R-027). 부르는 곳은 P10 보스 스크립트 하나. 이미 끝남 → false. 아니면 SetEnded(Victory, null)·SetFinalAllies·미룬 쓰러짐 목록 비움 → true
+    // ---- 미룬 쓰러짐 목록 (AD-35, ARCHITECTURE §4.3 3단계): 공격 행동 하나 안에서만 산다. 저장·지문에 넣지 않는다(DS-20 — 단계 사이에는 언제나 비어 있음) ----
+    internal IReadOnlyList<PendingFaint> PendingFaints { get; }   // 넣은 순서(= 대상 굴림 순서). 버퍼 그대로(복사 아님)
+    internal void AddPendingFaint(PendingFaint f);               // 끝에 추가. 같은 TargetId가 이미 있으면 무시(HP를 처음 0으로 만든 피해가 사인). null → ArgumentNullException
+    internal List<PendingFaint> TakePendingFaints();             // 목록을 (넣은 순서) 새 List로 돌려주고 비움 — ResolvePendingFaints가 처리 전에 부른다
+    //   (처리 도중 EndInDefeat가 목록을 비워도 받아 둔 사본으로 안전하게 멈출 수 있다). 빈 목록 → 빈 List
     internal int NextCreatureIdPeek { get; }                     // 다음 AddCreature가 쓸 Id (DS-20 nextCreatureId)
     internal void SetNextCreatureId(int next);                   // 세이브 복원용. next가 기존 생물 Id 이하이거나 1 미만 → ArgumentOutOfRangeException
     internal void UpdateMemory();                                // R-004 기억: 파티 시야의 모든 칸을 기억하고 그 칸의 현재 맨 위 아이템(없으면 null)을 기록.
@@ -812,6 +817,15 @@ internal sealed class DeathRecord                                // AD-35: R-027
     internal HpCause Cause { get; }                              // 그 HP를 0으로 만든 피해의 원인 (Attack·Burn·Trap·Light …)
     internal string SourceSpeciesId { get; }                     // 피해를 준 생물의 그때 종 Id(Attack). 없음 → null
     internal string DetailId { get; }                            // Attack: 기술 Id(기본 공격 "bump"), Trap: 함정 Id, 그 밖 null
+}
+
+internal sealed class PendingFaint                               // AD-35: 미룬 쓰러짐 항목 (State/PendingFaint.cs). 불변. P05 ApplyDamage(deferFaint = true)가 HP 0일 때 만든다
+{
+    internal PendingFaint(int targetId, HpCause cause, string sourceSpeciesId, string detailId);
+    internal int TargetId { get; }                               // HP가 0이 된 생물
+    internal HpCause Cause { get; }                              // 그 HP를 0으로 만든 피해의 원인
+    internal string SourceSpeciesId { get; }                     // 그때 source?.SpeciesId
+    internal string DetailId { get; }                            // 기술 Id (DeathRecord와 같은 뜻)
 }
 
 public sealed class Creature
@@ -1089,6 +1103,7 @@ public static class WorldJson
 | `RunInfo` | `SetFinalAllies`, `Result`·`DeathCause` internal set, `EndPending`, `PendingDeath`, `SetEnded`, `ClearEndPending` (AD-35) | World(`EndIn…`), P04 Session 런 종료 알림, P10 |
 | `World`(AD-35) | `EndInDefeat(cause, sourceSpeciesId, detailId)`, `EndInVictory()` | P05(패배 — 유일), P10(승리 — 유일) |
 | `DeathRecord` | 생성자·세 속성 (internal) | World, P04 Session |
+| `World`·`PendingFaint`(AD-35) | `PendingFaints`, `AddPendingFaint`, `TakePendingFaints`, `PendingFaint` 생성자·네 속성 (internal) | P05(유일 — `ApplyDamage(deferFaint)`가 넣고 `ResolvePendingFaints`가 꺼냄). World `EndIn…`이 비움 |
 | `MessageLog` | `Add`, `Clear` | P04, P10 |
 | `FloorDiagnostics` | `AddRoom`, `SetDeckDraws`, `AddPlacement` | P07, P10 |
 | 생성자 | `CreatureInit`, `FloorState`, `StatusInstance`, `StatOverride`, `ItemStack`, `TrapState`, `RoomInfo`, `ItemPlacement`, `LearnRequest`, `ItemChoice`, `LogLine`, `GenState`, `ItemDeckState`, `FloorDiagnostics` (모두 internal) | P04, P07, P10 |
@@ -1473,7 +1488,7 @@ public interface ICombatRules                                   // State/RuleSet
     void ApplyDamage(World w, Creature target, int amount, HpCause cause, Creature source, string detailId, bool deferFaint);
                                                                  // 피해의 단일 입구(ARCHITECTURE §4.3). detailId = 기술 Id(Attack — 기본 공격 "bump")·함정 Id(Trap)·그 밖 null (AD-35)
     void Heal(World w, Creature target, int amount, HpCause cause);   // 최대 HP에서 멈춤
-    void ResolvePendingFaints(World w);                          // 행동 끝(대상 순서대로) — §4.3. 런이 끝나면 남은 항목은 처리하지 않고 비운다
+    void ResolvePendingFaints(World w);                          // 행동 끝(대상 순서대로) — §4.3. w.TakePendingFaints()로 꺼내(목록은 비워짐) 순서대로 처리, 런이 끝나면 남은 항목은 버린다
 }
 
 public static class HitRules
@@ -1500,7 +1515,7 @@ public static class MoveShapes
 }
 ```
 
-- **사인 기록(AD-35, R-027)**: 런을 패배로 끝내는 곳은 Combat의 쓰러짐 처리 하나다. 주인공의 HP가 0이 되고 `w.Rules.Reviver.TryRevive(w, hero)`가 false면 `w.EndInDefeat(cause, sourceSpeciesId, detailId)`를 부른다 — 세 값은 **그 HP를 0으로 만든 피해**의 `ApplyDamage` 인자(`sourceSpeciesId` = 그때 `source?.SpeciesId`). 즉시 처리 피해(그을음 틱·함정·빛)는 그 호출 안에서, 미룬 쓰러짐(`deferFaint`)은 미룬 목록 항목에 세 값을 함께 담아 `ResolvePendingFaints`에서. Combat은 사인 문장(`Texts`)·`RunEndedEvent`를 만들지 않고 `Run.Result`·`DeathCause`를 직접 쓰지 않는다(Session이 그 단계 끝에 만든다 — IC-09c "런 종료 알림"). `CreatureFaintedEvent.Cause`(모든 쓰러짐)는 그 피해의 `HpCause`. `EndInDefeat`가 false(이미 승리로 끝남)면 아무것도 하지 않는다.
+- **사인 기록(AD-35, R-027)**: 런을 패배로 끝내는 곳은 Combat의 쓰러짐 처리 하나다. 주인공의 HP가 0이 되고 `w.Rules.Reviver.TryRevive(w, hero)`가 false면 `w.EndInDefeat(cause, sourceSpeciesId, detailId)`를 부른다 — 세 값은 **그 HP를 0으로 만든 피해**의 `ApplyDamage` 인자(`sourceSpeciesId` = 그때 `source?.SpeciesId`). 즉시 처리 피해(그을음 틱·함정·빛)는 그 호출 안에서, 미룬 쓰러짐(`deferFaint`)은 `ApplyDamage`가 HP 0일 때 `w.AddPendingFaint(new PendingFaint(target.Id, cause, source?.SpeciesId, detailId))`로 넣고, 행동 끝 `ResolvePendingFaints`가 `w.TakePendingFaints()`로 꺼내 넣은 순서대로 처리하며 주인공 항목에서 그 세 값으로 `EndInDefeat`를 부른다. 목록은 State(`World`, IC-07)에 있다 — `CombatRules`는 상태가 없다(ARCHITECTURE §3.2). 공격 행동은 끝나기 전에 반드시 `ResolvePendingFaints`를 부르므로 단계 사이에 목록은 비어 있다. Combat은 사인 문장(`Texts`)·`RunEndedEvent`를 만들지 않고 `Run.Result`·`DeathCause`를 직접 쓰지 않는다(Session이 그 단계 끝에 만든다 — IC-09c "런 종료 알림"). `CreatureFaintedEvent.Cause`(모든 쓰러짐)는 그 피해의 `HpCause`. `EndInDefeat`가 false(이미 승리로 끝남)면 아무것도 하지 않는다.
 - **`World.LastHeroTargetId`(AD-27, 리뷰 002 M-08)**: `MoveUse.Execute`만 쓴다. `user`가 주인공이고 기술 모양이 근접·탄·줄기이며 명령의 조준 칸(`target`)에 Execute 시작 시점에 야생이 있으면 그 야생의 Id로 바꾼다(명중·빗나감·처치 여부와 무관 — "노린" 대상). 퍼짐·자신·아군·소환, 조준 칸에 야생이 없음, 기본 공격(`Move`로 부딪힘)은 값을 바꾸지 않는다. 생물이 사라지거나 층이 바뀌어도 지우지 않는다(Id는 재사용되지 않고, `Targeting.ForMove`는 현재 후보가 아닌 Id를 없는 것으로 본다). P05가 이 규칙을 시험하고 P11 `Targeting`(F-022 AC-02)이 읽는다.
 
 ### IC-10b 상태 (`SpiritDepths.Core.Rules.Status`, P05)
@@ -1794,7 +1809,8 @@ public sealed class PutSpec
     public PutSpec Cooldown(string moveId, double readyAt);
     public PutSpec Phase(int phase);                             // 보스 페이즈로 시작: 그 페이즈의 속성·기술만 바꾼다. 전환 스크립트 효과(guarded,
                                                                  // 강제 burrow_call 등)는 넣지 않는다 — 시험에 필요하면 .Status(…)로 넣거나 P10 훅으로(리뷰 006 contract-05).
-                                                                 // 보스가 아닌 생물 → InvalidOperationException (Build 시)
+                                                                 // 보스가 아닌 생물 → InvalidOperationException, 페이즈 수 초과 → ArgumentOutOfRangeException (빌더의 Put·Modify: Build 시,
+                                                                 // s.Testing.Spawn이 돌려준 PutSpec: 이 호출 시 — 아래 검증 규칙)
     public PutSpec Summon();                                     // 소환물 표시
     public PutSpec DazeImmuneFrom(double s);
 }
@@ -1822,6 +1838,7 @@ public sealed class SessionTestHooks                             // session.Test
 - Build/BuildWithoutStart에서 `ArgumentOutOfRangeException`: `Phase(n)`의 n이 그 보스의 페이즈 수(`Species.BossPhases.Count`)보다 큼 (리뷰 022 W1).
 - Build/BuildWithoutStart에서 `ArgumentException`: `Respawn(true)`/`Spawning`인데 그 층에 출현 덱이 없음(보스 층).
 - 즉시 예외(그 메서드를 부를 때 — `Assert.Throws`는 Build가 아니라 그 호출을 감싼다, 리뷰 022 W1): `Modify(id)`·`MoveCreature(id, …)`의 대상 없음(이 빌더의 Put도, FromNewRun 기반의 생물도 아님) → `InvalidOperationException`; `FindFirst(종)`에 그 종이 없음 → `InvalidOperationException`; `MoveHero`인데 주인공 Put도 기반 주인공도 없음 → `InvalidOperationException`; `Floor(n)`·`FromNewRun(floor)`이 floors.json 최대 층을 넘거나 1보다 작음 → `ArgumentOutOfRangeException`; `Room`/`RoomKnown`의 w·h < 1, `Time(t)`의 t < 0, `Light(n)`의 n < 0, `Item`/`Bag`의 count < 1, `Phase(n)`의 n < 1 → `ArgumentOutOfRangeException`; `Starter`가 스타터 종이 아님 → `ArgumentException`.
+- **진행 중 `PutSpec`**(`s.Testing.Spawn`이 돌려준 것, 리뷰 023 W3): 생물이 이미 World에 있으므로 각 메서드가 **그 호출 시** 바로 적용·검사한다(같은 예외 종류) — `Hp`/`Stats` 뒤 HP가 1..최대 HP 밖 → `InvalidOperationException`, `Next(t)`가 지금 시각보다 앞 → `InvalidOperationException`, `Phase`를 보스가 아닌 생물에 → `InvalidOperationException`, 페이즈 수 초과 → `ArgumentOutOfRangeException`.
 - `Starter` 기본값 = 주인공 Put의 종이 스타터면 그 종, 아니면 `db.Starters[0]`(현재 `sparknut`).
 
 **FEATURE_SPECS 표기 ↔ API 대응** (시험 작성자는 이 표대로 쓴다)

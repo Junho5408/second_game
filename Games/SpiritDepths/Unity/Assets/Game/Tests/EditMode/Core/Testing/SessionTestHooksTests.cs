@@ -106,7 +106,6 @@ namespace SpiritDepths.Tests.Testing
         {
             GameSession s = Room();
             s.Submit(Command.Wait());
-            string events = s.LastResult.Events.Count.ToString();
 
             PutSpec spec = s.Testing.Spawn("clodpup", 2, Side.Wild, 5, 3).Hp(3).Ai(WildAiState.Sleeping);
 
@@ -115,7 +114,8 @@ namespace SpiritDepths.Tests.Testing
             Assert.AreEqual(3, c.Hp, "a live spec applies at once");
             Assert.AreEqual(WildAiState.Sleeping, c.Ai);
             Assert.AreEqual(GameTime.FromTurns(2), c.NextTime, "now + 1.0");
-            Assert.AreEqual(events, s.LastResult.Events.Count.ToString(), "silent");
+            Assert.AreEqual(0, s.World.PendingEvents.Count, "silent: nothing emitted (review F3)");
+            AssertNextStepSilent(s, EventKind.CreatureSpawned);
             Assert.Throws<InvalidOperationException>(() => s.Testing.Spawn("clodpup", 1, Side.Wild, 5, 3), "occupied");
             Assert.Throws<InvalidOperationException>(() => s.Testing.Spawn("clodpup", 1, Side.Wild, 0, 0), "wall");
             Assert.Throws<InvalidOperationException>(() => s.Testing.Spawn("puddlit", 1, Side.Hero, 3, 3), "second hero");
@@ -131,7 +131,9 @@ namespace SpiritDepths.Tests.Testing
             s.Testing.SetHp(2, 1);
 
             Assert.AreEqual(1, s.World.Get(2).Hp);
-            Assert.AreEqual(lines, s.World.Log.Lines.Count, "no event, no log");
+            Assert.AreEqual(0, s.World.PendingEvents.Count, "no event (review F3)");
+            AssertNextStepSilent(s, EventKind.HpChanged);
+            Assert.AreEqual(lines, s.World.Log.Lines.Count, "no log line either");
             Assert.Throws<ArgumentOutOfRangeException>(() => s.Testing.SetHp(2, 0));
             Assert.Throws<ArgumentOutOfRangeException>(() => s.Testing.SetHp(2, s.World.Get(2).MaxHp + 1));
         }
@@ -148,6 +150,8 @@ namespace SpiritDepths.Tests.Testing
 
             s.Testing.Remove(2);
             s.Testing.Remove(3);
+            Assert.AreEqual(0, s.World.PendingEvents.Count, "no event (review F3)");
+            AssertNextStepSilent(s, EventKind.CreatureRemoved);
 
             Assert.IsNull(s.World.Get(2));
             Assert.IsNull(s.World.Get(3));
@@ -155,6 +159,13 @@ namespace SpiritDepths.Tests.Testing
             Assert.IsNull(s.World.Party.FocusId);
             CollectionAssert.IsEmpty(s.World.Floor.Piles, "no knot is dropped");
             Assert.Throws<InvalidOperationException>(() => s.Testing.Remove(1), "the hero");
+        }
+
+        /// <summary>The next step carries no event of <paramref name="kind"/> left behind by a hook.</summary>
+        private static void AssertNextStepSilent(GameSession s, EventKind kind)
+        {
+            StepResult r = s.Submit(Command.Wait());
+            foreach (GameEvent e in r.Events) Assert.AreNotEqual(kind, e.Kind, "hook event leaked into the next step");
         }
 
         private static int Count<T>(IReadOnlyList<GameEvent> events) where T : GameEvent

@@ -7,9 +7,10 @@
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-006",
-    "SPIRITDEPTHS-023"
+    "SPIRITDEPTHS-023",
+    "SPIRITDEPTHS-025"
   ],
-  "description": "ARCHITECTURE.md §14.2 P05 행과 §14.3 메모가 작업 정의다. 계약은 Docs/tech/ (IC/DS/CONV), 규칙은 Docs/design/. 공통 금지(§14 머리말) 준수.",
+  "description": "ARCHITECTURE.md §14.2 P05 행과 §14.3 메모가 작업 정의다. 계약은 Docs/tech/ (IC/DS/CONV), 규칙은 Docs/design/. 공통 금지(§14 머리말) 준수. P05 (AD-35): 사인은 구조로 기록, 문장은 만들지 않음. 모든 피해는 ICombatRules.ApplyDamage(w,target,amount,cause,source,detailId,deferFaint) — 기술 명중: HpCause.Attack, 사용자, 기술 id(bump는 \"bump\"), deferFaint:true; 그을음 틱: HpCause.Burn,null,null,false. deferFaint로 HP 0이 되면 w.AddPendingFaint(new PendingFaint(target.Id,cause,source?.SpeciesId,detailId)) (State의 목록, CombatRules는 무상태; 같은 대상 재추가 무시). 공격 행동 끝 전에 ResolvePendingFaints(w)가 w.TakePendingFaints()로 비우고 추가 순서대로 처리, w.Run.Ended면 나머지 버림. 주인공 HP 0이고 w.Rules.Reviver.TryRevive 실패 시 w.EndInDefeat(cause,sourceSpeciesId,detailId) (false면 아무것도 안 함). CreatureFaintedEvent.Cause = HpCause. Combat/Status/Moves는 Session·Texts 참조, RunEndedEvent 발행, Run.Result/DeathCause 직접 쓰기 금지. 시험: 규칙 직접 호출 시 Run.Result==Defeat, Run.PendingDeath, PendingFaints 비었음; 세션 경유 시 Run.DeathCause(\"흙강아지 · 기본 공격\",\"그을음\")와 RunEnded 정확히 1개. 선행: \"AD-35 적용\" 작업 COMPLETED.",
   "file_scope": [
     "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Combat/",
     "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Status/",

@@ -8,9 +8,10 @@
   "dependencies": [
     "SPIRITDEPTHS-009",
     "SPIRITDEPTHS-010",
-    "SPIRITDEPTHS-023"
+    "SPIRITDEPTHS-023",
+    "SPIRITDEPTHS-025"
   ],
-  "description": "ARCHITECTURE.md §14.2 P09 행과 §14.3 메모가 작업 정의다. 계약은 Docs/tech/ (IC/DS/CONV), 규칙은 Docs/design/. 공통 금지(§14 머리말) 준수.",
+  "description": "ARCHITECTURE.md §14.2 P09 행과 §14.3 메모가 작업 정의다. 계약은 Docs/tech/ (IC/DS/CONV), 규칙은 Docs/design/. 공통 금지(§14 머리말) 준수. P09 (AD-35): 런 종료·사인 문장 만들지 않음. 빛 꺼짐: w.Rules.Combat.ApplyDamage(w,hero,1,HpCause.Light,null,null,false); 가시 함정: ApplyDamage(w,c,dmg,HpCause.Trap,null,trapId,false). 쓰러짐·등잔·패배·문장은 Combat(World.EndInDefeat)·Session(Texts.DeathCause, RunEnded). Survival/Traps/Items는 Session·Texts 참조, EndInDefeat 호출, RunEndedEvent, Run.Result/DeathCause 쓰기 금지. LightPhase·이동 리스너는 w.Run.Ended면 즉시 반환. 시험(세션 경유): F-001 AC-09 Run.DeathCause==\"빛이 꺼짐\", 가시 함정 사망 \"가시 함정\", 등잔 부활 시 RunEnded 없음·Run.Result==None.",
   "file_scope": [
     "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Items/",
     "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Survival/",

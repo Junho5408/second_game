@@ -1,0 +1,38 @@
+{
+  "acceptance_criteria": [
+    "§14.3 'AD-35 적용' (1)~(5) 구현: CreatureFaintedEvent.Cause=HpCause, ApplyDamage detailId, DeathRecord·PendingFaint·RunInfo/World 내부 API, Texts.DeathCause(종 Id), GameSession.Finish 런 종료 알림",
+    "§14.3에 나열된 State·Session 시험 전부(EndInDefeat/EndInVictory 규칙, 미룬 쓰러짐 목록, RunEnded 정확히 1개·마지막 규칙 이벤트, 사인 문장 5종, 승리 우선, 이후 거부·지문 불변, GameHost 저장 삭제·기록), 기존 가짜는 EndInDefeat 사용으로 수정",
+    "리뷰 023 X-1: 진행 중 PutSpec.Stats가 HP 범위를 검사(Hp 뒤 Stats로 최대 HP를 낮추면 InvalidOperationException), 시험 1개"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-023",
+    "SPIRITDEPTHS-024"
+  ],
+  "description": "ARCHITECTURE §14.3 'AD-35 적용' 항목이 작업 정의(내용 (1)~(5)와 시험 목록 그대로). 계약: AD-35, IC-05/07/09c/10a/13, DS-20 '저장하지 않는 것'. 함께 처리: 리뷰 023 X-1(진행 중 PutSpec의 Stats가 CheckHp를 부르도록 — Core/Testing/PutSpec.cs, 시험 추가). 시그니처가 맞물려 한 번에 바꿔야 컴파일됨.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Events/CreatureEvents.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/State/",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Session/GameSession.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Session/Texts.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Testing/PutSpec.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Util/EventsSurfaceTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/State/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Session/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Testing/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-025",
+  "title": "AD-35 적용: 사인 구조화 기록·런 종료 알림·미룬 쓰러짐 목록",
+  "verification": [
+    "core-tests",
+    "review",
+    "qa"
+  ]
+}

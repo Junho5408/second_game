@@ -1,0 +1,695 @@
+using System;
+using System.Collections.Generic;
+using SpiritDepths.Core.Content;
+using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Map;
+using SpiritDepths.Core.Media;
+using SpiritDepths.Core.State;
+using SpiritDepths.Core.Util;
+using SpiritDepths.Runtime.Systems;
+using UnityEngine;
+
+namespace SpiritDepths.Runtime.Gameplay
+{
+    /// <summary>
+    /// The board (ARCHITECTURE §9): one cell = one world unit, sprites 16 px (PPU 16), point filtered. Cell (x, y) spans world
+    /// x ∈ [x, x+1], y ∈ [−y−1, −y] (map rows go down). Terrain is one Texture2D per floor painted cell by cell with the vision /
+    /// memory shade; only changed cells are repainted. Creatures and items are SpriteRenderers (sorting: terrain 0 &lt; boss 5 &lt;
+    /// items 10 &lt; creatures 20 &lt; effects 30 &lt; cursor 40). Missing art → placeholders (element-coloured square + letter; tiles in
+    /// flat colours), never an exception.
+    /// <para><see cref="SyncFromWorld"/> makes the picture exactly match the World (positions, visibility, memory); the playback
+    /// API (<see cref="BeginMove"/>, <see cref="SetMoveProgress"/>, <see cref="Lunge"/>, <see cref="ShowNumber"/>) only animates
+    /// creatures already on screen, so playback never reveals what the party cannot see. Plain class: GameApp calls
+    /// <see cref="Tick"/>; <see cref="Destroy"/> releases the terrain texture (sprites belong to the SpriteBank).</para>
+    /// </summary>
+    public sealed class BoardView
+    {
+        public const int CellPixels = 16;
+        public const int OrderTerrain = 0, OrderBoss = 5, OrderItem = 10, OrderCreature = 20, OrderEffect = 30, OrderCursor = 40;
+
+        /// <summary>Seconds per creature animation frame (2-frame idle).</summary>
+        public const float AnimFrameSeconds = 0.5f;
+
+        /// <summary>Remembered cells are drawn at this brightness (percent).</summary>
+        public const int RememberedPercent = 45;
+
+        public const float NumberSeconds = 0.7f, NumberRise = 0.6f;
+
+        private static readonly Color32 PartyOutline = new Color32(0xF4, 0xF1, 0xE8, 0xFF);
+        private static readonly Color DimItem = new Color(0.55f, 0.55f, 0.6f, 1f);
+
+        private readonly SpriteBank _sprites;
+        private readonly Transform _root;
+        private readonly SpriteRenderer _terrain;
+        private readonly Dictionary<int, Actor> _actors = new Dictionary<int, Actor>();
+        private readonly List<Actor> _actorPool = new List<Actor>();
+        private readonly List<SpriteRenderer> _items = new List<SpriteRenderer>();
+        private readonly List<FloatingNumber> _numbers = new List<FloatingNumber>();
+        private readonly Dictionary<string, uint[]> _tilePixels = new Dictionary<string, uint[]>(StringComparer.Ordinal);
+        private readonly HashSet<int> _seen = new HashSet<int>();
+        private readonly Color32[] _block = new Color32[CellPixels * CellPixels];
+        private Texture2D _tex;
+        private Sprite _terrainSprite;
+        private FloorState _floor;
+        private int _w, _h;
+        private int[] _cellSig = new int[0];
+        private byte[] _variants = new byte[0];
+        private float _animTime;
+        private int _animFrame;
+        private int _itemsShown;
+
+        public BoardView(Transform parent, SpriteBank sprites)
+        {
+            _sprites = sprites ?? new SpriteBank(null);
+            var root = new GameObject("Board");
+            _root = root.transform;
+            if (parent != null) _root.SetParent(parent, false);
+            var terrain = new GameObject("Terrain");
+            terrain.transform.SetParent(_root, false);
+            _terrain = terrain.AddComponent<SpriteRenderer>();
+            _terrain.sortingOrder = OrderTerrain;
+        }
+
+        /// <summary>The world of the last <see cref="SyncFromWorld"/> (null = nothing drawn).</summary>
+        public World World { get; private set; }
+
+        /// <summary>Used by <see cref="ScreenToCell"/>; set by GameApp.</summary>
+        public Camera ViewCamera { get; set; }
+
+        public Transform Root => _root;
+
+        /// <summary>The terrain texture of the current floor (null before the first floor).</summary>
+        public Texture2D TerrainTexture => _tex;
+
+        /// <summary>Number of terrain cells painted since construction (tests: only changed cells are repainted).</summary>
+        public int CellsPainted { get; private set; }
+
+        public int ShownCreatureCount => _actors.Count;
+
+        public int ShownItemCount => _itemsShown;
+
+        public int FloatingNumberCount => _numbers.Count;
+
+        /// <summary>World position of a cell's centre.</summary>
+        public static Vector3 CellCenter(Pos p) => new Vector3(p.X + 0.5f, -p.Y - 0.5f, 0f);
+
+        /// <summary>The cell under a screen position (pixels, bottom-left origin) using <see cref="ViewCamera"/>; no camera →
+        /// (−1, −1). May be outside the map — check bounds.</summary>
+        public Vector2Int ScreenToCell(Vector3 screenPos)
+        {
+            if (ViewCamera == null) return new Vector2Int(-1, -1);
+            Vector3 w = ViewCamera.ScreenToWorldPoint(new Vector3(screenPos.x, screenPos.y, -ViewCamera.transform.position.z));
+            return new Vector2Int(Mathf.FloorToInt(w.x), Mathf.FloorToInt(-w.y));
+        }
+
+        public CellShade ShadeAt(Pos p)
+        {
+            if (_floor == null || !_floor.Grid.InBounds(p)) return CellShade.Unknown;
+            int sig = _cellSig[_floor.Grid.Index(p)];
+            if (sig <= 0) return CellShade.Unknown;
+            return ((sig >> 8) & 3) == 2 ? CellShade.Visible : CellShade.Remembered;
+        }
+
+        public bool IsCreatureShown(int id) => _actors.ContainsKey(id);
+
+        /// <summary>The sprite drawn for a creature; not shown → null.</summary>
+        public Sprite CreatureSprite(int id) => _actors.TryGetValue(id, out Actor a) ? a.Renderer.sprite : null;
+
+        /// <summary>Current (possibly animating) world position of a creature; not shown → null.</summary>
+        public Vector3? CreaturePosition(int id) => _actors.TryGetValue(id, out Actor a) ? a.Go.transform.localPosition : (Vector3?)null;
+
+        /// <summary>Where the camera should look: the hero sprite (follows its tween), else the hero's cell, else the origin.</summary>
+        public Vector2 FocusPoint()
+        {
+            Creature hero = World?.Hero;
+            if (hero == null) return Vector2.zero;
+            if (_actors.TryGetValue(hero.Id, out Actor a)) return a.Go.transform.localPosition;
+            return CellCenter(hero.Pos);
+        }
+
+        public int MapWidth => _floor != null ? _floor.Grid.Width : 0;
+
+        public int MapHeight => _floor != null ? _floor.Grid.Height : 0;
+
+        // ------------------------------------------------------------------ sync
+
+        /// <summary>Redraws from the world: terrain (changed cells only), creatures in view (party always), items in view and
+        /// remembered items (dimmed). null → everything hidden.</summary>
+        public void SyncFromWorld(World w)
+        {
+            World = w;
+            if (w == null || w.Floor == null)
+            {
+                HideAll();
+                return;
+            }
+            FloorState f = w.Floor;
+            if (!ReferenceEquals(f, _floor) || f.Grid.Width != _w || f.Grid.Height != _h) PrepareTerrain(f, w.Run.Seed);
+            _terrain.enabled = true;
+            PaintTerrain(w);
+            SyncCreatures(w);
+            SyncItems(w);
+        }
+
+        public void Tick(float dt)
+        {
+            if (dt < 0f) dt = 0f;
+            _animTime += dt;
+            int frame = (int)(_animTime / AnimFrameSeconds) % 2;
+            if (frame != _animFrame)
+            {
+                _animFrame = frame;
+                foreach (Actor a in _actors.Values) ApplyActorSprite(a);
+            }
+            for (int i = _numbers.Count - 1; i >= 0; i--)
+            {
+                FloatingNumber n = _numbers[i];
+                n.Age += dt;
+                if (n.Age >= NumberSeconds)
+                {
+                    UnityEngine.Object.Destroy(n.Go);
+                    _numbers.RemoveAt(i);
+                    continue;
+                }
+                n.Go.transform.localPosition = n.Start + new Vector3(0f, NumberRise * n.Age / NumberSeconds, 0f);
+            }
+        }
+
+        // ------------------------------------------------------------------ playback (EventPlayer)
+
+        /// <summary>Starts a tween of a creature already on screen (others are ignored — they appear at the end-of-step sync).</summary>
+        public void BeginMove(int id, Pos from, Pos to)
+        {
+            if (!_actors.TryGetValue(id, out Actor a)) return;
+            a.From = CellCenter(from);
+            a.To = CellCenter(to);
+            a.Moving = true;
+            a.Go.transform.localPosition = a.From;
+        }
+
+        /// <summary>0..1 for every moving creature.</summary>
+        public void SetMoveProgress(float t)
+        {
+            t = Mathf.Clamp01(t);
+            foreach (Actor a in _actors.Values)
+            {
+                if (a.Moving) a.Go.transform.localPosition = Vector3.Lerp(a.From, a.To, t);
+            }
+        }
+
+        public void EndMoves()
+        {
+            foreach (Actor a in _actors.Values)
+            {
+                if (!a.Moving) continue;
+                a.Moving = false;
+                a.Rest = a.To;
+                a.Go.transform.localPosition = a.To;
+            }
+        }
+
+        /// <summary>The attacker leans towards the target and back (t 0..1; 1 = back at rest).</summary>
+        public void Lunge(int userId, Pos target, float t)
+        {
+            if (!_actors.TryGetValue(userId, out Actor a)) return;
+            Vector3 dir = CellCenter(target) - a.Rest;
+            if (dir.sqrMagnitude > 1e-6f) dir.Normalize();
+            float k = t >= 1f ? 0f : Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI) * 0.3f;
+            a.Go.transform.localPosition = a.Rest + dir * k;
+        }
+
+        /// <summary>Removes a creature's sprite now (fainted / removed during playback).</summary>
+        public void HideCreature(int id)
+        {
+            if (_actors.TryGetValue(id, out Actor a)) Release(a);
+        }
+
+        /// <summary>A rising number over a cell (effects order). Only over creatures on screen when <paramref name="creatureId"/>
+        /// is given.</summary>
+        public void ShowNumber(Pos cell, string text, Color color, float scale, int creatureId = 0)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            if (creatureId != 0 && !_actors.ContainsKey(creatureId)) return;
+            var go = new GameObject("Number " + text);
+            go.transform.SetParent(_root, false);
+            Vector3 start = CellCenter(cell) + new Vector3(0f, 0.35f, 0f);
+            go.transform.localPosition = start;
+            float step = (PixelFont.Width + 1) / (float)SpriteBank.PixelsPerUnit * scale;
+            float x0 = -(text.Length - 1) * step / 2f;
+            for (int i = 0; i < text.Length; i++)
+            {
+                var g = new GameObject("g");
+                g.transform.SetParent(go.transform, false);
+                g.transform.localPosition = new Vector3(x0 + i * step, 0f, 0f);
+                g.transform.localScale = new Vector3(scale, scale, 1f);
+                SpriteRenderer sr = g.AddComponent<SpriteRenderer>();
+                sr.sprite = _sprites.GlyphSprite(text[i]);
+                sr.color = color;
+                sr.sortingOrder = OrderEffect;
+            }
+            _numbers.Add(new FloatingNumber { Go = go, Start = start });
+        }
+
+        /// <summary>Destroys the terrain texture/sprite and the board objects.</summary>
+        public void Destroy()
+        {
+            if (_terrainSprite != null) UnityEngine.Object.Destroy(_terrainSprite);
+            if (_tex != null) UnityEngine.Object.Destroy(_tex);
+            _terrainSprite = null;
+            _tex = null;
+            if (_root != null) UnityEngine.Object.Destroy(_root.gameObject);
+        }
+
+        // ------------------------------------------------------------------ terrain
+
+        /// <summary>Number of floor-tile variants (DS-31 floor_0, floor_1).</summary>
+        public const int FloorVariantCount = 2;
+
+        /// <summary>
+        /// Floor-tile variant per cell (index y × width + x) from the cosmetic stream (runSeed, Cosmetic, a = floor, 0) —
+        /// ARCHITECTURE §6.1, DS-31 "장식 흐름으로 고름". Drawn in (y, x) order, one Below(2) per cell, so the same run and floor
+        /// always look the same. Runtime only; the rules never read it.
+        /// </summary>
+        public static byte[] FloorVariants(uint runSeed, int floor, int width, int height)
+        {
+            if (width < 0 || height < 0) throw new ArgumentOutOfRangeException(width < 0 ? nameof(width) : nameof(height));
+            Pcg32 rng = Seeds.Create(runSeed, StreamKind.Cosmetic, floor, 0);
+            var v = new byte[width * height];
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++) v[y * width + x] = (byte)rng.NextBelow(FloorVariantCount);
+            }
+            return v;
+        }
+
+        /// <summary>The floor variant drawn at a cell of the current floor (0 outside / before a floor).</summary>
+        public int FloorVariant(Pos p)
+        {
+            if (_floor == null || !_floor.Grid.InBounds(p)) return 0;
+            int i = _floor.Grid.Index(p);
+            return i < _variants.Length ? _variants[i] : 0;
+        }
+
+        private void PrepareTerrain(FloorState f, uint runSeed)
+        {
+            _floor = f;
+            _variants = FloorVariants(runSeed, f.Number, f.Grid.Width, f.Grid.Height);
+            int w = f.Grid.Width, h = f.Grid.Height;
+            if (_tex == null || w != _w || h != _h)
+            {
+                if (_terrainSprite != null) UnityEngine.Object.Destroy(_terrainSprite);
+                if (_tex != null) UnityEngine.Object.Destroy(_tex);
+                _tex = new Texture2D(w * CellPixels, h * CellPixels, TextureFormat.RGBA32, false)
+                {
+                    name = "BoardTerrain",
+                    filterMode = FilterMode.Point,
+                    wrapMode = TextureWrapMode.Clamp,
+                    hideFlags = HideFlags.HideAndDontSave,
+                };
+                _terrainSprite = Sprite.Create(_tex, new Rect(0, 0, w * CellPixels, h * CellPixels), new Vector2(0f, 1f), CellPixels);
+                _terrainSprite.hideFlags = HideFlags.HideAndDontSave;
+                _terrain.sprite = _terrainSprite;
+            }
+            _w = w;
+            _h = h;
+            _cellSig = new int[w * h];
+            for (int i = 0; i < _cellSig.Length; i++) _cellSig[i] = -1;
+        }
+
+        private void PaintTerrain(World w)
+        {
+            FloorState f = w.Floor;
+            TileGrid g = f.Grid;
+            string palette = PaletteOf(w);
+            bool changed = false;
+            for (int i = 0; i < _cellSig.Length; i++)
+            {
+                Pos p = g.PosOf(i);
+                Tile t = g[p];
+                int shade = w.IsPartyVisible(p) ? 2 : f.IsRemembered(p) ? 1 : 0;
+                int sig = 0;
+                if (shade > 0)
+                {
+                    // Only a door in view shows the creature standing in it; a remembered door stays as remembered (R-004, review F3).
+                    bool open = shade == 2 && t == Tile.Door && w.CreatureAt(p) != null;
+                    TrapState trap = f.TrapAt(p);
+                    int trapCode = trap != null && !trap.Hidden ? TrapCode(w.Content, trap.TrapId) : 0;
+                    sig = (1 + (int)t) | (shade << 8) | (open ? 1 << 10 : 0) | (trapCode << 11);
+                }
+                if (_cellSig[i] == sig) continue;
+                _cellSig[i] = sig;
+                PaintCell(p, sig, palette, w.Content, f);
+                changed = true;
+            }
+            if (changed) _tex.Apply(false);
+        }
+
+        private void PaintCell(Pos p, int sig, string palette, ContentDb content, FloorState f)
+        {
+            CellsPainted++;
+            if (sig == 0)
+            {
+                for (int i = 0; i < _block.Length; i++) _block[i] = new Color32(0, 0, 0, 255);
+            }
+            else
+            {
+                var t = (Tile)((sig & 0xFF) - 1);
+                bool remembered = ((sig >> 8) & 3) == 1;
+                bool open = (sig & (1 << 10)) != 0;
+                int trapCode = sig >> 11;
+                uint[] px = TilePixels(palette, t, open, FloorVariant(p));
+                uint[] trap = trapCode > 0 ? TrapPixels(content, trapCode) : null;
+                for (int y = 0; y < CellPixels; y++)
+                {
+                    for (int x = 0; x < CellPixels; x++)
+                    {
+                        int src = y * CellPixels + x;
+                        uint c = px[src];
+                        if (trap != null && (trap[src] & 0xFF) != 0) c = trap[src];
+                        if ((c & 0xFF) == 0) c = 0x000000FFu;
+                        if (remembered) c = PixelArtLibrary.Shade(c, RememberedPercent);
+                        _block[(CellPixels - 1 - y) * CellPixels + x] = SpriteBank.Unpack(c | 0xFFu);
+                    }
+                }
+            }
+            _tex.SetPixels32(p.X * CellPixels, (_h - 1 - p.Y) * CellPixels, CellPixels, CellPixels, _block);
+        }
+
+        private static string PaletteOf(World w)
+        {
+            string region = w.Floor.RegionId;
+            if (region != null && w.Content.TryGetRegion(region, out RegionDef def) && def.PaletteId != null) return def.PaletteId;
+            return region ?? "moss";
+        }
+
+        private static string TileName(Tile t, bool open, int variant)
+        {
+            switch (t)
+            {
+                case Tile.Floor: return variant == 0 ? "floor_0" : "floor_1";
+                case Tile.Door: return open ? "door_open" : "door_closed";
+                case Tile.TallGrass: return "grass_tall";
+                case Tile.ShortGrass: return "grass_short";
+                case Tile.Water: return "water";
+                case Tile.StairsUp: return "stairs_up";
+                case Tile.StairsDown: return "stairs_down";
+                case Tile.Spring: return "spring";
+                case Tile.SpringDry: return "spring_dry";
+                case Tile.Ash: return "ash";
+                default: return "wall";   // Wall, SecretDoor (hidden = wall)
+            }
+        }
+
+        private uint[] TilePixels(string palette, Tile t, bool open, int variant)
+        {
+            string key = SpriteKeys.Tile(palette, TileName(t, open, variant));
+            if (_tilePixels.TryGetValue(key, out uint[] cached)) return cached;
+            uint[] px = _sprites.RenderPixels(key, 0, out int w, out int h);
+            if (px == null || w != CellPixels || h != CellPixels) px = PlaceholderTile(t, open);
+            _tilePixels[key] = px;
+            return px;
+        }
+
+        private static uint[] PlaceholderTile(Tile t, bool open)
+        {
+            uint body;
+            switch (t)
+            {
+                case Tile.Floor: body = 0x5E5446FFu; break;
+                case Tile.Door: body = open ? 0x5A3B1EFFu : 0x8A5A2BFFu; break;
+                case Tile.TallGrass: body = 0x2F7A33FFu; break;
+                case Tile.ShortGrass: body = 0x5C9A4CFFu; break;
+                case Tile.Water: body = 0x2F6FB0FFu; break;
+                case Tile.StairsUp: body = 0x9A8A60FFu; break;
+                case Tile.StairsDown: body = 0xE0C860FFu; break;
+                case Tile.Spring: body = 0x5EC4DEFFu; break;
+                case Tile.SpringDry: body = 0x8A8070FFu; break;
+                case Tile.Ash: body = 0x77716CFFu; break;
+                default: body = 0x2E2838FFu; break;
+            }
+            uint edge = PixelArtLibrary.Shade(body, 75);
+            var px = new uint[CellPixels * CellPixels];
+            for (int y = 0; y < CellPixels; y++)
+            {
+                for (int x = 0; x < CellPixels; x++)
+                {
+                    bool border = x == CellPixels - 1 || y == CellPixels - 1;
+                    bool stripe = (t == Tile.StairsDown || t == Tile.StairsUp) && y % 4 == 1;
+                    px[y * CellPixels + x] = border || stripe ? edge : body;
+                }
+            }
+            return px;
+        }
+
+        /// <summary>1 + index of the trap in traps.json (0 = none / unknown id).</summary>
+        private static int TrapCode(ContentDb content, string trapId)
+        {
+            IReadOnlyList<TrapDef> traps = content.TrapList;
+            for (int i = 0; i < traps.Count; i++)
+            {
+                if (string.Equals(traps[i].Id, trapId, StringComparison.Ordinal)) return Math.Min(i + 1, 15);
+            }
+            return 0;
+        }
+
+        private uint[] TrapPixels(ContentDb content, int code)
+        {
+            string trapId = content.TrapList[code - 1].Id;
+            string key = SpriteKeys.Trap(trapId);
+            if (_tilePixels.TryGetValue(key, out uint[] cached)) return cached;
+            uint[] px = _sprites.RenderPixels(key, 0, out int w, out int h);
+            if (px == null || w != CellPixels || h != CellPixels)
+            {
+                // Placeholder: a red diamond outline.
+                px = new uint[CellPixels * CellPixels];
+                for (int y = 0; y < CellPixels; y++)
+                {
+                    for (int x = 0; x < CellPixels; x++)
+                    {
+                        int d = Math.Abs(x - 7) + Math.Abs(y - 7);
+                        if (d == 5 || d == 6) px[y * CellPixels + x] = 0xD8453AFFu;
+                    }
+                }
+            }
+            _tilePixels[key] = px;
+            return px;
+        }
+
+        // ------------------------------------------------------------------ creatures
+
+        private void SyncCreatures(World w)
+        {
+            _seen.Clear();
+            IReadOnlyList<Creature> all = w.Creatures;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Creature c = all[i];
+                bool party = c.Side != Side.Wild;
+                if (!party && !w.IsPartyVisible(c.Pos)) continue;
+                if (!_actors.TryGetValue(c.Id, out Actor a)) a = Acquire(c.Id);
+                a.SpeciesId = c.SpeciesId;
+                a.ElementId = c.ElementId;
+                a.Boss = c.IsBoss;
+                a.Phase = c.BossPhase;
+                a.Party = party;
+                a.Moving = false;
+                a.Rest = CellCenter(c.Pos);
+                a.Go.transform.localPosition = a.Rest;
+                a.Renderer.sortingOrder = c.IsBoss ? OrderBoss : OrderCreature;
+                a.Renderer.color = Color.white;
+                ApplyActorSprite(a);
+                _seen.Add(c.Id);
+            }
+            var gone = new List<int>();
+            foreach (KeyValuePair<int, Actor> kv in _actors)
+            {
+                if (!_seen.Contains(kv.Key)) gone.Add(kv.Key);
+            }
+            foreach (int id in gone) Release(_actors[id]);
+        }
+
+        private void ApplyActorSprite(Actor a)
+        {
+            if (a.SpeciesId == null) return;
+            string key = a.Boss && a.Phase >= 2 && _sprites.Has(SpriteKeys.CreaturePhase2(a.SpeciesId))
+                ? SpriteKeys.CreaturePhase2(a.SpeciesId)
+                : SpriteKeys.Creature(a.SpeciesId);
+            Sprite s = _sprites.Get(key, _animFrame);
+            if (s == null)
+            {
+                Color32 fill = World != null && a.ElementId != null && World.Content.TryGetElement(a.ElementId, out ElementDef e)
+                    ? SpriteBank.ColorOf(e.ColorHex)
+                    : SpriteBank.ColorOf(null);
+                char letter = a.SpeciesId.Length > 0 ? char.ToUpperInvariant(a.SpeciesId[0]) : '?';
+                s = _sprites.Placeholder(a.Boss ? 32 : 14, fill, letter, a.Party ? PartyOutline : (Color32?)null);
+            }
+            a.Renderer.sprite = s;
+        }
+
+        private Actor Acquire(int id)
+        {
+            Actor a;
+            if (_actorPool.Count > 0)
+            {
+                a = _actorPool[_actorPool.Count - 1];
+                _actorPool.RemoveAt(_actorPool.Count - 1);
+                a.Go.SetActive(true);
+            }
+            else
+            {
+                var go = new GameObject("Creature");
+                go.transform.SetParent(_root, false);
+                a = new Actor { Go = go, Renderer = go.AddComponent<SpriteRenderer>() };
+            }
+            a.Id = id;
+            a.Go.name = "Creature " + id;
+            _actors.Add(id, a);
+            return a;
+        }
+
+        private void Release(Actor a)
+        {
+            _actors.Remove(a.Id);
+            a.Moving = false;
+            a.SpeciesId = null;
+            a.Go.SetActive(false);
+            _actorPool.Add(a);
+        }
+
+        // ------------------------------------------------------------------ items
+
+        private void SyncItems(World w)
+        {
+            FloorState f = w.Floor;
+            int used = 0;
+            IReadOnlyList<ItemPile> piles = f.Piles;
+            for (int i = 0; i < piles.Count; i++)
+            {
+                ItemPile pile = piles[i];
+                if (pile.Top == null || !w.IsPartyVisible(pile.Cell)) continue;
+                PlaceItem(used++, w, pile.Top.ItemId, pile.Cell, false);
+            }
+            IReadOnlyList<string> remembered = f.RememberedTopItem;
+            for (int i = 0; i < remembered.Count; i++)
+            {
+                string id = remembered[i];
+                if (id == null) continue;
+                Pos p = f.Grid.PosOf(i);
+                if (w.IsPartyVisible(p) || !f.IsRemembered(p)) continue;
+                PlaceItem(used++, w, id, p, true);
+            }
+            for (int i = used; i < _items.Count; i++) _items[i].gameObject.SetActive(false);
+            _itemsShown = used;
+        }
+
+        private void PlaceItem(int index, World w, string itemId, Pos cell, bool dim)
+        {
+            while (_items.Count <= index)
+            {
+                var go = new GameObject("Item");
+                go.transform.SetParent(_root, false);
+                SpriteRenderer r = go.AddComponent<SpriteRenderer>();
+                r.sortingOrder = OrderItem;
+                _items.Add(r);
+            }
+            SpriteRenderer sr = _items[index];
+            sr.gameObject.SetActive(true);
+            sr.transform.localPosition = CellCenter(cell);
+            sr.sprite = ItemSprite(w, itemId);
+            sr.color = dim ? DimItem : Color.white;
+        }
+
+        /// <summary>
+        /// Item picture (CONTENT §14): unidentified kinds use the category template with the run's assigned colour (dew) or glyph
+        /// (charm) only — never anything that depends on the real kind; identified-from-start items use item_&lt;id&gt;.
+        /// </summary>
+        public Sprite ItemSprite(World w, string itemId)
+        {
+            if (!w.Content.TryGetItem(itemId, out ItemDef def)) return _sprites.Placeholder(10, SpriteBank.ColorOf(null), '?');
+            if (def.Unidentified)
+            {
+                w.Identify.AssignedName.TryGetValue(itemId, out string assigned);
+                if (def.Category == ItemCategory.Dew)
+                {
+                    string hex = ColourOf(w.Content.Names.DewColors, assigned);
+                    uint colour = hex != null ? PixelArtLibrary.ParseColor(hex) : 0xC8C8C8FFu;
+                    var recolor = new Dictionary<char, uint> { { '1', colour }, { '2', PixelArtLibrary.Shade(colour, 60) } };
+                    Sprite dew = _sprites.GetRecolored(SpriteKeys.DewTemplate, 0, recolor, "dew:" + (assigned ?? "-"));
+                    return dew != null ? dew : _sprites.Placeholder(10, SpriteBank.Unpack(colour), '\0');
+                }
+                Sprite charm = _sprites.GetComposite(SpriteKeys.CharmTemplate, assigned != null ? SpriteKeys.Glyph(assigned) : null);
+                if (charm != null) return charm;
+                char glyphLetter = assigned != null && assigned.Length > 0 ? char.ToUpperInvariant(assigned[0]) : '?';
+                return _sprites.Placeholder(10, new Color32(0xE8, 0xE0, 0xC8, 0xFF), glyphLetter);
+            }
+            Sprite s = _sprites.Get(SpriteKeys.Item(itemId));
+            return s != null ? s : _sprites.Placeholder(10, CategoryColour(def.Category), CategoryLetter(def.Category));
+        }
+
+        private static string ColourOf(IReadOnlyList<NamePoolEntry> pool, string id)
+        {
+            if (id == null) return null;
+            for (int i = 0; i < pool.Count; i++)
+            {
+                if (string.Equals(pool[i].Id, id, StringComparison.Ordinal)) return pool[i].ColorHex;
+            }
+            return null;
+        }
+
+        private static Color32 CategoryColour(ItemCategory c)
+        {
+            switch (c)
+            {
+                case ItemCategory.Fruit: return new Color32(0xF2, 0xD7, 0x4A, 0xFF);
+                case ItemCategory.Ribbon: return new Color32(0xE8, 0x6A, 0x9A, 0xFF);
+                case ItemCategory.Knot: return new Color32(0xB5, 0x83, 0x5A, 0xFF);
+                case ItemCategory.Special: return new Color32(0xF2, 0x6B, 0x3A, 0xFF);
+                default: return new Color32(0xC8, 0xC8, 0xC8, 0xFF);
+            }
+        }
+
+        private static char CategoryLetter(ItemCategory c)
+        {
+            switch (c)
+            {
+                case ItemCategory.Fruit: return 'F';
+                case ItemCategory.Ribbon: return 'R';
+                case ItemCategory.Knot: return 'K';
+                case ItemCategory.Special: return 'S';
+                case ItemCategory.Dew: return 'D';
+                default: return 'C';
+            }
+        }
+
+        private void HideAll()
+        {
+            var ids = new List<int>(_actors.Keys);
+            foreach (int id in ids) Release(_actors[id]);
+            for (int i = 0; i < _items.Count; i++) _items[i].gameObject.SetActive(false);
+            _itemsShown = 0;
+            _terrain.enabled = false;
+            _floor = null;
+        }
+
+        private sealed class Actor
+        {
+            public GameObject Go;
+            public SpriteRenderer Renderer;
+            public int Id;
+            public string SpeciesId;
+            public string ElementId;
+            public bool Boss;
+            public bool Party;
+            public int Phase;
+            public bool Moving;
+            public Vector3 Rest, From, To;
+        }
+
+        private sealed class FloatingNumber
+        {
+            public GameObject Go;
+            public Vector3 Start;
+            public float Age;
+        }
+    }
+}

@@ -1,0 +1,42 @@
+using System;
+using UnityEngine;
+
+namespace SpiritDepths.Runtime.Systems
+{
+    /// <summary>
+    /// One thing <see cref="UiRoot"/> draws (IC-18). Layers create items in <see cref="IUiLayer.Build"/> (outside OnGUI);
+    /// OnGUI only draws them. Tests find items by <see cref="Name"/> (IC-18 name table).
+    /// </summary>
+    public sealed class UiItem
+    {
+        /// <summary>IC-18 name (tests use it); null for decoration. Buttons work without a name too (W3-08: OnGUI remembers the
+        /// pressed item itself), but <see cref="UiRoot.Click"/> can only reach named ones.</summary>
+        public string Name;
+
+        public UiItemKind Kind;
+
+        /// <summary>Screen pixels, top-left origin (GUI coordinates).</summary>
+        public Rect Rect;
+
+        /// <summary>Shown text (Korean). Optional for Bar and Icon.</summary>
+        public string Text;
+
+        public bool Visible = true;
+
+        public bool Enabled = true;
+
+        /// <summary>Bar fill 0..1.</summary>
+        public float Fill;
+
+        /// <summary>Icon: a SpriteKeys (IC-17) id, drawn through <see cref="UiRoot.IconSource"/>.</summary>
+        public string SpriteKey;
+
+        /// <summary>Skin style number — its meaning belongs to the <see cref="IUiSkin"/> implementation; 0 = the kind's default.</summary>
+        public int Style;
+
+        /// <summary>Button action (run by <see cref="UiRoot.Click"/> or, after an OnGUI press, at the start of the next frame).</summary>
+        public Action OnClick;
+
+        public override string ToString() => Kind + " " + (Name ?? "-") + " \"" + Text + "\" " + Rect;
+    }
+}

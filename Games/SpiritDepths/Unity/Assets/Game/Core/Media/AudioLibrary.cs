@@ -1,0 +1,246 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using SpiritDepths.Core.Json;
+
+namespace SpiritDepths.Core.Media
+{
+    /// <summary>
+    /// Sound recipes and music tracks parsed from DS-32 (sfx.json, music.json). Numbers are read with
+    /// <see cref="JsonValue.AsDouble"/> (invariant culture). Errors → <see cref="MediaException"/> (file "sfx.json"/"music.json").
+    /// </summary>
+    public sealed class AudioLibrary
+    {
+        public const string SfxFile = "sfx.json";
+        public const string MusicFile = "music.json";
+
+        /// <summary>DS-32: a sound lasts at most 1.5 s; a loop at most 32 s.</summary>
+        public const double MaxSoundSeconds = 1.5;
+        public const double MaxLoopSeconds = 32.0;
+        public const double MinFreq = 20.0;
+        public const double MaxFreq = 8000.0;
+
+        private static readonly IReadOnlyList<string> SfxRootKeys = Array.AsReadOnly(new[] { "version", "sounds" });
+        private static readonly IReadOnlyList<string> SoundKeys = Array.AsReadOnly(new[] { "id", "volume", "layers" });
+        private static readonly IReadOnlyList<string> LayerKeys = Array.AsReadOnly(new[] { "wave", "freq", "duty", "start", "length", "attack", "release", "gain" });
+        private static readonly IReadOnlyList<string> MusicRootKeys = Array.AsReadOnly(new[] { "version", "tracks" });
+        private static readonly IReadOnlyList<string> TrackKeys = Array.AsReadOnly(new[] { "id", "bpm", "beatsPerBar", "bars", "volume", "voices" });
+        private static readonly IReadOnlyList<string> VoiceKeys = Array.AsReadOnly(new[] { "wave", "duty", "gain", "notes" });
+
+        private readonly List<SoundRecipe> _sounds = new List<SoundRecipe>();
+        private readonly List<MusicTrack> _tracks = new List<MusicTrack>();
+        private readonly Dictionary<string, SoundRecipe> _soundById = new Dictionary<string, SoundRecipe>(StringComparer.Ordinal);
+        private readonly Dictionary<string, MusicTrack> _trackById = new Dictionary<string, MusicTrack>(StringComparer.Ordinal);
+
+        private AudioLibrary()
+        {
+            Sounds = _sounds.AsReadOnly();
+            Tracks = _tracks.AsReadOnly();
+        }
+
+        /// <summary>Either text may be null (that list is then empty — Runtime plays silence for missing data).</summary>
+        public static AudioLibrary Parse(string sfxJson, string musicJson)
+        {
+            var lib = new AudioLibrary();
+            if (sfxJson != null) lib.ParseSfx(sfxJson);
+            if (musicJson != null) lib.ParseMusic(musicJson);
+            return lib;
+        }
+
+        public IReadOnlyList<SoundRecipe> Sounds { get; }
+
+        public IReadOnlyList<MusicTrack> Tracks { get; }
+
+        public bool TryGetSound(string id, out SoundRecipe r)
+        {
+            if (id != null && _soundById.TryGetValue(id, out r)) return true;
+            r = null;
+            return false;
+        }
+
+        public bool TryGetTrack(string id, out MusicTrack t)
+        {
+            if (id != null && _trackById.TryGetValue(id, out t)) return true;
+            t = null;
+            return false;
+        }
+
+        // ------------------------------------------------------------------ sfx
+
+        private void ParseSfx(string text)
+        {
+            var rd = new MediaReader(SfxFile);
+            JsonValue root = rd.ParseRoot(text, SfxRootKeys);
+            IReadOnlyList<JsonValue> sounds = rd.Arr(root, "", "sounds");
+            for (int i = 0; i < sounds.Count; i++)
+            {
+                rd.ItemId = null;
+                string sp = MediaReader.Index("", "sounds", i);
+                JsonValue s = sounds[i];
+                rd.Obj(s, sp, SoundKeys);
+                string id = rd.Id(s, sp);
+                rd.ItemId = id;
+                if (_soundById.ContainsKey(id)) throw rd.Error(sp, "duplicate sound id");
+                double volume = rd.Number(s, sp, "volume", 0, 1);
+                IReadOnlyList<JsonValue> layers = rd.Arr(s, sp, "layers");
+                if (layers.Count == 0) throw rd.Error(MediaReader.Join(sp, "layers"), "at least one layer");
+                var parsed = new List<SoundLayer>();
+                for (int li = 0; li < layers.Count; li++) parsed.Add(ParseLayer(rd, layers[li], MediaReader.Index(sp, "layers", li)));
+                var recipe = new SoundRecipe(id, volume, parsed.AsReadOnly());
+                if (recipe.Duration > MaxSoundSeconds + 1e-9) throw rd.Error(sp, "sound longer than " + MaxSoundSeconds.ToString(CultureInfo.InvariantCulture) + " s");
+                _sounds.Add(recipe);
+                _soundById.Add(id, recipe);
+            }
+        }
+
+        private static SoundLayer ParseLayer(MediaReader rd, JsonValue l, string path)
+        {
+            rd.Obj(l, path, LayerKeys);
+            Waveform wave = ParseWave(rd, l, path);
+            double f0 = 0, f1 = 0;
+            JsonValue freq = l["freq"];
+            if (wave == Waveform.Noise)
+            {
+                if (freq != null) throw rd.Error(MediaReader.Join(path, "freq"), "noise has no freq");
+            }
+            else
+            {
+                if (freq == null) throw rd.Error(MediaReader.Join(path, "freq"), "required key missing");
+                if (freq.Kind != JsonKind.Array || freq.Items.Count != 2) throw rd.Error(MediaReader.Join(path, "freq"), "[start Hz, end Hz] expected");
+                f0 = rd.Number(freq.Items[0], MediaReader.Index(path, "freq", 0), MinFreq, MaxFreq);
+                f1 = rd.Number(freq.Items[1], MediaReader.Index(path, "freq", 1), MinFreq, MaxFreq);
+            }
+            double duty = ParseDuty(rd, l, path, wave);
+            double start = rd.Number(l, path, "start", 0, MaxSoundSeconds);
+            double length = rd.Number(l, path, "length", 0, MaxSoundSeconds);
+            if (length <= 0) throw rd.Error(MediaReader.Join(path, "length"), "must be > 0");
+            double attack = rd.Number(l, path, "attack", 0, MaxSoundSeconds);
+            double release = rd.Number(l, path, "release", 0, MaxSoundSeconds);
+            double gain = rd.Number(l, path, "gain", 0, 1);
+            return new SoundLayer(wave, f0, f1, duty, start, length, attack, release, gain);
+        }
+
+        private static Waveform ParseWave(MediaReader rd, JsonValue obj, string path)
+        {
+            string w = rd.Str(obj, path, "wave");
+            switch (w)
+            {
+                case "square": return Waveform.Square;
+                case "triangle": return Waveform.Triangle;
+                case "saw": return Waveform.Saw;
+                case "sine": return Waveform.Sine;
+                case "noise": return Waveform.Noise;
+                default: throw rd.Error(MediaReader.Join(path, "wave"), "unknown wave \"" + w + "\" (square/triangle/saw/sine/noise)");
+            }
+        }
+
+        private static double ParseDuty(MediaReader rd, JsonValue obj, string path, Waveform wave)
+        {
+            if (obj["duty"] == null) return 0.5;
+            if (wave != Waveform.Square) throw rd.Error(MediaReader.Join(path, "duty"), "duty is for square only");
+            return rd.Number(obj, path, "duty", 0.1, 0.9);
+        }
+
+        // ------------------------------------------------------------------ music
+
+        private void ParseMusic(string text)
+        {
+            var rd = new MediaReader(MusicFile);
+            JsonValue root = rd.ParseRoot(text, MusicRootKeys);
+            IReadOnlyList<JsonValue> tracks = rd.Arr(root, "", "tracks");
+            for (int i = 0; i < tracks.Count; i++)
+            {
+                rd.ItemId = null;
+                string tp = MediaReader.Index("", "tracks", i);
+                JsonValue t = tracks[i];
+                rd.Obj(t, tp, TrackKeys);
+                string id = rd.Id(t, tp);
+                rd.ItemId = id;
+                if (_trackById.ContainsKey(id)) throw rd.Error(tp, "duplicate track id");
+                double bpm = rd.Number(t, tp, "bpm", 1, 600);
+                int beatsPerBar = rd.Int(t, tp, "beatsPerBar", 1, 16);
+                int bars = rd.Int(t, tp, "bars", 1, 256);
+                double volume = rd.Number(t, tp, "volume", 0, 1);
+                int totalQuarters = bars * beatsPerBar * 4;
+                if (bars * beatsPerBar * 60.0 / bpm > MaxLoopSeconds + 1e-9)
+                    throw rd.Error(tp, "loop longer than " + MaxLoopSeconds.ToString(CultureInfo.InvariantCulture) + " s");
+                IReadOnlyList<JsonValue> voices = rd.Arr(t, tp, "voices");
+                if (voices.Count == 0) throw rd.Error(MediaReader.Join(tp, "voices"), "at least one voice");
+                var parsed = new List<MusicVoice>();
+                for (int vi = 0; vi < voices.Count; vi++)
+                {
+                    string vp = MediaReader.Index(tp, "voices", vi);
+                    JsonValue v = voices[vi];
+                    rd.Obj(v, vp, VoiceKeys);
+                    Waveform wave = ParseWave(rd, v, vp);
+                    double duty = ParseDuty(rd, v, vp, wave);
+                    double gain = rd.Number(v, vp, "gain", 0, 1);
+                    List<MusicNote> notes = ParseNotes(rd, rd.Str(v, vp, "notes"), MediaReader.Join(vp, "notes"));
+                    int sum = 0;
+                    foreach (MusicNote n in notes) sum += n.Quarters;
+                    if (sum != totalQuarters)
+                        throw rd.Error(MediaReader.Join(vp, "notes"), "beats add up to " + (sum / 4.0).ToString(CultureInfo.InvariantCulture) +
+                                                                       ", expected bars × beatsPerBar = " + (totalQuarters / 4).ToString(CultureInfo.InvariantCulture));
+                    parsed.Add(new MusicVoice(wave, duty, gain, notes.AsReadOnly()));
+                }
+                var track = new MusicTrack(id, bpm, beatsPerBar, bars, volume, parsed.AsReadOnly());
+                _tracks.Add(track);
+                _trackById.Add(id, track);
+            }
+        }
+
+        /// <summary>"C4/1 E4/0.5 R/2 F#3/1.5 Bb2/1": name A–G, optional # or b, octave 1–7; beats &gt; 0 in steps of 0.25.</summary>
+        private static List<MusicNote> ParseNotes(MediaReader rd, string text, string path)
+        {
+            var notes = new List<MusicNote>();
+            string[] tokens = text.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+            if (tokens.Length == 0) throw rd.Error(path, "no notes");
+            foreach (string tok in tokens)
+            {
+                int slash = tok.IndexOf('/');
+                if (slash <= 0 || slash == tok.Length - 1) throw rd.Error(path, "token \"" + tok + "\" must be <note>/<beats> or R/<beats>");
+                string name = tok.Substring(0, slash);
+                string beats = tok.Substring(slash + 1);
+                if (!double.TryParse(beats, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double b) || b <= 0)
+                    throw rd.Error(path, "bad beats in \"" + tok + "\"");
+                double q = b * 4;
+                int quarters = (int)Math.Round(q);
+                if (Math.Abs(q - quarters) > 1e-9 || quarters <= 0) throw rd.Error(path, "beats must be a multiple of 0.25: \"" + tok + "\"");
+                int midi = name == "R" ? -1 : Midi(name);
+                if (name != "R" && midi < 0) throw rd.Error(path, "bad note name \"" + name + "\" (A–G, #/b, octave 1–7)");
+                notes.Add(new MusicNote(midi, quarters));
+            }
+            return notes;
+        }
+
+        /// <summary>"C4" → 60, "A4" → 69; invalid → −1.</summary>
+        internal static int Midi(string name)
+        {
+            if (name.Length < 2 || name.Length > 3) return -1;
+            int semitone;
+            switch (name[0])
+            {
+                case 'C': semitone = 0; break;
+                case 'D': semitone = 2; break;
+                case 'E': semitone = 4; break;
+                case 'F': semitone = 5; break;
+                case 'G': semitone = 7; break;
+                case 'A': semitone = 9; break;
+                case 'B': semitone = 11; break;
+                default: return -1;
+            }
+            int i = 1;
+            if (name.Length == 3)
+            {
+                if (name[1] == '#') semitone++;
+                else if (name[1] == 'b') semitone--;
+                else return -1;
+                i = 2;
+            }
+            char o = name[i];
+            if (o < '1' || o > '7') return -1;
+            int octave = o - '0';
+            return (octave + 1) * 12 + semitone;
+        }
+    }
+}

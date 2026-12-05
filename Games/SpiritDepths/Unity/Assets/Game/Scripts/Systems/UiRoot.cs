@@ -1,0 +1,321 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace SpiritDepths.Runtime.Systems
+{
+    /// <summary>
+    /// The game's only <c>OnGUI</c> (AD-11, IC-18). Layers build an item model in <see cref="Refresh"/> (outside OnGUI);
+    /// OnGUI only draws <see cref="Items"/> in layer order (no GUILayout). Tests use the model (<see cref="Find"/>,
+    /// <see cref="Click"/>) — batch-mode editors never call OnGUI.
+    /// <para>Buttons (W3-08): an OnGUI press only remembers the pressed <see cref="UiItem"/> (<see cref="Press"/>); the next
+    /// <c>GameApp.ProcessFrame</c> runs it first thing (<see cref="RunPendingPress"/>), so OnGUI never changes the model and a real
+    /// click takes the same path as <see cref="Click"/>. The press is matched by reference, or — when the layer rebuilt its items —
+    /// by name, kind and rectangle, so unnamed buttons work too.</para>
+    /// <para>Font size (W3-02): <see cref="FontSize"/> = round(<see cref="BaseFontSize"/> × max(0.75, min(w/1280, h/720))) for
+    /// <see cref="ScreenSize"/>; the skin gets this value and applies only its per-style multipliers.</para>
+    /// </summary>
+    public sealed class UiRoot : MonoBehaviour
+    {
+        public const int BaseFontSize = 16;
+        public const int RefWidth = 1280, RefHeight = 720;
+        public const float MinScale = 0.75f;
+
+        private readonly List<IUiLayer> _layers = new List<IUiLayer>();
+        private List<UiItem> _items = new List<UiItem>();
+        private IReadOnlyList<UiItem> _itemsView;
+        private readonly HashSet<string> _warnedNames = new HashSet<string>(StringComparer.Ordinal);
+        private IUiSkin _skin;
+        private bool _skinWarned;
+        private Vector2Int? _screenSize;
+        private UiItem _pressed;
+        private Font _font;
+        private bool _fontTried;
+        private GUIStyle _box, _label, _button;
+        private int _builtinSize = -1;
+
+        /// <summary>Number of OnGUI repaint passes that drew items (0 in batch-mode editors — tests must not rely on it).</summary>
+        public int OnGuiPasses { get; private set; }
+
+        public IReadOnlyList<UiItem> Items => _itemsView ?? (_itemsView = _items.AsReadOnly());
+
+        /// <summary>
+        /// The skin (AD-32). null → OnGUI uses the built-in GUI.skin box (Panel, Bar background), label and button styles with
+        /// <see cref="Font"/> and <see cref="FontSize"/>. Replacing a skin calls the old one's <see cref="IUiSkin.Release"/>.
+        /// </summary>
+        public IUiSkin Skin
+        {
+            get => _skin;
+            set
+            {
+                if (_skin != null && !ReferenceEquals(_skin, value)) _skin.Release();
+                _skin = value;
+            }
+        }
+
+        /// <summary>Default (Screen.width, Screen.height); tests may set a size (setting (0, 0) or less returns to the default).</summary>
+        public Vector2Int ScreenSize
+        {
+            get => _screenSize ?? new Vector2Int(Screen.width, Screen.height);
+            set => _screenSize = value.x > 0 && value.y > 0 ? value : (Vector2Int?)null;
+        }
+
+        /// <summary>The Korean OS font (KoreanFont), created on first use; null when none is available (default font).</summary>
+        public Font Font
+        {
+            get
+            {
+                if (!_fontTried)
+                {
+                    _fontTried = true;
+                    _font = KoreanFont.TryCreate(BaseFontSize);
+                }
+                return _font != null ? _font : null;
+            }
+        }
+
+        /// <summary>W3-02 font size for the current <see cref="ScreenSize"/>.</summary>
+        public int FontSize
+        {
+            get
+            {
+                Vector2Int s = ScreenSize;
+                return FontSizeFor(s.x, s.y);
+            }
+        }
+
+        /// <summary>Sprite for an Icon item's SpriteKey (set by GameApp to SpriteBank.Get); null → icons are not drawn.</summary>
+        public Func<string, Sprite> IconSource { get; set; }
+
+        /// <summary>max(0.75, min(w/1280, h/720)) — the same formula as UiLayout.Scale (P14); Systems does not reference UI.</summary>
+        public static float Scale(int width, int height)
+        {
+            if (width <= 0 || height <= 0) return MinScale;
+            return Mathf.Max(MinScale, Mathf.Min(width / (float)RefWidth, height / (float)RefHeight));
+        }
+
+        public static int FontSizeFor(int width, int height) => Mathf.RoundToInt(BaseFontSize * Scale(width, height));
+
+        /// <summary>Adds a layer (stable by <see cref="IUiLayer.Order"/>). Null → ArgumentNullException; twice → ignored.</summary>
+        public void Register(IUiLayer layer)
+        {
+            if (layer == null) throw new ArgumentNullException(nameof(layer));
+            if (_layers.Contains(layer)) return;
+            int at = _layers.Count;
+            while (at > 0 && _layers[at - 1].Order > layer.Order) at--;
+            _layers.Insert(at, layer);
+        }
+
+        public void Unregister(IUiLayer layer) => _layers.Remove(layer);
+
+        public IReadOnlyList<IUiLayer> Layers => _layers.AsReadOnly();
+
+        /// <summary>Rebuilds <see cref="Items"/> from the visible layers at <see cref="ScreenSize"/> (called at the end of
+        /// GameApp.ProcessFrame, Boot, AttachHost and Click). Warns once per name when two visible buttons share a name.</summary>
+        public void Refresh()
+        {
+            Vector2Int size = ScreenSize;
+            var next = new List<UiItem>(_items.Count + 8);
+            for (int i = 0; i < _layers.Count; i++)
+            {
+                IUiLayer layer = _layers[i];
+                if (layer.Visible) layer.Build(size.x, size.y, next);
+            }
+            _items = next;
+            _itemsView = null;
+            WarnDuplicateButtons();
+        }
+
+        /// <summary>The visible item with that name, upper layer first; none → null.</summary>
+        public UiItem Find(string name)
+        {
+            if (name == null) return null;
+            for (int i = _items.Count - 1; i >= 0; i--)
+            {
+                UiItem it = _items[i];
+                if (it != null && it.Visible && string.Equals(it.Name, name, StringComparison.Ordinal)) return it;
+            }
+            return null;
+        }
+
+        /// <summary>Runs the OnClick of the visible, enabled Button with that name (upper layer first), then <see cref="Refresh"/>.
+        /// No such button → false.</summary>
+        public bool Click(string name)
+        {
+            if (name == null) return false;
+            for (int i = _items.Count - 1; i >= 0; i--)
+            {
+                UiItem it = _items[i];
+                if (it == null || !it.Visible || it.Kind != UiItemKind.Button || !string.Equals(it.Name, name, StringComparison.Ordinal)) continue;
+                if (!it.Enabled) return false;
+                it.OnClick?.Invoke();
+                Refresh();
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Remembers a pressed button (OnGUI; tests may call it to take the same path). Runs at the next
+        /// <see cref="RunPendingPress"/>. Null clears.</summary>
+        public void Press(UiItem item) => _pressed = item;
+
+        /// <summary>True while a press waits for the next frame.</summary>
+        public bool HasPendingPress => _pressed != null;
+
+        /// <summary>
+        /// GameApp.ProcessFrame calls this first: if a button was pressed and it (or an item with the same name, kind and rectangle
+        /// after a rebuild) is still a visible, enabled Button, run its OnClick and <see cref="Refresh"/>. Returns whether it ran.
+        /// </summary>
+        public bool RunPendingPress()
+        {
+            UiItem pressed = _pressed;
+            _pressed = null;
+            if (pressed == null) return false;
+            UiItem target = null;
+            for (int i = _items.Count - 1; i >= 0 && target == null; i--)
+            {
+                if (ReferenceEquals(_items[i], pressed)) target = pressed;
+            }
+            for (int i = _items.Count - 1; i >= 0 && target == null; i--)
+            {
+                UiItem it = _items[i];
+                if (it != null && it.Kind == pressed.Kind && it.Rect == pressed.Rect &&
+                    string.Equals(it.Name, pressed.Name, StringComparison.Ordinal) && string.Equals(it.Text, pressed.Text, StringComparison.Ordinal))
+                    target = it;
+            }
+            if (target == null || !target.Visible || !target.Enabled || target.Kind != UiItemKind.Button) return false;
+            target.OnClick?.Invoke();
+            Refresh();
+            return true;
+        }
+
+        /// <summary>True when <paramref name="guiPoint"/> (top-left origin) is over a visible non-Label item — the board then
+        /// receives no mouse cell (InputReader).</summary>
+        public bool HitTest(Vector2 guiPoint)
+        {
+            for (int i = 0; i < _items.Count; i++)
+            {
+                UiItem it = _items[i];
+                if (it != null && it.Visible && it.Kind != UiItemKind.Label && it.Rect.Contains(guiPoint)) return true;
+            }
+            return false;
+        }
+
+        private void WarnDuplicateButtons()
+        {
+            for (int i = 0; i < _items.Count; i++)
+            {
+                UiItem a = _items[i];
+                if (a == null || a.Kind != UiItemKind.Button || !a.Visible || a.Name == null) continue;
+                for (int j = i + 1; j < _items.Count; j++)
+                {
+                    UiItem b = _items[j];
+                    if (b == null || b.Kind != UiItemKind.Button || !b.Visible) continue;
+                    if (string.Equals(a.Name, b.Name, StringComparison.Ordinal) && _warnedNames.Add(a.Name))
+                        Debug.LogWarning("[UiRoot] two visible buttons are named '" + a.Name + "' — Click(name) reaches only the upper one");
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ drawing
+
+        private void OnGUI()
+        {
+            List<UiItem> items = _items;
+            if (items.Count == 0) return;
+            if (Event.current != null && Event.current.type == EventType.Repaint) OnGuiPasses++;
+            int size = FontSize;
+            Font font = Font;
+            EnsureBuiltinStyles(font, size);
+            bool oldEnabled = GUI.enabled;
+            Color oldColor = GUI.color;
+            for (int i = 0; i < items.Count; i++)
+            {
+                UiItem it = items[i];
+                if (it == null || !it.Visible) continue;
+                GUIStyle style = SkinStyle(it, font, size);
+                string text = it.Text ?? string.Empty;
+                switch (it.Kind)
+                {
+                    case UiItemKind.Panel:
+                        GUI.Box(it.Rect, text, style ?? _box);
+                        break;
+                    case UiItemKind.Label:
+                        GUI.Label(it.Rect, text, style ?? _label);
+                        break;
+                    case UiItemKind.Button:
+                        GUI.enabled = it.Enabled;
+                        if (GUI.Button(it.Rect, text, style ?? _button)) Press(it);
+                        GUI.enabled = oldEnabled;
+                        break;
+                    case UiItemKind.Bar:
+                        DrawBar(it, style);
+                        break;
+                    case UiItemKind.Icon:
+                        DrawIcon(it);
+                        break;
+                }
+            }
+            GUI.enabled = oldEnabled;
+            GUI.color = oldColor;
+        }
+
+        private GUIStyle SkinStyle(UiItem it, Font font, int size)
+        {
+            if (_skin == null) return null;
+            try
+            {
+                return _skin.Get(it.Kind, it.Style, font, size);
+            }
+            catch (Exception e)
+            {
+                if (!_skinWarned) Debug.LogWarning("[UiRoot] skin failed, built-in styles are used: " + e.Message);
+                _skinWarned = true;
+                return null;
+            }
+        }
+
+        private void DrawBar(UiItem it, GUIStyle style)
+        {
+            GUI.Box(it.Rect, GUIContent.none, style ?? _box);
+            float fill = Mathf.Clamp01(it.Fill);
+            if (fill > 0f)
+            {
+                var inner = new Rect(it.Rect.x + 2f, it.Rect.y + 2f, Mathf.Max(0f, (it.Rect.width - 4f) * fill), Mathf.Max(0f, it.Rect.height - 4f));
+                Color old = GUI.color;
+                GUI.color = new Color(0.36f, 0.78f, 0.42f, 1f);
+                GUI.DrawTexture(inner, Texture2D.whiteTexture);
+                GUI.color = old;
+            }
+            if (!string.IsNullOrEmpty(it.Text)) GUI.Label(it.Rect, it.Text, _label);
+        }
+
+        private void DrawIcon(UiItem it)
+        {
+            if (IconSource == null || it.SpriteKey == null) return;
+            Sprite s = IconSource(it.SpriteKey);
+            if (s == null || s.texture == null) return;
+            Rect tr = s.textureRect;
+            float w = s.texture.width, h = s.texture.height;
+            GUI.DrawTextureWithTexCoords(it.Rect, s.texture, new Rect(tr.x / w, tr.y / h, tr.width / w, tr.height / h));
+        }
+
+        private void EnsureBuiltinStyles(Font font, int size)
+        {
+            if (_box != null && _builtinSize == size) return;
+            GUISkin skin = GUI.skin;
+            _box = new GUIStyle(skin.box) { font = font, fontSize = size };
+            _label = new GUIStyle(skin.label) { font = font, fontSize = size };
+            _button = new GUIStyle(skin.button) { font = font, fontSize = size };
+            _builtinSize = size;
+        }
+
+        private void OnDestroy()
+        {
+            if (_skin != null) _skin.Release();
+            _skin = null;
+            if (_font != null) Destroy(_font);
+            _font = null;
+        }
+    }
+}

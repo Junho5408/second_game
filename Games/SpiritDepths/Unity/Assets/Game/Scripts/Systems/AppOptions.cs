@@ -1,0 +1,45 @@
+using System;
+using SpiritDepths.Core.Content;
+using SpiritDepths.Core.Session;
+
+namespace SpiritDepths.Runtime.Systems
+{
+    /// <summary>
+    /// App configuration (IC-18, review 002 M-12). Bootstrap uses <see cref="Default"/>, PlayMode tests <see cref="ForTests"/>.
+    /// </summary>
+    public sealed class AppOptions
+    {
+        /// <summary>null → <see cref="FileSaveStore.Default"/> (created by Boot).</summary>
+        public ISaveStore Store;
+
+        /// <summary>null → Resources "Content/&lt;name&gt;" (<see cref="ContentBoot.FromResources"/>).</summary>
+        public IContentSource Content;
+
+        /// <summary>false → Update() does nothing; the test drives frames with <see cref="GameApp.ProcessFrame"/>.</summary>
+        public bool AutoUpdate = true;
+
+        /// <summary>Seed of new runs; null → Runtime makes one from the clock (Core determinism is unaffected).</summary>
+        public uint? Seed;
+
+        /// <summary>Starter of the temporary entry used while no screens are installed (P14 replaces it with the title).</summary>
+        public string TemporaryStarterId = "sparknut";
+
+        /// <summary>Not null → ShotTour starts after Boot (Default() fills it from the command line -origami-shots).</summary>
+        public string ShotDirectory;
+
+        /// <summary>The player / Bootstrap configuration.</summary>
+        public static AppOptions Default() => new AppOptions
+        {
+            ShotDirectory = ShotTour.ParseArgument(Environment.GetCommandLineArgs()),
+        };
+
+        /// <summary>store null → new MemorySaveStore(); AutoUpdate = false; Seed = 1; ShotDirectory = null.</summary>
+        public static AppOptions ForTests(ISaveStore store = null) => new AppOptions
+        {
+            Store = store ?? new MemorySaveStore(),
+            AutoUpdate = false,
+            Seed = 1,
+            ShotDirectory = null,
+        };
+    }
+}

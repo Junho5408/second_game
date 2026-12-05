@@ -3,7 +3,7 @@
     "IC-17·IC-18 표면. `GameApp.Boot`/`AppOptions`/`AttachHost`/`AppWiring.Install`(명시 호출, `InstalledModules`), 에디터 기본 저장 폴더(AD-24), `FileSaveStore` 쓰기 순서·복구(§8, AD-34, 임시 폴더 시험: 새로 쓰기·덮어쓰기·남은 `.tmp` 지움·대상 없이 `.bak`만 있으면 복원·둘 다 있으면 `.bak` 지움·읽기 전용 파일에 쓰기 → 예외 없이 경고). `GameApp.Current` 교체·`Shutdown`(W2-03: Boot 두 번 뒤 다음 프레임에도 `Current`가 새 앱), `Boot`·`AttachHost`·`Click` 끝 `Refresh`(W2-04), `GameKey`·`InputFrame` 팩토리(IC-18), `IUiSkin`·`UiRoot.Skin`(null → 내장 스타일, AD-32), OnGUI 버튼 누름은 다음 `ProcessFrame`에서 `Click(name)`. Resources에서 콘텐츠 로드(오류 화면 = `UiRoot` 항목), `GameHost`로 새 런(스타터 고정 임시 진입 + 경고 한 줄 — P14가 설치되면 타이틀), `UiRoot`(유일한 `OnGUI`, 항목 모델 `Find`/`Click`)·`KoreanFont`, 보드 그리기(시야·기억 음영, 대체 그림), 키·마우스 → 명령(F-024 표의 게임 화면 키), Travel 클릭·중단. `ShotTour`(`-origami-shots`, 장면 `board`) — `unity.yml` `screenshots` 작업 통과(종료 0, PNG ≥ 1). **M1**: F-023 AC-09; F-024 AC-04·06. Media: 픽셀아트 형식(DS-30) 해석·검증 오류, 합성 결정성(같은 레시피 = 같은 배열)·범위 [−1, 1]"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "93df9cae531b902dac32bf520a213495b22a5c17",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-006"
@@ -23,7 +23,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-014",
   "title": "P12 Runtime 기반: 앱 루프·시험 접점·IMGUI 바탕·보드·이벤트 재생·입력·저장 파일·ShotTour·Media",
   "verification": [

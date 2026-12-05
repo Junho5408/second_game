@@ -1,10 +1,12 @@
+using SpiritDepths.Runtime.Systems;
 using UnityEngine;
 
 namespace SpiritDepths.Runtime
 {
     /// <summary>
     /// Code-first entry point. Runs after the first scene loads (the build has a single empty scene),
-    /// creates the camera and the persistent root object that game systems attach to.
+    /// creates the camera and the persistent root object that game systems attach to, then boots the app
+    /// (<see cref="GameApp.Boot"/> with <see cref="AppOptions.Default"/> — the only line P12 adds to the template).
     /// </summary>
     public static class Bootstrap
     {
@@ -28,6 +30,8 @@ namespace SpiritDepths.Runtime
 
             var root = new GameObject(RootName);
             Object.DontDestroyOnLoad(root);
+
+            GameApp.Boot(AppOptions.Default());
         }
     }
 }

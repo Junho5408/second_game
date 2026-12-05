@@ -21,15 +21,16 @@
   ],
   "notes": [
     "P05 done on branch worktree-agent-aa8501a14f150e13e: Combat/Status/Moves + install partials (combat, status, moves); 119 new tests in GT/Rules/{Combat,Status,Moves}; verify_core PASS 1371/1371; check_meta OK; check_scope OK. Deviations for IC-10a/b/c (architect): IStatusBehaviour stat/cost members take World; ValidateMove may return NotSupported for an unregistered effect type (summon before P10); self/ally/summon moves emit no AttackResolved; AttackResolved precedes the HpChanged of the hit. F-006 AC-03 UseItem part left to P08 (_Part).",
-    "review CHANGES_REQUESTED: B-1 HitRules Ai=Sleeping needs Side.Wild guard; T-1..T-5 untested R-008/R-009/R-002 rules (mutations survive); contract updates D-1..D-5 for architect. See Reports/review/SPIRITDEPTHS-007.md"
+    "review CHANGES_REQUESTED: B-1 HitRules Ai=Sleeping needs Side.Wild guard; T-1..T-5 untested R-008/R-009/R-002 rules (mutations survive); contract updates D-1..D-5 for architect. See Reports/review/SPIRITDEPTHS-007.md",
+    "fix pass 1: B-1 + T-1..T-7 (+ warnings)"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-007",
   "title": "P05 전투·상태·기술",
   "verification": [

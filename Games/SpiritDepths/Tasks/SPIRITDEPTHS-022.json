@@ -14,12 +14,15 @@
     "Games/SpiritDepths/Docs/tech/CODING_CONVENTION.md"
   ],
   "notes": [
-    "Review 006 contract items 1-7 reflected in IC-05(LogLine row), IC-09b, IC-09c, IC-13, IC-14a, CONV §1.6. Open: Texts.DeathCause call path for P05/P09 (Session not referenceable per ARCH §2.1); World.PathBuffer (P03 follow-up)."
+    "Review 006 contract items 1-7 reflected in IC-05(LogLine row), IC-09b, IC-09c, IC-13, IC-14a, CONV §1.6. Open: Texts.DeathCause call path for P05/P09 (Session not referenceable per ARCH §2.1); World.PathBuffer (P03 follow-up).",
+    "review: APPROVED_WITH_WARNINGS (W1 IC-13 validation timing; W2 DeathCause call path must be decided before P05)"
   ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "review": "pass"
+  },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-022",
   "title": "계약 동기화 3: P04 구현을 IC-09b·09c·13·14a·CONV에 반영",
   "verification": [

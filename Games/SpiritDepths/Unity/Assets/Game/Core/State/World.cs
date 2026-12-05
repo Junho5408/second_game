@@ -32,6 +32,7 @@ namespace SpiritDepths.Core.State
         private FloorState _partyVisibleFloor;
         private int _partyVisibleGridVersion = -1;
         private int _partyVisibleVision = -1;
+        private DistanceField _pathBuffer;
 
         /// <summary>Creature Ids start at 1 (0 = "no creature", e.g. <see cref="Party.HeroId"/>).</summary>
         internal const int FirstCreatureId = 1;
@@ -322,6 +323,29 @@ namespace SpiritDepths.Core.State
 
         /// <summary>The world's sight blocker (door occupancy included).</summary>
         internal ISightBlocker SightBlocker => _blocker;
+
+        /// <summary>
+        /// The world's reusable BFS buffer (ARCHITECTURE §11, IC-07), sized to the current floor's grid. Created on first use
+        /// and reallocated only when the grid's width or height differs from the buffer's (same-size floors keep the
+        /// instance). Scratch space only: it is not world state — never saved, not part of <see cref="WorldJson"/> /
+        /// the fingerprint, and its contents are meaningless between calls.
+        /// <para>Not re-entrant: a user computes into it and reads the result before calling anything else that may use it
+        /// (MovementRules.Approach, MovementRules.PlaceArrivals). Policy/blocked callbacks running during a computation must
+        /// not use it. No floor → <see cref="InvalidOperationException"/>.</para>
+        /// </summary>
+        internal DistanceField PathBuffer
+        {
+            get
+            {
+                if (Floor == null) throw new InvalidOperationException("the world has no floor");
+                TileGrid g = Floor.Grid;
+                if (_pathBuffer == null || _pathBuffer.Width != g.Width || _pathBuffer.Height != g.Height)
+                {
+                    _pathBuffer = new DistanceField(g.Width, g.Height);
+                }
+                return _pathBuffer;
+            }
+        }
 
         // ---- private ----
 

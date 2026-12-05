@@ -4,7 +4,7 @@
     "동작 불변: 전체 Core 시험 통과, 지문(fingerprint) 불변"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "93df9cae531b902dac32bf520a213495b22a5c17",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-006"
@@ -16,11 +16,17 @@
     "Games/SpiritDepths/Unity/Assets/Game/Core/Session/FloorTransition.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/State/PathBufferTests.cs"
   ],
-  "notes": [],
+  "notes": [
+    "World.PathBuffer added (lazy, realloc on grid size change, not serialized); Approach + PlaceArrivals reuse it. verify_core 1200/1200 pass. Bench (80x40, 10k Approach, not committed): alloc 251 MB -> 0.39 MB; short goals 650 -> 560 ms, far goal ~8.3-8.8 s -> ~9.0 s (BFS-bound, unchanged).",
+    "review APPROVED_WITH_WARNINGS: W-1 INTERFACE_CONTRACTS IC-07/IC-09b still mark PathBuffer unresolved (doc follow-up for architect)"
+  ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "core-tests": "pass",
+    "review": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-024",
   "title": "성능: World 소유 BFS 버퍼(PathBuffer)로 Approach 할당 제거",
   "verification": [

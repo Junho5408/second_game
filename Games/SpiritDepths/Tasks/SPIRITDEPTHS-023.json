@@ -15,14 +15,15 @@
   ],
   "notes": [
     "AD-35: rules record structured cause via World.EndInDefeat/EndInVictory (State), Session formats Texts.DeathCause + emits RunEnded at step end; ApplyDamage gains detailId; CreatureFainted.Cause -> HpCause; DS-20 run.cause unchanged. Follow-up 'AD-35 적용' task (ARCH §14.3) needed before P05. IC-13 W1 fixed.",
-    "review CHANGES_REQUESTED: C1 deferred-faint list (with AD-35 cause fields) has no State home; W1-W3 doc nits. See Reports/review/SPIRITDEPTHS-023.md"
+    "review CHANGES_REQUESTED: C1 deferred-faint list (with AD-35 cause fields) has no State home; W1-W3 doc nits. See Reports/review/SPIRITDEPTHS-023.md",
+    "fix pass 1: review C1 + W1..W3"
   ],
   "priority": "high",
   "result": {
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-023",
   "title": "설계 결정: 사인(DeathCause) 문장 생성 경로 (P05/P09가 Session을 참조할 수 없음)",
   "verification": [

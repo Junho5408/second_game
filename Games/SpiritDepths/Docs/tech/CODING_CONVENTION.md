@@ -56,7 +56,7 @@
 
 ### 1.7 문자열·문구
 
-- 한국어 문구는 `Session/Texts`(로그·거부 사유·사인 형식)와 콘텐츠 JSON(이름·설명·가이드)에만. IP 원칙: 상성 문구는 "상성 유리!"·"상성 불리…"만.
+- 한국어 문구는 `Session/Texts`(로그·거부 사유·사인 형식)와 콘텐츠 JSON(이름·설명·가이드)에만. 규칙 모듈(`Rules/*`·`Ai`·`Gen`)은 문장을 만들지 않고 원자료(Id·`HpCause` 등)를 이벤트·상태에 남긴다 — 사인은 `World.EndInDefeat`의 구조화 기록을 Session이 문장으로 바꾼다(AD-35). IP 원칙: 상성 문구는 "상성 유리!"·"상성 불리…"만.
 - 비교는 `StringComparison.Ordinal`, 숫자 서식과 **숫자 해석**(`JsonReader`, `JsonValue.AsDouble`, `int.Parse` 등)은 `CultureInfo.InvariantCulture`.
 
 ### 1.8 이벤트

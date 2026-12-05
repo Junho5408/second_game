@@ -4,7 +4,7 @@
     "P05·P09가 사인을 기록하는 정확한 API(시그니처)와 Session/LogWriter 쪽 처리 시점이 명시됨, 기존 P04 코드 변경이 필요하면 그 범위를 보고"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "a8d7ee4430d1f52a169c180b79c4e10d9ccf4eeb",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-022"
@@ -13,11 +13,19 @@
   "file_scope": [
     "Games/SpiritDepths/Docs/tech/"
   ],
-  "notes": [],
+  "notes": [
+    "AD-35: rules record structured cause via World.EndInDefeat/EndInVictory (State), Session formats Texts.DeathCause + emits RunEnded at step end; ApplyDamage gains detailId; CreatureFainted.Cause -> HpCause; DS-20 run.cause unchanged. Follow-up 'AD-35 적용' task (ARCH §14.3) needed before P05. IC-13 W1 fixed.",
+    "review CHANGES_REQUESTED: C1 deferred-faint list (with AD-35 cause fields) has no State home; W1-W3 doc nits. See Reports/review/SPIRITDEPTHS-023.md",
+    "fix pass 1: review C1 + W1..W3",
+    "fix pass 1: C1 World.AddPendingFaint/TakePendingFaints + PendingFaint (IC-07, DS-20 not saved, §14.3 test); W1 P03 6 files; W2 IC-14b in header; W3 live PutSpec timing",
+    "re-review APPROVED_WITH_WARNINGS: C1/W1-W3 resolved; X-1 warning (IC-13 live Stats does not CheckHp). See Reports/review/SPIRITDEPTHS-023.md"
+  ],
   "priority": "high",
-  "result": {},
-  "retry_count": 0,
-  "status": "ASSIGNED",
+  "result": {
+    "review": "pass"
+  },
+  "retry_count": 1,
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-023",
   "title": "설계 결정: 사인(DeathCause) 문장 생성 경로 (P05/P09가 Session을 참조할 수 없음)",
   "verification": [

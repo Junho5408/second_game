@@ -107,6 +107,7 @@ namespace SpiritDepths.Core.Rules.Movement
         /// <summary>
         /// One "한 칸 다가가기" decision toward <paramref name="goal"/> (StepPlanner with the given policy).
         /// goalHasBlockingCreature = another creature stands on the goal and the policy blocks that cell.
+        /// Computes into <c>World.PathBuffer</c> (no allocation); <paramref name="policy"/> must not call Approach itself.
         /// </summary>
         public static StepDecision Approach(World w, Creature c, Pos goal, Func<Pos, bool> policy)
         {
@@ -117,9 +118,8 @@ namespace SpiritDepths.Core.Rules.Movement
             TileGrid g = w.Floor.Grid;
             Creature onGoal = g.InBounds(goal) ? w.CreatureAt(goal) : null;
             bool goalBlocked = onGoal != null && onGoal != c && policy(goal);
-            // A field per call: World has no reusable BFS buffer yet (ARCHITECTURE §11 — reported as a contract request).
-            var buffer = new DistanceField(g.Width, g.Height);
-            return StepPlanner.Next(g, c.Pos, goal, policy, goalBlocked, buffer);
+            // The world's reusable BFS buffer (ARCHITECTURE §11, SPIRITDEPTHS-024): no per-call allocation.
+            return StepPlanner.Next(g, c.Pos, goal, policy, goalBlocked, w.PathBuffer);
         }
 
         /// <summary>
@@ -127,6 +127,7 @@ namespace SpiritDepths.Core.Rules.Movement
         /// recruit order goes to the first candidate — a floor-like passable cell with no creature and no trap (hidden ones
         /// included) — by walking distance from the entrance, then d², then y, then x. Emits CreatureMoved(Place) for each
         /// placed member. No entering sequence (placement is not a step). No candidate → <see cref="InvalidOperationException"/>.
+        /// Walking distances are computed into <c>World.PathBuffer</c>.
         /// </summary>
         public static void PlaceArrivals(World w)
         {
@@ -147,8 +148,9 @@ namespace SpiritDepths.Core.Rules.Movement
             }
             if (unplaced.Count == 0) return;
 
-            var walk = new DistanceField(g.Width, g.Height);
-            walk.Compute(arrival, p => Tiles.Passable(g[p])); // 공통 약속 "걸음 거리": only walls and hidden secret doors block
+            // The world's reusable BFS buffer (ARCHITECTURE §11); nothing below uses it again before the scan ends.
+            DistanceField walk = w.PathBuffer;
+            walk.ComputeWalk(g, arrival, null); // 공통 약속 "걸음 거리": only walls and hidden secret doors block
             while (unplaced.Count > 0)
             {
                 Creature ally = unplaced[0];

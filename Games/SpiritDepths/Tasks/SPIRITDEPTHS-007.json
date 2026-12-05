@@ -19,11 +19,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Status/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Moves/"
   ],
-  "notes": [],
+  "notes": [
+    "P05 done on branch worktree-agent-aa8501a14f150e13e: Combat/Status/Moves + install partials (combat, status, moves); 119 new tests in GT/Rules/{Combat,Status,Moves}; verify_core PASS 1371/1371; check_meta OK; check_scope OK. Deviations for IC-10a/b/c (architect): IStatusBehaviour stat/cost members take World; ValidateMove may return NotSupported for an unregistered effect type (summon before P10); self/ally/summon moves emit no AttackResolved; AttackResolved precedes the HpChanged of the hit. F-006 AC-03 UseItem part left to P08 (_Part)."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-007",
   "title": "P05 전투·상태·기술",
   "verification": [

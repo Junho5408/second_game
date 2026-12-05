@@ -138,6 +138,29 @@ namespace SpiritDepths.Tests.Session
             CollectionAssert.AreEqual(expected, log);
         }
 
+        [TestCase(false, SessionState.AwaitingCommand)]
+        [TestCase(true, SessionState.AwaitingLearnChoice)]
+        public void F023_Cond5_GiveExpDuringTravelStopsIt(bool fullSlots, SessionState expected)
+        {
+            // Review L3: a level-up (or a learn choice) from Exp(파티원, n) during Travel stops it like condition 5.
+            var growth = new FakeGrowth(new List<string>()) { LevelUp = true, SlotsFull = fullSlots, LearnMove = fullSlots ? "cinder_nip" : null };
+            var b = SessionFixtures.SessionOnly(r => r.Growth = growth);
+            b.RoomKnown(9, 1);
+            b.Hero("sparknut", 1, 1, 1);
+            GameSession s = b.Build();
+            s.Submit(Command.Travel(new Pos(9, 1)));
+            Assert.AreEqual(SessionState.AutoActive, s.State);
+
+            StepResult r = s.Testing.GiveExp(1, 10);
+
+            Assert.AreEqual(expected, r.State);
+            Assert.AreEqual(AutoStopReason.GrowthOrChoice, r.AutoStop);
+            var stopped = SessionFixtures.Events<AutoStoppedEvent>(r.Events);
+            Assert.AreEqual(1, stopped.Count);
+            Assert.AreEqual(AutoStopReason.GrowthOrChoice, stopped[0].Reason);
+            Assert.Throws<InvalidOperationException>(() => s.Continue());
+        }
+
         [Test]
         public void AD31_GiveExpCallsTheSlotThenTheQueueWithoutTime()
         {

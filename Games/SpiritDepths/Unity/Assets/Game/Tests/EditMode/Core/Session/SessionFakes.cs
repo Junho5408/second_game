@@ -180,11 +180,15 @@ namespace SpiritDepths.Tests.Session
 
         internal bool SlotsFull { get; set; }
 
+        /// <summary>GiveExp also emits LeveledUp (level + 1).</summary>
+        internal bool LevelUp { get; set; }
+
         public void GiveExp(World w, Creature member, int amount)
         {
             _log.Add("give#" + member.Id + ":" + amount + "@" + w.Now);
             member.Exp += amount;
             w.Emit(new ExpGainedEvent(w.Now, member.Id, amount, member.Exp));
+            if (LevelUp) w.Emit(new LeveledUpEvent(w.Now, member.Id, member.Level + 1, 4));
             if (LearnMove != null) w.Pending.EnqueueLearn(new LearnRequest(member.Id, LearnMove));
         }
 

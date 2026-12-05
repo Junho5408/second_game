@@ -218,8 +218,9 @@ namespace SpiritDepths.Core.Session
             else if (World.Pending.CurrentLearn != null) stop = AdvanceStop.LearnChoice;
             else if (World.Pending.Item != null) stop = AdvanceStop.ItemChoice;
             else stop = AdvanceStop.HeroTurn;
-            if (stop != AdvanceStop.HeroTurn) _auto = null;
-            return Finish(stop, null);
+            // Review L3: a Travel/Rest in progress is judged like after a step (F-023 condition 5 for growth events).
+            AutoStopReason? autoStop = _auto != null ? EvaluateAutomation(ref stop) : null;
+            return Finish(stop, autoStop);
         }
 
         // =====================================================================================

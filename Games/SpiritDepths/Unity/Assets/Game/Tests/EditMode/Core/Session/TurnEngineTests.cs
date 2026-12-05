@@ -39,6 +39,30 @@ namespace SpiritDepths.Tests.Session
         }
 
         [Test]
+        public void R002_SameTime_AlliesActInRecruitOrderNotIdOrder()
+        {
+            // Review F4: recruit order differs from Id order (#3 recruited before #2).
+            var log = new List<string>();
+            var b = SessionFixtures.SessionOnly(r => r.Brains["ally"] = new RecordingBrain("ally", log));
+            b.Room(5, 5);
+            b.Hero("sparknut", 1, 1, 1);
+            PutSpec first = b.Put("clodpup", 1, Side.Wild, 5, 5).Next(1);  // #2
+            PutSpec second = b.Put("frostcap", 1, Side.Wild, 5, 4).Next(1); // #3
+            GameSession s = b.BuildWithoutStart();
+            World w = s.World;
+            // Recruiting has no public construction API before P08: internal World.SetSide (AD-21, WorldTests pattern).
+            w.SetSide(w.Get(second.Id), Side.Ally);
+            w.SetSide(w.Get(first.Id), Side.Ally);
+            CollectionAssert.AreEqual(new[] { 3, 2 }, w.Party.AllyIds);
+            s.Start();
+
+            s.Submit(Command.Wait());
+            s.Submit(Command.Wait());
+
+            CollectionAssert.AreEqual(new[] { "ally#3@1", "ally#2@1" }, log);
+        }
+
+        [Test]
         public void R002_ACreatureAddedAtTActsFirstAtTPlusOne()
         {
             var log = new List<string>();

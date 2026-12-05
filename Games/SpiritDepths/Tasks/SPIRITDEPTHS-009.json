@@ -17,7 +17,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-009",
   "title": "P07 던전 생성·런 준비·출현 덱·재출현",
   "verification": [

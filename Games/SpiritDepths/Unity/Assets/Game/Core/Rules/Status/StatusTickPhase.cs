@@ -59,7 +59,7 @@ namespace SpiritDepths.Core.Rules.Status
 
         public void Run(World w, GameTime t)
         {
-            if (w.Run.Ended) return;
+            if (w.Run.Ended || !AnyDueAt(w, t)) return; // most event times have nothing to do: no allocation (review W-4)
             List<Creature> order = ProcessingOrder(w);
             IReadOnlyList<StatusDef> defs = w.Content.StatusList;
             for (int i = 0; i < order.Count; i++)
@@ -78,14 +78,34 @@ namespace SpiritDepths.Core.Rules.Status
                 }
                 if (!Alive(w, c)) continue;
                 // expiry in application order
-                var ending = new List<string>();
+                List<string> ending = null;
                 for (int j = 0; j < c.Statuses.Count; j++)
                 {
                     StatusInstance s = c.Statuses[j];
-                    if (IsTurns(w, s) && s.EndsAt <= t) ending.Add(s.StatusId);
+                    if (!IsTurns(w, s) || s.EndsAt > t) continue;
+                    if (ending == null) ending = new List<string>();
+                    ending.Add(s.StatusId);
                 }
+                if (ending == null) continue;
                 for (int j = 0; j < ending.Count; j++) w.Rules.Status.Remove(w, c, ending[j], RemoveReason.Expired);
             }
+        }
+
+        /// <summary>Some creature has a turns status that ticks or ends at <paramref name="t"/> (or ended earlier).</summary>
+        private bool AnyDueAt(World w, GameTime t)
+        {
+            IReadOnlyList<Creature> all = w.Creatures;
+            for (int i = 0; i < all.Count; i++)
+            {
+                IReadOnlyList<StatusInstance> list = all[i].Statuses;
+                for (int j = 0; j < list.Count; j++)
+                {
+                    StatusInstance s = list[j];
+                    if (!IsTurns(w, s)) continue;
+                    if (s.EndsAt <= t || (Ticks(s.StatusId) && IsTickAt(s, t))) return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>Party order (hero → allies in recruit order), then wilds in Id order (R-002 ① (a)).</summary>

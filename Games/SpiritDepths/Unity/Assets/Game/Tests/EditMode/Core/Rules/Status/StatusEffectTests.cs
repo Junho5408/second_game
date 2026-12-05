@@ -67,7 +67,8 @@ namespace SpiritDepths.Tests.Rules.Status
             Assert.IsTrue(BattleFixtures.AnyLineContains(r, "면역"));
         }
 
-        /// <summary>_Part: "꽁꽁 중 UseItem 성공" needs the UseItem handler (P08) — tested there; UseMove is tested here.</summary>
+        /// <summary>_Part: "꽁꽁 중 UseItem 성공" needs the UseItem handler (P08), which P05 does not have; UseMove is tested here.
+        /// ARCHITECTURE §14.2 gives that clause to no task yet — the Orchestrator assigns it (review 007 W-3).</summary>
         [Test]
         public void F006_AC03_IceboundBlocksMoveUntilThreeButNotMoves_Part()
         {

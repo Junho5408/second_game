@@ -10,13 +10,13 @@ namespace SpiritDepths.Core.Rules.Combat
     public static class HitRules
     {
         /// <summary>R-006 lower clamp (= balance.json hitMin; a test checks the two agree).</summary>
-        public const int HitMin = 20;
+        internal const int HitMin = 20;
 
         /// <summary>R-006 upper clamp (= balance.json hitMax).</summary>
-        public const int HitMax = 100;
+        internal const int HitMax = 100;
 
         /// <summary>R-006 AGI factor (= balance.json hitAgiFactor).</summary>
-        public const int AgiFactor = 3;
+        internal const int AgiFactor = 3;
 
         // R-007 formula structure: (P + ATK) × 10 × V × E × S / ((10 + DEF) × 100 × 100 × 100).
         private const long PowerScale = 10;
@@ -27,17 +27,20 @@ namespace SpiritDepths.Core.Rules.Combat
         private const string AsleepId = "asleep";
         private const string DazedId = "dazed";
 
-        /// <summary>clamp(acc + 3 × (attacker AGI − defender AGI), 20, 100).</summary>
+        /// <summary>clamp(acc + 3 × (attacker AGI − defender AGI), 20, 100) with the R-006 default numbers. The rules' own roll
+        /// uses balance.json (hitMin, hitMax, hitAgiFactor — a test checks they equal these defaults); a caller that must
+        /// match a changed balance file should compare against the roll's AttackResolved result instead (review W-2).</summary>
         public static int HitChance(int moveAccuracy, int attackerAgi, int defenderAgi) =>
             IntMath.Clamp(moveAccuracy + AgiFactor * (attackerAgi - defenderAgi), HitMin, HitMax);
 
-        /// <summary>No hit roll (R-006): the move's accuracy is "—" (null), or the target is asleep, AI "자는 중", or dazed.</summary>
+        /// <summary>No hit roll (R-006): the move's accuracy is "—" (null), or the target is asleep, a wild with AI "자는 중"
+        /// (a wild-only state — R-017; an ally recruited while sleeping keeps its saved Ai value but is not "자는 중"), or dazed.</summary>
         public static bool IsAlwaysHit(World w, MoveDef move, Creature target)
         {
             if (move == null) throw new ArgumentNullException(nameof(move));
             if (target == null) throw new ArgumentNullException(nameof(target));
             if (!move.Accuracy.HasValue) return true;
-            return target.HasStatus(AsleepId) || target.Ai == WildAiState.Sleeping || target.HasStatus(DazedId);
+            return target.HasStatus(AsleepId) || (target.Side == Side.Wild && target.Ai == WildAiState.Sleeping) || target.HasStatus(DazedId);
         }
 
         /// <summary>

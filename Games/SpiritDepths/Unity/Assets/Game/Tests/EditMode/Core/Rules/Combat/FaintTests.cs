@@ -124,7 +124,7 @@ namespace SpiritDepths.Tests.Rules.Combat
             PutSpec hero = b.Hero("hearthtail", 9, 2, 2).Moves("ash_wave");
             PutSpec a = b.Put("clodpup", 1, Side.Wild, 3, 2).Hp(1);  // distance 1, Id 2
             PutSpec c = b.Put("clodpup", 1, Side.Wild, 1, 1).Hp(1);  // distance 1, Id 3
-            b.Roll(1, 100, 1, 100); // both die: no effect rolls (R-008 ③ needs a living target)
+            b.Roll(1, 100, 1, 100, 5); // both die: no effect rolls (R-008 ③ needs a living target) — the spare 5 stays
             GameSession s = b.Build();
             StepResult r = s.Submit(Command.UseMove(1));
             List<EventKind> kinds = BattleFixtures.RuleKinds(r.Events);
@@ -145,7 +145,7 @@ namespace SpiritDepths.Tests.Rules.Combat
                 "exp:#2:#1:inWorld=False", "drop:#2:#1:inWorld=False",
                 "exp:#3:#1:inWorld=False", "drop:#3:#1:inWorld=False",
             }, rewards, "KillRewards in Order, per faint in target order, killer = the user");
-            Assert.AreEqual(0, s.World.Progress.ForcedRemaining);
+            Assert.AreEqual(1, s.World.Progress.ForcedRemaining, "no burn roll for a fainted target");
             Assert.AreEqual(0, s.World.PendingFaints.Count);
         }
 
@@ -312,10 +312,10 @@ namespace SpiritDepths.Tests.Rules.Combat
             b.Hero("sparknut", 1, 1, 1).Hp(1);
             b.Put("clodpup", 1, Side.Wild, 3, 1).Ai(WildAiState.Hunting).Moves("mud_toss");
             GameSession s = b.Build();
-            s.Testing.Roll(1, 100); // hit, V; the hero is at 0 → no slowed roll
+            s.Testing.Roll(1, 100, 5); // hit, V; the hero is at 0 → no slowed roll, the spare 5 stays
             StepResult r = s.Submit(Command.Wait());
             AssertDefeat(s, r, "흙강아지 · 진흙 경단");
-            Assert.AreEqual(0, s.World.Progress.ForcedRemaining);
+            Assert.AreEqual(1, s.World.Progress.ForcedRemaining, "no effect roll on the fainted hero");
         }
 
         [Test]

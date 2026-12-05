@@ -46,12 +46,16 @@ namespace SpiritDepths.Tests.Rules.Combat
         [Test]
         public void AD27_AnAimedCellWithoutAWildLeavesItUnchanged()
         {
-            GameSession s = Build("sparknut", 1, "spark_flick", out PutSpec near, out _);
+            GameSession s = Build("sparknut", 1, "spark_flick", out PutSpec near, out PutSpec far);
+            s.Testing.Roll(1, 100);
+            s.Submit(Command.UseMove(1, new Pos(3, 1))); // aimed at the far wild; the shot hits the near one
+            Assert.AreEqual(far.Id, s.World.LastHeroTargetId, "the aimed wild, not the one hit");
+            s.Submit(Command.Wait());
             s.Testing.Roll(1, 100);
             StepResult r = s.Submit(Command.UseMove(1, new Pos(4, 1))); // the shot stops at (2,1), the aimed cell is empty
             Assert.IsTrue(r.Accepted);
             Assert.AreEqual(near.Id, BattleFixtures.Events<AttackResolvedEvent>(r.Events)[0].TargetId);
-            Assert.IsNull(s.World.LastHeroTargetId);
+            Assert.AreEqual(far.Id, s.World.LastHeroTargetId, "unchanged (neither cleared nor set to the creature hit)");
         }
 
         [Test]
@@ -71,17 +75,41 @@ namespace SpiritDepths.Tests.Rules.Combat
         [Test]
         public void AD27_BurstBasicAttackAndSelfMovesDoNotChangeIt()
         {
-            GameSession s = Build("hearthtail", 9, "ash_wave", out PutSpec near, out _);
-            s.Testing.Roll(1, 100, 100);
-            s.Submit(Command.UseMove(1, new Pos(2, 1)));
-            Assert.IsNull(s.World.LastHeroTargetId, "burst");
+            ScenarioBuilder b = BattleFixtures.Builder();
+            b.Room(9, 9);
+            b.Hero("hearthtail", 9, 1, 1).Moves("spark_flick", "ash_wave", "hearth_glow");
+            PutSpec near = b.Put("clodpup", 1, Side.Wild, 2, 1).Stats(300, null, null, null); // survives three hits
+            PutSpec far = b.Put("clodpup", 1, Side.Wild, 3, 1).Stats(60, null, null, null);
+            GameSession s = b.Build();
             s.Testing.Roll(1, 100);
-            s.Submit(Command.Move(Dir.E));
-            Assert.IsNull(s.World.LastHeroTargetId, "basic attack (Move)");
+            s.Submit(Command.UseMove(1, new Pos(3, 1)));
+            Assert.AreEqual(far.Id, s.World.LastHeroTargetId, "set first, so a wrong write to the near wild is visible");
+            s.Testing.Roll(1, 100, 100);
+            Assert.IsTrue(s.Submit(Command.UseMove(2, new Pos(2, 1))).Accepted); // burst aimed at the near wild
+            Assert.AreEqual(far.Id, s.World.LastHeroTargetId, "burst");
+            s.Testing.Roll(1, 100);
+            s.Submit(Command.Move(Dir.E)); // basic attack on the near wild
+            Assert.AreEqual(far.Id, s.World.LastHeroTargetId, "basic attack (Move)");
+            Assert.IsTrue(s.Submit(Command.UseMove(3, new Pos(2, 1))).Accepted); // self move with a wild on the given cell
+            Assert.AreEqual(far.Id, s.World.LastHeroTargetId, "self");
+            Assert.IsNotNull(s.World.Get(near.Id));
+        }
 
-            GameSession self = Build("sparknut", 5, "hearth_glow", out _, out _);
-            self.Submit(Command.UseMove(1, new Pos(2, 1)));
-            Assert.IsNull(self.World.LastHeroTargetId, "self");
+        [Test]
+        public void AD27_AnAllyMoveDoesNotChangeIt()
+        {
+            ScenarioBuilder b = BattleFixtures.Builder();
+            b.Room(9, 9);
+            b.Hero("puddlit", 5, 1, 1).Moves("splash_shot", "spring_mend");
+            PutSpec ally = b.Put("clodpup", 1, Side.Ally, 1, 2).Next(50).Hp(5);
+            PutSpec wild = b.Put("clodpup", 1, Side.Wild, 3, 1).Stats(60, null, null, null);
+            GameSession s = b.Build();
+            s.Testing.Roll(1, 100);
+            s.Submit(Command.UseMove(1, new Pos(3, 1)));
+            Assert.AreEqual(wild.Id, s.World.LastHeroTargetId);
+            Assert.IsTrue(s.Submit(Command.UseMove(2, new Pos(1, 2))).Accepted); // spring_mend (ally shape)
+            Assert.Greater(s.World.Get(ally.Id).Hp, 5, "healed");
+            Assert.AreEqual(wild.Id, s.World.LastHeroTargetId, "ally shape");
         }
 
         [Test]

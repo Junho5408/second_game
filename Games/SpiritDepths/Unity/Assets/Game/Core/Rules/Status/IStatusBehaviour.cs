@@ -31,7 +31,8 @@ namespace SpiritDepths.Core.Rules.Status
         /// <summary>R-002 action cost percent (hasted 50, slowed 200); 100 = none.</summary>
         int CostPercent(World w, Creature c, ActionKind kind);
 
-        /// <summary>Icebound: no Move (checked by Rules/Movement).</summary>
+        /// <summary>Icebound: no Move. Descriptive (review W-1): Rules/Movement checks the "icebound" ID itself, because it may
+        /// not reference Rules/Status; the flag documents the behaviour and is checked by the status tests.</summary>
         bool BlocksMove { get; }
 
         /// <summary>Dazed, asleep: the next actions are waits (actions-timed).</summary>
@@ -40,7 +41,8 @@ namespace SpiritDepths.Core.Rules.Status
         /// <summary>Asleep: removed by damage ≥ 1.</summary>
         bool RemovedByDamage { get; }
 
-        /// <summary>Asleep, dazed: attacks on the bearer always hit (R-006).</summary>
+        /// <summary>Asleep, dazed: attacks on the bearer always hit (R-006). Descriptive (review W-1): Combat's HitRules checks
+        /// the "asleep"/"dazed" IDs itself (Combat may not reference Rules/Status).</summary>
         bool MakesTargetAlwaysHit { get; }
     }
 }

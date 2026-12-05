@@ -1,0 +1,304 @@
+using System;
+using System.Collections.Generic;
+using NUnit.Framework;
+using SpiritDepths.Core.Commands;
+using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Session;
+using SpiritDepths.Core.State;
+using SpiritDepths.Core.Testing;
+using SpiritDepths.Core.Util;
+
+namespace SpiritDepths.Tests.Session
+{
+    /// <summary>
+    /// IC-14a host skeleton with a fake persistence set explicitly after construction (AD-33: the installed persistence and
+    /// the host's InstalledModules are not asserted — P10/P11 install them).
+    /// </summary>
+    public class GameHostTests
+    {
+        [Test]
+        public void AD33_MarkInstalledTwiceThrows()
+        {
+            var h = new GameHost(SessionFixtures.Db, new MemorySaveStore(), SessionFixtures.Rules());
+
+            h.MarkInstalled("test-module");
+
+            CollectionAssert.Contains(h.InstalledModules, "test-module");
+            Assert.Throws<InvalidOperationException>(() => h.MarkInstalled("test-module"));
+            Assert.Throws<ArgumentNullException>(() => h.MarkInstalled(null));
+        }
+
+        [Test]
+        public void IC14a_NewRunSavesAfterArrivalAndObserversSeeEveryStep()
+        {
+            var store = new MemorySaveStore();
+            var h = new GameHost(SessionFixtures.Db, store, SessionFixtures.Rules());
+            var fake = new FakePersistence();
+            h.Persistence = fake;
+            var log = new List<string>();
+            h.Observers.Add(new RecordingObserver("1", log));
+            h.Observers.Add(new RecordingObserver("2", log));
+
+            StepResult start = h.NewRun(5, "sparknut");
+
+            Assert.IsNotNull(h.Session);
+            Assert.AreEqual(1, store.RunWrites, "saved right after floor 1 arrival");
+            Assert.AreEqual(SaveSlotStatus.Resumable, h.SaveStatus);
+            Assert.AreEqual(2, log.Count, "observers in order");
+            StringAssert.StartsWith("1:", log[0]);
+            StringAssert.StartsWith("2:", log[1]);
+            Assert.AreEqual(EventKind.GuideTriggered, start.Events[start.Events.Count - 1].Kind, "observers may append");
+
+            h.Submit(Command.Wait());
+            Assert.AreEqual(1, store.RunWrites, "no save without a floor change");
+            Assert.AreEqual(4, log.Count);
+        }
+
+        [Test]
+        public void IC14a_FloorArrivalSavesAgain()
+        {
+            var store = new MemorySaveStore();
+            var b = SessionFixtures.SessionOnly();
+            b.Room(3, 3).Stairs(2, 2);
+            b.Hero("sparknut", 1, 2, 2);
+            GameSession s = b.Build();
+            GameHost h = GameHost.Attach(s, store);
+            h.Persistence = new FakePersistence();
+
+            h.Submit(Command.Descend());
+
+            Assert.AreEqual(1, store.RunWrites);
+            Assert.AreSame(s, h.Session);
+            Assert.AreSame(s.World.Rules, h.Rules);
+            Assert.AreSame(s.World.Content, h.Content);
+        }
+
+        [Test]
+        public void IC14a_RunEndDeletesTheSaveRecordsAndSavesTheProfile()
+        {
+            var store = new MemorySaveStore();
+            store.WriteRun("old");
+            var b = SessionFixtures.SessionOnly(r => r.TimePhases.Add(new RecordingPhase("end", 100, null, (w, t) =>
+            {
+                w.Run.Result = RunResult.Defeat;
+                w.Emit(new RunEndedEvent(t, RunResult.Defeat, "그을음"));
+            })));
+            b.Room(3, 3);
+            b.Hero("sparknut", 1, 2, 2);
+            GameHost h = GameHost.Attach(b.Build(), store);
+            var fake = new FakePersistence();
+            h.Persistence = fake;
+
+            StepResult r = h.Submit(Command.Wait());
+
+            Assert.AreEqual(SessionState.RunEnded, r.State);
+            Assert.IsFalse(store.HasRun, "the save is deleted");
+            CollectionAssert.Contains(fake.Calls, "runEnd:Defeat");
+            Assert.AreEqual("profile:1", store.ReadProfile());
+            Assert.AreEqual(SaveSlotStatus.None, h.SaveStatus);
+
+            fake.Calls.Clear();
+            h.Submit(Command.Wait()); // rejected (RunEnded): no second record
+            CollectionAssert.DoesNotContain(fake.Calls, "runEnd:Defeat");
+        }
+
+        [Test]
+        public void R028_NewRunOverAResumableSaveRecordsAnAbandon()
+        {
+            var store = new MemorySaveStore();
+            store.WriteRun("saved");
+            var fake = new FakePersistence();
+            var h = new GameHost(SessionFixtures.Db, store, SessionFixtures.Rules());
+            h.Persistence = fake;
+            fake.DecodedWorld = GameSession.NewRun(SessionFixtures.Db, 9, "frostbun", SessionFixtures.Rules()).World;
+            h.RefreshSaveStatus(); // internal (AD-21): re-probe with the fake codec — P04 installs no persistence
+            Assert.AreEqual(SaveSlotStatus.Resumable, h.SaveStatus);
+            fake.Calls.Clear();
+
+            h.NewRun(1, "sparknut");
+
+            CollectionAssert.AreEqual(new[] { "decode:saved", "abandon", "encodeProfile:1", "encode@0" }, fake.Calls);
+            Assert.AreEqual("run@0", store.ReadRun());
+            Assert.AreEqual(1, h.Profile.TotalRuns);
+        }
+
+        [Test]
+        public void R028_NewRunOverAnIncompatibleSaveOnlyDeletesIt()
+        {
+            var store = new MemorySaveStore();
+            store.WriteRun("bad");
+            var fake = new FakePersistence();
+            var h = new GameHost(SessionFixtures.Db, store, SessionFixtures.Rules());
+            h.Persistence = fake;
+            h.RefreshSaveStatus(); // internal (AD-21), see above
+            Assert.AreEqual(SaveSlotStatus.Incompatible, h.SaveStatus);
+
+            h.NewRun(1, "sparknut");
+
+            CollectionAssert.DoesNotContain(fake.Calls, "abandon");
+            CollectionAssert.DoesNotContain(fake.Calls, "decode:bad");
+            Assert.AreEqual("run@0", store.ReadRun());
+            Assert.AreEqual(0, h.Profile.TotalRuns);
+        }
+
+        [Test]
+        public void IC14a_DeleteSaveAndSaveNowWithoutARun()
+        {
+            var store = new MemorySaveStore();
+            store.WriteRun("saved");
+            var h = new GameHost(SessionFixtures.Db, store, SessionFixtures.Rules());
+            h.Persistence = new FakePersistence();
+
+            h.SaveNow(); // no session: nothing happens
+            Assert.AreEqual("saved", store.ReadRun());
+            h.DeleteSave();
+            Assert.IsFalse(store.HasRun);
+            Assert.AreEqual(SaveSlotStatus.None, h.SaveStatus);
+        }
+
+        [Test]
+        public void IC14a_ContinueRunKeepsTheSave()
+        {
+            var store = new MemorySaveStore();
+            var fake = new FakePersistence();
+            var h = new GameHost(SessionFixtures.Db, store, SessionFixtures.Rules());
+            h.Persistence = fake;
+
+            LoadResult none = h.ContinueRun();
+            Assert.IsFalse(none.Ok);
+            Assert.AreEqual(LoadError.Corrupt, none.Error);
+
+            var b = SessionFixtures.SessionOnly();
+            b.Room(3, 3);
+            b.Hero("sparknut", 1, 2, 2);
+            fake.DecodedWorld = b.BuildWithoutStart().World;
+            store.WriteRun("saved");
+            LoadResult r = h.ContinueRun();
+
+            Assert.IsTrue(r.Ok);
+            Assert.AreSame(fake.DecodedWorld, h.Session.World);
+            Assert.AreEqual(SessionState.AwaitingCommand, h.Session.State, "started");
+            Assert.AreEqual("saved", store.ReadRun(), "loading does not delete the save");
+        }
+
+        [Test]
+        public void IC14a_SaveNowStopsTravelThenSaves()
+        {
+            var store = new MemorySaveStore();
+            var b = SessionFixtures.SessionOnly();
+            b.RoomKnown(9, 1);
+            b.Hero("sparknut", 1, 1, 1);
+            GameHost h = GameHost.Attach(b.Build(), store);
+            h.Persistence = new FakePersistence();
+            h.Submit(Command.Travel(new Pos(9, 1)));
+            Assert.AreEqual(SessionState.AutoActive, h.Session.State);
+
+            h.SaveNow();
+
+            Assert.AreEqual(SessionState.AwaitingCommand, h.Session.State);
+            Assert.AreEqual("run@1", store.ReadRun());
+            h.CloseRun();
+            Assert.IsNull(h.Session);
+            Assert.Throws<InvalidOperationException>(() => h.Submit(Command.Wait()));
+        }
+
+        [Test]
+        public void IC14a_AttachUsesTheGivenProfileOrReadsTheStore()
+        {
+            var b = SessionFixtures.SessionOnly();
+            b.Room(3, 3);
+            b.Hero("sparknut", 1, 2, 2);
+            GameSession s = b.Build();
+            var p = new Profile();
+
+            Assert.AreSame(p, GameHost.Attach(s, new MemorySaveStore(), p).Profile);
+            Assert.IsNotNull(GameHost.Attach(s, new MemorySaveStore()).Profile);
+        }
+
+        [Test]
+        public void IC14a_SettingsAndGuidesGoToTheProfile()
+        {
+            var store = new MemorySaveStore();
+            var h = new GameHost(SessionFixtures.Db, store, SessionFixtures.Rules());
+            h.Persistence = new FakePersistence();
+
+            h.UpdateSettings(new Settings(10, 20, true, false));
+            h.SetGuidesEnabled(false);
+            h.Profile.MarkGuideSeen("G02");
+            h.ResetGuides();
+
+            Assert.AreEqual(10, h.Profile.Settings.BgmVolume);
+            Assert.AreEqual(20, h.Profile.Settings.SfxVolume);
+            Assert.IsTrue(h.Profile.Settings.FastMoves);
+            Assert.IsFalse(h.Profile.GuidesEnabled);
+            CollectionAssert.IsEmpty(h.Profile.GuidesSeen);
+            Assert.AreEqual("profile:0", store.ReadProfile());
+            Assert.Throws<ArgumentNullException>(() => h.UpdateSettings(null));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new Settings(101, 0, false, false));
+        }
+
+        [Test]
+        public void IC14a_ProfileKeepsTenRecentRunsAndOrderedGuides()
+        {
+            var p = new Profile();
+            for (int i = 1; i <= 12; i++) p.AddRecent(new RunRecord(RunResult.Defeat, i, "sparknut", "sparknut", 1, "1", null, "그을음", (uint)i));
+            p.MarkGuideSeen("G03");
+            p.MarkGuideSeen("G01");
+            Assert.IsFalse(p.MarkGuideSeen("G03"));
+
+            Assert.AreEqual(10, p.Recent.Count, "DS-21: recent 10");
+            Assert.AreEqual(12, p.Recent[0].Floor, "newest first");
+            Assert.AreEqual(3, p.Recent[9].Floor);
+            CollectionAssert.AreEqual(new[] { "G01", "G03" }, p.GuidesSeen);
+            Assert.IsTrue(p.GuidesEnabled);
+            Assert.AreEqual(80, p.Settings.BgmVolume, "DS-21 default volume");
+            Assert.AreEqual(0, p.WinsOf("sparknut"));
+            CollectionAssert.IsEmpty(p.Recent[0].AllySpeciesIds);
+        }
+
+        [Test]
+        public void IC14a_MemorySaveStoreAndLoadResult()
+        {
+            var store = new MemorySaveStore();
+            Assert.IsFalse(store.HasRun);
+            Assert.IsNull(store.ReadRun());
+            Assert.IsNull(store.ReadProfile());
+            store.WriteRun("a");
+            store.WriteRun("b");
+            store.WriteProfile("p");
+            Assert.AreEqual(2, store.RunWrites);
+            Assert.AreEqual("b", store.ReadRun());
+            Assert.AreEqual("p", store.ReadProfile());
+            store.DeleteRun();
+            Assert.IsFalse(store.HasRun);
+
+            var b = SessionFixtures.SessionOnly();
+            b.Room(3, 3);
+            b.Hero("sparknut", 1, 2, 2);
+            World w = b.BuildWithoutStart().World;
+            LoadResult ok = LoadResult.Success(w, 1);
+            Assert.IsTrue(ok.Ok);
+            Assert.AreSame(w, ok.World);
+            Assert.AreEqual(LoadError.None, ok.Error);
+            LoadResult bad = LoadResult.Failure(LoadError.Version, 2, "v2");
+            Assert.IsFalse(bad.Ok);
+            Assert.IsNull(bad.World);
+            Assert.AreEqual(2, bad.FoundVersion);
+            Assert.Throws<ArgumentNullException>(() => LoadResult.Success(null, 1));
+            Assert.Throws<ArgumentException>(() => LoadResult.Failure(LoadError.None, 1, null));
+        }
+
+        [Test]
+        public void IC14a_NullPersistenceSavesNothing()
+        {
+            var p = new NullRunPersistence();
+
+            Assert.AreEqual(SaveSlotStatus.None, p.Probe(null));
+            Assert.AreEqual(SaveSlotStatus.None, p.Probe("{}"));
+            Assert.IsNull(p.EncodeRun(null));
+            Assert.IsNull(p.EncodeProfile(new Profile()));
+            Assert.IsNotNull(p.DecodeProfile(null));
+            Assert.AreEqual(LoadError.Corrupt, p.DecodeRun("{}", SessionFixtures.Db, null).Error);
+        }
+    }
+}

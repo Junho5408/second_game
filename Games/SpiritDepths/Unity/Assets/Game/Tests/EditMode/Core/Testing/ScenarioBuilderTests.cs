@@ -546,6 +546,26 @@ namespace SpiritDepths.Tests.Testing
         }
 
         [Test]
+        public void IC13_FromNewRunBossOnFloorTenInPhaseTwo()
+        {
+            // IC-13 row "10층에서 벼락종게…" (review L7): the generator (P07/P10) is replaced by a fake that puts the boss.
+            RuleSet r = RuleSetFactory.CreateSessionOnly();
+            r.Floors = new BossFloorBuilder();
+            r.Freeze();
+
+            ScenarioBuilder b = ScenarioBuilder.FromNewRun(Db, 1, "sparknut", floor: 10, rules: r);
+            PutSpec boss = b.FindFirst("bellcrab").Hp(1).Phase(2);
+            World w = b.Build().World;
+            Creature c = w.Get(boss.Id);
+
+            Assert.AreEqual("bellcrab", c.SpeciesId);
+            Assert.AreEqual(2, c.BossPhase);
+            Assert.AreEqual("fire", c.ElementId);
+            CollectionAssert.AreEqual(new[] { "molten_rain", "ash_wave", "cinder_nip" }, c.MoveSlots);
+            Assert.AreEqual(1, c.Hp);
+        }
+
+        [Test]
         public void IC13_FloorsBeyondTheLastAreRejected()
         {
             // Review L4: floors.json has floors 1..10 (CONTENT §7).

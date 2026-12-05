@@ -58,3 +58,4 @@
 | 2026-12-01 | AD-34: `FileSaveStore`: 대체 경로는 대상을 지우지 않고 `.bak`으로 옮긴 뒤 교체, 생성자가 `.bak`에서 복구. 입출력 예외는 경고 한 번으로 흡수(쓰기 포기, 읽기 null) | 리뷰 002 W2-05: 지운 뒤 옮기는 사이에 멈추면 완전한 사본이 지워질 `.tmp`뿐 | architect (SPIRITDEPTHS-002 fix 2) |
 | 2026-12-05 | MovementRules.Approach의 BFS 버퍼는 우선 호출마다 할당(P04), World 소유 PathBuffer로 바꾸는 성능 작업 SPIRITDEPTHS-024를 AI(P06) 전 수행 | 리뷰 006·022 I-2, ARCH §11 | Orchestrator |
 | 2026-12-05 | World.PathBuffer 도입으로 Approach 할당 제거(SPIRITDEPTHS-024 완료). 먼 목표 BFS 비용(80×40 개방 지도 약 0.9ms)은 P06/P11 시뮬에서 재평가 | 리뷰 024 | Orchestrator |
+| 2026-12-05 | 재출현 후보는 R-021 문언대로: 닿을 수 없는 칸(걸음 거리 ∞)도 ≥10으로 후보에 포함 | 리뷰 009 R1, 규칙 문서 수정 없이 최소 변경 | Orchestrator |

@@ -70,6 +70,15 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             Assert.IsNull(h.ClickCell);
             Assert.IsFalse(h.AnyInput, "hovering alone does not stop Travel");
 
+            InputFrame any = InputFrame.AnyKey();
+            Assert.IsTrue(any.AnyPress);
+            Assert.IsTrue(any.AnyInput, "an unmapped key or an off-map click is input (review F2)");
+            Assert.AreEqual(0UL, any.KeyBits);
+            Assert.IsNull(any.ClickCell);
+            Assert.IsTrue(any.With(GameKey.D).AnyPress, "With keeps the flag");
+            Assert.IsFalse(InputFrame.Key(GameKey.D).AnyPress);
+            Assert.IsTrue(new InputFrame(0UL, null, null, false, 0, true).AnyInput);
+
             InputFrame w = InputFrame.Wheel(-1);
             Assert.AreEqual(-1, w.WheelDelta);
             Assert.IsTrue(w.AnyInput);

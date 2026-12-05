@@ -77,9 +77,10 @@ namespace SpiritDepths.Core.Media
                 rd.ItemId = null;
                 string sp = MediaReader.Index("", "sounds", i);
                 JsonValue s = sounds[i];
-                rd.Obj(s, sp, SoundKeys);
+                if (s.Kind != JsonKind.Object) throw rd.Error(sp, "object expected");
                 string id = rd.Id(s, sp);
                 rd.ItemId = id;
+                rd.Obj(s, sp, SoundKeys);
                 if (_soundById.ContainsKey(id)) throw rd.Error(sp, "duplicate sound id");
                 double volume = rd.Number(s, sp, "volume", 0, 1);
                 IReadOnlyList<JsonValue> layers = rd.Arr(s, sp, "layers");
@@ -153,9 +154,10 @@ namespace SpiritDepths.Core.Media
                 rd.ItemId = null;
                 string tp = MediaReader.Index("", "tracks", i);
                 JsonValue t = tracks[i];
-                rd.Obj(t, tp, TrackKeys);
+                if (t.Kind != JsonKind.Object) throw rd.Error(tp, "object expected");
                 string id = rd.Id(t, tp);
                 rd.ItemId = id;
+                rd.Obj(t, tp, TrackKeys);
                 if (_trackById.ContainsKey(id)) throw rd.Error(tp, "duplicate track id");
                 double bpm = rd.Number(t, tp, "bpm", 1, 600);
                 int beatsPerBar = rd.Int(t, tp, "beatsPerBar", 1, 16);
@@ -175,8 +177,8 @@ namespace SpiritDepths.Core.Media
                     Waveform wave = ParseWave(rd, v, vp);
                     double duty = ParseDuty(rd, v, vp, wave);
                     double gain = rd.Number(v, vp, "gain", 0, 1);
-                    List<MusicNote> notes = ParseNotes(rd, rd.Str(v, vp, "notes"), MediaReader.Join(vp, "notes"));
-                    int sum = 0;
+                    List<MusicNote> notes = ParseNotes(rd, rd.Str(v, vp, "notes"), MediaReader.Join(vp, "notes"), totalQuarters);
+                    long sum = 0;
                     foreach (MusicNote n in notes) sum += n.Quarters;
                     if (sum != totalQuarters)
                         throw rd.Error(MediaReader.Join(vp, "notes"), "beats add up to " + (sum / 4.0).ToString(CultureInfo.InvariantCulture) +
@@ -190,7 +192,9 @@ namespace SpiritDepths.Core.Media
         }
 
         /// <summary>"C4/1 E4/0.5 R/2 F#3/1.5 Bb2/1": name A–G, optional # or b, octave 1–7; beats &gt; 0 in steps of 0.25.</summary>
-        private static List<MusicNote> ParseNotes(MediaReader rd, string text, string path)
+        /// <remarks>A token longer than the whole loop (<paramref name="maxQuarters"/>) is rejected before it is converted, so
+        /// huge lengths cannot overflow and wrap the beat sum (review L2).</remarks>
+        private static List<MusicNote> ParseNotes(MediaReader rd, string text, string path, int maxQuarters)
         {
             var notes = new List<MusicNote>();
             string[] tokens = text.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
@@ -204,6 +208,7 @@ namespace SpiritDepths.Core.Media
                 if (!double.TryParse(beats, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double b) || b <= 0)
                     throw rd.Error(path, "bad beats in \"" + tok + "\"");
                 double q = b * 4;
+                if (q > maxQuarters) throw rd.Error(path, "\"" + tok + "\" is longer than the loop (" + (maxQuarters / 4).ToString(CultureInfo.InvariantCulture) + " beats)");
                 int quarters = (int)Math.Round(q);
                 if (Math.Abs(q - quarters) > 1e-9 || quarters <= 0) throw rd.Error(path, "beats must be a multiple of 0.25: \"" + tok + "\"");
                 int midi = name == "R" ? -1 : Midi(name);

@@ -72,8 +72,11 @@ namespace SpiritDepths.Tests.PlayMode.Systems
         [Test]
         public void P12_TemporaryEntryStartsARunWhenNoScreens()
         {
+            GameApp probe = AppRig.Boot();
+            if (AppRig.ScreensInstalled(probe)) Assert.Ignore("screens installed (P14): the title replaces the temporary entry");
+            // AC "경고 한 줄" (review L7a): the next Boot logs exactly this warning.
+            LogAssert.Expect(LogType.Warning, GameApp.TemporaryEntryWarning);
             GameApp app = AppRig.Boot();
-            if (AppRig.ScreensInstalled(app)) Assert.Ignore("screens installed (P14): the title replaces the temporary entry");
             AppServices s = app.Services;
             Assert.IsNull(s.Screens);
             Assert.IsNotNull(s.Host.Session, "temporary entry = a new run");

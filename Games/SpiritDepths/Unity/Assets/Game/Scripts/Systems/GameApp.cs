@@ -104,7 +104,7 @@ namespace SpiritDepths.Runtime.Systems
                 if (s.Player.Busy) s.Player.FinishAll();   // F-024 AC-04: finish the playback, then handle the input
                 consumed = s.Windows.HandleInput(frame);
             }
-            if (input && !consumed && session != null)
+            if (input && !consumed && session != null && InputMapper.AcceptsGameInput(session.State))
             {
                 if (InputMapper.TryWindow(frame, out WindowId id, out object arg))
                 {
@@ -208,7 +208,7 @@ namespace SpiritDepths.Runtime.Systems
 
             s.Sprites = SpriteBank.FromResources();
             ui.IconSource = key => s.Sprites.Get(key);
-            s.Sound = SoundBoard.FromResources(gameObject);
+            s.Sound = options.Audio != null ? new SoundBoard(gameObject, options.Audio) : SoundBoard.FromResources(gameObject);
             s.Windows = new WindowHost(ui);
             s.Board = new BoardView(transform, s.Sprites);
             s.Player = new EventPlayer(s.Board) { WorldSource = () => s.Host?.Session?.World };
@@ -291,7 +291,8 @@ namespace SpiritDepths.Runtime.Systems
         {
             AppServices s = Services;
             s.Board.SyncFromWorld(w);
-            if (w?.Floor != null) s.Sound.PlayMusic(SoundBoard.MusicFor(w, w.Floor.Kind == FloorKind.Boss, w.Floor.RegionId));
+            string music = w?.Floor != null ? SoundBoard.MusicFor(w, w.Floor.Kind == FloorKind.Boss, w.Floor.RegionId) : null;
+            if (music != null) s.Sound.PlayMusic(music);   // no music id → keep what plays (review L3)
             FollowCamera();
         }
 

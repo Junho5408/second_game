@@ -1,5 +1,6 @@
 using System;
 using SpiritDepths.Core.Content;
+using SpiritDepths.Core.Media;
 using SpiritDepths.Core.Session;
 
 namespace SpiritDepths.Runtime.Systems
@@ -14,6 +15,10 @@ namespace SpiritDepths.Runtime.Systems
 
         /// <summary>null → Resources "Content/&lt;name&gt;" (<see cref="ContentBoot.FromResources"/>).</summary>
         public IContentSource Content;
+
+        /// <summary>Sound data; null → Resources "Audio/sfx" and "Audio/music" (SoundBoard.FromResources). Tests put inline
+        /// DS-32 recipes here so a clip is really synthesised and played (F-024 AC-06).</summary>
+        public AudioLibrary Audio;
 
         /// <summary>false → Update() does nothing; the test drives frames with <see cref="GameApp.ProcessFrame"/>.</summary>
         public bool AutoUpdate = true;

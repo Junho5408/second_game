@@ -1,4 +1,5 @@
 using SpiritDepths.Core.Commands;
+using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Util;
 using SpiritDepths.Runtime.Systems;
@@ -14,6 +15,12 @@ namespace SpiritDepths.Runtime.Gameplay
     /// </summary>
     public static class InputMapper
     {
+        /// <summary>
+        /// Whether game-screen keys, clicks and window keys are mapped at all. After the run ended (result screen) they are not:
+        /// no RunEnded rejection lines or reject sounds, no windows over the result (review pre-check; P14 owns that screen).
+        /// </summary>
+        public static bool AcceptsGameInput(SessionState state) => state != SessionState.RunEnded;
+
         /// <summary>Direction of the first pressed move key (arrows, WASD, QEZC, keypad 1–9 without 5); none → null.</summary>
         public static Dir? DirectionOf(InputFrame f)
         {

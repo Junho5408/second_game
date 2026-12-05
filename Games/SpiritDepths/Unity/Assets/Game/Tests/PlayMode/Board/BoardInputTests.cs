@@ -104,6 +104,69 @@ namespace SpiritDepths.Tests.PlayMode.Board
         }
 
         [Test]
+        public void F023_AC09_AnUnmappedKeyOrAClickOffTheMapAlsoStopsTravel()
+        {
+            // Review F2: InputReader reports keys without a GameKey, clicks outside the map and clicks on UI only as AnyPress.
+            GameApp app = AppRig.Boot();
+            GameSession s = Corridor(app);
+            app.ProcessFrame(InputFrame.Click(new Pos(15, 2)), 0f);
+            app.ProcessFrame(InputFrame.Empty, 1f);
+            Assert.AreEqual(SessionState.AutoActive, s.State);
+            Pos at = s.World.Hero.Pos;
+            GameTime t = s.World.Now;
+            app.ProcessFrame(InputFrame.AnyKey(), 0f);
+            Assert.AreEqual(SessionState.AwaitingCommand, s.State, "any press stops Travel");
+            Assert.AreEqual(AutoStopReason.Interrupted, s.LastResult.AutoStop);
+            for (int i = 0; i < 3; i++) app.ProcessFrame(InputFrame.Empty, 1f);
+            Assert.AreEqual(at, s.World.Hero.Pos, "no further step");
+            Assert.AreEqual(t, s.World.Now, "the press itself did nothing in the rules");
+        }
+
+        [Test]
+        public void F024_AnyPressAloneIsNotACommand()
+        {
+            GameApp app = AppRig.Boot();
+            GameSession s = Corridor(app, 6);
+            string before = s.Fingerprint();
+            Assert.IsNull(InputMapper.Map(InputFrame.AnyKey(), s.World));
+            app.ProcessFrame(InputFrame.AnyKey(), 0f);
+            Assert.AreEqual(before, s.Fingerprint());
+        }
+
+        [Test]
+        public void P12_NoGameInputAfterTheRunEnded()
+        {
+            // Pre-review: on the result screen keys and clicks are not mapped (no RunEnded reject line/sound, no windows).
+            Assert.IsFalse(InputMapper.AcceptsGameInput(SessionState.RunEnded));
+            Assert.IsTrue(InputMapper.AcceptsGameInput(SessionState.AwaitingCommand));
+            Assert.IsTrue(InputMapper.AcceptsGameInput(SessionState.AutoActive));
+            Assert.IsTrue(InputMapper.AcceptsGameInput(SessionState.AwaitingLearnChoice));
+            Assert.IsTrue(InputMapper.AcceptsGameInput(SessionState.AwaitingItemChoice));
+
+            // A real ended run needs a rule that can end it (burn ticks, P05); P12 alone has none — then this part is ignored.
+            GameApp app = AppRig.Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(6, 3);
+            b.Hero("puddlit", 1, 2, 2).Hp(1).Status("burn", 3);
+            GameSession s = AppRig.Attach(app, b);
+            for (int i = 0; i < 6 && s.State != SessionState.RunEnded; i++)
+            {
+                app.ProcessFrame(InputFrame.Key(GameKey.Space), 0f);
+                app.Services.Player.FinishAll();
+            }
+            if (s.State != SessionState.RunEnded) Assert.Ignore("no rule ends the run yet (burn = P05)");
+            app.ProcessFrame(InputFrame.Empty, 1f);
+            StepResult last = s.LastResult;
+            int rejects = app.Services.Sound.PlayCount("sfx_reject");
+            app.ProcessFrame(InputFrame.Key(GameKey.D), 0f);
+            app.ProcessFrame(InputFrame.Key(GameKey.Space), 0f);
+            app.ProcessFrame(InputFrame.Click(new Pos(3, 2)), 0f);
+            app.ProcessFrame(InputFrame.Key(GameKey.I), 0f);
+            Assert.AreSame(last, s.LastResult, "nothing was submitted");
+            Assert.AreEqual(rejects, app.Services.Sound.PlayCount("sfx_reject"), "no reject sound");
+        }
+
+        [Test]
         public void F023_TravelArrives()
         {
             GameApp app = AppRig.Boot();

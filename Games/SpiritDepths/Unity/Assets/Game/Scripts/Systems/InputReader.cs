@@ -58,7 +58,9 @@ namespace SpiritDepths.Runtime.Systems
             }
             float scroll = Input.mouseScrollDelta.y;
             int wheel = scroll > 0.01f ? 1 : scroll < -0.01f ? -1 : 0;
-            return new InputFrame(bits, hover, click, right, wheel);
+            // Any key or mouse button (also unmapped keys, clicks outside the map or on UI) stops Travel/Rest (review F2).
+            bool anyPress = Input.anyKeyDown;
+            return new InputFrame(bits, hover, click, right, wheel, anyPress);
         }
 
         private static ulong Key(KeyCode code, GameKey key) => Input.GetKeyDown(code) ? 1UL << (int)key : 0UL;

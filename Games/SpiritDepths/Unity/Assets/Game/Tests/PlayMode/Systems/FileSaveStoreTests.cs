@@ -214,6 +214,34 @@ namespace SpiritDepths.Tests.PlayMode.Systems
         }
 
         [Test]
+        public void L1_DeleteRunKeepsTheSaveWhenTheBakCannotBeDeleted()
+        {
+            // Review L1: deleting the target first and then failing on the .bak would let the next start restore the older .bak.
+            var fs = new FaultyFileSystem { FailDelete = path => path.EndsWith(".bak", StringComparison.Ordinal) };
+            var store = new FileSaveStore(_dir, fs);
+            store.WriteRun("current");
+            Write(Bak, "older");
+            LogAssert.Expect(LogType.Warning, new Regex(@"\[FileSaveStore\] delete failed"));
+            store.DeleteRun();
+            Assert.AreEqual("current", store.ReadRun(), "the target is kept while its .bak cannot go");
+            var reopened = new FileSaveStore(_dir);
+            Assert.AreEqual("current", reopened.ReadRun(), "never the older .bak");
+        }
+
+        [Test]
+        public void L1_DeleteRunRemovesBakFirst()
+        {
+            var deleted = new System.Collections.Generic.List<string>();
+            var fs = new FaultyFileSystem { FailDelete = path => { deleted.Add(Path.GetFileName(path)); return false; } };
+            var store = new FileSaveStore(_dir, fs);
+            store.WriteRun("save");
+            deleted.Clear();
+            store.DeleteRun();
+            CollectionAssert.AreEqual(new[] { "run.json.bak", "run.json.tmp", "run.json" }, deleted);
+            Assert.IsFalse(store.HasRun);
+        }
+
+        [Test]
         public void W3_04_DeleteProfileAlsoDeletesBak()
         {
             var store = new FileSaveStore(_dir);
@@ -255,6 +283,7 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             public Exception ReplaceError;
             public Exception ReadError;
             public Func<string, string, bool> FailMove;
+            public Func<string, bool> FailDelete;
             public int ReplaceCalls;
 
             public bool FileExists(string path) => _disk.FileExists(path);
@@ -280,7 +309,11 @@ namespace SpiritDepths.Tests.PlayMode.Systems
                 _disk.Move(source, destination);
             }
 
-            public void Delete(string path) => _disk.Delete(path);
+            public void Delete(string path)
+            {
+                if (FailDelete != null && FailDelete(path)) throw new IOException("injected delete failure");
+                _disk.Delete(path);
+            }
 
             public void CreateDirectory(string path) => _disk.CreateDirectory(path);
         }

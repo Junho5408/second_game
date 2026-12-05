@@ -11,12 +11,20 @@ namespace SpiritDepths.Runtime.Systems
     public readonly struct InputFrame
     {
         public InputFrame(ulong keyBits, Pos? hoverCell, Pos? clickCell, bool rightClick, int wheel)
+            : this(keyBits, hoverCell, clickCell, rightClick, wheel, false)
+        {
+        }
+
+        /// <param name="anyPress">Some key or mouse button went down this frame (also keys without a GameKey and clicks outside
+        /// the map or on UI) — review F2: such input must stop Travel/Rest too.</param>
+        public InputFrame(ulong keyBits, Pos? hoverCell, Pos? clickCell, bool rightClick, int wheel, bool anyPress)
         {
             KeyBits = keyBits;
             HoverCell = hoverCell;
             ClickCell = clickCell;
             RightClick = rightClick;
             WheelDelta = wheel;
+            AnyPress = anyPress;
         }
 
         public static InputFrame Empty => default;
@@ -32,8 +40,12 @@ namespace SpiritDepths.Runtime.Systems
 
         public static InputFrame Wheel(int delta) => new InputFrame(0UL, null, null, false, delta);
 
+        /// <summary>A key or mouse button with no game meaning (unmapped key, click outside the map or on UI): no command, but
+        /// it is input (stops Travel/Rest, fast-forwards playback).</summary>
+        public static InputFrame AnyKey() => new InputFrame(0UL, null, null, false, 0, true);
+
         /// <summary>One more key in the same frame.</summary>
-        public InputFrame With(GameKey key) => new InputFrame(KeyBits | Bit(key), HoverCell, ClickCell, RightClick, WheelDelta);
+        public InputFrame With(GameKey key) => new InputFrame(KeyBits | Bit(key), HoverCell, ClickCell, RightClick, WheelDelta, AnyPress);
 
         public bool Pressed(GameKey key) => key != GameKey.None && (KeyBits & (1UL << (int)key)) != 0;
 
@@ -49,8 +61,12 @@ namespace SpiritDepths.Runtime.Systems
 
         public int WheelDelta { get; }
 
-        /// <summary>A key, a click or the wheel — stops Travel/Rest (F-023 AC-09) and fast-forwards playback (F-024 AC-04).</summary>
-        public bool AnyInput => KeyBits != 0 || ClickCell.HasValue || WheelDelta != 0;
+        /// <summary>Some key or mouse button went down this frame (InputReader: Input.anyKeyDown), mapped or not.</summary>
+        public bool AnyPress { get; }
+
+        /// <summary>A key, a click, the wheel or any other press — stops Travel/Rest (F-023 AC-09 "아무 키/클릭") and fast-forwards
+        /// playback (F-024 AC-04).</summary>
+        public bool AnyInput => KeyBits != 0 || ClickCell.HasValue || WheelDelta != 0 || AnyPress;
 
         private static ulong Bit(GameKey key)
         {
@@ -68,7 +84,8 @@ namespace SpiritDepths.Runtime.Systems
             }
             if (ClickCell.HasValue) s += (RightClick ? "rclick " : "click ") + ClickCell.Value + " ";
             else if (HoverCell.HasValue) s += "hover " + HoverCell.Value + " ";
-            if (WheelDelta != 0) s += "wheel " + WheelDelta;
+            if (WheelDelta != 0) s += "wheel " + WheelDelta + " ";
+            if (AnyPress) s += "press";
             return s.TrimEnd() + ")";
         }
     }

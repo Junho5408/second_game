@@ -94,6 +94,12 @@ namespace SpiritDepths.Runtime.Systems
         /// <summary>How often an effect was requested (after the once-per-step filter), whether or not it was audible.</summary>
         public int PlayCount(string sfxId) => sfxId != null && _requests.TryGetValue(sfxId, out int n) ? n : 0;
 
+        /// <summary>AudioClips synthesised so far (effects and music).</summary>
+        public int ClipCount => _clips.Count;
+
+        /// <summary>PlayOneShot calls actually made (audible effects: volume &gt; 0, device available, clip synthesised).</summary>
+        public int OneShots { get; private set; }
+
         /// <summary>A new step starts playing: each effect may sound once again.</summary>
         public void BeginStep() => _thisStep.Clear();
 
@@ -129,7 +135,11 @@ namespace SpiritDepths.Runtime.Systems
         public void OnEvent(GameEvent e, World world)
         {
             if (e == null) return;
-            if (e is FloorEnteredEvent fe && world != null) PlayMusic(MusicFor(world, fe.IsBoss, fe.RegionId));
+            if (e is FloorEnteredEvent fe && world != null)
+            {
+                string music = MusicFor(world, fe.IsBoss, fe.RegionId);
+                if (music != null) PlayMusic(music);   // no music id → keep what plays (review L3)
+            }
             string id = SfxFor(e, world);
             if (id == null || !_thisStep.Add(id)) return;
             _requests[id] = PlayCount(id) + 1;
@@ -139,6 +149,7 @@ namespace SpiritDepths.Runtime.Systems
             try
             {
                 _sfx.PlayOneShot(clip, _sfxVolume);
+                OneShots++;
             }
             catch (Exception ex)
             {
@@ -146,7 +157,7 @@ namespace SpiritDepths.Runtime.Systems
             }
         }
 
-        /// <summary>Region music (boss floors: the boss track); null region → no change.</summary>
+        /// <summary>Region music (boss floors: the boss track); null when there is none — callers then keep the current music.</summary>
         public static string MusicFor(World world, bool boss, string regionId)
         {
             if (world == null) return null;
@@ -155,7 +166,7 @@ namespace SpiritDepths.Runtime.Systems
             return null;
         }
 
-        /// <summary>Loops the track (null stops). Same id again → keeps playing.</summary>
+        /// <summary>Loops the track (null stops explicitly; event-driven changes never pass null). Same id again → keeps playing.</summary>
         public void PlayMusic(string trackId)
         {
             if (string.Equals(trackId, CurrentMusic, StringComparison.Ordinal)) return;

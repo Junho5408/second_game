@@ -47,7 +47,7 @@ namespace SpiritDepths.Core.Media
             {
                 MusicVoice v = t.Voices[vi];
                 Pcg32 noise = Pcg32.Seed(NoiseSeed, 1000UL + (ulong)vi);
-                int q = 0;
+                long q = 0;
                 foreach (MusicNote note in v.Notes)
                 {
                     int s0 = (int)Math.Round(q * samplesPerQuarter);

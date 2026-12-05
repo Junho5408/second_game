@@ -114,6 +114,55 @@ namespace SpiritDepths.Tests.PlayMode.Board
         }
 
         [Test]
+        public void R004_RememberedDoorDoesNotShowAHiddenCreature()
+        {
+            // Review F3: a door that is remembered but not in view is drawn as remembered, whoever stands in it now.
+            GameApp app = AppRig.Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(10, 3);
+            b.Wall((5, 1), (5, 2), (5, 3));
+            b.Door((8, 2));
+            b.Hero("sparknut", 1, 2, 2);
+            int wild = b.Put("clodpup", 1, Side.Wild, 8, 2).Ai(WildAiState.Sleeping).Id;
+            GameSession s = AppRig.Attach(app, b);
+            BoardView board = app.Services.Board;
+            var door = new Pos(8, 2);
+            Assert.AreEqual(CellShade.Remembered, board.ShadeAt(door));
+            Texture2D tex = board.TerrainTexture;
+            Color32[] withCreature = tex.GetPixels32();
+            int painted = board.CellsPainted;
+
+            s.Testing.Remove(wild);   // the hidden creature leaves the door
+            board.SyncFromWorld(s.World);
+            Assert.AreEqual(painted, board.CellsPainted, "the remembered door is not repainted");
+            CollectionAssert.AreEqual(withCreature, tex.GetPixels32(), "and looks the same");
+        }
+
+        [Test]
+        public void DS31_FloorVariantsComeFromTheCosmeticStream()
+        {
+            // Review F4: (runSeed, Cosmetic, a = floor, 0), one Below(2) per cell in (y, x) order.
+            byte[] a = BoardView.FloorVariants(7u, 3, 12, 5);
+            byte[] again = BoardView.FloorVariants(7u, 3, 12, 5);
+            CollectionAssert.AreEqual(a, again, "same run and floor → same variants");
+            Pcg32 rng = Seeds.Create(7u, StreamKind.Cosmetic, 3, 0);
+            for (int i = 0; i < a.Length; i++) Assert.AreEqual(rng.NextBelow(2), a[i], "cell " + i);
+            CollectionAssert.Contains(a, (byte)0);
+            CollectionAssert.Contains(a, (byte)1);
+            CollectionAssert.AreNotEqual(a, BoardView.FloorVariants(7u, 4, 12, 5), "another floor differs");
+            CollectionAssert.AreNotEqual(a, BoardView.FloorVariants(8u, 3, 12, 5), "another run differs");
+
+            GameApp app = AppRig.Boot();
+            GameSession s = WalledRoom(app, true, out _);
+            byte[] expected = BoardView.FloorVariants(s.World.Run.Seed, s.World.Floor.Number, s.World.Floor.Grid.Width, s.World.Floor.Grid.Height);
+            for (int y = 0; y < s.World.Floor.Grid.Height; y++)
+            {
+                for (int x = 0; x < s.World.Floor.Grid.Width; x++)
+                    Assert.AreEqual(expected[y * s.World.Floor.Grid.Width + x], app.Services.Board.FloorVariant(new Pos(x, y)));
+            }
+        }
+
+        [Test]
         public void P12_SyncNullHidesEverything()
         {
             GameApp app = AppRig.Boot();

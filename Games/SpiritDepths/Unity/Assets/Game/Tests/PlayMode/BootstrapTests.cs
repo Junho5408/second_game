@@ -21,20 +21,22 @@ namespace SpiritDepths.Tests.PlayMode
         }
 
         /// <summary>
-        /// AD-24: a test Boot replaces whatever app exists (also the one Bootstrap booted with AppOptions.Default) and keeps
-        /// using the scene camera; the editor default store never points at persistentDataPath.
+        /// AD-24: a test Boot replaces an existing app (the one Bootstrap booted at play-mode start is usually gone by now — other
+        /// fixtures' TearDown shut it down — so this test boots the app to replace itself, review L4) and keeps using the scene
+        /// camera; the editor default store never points at persistentDataPath.
         /// </summary>
         [UnityTest]
-        public IEnumerator TestBootReplacesTheBootstrapApp()
+        public IEnumerator TestBootReplacesAnExistingApp()
         {
             yield return null;
-            GameApp before = GameApp.Current;
+            GameApp before = GameApp.Boot(AppOptions.ForTests());
+            Assert.IsNotNull(before);
             GameApp app = GameApp.Boot(AppOptions.ForTests());
             Assert.AreSame(app, GameApp.Current);
             Assert.AreNotSame(before, app);
             yield return null;
             Assert.AreSame(app, GameApp.Current);
-            Assert.IsTrue(before == null, "the previous app (if any) is gone");
+            Assert.IsTrue(before == null, "the replaced app is destroyed");
             Assert.IsNotNull(Camera.main, "the board uses the scene camera");
             Assert.AreNotEqual(Application.persistentDataPath, FileSaveStore.DefaultRoot());
         }

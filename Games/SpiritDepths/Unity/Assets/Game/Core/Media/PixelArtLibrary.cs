@@ -184,9 +184,10 @@ namespace SpiritDepths.Core.Media
                 rd.ItemId = null;
                 string sp = MediaReader.Index("", "sprites", si);
                 JsonValue s = sprites[si];
-                rd.Obj(s, sp, SpriteKeyNames);
+                if (s.Kind != JsonKind.Object) throw rd.Error(sp, "object expected");
                 string id = rd.Id(s, sp);
-                rd.ItemId = id;
+                rd.ItemId = id;   // later errors name the sprite (review L6)
+                rd.Obj(s, sp, SpriteKeyNames);
                 if (_byId.ContainsKey(id)) throw rd.Error(sp, "duplicate sprite id (ids are unique across files)");
                 int w = rd.Int(s, sp, "w", 1, MaxSize);
                 int h = rd.Int(s, sp, "h", 1, MaxSize);

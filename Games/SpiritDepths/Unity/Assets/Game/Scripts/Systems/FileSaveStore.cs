@@ -179,14 +179,34 @@ namespace SpiritDepths.Runtime.Systems
             }
         }
 
+        /// <summary>
+        /// .bak first, then .tmp, then the target, each on its own (review L1). If the .bak cannot be deleted the target is kept:
+        /// otherwise the next start's recovery would bring an older save back. A failed .tmp delete does not matter (a .tmp is
+        /// never trusted).
+        /// </summary>
         private void Delete(string name)
         {
             string target = PathOf(name);
             try
             {
-                _fs.Delete(target);
                 _fs.Delete(target + ".bak");
+            }
+            catch (Exception e) when (IsIoError(e))
+            {
+                Warn("delete", e);
+                return;
+            }
+            try
+            {
                 _fs.Delete(target + ".tmp");
+            }
+            catch (Exception e) when (IsIoError(e))
+            {
+                Warn("cleanup", e);
+            }
+            try
+            {
+                _fs.Delete(target);
             }
             catch (Exception e) when (IsIoError(e))
             {

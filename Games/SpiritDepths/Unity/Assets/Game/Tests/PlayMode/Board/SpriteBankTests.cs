@@ -77,6 +77,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             LogAssert.Expect(LogType.Warning, new Regex(@"\[SpriteBank\] picture 'creature_nope' missing"));
             Assert.IsNull(_bank.Get("creature_nope"));
             Assert.IsNull(_bank.Get("tile_moss_wall"), "second missing id: no second warning");
+            LogAssert.NoUnexpectedReceived();   // review L5
             CollectionAssert.Contains(_bank.MissingKeys, "creature_nope");
             CollectionAssert.Contains(_bank.MissingKeys, "tile_moss_wall");
             Sprite p = _bank.Placeholder(16, new Color32(0xF2, 0x6B, 0x3A, 0xFF), 'S');

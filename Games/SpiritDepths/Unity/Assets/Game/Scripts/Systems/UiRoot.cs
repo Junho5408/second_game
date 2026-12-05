@@ -11,7 +11,7 @@ namespace SpiritDepths.Runtime.Systems
     /// <para>Buttons (W3-08): an OnGUI press only remembers the pressed <see cref="UiItem"/> (<see cref="Press"/>); the next
     /// <c>GameApp.ProcessFrame</c> runs it first thing (<see cref="RunPendingPress"/>), so OnGUI never changes the model and a real
     /// click takes the same path as <see cref="Click"/>. The press is matched by reference, or — when the layer rebuilt its items —
-    /// by name, kind and rectangle, so unnamed buttons work too.</para>
+    /// by name, kind, rectangle and text, so unnamed buttons work too.</para>
     /// <para>Font size (W3-02): <see cref="FontSize"/> = round(<see cref="BaseFontSize"/> × max(0.75, min(w/1280, h/720))) for
     /// <see cref="ScreenSize"/>; the skin gets this value and applies only its per-style multipliers.</para>
     /// </summary>
@@ -163,7 +163,7 @@ namespace SpiritDepths.Runtime.Systems
         public bool HasPendingPress => _pressed != null;
 
         /// <summary>
-        /// GameApp.ProcessFrame calls this first: if a button was pressed and it (or an item with the same name, kind and rectangle
+        /// GameApp.ProcessFrame calls this first: if a button was pressed and it (or an item with the same name, kind, rectangle and text
         /// after a rebuild) is still a visible, enabled Button, run its OnClick and <see cref="Refresh"/>. Returns whether it ran.
         /// </summary>
         public bool RunPendingPress()

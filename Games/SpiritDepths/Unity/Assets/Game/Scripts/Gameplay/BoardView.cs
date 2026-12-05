@@ -53,6 +53,7 @@ namespace SpiritDepths.Runtime.Gameplay
         private FloorState _floor;
         private int _w, _h;
         private int[] _cellSig = new int[0];
+        private byte[] _variants = new byte[0];
         private float _animTime;
         private int _animFrame;
         private int _itemsShown;
@@ -143,7 +144,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 return;
             }
             FloorState f = w.Floor;
-            if (!ReferenceEquals(f, _floor) || f.Grid.Width != _w || f.Grid.Height != _h) PrepareTerrain(f);
+            if (!ReferenceEquals(f, _floor) || f.Grid.Width != _w || f.Grid.Height != _h) PrepareTerrain(f, w.Run.Seed);
             _terrain.enabled = true;
             PaintTerrain(w);
             SyncCreatures(w);
@@ -261,9 +262,38 @@ namespace SpiritDepths.Runtime.Gameplay
 
         // ------------------------------------------------------------------ terrain
 
-        private void PrepareTerrain(FloorState f)
+        /// <summary>Number of floor-tile variants (DS-31 floor_0, floor_1).</summary>
+        public const int FloorVariantCount = 2;
+
+        /// <summary>
+        /// Floor-tile variant per cell (index y × width + x) from the cosmetic stream (runSeed, Cosmetic, a = floor, 0) —
+        /// ARCHITECTURE §6.1, DS-31 "장식 흐름으로 고름". Drawn in (y, x) order, one Below(2) per cell, so the same run and floor
+        /// always look the same. Runtime only; the rules never read it.
+        /// </summary>
+        public static byte[] FloorVariants(uint runSeed, int floor, int width, int height)
+        {
+            if (width < 0 || height < 0) throw new ArgumentOutOfRangeException(width < 0 ? nameof(width) : nameof(height));
+            Pcg32 rng = Seeds.Create(runSeed, StreamKind.Cosmetic, floor, 0);
+            var v = new byte[width * height];
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++) v[y * width + x] = (byte)rng.NextBelow(FloorVariantCount);
+            }
+            return v;
+        }
+
+        /// <summary>The floor variant drawn at a cell of the current floor (0 outside / before a floor).</summary>
+        public int FloorVariant(Pos p)
+        {
+            if (_floor == null || !_floor.Grid.InBounds(p)) return 0;
+            int i = _floor.Grid.Index(p);
+            return i < _variants.Length ? _variants[i] : 0;
+        }
+
+        private void PrepareTerrain(FloorState f, uint runSeed)
         {
             _floor = f;
+            _variants = FloorVariants(runSeed, f.Number, f.Grid.Width, f.Grid.Height);
             int w = f.Grid.Width, h = f.Grid.Height;
             if (_tex == null || w != _w || h != _h)
             {
@@ -300,7 +330,8 @@ namespace SpiritDepths.Runtime.Gameplay
                 int sig = 0;
                 if (shade > 0)
                 {
-                    bool open = t == Tile.Door && w.CreatureAt(p) != null;
+                    // Only a door in view shows the creature standing in it; a remembered door stays as remembered (R-004, review F3).
+                    bool open = shade == 2 && t == Tile.Door && w.CreatureAt(p) != null;
                     TrapState trap = f.TrapAt(p);
                     int trapCode = trap != null && !trap.Hidden ? TrapCode(w.Content, trap.TrapId) : 0;
                     sig = (1 + (int)t) | (shade << 8) | (open ? 1 << 10 : 0) | (trapCode << 11);
@@ -326,7 +357,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 bool remembered = ((sig >> 8) & 3) == 1;
                 bool open = (sig & (1 << 10)) != 0;
                 int trapCode = sig >> 11;
-                uint[] px = TilePixels(palette, t, open, p);
+                uint[] px = TilePixels(palette, t, open, FloorVariant(p));
                 uint[] trap = trapCode > 0 ? TrapPixels(content, trapCode) : null;
                 for (int y = 0; y < CellPixels; y++)
                 {
@@ -351,11 +382,11 @@ namespace SpiritDepths.Runtime.Gameplay
             return region ?? "moss";
         }
 
-        private static string TileName(Tile t, bool open, Pos p)
+        private static string TileName(Tile t, bool open, int variant)
         {
             switch (t)
             {
-                case Tile.Floor: return ((p.X * 7 + p.Y * 13) & 1) == 0 ? "floor_0" : "floor_1";
+                case Tile.Floor: return variant == 0 ? "floor_0" : "floor_1";
                 case Tile.Door: return open ? "door_open" : "door_closed";
                 case Tile.TallGrass: return "grass_tall";
                 case Tile.ShortGrass: return "grass_short";
@@ -369,9 +400,9 @@ namespace SpiritDepths.Runtime.Gameplay
             }
         }
 
-        private uint[] TilePixels(string palette, Tile t, bool open, Pos p)
+        private uint[] TilePixels(string palette, Tile t, bool open, int variant)
         {
-            string key = SpriteKeys.Tile(palette, TileName(t, open, p));
+            string key = SpriteKeys.Tile(palette, TileName(t, open, variant));
             if (_tilePixels.TryGetValue(key, out uint[] cached)) return cached;
             uint[] px = _sprites.RenderPixels(key, 0, out int w, out int h);
             if (px == null || w != CellPixels || h != CellPixels) px = PlaceholderTile(t, open);

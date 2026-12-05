@@ -141,7 +141,6 @@ namespace SpiritDepths.Tests.Media
             Assert.AreEqual("file[0]", e.File);
         }
 
-        [TestCase("{\"id\": \"Bad\", \"w\": 1, \"h\": 1, \"frames\": [[\"k\"]]}", -1, TestName = "DS30_Error_IdFormat")]
         [TestCase("{\"id\": \"a\", \"w\": 1, \"h\": 1, \"frames\": [[\"k\"]], \"x\": 1}", -1, TestName = "DS30_Error_UnknownSpriteKey")]
         [TestCase("{\"id\": \"a\", \"w\": 0, \"h\": 1, \"frames\": [[\"k\"]]}", -1, TestName = "DS30_Error_WidthZero")]
         [TestCase("{\"id\": \"a\", \"w\": 1, \"h\": 65, \"frames\": [[\"k\"]]}", -1, TestName = "DS30_Error_HeightTooLarge")]
@@ -154,9 +153,18 @@ namespace SpiritDepths.Tests.Media
         public void DS30_SpriteErrorsNameTheSpriteAndRow(string sprite, int row)
         {
             MediaException e = Fails(Art(Palette, sprite));
-            if (e.SpriteId != null) StringAssert.Contains(e.SpriteId, e.Message);
+            Assert.AreEqual("a", e.SpriteId, "every error after the id is read names the sprite (review L6)");
+            StringAssert.Contains("(a)", e.Message);
             Assert.AreEqual(row, e.Row);
-            if (row >= 0) Assert.AreEqual("a", e.SpriteId);
+        }
+
+        [Test]
+        public void DS30_Error_IdFormat()
+        {
+            MediaException e = Fails(Art(Palette, "{\"id\": \"Bad\", \"w\": 1, \"h\": 1, \"frames\": [[\"k\"]]}"));
+            Assert.IsNull(e.SpriteId, "an invalid id is not used as the sprite name");
+            Assert.AreEqual(-1, e.Row);
+            StringAssert.Contains("Bad", e.Message);
         }
 
         [Test]

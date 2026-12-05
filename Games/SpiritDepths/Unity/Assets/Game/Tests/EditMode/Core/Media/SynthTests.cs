@@ -187,6 +187,15 @@ namespace SpiritDepths.Tests.Media
         }
 
         [Test]
+        public void DS32_HugeNoteLengthsCannotWrapTheBeatSum()
+        {
+            // Review L2: four tokens of 2^30 beats (2^32 quarters each) once wrapped the int sum back to the right total.
+            const string notes = "C4/1073741824 C4/1073741824 C4/1073741824 C4/1073741824 C4/4";
+            MediaException e = Assert.Throws<MediaException>(() => AudioLibrary.Parse(null, OneTrack(OkTrackFields, "{\"wave\": \"sine\", \"gain\": 0.5, \"notes\": \"" + notes + "\"}")));
+            StringAssert.Contains("longer than the loop", e.Message);
+        }
+
+        [Test]
         public void DS32_ValidTrackParses()
         {
             Assert.DoesNotThrow(() => AudioLibrary.Parse(null, OneTrack(OkTrackFields, OkVoice)));

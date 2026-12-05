@@ -145,14 +145,24 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             LogAssert.Expect(LogType.Warning, new Regex("two visible buttons are named 'dup'"));
             ui.Refresh();
             ui.Refresh();
+            LogAssert.NoUnexpectedReceived();   // the second Refresh does not warn again (review L5)
         }
 
+        /// <summary>
+        /// _Part (review L7b): only the model side — an explicit null skin stays null and the replaced skin is released. That
+        /// OnGUI then draws with the built-in box/label/button styles cannot run in the batch-mode editor (no OnGUI); it is
+        /// checked on the CI player capture (ShotTour "board": the temporary screen labels use the built-in path until P14).
+        /// </summary>
         [Test]
-        public void AD32_NullSkinIsTheBuiltInPath()
+        public void AD32_NullSkinIsTheBuiltInPath_Part()
         {
             UiRoot ui = NewRoot();
+            var skin = new FakeSkin();
+            ui.Skin = skin;
             ui.Skin = null;   // W3-03: explicit, independent of what the installs put in
             Assert.IsNull(ui.Skin);
+            Assert.AreEqual(1, skin.Releases, "the replaced skin is released");
+            Assert.DoesNotThrow(() => ui.Refresh());
         }
 
         [UnityTest]

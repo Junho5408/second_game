@@ -8,6 +8,7 @@ using SpiritDepths.Core.Testing;
 using SpiritDepths.Core.Util;
 using SpiritDepths.Runtime.Systems;
 using UnityEngine;
+using SessionSettings = SpiritDepths.Core.Session.Settings;
 
 namespace SpiritDepths.Tests.PlayMode.Systems
 {
@@ -96,38 +97,103 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             none.Destroy();
         }
 
+        /// <summary>Inline DS-32 recipes for the effects a walk produces (P13 data is not needed — review F1).</summary>
+        private const string WalkSfx =
+            "{\"version\": 1, \"sounds\": [" +
+            "{\"id\": \"sfx_move\", \"volume\": 0.4, \"layers\": [{\"wave\": \"noise\", \"start\": 0, \"length\": 0.04, \"attack\": 0.002, \"release\": 0.03, \"gain\": 0.5}]}," +
+            "{\"id\": \"sfx_reject\", \"volume\": 0.5, \"layers\": [{\"wave\": \"square\", \"freq\": [200, 100], \"start\": 0, \"length\": 0.08, \"attack\": 0, \"release\": 0.02, \"gain\": 0.5}]}" +
+            "]}";
+
+        private enum SoundCondition
+        {
+            On,
+            VolumeZero,
+            Unavailable,
+        }
+
         [Test]
         public void F024_AC06_ResultsAreTheSameWithSoundOffOrUnavailable()
         {
-            string withSound = RunSequence(s => s.SetVolumes(80, 80), out string posA, out int hpA, out int timeA);
+            SoundRun on = RunSequence(SoundCondition.On);
             GameApp.Shutdown();
-            string without = RunSequence(s =>
+            SoundRun zero = RunSequence(SoundCondition.VolumeZero);
+            GameApp.Shutdown();
+            SoundRun none = RunSequence(SoundCondition.Unavailable);
+
+            foreach (SoundRun r in new[] { on, zero, none })
             {
-                s.SetVolumes(0, 0);
-                s.ForceUnavailable();
-            }, out string posB, out int hpB, out int timeB);
-            Assert.AreEqual(withSound, without, "same state fingerprint");
-            Assert.AreEqual(posA, posB);
-            Assert.AreEqual(hpA, hpB);
-            Assert.AreEqual(timeA, timeB);
+                Assert.Greater(r.MoveRequests, 0, r.Condition + ": hero steps asked for sfx_move");
+            }
+            Assert.Greater(on.Clips, 0, "sound on: a clip was really synthesised from the inline recipe");
+            Assert.Greater(on.OneShots, 0, "sound on: PlayOneShot was really called");
+            Assert.AreEqual(0, zero.OneShots, "volume 0 (profile settings 0/0 applied by AttachHost) plays nothing");
+            Assert.AreEqual(0, none.OneShots, "no device plays nothing");
+
+            foreach (SoundRun r in new[] { zero, none })
+            {
+                Assert.AreEqual(on.Fingerprint, r.Fingerprint, r.Condition + ": same state fingerprint");
+                Assert.AreEqual(on.Pos, r.Pos, r.Condition + ": same position");
+                Assert.AreEqual(on.Hp, r.Hp, r.Condition + ": same HP");
+                Assert.AreEqual(on.Quarters, r.Quarters, r.Condition + ": same time");
+            }
         }
 
-        private static string RunSequence(System.Action<SoundBoard> sound, out string pos, out int hp, out int quarters)
+        private sealed class SoundRun
         {
-            GameApp app = AppRig.Boot();
-            sound(app.Services.Sound);
-            GameSession s = Room(app, out _);
-            GameKey[] keys = { GameKey.D, GameKey.D, GameKey.Space, GameKey.S, GameKey.A, GameKey.Num5, GameKey.E, GameKey.R };
+            public SoundCondition Condition;
+            public string Fingerprint, Pos;
+            public int Hp, Quarters, MoveRequests, Clips, OneShots;
+        }
+
+        private static SoundRun RunSequence(SoundCondition condition)
+        {
+            AppOptions o = AppOptions.ForTests();
+            o.Audio = AudioLibrary.Parse(WalkSfx, null);
+            GameApp app = GameApp.Boot(o);
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(8, 3);
+            b.Hero("sparknut", 1, 1, 2);
+            GameSession s = b.Build();
+            GameHost host = GameHost.Attach(s, new MemorySaveStore());
+            // The sound condition is set up after/through AttachHost, which applies the profile settings (review F1).
+            if (condition == SoundCondition.VolumeZero) host.UpdateSettings(new SessionSettings(0, 0, false, false));
+            app.AttachHost(host);
+            SoundBoard sound = app.Services.Sound;
+            if (condition == SoundCondition.Unavailable) sound.ForceUnavailable();
+
+            GameKey[] keys = { GameKey.D, GameKey.D, GameKey.Space, GameKey.S, GameKey.A, GameKey.Num5, GameKey.E, GameKey.Up, GameKey.R };
             foreach (GameKey k in keys)
             {
                 app.ProcessFrame(InputFrame.Key(k), 0.05f);
                 for (int i = 0; i < 3; i++) app.ProcessFrame(InputFrame.Empty, 0.2f);
             }
             app.Services.Player.FinishAll();
-            pos = s.World.Hero.Pos.ToString();
-            hp = s.World.Hero.Hp;
-            quarters = s.World.Now.Quarters;
-            return s.Fingerprint();
+            return new SoundRun
+            {
+                Condition = condition,
+                Fingerprint = s.Fingerprint(),
+                Pos = s.World.Hero.Pos.ToString(),
+                Hp = s.World.Hero.Hp,
+                Quarters = s.World.Now.Quarters,
+                MoveRequests = sound.PlayCount("sfx_move"),
+                Clips = sound.ClipCount,
+                OneShots = sound.OneShots,
+            };
+        }
+
+        [Test]
+        public void L3_EventWithoutMusicKeepsTheCurrentMusic()
+        {
+            GameApp app = AppRig.Boot();
+            World w = Room(app, out _).World;
+            _go = new GameObject("SoundTest");
+            var board = new SoundBoard(_go, null);
+            board.PlayMusic("bgm_test");
+            board.OnEvent(new FloorEnteredEvent(GameTime.Zero, 2, "no_such_region", false, new Pos(1, 1)), w);
+            Assert.AreEqual("bgm_test", board.CurrentMusic, "no music id → the current music stays (review L3)");
+            board.OnEvent(new FloorEnteredEvent(GameTime.Zero, 2, w.Content.Regions[0].Id, false, new Pos(1, 1)), w);
+            Assert.AreEqual(w.Content.Regions[0].MusicId, board.CurrentMusic);
+            board.Destroy();
         }
     }
 }

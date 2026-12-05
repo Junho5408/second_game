@@ -589,7 +589,7 @@ public enum EventKind { /* 아래 표의 클래스 이름에서 "Event" 접미�
 | `CommandRejectedEvent` | `Command Command, RejectReason Reason` | 거부 (로그용) |
 | `AutoStoppedEvent` | `AutoStopReason Reason` | Travel/Rest 멈춤. `AutoStopReason { NewWildSeen = 1, WildAdjacent = 2, PartyHurt = 3, LightBand = 4, GrowthOrChoice = 5, TrapEvent = 6, NoStep = 7, Arrived, RestFull, RestLimit, Interrupted }`(1~7 = F-023 조건 번호) |
 | `GuideTriggeredEvent` | `string GuideId` | 호스트 관찰자(P11)가 덧붙임 |
-| `LogLineEvent` | `string Text, LogCategory Category` | `LogWriter`가 단계 끝에 덧붙임 |
+| `LogLineEvent` | `string Text, LogCategory Category` | `LogWriter`가 단계 끝에 덧붙임. 줄을 내지 않는 종류·조건(`LogWriter.SilentKinds` 등)은 IC-09c "로그 침묵 규칙" |
 
 보조 열거형(같은 네임스페이스, 전체 멤버·순서 = 코드. 값은 선언 순서의 기본값 0, 1, …이며 `AutoStopReason`만 명시 값):
 
@@ -1260,13 +1260,37 @@ public sealed class TerrainStatSource : IStatModifierSource      // 상태 없�
 
 ### IC-09b 이동 (`SpiritDepths.Core.Rules.Movement`, P04)
 
+시그니처·동작은 승인된 P04 구현(SPIRITDEPTHS-006, 리뷰 006 "계약 갱신 필요" 1~7)에서 옮겼다(SPIRITDEPTHS-022).
+
 ```csharp
 // ActionKind는 State(IC-08)에 있다.
+public static class RuleCosts                                   // 명령 기본 비용(0.25 단위)과 R-002 속도 상수. CODING_CONVENTION §1.6
+{                                                               // Session이 아니라 여기 있는 이유: P05 이후 규칙 모듈은 Rules/Movement는 볼 수 있지만
+                                                                // Session은 볼 수 없다(ARCHITECTURE §2.1) — 모두 ActionClock으로 같은 비용을 쓴다 (리뷰 006 contract-07)
+    public const int Move = 4;                                   // 이동·자리 바꿈 1.0
+    public const int Attack = 4;                                 // Move 명령의 기본 공격 1.0
+    public const int UseMove = 4;
+    public const int Wait = 4;
+    public const int PickUp = 4;
+    public const int UseItem = 4;
+    public const int Throw = 4;
+    public const int Drop = 4;
+    public const int Equip = 4;
+    public const int Search = 8;                                 // 2.0
+    public const int Free = 0;                                   // 시각 0 명령(Descend·파티 명령·Release·LearnChoice·ChooseItemTarget)
+    public const int FastMovePercent = 50;                       // R-002: 빠른 종의 ActionKind.Move만 50%
+    public const int PercentBase = 100;                          // 100% = 비용 그대로
+}
+
 public static class ActionClock
 {
-    /// NextTime += baseQuarters × (빠른 종 && kind==Move ? 50 : 100)% × Status.CostPercent(c, kind)% (모두 정수, 0.25 단위로 나누어떨어짐 보장)
+    /// NextTime += baseQuarters × speed% × status% / (PercentBase × PercentBase).
+    ///   speed% = (c.Species.Fast && kind == ActionKind.Move) ? RuleCosts.FastMovePercent : RuleCosts.PercentBase
+    ///   status% = w.Rules.Status.CostPercent(w, c, kind)
+    /// 정수만(분자 long). 나누어떨어지지 않으면(0.25 단위가 아님) InvalidOperationException(콘텐츠·규칙 버그 — AD-02).
+    /// w·c null → ArgumentNullException, baseQuarters < 0 → ArgumentOutOfRangeException, status% < 0 → InvalidOperationException
     public static void Spend(World w, Creature c, int baseQuarters, ActionKind kind);
-    public static void Wait(World w, Creature c);                // 1.0 기다리기
+    public static void Wait(World w, Creature c);                // = Spend(w, c, RuleCosts.Wait, ActionKind.Wait)
 }
 
 public static class MovePolicy                                  // C-05 / AD-09
@@ -1282,61 +1306,131 @@ public static class MovementRules                               // 이름이 Mov
     public static void HeroMove(World w, Dir d);                 // 빈 칸 → Step, 동료 → Swap, 야생 → w.Rules.Combat.Bump
     public static bool Step(World w, Creature c, Dir d);         // AI용 한 걸음(검사 포함). 문·풀·물·리스너 처리, 시각은 호출자가 ActionClock
     public static void Teleport(World w, Creature c, Pos to);    // 순간이동: 도착 칸에서 들어섬 처리 전체(아래 순서, MoveKind.Teleport)
-    public static StepDecision Approach(World w, Creature c, Pos goal, Func<Pos, bool> policy);   // StepPlanner 감싸기
+    public static StepDecision Approach(World w, Creature c, Pos goal, Func<Pos, bool> policy);   // StepPlanner 감싸기.
+                                                                 // goalHasBlockingCreature = goal에 c가 아닌 생물이 있고 policy(goal)가 true
     public static void PlaceArrivals(World w);                   // R-019: 주인공 = 입구, 동료 영입 순으로 후보 칸
 }
 ```
 
 - 칸에 들어설 때 처리 순서(`Step`/`Swap`/`Teleport` 공통): 위치 변경 → 문 열림·닫힘(이전 칸 문이 비면 닫힘) → 키 큰 풀 → 짧은 풀 → 얕은 물(그을음 제거: `w.Rules.Status.Remove(w, c, "burn", RemoveReason.Water)`) → 파티 시야 갱신 → `MovementListeners`(함정 → 샘터 → 수동 발견).
+- **BFS 버퍼(리뷰 006 contract-09, 미해결)**: ARCHITECTURE §11은 `World`가 가진 재사용 `DistanceField`를 요구하지만 IC-07(P03)에는 아직 없다. 그래서 현재 `Approach`는 호출마다 `new DistanceField(W, H)`를 할당한다(`PlaceArrivals`도 층 도착마다 하나). P03 소유 후속 작업이 `internal DistanceField World.PathBuffer`를 IC-07에 추가하면 `Approach`가 그것을 쓰도록 바꾼다(공개 시그니처 변화 없음). 그때까지의 편차는 DECISIONS에 기록한다(Orchestrator).
 - **리스너 루프 중단 규칙(AD-26, 리뷰 002 M-09)**: 리스너 하나가 끝날 때마다 `c`가 아직 살아 있고, `c.Pos == to`이고, 런이 끝나지 않았는지 본다. 하나라도 아니면 남은 리스너를 부르지 않는다. 순간이동 함정이 리스너 안에서 `Teleport`를 부르면 도착 칸에서 들어섬 처리 전체(리스너 포함)가 **중첩으로 한 번** 돌고, 바깥 루프는 그 뒤 위치가 `to`가 아니므로 멈춘다. 그래서 샘터·수동 발견은 도착 칸에서만, 각각 한 번만 일어난다(R-025 "순간이동이면 도착 칸에서"). 리스너는 기준 칸으로 언제나 `c.Pos`(= 그 호출의 `to`)를 쓴다.
 
 ### IC-09c 세션 (`SpiritDepths.Core.Session`, P04)
 
+시그니처·동작은 승인된 P04 구현(SPIRITDEPTHS-006, 리뷰 006 "계약 갱신 필요" 1~7)에서 옮겼다(SPIRITDEPTHS-022).
+
 ```csharp
 public enum SessionState { AwaitingCommand, AwaitingLearnChoice, AwaitingItemChoice, AutoActive, RunEnded }
 
-public sealed class StepResult
+public sealed class StepResult                                   // 생성자는 internal (세션·호스트만 만든다)
 {
     public bool Accepted { get; }
-    public RejectReason Reject { get; }
-    public IReadOnlyList<GameEvent> Events { get; }              // 시간순. 거부면 [CommandRejected, LogLine]
-    public SessionState State { get; }
-    public AutoStopReason? AutoStop { get; }
-    internal void Append(GameEvent e);                           // 호스트 관찰자 전용(Guide·Log)
+    public RejectReason Reject { get; }                          // 받아들여지면 None
+    public IReadOnlyList<GameEvent> Events { get; }              // 시간순. 구성은 아래 "StepResult.Events 구성"
+    public SessionState State { get; }                           // 이 결과 뒤 세션 상태. 호스트는 자동 행동 진행 여부를 이것(AutoActive)으로 판단한다
+    public AutoStopReason? AutoStop { get; }                     // 이 결과에서 멈춘 Travel/Rest의 이유. 멈춘 것이 없으면 null (아래)
+    internal void Append(GameEvent e);                           // 호스트 관찰자 전용(Guide·Log). null → ArgumentNullException
+    internal static StepResult Combine(IReadOnlyList<StepResult> parts);   // 여러 단계를 하나로(RunAuto·시험 훅): 이벤트 이어 붙임,
+                                                                 // Accepted = 모두 받아들여짐, Reject = 첫 거부, State·AutoStop = 마지막 단계의 것
 }
 
 public sealed class GameSession
 {
-    public static GameSession NewRun(ContentDb db, uint seed, string starterId, RuleSet rules = null);   // 1층 생성·도착까지 (Start 포함)
-    public static GameSession FromWorld(World w);                // 세이브 복원·시험 구성용 (시작하지 않음)
+    public static GameSession NewRun(ContentDb db, uint seed, string starterId, RuleSet rules = null);   // 1층 생성·도착까지 (Start 포함, 결과 = LastResult).
+                                                                 // rules null → RuleSetFactory.CreateDefault(). 스타터가 아닌 종 → ArgumentException
+    public static GameSession FromWorld(World w);                // 세이브 복원·시험 구성용 (시작하지 않음). w null → ArgumentNullException
     public World World { get; }
     public SessionState State { get; }
-    public StepResult LastResult { get; }                        // 가장 최근 Start/Submit/Continue의 결과
+    public StepResult LastResult { get; }                        // 가장 최근 Start/Submit/Continue(그리고 StopAuto·시험 훅)의 결과. Start 전 null
     public StepResult Start();                                   // 첫 진행(주인공 입력까지). 두 번 부르면 InvalidOperationException
-    public StepResult Submit(Command c);                         // AutoActive 중이면 StopAuto 후 처리
-    public StepResult Continue();                                // AutoActive가 아니면 InvalidOperationException
-    public StepResult RunAuto(int maxSteps = 10000);             // Continue 반복 (봇·시험)
-    public void StopAuto();                                      // 자동 행동 취소(상태 변화 없음, 이벤트 AutoStopped(Interrupted))
+    public StepResult Submit(Command c);                         // AutoActive 중이면 먼저 자동 행동을 멈춘다(아래). Start 전 → InvalidOperationException, c null → ArgumentNullException
+    public StepResult Continue();                                // 다음 Travel/Rest 한 단계. AutoActive가 아니면 InvalidOperationException.
+                                                                 // Travel 다음 걸음이 없으면 AutoStopped(NoStep)으로 멈춘다(시각 흐름 없음)
+    public StepResult RunAuto(int maxSteps = 10000);             // AutoActive인 동안 Continue 반복(최대 maxSteps). 결과 = 그 단계들의 Combine.
+                                                                 // 한 번도 안 돌면 LastResult. maxSteps < 0 → ArgumentOutOfRangeException
+    public void StopAuto();                                      // 자동 행동 취소: World 변화 없음, State = AwaitingCommand,
+                                                                 // LastResult = [AutoStopped(Interrupted), LogLine] (Accepted, AutoStop = Interrupted). 자동 행동이 없으면 아무 일도 없음
     public string Fingerprint();                                 // = WorldJson.Encode(World) (P03) — 시험 상태 비교용
-    public SessionTestHooks Testing { get; }                     // IC-13 (Session → Testing의 유일한 예외, CODING_CONVENTION §1.2)
+    public SessionTestHooks Testing { get; }                     // IC-13, 처음 쓸 때 만든다 (Session → Testing의 유일한 예외, CODING_CONVENTION §1.2)
 }
 
-public sealed class FallbackFloorBuilder : IFloorBuilder         // P04: 생성 모듈 전 임시. 9×9 방(입구 (1,1), 내려가는 계단 (9,9)), 야생·아이템 없음
-{ }
+public sealed class FallbackFloorBuilder : IFloorBuilder         // P04: 생성 모듈 전 임시. 상태 없음
+{
+    public const int RoomSize = 9;                               // 방 내부 크기 (격자 11×11 = 방 + 둘레 벽 1칸)
+    public void SetupRun(World w);                               // 아무것도 안 함 (w null → ArgumentNullException)
+    public FloorState Build(World w, int floor);                 // 9×9 방, 입구(올라가는 계단) (1,1). 내려가는 계단 (9,9)은 floor < floors.json 최대 층일 때만
+                                                                 // (마지막 층에는 없음 — R-019 "10층은 없음"). 야생·아이템·함정 없음, 재출현 꺼짐, ArrivalTime = w.Now.
+                                                                 // 지역·종류 = floors.json의 그 층(없는 층 → 첫 지역, Normal). floor < 1 → ArgumentOutOfRangeException
+}
 
 public static class LogWriter
 {
-    public static IReadOnlyList<LogLineEvent> Describe(World w, IReadOnlyList<GameEvent> stepEvents);   // 이벤트 → 한국어 줄 (R-030, IP 문구)
+    public static readonly IReadOnlyList<EventKind> SilentKinds; // 줄을 만들지 않는 종류: CreatureMoved, DoorChanged, TileChanged, VisionChanged,
+                                                                 // StatusTicked, GuideTriggered, LogLine
+    public static IReadOnlyList<LogLineEvent> Describe(World w, IReadOnlyList<GameEvent> stepEvents);   // 이벤트 → 한국어 줄 (R-030, IP 문구).
+                                                                 // 이벤트 순서대로, 줄의 시각 = 그 이벤트의 시각. w·stepEvents null → ArgumentNullException.
+                                                                 // 규칙이 없는 EventKind → ArgumentOutOfRangeException
+    internal static IReadOnlyList<LogLineEvent> Describe(World w, IReadOnlyList<GameEvent> stepEvents, CreatureNames atStepStart);   // 세션용 (아래 "생물 이름")
 }
-public static class Texts                                       // 한국어 고정 문구 (로그·거부 사유)
+
+internal sealed class CreatureNames                              // 단계 시작 시점 생물 Id → (종, 편). 세션 전용, 저장하지 않음 (리뷰 006 F2)
+{
+    internal static CreatureNames Take(World w);                 // 지금 World의 모든 생물
+    internal CreatureNames Copy();
+    internal bool TryGet(int id, out string speciesId, out Side side);
+    internal void After(GameEvent e);                            // 그 이벤트의 줄을 쓴 뒤 신원 변화 반영: Evolved → 새 종, 성공한 RecruitAttempted → Ally,
+                                                                 // CreatureSpawned·CreatureFainted → 그 이벤트의 종·편
+}
+
+public static class Texts                                       // 한국어 고정 문구 (로그·거부 사유·사인, CODING_CONVENTION §1.7)
 {
     public const string Strong = "상성 유리!";
     public const string Weak = "상성 불리…";
     public const string Immune = "면역";
-    public static string Reject(RejectReason r);                 // 거부 사유 한 줄 (F-024 AC-03)
-    public static string DeathCause(World w, …);                 // "흙강아지 · 기본 공격", "빛이 꺼짐", "가시 함정", "그을음"
+    public const string LightOut = "빛이 꺼짐";                  // 빛이 다해 쓰러진 사인 (R-011, R-027)
+    public const string Unknown = "알 수 없음";                  // 알 수 없는 공격자·원인
+    public static string Reject(RejectReason r);                 // 거부 사유 한 줄 (F-024 AC-03). None → 빈 문자열, 정의 밖 값 → ArgumentOutOfRangeException
+    public static string DeathCause(World w, HpCause cause, Creature source, string detailId);   // R-027 마지막 피해의 사인 (아래 표). w null → ArgumentNullException
+    public static string ItemName(World w, string itemId);       // 보이는 아이템 이름(R-023): 미확인이면 배정된 색·문양 + "이슬"/"부적"("붉은 이슬", "별 부적"),
+                                                                 // 배정 전이면 "이슬"/"부적", 확인됐거나 미확인 종류가 아니면 진짜 이름. 모르는 Id → 그대로(null → Unknown)
+    // internal: 조사 IGa(이/가)·EulReul(을/를)·EunNeun(은/는)·EuroRo(으로/로), HasFinal(받침 판정) — Session 안에서만
 }
 ```
+
+**`Texts.DeathCause` 인자 뜻** (리뷰 006 contract-08a — 사인을 만드는 규칙 모듈이 이 표대로 인자를 넘긴다):
+
+| `cause` | `source` | `detailId` | 결과 |
+|---|---|---|---|
+| `Attack`, `Drain` | 공격한 생물(null 가능) | 쓴 기술 Id(기본 공격 포함, null 가능) | `"<source 종 이름> · <기술 이름>"` 예 "흙강아지 · 기본 공격". source null → 앞쪽 `Unknown`, detailId null·모르는 Id → 뒤쪽 `Unknown` |
+| `Burn` | 쓰지 않음 | 쓰지 않음 | `burn` 상태 이름("그을음"), 콘텐츠에 없으면 `Unknown` |
+| `Light` | 쓰지 않음 | 쓰지 않음 | `LightOut` ("빛이 꺼짐") |
+| `Trap` | 쓰지 않음 | 함정 Id | 함정 이름("가시 함정"), null·모르는 Id → `Unknown` |
+| 그 밖 | 있으면 그 종 이름 | 쓰지 않음 | source 종 이름, source null → `Unknown` |
+
+- **호출 경로 미결**: `Texts`는 Session에 있는데, 사인을 만드는 P05(Combat 쓰러짐)·P09(Traps·Survival)는 ARCHITECTURE §2.1상 Session을 참조할 수 없다. 이 문서는 시그니처·의미만 확정한다. 규칙 모듈이 이 함수를 부르는 경로(위치 이동 또는 RuleSet 경유)는 별도 architect 결정으로 정한다(SPIRITDEPTHS-022 보고 참조) — 그 전에 P05/P09가 `using SpiritDepths.Core.Session`을 추가하지 않는다.
+
+**`StepResult.Events` 구성** (리뷰 006 X-02·contract-10):
+
+| 경우 | `Events` | `Accepted` | `State` | `AutoStop` |
+|---|---|---|---|---|
+| 거부 | `[CommandRejected, LogLine]` | false | 그대로 | null |
+| 자동 행동 중 Submit, 거부 | `[AutoStopped(Interrupted), CommandRejected, LogLine(중단 줄), LogLine(거부 줄)]` | false | `AwaitingCommand` | `Interrupted` |
+| 받아들여짐 | `[단계 이벤트…, LogLine(단계 줄)…]` | true | 진행 후 상태 | 이번 단계에서 멈춘 자동 행동의 이유, 없으면 null |
+| 자동 행동 중 Submit, 받아들여짐 | `[AutoStopped(Interrupted), 단계 이벤트…, LogLine(중단 줄), LogLine(단계 줄)…]` — 중단 줄은 단계 이벤트 뒤, 단계 줄 앞 | true | 진행 후 상태 | 새 명령이 이번 단계에서 멈춘 자동 행동의 이유, 없으면 `Interrupted` |
+| `StopAuto()` (`LastResult`) | `[AutoStopped(Interrupted), LogLine]` | true | `AwaitingCommand` | `Interrupted` |
+
+- `AutoStop` = **이번 결과에서 멈춘** 자동 행동의 이유다. Submit이 새 Travel/Rest를 시작해 그 단계 뒤에도 계속되면 `AutoStop = Interrupted`(앞의 것이 멈췄으므로)이고 `State = AutoActive`다. 그래서 호스트·Runtime은 자동 행동이 진행 중인지를 `AutoStop`이 아니라 **`State == AutoActive`**로 판단한다.
+- **World.Log에 넣지 않는 줄**: 거부 줄, `StopAuto` 줄, Submit 중단 줄은 결과(`Events`)에만 있고 `World.Log`에는 넣지 않는다(지문 불변 — R-029). 받아들여진 단계의 줄만 `World.Log`에 쌓인다.
+- 호스트 관찰자(`IStepObserver`)는 그 뒤에 `GuideTriggered`·`LogLine`을 `Append`로 덧붙일 수 있다.
+
+**로그 침묵 규칙** (리뷰 006 contract-08b, `LogWriter`): 모든 R-030 판정은 줄을 하나 이상 낸다. 줄을 내지 않는 것은 다음뿐이다.
+- `SilentKinds`의 종류 전부(연출 전용이거나 같은 단계의 다른 이벤트가 이미 기록함).
+- 조건부: `HpChanged`의 `Cause == Attack`(피해는 `AttackResolved` 줄에 있음) 또는 `Delta == 0`; `StatusResisted`의 `Weaker`(IC-05 "로그 없음"); `CreatureRemoved`의 `SummonDispelled`가 아닌 것(`Fainted`·`Released`는 `CreatureFainted`·`AllyReleased`가 기록); `AiStateChanged`의 `To`가 `Hunting`·`Fleeing`이 아닌 것; `LightChanged`의 `Crossed == false`.
+
+**생물 이름** (`LogWriter`): 생물은 종 이름(야생은 앞에 "야생 "), 아이템은 `Texts.ItemName`으로 쓴다.
+- 세션은 각 단계(Start·Submit·Continue) 시작에 `CreatureNames.Take(World)`로 스냅숏을 찍어 internal `Describe(w, events, names)`에 넘긴다. 그 사본을 이벤트를 따라 갱신하므로, 줄은 **그 시점의** 이름을 쓴다(이번 단계에 떠나보낸 동료·사라진 소환물, 진화 전 종, 영입 성공 전 "야생").
+- 공개 `Describe(w, events)`는 스냅숏이 없다: 현재 World의 생물, 그다음 같은 단계의 `CreatureFainted`·`CreatureSpawned` 이벤트로만 이름을 짓는다. 어디에도 없으면 "누군가".
 
 ## IC-10 규칙 모듈 공개 API
 
@@ -1582,6 +1676,8 @@ public sealed class PreviewFloor                               // 리뷰 002 W-0
 
 ## IC-13 시험 구성 API (`SpiritDepths.Core.Testing`, P04)
 
+시그니처·동작은 승인된 P04 구현(SPIRITDEPTHS-006, 리뷰 006 "계약 갱신 필요" 1~7)에서 옮겼다(SPIRITDEPTHS-022).
+
 FEATURE_SPECS "공통 표기"를 그대로 옮긴다. 시험은 `using SpiritDepths.Core.Testing;`.
 `Session → Testing` 참조는 `GameSession.Testing` 속성의 반환 타입 `SessionTestHooks` **하나만** 허용된 예외다(CODING_CONVENTION §1.2, 리뷰 002 W2-01). 훅이 쓰는 자료는 Testing 밖에 있다 — 강제 굴림은 진행 흐름 `RngStream`(IC-01), `ApplyAt` 목록은 `GameSession`의 internal 필드(세이브·지문에 넣지 않음, DS-20 "저장하지 않는 것") — 그리고 `SessionTestHooks`는 그것을 채우는 얇은 창구다 — Session 코드는 그 밖의 `Testing` 타입·멤버를 쓰지 않는다.
 `ScenarioBuilder`는 상태를 IC-07의 internal API로 만든다(같은 어셈블리). 메서드 `Bag(…)`이 클래스 안에서 상태 타입 `Bag`을 가리므로 `ScenarioBuilder.cs`는 `using BagState = SpiritDepths.Core.State.Bag;` 별칭으로 그 타입을 쓴다(AD-20, scratch 컴파일 확인).
@@ -1607,7 +1703,7 @@ public sealed class ScenarioBuilder
     // ---- 런 상태 ----
     public ScenarioBuilder Seed(uint seed);                      // 기본 1 (미확인 배정·진행 흐름 시드)
     public ScenarioBuilder Starter(string speciesId);            // 런의 스타터(출현 덱 @unchosen 해석). 기본 = 주인공 종이 스타터면 그 종, 아니면 sparknut
-    public ScenarioBuilder Floor(int number);                    // 기본 1 (지역·다음 층 생성 번호)
+    public ScenarioBuilder Floor(int number);                    // 기본 1 (지역·다음 층 생성 번호). number < 1 또는 floors.json 최대 층 초과 → ArgumentOutOfRangeException
     public ScenarioBuilder Time(double t);                       // 시작 시각, 기본 0
     public ScenarioBuilder Light(int value);                     // 기본 500
     public ScenarioBuilder Bag(string itemId, int count);        // 가방 칸 순서 = 호출 순서
@@ -1622,22 +1718,26 @@ public sealed class ScenarioBuilder
     //   리뷰 002 M-06: Respawn(true) + InitialWildCount·ArrivalTime을 직접 지정(살아 있는 야생 수는 Put으로 따로 정함).
     //   예 F-012 AC-04: .Spawning(4, 0) + 야생 Put 3 → 시각 60 출현. AC-05: .Spawning(n, 12.5) → 검사 시각 73, 133, …
     public ScenarioBuilder Roll(params int[] values);            // Roll(a, b, …): 진행 흐름 d100·V 강제 (AD-17)
-    public ScenarioBuilder ApplyAt(double t, PutSpec who, string statusId, int amount);   // C-06: 시각 t의 ① 앞에 R-009 적용
+    public ScenarioBuilder ApplyAt(double t, PutSpec who, string statusId, int amount);   // C-06: 시각 t의 ① 앞에 R-009 적용. t ≤ 시작 시각 → Start에서 적용
 
     // ---- 생물 ----
-    public PutSpec Put(string speciesId, int level, Side side, int x, int y);   // Put(종, Lv, 편, (x,y)), Id = 호출 순서
+    public PutSpec Put(string speciesId, int level, Side side, int x, int y);   // Put(종, Lv, 편, (x,y)), Id = 호출 순서.
+                                                                 // 기본: NextTime = 시작 시각 Time(t)(Next 미지정 시 — FEATURE_SPECS "따로 말하지 않으면 0"과는
+                                                                 // Time 미지정일 때 같음), HP = 최대, R-021 기본 기술, AI 돌아다님
     public PutSpec Hero(string speciesId, int level, int x, int y);              // = Put(…, Side.Hero, …)
 
     // ---- 실제 런 기반 ----
     public static ScenarioBuilder FromNewRun(ContentDb db, uint seed, string starterId, int floor = 1, RuleSet rules = null);
-    //   NewRun(seed, 스타터) 후 floor까지 rules.Floors.Build로 차례로 내려간 상태(플레이 없음, 도착 배치 R-019). 이후 Put·Modify·MoveHero 사용 가능
+    //   NewRun(seed, 스타터) 후 floor까지 rules.Floors.Build로 차례로 내려간 상태(플레이 없음, 도착 배치 R-019). 이후 Put·Modify·MoveHero 사용 가능.
+    //   floor < 1 또는 floors.json 최대 층 초과 → ArgumentOutOfRangeException.
+    //   이 기반에서 Room·RoomKnown·Seed·Starter·Floor·Time·Respawn·Spawning을 부르면 InvalidOperationException(런·층이 이미 정해져 있음)
     public PutSpec Modify(int creatureId);                       // 기존 생물 변경 (HP=, Phase 등)
     public PutSpec FindFirst(string speciesId);                  // 그 종의 첫 생물
     public ScenarioBuilder MoveHero(int x, int y);
     public ScenarioBuilder MoveCreature(int id, int x, int y);
 
-    public GameSession Build();                                  // 구성 → 검증(겹침·벽 위 생물·주인공 1, 위반 → InvalidOperationException) → Start(). 시작 이벤트는 session.LastResult
-    public GameSession BuildWithoutStart();                      // Start 전 상태 (턴 엔진 시험용)
+    public GameSession Build();                                  // 구성 → 검증(아래) → Start(). 시작 이벤트는 session.LastResult
+    public GameSession BuildWithoutStart();                      // Start 전 상태 (턴 엔진 시험용). 검증은 Build와 같다
 }
 
 public sealed class PutSpec
@@ -1656,7 +1756,9 @@ public sealed class PutSpec
     public PutSpec Knot(string itemId);
     public PutSpec Perm(int hp, int atk, int def);               // 영구 보너스
     public PutSpec Cooldown(string moveId, double readyAt);
-    public PutSpec Phase(int phase);                             // 보스 2페이즈로 시작 (전환 효과 적용된 상태)
+    public PutSpec Phase(int phase);                             // 보스 페이즈로 시작: 그 페이즈의 속성·기술만 바꾼다. 전환 스크립트 효과(guarded,
+                                                                 // 강제 burrow_call 등)는 넣지 않는다 — 시험에 필요하면 .Status(…)로 넣거나 P10 훅으로(리뷰 006 contract-05).
+                                                                 // 보스가 아닌 생물 → InvalidOperationException (Build 시)
     public PutSpec Summon();                                     // 소환물 표시
     public PutSpec DazeImmuneFrom(double s);
 }
@@ -1668,7 +1770,8 @@ public sealed class SessionTestHooks                             // session.Test
                                                                  // R-012 규칙(동료 상한 등)은 P08 GrowthSlot이 한다(AD-31). Growth 미설치 → InvalidOperationException.
                                                                  // P04는 가짜 IGrowthRules로 위임·호출 순서만 시험하고, R-012 결과 시험은 P08
     public void Roll(params int[] values);                       // 진행 중 추가 강제 굴림
-    public void ApplyAt(double t, int creatureId, string statusId, int amount);
+    public void ApplyAt(double t, int creatureId, string statusId, int amount);   // 시각 t의 ① 앞에 R-009 적용. Start 뒤 t ≤ Now → 즉시 적용
+                                                                 // (그 이벤트는 다음 단계 결과에 들어감). 세이브·지문에 넣지 않음
     public StepResult WaitUntil(double t);                       // 주인공 Wait 반복 (시각 ≥ t인 주인공 차례까지)
     public StepResult Repeat(Command c, int times);
     public PutSpec Spawn(string speciesId, int level, Side side, int x, int y);   // 진행 중 추가 (다음 Submit 전에 반영)
@@ -1677,6 +1780,11 @@ public sealed class SessionTestHooks                             // session.Test
                                                                  // "살아 있는 야생 3" 같은 상태 구성용 (리뷰 002 M-06)
 }
 ```
+
+**`ScenarioBuilder` 검증 규칙** (리뷰 006 contract-10 — 구현 기준). 빌더는 한 번만 만든다(두 번째 Build → `InvalidOperationException`).
+- Build/BuildWithoutStart에서 `InvalidOperationException`: Room·RoomKnown·FromNewRun 어느 기반도 없음; 지형·함정·아이템·Put·MoveHero/MoveCreature 칸이 격자 밖; **함정이 바닥류 칸(`Tiles.IsFloorLike`)이 아님**(벽·문·계단·비밀 문 위 금지, R-020); **아이템이 지나갈 수 없는 칸(`!Tiles.Passable`)**; Put이 지나갈 수 없는 칸이거나 다른 생물과 겹침; MoveHero/MoveCreature가 다른 생물 칸으로 감; 모든 단계(기반·이동·지형·Put·Modify) 뒤 생물마다 격자 안·지나갈 수 있는 칸·혼자인지 다시 검사; 주인공이 정확히 1이 아님; `Modify`/`FindFirst`/`MoveCreature`의 대상 없음; `Hp`/`Stats` 뒤 HP가 1..최대 HP 밖; `Phase`를 보스가 아닌 생물에; `Next`가 시작 시각보다 앞; `Bag`이 가방에 다 들어가지 않음.
+- 즉시 예외: `Floor(n)`·`FromNewRun(floor)`이 floors.json 최대 층을 넘거나 1보다 작음 → `ArgumentOutOfRangeException`; `Starter`가 스타터 종이 아님 → `ArgumentException`; `Respawn(true)`/`Spawning`인데 그 층에 출현 덱이 없음(보스 층) → Build에서 `ArgumentException`.
+- `Starter` 기본값 = 주인공 Put의 종이 스타터면 그 종, 아니면 `db.Starters[0]`(현재 `sparknut`).
 
 **FEATURE_SPECS 표기 ↔ API 대응** (시험 작성자는 이 표대로 쓴다)
 
@@ -1705,6 +1813,8 @@ public sealed class SessionTestHooks                             // session.Test
 ## IC-14 호스트·세이브·기록
 
 ### IC-14a 호스트 골격 (`SpiritDepths.Core.Session`, P04)
+
+시그니처·동작은 승인된 P04 구현(SPIRITDEPTHS-006, 리뷰 006 "계약 갱신 필요" 1~7)에서 옮겼다(SPIRITDEPTHS-022).
 
 ```csharp
 public interface ISaveStore
@@ -1745,18 +1855,36 @@ public interface IStepObserver
     void OnStep(GameHost host, GameSession s, StepResult r);     // 결과에 GuideTriggered·LogLine을 덧붙일 수 있다
 }
 
-public sealed class Profile
+public sealed class Profile                                      // 변경은 internal API(호스트·P10 기록 담당)로만
 {
+    public const int RecentCapacity = 10;                        // DS-21: 최근 기록 최대 수
+    public Profile();                                            // 새 프로필: 기록 없음, 가이드 켜짐, Settings.Default
     public int TotalRuns { get; internal set; }  public int Wins { get; internal set; }
-    public IReadOnlyDictionary<string,int> WinsByStarter { get; }
-    public int BestFloor { get; internal set; }                  // WinsByStarter 직렬화 = 스타터 순서, 세 종 항상 (W-07, DS-21)
-    public IReadOnlyList<RunRecord> Recent { get; }              // 최근 10, 새 것 먼저
+    public IReadOnlyDictionary<string,int> WinsByStarter { get; }   // 설정된 스타터만 담는다(없으면 0)
+    public int BestFloor { get; internal set; }                  // WinsByStarter 직렬화 = 스타터 순서, 세 종 항상 (W-07, DS-21 — 코덱의 일)
+    public IReadOnlyList<RunRecord> Recent { get; }              // 최근 RecentCapacity개, 새 것 먼저
     public IReadOnlyList<string> GuidesSeen { get; }             // G01~ 순서
     public bool GuidesEnabled { get; internal set; }
-    public Settings Settings { get; }
+    public Settings Settings { get; internal set; }
+    public int WinsOf(string starterId);                         // 그 스타터의 승리 수, 없음·null → 0
 }
-public sealed class RunRecord { RunResult Result; int Floor; string StarterId; string HeroSpeciesId; int HeroLevel; string Time /* GameTime 문자열 */; IReadOnlyList<string> AllySpeciesIds; string Cause; uint Seed; }
-public sealed class Settings { int BgmVolume /* 0..100 */; int SfxVolume; bool FastMoves; bool Fullscreen; }
+public sealed class RunRecord                                    // 불변 (R-027, R-028, DS-21 "recent")
+{
+    public RunRecord(RunResult result, int floor, string starterId, string heroSpeciesId, int heroLevel, string time,
+                     IEnumerable<string> allySpeciesIds, string cause, uint seed);   // time = GameTime 문자열("2981.5"), allySpeciesIds null → 빈 목록, cause 승리·포기면 null
+    public RunResult Result { get; }  public int Floor { get; }  public string StarterId { get; }  public string HeroSpeciesId { get; }
+    public int HeroLevel { get; }  public string Time { get; }  public IReadOnlyList<string> AllySpeciesIds { get; }
+    public string Cause { get; }                                 // 없으면 null
+    public uint Seed { get; }
+}
+public sealed class Settings                                     // 불변. 바꿀 때는 새 객체를 GameHost.UpdateSettings로
+{
+    public const int DefaultVolume = 80;                         // 새 프로필의 음량 (DS-21 예)
+    public const int MaxVolume = 100;
+    public Settings(int bgmVolume, int sfxVolume, bool fastMoves, bool fullscreen);   // 음량 0..MaxVolume 밖 → ArgumentOutOfRangeException
+    public static Settings Default { get; }                      // 80 / 80 / 보통 속도 / 창 모드 (부를 때마다 새 객체)
+    public int BgmVolume { get; }  public int SfxVolume { get; }  public bool FastMoves { get; }  public bool Fullscreen { get; }
+}
 
 public sealed partial class GameHost
 {
@@ -1771,19 +1899,21 @@ public sealed partial class GameHost
     public RuleSet Rules { get; }
     public ISaveStore Store { get; }
     public Profile Profile { get; }
-    public IRunPersistence Persistence { get; set; }
+    public IRunPersistence Persistence { get; set; }             // null 대입 → ArgumentNullException
     public IList<IStepObserver> Observers { get; }
     public SaveSlotStatus SaveStatus { get; }
     public GameSession Session { get; }                          // 진행 중인 런, 없으면 null
     public StepResult NewRun(uint seed, string starterId);       // 저장 Resumable → RecordAbandon + 삭제, Incompatible → 삭제만. 도착 후 저장
-    public LoadResult ContinueRun();                             // 저장을 지우지 않는다
+    public LoadResult ContinueRun();                             // 저장을 지우지 않는다. 성공이면 Session = FromWorld(r.World) 후 Start.
+                                                                 // 저장 없음(!Store.HasRun) → Failure(LoadError.Corrupt, 0, "no saved run") (Persistence를 부르지 않음).
+                                                                 // 디코드 실패 → Persistence.DecodeRun의 결과 그대로
     public void DeleteSave();                                    // 이어할 수 없는 저장 삭제(기록 없음)
     public void SaveNow();                                       // 자동 행동 멈춤 후 저장 (런 진행 중일 때만)
     public void CloseRun();                                      // 타이틀로 (세션 버림)
     public StepResult Submit(Command c);                         // 세션 → 관찰자 → FloorEntered면 저장, RunEnded면 삭제·기록·프로필 저장
-    public StepResult Continue();
-    public void StopAuto();
-    public void UpdateSettings(Settings s);
+    public StepResult Continue();                                // Submit·Continue: Session 없음 → InvalidOperationException
+    public void StopAuto();                                      // Session?.StopAuto() (없으면 아무 일도 없음)
+    public void UpdateSettings(Settings s);                      // null → ArgumentNullException. 프로필 저장
     public void SetGuidesEnabled(bool on);
     public void ResetGuides();
 

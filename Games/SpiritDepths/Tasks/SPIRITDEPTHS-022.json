@@ -3,7 +3,7 @@
     "리뷰 006 '계약 갱신 필요' 1~7 모든 항목이 정확한 시그니처·의미로 기록됨(RuleCosts 위치, StepResult 이벤트 형태(자동 행동 중 Submit), CreatureNames/Describe, ScenarioBuilder 검증 규칙, 행동 메모 목록 등)"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "822dbb03d74270620cf476b55581a1770f045504",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-002"
@@ -17,7 +17,7 @@
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-022",
   "title": "계약 동기화 3: P04 구현을 IC-09b·09c·13·14a·CONV에 반영",
   "verification": [

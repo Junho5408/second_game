@@ -1,0 +1,26 @@
+{
+  "acceptance_criteria": [
+    "리뷰 006 '계약 갱신 필요' 1~7 모든 항목이 정확한 시그니처·의미로 기록됨(RuleCosts 위치, StepResult 이벤트 형태(자동 행동 중 Submit), CreatureNames/Describe, ScenarioBuilder 검증 규칙, 행동 메모 목록 등)"
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-002"
+  ],
+  "description": "Reports/review/SPIRITDEPTHS-006.md '계약 갱신 필요' 1~7항목을 문서에 반영(구현이 정답). P04 코드는 아직 병합 전이므로 /home/user/second_game/.claude/worktrees/agent-ab4fc1d298af92a24 의 Core/Session, Core/Rules/Movement, Core/Testing 을 읽기 전용으로 참조.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/tech/INTERFACE_CONTRACTS.md",
+    "Games/SpiritDepths/Docs/tech/CODING_CONVENTION.md"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-022",
+  "title": "계약 동기화 3: P04 구현을 IC-09b·09c·13·14a·CONV에 반영",
+  "verification": [
+    "review"
+  ]
+}

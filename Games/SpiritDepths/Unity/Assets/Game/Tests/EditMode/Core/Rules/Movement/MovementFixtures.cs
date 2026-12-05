@@ -73,7 +73,7 @@ namespace SpiritDepths.Tests.Rules.Movement
         public void Remove(World w, Creature target, string statusId, RemoveReason reason)
         {
             Removed.Add("#" + target.Id + ":" + statusId + ":" + reason);
-            target.RemoveStatus(statusId);
+            if (target.RemoveStatus(statusId)) w.Emit(new StatusRemovedEvent(w.Now, target.Id, statusId, reason));
         }
 
         public void RemoveAllBad(World w, Creature target, RemoveReason reason)

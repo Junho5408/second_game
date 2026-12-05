@@ -40,7 +40,7 @@ namespace SpiritDepths.Tests.Rules.Movement
             Assert.IsTrue(r1.Accepted);
             CollectionAssert.AreEqual(new[] { "#1:burn:Water" }, status.Removed, "shallow water removes burn");
             Assert.AreEqual("probe:#1@(2,1)(Step)", seen[0]);
-            Assert.AreEqual("CreatureMoved,VisionChanged", seen[1], "position → … → vision before listeners");
+            Assert.AreEqual("CreatureMoved,StatusRemoved,VisionChanged", seen[1], "position → water (burn) → vision, all before listeners");
             Assert.AreEqual("remembered=True", seen[2]);
         }
 

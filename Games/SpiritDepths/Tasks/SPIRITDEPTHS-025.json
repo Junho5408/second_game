@@ -5,7 +5,7 @@
     "리뷰 023 X-1: 진행 중 PutSpec.Stats가 HP 범위를 검사(Hp 뒤 Stats로 최대 HP를 낮추면 InvalidOperationException), 시험 1개"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "539d026c95bc6024185304993f510729739e9b8f",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-023",
@@ -23,11 +23,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Session/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Testing/"
   ],
-  "notes": [],
+  "notes": [
+    "AD-35 applied (items 1-5) + review 023 X-1. verify_core PASS 1237/1237, check_meta OK, check_scope OK. Tests: State/RunEndTests.cs, Session/RunEndAnnouncementTests.cs, LogWriterTests.R027_DeathCauseTexts, SessionTestHooksTests.IC13_LiveStatsChecksTheHpRange. Not changed (out of scope): Qa/ fakes and EnterSequenceTests still write Run.Result directly (still pass; no announcement for them); IC header line 7 'still not in code' note is the architect's."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-025",
   "title": "AD-35 적용: 사인 구조화 기록·런 종료 알림·미룬 쓰러짐 목록",
   "verification": [

@@ -348,7 +348,7 @@ P02의 `GT/ContentData/` 시험은 여기에 더해 CONTENT 표의 대표값을 
 
 | 키 | 값 | 비고 |
 |---|---|---|
-| `run` | `{seed, starter, result, cause, maxFloor, finalAllies}` | result `"none"`/`"victory"`/`"defeat"`, finalAllies = 종 ID 배열 |
+| `run` | `{seed, starter, result, cause, maxFloor, finalAllies}` | result `"none"`/`"victory"`/`"defeat"`, finalAllies = 종 ID 배열. **cause = 사인 문장 그대로**(`RunInfo.DeathCause`, 예 `"흙강아지 · 기본 공격"`, 살아 있음·승리 → null). Session이 런이 끝난 단계 끝에 `Texts.DeathCause`로 만든다(AD-35). 구조화 사인(`DeathRecord`)은 넣지 않는다 — 아래 "저장하지 않는 것" |
 | `now` | int | 현재 시각(Quarters) |
 | `timeEventsDoneAt` | int | |
 | `nextCreatureId` | int | |
@@ -402,7 +402,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 
 ### 저장하지 않는 것
 
-`ContentDb`, `RuleSet`, 시야 캐시(불러온 뒤 다시 계산), 시험 훅(강제 굴림·`ApplyAt`), 자동 행동(저장 전 멈춤), 층 생성·런 준비·장식 흐름(다시 만들 수 있음 — AD-03).
+`ContentDb`, `RuleSet`, 시야 캐시(불러온 뒤 다시 계산), 시험 훅(강제 굴림·`ApplyAt`), 자동 행동(저장 전 멈춤), 층 생성·런 준비·장식 흐름(다시 만들 수 있음 — AD-03), 런 종료 인계 `RunInfo.EndPending`·`PendingDeath`(AD-35 — 규칙이 런을 끝낸 그 단계 안에서 Session이 문장(`run.cause`)과 `RunEnded`로 바꾸고 지우므로 단계 사이에는 언제나 없다. 형식을 바꾸지 않는 이유: 끝난 런은 저장되지 않고(R-028 삭제) 지문은 결과로 보이는 값(문장)을 비교하면 충분하다).
 
 ### 버전
 

@@ -14,12 +14,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Gen/"
   ],
   "notes": [
-    "Implementation committed (d408682). Gen tests 61/61 + Sim 13/13 pass. verify_core: 1253/1254 — only Qa/QaRejectAndDeterminismTests.R001_SameSeedSameStarterSameCommands_SameFingerprintAndEventsAtEveryStep fails: it builds NewRun with RuleSetFactory.CreateDefault() and Travels to the FallbackFloorBuilder stairs (9,9), i.e. it asserts the install result (IC-08 forbids). Fix (QA scope, not mine): use QaFixtures.Rules() (CreateSessionOnly → FallbackFloorBuilder) in PlayNewRun. Left IN_PROGRESS pending that fix; ready for REVIEW once it lands."
+    "Implementation committed (d408682). Gen tests 61/61 + Sim 13/13 pass. verify_core: 1253/1254 — only Qa/QaRejectAndDeterminismTests.R001_SameSeedSameStarterSameCommands_SameFingerprintAndEventsAtEveryStep fails: it builds NewRun with RuleSetFactory.CreateDefault() and Travels to the FallbackFloorBuilder stairs (9,9), i.e. it asserts the install result (IC-08 forbids). Fix (QA scope, not mine): use QaFixtures.Rules() (CreateSessionOnly → FallbackFloorBuilder) in PlayNewRun. Left IN_PROGRESS pending that fix; ready for REVIEW once it lands.",
+    "QA-owned test decoupled (aa70a6a); verify_core PASS 1254/1254; Sim 13/13 pass"
   ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-009",
   "title": "P07 던전 생성·런 준비·출현 덱·재출현",
   "verification": [

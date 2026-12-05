@@ -25,6 +25,7 @@ namespace SpiritDepths.Core.Session
         private Automation _auto;
         private bool _started;
         private SessionTestHooks _testing;
+        private CreatureNames _names; // creatures at the start of the current step (log names, review F2)
 
         private GameSession(World world)
         {
@@ -60,6 +61,7 @@ namespace SpiritDepths.Core.Session
         {
             if (_started) throw new InvalidOperationException("the session has already started");
             _started = true;
+            _names = CreatureNames.Take(World);
             return Proceed(false);
         }
 
@@ -71,6 +73,7 @@ namespace SpiritDepths.Core.Session
             if (State == SessionState.AutoActive) StopAuto();
             RejectReason reject = Check(c, out ICommandHandler handler);
             if (reject != RejectReason.None) return Rejected(c, reject);
+            _names = CreatureNames.Take(World);
             if (c.Kind == CommandKind.Travel || c.Kind == CommandKind.Rest) _auto = Automation.Begin(World, c);
             handler.Execute(World, c);
             return Proceed(true);
@@ -81,6 +84,7 @@ namespace SpiritDepths.Core.Session
         {
             EnsureStarted();
             if (State != SessionState.AutoActive || _auto == null) throw new InvalidOperationException("no Travel/Rest in progress");
+            _names = CreatureNames.Take(World);
             if (_auto.Kind == CommandKind.Travel)
             {
                 if (!AutoRules.CanTravelStep(World, _auto.Destination))
@@ -199,6 +203,7 @@ namespace SpiritDepths.Core.Session
         internal StepResult RunOutsideCommand(Action<World> body)
         {
             if (body == null) throw new ArgumentNullException(nameof(body));
+            _names = CreatureNames.Take(World);
             body(World);
             AdvanceStop stop;
             if (World.Run.Ended) stop = AdvanceStop.RunEnded;
@@ -293,7 +298,7 @@ namespace SpiritDepths.Core.Session
         {
             World w = World;
             List<GameEvent> events = w.TakeEvents();
-            IReadOnlyList<LogLineEvent> lines = LogWriter.Describe(w, events);
+            IReadOnlyList<LogLineEvent> lines = LogWriter.Describe(w, events, _names);
             for (int i = 0; i < lines.Count; i++)
             {
                 w.Log.Add(new LogLine(lines[i].Time, lines[i].Text, lines[i].Category));

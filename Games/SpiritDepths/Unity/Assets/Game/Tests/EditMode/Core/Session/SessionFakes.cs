@@ -327,4 +327,48 @@ namespace SpiritDepths.Tests.Session
             r.Append(new GuideTriggeredEvent(s.World.Now, "G0" + _name));
         }
     }
+
+    /// <summary>Release handler fake (P08 owns the real one): sends the ally away and dismisses <see cref="SummonId"/>.</summary>
+    internal sealed class FakeReleaseHandler : ICommandHandler
+    {
+        internal int SummonId { get; set; }
+
+        public RejectReason Validate(World w, Command c) => RejectReason.None;
+
+        public void Execute(World w, Command c)
+        {
+            Creature ally = w.Get(c.CreatureId);
+            w.RemoveCreature(ally, RemovalReason.Released);
+            w.Emit(new AllyReleasedEvent(w.Now, ally.Id));
+            w.Emit(new CreatureRemovedEvent(w.Now, ally.Id, RemovalReason.Released));
+            Creature summon = w.Get(SummonId);
+            w.RemoveCreature(summon, RemovalReason.SummonDispelled);
+            w.Emit(new CreatureRemovedEvent(w.Now, summon.Id, RemovalReason.SummonDispelled));
+        }
+    }
+
+    /// <summary>Growth fake that recruits <see cref="RecruitId"/> (fail, then success), gives it exp, then levels and evolves the
+    /// hero — all state changes happen before the events are described (as in a real step).</summary>
+    internal sealed class EvolvingGrowth : IGrowthRules
+    {
+        internal int RecruitId { get; set; }
+
+        public void GiveExp(World w, Creature member, int amount)
+        {
+            Creature x = w.Get(RecruitId);
+            w.Emit(new RecruitAttemptedEvent(w.Now, x.Id, 40, false, x.Level));
+            w.SetSide(x, Side.Ally);
+            w.Emit(new RecruitAttemptedEvent(w.Now, x.Id, 40, true, x.Level));
+            w.Emit(new ExpGainedEvent(w.Now, x.Id, amount, amount));
+            member.Level = 7;
+            w.Emit(new LeveledUpEvent(w.Now, member.Id, 7, 4));
+            member.SpeciesId = "hearthtail";
+            w.Emit(new EvolvedEvent(w.Now, member.Id, "sparknut", "hearthtail"));
+            w.Emit(new MoveLearnedEvent(w.Now, member.Id, "hearth_glow", 2, null));
+        }
+
+        public void ProcessLearnQueue(World w)
+        {
+        }
+    }
 }

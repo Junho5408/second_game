@@ -15,7 +15,7 @@ namespace SpiritDepths.Core.Session
     /// StatusResisted Weaker (IC-05: "로그 없음"), CreatureRemoved Fainted/Released (CreatureFainted / AllyReleased log it),
     /// AiStateChanged to a state other than Hunting/Fleeing, LightChanged that did not cross a band.
     /// Names: creatures by species name ("야생 " prefix for wilds), items by their shown name (unidentified → colour/glyph).
-    /// A creature that left the world during the step is named from that step's CreatureFainted/CreatureSpawned event.
+    /// The session passes the step-start creatures (CreatureNames) so creatures that left during the step keep their names.
     /// </summary>
     public static class LogWriter
     {
@@ -33,22 +33,32 @@ namespace SpiritDepths.Core.Session
 
         private const string WildPrefix = "야생 ";
 
-        /// <summary>Lines for <paramref name="stepEvents"/>, in event order; each line carries its event's time.</summary>
-        public static IReadOnlyList<LogLineEvent> Describe(World w, IReadOnlyList<GameEvent> stepEvents)
+        /// <summary>Lines for <paramref name="stepEvents"/>, in event order; each line carries its event's time. Creatures are
+        /// named from the current World (then from this step's faint/spawn events).</summary>
+        public static IReadOnlyList<LogLineEvent> Describe(World w, IReadOnlyList<GameEvent> stepEvents) => Describe(w, stepEvents, null);
+
+        /// <summary>
+        /// Session form (review F2): <paramref name="atStepStart"/> = the creatures at the start of the step (null = none). It is
+        /// walked along the events, so a line names a creature as it was at that point — an ally released or a summon
+        /// dismissed in this step, the species before an evolution, "야생" before a successful recruit.
+        /// </summary>
+        internal static IReadOnlyList<LogLineEvent> Describe(World w, IReadOnlyList<GameEvent> stepEvents, CreatureNames atStepStart)
         {
             if (w == null) throw new ArgumentNullException(nameof(w));
             if (stepEvents == null) throw new ArgumentNullException(nameof(stepEvents));
+            var ctx = new StepContext(stepEvents, atStepStart?.Copy());
             var lines = new List<LogLineEvent>();
             for (int i = 0; i < stepEvents.Count; i++)
             {
                 GameEvent e = stepEvents[i];
-                string text = Line(w, e, stepEvents, out LogCategory category);
+                string text = Line(w, e, ctx, out LogCategory category);
                 if (text != null) lines.Add(new LogLineEvent(e.Time, text, category));
+                ctx.Names?.After(e);
             }
             return lines.AsReadOnly();
         }
 
-        private static string Line(World w, GameEvent e, IReadOnlyList<GameEvent> step, out LogCategory cat)
+        private static string Line(World w, GameEvent e, StepContext step, out LogCategory cat)
         {
             ContentDb db = w.Content;
             cat = LogCategory.System;
@@ -408,17 +418,32 @@ namespace SpiritDepths.Core.Session
             }
         }
 
-        /// <summary>Creature name by Id: the living creature, else the species from this step's faint/spawn event.</summary>
-        private static string Who(World w, int id, IReadOnlyList<GameEvent> step)
+        /// <summary>Creature name by Id: the step-start names walked so far, else the World, else this step's faint/spawn event.</summary>
+        private static string Who(World w, int id, StepContext step)
         {
+            if (step.Names != null && step.Names.TryGet(id, out string speciesId, out Side side)) return Named(w.Content, speciesId, side);
             Creature c = w.Get(id);
             if (c != null) return Named(w.Content, c.SpeciesId, c.Side);
-            for (int i = 0; i < step.Count; i++)
+            for (int i = 0; i < step.Events.Count; i++)
             {
-                if (step[i] is CreatureFaintedEvent f && f.Id == id) return Named(w.Content, f.SpeciesId, f.Side);
-                if (step[i] is CreatureSpawnedEvent s && s.Id == id) return Named(w.Content, s.SpeciesId, s.Side);
+                if (step.Events[i] is CreatureFaintedEvent f && f.Id == id) return Named(w.Content, f.SpeciesId, f.Side);
+                if (step.Events[i] is CreatureSpawnedEvent s && s.Id == id) return Named(w.Content, s.SpeciesId, s.Side);
             }
             return "누군가";
+        }
+
+        private sealed class StepContext
+        {
+            internal StepContext(IReadOnlyList<GameEvent> events, CreatureNames names)
+            {
+                Events = events;
+                Names = names;
+            }
+
+            internal IReadOnlyList<GameEvent> Events { get; }
+
+            /// <summary>Walked copy of the step-start names; null = not given.</summary>
+            internal CreatureNames Names { get; }
         }
 
         private static string Named(ContentDb db, string speciesId, Side side) =>

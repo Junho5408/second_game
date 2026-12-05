@@ -149,6 +149,53 @@ namespace SpiritDepths.Tests.Session
         }
 
         [Test]
+        public void F024_AC05_ReleasedAllyAndDismissedSummonAreNamed()
+        {
+            // Review F2: the creatures are already gone from the World when the step is described.
+            var release = new FakeReleaseHandler();
+            var b = SessionFixtures.SessionOnly(r => r.CommandHandlers[CommandKind.Release] = release);
+            b.Room(5, 5);
+            b.Hero("sparknut", 1, 1, 1);
+            PutSpec ally = b.Put("clodpup", 1, Side.Ally, 2, 1).Next(50);
+            PutSpec summon = b.Put("frostcap", 1, Side.Wild, 5, 5).Next(50).Summon();
+            GameSession s = b.Build();
+            release.SummonId = summon.Id;
+
+            StepResult r = s.Submit(Command.Release(ally.Id));
+
+            var texts = new List<string>();
+            foreach (LogLineEvent l in SessionFixtures.Events<LogLineEvent>(r.Events)) texts.Add(l.Text);
+            CollectionAssert.AreEqual(new[] { "흙강아지를 떠나보냈다.", "야생 서리갓이 흙으로 돌아갔다." }, texts);
+        }
+
+        [Test]
+        public void R030_NamesFollowTheStepOrderForEvolutionAndRecruitment()
+        {
+            // Lines before Evolved use the old species; a recruited wild is "야생" until RecruitAttempted(success).
+            var growth = new EvolvingGrowth();
+            var b = SessionFixtures.SessionOnly(r => r.Growth = growth);
+            b.Room(5, 5);
+            b.Hero("sparknut", 1, 1, 1);
+            PutSpec wild = b.Put("frostcap", 1, Side.Wild, 5, 5).Next(50);
+            GameSession s = b.Build();
+            growth.RecruitId = wild.Id;
+
+            StepResult r = s.Testing.GiveExp(1, 10);
+
+            var texts = new List<string>();
+            foreach (LogLineEvent l in SessionFixtures.Events<LogLineEvent>(r.Events)) texts.Add(l.Text);
+            CollectionAssert.AreEqual(new[]
+            {
+                "야생 서리갓은 동료가 되지 않았다… (40%)",
+                "야생 서리갓이 동료가 되었다!",
+                "서리갓이 경험치 10을 얻었다.",
+                "불씨톨이 Lv 7이 되었다!",
+                "불씨톨이 화롯다람쥐로 진화했다!",
+                "화롯다람쥐가 화롯불 지피기를 배웠다!",
+            }, texts);
+        }
+
+        [Test]
         public void R023_UnidentifiedItemsShowTheirAssignedName()
         {
             World w = SampleWorld();

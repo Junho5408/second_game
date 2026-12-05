@@ -24,18 +24,19 @@
     "fix pass 1: review F1..F4 + low items",
     "fix pass 1: F1-F4 and L1-L8 from Reports/review/SPIRITDEPTHS-006.md; verify_core PASS 1133/1133, check_meta OK, check_scope OK; each behaviour fix has a test that failed before (or a recorded mutation run).",
     "re-review: APPROVED_WITH_WARNINGS — F1-F4, L1-L8 resolved; W1 (AutoPickUp R-027 guard untested), W2 (IC-14a StepResult wording, contract update 7). Reports/review/SPIRITDEPTHS-006.md",
-    "QA: PASS (cloud) — verify_core 1180/1180 (+47 QA tests in Tests/EditMode/Core/Qa/, review W1 covered + mutation-checked), check_meta OK, no bugs; OBS-1/OBS-2 spec notes. Reports/qa/SPIRITDEPTHS-006.md. Unity CI pending."
+    "QA: PASS (cloud) — verify_core 1180/1180 (+47 QA tests in Tests/EditMode/Core/Qa/, review W1 covered + mutation-checked), check_meta OK, no bugs; OBS-1/OBS-2 spec notes. Reports/qa/SPIRITDEPTHS-006.md. Unity CI pending.",
+    "unity run https://github.com/Junho5408/second_game/actions/runs/47527928883 — EditMode 1193/1193, PlayMode 1/1, Windows build ok"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
     "qa": "pass",
     "review": "pass",
-    "unity-compile": "pending",
-    "unity-editmode": "pending"
+    "unity-compile": "pass",
+    "unity-editmode": "pass"
   },
   "retry_count": 1,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-006",
   "title": "P04 턴 엔진·세션·이동·자동 행동·호스트 골격·시험 구성",
   "verification": [

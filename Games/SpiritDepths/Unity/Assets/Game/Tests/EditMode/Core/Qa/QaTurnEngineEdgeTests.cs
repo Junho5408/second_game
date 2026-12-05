@@ -70,7 +70,7 @@ namespace SpiritDepths.Tests.Qa
             {
                 r.Brains["wild"] = new QaBrain("wild", log, (w, self) =>
                 {
-                    if (self.Id == 2) w.Run.Result = RunResult.Defeat;
+                    if (self.Id == 2) w.EndInDefeat(HpCause.Attack, self.SpeciesId, "bump");
                 });
                 r.TimePhases.Add(new QaPhase("ph", 100, log));
             });
@@ -87,6 +87,10 @@ namespace SpiritDepths.Tests.Qa
             Assert.AreEqual(SessionState.RunEnded, s.State);
             CollectionAssert.AreEqual(new[] { "wild#2@0.5" }, log, "#3 and the time events of 1 never run");
             Assert.AreEqual(GameTime.FromDouble(0.5), s.World.Now);
+            List<RunEndedEvent> ended = QaFixtures.Events<RunEndedEvent>(r.Events); // AD-35 (QA 025)
+            Assert.AreEqual(1, ended.Count);
+            Assert.AreEqual("흙강아지 · 기본 공격", ended[0].Cause);
+            Assert.AreEqual(GameTime.FromDouble(0.5), ended[0].Time);
             Assert.Throws<InvalidOperationException>(() => s.Continue());
 
             string fp = s.Fingerprint();
@@ -105,7 +109,7 @@ namespace SpiritDepths.Tests.Qa
                 r.Brains["wild"] = new QaBrain("wild", log);
                 r.TimePhases.Add(new QaPhase("a", 100, log, (w, t) =>
                 {
-                    if (t == GameTime.FromTurns(2)) w.Run.Result = RunResult.Defeat;
+                    if (t == GameTime.FromTurns(2)) w.EndInDefeat(HpCause.Light, null, null);
                 }));
                 r.TimePhases.Add(new QaPhase("b", 200, log));
             });
@@ -122,6 +126,9 @@ namespace SpiritDepths.Tests.Qa
                 "no phase b at 2, no wild turn at 2 (R-002 남은 시각 사건과 행동은 처리하지 않는다)");
             Assert.AreEqual(SessionState.RunEnded, r.State);
             Assert.AreEqual(GameTime.FromTurns(2), s.World.Now);
+            List<RunEndedEvent> ended = QaFixtures.Events<RunEndedEvent>(r.Events); // AD-35 (QA 025)
+            Assert.AreEqual(1, ended.Count);
+            Assert.AreEqual(Texts.LightOut, ended[0].Cause);
         }
 
         [Test]

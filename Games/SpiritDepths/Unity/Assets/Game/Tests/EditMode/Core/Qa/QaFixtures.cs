@@ -175,7 +175,7 @@ namespace SpiritDepths.Tests.Qa
         }
     }
 
-    /// <summary>PickUp handler whose action ends the run (review W1).</summary>
+    /// <summary>PickUp handler whose action ends the run (review W1) — through World.EndInDefeat like P05 (AD-35).</summary>
     internal sealed class QaRunEndingPickUpHandler : ICommandHandler
     {
         internal int Calls { get; private set; }
@@ -186,7 +186,7 @@ namespace SpiritDepths.Tests.Qa
         public void Execute(World w, Command c)
         {
             Calls++;
-            w.Run.Result = RunResult.Defeat;
+            w.EndInDefeat(HpCause.Trap, null, "trap_spike");
             ActionClock.Spend(w, w.Hero, RuleCosts.PickUp, ActionKind.Item);
         }
     }

@@ -43,6 +43,15 @@ namespace SpiritDepths.Tests.Qa
             CollectionAssert.AreEqual(new[] { "process@0", "process@1", "process@1", "process@2" }, log,
                 "after the run-ending PickUp the learn queue is not processed again (R-027, review W1)");
             Assert.Throws<InvalidOperationException>(() => s.Continue());
+            // AD-35 (QA 025): the end is announced once, as the last rule event, after AutoStopped(Arrived)
+            List<RunEndedEvent> ended = QaFixtures.Events<RunEndedEvent>(r.Events);
+            Assert.AreEqual(1, ended.Count);
+            Assert.AreEqual("가시 함정", ended[0].Cause);
+            List<EventKind> kinds = QaFixtures.RuleKinds(r.Events);
+            Assert.AreEqual(EventKind.RunEnded, kinds[kinds.Count - 1]);
+            Assert.AreEqual(EventKind.AutoStopped, kinds[kinds.Count - 2]);
+            Assert.AreEqual(AutoStopReason.Arrived, r.AutoStop);
+            Assert.IsFalse(s.World.Run.EndPending);
         }
 
         // ---- F-023 stop-condition priority (lowest number wins) ----
@@ -147,7 +156,7 @@ namespace SpiritDepths.Tests.Qa
         {
             var b = QaFixtures.SessionOnly(r => r.MovementListeners.Add(new QaEnterAction(100, (w, c, to) =>
             {
-                if (c.Side == Side.Hero && to == new Pos(3, 1)) w.Run.Result = RunResult.Defeat;
+                if (c.Side == Side.Hero && to == new Pos(3, 1)) w.EndInDefeat(HpCause.Trap, null, "trap_spike");
             })));
             b.RoomKnown(9, 1);
             b.Hero("sparknut", 1, 1, 1);
@@ -158,6 +167,10 @@ namespace SpiritDepths.Tests.Qa
 
             Assert.AreEqual(SessionState.RunEnded, r.State);
             Assert.AreEqual(new Pos(3, 1), s.World.Hero.Pos);
+            List<RunEndedEvent> ended = QaFixtures.Events<RunEndedEvent>(r.Events); // AD-35 (QA 025)
+            Assert.AreEqual(1, ended.Count);
+            Assert.AreEqual("가시 함정", ended[0].Cause);
+            Assert.AreEqual("가시 함정", s.World.Run.DeathCause);
             Assert.Throws<InvalidOperationException>(() => s.Continue(), "no automation after the run ended");
             Assert.AreSame(s.LastResult, s.RunAuto(), "RunAuto has nothing to do");
             string fp = s.Fingerprint();

@@ -1,0 +1,28 @@
+{
+  "acceptance_criteria": [
+    "나열된 모든 리뷰 항목이 IC/DS/CONV/ARCH에 정확한 시그니처·의미로 반영되고, D-1~D-4는 승인된 계약으로 기록(AD 항목 추가)",
+    "남은 '미해결'·'아직 코드에 없음' 문구가 실제 코드 상태와 일치"
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-007",
+    "SPIRITDEPTHS-009",
+    "SPIRITDEPTHS-014"
+  ],
+  "description": "구현이 정답. 대상: 리뷰 007 '계약 갱신 필요'(D-1 AttackResolved는 그 피해의 HpChanged 직전·HpAfter=피해 후 — CONV §1.8 예외로 명시, D-2 ValidateMove NotSupported/NoTarget, D-3 IStatusBehaviour 시그니처, D-4 쓰러짐 세부, 공개 추가분), 리뷰 009 '계약 갱신 필요'(GenerationFailedException, PaintContext 도우미, RoomInfo 입구·출구 room_empty, DeckDraws 키), 리뷰 014 '계약 갱신 필요'(IC-17/18 공개 추가분 2회차 표 포함, AcceptsGameInput 결정), 리뷰 024 W-1(World.PathBuffer, IC-09b 메모 해소), QA 006 OBS-2(ITimePhase.Run은 소수 시각에도 호출 — 정수 턴 작업은 t 확인), 리뷰 025(INTERFACE_CONTRACTS 7행·1358행 AD-35 '아직 코드에 없음' 문구 정리), 리뷰 021 W-01/W-02(DS-20 null 가능 필드, 디코더 예외 목록). 각 리뷰 보고서와 실제 코드를 읽고 시그니처를 그대로 옮긴다.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/tech/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-026",
+  "title": "계약 동기화 4: P05·P07·P12·PathBuffer·AD-35 후속을 계약에 반영",
+  "verification": [
+    "review"
+  ]
+}

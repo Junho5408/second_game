@@ -1,6 +1,7 @@
 {
   "acceptance_criteria": [
-    "IC-10d·IC-10e·IC-10f 표면(`GrowthRules`·`RecruitRules`). 배우기 큐(AD-16), `GrowthSlot`을 `RuleSet.Growth`에 설치(AD-31 — F-007 시험의 `s.Testing.GiveExp`가 실제 R-012로 동작), `KillRewards` 경험치(Order 100), 리본 `IItemEffect`. 설치 표시 `growth`·`recruit`·`inventory`. **M2**: F-007 AC-01~07·09~14(AC-14는 C-07 구성); F-008 AC-01~06·08~11. **M3**: F-013 AC-01·02·11·21·22·25"
+    "IC-10d·IC-10e·IC-10f 표면(`GrowthRules`·`RecruitRules`). 배우기 큐(AD-16), `GrowthSlot`을 `RuleSet.Growth`에 설치(AD-31 — F-007 시험의 `s.Testing.GiveExp`가 실제 R-012로 동작), `KillRewards` 경험치(Order 100), 리본 `IItemEffect`. 설치 표시 `growth`·`recruit`·`inventory`. **M2**: F-007 AC-01~07·09~14(AC-14는 C-07 구성); F-008 AC-01~06·08~11. **M3**: F-013 AC-01·02·11·21·22·25",
+    "F-006 AC-03 전체(꽁꽁 중 UseItem 성공 부분 포함) — P05의 _Part를 여기서 전체 시험(리뷰 007 contract-03)"
   ],
   "agent": "developer",
   "base_commit": null,

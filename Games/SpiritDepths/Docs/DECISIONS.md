@@ -59,3 +59,4 @@
 | 2026-12-05 | MovementRules.Approach의 BFS 버퍼는 우선 호출마다 할당(P04), World 소유 PathBuffer로 바꾸는 성능 작업 SPIRITDEPTHS-024를 AI(P06) 전 수행 | 리뷰 006·022 I-2, ARCH §11 | Orchestrator |
 | 2026-12-05 | World.PathBuffer 도입으로 Approach 할당 제거(SPIRITDEPTHS-024 완료). 먼 목표 BFS 비용(80×40 개방 지도 약 0.9ms)은 P06/P11 시뮬에서 재평가 | 리뷰 024 | Orchestrator |
 | 2026-12-05 | 재출현 후보는 R-021 문언대로: 닿을 수 없는 칸(걸음 거리 ∞)도 ≥10으로 후보에 포함 | 리뷰 009 R1, 규칙 문서 수정 없이 최소 변경 | Orchestrator |
+| 2026-12-05 | 런이 끝난 뒤 Runtime은 게임·창 입력을 Core에 보내지 않는다(InputMapper.AcceptsGameInput). Core는 여전히 RunEnded로 거부 | 리뷰 014 contract-03, 결과 화면에서 거부음·창 방지 | developer + Orchestrator |

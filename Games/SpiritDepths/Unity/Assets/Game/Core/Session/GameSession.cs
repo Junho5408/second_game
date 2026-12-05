@@ -25,6 +25,7 @@ namespace SpiritDepths.Core.Session
         private Automation _auto;
         private bool _started;
         private SessionTestHooks _testing;
+        private AutoStoppedEvent _interrupted; // Submit during Travel/Rest: reported at the head of that Submit's result (review L2)
         private CreatureNames _names; // creatures at the start of the current step (log names, review F2)
 
         private GameSession(World world)
@@ -65,12 +66,19 @@ namespace SpiritDepths.Core.Session
             return Proceed(false);
         }
 
-        /// <summary>Processes one command (an automation in progress is stopped first). Not started → InvalidOperationException.</summary>
+        /// <summary>Processes one command. An automation in progress is stopped first: the result then starts with
+        /// AutoStopped(Interrupted) and its AutoStop is Interrupted unless the command itself stopped a new automation
+        /// (the interrupt line, like a reject line, is not added to World.Log). Not started → InvalidOperationException.</summary>
         public StepResult Submit(Command c)
         {
             if (c == null) throw new ArgumentNullException(nameof(c));
             EnsureStarted();
-            if (State == SessionState.AutoActive) StopAuto();
+            _interrupted = null;
+            if (State == SessionState.AutoActive)
+            {
+                StopAuto();
+                _interrupted = (AutoStoppedEvent)LastResult.Events[0];
+            }
             RejectReason reject = Check(c, out ICommandHandler handler);
             if (reject != RejectReason.None) return Rejected(c, reject);
             _names = CreatureNames.Take(World);
@@ -238,10 +246,12 @@ namespace SpiritDepths.Core.Session
         /// <summary>Nothing changes: [CommandRejected, LogLine] only in the result (World.Log untouched — R-029 fingerprint).</summary>
         private StepResult Rejected(Command c, RejectReason reason)
         {
-            var events = new List<GameEvent> { new CommandRejectedEvent(World.Now, c, reason) };
+            var events = new List<GameEvent>();
+            AutoStopReason? interrupted = TakeInterrupted(events);
+            events.Add(new CommandRejectedEvent(World.Now, c, reason));
             IReadOnlyList<LogLineEvent> lines = LogWriter.Describe(World, events);
             events.AddRange(lines);
-            LastResult = new StepResult(false, reason, events, State, null);
+            LastResult = new StepResult(false, reason, events, State, interrupted);
             return LastResult;
         }
 
@@ -297,16 +307,30 @@ namespace SpiritDepths.Core.Session
         private StepResult Finish(AdvanceStop stop, AutoStopReason? autoStop)
         {
             World w = World;
-            List<GameEvent> events = w.TakeEvents();
-            IReadOnlyList<LogLineEvent> lines = LogWriter.Describe(w, events, _names);
+            List<GameEvent> stepEvents = w.TakeEvents();
+            var events = new List<GameEvent>();
+            AutoStopReason? interrupted = TakeInterrupted(events);
+            IReadOnlyList<LogLineEvent> interruptLines = LogWriter.Describe(w, events);
+            events.AddRange(stepEvents);
+            events.AddRange(interruptLines); // result only, like StopAuto
+            IReadOnlyList<LogLineEvent> lines = LogWriter.Describe(w, stepEvents, _names);
             for (int i = 0; i < lines.Count; i++)
             {
                 w.Log.Add(new LogLine(lines[i].Time, lines[i].Text, lines[i].Category));
                 events.Add(lines[i]);
             }
             State = ToState(stop);
-            LastResult = new StepResult(true, RejectReason.None, events, State, autoStop);
+            LastResult = new StepResult(true, RejectReason.None, events, State, autoStop ?? interrupted);
             return LastResult;
+        }
+
+        /// <summary>Moves a pending Submit interruption (if any) into <paramref name="events"/>; returns its reason or null.</summary>
+        private AutoStopReason? TakeInterrupted(List<GameEvent> events)
+        {
+            if (_interrupted == null) return null;
+            events.Add(_interrupted);
+            _interrupted = null;
+            return AutoStopReason.Interrupted;
         }
 
         private SessionState ToState(AdvanceStop stop)

@@ -283,6 +283,40 @@ namespace SpiritDepths.Tests.Session
             Assert.AreEqual(SessionState.AwaitingCommand, r.State);
             Assert.AreEqual(new Pos(2, 1), s.World.Hero.Pos);
             Assert.AreEqual(GameTime.FromTurns(2), s.World.Now);
+            // Review L2: the interruption is part of the Submit result (host observers see it), not lost.
+            Assert.AreEqual(EventKind.AutoStopped, r.Events[0].Kind);
+            Assert.AreEqual(AutoStopReason.Interrupted, ((AutoStoppedEvent)r.Events[0]).Reason);
+            Assert.AreEqual(AutoStopReason.Interrupted, r.AutoStop);
+            Assert.AreSame(r, s.LastResult);
+        }
+
+        [Test]
+        public void ARCH45_ARejectedSubmitDuringTravelStillReportsTheInterruption()
+        {
+            var b = SessionFixtures.SessionOnly();
+            b.RoomKnown(9, 1);
+            b.Hero("sparknut", 1, 1, 1);
+            GameSession s = b.Build();
+            s.Submit(Command.Travel(new Pos(9, 1)));
+            int logLines = s.World.Log.Lines.Count;
+
+            StepResult r = s.Submit(Command.Move(Dir.N));
+
+            Assert.IsFalse(r.Accepted);
+            Assert.AreEqual(RejectReason.Blocked, r.Reject);
+            Assert.AreEqual(SessionState.AwaitingCommand, r.State);
+            CollectionAssert.AreEqual(
+                new[] { EventKind.AutoStopped, EventKind.CommandRejected, EventKind.LogLine, EventKind.LogLine },
+                Kinds(r.Events));
+            Assert.AreEqual(AutoStopReason.Interrupted, r.AutoStop);
+            Assert.AreEqual(logLines, s.World.Log.Lines.Count, "interrupt and reject lines stay out of World.Log");
+        }
+
+        private static List<EventKind> Kinds(IReadOnlyList<GameEvent> events)
+        {
+            var k = new List<EventKind>();
+            foreach (GameEvent e in events) k.Add(e.Kind);
+            return k;
         }
 
         /// <summary>Room*(15,3) Travel (1,2) → (15,2) with a phase that emits one event at time 2.</summary>

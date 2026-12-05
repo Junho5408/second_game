@@ -153,7 +153,7 @@ namespace SpiritDepths.Core.Testing
         public ScenarioBuilder Floor(int number)
         {
             RoomOnly(nameof(Floor));
-            if (number < 1) throw new ArgumentOutOfRangeException(nameof(number));
+            if (number < 1 || number > LastFloor(_db)) throw new ArgumentOutOfRangeException(nameof(number), "floors.json has floors 1.." + LastFloor(_db));
             _floor = number;
             return this;
         }
@@ -278,7 +278,7 @@ namespace SpiritDepths.Core.Testing
         public static ScenarioBuilder FromNewRun(ContentDb db, uint seed, string starterId, int floor = 1, RuleSet rules = null)
         {
             if (db == null) throw new ArgumentNullException(nameof(db));
-            if (floor < 1) throw new ArgumentOutOfRangeException(nameof(floor));
+            if (floor < 1 || floor > LastFloor(db)) throw new ArgumentOutOfRangeException(nameof(floor), "floors.json has floors 1.." + LastFloor(db));
             RuleSet r = rules ?? RuleSetFactory.CreateDefault();
             GameSession run = GameSession.NewRun(db, seed, starterId, r);
             World w = run.World;
@@ -588,6 +588,17 @@ namespace SpiritDepths.Core.Testing
                 if (_db.Floors[i].Floor == number) return _db.Floors[i];
             }
             return null;
+        }
+
+        /// <summary>Highest floor number of floors.json (review L4: no floor beyond it).</summary>
+        private static int LastFloor(ContentDb db)
+        {
+            int last = 0;
+            for (int i = 0; i < db.Floors.Count; i++)
+            {
+                if (db.Floors[i].Floor > last) last = db.Floors[i].Floor;
+            }
+            return last;
         }
 
         private static Creature Existing(World w, int id) =>

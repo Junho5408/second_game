@@ -507,6 +507,16 @@ namespace SpiritDepths.Tests.Testing
         }
 
         [Test]
+        public void IC13_FloorsBeyondTheLastAreRejected()
+        {
+            // Review L4: floors.json has floors 1..10 (CONTENT §7).
+            Assert.Throws<ArgumentOutOfRangeException>(() => ScenarioBuilder.FromNewRun(Db, 1, "sparknut", floor: 11, rules: Rules()));
+            Assert.Throws<ArgumentOutOfRangeException>(() => B().Floor(11));
+            Assert.Throws<ArgumentOutOfRangeException>(() => B().Floor(0));
+            Assert.AreEqual(10, ScenarioBuilder.FromNewRun(Db, 1, "sparknut", floor: 10, rules: Rules()).Build().World.Floor.Number);
+        }
+
+        [Test]
         public void IC13_FromNewRunModifyAndRestrictions()
         {
             ScenarioBuilder b = ScenarioBuilder.FromNewRun(Db, 1, "sparknut", rules: Rules());

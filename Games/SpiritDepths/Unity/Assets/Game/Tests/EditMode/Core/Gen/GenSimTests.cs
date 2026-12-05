@@ -28,6 +28,7 @@ namespace SpiritDepths.Tests.Gen
         private sealed class SeedSummary
         {
             internal readonly List<string> Violations = new List<string>();
+            internal readonly List<string> Independent = new List<string>();
             internal readonly List<string> Ac03 = new List<string>();
             internal readonly List<string> Ac06 = new List<string>();
             internal readonly List<string> Ac09 = new List<string>();
@@ -74,6 +75,7 @@ namespace SpiritDepths.Tests.Gen
                 FloorState f = ft.Floor;
                 string at = "seed " + seed + " floor " + fl + ": ";
                 foreach (string v in ft.Violations) s.Violations.Add(at + v);
+                foreach (string v in GenChecks.R020(ft)) s.Independent.Add(at + v);
                 foreach (string v in GenChecks.Ac03(ft, starter)) s.Ac03.Add(at + v);
                 foreach (string v in GenChecks.SpawnDeckAfterGeneration(ft)) s.Ac03.Add(at + v);
                 List<string> ac06 = GenChecks.Ac06(ft, out int grass, out int pond);
@@ -147,14 +149,18 @@ namespace SpiritDepths.Tests.Gen
         public void F011_AC01_Seeds1To200AllFloorsMeetR020()
         {
             var all = new List<string>();
+            var independent = new List<string>();
             int retried = 0;
             foreach (SeedSummary s in Range(200))
             {
                 all.AddRange(s.Violations);
+                independent.AddRange(s.Independent);
                 retried += s.Retried;
             }
-            TestContext.WriteLine("[Sim] F-011 AC-01: 1600 floors, violations " + all.Count + ", regenerated floors " + retried);
-            AssertNone(all, "F-011 AC-01");
+            TestContext.WriteLine("[Sim] F-011 AC-01: 1600 floors, FloorConstraints violations " + all.Count + ", independent checker violations "
+                                  + independent.Count + ", regenerated floors " + retried);
+            AssertNone(all, "F-011 AC-01 (FloorConstraints)");
+            AssertNone(independent, "F-011 AC-01 (independent GenChecks.R020)");
         }
 
         [Test]

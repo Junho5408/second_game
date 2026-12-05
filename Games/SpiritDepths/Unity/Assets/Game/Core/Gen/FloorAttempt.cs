@@ -88,8 +88,7 @@ namespace SpiritDepths.Core.Gen
             PlaceRows();
             List<Link> links = ChooseLinks();
             if (links == null) return false;
-            Carve(links);
-            if (!PlaceStairs()) return false;
+            if (!Carve(links) || !PlaceStairs()) return false;
             Paint();
             DistanceField walk = WalkFromArrival();
             if (!PlaceTraps() || !PlaceItems() || !PlaceWilds(walk)) return false;
@@ -466,7 +465,10 @@ namespace SpiritDepths.Core.Gen
 
         // ---------------------------------------------------------------- carving
 
-        private void Carve(List<Link> links)
+        /// <summary>Rooms, then the links in order. A door never touches another door, not even diagonally at a room corner
+        /// (review fix pass 1: two corner doors would let a walker step from one corridor into another without entering the
+        /// room, merging corridors). No allowed door position → the attempt is dropped.</summary>
+        private bool Carve(List<Link> links)
         {
             _grid = new TileGrid(_lay.MapWidth, _lay.MapHeight, Tile.Wall);
             for (int i = 0; i < _rooms.Count; i++)
@@ -477,43 +479,89 @@ namespace SpiritDepths.Core.Gen
                     for (int x = r.X; x < r.X + r.W; x++) _grid.SetTile(new Pos(x, y), Tile.Floor);
                 }
             }
-            for (int i = 0; i < links.Count; i++) CarveLink(links[i]);
+            // vertical links first: their door column is limited to the x overlap, horizontal links can move along a whole wall
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int i = 0; i < links.Count; i++)
+                {
+                    if (links[i].Vertical != (pass == 0)) continue;
+                    if (!CarveLink(links[i])) return Fail("layout: no door position away from the other doors");
+                }
+            }
+            return true;
         }
 
-        private void CarveLink(Link l)
+        private bool CarveLink(Link l)
         {
             PlanRoom a = l.A;
             PlanRoom b = l.B;
+            var options = new List<int>();
             if (l.Vertical)
             {
-                int lo = OverlapLo(a, b, true);
-                int x = lo + _rng.Below(OverlapHi(a, b, true) - lo + 1);
-                for (int y = a.RingBottom + 1; y < b.RingTop; y++) _grid.SetTile(new Pos(x, y), Tile.Floor);
-                SetDoor(a, new Pos(x, a.RingBottom));
-                SetDoor(b, new Pos(x, b.RingTop));
-                return;
+                for (int x = OverlapLo(a, b, true); x <= OverlapHi(a, b, true); x++)
+                {
+                    if (DoorFree(new Pos(x, a.RingBottom)) && DoorFree(new Pos(x, b.RingTop))) options.Add(x);
+                }
+                if (options.Count == 0) return false;
+                int x0 = options[_rng.Below(options.Count)];
+                for (int y = a.RingBottom + 1; y < b.RingTop; y++) _grid.SetTile(new Pos(x0, y), Tile.Floor);
+                SetDoor(a, new Pos(x0, a.RingBottom));
+                SetDoor(b, new Pos(x0, b.RingTop));
+                return true;
             }
             int ya;
             int yb;
-            int ylo = OverlapLo(a, b, false);
-            int yhi = OverlapHi(a, b, false);
-            if (ylo <= yhi)
+            for (int y = OverlapLo(a, b, false); y <= OverlapHi(a, b, false); y++)
             {
-                ya = yb = ylo + _rng.Below(yhi - ylo + 1);
+                if (DoorFree(new Pos(a.RingRight, y)) && DoorFree(new Pos(b.RingLeft, y))) options.Add(y);
+            }
+            if (options.Count > 0)
+            {
+                ya = yb = options[_rng.Below(options.Count)];
             }
             else
             {
-                ya = a.Y + _rng.Below(a.H);
-                yb = b.Y + _rng.Below(b.H);
+                if (!PickSide(a.RingRight, a, out ya) || !PickSide(b.RingLeft, b, out yb)) return false;
             }
-            int x0 = a.RingRight + 1;
-            int x1 = b.RingLeft - 1;
-            int xm = x0 + _rng.Below(x1 - x0 + 1);
-            for (int x = x0; x <= xm; x++) _grid.SetTile(new Pos(x, ya), Tile.Floor);
+            int xs = a.RingRight + 1;
+            int xe = b.RingLeft - 1;
+            int xm = xs + _rng.Below(xe - xs + 1);
+            for (int x = xs; x <= xm; x++) _grid.SetTile(new Pos(x, ya), Tile.Floor);
             for (int y = Math.Min(ya, yb); y <= Math.Max(ya, yb); y++) _grid.SetTile(new Pos(xm, y), Tile.Floor);
-            for (int x = xm; x <= x1; x++) _grid.SetTile(new Pos(x, yb), Tile.Floor);
+            for (int x = xm; x <= xe; x++) _grid.SetTile(new Pos(x, yb), Tile.Floor);
             SetDoor(a, new Pos(a.RingRight, ya));
             SetDoor(b, new Pos(b.RingLeft, yb));
+            return true;
+        }
+
+        /// <summary>A uniform y of the room's interior rows whose door cell on wall column <paramref name="wallX"/> is free.</summary>
+        private bool PickSide(int wallX, PlanRoom room, out int y)
+        {
+            var options = new List<int>();
+            for (int yy = room.Y; yy < room.Y + room.H; yy++)
+            {
+                if (DoorFree(new Pos(wallX, yy))) options.Add(yy);
+            }
+            y = 0;
+            if (options.Count == 0) return false;
+            y = options[_rng.Below(options.Count)];
+            return true;
+        }
+
+        /// <summary>No door or secret door on <paramref name="p"/> or any of its 8 neighbours.</summary>
+        private bool DoorFree(Pos p)
+        {
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    var n = new Pos(p.X + dx, p.Y + dy);
+                    if (!_grid.InBounds(n)) continue;
+                    Tile t = _grid[n];
+                    if (t == Tile.Door || t == Tile.SecretDoor) return false;
+                }
+            }
+            return true;
         }
 
         /// <summary>A secret room's only door is a (hidden) secret door; every other door is a plain door.</summary>

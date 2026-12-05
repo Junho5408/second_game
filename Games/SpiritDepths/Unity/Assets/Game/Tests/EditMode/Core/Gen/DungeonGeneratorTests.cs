@@ -314,6 +314,116 @@ namespace SpiritDepths.Tests.Gen
             Assert.AreEqual(print, WorldJson.Encode(w), "no creature, deck or guarantee change");
         }
 
+        /// <summary>
+        /// Review R3: attempts that fail AFTER trap, item, guarantee and spawn deck draws (wild placement, minWildWalk raised)
+        /// must leave the run exactly as the kept attempt alone would: GenState after the floor = a replay of only the kept
+        /// attempt on the pre-floor state, AC-09 draw counts and the spawn deck (F-012 AC-07) match the floor.
+        /// The failed attempts are replayed (internal FloorAttempt, AD-21) to prove they failed late and had drawn cards.
+        /// </summary>
+        [Test]
+        public void R020_LateFailingAttemptsAfterDrawsLeaveNoTrace()
+        {
+            ContentDb db = GenFixtures.DbWith("rooms", "layout.minWildWalk", LateFailWildWalk);
+            int late = 0;
+            for (uint seed = 1; seed <= 6; seed++)
+            {
+                foreach (FloorTrace ft in GenFixtures.Trace(seed, "sparknut", 4, null, db))
+                {
+                    string at = "seed " + seed + " floor " + ft.Floor.Number;
+                    CollectionAssert.IsEmpty(ft.Violations, at);
+                    CollectionAssert.IsEmpty(GenChecks.Ac09(ft), at);
+                    CollectionAssert.IsEmpty(GenChecks.SpawnDeckAfterGeneration(ft), at);
+                    int kept = ft.Floor.Diagnostics.Attempts - 1;
+                    for (int k = 0; k < kept; k++)
+                    {
+                        FloorAttempt failed = Replay(db, ft, seed, k, out GenState clone, out Deck spawn);
+                        Assert.IsFalse(failed.Run(), at + " attempt " + k);
+                        if (!failed.Failure.StartsWith("wilds:", StringComparison.Ordinal)) continue; // an early (layout) failure
+                        Assert.Greater(spawn.DrawCount, 0, "the failed attempt had drawn spawn cards");
+                        Assert.IsNotEmpty(GenChecks.GenStateDiff(ft.GenBefore, clone), "the failed attempt had drawn generation cards");
+                        late++;
+                    }
+                    FloorAttempt ok = Replay(db, ft, seed, kept, out GenState keptClone, out _);
+                    Assert.IsTrue(ok.Run(), at);
+                    CollectionAssert.IsEmpty(GenChecks.GenStateDiff(keptClone, ft.GenAfter), at + ": state = pre-floor state + kept attempt only");
+                }
+            }
+            Assert.Greater(late, 0, "the edited layout must make some attempts fail late");
+        }
+
+        /// <summary>minWildWalk that makes some (not all) attempts fail at wild placement.</summary>
+        private const string LateFailWildWalk = "26";
+
+        private static FloorAttempt Replay(ContentDb db, FloorTrace ft, uint seed, int k, out GenState clone, out Deck spawn)
+        {
+            FloorDef def = db.Floor(ft.Floor.Number);
+            clone = ft.GenBefore.Clone();
+            spawn = SpawnRules.CreateSpawnDeck(ft.World, def);
+            var rng = new RngStream(StreamKind.Gen, Seeds.Create(seed, StreamKind.Gen, def.Floor, k));
+            return new FloorAttempt(ft.World, def, clone, ft.GenBefore, rng, spawn, new DungeonGenerator().Painters);
+        }
+
+        [Test]
+        public void R020_AllAttemptsFailingLateThrowsAndChangesNothing()
+        {
+            ContentDb db = GenFixtures.DbWith("rooms", "layout.minWildWalk", "200");
+            RuleSet rules = GenFixtures.GenRules();
+            World w = World.CreateBlank(db, rules, 3, "sparknut");
+            rules.Floors.SetupRun(w);
+            GenState before = w.Gen;
+            string print = WorldJson.Encode(w);
+
+            GenerationFailedException e = Assert.Throws<GenerationFailedException>(() => rules.Floors.Build(w, 1));
+
+            StringAssert.Contains("wilds:", e.Message, "failed after traps, items and spawn draws");
+            Assert.AreSame(before, w.Gen);
+            Assert.AreEqual(print, WorldJson.Encode(w));
+        }
+
+        /// <summary>
+        /// Fix pass 1 (found by the independent R-020 checker): before the fix these seeds generated doors touching at a room
+        /// corner (seed 126 floor 7: entrance corridor and special-room corridor met at a normal room's two corner doors;
+        /// seeds 123/129 floor 9, 187 floor 1, 188 floor 2 similar). No door may touch another door, even diagonally.
+        /// </summary>
+        [TestCase(123u)]
+        [TestCase(126u)]
+        [TestCase(129u)]
+        [TestCase(187u)]
+        [TestCase(188u)]
+        public void R020_NoTwoDoorsTouch(uint seed)
+        {
+            foreach (FloorTrace ft in GenFixtures.Trace(seed, GenFixtures.StarterFor(seed), 9))
+            {
+                if (ft.Floor.Kind != FloorKind.Normal) continue;
+                string at = "seed " + seed + " floor " + ft.Floor.Number;
+                TileGrid g = ft.Floor.Grid;
+                for (int y = 1; y < g.Height - 1; y++)
+                {
+                    for (int x = 1; x < g.Width - 1; x++)
+                    {
+                        if (!IsDoor(g[new Pos(x, y)])) continue;
+                        foreach (Dir d in Dirs.All) Assert.IsFalse(IsDoor(g[new Pos(x, y).Step(d)]), at + ": doors touch at (" + x + "," + y + ")");
+                    }
+                }
+                CollectionAssert.IsEmpty(GenChecks.R020(ft), at);
+            }
+        }
+
+        private static bool IsDoor(Tile t) => t == Tile.Door || t == Tile.SecretDoor;
+
+        [Test]
+        public void W3_AcCheckPairsEvolvedFormsWithTheirLevel()
+        {
+            var cards = new List<string> { "clodpup", "cairnhound", "frostcap" };
+            Assert.IsTrue(GenChecks.FromDeck(cards, "clodpup", 6));
+            Assert.IsFalse(GenChecks.FromDeck(new List<string> { "clodpup" }, "cairnhound", 6), "evolved below evolveLevel");
+            Assert.IsTrue(GenChecks.FromDeck(new List<string> { "clodpup" }, "cairnhound", 7));
+            Assert.IsFalse(GenChecks.FromDeck(new List<string> { "clodpup" }, "clodpup", 7), "first stage at evolveLevel");
+            Assert.IsTrue(GenChecks.FromDeck(cards, "cairnhound", 3), "a cairnhound card is the evolved form itself");
+            Assert.IsTrue(GenChecks.FromDeck(cards, "frostcap", 9));
+            Assert.IsFalse(GenChecks.FromDeck(cards, "diverbug", 2));
+        }
+
         [Test]
         public void IC12_BuildNeedsSetupAndAKnownFloor()
         {
@@ -355,6 +465,7 @@ namespace SpiritDepths.Tests.Gen
                 FloorTrace ft = t[fl - 1];
                 string at = "seed " + seed + " floor " + fl;
                 CollectionAssert.IsEmpty(ft.Violations, at + " R-020");
+                CollectionAssert.IsEmpty(GenChecks.R020(ft), at + " R-020 (independent checker)");
                 CollectionAssert.IsEmpty(GenChecks.Ac03(ft, starter), at + " AC-03");
                 CollectionAssert.IsEmpty(GenChecks.Ac06(ft, out _, out _), at + " AC-06");
                 CollectionAssert.IsEmpty(GenChecks.Ac09(ft), at + " AC-09");

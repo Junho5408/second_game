@@ -173,6 +173,7 @@ namespace SpiritDepths.Core.Gen
             if (stairsWalk == DistanceField.Unreachable || stairsWalk < lay.MinStairsWalk) errors.Add("entrance → stairs walk " + stairsWalk + " < " + lay.MinStairsWalk);
 
             CheckGraph(g, rooms, roomAt, errors);
+            CheckEntranceSpecial(g, rooms, roomAt, errors);
             CheckTraps(g, f, def, lay, errors);
             CheckItems(g, f, def, db, roomAt, rooms, errors);
             var seen = new HashSet<Pos>();
@@ -298,8 +299,6 @@ namespace SpiritDepths.Core.Gen
             var parent = new int[nodes];
             for (int i = 0; i < nodes; i++) parent[i] = i;
             var edges = new HashSet<long>();
-            var compRooms = new List<int>[comps];
-            for (int c = 0; c < comps; c++) compRooms[c] = new List<int>();
             for (int i = 0; i < n; i++)
             {
                 Pos p = g.PosOf(i);
@@ -307,46 +306,19 @@ namespace SpiritDepths.Core.Gen
                 bool isComp = comp[i] >= 0;
                 if (!isDoor && !isComp) continue;
                 int self = isDoor ? roomCount + comps + door : roomCount + comp[i];
-                var touched = new List<int>();
                 for (int d = 0; d < Dirs.All.Count; d++)
                 {
                     Pos q = p.Step(Dirs.All[d]);
                     if (!g.InBounds(q)) continue;
                     int k = g.Index(q);
                     int other = -1;
-                    if (roomAt[k] >= 0 && Tiles.Passable(g[q]) && rooms[roomAt[k]].Role != RoomRole.Secret)
-                    {
-                        other = roomAt[k];
-                        if (!touched.Contains(other)) touched.Add(other);
-                    }
+                    if (roomAt[k] >= 0 && Tiles.Passable(g[q]) && rooms[roomAt[k]].Role != RoomRole.Secret) other = roomAt[k];
                     else if (isDoor && comp[k] >= 0) other = roomCount + comp[k];
                     // door–door contacts are not edges: neighbouring doors share a room cell (else a false triangle loop)
                     if (other < 0 || other == self) continue;
                     long a = Math.Min(self, other);
                     long b = Math.Max(self, other);
                     if (edges.Add((a << 32) | b)) Union(parent, (int)a, (int)b);
-                }
-                if (isComp)
-                {
-                    for (int t = 0; t < touched.Count; t++)
-                    {
-                        if (!compRooms[comp[i]].Contains(touched[t])) compRooms[comp[i]].Add(touched[t]);
-                    }
-                }
-                if (isDoor)
-                {
-                    // a door joins its rooms and the corridor groups next to it
-                    for (int d = 0; d < Dirs.All.Count; d++)
-                    {
-                        Pos q = p.Step(Dirs.All[d]);
-                        if (!g.InBounds(q) || comp[g.Index(q)] < 0) continue;
-                        List<int> list = compRooms[comp[g.Index(q)]];
-                        for (int t = 0; t < touched.Count; t++)
-                        {
-                            if (!list.Contains(touched[t])) list.Add(touched[t]);
-                        }
-                    }
-                    if (TouchesBoth(touched, rooms)) errors.Add("door " + p + " joins the entrance and a special room");
                 }
             }
             int components = 0;
@@ -357,9 +329,45 @@ namespace SpiritDepths.Core.Gen
             // secret rooms are isolated nodes here (vertex and component cancel out)
             long rank = (long)edges.Count - nodes + components;
             if (rank < 1) errors.Add("room graph has no loop");
-            for (int c = 0; c < comps; c++)
+        }
+
+        /// <summary>
+        /// R-020 "특수 방은 입구 방과 복도 하나로 직접 연결되지 않는다": walking regions outside the room interiors — corridor cells
+        /// and doors, 8-connected (R-003 diagonals), so two doors touching at a room corner join their corridors — must not
+        /// touch both the entrance and a special room (fix pass 1: corridors meeting at corner doors).
+        /// </summary>
+        private static void CheckEntranceSpecial(TileGrid g, IReadOnlyList<RoomInfo> rooms, int[] roomAt, List<string> errors)
+        {
+            int n = g.Width * g.Height;
+            var seen = new bool[n];
+            var queue = new List<Pos>();
+            var touched = new List<int>();
+            for (int i = 0; i < n; i++)
             {
-                if (TouchesBoth(compRooms[c], rooms)) errors.Add("a corridor joins the entrance and a special room");
+                Pos start = g.PosOf(i);
+                if (seen[i] || roomAt[i] >= 0 || !Tiles.Passable(g[start])) continue;
+                seen[i] = true;
+                queue.Clear();
+                touched.Clear();
+                queue.Add(start);
+                for (int head = 0; head < queue.Count; head++)
+                {
+                    for (int d = 0; d < Dirs.All.Count; d++)
+                    {
+                        Pos q = queue[head].Step(Dirs.All[d]);
+                        if (!g.InBounds(q) || !Tiles.Passable(g[q])) continue;
+                        int k = g.Index(q);
+                        if (roomAt[k] >= 0)
+                        {
+                            if (rooms[roomAt[k]].Role != RoomRole.Secret && !touched.Contains(roomAt[k])) touched.Add(roomAt[k]);
+                            continue;
+                        }
+                        if (seen[k]) continue;
+                        seen[k] = true;
+                        queue.Add(q);
+                    }
+                }
+                if (TouchesBoth(touched, rooms)) errors.Add("a corridor joins the entrance and a special room (at " + start + ")");
             }
         }
 

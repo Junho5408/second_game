@@ -14,7 +14,7 @@ namespace SpiritDepths.Core.Gen
     {
         internal const string Id = "room_pond";
 
-        private static readonly Dir[] Orthogonal = { Dir.N, Dir.E, Dir.S, Dir.W };
+        private static readonly IReadOnlyList<Dir> Orthogonal = Array.AsReadOnly(new[] { Dir.N, Dir.E, Dir.S, Dir.W });
 
         public string RoomTypeId => Id;
 
@@ -44,7 +44,7 @@ namespace SpiritDepths.Core.Gen
 
         private static bool TouchesWater(PaintContext ctx, Pos p)
         {
-            for (int i = 0; i < Orthogonal.Length; i++)
+            for (int i = 0; i < Orthogonal.Count; i++)
             {
                 Pos n = p.Step(Orthogonal[i]);
                 if (ctx.Grid.InBounds(n) && ctx.Grid[n] == Tile.Water) return true;

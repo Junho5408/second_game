@@ -64,6 +64,7 @@ namespace SpiritDepths.Tests.Gen
                 }
                 var before = new Dictionary<string, int>(w.Gen.GuaranteeRemaining, StringComparer.Ordinal);
                 bool lampPlacedBefore = w.Gen.LampPlaced;
+                GenState genBefore = w.Gen; // the generator never mutates it (it works on clones, AD-03)
                 FloorState f = r.Floors.Build(w, n);
                 w.SetFloor(f);
                 var t = new FloorTrace
@@ -76,6 +77,9 @@ namespace SpiritDepths.Tests.Gen
                     LampFloor = w.Gen.LampFloor,
                     LampPlacedBefore = lampPlacedBefore,
                     TrapDeckAfter = w.Gen.TrapDecks[f.RegionId].Clone(),
+                    World = w,
+                    GenBefore = genBefore,
+                    GenAfter = w.Gen,
                 };
                 result.Add(t);
             }
@@ -123,6 +127,16 @@ namespace SpiritDepths.Tests.Gen
         internal static RoomInfo RoomAt(FloorState f, Pos p)
         {
             IReadOnlyList<RoomInfo> rooms = f.Diagnostics.Rooms;
+            for (int i = 0; i < rooms.Count; i++)
+            {
+                RoomInfo r = rooms[i];
+                if (p.X >= r.X && p.X < r.X + r.W && p.Y >= r.Y && p.Y < r.Y + r.H) return r;
+            }
+            return null;
+        }
+
+        internal static RoomInfo RoomAtList(IReadOnlyList<RoomInfo> rooms, Pos p)
+        {
             for (int i = 0; i < rooms.Count; i++)
             {
                 RoomInfo r = rooms[i];
@@ -192,6 +206,14 @@ namespace SpiritDepths.Tests.Gen
         internal int LampFloor { get; set; }
 
         internal bool LampPlacedBefore { get; set; }
+
+        /// <summary>The world of the run (it moves on to later floors).</summary>
+        internal World World { get; set; }
+
+        /// <summary>The run's generation state at the start / end of this floor (objects the generator no longer changes).</summary>
+        internal GenState GenBefore { get; set; }
+
+        internal GenState GenAfter { get; set; }
 
         /// <summary>The region trap deck right after this floor (a copy).</summary>
         internal Deck TrapDeckAfter { get; set; }

@@ -14,7 +14,7 @@ namespace SpiritDepths.Core.Gen
     /// times (status ticks), which are ignored (QA OBS-2). Each check: when the floor has respawn on and the living wilds
     /// (summons excluded) are fewer than the floor's initial count, one wild appears on a uniformly chosen cell among the
     /// floor-like cells without creature or trap, outside party sight, at walking distance ≥ respawnMinWalk from the hero
-    /// (unreachable cells excluded). No cell → nothing happens and no card is drawn. Otherwise, from the Progress stream in this
+    /// (a cell the hero cannot reach has walking distance ∞ and is a candidate too — R-021 as written, review R1). No cell → nothing happens and no card is drawn. Otherwise, from the Progress stream in this
     /// order: species = floor spawn deck draw, level = floor range (SpawnRules.WildLevel), cell = uniform pick. The wild is
     /// "wandering", next action = t + 1.0; event CreatureSpawned(Respawn); FloorState.RespawnsDone + 1. Stateless.
     /// </summary>
@@ -81,7 +81,7 @@ namespace SpiritDepths.Core.Gen
                     var p = new Pos(x, y);
                     if (!Tiles.IsFloorLike(g[p])) continue;
                     int d = walk[p];
-                    if (d == DistanceField.Unreachable || d < minWalk) continue;
+                    if (d < minWalk) continue; // Unreachable (∞, 공통 약속 "걸음 거리") counts as ≥ minWalk — R-021 as written
                     if (f.TrapAt(p) != null || w.CreatureAt(p) != null) continue;
                     if (w.IsPartyVisible(p)) continue;
                     cells.Add(p);

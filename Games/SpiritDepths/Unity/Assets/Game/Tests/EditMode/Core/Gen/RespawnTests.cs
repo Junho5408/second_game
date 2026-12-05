@@ -238,6 +238,125 @@ namespace SpiritDepths.Tests.Gen
             Assert.AreEqual(0, s.World.Floor.RespawnsDone);
         }
 
+        // ---------------------------------------------------------------- R-021 cell filters, one at a time (review R4, R1)
+
+        private static void AssertNoSpawnBy61(GameSession s, string why)
+        {
+            StepResult r = s.Testing.WaitUntil(61);
+            Assert.AreEqual(0, Spawned(r).Count, why);
+            Assert.AreEqual(0, s.World.Floor.SpawnDeck.DrawCount, why + ": no card drawn");
+        }
+
+        private static Creature SpawnAt60(GameSession s)
+        {
+            List<CreatureSpawnedEvent> spawned = Spawned(s.Testing.WaitUntil(60));
+            Assert.AreEqual(1, spawned.Count);
+            Assert.AreEqual(GameTime.FromTurns(60), spawned[0].Time);
+            return s.World.Get(spawned[0].Id);
+        }
+
+        /// <summary>Room(11,1), hero (1,1): (11,1) is the only cell at walking distance ≥ 10 (and out of sight, d² = 100).
+        /// Control for the single-cell filters below; also pins "≥ 10" as inclusive.</summary>
+        [Test]
+        public void R021_OnlyFarCellIsChosen()
+        {
+            ScenarioBuilder b = B().Room(11, 1).Spawning(1, 0);
+            b.Hero("sparknut", 1, 1, 1);
+
+            Creature c = SpawnAt60(b.Build());
+
+            Assert.AreEqual(new Pos(11, 1), c.Pos);
+        }
+
+        [Test]
+        public void R021_FilterTrap_TheOnlyFarCellHoldsATrap()
+        {
+            ScenarioBuilder b = B().Room(11, 1).Spawning(1, 0).Trap("trap_spike", 11, 1, true);
+            b.Hero("sparknut", 1, 1, 1);
+            AssertNoSpawnBy61(b.Build(), "no trap cell");
+        }
+
+        [Test]
+        public void R021_FilterCreature_TheOnlyFarCellHoldsAWild()
+        {
+            ScenarioBuilder b = B().Room(11, 1).Spawning(2, 0);
+            b.Hero("sparknut", 1, 1, 1);
+            b.Put("clodpup", 1, Side.Wild, 11, 1).Ai(WildAiState.Sleeping);
+            AssertNoSpawnBy61(b.Build(), "no occupied cell");
+        }
+
+        [Test]
+        public void R021_FilterFloorTile_TheOnlyFarCellIsADoor()
+        {
+            ScenarioBuilder b = B().Room(11, 1).Spawning(1, 0).Door((11, 1));
+            b.Hero("sparknut", 1, 1, 1);
+            AssertNoSpawnBy61(b.Build(), "doors are not floor cells");
+        }
+
+        /// <summary>Room(9,1), tall grass at (2,1): cells 3..9 are out of sight but at most 8 steps away.</summary>
+        [Test]
+        public void R021_FilterWalk_OutOfSightButNearCellsAreNotUsed()
+        {
+            ScenarioBuilder b = B().Room(9, 1).Spawning(1, 0).Grass((2, 1));
+            b.Hero("sparknut", 1, 1, 1);
+            GameSession s = b.Build();
+            Assert.IsFalse(s.World.IsPartyVisible(new Pos(5, 1)), "precondition: behind the grass");
+            AssertNoSpawnBy61(s, "walk < 10");
+        }
+
+        /// <summary>Room(20,1): cells x ≥ 11 are ≥ 10 steps from the hero but all inside the ally's sight at (19,1).</summary>
+        [Test]
+        public void R021_FilterSight_FarCellsSeenByAnAllyAreNotUsed()
+        {
+            ScenarioBuilder b = B().Room(20, 1).Spawning(1, 0);
+            b.Hero("sparknut", 1, 1, 1);
+            b.Put("clodpup", 1, Side.Ally, 19, 1);
+            AssertNoSpawnBy61(b.Build(), "party sight (the ally's)");
+        }
+
+        [Test]
+        public void R021_SummonsDoNotCountAsLivingWilds()
+        {
+            ScenarioBuilder b = B().Room(20, 1).Spawning(1, 0);
+            b.Hero("sparknut", 1, 1, 1);
+            b.Put("clodpup", 1, Side.Wild, 20, 1).Ai(WildAiState.Sleeping).Summon();
+
+            Creature c = SpawnAt60(b.Build());
+
+            Assert.IsFalse(c.IsSummon);
+        }
+
+        /// <summary>Review R1 (Orchestrator decision: R-021 as written): walking distance ∞ is ≥ 10, so cells the hero cannot
+        /// reach are candidates — a hero walled in still gets a respawn on the other side at a + 60.</summary>
+        [Test]
+        public void R021_UnreachableCellsAreCandidates_WalledInHero()
+        {
+            ScenarioBuilder b = B().Room(20, 3).Spawning(1, 0).Wall((3, 1), (3, 2), (3, 3));
+            b.Hero("sparknut", 1, 1, 2);
+
+            GameSession s = b.Build();
+
+            Creature c = SpawnAt60(s);
+
+            Assert.IsTrue(c.Pos.X >= 4, "spawned behind the wall at " + c.Pos);
+            Assert.AreEqual(DistanceField.Unreachable, WalkDistance.Between(s.World.Floor.Grid, s.World.Hero.Pos, c.Pos));
+        }
+
+        /// <summary>Review W4: fewer wilds than the initial count, but respawn off (or no deck) → nothing at 60 or 120.</summary>
+        [Test]
+        public void R021_RespawnOffOrNoDeckMeansNoSpawnEvenWhenShort()
+        {
+            GameSession off = Corridor(0).Spawning(4, 0).Build();
+            off.World.Floor.RespawnEnabled = false; // internal setter (AD-21): no public way to switch a floor's respawn off
+            StepResult r = off.Testing.WaitUntil(121);
+            Assert.AreEqual(0, Spawned(r).Count);
+            Assert.AreEqual(0, off.World.Floor.SpawnDeck.DrawCount);
+
+            GameSession noDeck = Corridor(0).Spawning(4, 0).Build();
+            noDeck.World.Floor.SpawnDeck = null;
+            Assert.AreEqual(0, Spawned(noDeck.Testing.WaitUntil(121)).Count);
+        }
+
         // ---------------------------------------------------------------- generated floors (F-012 AC-06, AC-07)
 
         [Test]

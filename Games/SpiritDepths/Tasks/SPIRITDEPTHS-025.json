@@ -24,14 +24,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Testing/"
   ],
   "notes": [
-    "AD-35 applied (items 1-5) + review 023 X-1. verify_core PASS 1237/1237, check_meta OK, check_scope OK. Tests: State/RunEndTests.cs, Session/RunEndAnnouncementTests.cs, LogWriterTests.R027_DeathCauseTexts, SessionTestHooksTests.IC13_LiveStatsChecksTheHpRange. Not changed (out of scope): Qa/ fakes and EnterSequenceTests still write Run.Result directly (still pass; no announcement for them); IC header line 7 'still not in code' note is the architect's."
+    "AD-35 applied (items 1-5) + review 023 X-1. verify_core PASS 1237/1237, check_meta OK, check_scope OK. Tests: State/RunEndTests.cs, Session/RunEndAnnouncementTests.cs, LogWriterTests.R027_DeathCauseTexts, SessionTestHooksTests.IC13_LiveStatsChecksTheHpRange. Not changed (out of scope): Qa/ fakes and EnterSequenceTests still write Run.Result directly (still pass; no announcement for them); IC header line 7 'still not in code' note is the architect's.",
+    "review: APPROVED_WITH_WARNINGS (W-1 ITimePhase.Run comment; W-2 add Travel/AutoPickUp run-end test in QA) — Reports/review/SPIRITDEPTHS-025.md"
   ],
   "priority": "high",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "SPIRITDEPTHS-025",
   "title": "AD-35 적용: 사인 구조화 기록·런 종료 알림·미룬 쓰러짐 목록",
   "verification": [

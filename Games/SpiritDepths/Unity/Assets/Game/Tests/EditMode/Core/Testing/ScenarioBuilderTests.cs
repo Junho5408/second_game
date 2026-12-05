@@ -506,6 +506,45 @@ namespace SpiritDepths.Tests.Testing
             Assert.AreEqual(SessionState.AwaitingCommand, s.State);
         }
 
+        [TestCase("trapOnWall")]
+        [TestCase("trapOnOuterWall")]
+        [TestCase("trapOnStairs")]
+        [TestCase("trapOnSecretDoor")]
+        [TestCase("itemOnWall")]
+        [TestCase("itemOnOuterWall")]
+        public void IC13_TrapsAndItemsNeedAFloorCell(string what)
+        {
+            // Review L5: traps only on floor-like cells (not walls, doors, stairs — R-020), items only on passable cells.
+            var b = B();
+            b.Room(5, 5).Wall((3, 3)).Stairs(4, 4).SecretDoor((5, 5));
+            b.Hero("sparknut", 1, 1, 1);
+            switch (what)
+            {
+                case "trapOnWall": b.Trap("trap_spike", 3, 3, hidden: true); break;
+                case "trapOnOuterWall": b.Trap("trap_spike", 0, 2, hidden: false); break;
+                case "trapOnStairs": b.Trap("trap_bog", 4, 4, hidden: false); break;
+                case "trapOnSecretDoor": b.Trap("trap_bog", 5, 5, hidden: true); break;
+                case "itemOnWall": b.Item(3, 3, "glow_fruit"); break;
+                case "itemOnOuterWall": b.Item(6, 1, "glow_fruit"); break;
+            }
+
+            Assert.Throws<InvalidOperationException>(() => b.Build());
+        }
+
+        [Test]
+        public void IC13_ItemsMayLieOnStairsAndGrass()
+        {
+            var b = B();
+            b.Room(5, 5).Stairs(4, 4).Grass((2, 4));
+            b.Hero("sparknut", 1, 1, 1);
+            b.Item(4, 4, "glow_fruit").Item(2, 4, "dew_heal").Trap("trap_spike", 2, 4, hidden: true);
+
+            World w = b.Build().World;
+
+            Assert.IsNotNull(w.Floor.PileAt(new Pos(4, 4)));
+            Assert.IsNotNull(w.Floor.TrapAt(new Pos(2, 4)));
+        }
+
         [Test]
         public void IC13_FloorsBeyondTheLastAreRejected()
         {

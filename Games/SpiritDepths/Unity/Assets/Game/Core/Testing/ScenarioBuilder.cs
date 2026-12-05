@@ -23,7 +23,9 @@ namespace SpiritDepths.Core.Testing
     /// </list>
     /// Defaults (FEATURE_SPECS): time 0, light = balance.lightStart (500), no memory, respawn off, every Put's next time = the
     /// start time, HP = max, R-021 moves, AI wandering. A builder builds once. Errors in the description (overlap, creature on a
-    /// wall, not exactly one hero, cell outside the room) → <see cref="InvalidOperationException"/> at Build.
+    /// wall or outside the grid — checked for every creature after all steps —, not exactly one hero, a trap off a floor-like
+    /// cell, an item on an impassable cell) → <see cref="InvalidOperationException"/> at Build. Floors beyond floors.json →
+    /// <see cref="ArgumentOutOfRangeException"/>.
     /// </summary>
     public sealed class ScenarioBuilder
     {
@@ -430,12 +432,17 @@ namespace SpiritDepths.Core.Testing
             }
             for (int i = 0; i < _traps.Count; i++)
             {
-                CheckInside(f, _traps[i].Cell, "trap");
-                f.AddTrap(_traps[i].Cell, _traps[i].TrapId, _traps[i].Hidden);
+                Pos cell = _traps[i].Cell;
+                CheckInside(f, cell, "trap");
+                // Review L5 / R-020: traps lie on floor-like cells only (not walls, doors, stairs, secret doors).
+                if (!Tiles.IsFloorLike(f.Grid[cell])) throw new InvalidOperationException("trap at " + cell + " is on " + f.Grid[cell]);
+                f.AddTrap(cell, _traps[i].TrapId, _traps[i].Hidden);
             }
             for (int i = 0; i < _items.Count; i++)
             {
-                CheckInside(f, _items[i].Cell.Value, "item");
+                Pos cell = _items[i].Cell.Value;
+                CheckInside(f, cell, "item");
+                if (!Tiles.Passable(f.Grid[cell])) throw new InvalidOperationException("item at " + cell + " is on " + f.Grid[cell]);
                 f.PutItem(_items[i].Cell.Value, _items[i].ItemId, _items[i].Count);
             }
         }

@@ -62,7 +62,7 @@ namespace SpiritDepths.Tests.Session
             Assert.AreEqual(Tile.Floor, f.Grid[new Pos(5, 5)]);
             Assert.AreEqual(Tile.Wall, f.Grid[new Pos(0, 5)]);
             Assert.AreEqual(Tile.Wall, f.Grid[new Pos(10, 10)]);
-            Assert.AreEqual(SessionFixtures.Db.Floor(2).RegionId, f.RegionId);
+            Assert.AreEqual("moss", f.RegionId, "CONTENT §7: floor 2 = 이끼 굴");
             CollectionAssert.IsEmpty(f.Traps);
             CollectionAssert.IsEmpty(f.Piles);
             Assert.IsFalse(f.RespawnEnabled);
@@ -74,7 +74,7 @@ namespace SpiritDepths.Tests.Session
         public void R019_FallbackHasNoStairsOnTheLastFloor()
         {
             World w = GameSession.NewRun(SessionFixtures.Db, 1, "sparknut", SessionFixtures.Rules()).World;
-            int last = SessionFixtures.Db.Floors[SessionFixtures.Db.Floors.Count - 1].Floor;
+            const int last = 10; // CONTENT §7: 10 floors
 
             FloorState f = new FallbackFloorBuilder().Build(w, last);
 
@@ -96,8 +96,9 @@ namespace SpiritDepths.Tests.Session
             Assert.AreEqual(GameTime.Zero, w.Now);
             Assert.AreEqual(1, w.Floor.Number);
             Assert.AreEqual(w.Floor.Arrival, w.Hero.Pos, "the hero arrives on the entrance");
-            Assert.AreEqual(db.Balance.Get("lightStart"), w.Light);
-            foreach (ItemCount ic in db.ItemDecks.StartBag) Assert.AreEqual(ic.Count, w.Bag.Count(ic.ItemId), ic.ItemId);
+            Assert.AreEqual(500, w.Light, "R-011: new run 500");
+            Assert.AreEqual(1, w.Bag.Count("bond_ribbon"), "F-001 AC-01 start bag");
+            Assert.AreEqual(1, w.Bag.Count("small_glow_fruit"));
             Assert.AreEqual(7u, w.Run.Seed);
             Assert.AreEqual("puddlit", w.Run.StarterId);
             Assert.AreEqual(1, w.Run.MaxFloorReached);

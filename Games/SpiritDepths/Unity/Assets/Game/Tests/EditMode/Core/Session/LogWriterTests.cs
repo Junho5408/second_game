@@ -271,7 +271,7 @@ namespace SpiritDepths.Tests.Session
             s.Testing.WaitUntil(120);
 
             IReadOnlyList<LogLine> lines = s.World.Log.Lines;
-            Assert.AreEqual(MessageLog.Capacity, lines.Count);
+            Assert.AreEqual(100, lines.Count, "F-024 AC-05: 100 lines");
             Assert.AreEqual(GameTime.FromTurns(21), lines[0].Time, "oldest kept");
             Assert.AreEqual(GameTime.FromTurns(120), lines[lines.Count - 1].Time, "newest last");
             Assert.AreEqual(LogCategory.Trap, lines[0].Category);

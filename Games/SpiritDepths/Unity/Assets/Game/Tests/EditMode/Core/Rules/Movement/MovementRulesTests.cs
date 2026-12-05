@@ -12,43 +12,40 @@ namespace SpiritDepths.Tests.Rules.Movement
     /// Wilds/allies that must stay put get a late Next so that AI installed later cannot move them.</summary>
     public class MovementRulesTests
     {
-        [TestCase(Dir.N, 2, 1)]
-        [TestCase(Dir.NE, 3, 1)]
-        [TestCase(Dir.E, 3, 2)]
-        [TestCase(Dir.SE, 3, 3)]
-        [TestCase(Dir.S, 2, 3)]
-        [TestCase(Dir.SW, 1, 3)]
-        [TestCase(Dir.W, 1, 2)]
-        [TestCase(Dir.NW, 1, 1)]
-        public void F003_AC01_EightDirectionsFromTheCentre(Dir d, int x, int y)
-        {
-            var b = MovementFixtures.Default();
-            b.Room(3, 3);
-            b.Hero("sparknut", 1, 2, 2);
-            GameSession s = b.Build();
-
-            StepResult r = s.Submit(Command.Move(d));
-
-            Assert.IsTrue(r.Accepted);
-            Assert.AreEqual(new Pos(x, y), s.World.Hero.Pos);
-            Assert.AreEqual(GameTime.FromTurns(1), s.World.Hero.NextTime);
-            Assert.AreEqual(GameTime.FromTurns(1), s.World.Now);
-        }
-
         [Test]
-        public void F003_AC01_NorthWestFromTheCornerIsBlocked()
+        public void F003_AC01_EightDirectionsFromTheCentreAndCornerNorthWestBlocked()
         {
-            var b = MovementFixtures.Default();
-            b.Room(3, 3);
-            b.Hero("sparknut", 1, 1, 1);
-            GameSession s = b.Build();
-            string before = s.Fingerprint();
+            var expected = new[]
+            {
+                (Dir.N, 2, 1), (Dir.NE, 3, 1), (Dir.E, 3, 2), (Dir.SE, 3, 3),
+                (Dir.S, 2, 3), (Dir.SW, 1, 3), (Dir.W, 1, 2), (Dir.NW, 1, 1),
+            };
+            foreach ((Dir d, int x, int y) in expected)
+            {
+                var b = MovementFixtures.Default();
+                b.Room(3, 3);
+                b.Hero("sparknut", 1, 2, 2);
+                GameSession s = b.Build();
 
-            StepResult r = s.Submit(Command.Move(Dir.NW));
+                StepResult r = s.Submit(Command.Move(d));
 
-            Assert.IsFalse(r.Accepted);
-            Assert.AreEqual(RejectReason.Blocked, r.Reject);
-            Assert.AreEqual(before, s.Fingerprint());
+                Assert.IsTrue(r.Accepted, d.ToString());
+                Assert.AreEqual(new Pos(x, y), s.World.Hero.Pos, d.ToString());
+                Assert.AreEqual(GameTime.FromTurns(1), s.World.Hero.NextTime, d + ": 1.0 each");
+                Assert.AreEqual(GameTime.FromTurns(1), s.World.Now, d.ToString());
+            }
+
+            var corner = MovementFixtures.Default();
+            corner.Room(3, 3);
+            corner.Hero("sparknut", 1, 1, 1);
+            GameSession c = corner.Build();
+            string before = c.Fingerprint();
+
+            StepResult blocked = c.Submit(Command.Move(Dir.NW));
+
+            Assert.IsFalse(blocked.Accepted);
+            Assert.AreEqual(RejectReason.Blocked, blocked.Reject);
+            Assert.AreEqual(before, c.Fingerprint());
         }
 
         [Test]

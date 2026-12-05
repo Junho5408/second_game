@@ -117,7 +117,7 @@ namespace SpiritDepths.Tests.Testing
             Assert.AreEqual("puddlit", w.Run.StarterId, "the hero's species when it is a starter");
             Assert.AreEqual(1, w.Floor.Number);
             Assert.AreEqual(GameTime.Zero, w.Now);
-            Assert.AreEqual(Db.Balance.Get("lightStart"), w.Light);
+            Assert.AreEqual(500, w.Light, "FEATURE_SPECS Room: 빛 500");
             Assert.AreEqual(GameTime.Zero, w.Hero.NextTime);
         }
 
@@ -127,7 +127,7 @@ namespace SpiritDepths.Tests.Testing
             var b = B();
             b.Room(3, 3);
             b.Hero("clodpup", 1, 1, 1);
-            Assert.AreEqual(Db.Starters[0].Id, b.Build().World.Run.StarterId);
+            Assert.AreEqual("sparknut", b.Build().World.Run.StarterId);
 
             var c = B().Starter("frostbun");
             c.Room(3, 3);
@@ -159,7 +159,7 @@ namespace SpiritDepths.Tests.Testing
             World w = b.Build().World;
 
             Assert.AreEqual(6, w.Floor.Number);
-            Assert.AreEqual(Db.Floor(6).RegionId, w.Floor.RegionId);
+            Assert.AreEqual("kiln", w.Floor.RegionId, "CONTENT §7: floor 6 = 가마 광맥");
             Assert.AreEqual(6, w.Run.MaxFloorReached);
             Assert.AreEqual(GameTime.FromDouble(12.5), w.Now);
             Assert.AreEqual(GameTime.FromDouble(12.5), w.TimeEventsDoneAt);
@@ -235,7 +235,8 @@ namespace SpiritDepths.Tests.Testing
             Assert.IsTrue(w.Floor.RespawnEnabled);
             Assert.AreEqual(4, w.Floor.InitialWildCount);
             Assert.AreEqual(GameTime.FromDouble(12.5), w.Floor.ArrivalTime);
-            Assert.AreEqual(Db.Floor(2).SpawnDeck.Count, w.Floor.SpawnDeck.Cards.Count);
+            Assert.AreEqual(6, w.Floor.SpawnDeck.Cards.Count, "CONTENT §7.1: floor 2 deck, 6 columns");
+            Assert.AreEqual(11, w.Floor.SpawnDeck.Size, "CONTENT §7.1: floor 2 deck size 11");
         }
 
         [Test]
@@ -406,7 +407,7 @@ namespace SpiritDepths.Tests.Testing
 
             Assert.AreEqual(2, c.BossPhase);
             Assert.AreEqual("fire", c.ElementId);
-            CollectionAssert.AreEqual(Db.Species("bellcrab").BossPhases[1].Moves, c.MoveSlots);
+            CollectionAssert.AreEqual(new[] { "molten_rain", "ash_wave", "cinder_nip" }, c.MoveSlots, "CONTENT §2 bellcrab phase 2");
             Assert.AreEqual(1, c.Hp);
 
             var bad = B();

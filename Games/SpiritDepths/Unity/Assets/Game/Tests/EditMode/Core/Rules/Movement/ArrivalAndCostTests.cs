@@ -61,7 +61,7 @@ namespace SpiritDepths.Tests.Rules.Movement
         }
 
         [Test]
-        public void ActionClock_FastSpeciesHalvesMoveOnly()
+        public void R002_FastSpeciesHalvesMoveOnly()
         {
             var b = MovementFixtures.SessionOnly();
             b.Room(4, 1);
@@ -78,7 +78,7 @@ namespace SpiritDepths.Tests.Rules.Movement
         }
 
         [Test]
-        public void ActionClock_StatusPercentMultipliesAndMustStayOnQuarters()
+        public void R002_StatusCostPercentMultipliesAndMustStayOnQuarters()
         {
             var status = new FakeStatusRules();
             var b = MovementFixtures.SessionOnly(r => r.Status = status);

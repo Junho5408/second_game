@@ -246,12 +246,12 @@ namespace SpiritDepths.Tests.Session
             p.MarkGuideSeen("G01");
             Assert.IsFalse(p.MarkGuideSeen("G03"));
 
-            Assert.AreEqual(Profile.RecentCapacity, p.Recent.Count);
+            Assert.AreEqual(10, p.Recent.Count, "DS-21: recent 10");
             Assert.AreEqual(12, p.Recent[0].Floor, "newest first");
             Assert.AreEqual(3, p.Recent[9].Floor);
             CollectionAssert.AreEqual(new[] { "G01", "G03" }, p.GuidesSeen);
             Assert.IsTrue(p.GuidesEnabled);
-            Assert.AreEqual(Settings.DefaultVolume, p.Settings.BgmVolume);
+            Assert.AreEqual(80, p.Settings.BgmVolume, "DS-21 default volume");
             Assert.AreEqual(0, p.WinsOf("sparknut"));
             CollectionAssert.IsEmpty(p.Recent[0].AllySpeciesIds);
         }

@@ -40,3 +40,28 @@
 
 ## Summary
 The sync is otherwise thorough and accurate. F-1 is a factual error in a contract/decision record whose purpose is code accuracy; F-2 is a cross-document contradiction in a test recipe. All three fixes are small and stay inside `Docs/tech/`.
+
+---
+
+# Re-review (fix pass 1)
+
+- Reviewer: code-reviewer
+- Base: 80501ca · Previous review: 74834bb · Head: 5ae75de (fix commits e6db0b0, 5ae75de)
+- Result: **APPROVED**
+
+## Checks run
+| Command | Result |
+|---|---|
+| `check_scope.py SpiritDepths SPIRITDEPTHS-036` | OK |
+| `check_meta.py Games/SpiritDepths/Unity` | OK |
+| `verify_core.sh SpiritDepths` | PASS, 2449/2449 |
+
+## Findings status
+- **F-1 resolved.** AD-49 rationale (`ARCHITECTURE.md:409`) and the IC-10g note (`INTERFACE_CONTRACTS.md:1808`) now give the real reasons: (a) `Rules/Items` may depend on `Rules/*` only up to P08 and `Rules/Traps` is P09 (§2.1; matches the comment at `Rules/Items/CharmEffects.cs:134`), (b) no `RevealReason` fits (enum is `Manual`/`Search`/`Trigger`, `Events/RevealReason.cs`). The bracketed note that traps never sit on secret-door cells is accurate and is stated as behaviour, not as the obstacle.
+- **F-2 resolved.** AD-52 ③ and the IC-13 F-024 AC-08 row both use `var b = new ScenarioBuilder(db).RoomKnown(w, h).Light(1);` + separate `b.Hero(…);` → `AppRig.Attach(app, b)`. Compiles against `ScenarioBuilder.cs:92/173/274` (`RoomKnown`/`Light` return `ScenarioBuilder`, `Hero` returns `PutSpec`). The two documents agree.
+- **F-3 resolved.** IC-10g ShrineListener text now states fainted members (`Hp <= 0`) are skipped and heal → cleanse runs per member in party order; matches `Rules/Survival/ShrineListener.cs:31-38`.
+
+The fix diff touches only these three passages plus the agent's own task file (status/notes). No new inaccuracy introduced. Acceptance criteria (1)–(4) reflected; decisions recorded as AD-47..AD-52.
+
+## Follow-ups (outside Docs/tech, non-blocking, already on the Orchestrator list)
+- `Rules/Survival/ShrineListener.cs:25` comment "Map is not a Survival dependency" is now contradicted by AD-48 — developer follow-up.

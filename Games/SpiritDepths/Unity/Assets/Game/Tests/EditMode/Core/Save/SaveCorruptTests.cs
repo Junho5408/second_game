@@ -130,7 +130,7 @@ namespace SpiritDepths.Tests.Save
         [TestCase("gen.guarantees[0].bundle", "99")]
         [TestCase("pending.learnQueue[0].move", "'no_move'")]
         [TestCase("pending.item.item", "'charm_none'")]
-        [TestCase("pending.item.candidates[1].item", "'dew_none'")]
+        [TestCase("pending.item.candidates[1]", "{'item':'dew_none'}")]
         [TestCase("floor.region", "'swamp'")]
         [TestCase("floor.rememberedItems[0][2]", "'dew_none'")]
         [TestCase("floor.traps[0].trap", "'trap_lava'")]
@@ -205,7 +205,7 @@ namespace SpiritDepths.Tests.Save
 
         // ---- review 012 R-2: world invariants (each would throw later or soft-lock the run) ----
         // Rich(): now 12 (3.0 turns), creatures next 12; hero #1 (1,1), ally #2 (2,1), wild #3 (4,3), ally #4 (5,2) on a 7×6
-        // Room(5,4) floor 1 with maxFloor 2 and nextCreatureId 5; focus #3, lastHeroTarget #3, learnQueue [#1], candidates [#1, dew_heal].
+        // Room(5,4) floor 1 with maxFloor 2 and nextCreatureId 5; focus #3, lastHeroTarget #3, learnQueue [#1], tempering candidates [#1, #2].
 
         [Test]
         public void R2_CreatureActingBeforeNowIsCorrupt()
@@ -259,7 +259,9 @@ namespace SpiritDepths.Tests.Save
             // #1 becomes a wild, the party has no hero.
             string noHero = JsonEdit.Set(EditedSave(Rich(), "creatures[0].side", "'wild'"), "world.party.hero", "null");
             AssertCorrupt(noHero, "no hero, run in progress");
-            LoadResult ended = Load(JsonEdit.Set(noHero, "world.run.result", "'defeat'"));
+            // Without Rich()'s pending temper choice: its candidate #1 is no party member any more once it is a wild (review 040
+            // R-1 refuses that, whatever the run result).
+            LoadResult ended = Load(JsonEdit.Set(JsonEdit.Set(noHero, "world.run.result", "'defeat'"), "world.pending.item", "null"));
             Assert.IsTrue(ended.Ok, "an ended run may have no hero: " + ended.Message);
         }
 
@@ -269,6 +271,21 @@ namespace SpiritDepths.Tests.Save
             Assert.IsTrue(Load(EditedSave(Rich(), "pending.item.candidates[0].creature", "4")).Ok, "ally #4 is a valid candidate");
             string gone = JsonEdit.Set(EditedSave(Rich(), "pending.item.candidates[0].creature", "99"), "world.nextCreatureId", "100");
             AssertCorrupt(gone, "candidate #99");
+            // Review 040 W-4: pinned to the existence check itself (CheckReferences) — the later party rule and the
+            // ApplyChoice trial would refuse #99 too, so only the message shows which check fired.
+            StringAssert.Contains("candidate creature #99 does not exist", Load(gone).Message);
+        }
+
+        [Test]
+        public void R2_UnknownCandidateKindIsCorruptByTheIdCheck()
+        {
+            // Review 040 W-4: an identify choice (item-kind candidates) with an unknown kind is refused by the content id check
+            // while the candidates are read (ReadPending → Item), not only by the later bag rule or the trial.
+            World w = Rich();
+            string json = EditedSave(w, "pending.item", "{'item':'charm_identify','candidates':[{'item':'dew_heal'},{'item':'dew_none'}],'readAt':"
+                + w.Now.Quarters.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}");
+            AssertCorrupt(json, "unknown kind dew_none");
+            StringAssert.Contains("unknown item 'dew_none'", Load(json).Message);
         }
 
         [Test]
@@ -351,6 +368,7 @@ namespace SpiritDepths.Tests.Save
         [TestCase("gen.lampFloor", "5", TestName = "Range_LampOnABossFloor")]
         [TestCase("floor.spawnDeck.draws", "1", TestName = "Range_DeckDrawsWithoutTakenCards")]
         [TestCase("floor.spawnDeck.refills", "1", TestName = "Range_DeckRefillsWithoutDraws")]
+        [TestCase("floor.respawnsDone", "1", TestName = "Range_RespawnBeforeTheFirstCheckTime")] // arrival 1.5, now 3: no check yet
         public void Range_ValueOutsideItsRuleRangeIsCorrupt(string path, string raw)
         {
             AssertCorrupt(EditedSave(Rich(), path, raw), path + " = " + raw);
@@ -372,10 +390,14 @@ namespace SpiritDepths.Tests.Save
             AssertCorrupt(EditedSave(Rich(), "party.focusUnseen", N(unseen)), "FocusPhase would have released the focus");
 
             int waits = Db.Balance.Get("investigateWaits");
-            // Review 012 R-7: no upper bound — sourceless hits at the goal push the count past the limit in play (SaveRangeFuzzTests).
+            // Review 012 R-7: not capped by balance.investigateWaits — sourceless hits at the goal push the count past it in play
+            // (SaveRangeFuzzTests). Review 012 W-10 / SPIRITDEPTHS-040: one wait per own action, each action moves next on —
+            // so the count never passes the wild's own next (12 here).
             Assert.IsTrue(Load(EditedSave(Rich(), "creatures[2].investigateWaits", N(waits))).Ok, "waits counted up to the limit load");
             Assert.IsTrue(Load(EditedSave(Rich(), "creatures[2].investigateWaits", N(waits + 1))).Ok, "waits past the limit load");
-            Assert.IsTrue(Load(EditedSave(Rich(), "creatures[2].investigateWaits", "1000000")).Ok, "a large count loads");
+            Assert.IsTrue(Load(EditedSave(Rich(), "creatures[2].investigateWaits", "12")).Ok, "a count up to the wild's next action loads");
+            AssertCorrupt(EditedSave(Rich(), "creatures[2].investigateWaits", "13"), "more waits than quarters the wild has lived");
+            AssertCorrupt(EditedSave(Rich(), "creatures[2].investigateWaits", "2147483647"), "a count that wraps on the next wait");
             AssertCorrupt(EditedSave(Rich(), "creatures[2].investigateWaits", "-1"), "a negative count");
 
             long flee = 12 + 4L * Db.Balance.Get("traitFleeTurns");
@@ -442,7 +464,7 @@ namespace SpiritDepths.Tests.Save
             Assert.IsTrue(Load(EditedSave(Rich(), "creatures[2].next", "100000")).Ok, "a far next action");
             Assert.IsTrue(Load(EditedSave(Rich(), "creatures[2].cooldowns[0][1]", "100000")).Ok, "a long cooldown (test hooks set any)");
             Assert.IsTrue(Load(EditedSave(Rich(), "floor.initialWilds", "50")).Ok, "initialWilds is compared only");
-            Assert.IsTrue(Load(EditedSave(Rich(), "floor.respawnsDone", "100000")).Ok, "respawns are unbounded over time");
+            // floor.respawnsDone grows with time (one per respawn check) — its time-relative limit: EditedSaveHardeningTests.
         }
 
         [Test]

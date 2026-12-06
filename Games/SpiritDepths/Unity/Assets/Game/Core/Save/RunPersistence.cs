@@ -11,9 +11,11 @@ namespace SpiritDepths.Core.Save
     public sealed class RunPersistence : IRunPersistence
     {
         /// <summary>
-        /// null/empty → None (W3-06); a header with <c>saveVersion</c> 1 → Resumable; anything else (another version, no
-        /// readable header) → Incompatible (delete only, no record — R-028). A v1 save whose body is broken shows Resumable and
-        /// fails at <see cref="GameHost.ContinueRun"/> with Corrupt (only the header is read here).
+        /// null/empty → None (W3-06); a JSON object whose <c>saveVersion</c> is 1 → Resumable; anything else (another version,
+        /// not JSON, no readable saveVersion) → Incompatible (delete only, no record — R-028). The whole text is parsed as
+        /// JSON (<see cref="SaveCodec.PeekVersion"/>) but only <c>saveVersion</c> is read — the world is not decoded, so a v1
+        /// save whose world is broken or cannot be resumed shows Resumable and fails at <see cref="GameHost.ContinueRun"/>
+        /// with Corrupt.
         /// </summary>
         public SaveSlotStatus Probe(string runJson)
         {

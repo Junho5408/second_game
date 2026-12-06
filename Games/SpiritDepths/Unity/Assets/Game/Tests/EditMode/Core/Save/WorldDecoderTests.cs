@@ -85,7 +85,7 @@ namespace SpiritDepths.Tests.Save
             w.Floor.BossStairsCell = new Pos(4, 1);
             w.Run.SetFinalAllies(new[] { "clodpup", "puddlit" });
             w.Run.DeathCause = "그을음";
-            w.Pending.Item = new ItemChoice("charm_temper", new[] { ChoiceRef.Creature(2), ChoiceRef.ItemKind("dew_heal") }, GameTime.FromTurns(3));
+            w.Pending.Item = new ItemChoice("charm_temper", new[] { ChoiceRef.Creature(2), ChoiceRef.Creature(1) }, GameTime.FromTurns(3));
             w.Get(3).FleeUntil = GameTime.FromTurns(11);
             w.Get(3).DazeImmuneFrom = GameTime.FromDouble(2.5); // set when a daze ends: never after now (DS-20 값 범위)
             w.Get(3).TraitFleeUsed = true;
@@ -130,7 +130,7 @@ namespace SpiritDepths.Tests.Save
             CollectionAssert.AreEqual(new[] { "clodpup", "puddlit" }, b.Run.FinalAllySpeciesIds);
             Assert.AreEqual("그을음", b.Run.DeathCause);
             Assert.AreEqual(2, b.Run.MaxFloorReached);
-            CollectionAssert.AreEqual(new[] { ChoiceRef.Creature(2), ChoiceRef.ItemKind("dew_heal") }, b.Pending.Item.Candidates,
+            CollectionAssert.AreEqual(new[] { ChoiceRef.Creature(2), ChoiceRef.Creature(1) }, b.Pending.Item.Candidates,
                 "candidate creature id");
             Assert.AreEqual("charm_temper", b.Pending.Item.ItemId);
             Assert.AreEqual(GameTime.FromTurns(3), b.Pending.Item.ReadAt);
@@ -171,6 +171,18 @@ namespace SpiritDepths.Tests.Save
             Assert.AreEqual(5, b.NextCreatureIdPeek);
             Assert.AreEqual("첫 줄", b.Log.Lines[0].Text);
             Assert.AreEqual(LogCategory.System, b.Log.Lines[0].Category);
+        }
+
+        [Test]
+        public void IC14b_W7_ItemKindCandidatesOfTheDecodedWorld()
+        {
+            // The appraisal charm's candidates are item kinds (bag-slot order); the leaf ids and their order come back.
+            World w = Rich();
+            w.Pending.Item = new ItemChoice("charm_identify", new[] { ChoiceRef.ItemKind("glow_fruit"), ChoiceRef.ItemKind("dew_heal") },
+                GameTime.FromTurns(3));
+            World b = Reload(w);
+            Assert.AreEqual("charm_identify", b.Pending.Item.ItemId);
+            CollectionAssert.AreEqual(new[] { ChoiceRef.ItemKind("glow_fruit"), ChoiceRef.ItemKind("dew_heal") }, b.Pending.Item.Candidates);
         }
 
         [Test]
@@ -245,6 +257,18 @@ namespace SpiritDepths.Tests.Save
             d.Restore(remaining, d.DrawCount + drawsDelta, d.RefillCount + refillsDelta);
         }
 
+        /// <summary>Rich() at a later time <paramref name="t"/>: now, the event clock, every creature's next action and the
+        /// wild's cooldown and status move with it, so every DS-20 time range still holds.</summary>
+        private static void ShiftClock(World w, GameTime t)
+        {
+            w.SetNow(t);
+            w.SetTimeEventsDoneAt(t);
+            foreach (Creature c in w.Creatures) c.NextTime = t;
+            Creature wild = w.Get(3);
+            wild.SetCooldown("snow_lull", t + GameTime.FromTurns(3));
+            wild.Statuses[0].AppliedAt = t;
+        }
+
         private static void RelogFirst(World w, GameTime t, string text, LogCategory c)
         {
             w.Log.Clear();
@@ -268,7 +292,7 @@ namespace SpiritDepths.Tests.Save
                 GameTime t = GameTime.FromDouble(2.75);
                 w.SetNow(t);
                 w.SetTimeEventsDoneAt(t);
-                w.Pending.Item = new ItemChoice("charm_temper", new[] { ChoiceRef.Creature(1), ChoiceRef.ItemKind("dew_heal") }, t);
+                w.Pending.Item = new ItemChoice("charm_temper", new[] { ChoiceRef.Creature(1), ChoiceRef.Creature(2) }, t);
             } },
             { "timeEventsDoneAt", w => w.SetTimeEventsDoneAt(GameTime.FromTurns(2)) },
             { "nextCreatureId", w => w.SetNextCreatureId(10) },
@@ -303,11 +327,12 @@ namespace SpiritDepths.Tests.Save
             { "pending.learnWaiting", w => w.Pending.LearnWaiting = true },
             { "pending.item", w => w.Pending.Item = null },
             { "pending.item.readAt", w => w.Pending.Item = new ItemChoice("charm_temper",
-                new[] { ChoiceRef.Creature(1), ChoiceRef.ItemKind("dew_heal") }, GameTime.FromDouble(2.5)) },
+                new[] { ChoiceRef.Creature(1), ChoiceRef.Creature(2) }, GameTime.FromDouble(2.5)) },
             { "pending.item.candidates", w => w.Pending.Item = new ItemChoice("charm_temper",
-                new[] { ChoiceRef.Creature(1), ChoiceRef.Creature(2) }, GameTime.FromTurns(3)) },
+                new[] { ChoiceRef.Creature(1), ChoiceRef.Creature(4) }, GameTime.FromTurns(3)) },
+            // Item-kind candidates come with the appraisal charm only (review 012 W-7: the effect must take the choice).
             { "pending.item.item", w => w.Pending.Item = new ItemChoice("charm_identify",
-                new[] { ChoiceRef.Creature(1), ChoiceRef.ItemKind("dew_heal") }, GameTime.FromTurns(3)) },
+                new[] { ChoiceRef.ItemKind("dew_heal"), ChoiceRef.ItemKind("glow_fruit") }, GameTime.FromTurns(3)) },
             { "pending.learnQueue.member", w =>
             {
                 w.Pending.ClearLearnQueue();
@@ -362,7 +387,13 @@ namespace SpiritDepths.Tests.Save
             { "floor.initialWilds", w => w.Floor.InitialWildCount = 4 },
             { "floor.arrivalTime", w => w.Floor.ArrivalTime = GameTime.FromTurns(2) },
             { "floor.respawn", w => w.Floor.RespawnEnabled = false },
-            { "floor.respawnsDone", w => w.Floor.RespawnsDone = 2 },
+            { "floor.respawnsDone", w =>
+            {
+                // DS-20 값 범위: at most one respawn per check time since arrival — move the clock past the first check
+                // (arrival 1.5 → checks at 2 + k × respawnInterval).
+                ShiftClock(w, GameTime.FromTurns(2 + Db.Balance.Get("respawnInterval")));
+                w.Floor.RespawnsDone = 1;
+            } },
             { "floor.diagnostics.attempts", w => w.Floor.Diagnostics.Attempts = 3 },
             { "floor.diagnostics.rooms", w => w.Floor.Diagnostics.AddRoom(new RoomInfo(2, 2, 1, 1, null, RoomRole.Secret)) },
             { "floor.diagnostics.deckDraws", w => w.Floor.Diagnostics.SetDeckDraws("roomDeck", 2) },

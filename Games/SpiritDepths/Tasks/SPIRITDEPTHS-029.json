@@ -15,15 +15,16 @@
   ],
   "notes": [
     "9건 모두 코드 동작대로 명시(동작 변경 없음). 새 AC: F-001 AC-12, F-002 AC-09, F-010 AC-19~21, F-012 AC-08, F-017 AC-09, F-023 AC-11~12; F-019 AC-06 문구 갱신. 시험 보강 필요(동작 변경 아님): F-001 AC-12(a) 마지막 동료 단언, F-010 AC-19 그을음 연속 시 센 수 4·시각 4 돌아다님, F-010 AC-20(c), F-023 AC-11 AutoStopped 0개 단언, F-023 AC-12. P08(010)·P09는 R-002 '배율은 처리 뒤' 규칙을 따라야 함(F-017 AC-09).",
-    "review: CHANGES_REQUESTED — F-023 'no AutoStopped on run end' contradicts GameSession.EvaluateAutomation/IC-09c for Travel auto-pickup path (AutoStopped(Arrived)+RunEnded); add exception or record behaviour change for 010. See Reports/review/SPIRITDEPTHS-029.md"
+    "review: CHANGES_REQUESTED — F-023 'no AutoStopped on run end' contradicts GameSession.EvaluateAutomation/IC-09c for Travel auto-pickup path (AutoStopped(Arrived)+RunEnded); add exception or record behaviour change for 010. See Reports/review/SPIRITDEPTHS-029.md",
+    "fix pass 1: F1 keep code behaviour — document auto-pickup exception"
   ],
   "priority": "medium",
   "result": {
     "docs": "GAME_RULES.md,FEATURE_SPECS.md",
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-029",
   "title": "기획 보완 1: 구현·QA에서 나온 규칙 해석 질문 정리",
   "verification": [

@@ -20,15 +20,18 @@
   ],
   "notes": [
     "Bar fills darkened (white bar text >= 4.5:1 WCAG on every fill/track) + 1px shadow label; CameraRig keeps the hero cell inside UiLayout.BoardSafeArea (HUD-free rect); bottom-bar buttons 84 ref px wide, BarButton style (no wrap, 4px padding). PlayMode tests: Board/CameraRigTests.cs, Screens/HudReadabilityTests.cs. Docs follow-up (architect): IC-18 CameraRig/UiLayout.BoardSafeArea, ARCHITECTURE §9 camera edge rule.",
-    "review APPROVED_WITH_WARNINGS: W-1 docs IC-18/ARCH §9 follow-up (architect), W-2 button width test margin, W-3 shadow clip cosmetic"
+    "review APPROVED_WITH_WARNINGS: W-1 docs IC-18/ARCH §9 follow-up (architect), W-2 button width test margin, W-3 shadow clip cosmetic",
+    "unity run https://github.com/Junho5408/second_game/actions/runs/47619313064 — PlayMode 168/171 (3 ignored by design), EditMode 1837/1838; game.png checked: light gauge text readable, hero clear of the party panel, '기다리기' on one line"
   ],
   "priority": "medium",
   "result": {
     "core-tests": "pass",
-    "review": "pass"
+    "review": "pass",
+    "unity-compile": "pass",
+    "unity-playmode": "pass"
   },
   "retry_count": 0,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-028",
   "title": "화면 다듬기: 빛 게이지 대비·카메라와 HUD 겹침·버튼 글자 줄바꿈",
   "verification": [

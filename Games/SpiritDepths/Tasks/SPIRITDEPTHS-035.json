@@ -13,14 +13,15 @@
   ],
   "notes": [
     "결정 10건: 코드 유지 7, 변경 2(Equip 같은 종류 거부 F-013 AC-29 / Travel 샘 피해 가기 F-023 AC-14 + 봇 §13.2 F-025 AC-04), 문구 3(W-1~W-3). 변경 시 깨지는 기존 시험: Qa011RuleTests.Knots_FullBag_SameKindSwapAndUnequipIntoAStackWithRoom, Qa011RuleTests.Shrine_ATravelStepOverTheSpringUsesIt",
-    "review: CHANGES_REQUESTED — Reports/review/SPIRITDEPTHS-035.md (F1 notes miscount + missing code locations, F2 R-022 Throw rule sentence inside 근거 bullet, F3 AC-29 nimble knot missing from setup, F4 F-025 AC-04 HP=15 no stairs, F5 AC-12(b) notation)"
+    "review: CHANGES_REQUESTED — Reports/review/SPIRITDEPTHS-035.md (F1 notes miscount + missing code locations, F2 R-022 Throw rule sentence inside 근거 bullet, F3 AC-29 nimble knot missing from setup, F4 F-025 AC-04 HP=15 no stairs, F5 AC-12(b) notation)",
+    "정정(리뷰 035 F1, 앞 노트의 개수 대체): 10건 = 코드 유지 5((1)(2)(3)(4)(6)) + 변경 2(QA011 (5) 같은 종류 Equip 거부, Travel 샘 피해 가기) + 문구 3(034 W-1~W-3). 변경 코드 위치: ① Equip — Core/Rules/Items/ItemRules.cs ValidateEquip(대상 파티원 검사 뒤·BagFull 앞에 같은 종류 → InvalidItemTarget), F-026 매듭 달기 목록 UI(Scripts/UI, P15, F-026 AC-09). ② Travel — Core/Session/SessionCommandHandlers.cs AutoRules(ValidateTravel 시작 NoPath·CanTravelStep·TravelStep의 Plan), Core/Rules/Movement/MovePolicy.cs ForTravel(목적지가 아닌 마르지 않은 빛샘을 막힌 칸으로), P11 기준 봇(CONTENT §13.2 쉬기 대신 샘, F-025 AC-04, 미구현). 갱신할 시험: Tests/EditMode/Core/Qa/Qa011RuleTests.cs — Knots_FullBag_SameKindSwapAndUnequipIntoAStackWithRoom, Shrine_ATravelStepOverTheSpringUsesIt."
   ],
   "priority": "medium",
   "result": {
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-035",
   "title": "기획 보완 3: QA 011 미정 항목·034 문구·Travel 샘터",
   "verification": [

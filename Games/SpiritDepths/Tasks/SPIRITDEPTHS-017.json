@@ -25,12 +25,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Screens/HudLightOutTests.cs"
   ],
   "notes": [
-    "orchestrator: scope + ScreenFlow.cs/ScreenFlowTests.cs/HudLightOutTests.cs for AD-55 and F-024 AC-08 (contract sync 7)"
+    "orchestrator: scope + ScreenFlow.cs/ScreenFlowTests.cs/HudLightOutTests.cs for AD-55 and F-024 AC-08 (contract sync 7)",
+    "P15 done; stub PlayMode run 207 pass/0 fail (fake engine, not Unity); open: title buttons under settings window not disabled (P14 TitleScreen), dew bag icon colour needs icon hook"
   ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-017",
   "title": "P15 창·모달·커서·정보 패널·메뉴·설정·가이드 알림·보스 막대",
   "verification": [

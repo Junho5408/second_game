@@ -89,9 +89,13 @@ namespace SpiritDepths.Runtime.UI
         }
 
         /// <summary>The F-020 lines of one inspection (pure).</summary>
+        public const string UnknownCell = "아직 모르는 칸";
+        public const string CountUnknown = "개수 모름";
+
         public static string Describe(World w, CellInfo info)
         {
             var sb = new StringBuilder();
+            if (info.Visibility == CellVisibility.Unknown) return UnknownCell;   // its Tile is a placeholder (IC-18)
             sb.Append(info.TerrainName);
             if (!string.IsNullOrEmpty(info.TerrainEffect)) sb.Append(" — ").Append(info.TerrainEffect);
             if (info.Visibility == CellVisibility.Remembered) sb.Append("\n지금은 보이지 않는다");
@@ -127,7 +131,8 @@ namespace SpiritDepths.Runtime.UI
             if (items.Count > 0)
             {
                 ItemInfo top = items[0];
-                sb.Append("\n\n").Append(top.DisplayName).Append(" ×").Append(WindowTexts.Num(top.Count));
+                // DisplayName only — never ItemInfo.ItemId (IC-18); a remembered cell's count 0 means "unknown", not none.
+                sb.Append("\n\n").Append(top.DisplayName).Append(top.Count > 0 ? " ×" + WindowTexts.Num(top.Count) : " (" + CountUnknown + ")");
                 if (items.Count > 1) sb.Append(" 외 ").Append(WindowTexts.Num(items.Count - 1)).Append("개");
                 if (!string.IsNullOrEmpty(top.Description)) sb.Append("\n").Append(top.Description);
             }

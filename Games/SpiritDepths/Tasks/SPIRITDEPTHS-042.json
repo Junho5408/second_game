@@ -23,8 +23,8 @@
   "result": {
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-042",
   "title": "계약 동기화 8: 040 편집된 저장 강화·013 P11 표면·041 예정 항목",
   "verification": [

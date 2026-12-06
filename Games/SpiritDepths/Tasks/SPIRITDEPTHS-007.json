@@ -3,7 +3,7 @@
     "IC-10a·IC-10b·IC-10c 표면(`MoveShapes`는 Combat). 쓰러짐 처리 §4.3, `DamageListeners`/`KillRewards`/`IReviver` 호출 순서. `LastHeroTargetId`(AD-27: 탄 조준 → 그 야생, 빗나가도 설정, 퍼짐·기본 공격·빈 칸 조준 → 불변). 설치 표시 `combat`·`status`·`moves`. **M1**: F-002 AC-02; F-004 AC-01·02·03·06·07·08·12. **M2**: F-001 AC-08; F-002 AC-03·04·07·08; F-003 AC-04·08·11(C-03: 불 아닌 종); F-004 AC-04·05·11; F-005 AC-01~14·16·17, AC-15(b); F-006 AC-01~12(C-03); F-008 AC-07. 상태 11종 `IStatusBehaviour` 등록, 기술 효과 4종 등록 + 콘텐츠의 이 ID들 `ValidateBehaviours` 통과"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "96f16ed96de5ce5e162b8edf2a7f2b82b628b428",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-006",
@@ -19,11 +19,24 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Status/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Moves/"
   ],
-  "notes": [],
+  "notes": [
+    "P05 done on branch worktree-agent-aa8501a14f150e13e: Combat/Status/Moves + install partials (combat, status, moves); 119 new tests in GT/Rules/{Combat,Status,Moves}; verify_core PASS 1371/1371; check_meta OK; check_scope OK. Deviations for IC-10a/b/c (architect): IStatusBehaviour stat/cost members take World; ValidateMove may return NotSupported for an unregistered effect type (summon before P10); self/ally/summon moves emit no AttackResolved; AttackResolved precedes the HpChanged of the hit. F-006 AC-03 UseItem part left to P08 (_Part).",
+    "review CHANGES_REQUESTED: B-1 HitRules Ai=Sleeping needs Side.Wild guard; T-1..T-5 untested R-008/R-009/R-002 rules (mutations survive); contract updates D-1..D-5 for architect. See Reports/review/SPIRITDEPTHS-007.md",
+    "fix pass 1: B-1 + T-1..T-7 (+ warnings)",
+    "Fix pass 1: B-1 fixed (HitRules.IsAlwaysHit — 자는 중 only for Side.Wild) + R006_SleepingAiIsAlwaysHitOnlyForWilds; T-1..T-7 tests added (RollRuleTests, StatusOrderTests, LastTargetTests); mutations for B-1, T-1..T-5 each fail the new test; W-1 flags documented descriptive, W-2 HitRules constants internal, W-4 StatusTickPhase allocates only when something is due; W-3 is the Orchestrator's. D-1..D-4 unchanged (architect). verify_core PASS 1383/1383, check_meta OK, check_scope OK.",
+    "re-review APPROVED_WITH_WARNINGS: B-1, T-1..T-7, W-1/W-2/W-4 resolved; W-5 stale _Part owner comment (P08 owns it per 3ee80b6); W-6 D-1..D-5 ratification tracked by SPIRITDEPTHS-026 (026 depends on 007 — record decision in DECISIONS.md). verify_core PASS 1383/1383, check_meta OK, check_scope OK",
+    "QA PASS (cloud): 197 QA tests (damage/hit matrix 33,792 hits, all 31 moves, 11 statuses, faint order, death cause, AD-27, determinism 200 steps) + Sim 500 fights; verify_core 1580/1580; no bugs; observations O-1..O-3. See Reports/qa/SPIRITDEPTHS-007.md"
+  ],
   "priority": "high",
-  "result": {},
-  "retry_count": 0,
-  "status": "ASSIGNED",
+  "result": {
+    "core-tests": "pass",
+    "qa": "pass",
+    "review": "pass",
+    "unity-compile": "pending",
+    "unity-editmode": "pending"
+  },
+  "retry_count": 1,
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-007",
   "title": "P05 전투·상태·기술",
   "verification": [

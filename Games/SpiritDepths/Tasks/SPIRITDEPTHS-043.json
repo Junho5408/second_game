@@ -14,11 +14,13 @@
   "file_scope": [
     "Games/SpiritDepths/Docs/design/"
   ],
-  "notes": [],
+  "notes": [
+    "orchestrator: started in parallel with 013 QA (review approved, bot code fixed on branch worktree-agent-a1659c68da032370f); docs only, re-check numbers after 013 merge"
+  ],
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-043",
   "title": "밸런스 1차: 기준 봇 측정(승률 4.4%·1층 사망 84%)으로 §13.3 조정값 결정 + §13.2 봇 문구 갱신",
   "verification": [

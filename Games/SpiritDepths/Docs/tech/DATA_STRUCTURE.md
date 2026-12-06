@@ -410,7 +410,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
   - `floor`가 null인데 생물이 있음, 생물이 격자 밖·지나갈 수 없는 칸·다른 생물과 같은 칸, `next` < `now`, `aiGoal`·`lastSeen`이 격자 밖, 생물 `id`가 오름차순이 아님.
   - 층이 있고 `run.result` = `"none"`인데 `party.hero`가 null.
   - `pending.item`의 `{"creature": id}` 후보가 `creatures`에 없음, `learnWaiting` true인데 큐가 비었거나 큐 맨 앞이 `creatures`의 주인공·동료가 아님.
-  - **`pending.item` 규칙(SPIRITDEPTHS-040, 리뷰 012 W-7·리뷰 040 R-1 — 순서·이유는 IC-14b "대기 아이템 규칙")**: `item`에 등록된 아이템 효과가 없음, 후보 < 2, 같은 후보 두 번, `{"creature"}` 후보가 주인공·동료가 아님, `{"item"}` 후보가 16(가방 칸 수)보다 많음, `{"item"}` 후보 종류가 `bag`에 없음, 후보 하나라도 효과의 `ApplyChoice`가 작업용 디코드 월드에서 예외를 냄.
+  - **`pending.item` 규칙(SPIRITDEPTHS-040, 리뷰 012 W-7·리뷰 040 R-1 — 순서·이유는 IC-14b "대기 아이템 규칙")**: `item`에 등록된 아이템 효과가 없음, 후보 < 2, `{"item"}` 후보가 16(가방 칸 수)보다 많음, (후보마다) 같은 후보 두 번·`{"creature"}` 후보가 주인공·동료가 아님·`{"item"}` 후보 종류가 `bag`에 없음, 후보 하나라도 효과의 `ApplyChoice`가 작업용 디코드 월드에서 예외를 냄.
   - `learnQueue[].member`·`lastHeroTarget`·`party.focus`가 1..`nextCreatureId`−1 밖. 이 셋은 **지금 없는 생물의 Id여도 된다**(나눠 준 Id면 됨 — `focus`는 다음 정수 시각에 해제되기 전 저장일 수 있음, R-6).
   - 아래 "값 범위" 표의 범위 밖 값(QA 012 BUG-1~3).
 - **디코드는 되지만 이어하지 않는 저장(SPIRITDEPTHS-040, IC-14a "이어하기 거부 규칙", AD-57)**: `run.result`가 `"victory"`·`"defeat"`(엔진은 끝난 런을 저장하지 않음 — 편집된 파일), 주인공 `next` > `now` + 64턴(256 Quarters), 주인공의 행동 수 상태(현혹·잠듦) `actions` > 64. 이 값들은 **디코더는 받아들이고**(지문·시험 월드에는 합법) `GameHost.ContinueRun`이 `Corrupt`로 거부한다 — 기록 없음, `NewRun`은 포기로 기록하지 않고 지운다.
@@ -423,6 +423,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 - **원칙 2 — 증명할 수 없는 상한은 검사하지 않는다.** "검사 안 함"에는 이유를 적는다.
 - **원칙 3 — 시험 도구 값은 이름을 붙인 필드에서만 봐준다(리뷰 012 R-8b).**
   - 봐주는 필드: `override`, 재사용 대기 길이(readyAt 상한), 상태 `dur`·`actions`, `initialWilds`. 시험 도구(`ScenarioBuilder`·`PutSpec`·`SessionTestHooks`)는 이 필드에 기존 시험과 QA 기준 저장이 쓰는 임의 값을 넣는다. 그래서 이 필드에는 콘텐츠 상한을 두지 않고, 엔진 산술이 넘치지 않는 범위(엔진 한계)만 본다. 엔진 한계를 넘는 값은 엔진 자신도 계산하다 던지므로 합법 상태에 없다.
+  - **`perm`은 예외다(시험 도구 필드는 아니지만 엔진 한계만 봄, SPIRITDEPTHS-040·리뷰 012 R-8c)**: 규칙 범위(한 런에 HP 30·ATK 6·DEF 6 이하)는 "어느 아이템 효과가 perm을 올리는가"에서 나오는데, 그것은 Rules의 효과 등록이 아는 일이고 디코더는 효과 등록에 기대지 않는다. 그래서 `perm`은 엔진 한계 `WorldDecoder.MaxStatBoost`(2^20)만 검사한다(아래 표).
   - 그 밖의 필드는 규칙 범위로 검사한다. 시험 도구로도 임의 값을 넣을 수는 있다(`PutSpec.Exp`·`Perm`·`DazeImmuneFrom`, `ScenarioBuilder.Light`, 레벨). **저장·불러오기를 거치는 시험 월드는 `level`·`exp`·`perm`·`dazeImmuneFrom`·`light`를 이 표의 범위 안에 두어야 한다.** 범위 밖 값으로 만든 시험 월드의 저장은 `Corrupt`가 맞다(실행 경로는 그런 월드를 저장하지 않는다). 시험 도구가 이 범위를 강제하게 하는 일은 별도 작업(P04 범위)이다.
 - **원칙 1의 확인 방법 — 코드 읽기가 아니라 플레이로 본다(리뷰 012 R-7).** `Tests/EditMode/Core/Save/SaveRangeFuzzTests.cs`(가벼운 판)와 `SaveRangeFuzzSimTests.cs`([Sim], 20시드 × 1~10층 × 300걸음 × 드라이버 2종)가 실제 생성 층에서 AI 야생·동료·상태·함정·아이템을 무작위로 몰고, 걸음마다 `Decode(Encode(w))`가 Ok이고 같은 월드로 다시 인코딩되는지 본다. 범위 검사를 새로 넣거나 좁힐 때는 이 시험이 통과해야 한다.
 - 시각은 모두 Quarters(0.25턴 정수)다. `now`는 저장된 `now`다.

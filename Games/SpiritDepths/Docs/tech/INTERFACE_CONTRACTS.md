@@ -2310,7 +2310,7 @@ public static partial class HostWiring
   - **`Start` 중 런이 끝남**(W-9): 엔진이 쓴 저장의 `Start`는 곧바로 돌아오므로 이 일은 편집된 파일에서만 생긴다.
   - 한계(알려진 것): `Start`의 따라잡기 자체가 새 강제 대기를 걸면 64턴 + 64회보다 길어질 수 있다 — `TurnEngine` 걸음 한도는 없다(DS-20 "알려진 한계").
 - **포기 기록(R-028)은 `ContinueRun`이 재개할 저장에만**: `NewRun`의 `RecordAbandon`이 받는 월드는 `TryResume`이 시작한 세션의 월드다(`FromWorld`가 감싼 디코드 월드와 같은 객체 — 엔진이 쓴 저장은 `Start`가 바꾸지 않음). 디코드에 실패하거나 `TryResume`이 거부한 저장은 기록 없이 지워진다(`Profile.TotalRuns` 불변 — 040 시험 `EditedSaveHardeningTests.W2_NewRunDoesNotRecordASaveWhoseStartThrows`·`W6_NewRunDoesNotRecordAnAbandonOfASaveThatCannotBeResumed`·`W9_AFinishedRunInASaveIsCorruptAndNotRecorded`).
-- **`SaveStatus`는 디코드하지 않은 값이다**: `RunPersistence.Probe`는 파일 전체를 JSON으로 해석하고 `saveVersion`만 본다(`WorldDecoder`는 돌리지 않음, IC-14b). JSON이 아니거나(예: 잘린 파일) `saveVersion`이 없으면 `Incompatible`(이어하기가 아예 안 보임), **올바른 JSON인 v1 저장이 디코드에 실패하면**(모양·ID·월드 불변식 오류) `Resumable`로 보이고 `ContinueRun`에서야 `Corrupt`가 된다. 따라서 `ContinueRun`이 실패한 뒤에도 `SaveStatus`는 `Resumable`이다 — Runtime은 실패를 스스로 기억해야 한다(IC-18 `ScreenFlow.ContinueFailed`; 실패 뒤 새 런은 포기 확인 없이 — `ScreenFlow.StartRun` 의도한 계약, AD-55, 아직 구현 안 됨).
+- **`SaveStatus`는 디코드하지 않은 값이다**: `RunPersistence.Probe`는 파일 전체를 JSON으로 해석하고 `saveVersion`만 본다(`WorldDecoder`는 돌리지 않음, IC-14b). JSON이 아니거나(예: 잘린 파일) `saveVersion`이 없으면 `Incompatible`(이어하기가 아예 안 보임), **올바른 JSON인 v1 저장이 디코드에 실패하면**(모양·ID·월드 불변식 오류) `Resumable`로 보이고 `ContinueRun`에서야 `Corrupt`가 된다. 디코드는 되지만 `TryResume`이 거부하는 저장(AD-57 — 끝난 런 등)도 같다. 따라서 `ContinueRun`이 실패한 뒤에도 `SaveStatus`는 `Resumable`이다 — Runtime은 실패를 스스로 기억해야 한다(IC-18 `ScreenFlow.ContinueFailed`; 실패 뒤 새 런은 포기 확인 없이 — `ScreenFlow.StartRun` 의도한 계약, AD-55, 아직 구현 안 됨).
 - 호스트 설치 이름: `persistence`(P10), `guides`(P11). P10은 `new GameHost(db, new MemorySaveStore()).InstalledModules`에 `persistence`가 있고 `Persistence is RunPersistence`임을, P11은 `guides`가 있고 `Observers`에 `GuideTracker`가 있음을 시험한다. P11 완전성 시험은 호스트 이름 2개 전부도 단언한다. P04는 `MarkInstalled` 중복 예외만 시험한다(설치 결과는 단언하지 않음, IC-08).
 
 ### IC-14b 세이브 (`SpiritDepths.Core.Save`, P10)
@@ -2366,14 +2366,14 @@ public static class RecordKeeper                                 // R-027·R-028
   - **주인공**: 층이 있고 런이 진행 중(`run.result` = none)이면 `party.hero`가 있어야 한다.
   - **존재해야 하는 참조**: 아이템 선택 대기(`pending.item`)의 생물 후보는 World에 있어야 한다(선택 대기는 단계를 바로 멈추고 `ChooseItemTarget`만 받으므로 그 사이에 사라질 수 없음 — 040부터 더 좁게: 아래 "대기 아이템 규칙"). 배우기 선택 대기(`learnWaiting`)는 큐가 비어 있지 않고, 큐 맨 앞이 World에 있는 **파티원**(야생 아님)이어야 한다.
   - **나눠 준 Id면 되는 참조**(1 ≤ id < `nextCreatureId`, 그 생물이 지금 없어도 됨): `learnQueue`의 대기 뒤 요청들(GrowthRules가 사라진 파티원을 건너뜀), `lastHeroTarget`(지우지 않음, IC-10a), **`party.focus`**(R-6: `FocusPhase`가 사라졌거나 영입된 집중 대상을 **다음 정수 시각에** 해제하고, `Release`·동료 쓰러짐은 지우지 않으므로 정수 시각 사이의 저장에는 사라진 Id가 남을 수 있다).
-  - **대기 아이템 규칙(`pending.item`, SPIRITDEPTHS-040 W-7·리뷰 040 R-1)** — 대기 선택을 만드는 곳은 internal `CharmEffect.Choose`(Rules/Items) 하나(후보 0 → 아무 일 없음, 1 → 바로 적용, 2 이상 → 대기)이고 `ApplyChoice`를 구현한 효과(`charm_temper` = 파티원, `charm_identify` = 가방 종류)만 대기를 만든다. 디코더는 이 순서로 본다:
+  - **대기 아이템 규칙(`pending.item`, SPIRITDEPTHS-040 W-7·리뷰 040 R-1)** — 대기 선택을 만드는 곳은 internal 추상 클래스 `CharmEffect`(Rules/Items)의 protected static `Choose` 하나(후보 0 → 아무 일 없음, 1 → 바로 적용, 2 이상 → 대기)이고 `ApplyChoice`를 구현한 효과(`charm_temper` = 파티원, `charm_identify` = 가방 종류)만 대기를 만든다. 디코더는 이 순서로 본다:
     1. 그 아이템 Id에 `RuleSet.ItemEffects` 등록 효과가 있다.
     2. 후보가 2개 이상이다.
-    3. 후보 집합 검사(`CheckCandidateSet`, 선형 시간, 시험 전에): 같은 후보 두 번 없음(`ChoiceRef`는 값 같음), `{"creature"}` 후보는 주인공 또는 동료(`Party.HeroId`·`Party.AllyIds` — 단련 부적은 `PartyOrder`만 내놓음), `{"item"}` 후보 수 ≤ `Bag.Slots`, 각 종류가 가방에 있음(감정 부적은 가방 종류를 한 번씩만 내놓고, 부적 자신은 먼저 꺼냄).
+    3. 후보 집합 검사(private `CheckCandidateSet`, 선형 시간, 시험 전에) — 코드 순서: 먼저 `{"item"}` 후보 수 ≤ `Bag.Slots`(전체를 한 번 셈), 그다음 후보마다 차례로 ① 같은 후보 두 번 없음(`ChoiceRef`는 값 같음, `HashSet`) ② `{"creature"}` 후보는 주인공 또는 동료(`Party.HeroId`·`Party.AllyIds` — 단련 부적은 `PartyOrder`만 내놓음) ③ `{"item"}` 후보 종류가 가방에 있음(감정 부적은 가방 종류를 한 번씩만 내놓고, 부적 자신은 먼저 꺼냄). 어느 것이든 `FormatException` → `Corrupt`.
     4. 후보마다 위 "대기 아이템 시험"을 통과한다.
     엔진이 만든 대기 선택은 모두 통과한다(Sim 저장 퍼즈 — 리뷰 040 2회차 35/35).
   - 생물 Id 오름차순이 아님 → 오류(7단계). 더 검사하지 않는 것(선택): 진행 중 런 생물의 HP ≥ 1 — 엔진이 만든 월드에서는 언제나 참이고 깨져도 예외가 나지 않는다.
-  - **값 범위(SPIRITDEPTHS-012 QA BUG-1~3)**: 숫자 필드는 모두 **DS-20 "값 범위" 표**의 범위로 검사한다. 표가 필드마다 근거 코드와 "검사 안 함"의 이유를 적는다. 원칙은 세 가지다. (1) 엔진이 만들 수 있는 상태는 거부하지 않는다(R-6의 교훈). (2) 증명할 수 없는 상한은 검사하지 않는다. (3) 시험 도구 값은 이름을 붙인 필드(`override`, 재사용 대기 길이, 상태 지속·행동 수, `initialWilds`)에서만 봐준다. 이 필드는 콘텐츠 상한 대신 엔진 산술 한계만 본다. 그 밖의 필드는 저장을 거치는 시험 월드도 규칙 범위 안에 두어야 한다(R-8b). 원칙 (1)은 플레이로 확인한다: `SaveRangeFuzzTests`·`SaveRangeFuzzSimTests`가 실제 층의 무작위 플레이에서 걸음마다 `Decode(Encode(w))`가 Ok인지 본다(R-7). 디코더가 보는 범위는 다음과 같다.
+  - **값 범위(SPIRITDEPTHS-012 QA BUG-1~3)**: 숫자 필드는 모두 **DS-20 "값 범위" 표**의 범위로 검사한다. 표가 필드마다 근거 코드와 "검사 안 함"의 이유를 적는다. 원칙은 세 가지다. (1) 엔진이 만들 수 있는 상태는 거부하지 않는다(R-6의 교훈). (2) 증명할 수 없는 상한은 검사하지 않는다. (3) 시험 도구 값은 이름을 붙인 필드(`override`, 재사용 대기 길이, 상태 지속·행동 수, `initialWilds`)에서만 봐준다. 이 필드는 콘텐츠 상한 대신 엔진 산술 한계만 본다. 예외 하나: `perm`도 엔진 한계(`MaxStatBoost`)만 본다 — 시험 도구 필드는 아니지만 규칙 범위가 아이템 효과 등록에서 나오고 디코더는 그것에 기대지 않는다(DS-20 원칙 3, 040·R-8c). 그 밖의 필드는 저장을 거치는 시험 월드도 규칙 범위 안에 두어야 한다(R-8b). 원칙 (1)은 플레이로 확인한다: `SaveRangeFuzzTests`·`SaveRangeFuzzSimTests`가 실제 층의 무작위 플레이에서 걸음마다 `Decode(Encode(w))`가 Ok인지 본다(R-7). 디코더가 보는 범위는 다음과 같다.
     - 시각: `now` ≥ 0. `timeEventsDoneAt`·`floor.arrivalTime`·`pending.item.readAt`·`log[].t`·상태 `at`·`dazeImmuneFrom` ∈ 0..now. `fleeUntil` ∈ 0..now + traitFleeTurns턴. 재사용 대기 readyAt > now. 상태 `at` + `dur`턴이 int 안.
     - **시간 사건 시계**: 진행 중 런(층·주인공 있음, result none)이면 `timeEventsDoneAt` 뒤 첫 시간 사건(다음 정수 턴과 `rules.TimePhases`의 `NextTime(w, timeEventsDoneAt)` 중 이른 것)이 now 이후다. TurnEngine의 "time event before now" 단언과 같은 조건이다. `NextTime`은 조회만 하며 규칙을 돌리지 않는다. 디코드 마지막(10단계 뒤)에 본다.
     - 생물: `level` 1..레벨 상한. 레벨 상한 = max(progression.maxLevel, 층 levelMax + 방 levelBonus, 보스 displayLevel, 소환 level)이다. `exp` 0..need(level)−1. `bossPhase`는 보스면 1..종의 페이즈 수, 아니면 0. `perm[]` 0..2^20(`WorldDecoder.MaxStatBoost`, 엔진 한계 — SPIRITDEPTHS-040 R-8c). `override[]`(null이 아닌 값) ≤ 2^20(하한 없음 — 6단계가 음수를 0으로 자름). `investigateWaits` 0..그 생물 `next`의 Quarters 값(리뷰 012 W-10).
@@ -2412,7 +2412,7 @@ public static class RecordKeeper                                 // R-027·R-028
 ```csharp
 namespace SpiritDepths.Core.Query    // P11
 public enum CellVisibility { Unknown, Remembered, Visible }     // 본 적 없음 / 기억만 / 지금 파티 시야
-public enum Matchup { Strong, Normal, Weak }                     // 유리 / 보통 / 불리 (R-007 배율 > 보통 / < 보통 / 같음)
+public enum Matchup { Strong, Normal, Weak }                     // 유리 / 보통 / 불리 (R-007 배율 > 보통 / 같음 / < 보통)
 public sealed class CellInfo
 {
     public Pos Cell { get; }  public CellVisibility Visibility { get; }
@@ -2481,7 +2481,7 @@ public static class Targeting
     public static TargetList ForThrow(World w);                  // 파티 시야의 야생 중 거리 1..balance.throwRange, 야생 순서. 없으면 Fallback = 주인공 칸
     public static TargetList ForRibbon(World w);                 // 주인공과 인접한 파티 시야의 영입 가능 야생(보스·소환물 아님), 야생 순서. 없으면 Fallback = 주인공 칸. 파티 가득은 보지 않음(규칙이 PartyFull 거부)
     public static IReadOnlyList<Pos> ThrowPath(World w, Pos cell, out Pos landing);   // 던지기 미리보기(아래). 주인공·층 없음 → InvalidOperationException
-    // internal: HpPct(Creature), VisibleWilds(World) — 파티 시야의 야생(보스·소환물 포함) 생성 순, SortWilds(Creature hero, List<Creature>) — 야생 순서
+    // internal: HpPct(Creature), VisibleWilds(World) — 파티 시야의 HP > 0 야생(보스·소환물 포함) 생성 순, SortWilds(Creature hero, List<Creature>) — 야생 순서
 }
 
 namespace SpiritDepths.Core.Guides   // P11
@@ -2516,7 +2516,9 @@ public sealed class ReferenceBot
 {
     public Command Decide(GameSession s);                        // CONTENT §13.2 규칙 0~8 + 대체 규칙 9(아래). s null → ArgumentNullException,
                                                                  // 런이 끝남·주인공 없음 → InvalidOperationException. 세션을 바꾸지 않는다.
-                                                                 // 돌려주는 명령은 결정 시점에 그 처리기의 Validate를 통과한다(거부될 규칙은 건너뜀)
+                                                                 // 규칙 2~9가 돌려주는 명령은 결정 시점에 그 처리기의 Validate를 통과한다(거부될 규칙은 건너뜀).
+                                                                 // 예외: 규칙 0·1은 대기 선택에 바로 답한다(ChooseItemTarget(첫 후보)·배우기 결정 — Validate 없이),
+                                                                 // 층 없음(규칙 6 뒤) → 그냥 Wait, 규칙 9의 Search가 거부되면 → 그냥 Wait
     // internal static BotScoreX100(World, Creature learner, string moveId), KnotRank(World, string itemId)
 }
 public sealed class BotRunResult                                 // 생성자 internal (시험은 internal 생성자로 만들 수 있음)
@@ -2544,7 +2546,7 @@ public static class BotRunner
     //   Travel/Rest는 멈출 때까지 한 걸음씩 이어 감(각 걸음은 주인공 차례, 명령 아님). 거부된 명령 뒤에는 Wait를 내므로 시간 없이 돌 수 없다
     public static IReadOnlyList<Command> RecordCommands(ContentDb db, RuleSet rules, uint seed, string starterId, int count);  // F-001 AC-03:
     //   봇이 낸 처음 count개 명령(거부 뒤 Wait 포함, Travel/Rest는 RunAuto로 끝까지). 같은 방식으로 새 런에 다시 내면 같은 런. 런이 먼저 끝나면 더 적음
-    // internal: Replay(GameSession, IReadOnlyList<Command>), Digest(string) — FNV-1a 64, Recorder(§13.1 재료 수집)
+    // internal: Replay(GameSession, IReadOnlyList<Command>), Digest(string) — FNV-1a 64. private sealed class Recorder(§13.1 재료 수집)
 }
 public sealed class BalanceSummary                               // 생성자 internal. BalanceReport.Aggregate가 만든다
 {
@@ -2564,7 +2566,7 @@ public sealed class BalanceMetric                                // 생성자 in
     public string Unit { get; }                                  // "%", "%p", "턴" 또는 ""
     public int? ValueTenths { get; }                             // 측정값 × 10, 표본 없음 → null
     public int? MinTenths { get; }  public int? MaxTenths { get; }   // null = 열린 쪽
-    public int Samples { get; }                                  // 값을 계산한 런(또는 층) 수
+    public int Samples { get; }                                  // 표본 수: 지표에 따라 런·층·사망 수(death_share:* = 사망 수), floor1_death_gap = 스타터 수
     public bool Pass { get; }                                    // 측정됐고 범위 안. 측정 불가 → false
     public string ValueText { get; }                             // "25.3%" / "—"
     public string TargetText { get; }                            // "20.0% ~ 40.0%", "≥ 75.0%", "≤ 15.0%", "—"
@@ -2577,7 +2579,7 @@ public static class BalanceReport
 ```
 
 - **봇 결정성·상태(리뷰 013 R-2)**: `Decide`는 **저장된 월드만의 함수**다 — 기억이 필요한 유일한 값(층 도착 시각)은 월드가 이미 가진다(`FloorState.ArrivalTime`). 그래서 불러온 런도 저장하지 않은 런과 똑같이 결정한다. `ReferenceBot` 인스턴스의 필드는 BFS 작업 공간(`DistanceField` 둘)뿐이다 — 결정 상태가 아니지만 **한 인스턴스를 두 스레드가 함께 쓰면 안 된다**(`BotRunner`는 런마다 새 봇을 만들므로 병렬 Sim 안전).
-- **규칙(CONTENT §13.2 + DECISIONS 2026-12-06)**: 처음 해당하는 규칙이 명령을 준다. 0 아이템 선택 대기 → 첫 후보. 1 배우기 대기 → 봇 점수 비교(피해 기술 = 위력 × S(같은 속성이면 balance.stabPct, 아니면 100), 위력 없는 기술 = 800, ×100 정수). 파티 모드는 동료가 있으면 언제나 싸워(`SetPartyMode(Fight)`, 시간 0). 2 hp% ≤ 35 → 확인된 회복 이슬, 없고 야생이 안 보이면 쉬기. 3 빛 ≤ lightDim → 작은 빛열매, 없으면 빛열매. 4 확인된 튼튼 이슬·단련 부적. **매듭**(DECISIONS 2026-12-06 "기준 봇 매듭 규칙"): 안 달았으면 가방의 가장 선호하는 매듭, 달았으면 더 선호하는 다른 종류만 교체(선호 = items.json 매듭 종류 순서: 튼튼 → 날쌘 → 울림), 같은 종류 금지. 5 야생이 보임 → 리본(가방에 있음·동료 < 2·인접 영입 가능 hp% ≤ 40, hp% 낮은 것 먼저) 아니면 가장 가까운 보이는 야생(야생 순서)에 R-018 선택(`ActionScoring.Choose`, 기본 공격 = 그쪽 `Move`)·Travel 정책으로 한 걸음·기다리기. 6 야생 안 보임 → hp% > 60이면 미확인 이슬·부적(가방 순), hp% < 70이면 쉬기. 7 보이는 더미의 맨 위 종류가 가방에 들어가면 줍기/그리로 Travel. 8 기억 칸 중 미기억 칸에 닿은 가장 가까운 칸으로 Travel, 없거나 층 도착 후 500턴 → 기억된 내려가는 계단으로 Travel·Descend. **9 대체(DECISIONS 2026-12-06 "기준 봇 대체 규칙", 리뷰 013 W-1)**: 1~8이 아무것도 못 하면 드러난 함정·쓰지 않은 샘도 지날 수 있는 걸음 경로로 가장 가까운 탐험 경계(없으면 기억된 계단) 쪽 `Move` 한 걸음, 그것도 없으면 `Search`. **샘 규칙**: 2·6이 쉴 때 층에 기억된 쓰지 않은 샘이 있으면 그리로 Travel(거부 → 쉬기, F-025 AC-04). "Travel 거리" = Travel이 쓸 수 있는 칸(지나갈 수 있음·기억/시야·드러난 함정 없음·쓰지 않은 샘 없음·보이는 야생 없음) 위 걸음 수, 동률 (y, x). §13.2 문구 갱신(매듭 순서·규칙 9·QA 013의 5번 규칙 기다림 vs 500턴)은 game-designer(SPIRITDEPTHS-043)의 일이다 — 코드가 문구보다 먼저다.
+- **규칙(CONTENT §13.2 + DECISIONS 2026-12-06)**: 처음 해당하는 규칙이 명령을 준다. 0 아이템 선택 대기 → 첫 후보. 1 배우기 대기 → 봇 점수 비교(피해 기술 = 위력 × S(같은 속성이면 balance.stabPct, 아니면 100), 위력 없는 기술 = 800, ×100 정수). 파티 모드는 동료가 있으면 언제나 싸워(`SetPartyMode(Fight)`, 시간 0). 2 hp% ≤ 35 → 확인된 회복 이슬, 없고 야생이 안 보이면 쉬기. 3 빛 ≤ lightDim → 작은 빛열매, 없으면 빛열매. 4 확인된 튼튼 이슬·단련 부적. **매듭**(DECISIONS 2026-12-06 "기준 봇 매듭 규칙"): 안 달았으면 가방의 가장 선호하는 매듭, 달았으면 더 선호하는 다른 종류만 교체(선호 = items.json 매듭 종류 순서: 튼튼 → 날쌘 → 울림), 같은 종류 금지. 5 야생이 보임 → 리본(가방에 있음·동료 < 2·인접 영입 가능 hp% ≤ 40, hp% 낮은 것 먼저) 아니면 가장 가까운 보이는 야생(야생 순서)에 R-018 선택(`ActionScoring.Choose`, 기본 공격 = 그쪽 `Move`)·Travel 정책으로 한 걸음·기다리기. 6 야생 안 보임 → hp% > 60이면 미확인 이슬·부적(가방 순), hp% < 70이면 쉬기. 7 보이는 더미의 맨 위 종류가 가방에 들어가면 줍기/그리로 Travel. 8 기억 칸 중 미기억 칸에 닿은 가장 가까운 칸으로 Travel, 없거나 층 도착 후 500턴 → 기억된 내려가는 계단으로 Travel·Descend. **9 대체(DECISIONS 2026-12-06 "기준 봇 대체 규칙", 리뷰 013 W-1)**: 1~8이 아무것도 못 하면 드러난 함정·쓰지 않은 샘도 지날 수 있는 걸음 경로로 가장 가까운 탐험 경계(없으면 기억된 계단) 쪽 `Move` 한 걸음, 그것도 없으면 `Search`, `Search`가 거부되면 `Wait`. 층이 없으면 규칙 7~9 대신 `Wait`. 규칙 0·1은 `Validate`를 거치지 않고 대기 선택에 바로 답한다. **샘 규칙**: 2·6이 쉴 때 층에 기억된 쓰지 않은 샘이 있으면 그리로 Travel(거부 → 쉬기, F-025 AC-04). "Travel 거리" = Travel이 쓸 수 있는 칸(지나갈 수 있음·기억/시야·드러난 함정 없음·쓰지 않은 샘 없음·보이는 야생 없음) 위 걸음 수, 동률 (y, x). §13.2 문구 갱신(매듭 순서·규칙 9·QA 013의 5번 규칙 기다림 vs 500턴)은 game-designer(SPIRITDEPTHS-043)의 일이다 — 코드가 문구보다 먼저다.
 - **지표 Id(리뷰 013 3)** — `BalanceSummary.Find`와 Sim 보고가 쓰는 안정된 키, `Metrics` 순서 그대로: `win_rate`, `win_rate:<starter>`(스타터마다, 전체 ±10%p), `boss1_reach`, `boss1_win`, `win_time_median`, `floor_time_median`, `boss1_level_median`, `boss2_level_median`, `boss1_allies_mean`, `boss2_allies_mean`, `light_zero_rate`, `dim_no_fruit_rate`, `boss2_light_median`, `death_share:<n>`(일반 층 n = 1~4·6~9, 전체 사망 대비), `death_share:<starter>:<n>`, `floor1_death_gap`. 계산: 비율 = floor(수 × 1000 / 전체), 짝수 개 중앙값 = 가운데 두 값 평균의 내림, 평균 = floor(합 × 10 / n), 시각 = Quarters × 10 / 4 내림.
 - **목표 범위는 `BalanceReport` 안의 상수다**(CONTENT §13.1 전사, 10분의 1 단위). §13.1 목표가 바뀌면(밸런스 작업 SPIRITDEPTHS-043) 이 상수도 함께 바꾼다 — balance.json에는 없다.
 
@@ -3171,9 +3173,9 @@ public sealed class ScreenFlow : IScreenFlow     // 화면 흐름(F-001, F-019 �
     public bool StartRun(string starterId);      // 스타터 아님·호스트 없음 → false, 바뀌는 것 없음. SaveStatus == SaveSlotStatus.Resumable → 확인 모달(PendingStarterId) 열고 **false**.
                                                  // 그 밖 → 새 런(시드 = AppOptions.Seed ?? 시각) → AttachHost → 도착 단계 재생 → true
                                                  // **의도한 계약(AD-55, 리뷰 012 W-1) — 아직 구현 안 됨, 소유 P15 = SPIRITDEPTHS-017**: ContinueFailed가 true이면
-                                                 // SaveStatus가 Resumable이어도 확인 모달을 열지 않고 바로 새 런 → true (GameHost.NewRun이 디코드할 수 없는 저장을
-                                                 // 포기 기록 없이 지움 — IC-14a). 지금 코드는 이때도 모달을 연다
-    public void ConfirmNewRun(bool ok);          // ok → 고른 스타터로 GameHost.NewRun(디코드 성공 시 옛 런 포기 기록, 그다음 저장 삭제 — R-028, IC-14a) → 게임 화면. 취소 → 스타터 화면에 머묾, 저장 유지
+                                                 // SaveStatus가 Resumable이어도 확인 모달을 열지 않고 바로 새 런 → true (GameHost.NewRun이 이어할 수 없는 저장 —
+                                                 // 디코드 실패 또는 TryResume 거부, AD-57 — 을 포기 기록 없이 지움, IC-14a). 지금 코드는 이때도 모달을 연다
+    public void ConfirmNewRun(bool ok);          // ok → 고른 스타터로 GameHost.NewRun(ContinueRun이 재개할 저장 — 디코드 Ok + TryResume 통과, AD-57 — 일 때만 옛 런 포기 기록, 그다음 저장 삭제 — R-028, IC-14a) → 게임 화면. 취소 → 스타터 화면에 머묾, 저장 유지
     public void ShowStarter();                   // 스타터 화면(타이틀 "새 런"·결과 "다시 하기"). 런을 ShowTitle처럼 떠난다(SaveNow·CloseRun)
     public void ShowResult();                    // 붙은 런의 결과 화면(런 없으면 아무것도 안 함)
     public bool ContinueRun();                   // 타이틀 "이어하기": GameHost.ContinueRun → 게임 화면 + Session.Start 결과 재생 → true. 불러오기 실패 → 타이틀에 안내·삭제 버튼, false

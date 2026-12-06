@@ -8,7 +8,7 @@
     "W-5: no Assert.IsInstanceOf in Core tests; no production code changed; verify_core and Sim filter pass"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "63e414c334ce6a60cc4c7c97acf132b276893836",
   "deliverables": [],
   "dependencies": [],
   "description": "Review 037 (Reports/review/SPIRITDEPTHS-037.md) warnings W-1..W-6, test-only. W-1 KnotTests: full bag with sturdy stack at 20, hero wears sturdy -> Equip InvalidItemTarget (same-kind before BagFull, R-022) + different worn kind -> BagFull. W-2 RecruitTests F-008 AC-12a: assert LastSeen==(1,1) after Submit + a RecruitRules-level LastSeen check after a failed recruit of a fleeing wild. W-3 TrapTests F017_AC12: compare against a generation reference (GenPreview/GenFixtures as F-011 AC-02) or assert all traps Hidden and secret-door count equals generator's. W-4/W-6 SecretRoomEscape: move Escape/Walk/Inside into an internal test helper, move SecretRoomEscapeCheckTests to an unwrapped non-Explicit Gen/SecretRoomEscapeTests.cs (+1-3 seed generated-floor check, AD-22), add doorCutOff case (unreachable from entrance) and an off-ring door case; restrict condition-2 walk to Inside(room) cells. W-5 CharmTests: replace Assert.IsInstanceOf with as + IsNotNull. Also: StatusEffectTests.cs:70-71 stale _Part comment -> 'tested in full by P08 (SPIRITDEPTHS-010)'. Production code must not change.",
@@ -22,11 +22,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Gen/SecretRoomEscapeTests.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Gen/SecretRoomEscapeCheck.cs"
   ],
-  "notes": [],
+  "notes": [
+    "W-1..W-6 + StatusEffectTests comment, test-only. verify_core PASS 2502/2502 (was 2493); Sim 29/29 (F-011 AC-10 1600 floors, 496 secret, 0 violations); check_meta OK; check_scope OK. Mutations (not committed): BagFull above same-kind -> F013_AC29_SameKindIsCheckedBeforeBagFull fails (Expected InvalidItemTarget, was BagFull); silent trap reveal in FloorTransition.EnterFloor -> F017_AC12 fails on the generation reference; splitWithSideOpening failed before the condition-2 walk was confined. No production file changed."
+  ],
   "priority": "low",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-038",
   "title": "시험 후속: 리뷰 037 W-1~W-6 (매듭 검사 순서·LastSeen·함정 기준·비밀방 검사기)",
   "verification": [

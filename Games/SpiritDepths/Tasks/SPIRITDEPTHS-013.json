@@ -32,7 +32,8 @@
     "code-reviewer: re-review APPROVED_WITH_WARNINGS — R-1..R-4 resolved; W-5 Recorder lightZero/dimNoFruit/allies/boss2Level unasserted, W-6 hidden-creature held-open door untested (QA can add). Reports/review/SPIRITDEPTHS-013.md",
     "qa-engineer: FIX_REQUIRED — BUG-1 (Medium) Targeting.ForMove bolt/beam candidates depend on unseen wilds (R-004 leak, 8/300 real runs); BUG-2 (Low) ThrowPath reveals unexplored terrain behind tall grass. W-5/W-6 closed by QA tests (9/9 mutations killed); bot §13.2 faithful on 65,670 decisions (0 violations, no stalls); guides OK on 900 hosted runs. verify_core 3190/3194 (4 = BUG repros), Sim 48/49. Reports/qa/SPIRITDEPTHS-013.md",
     "orchestrator: fix pass 2 for QA BUG-1 (ForMove leak) and BUG-2 (ThrowPath unknown terrain)",
-    "developer fix 2: QA BUG-1 (ForMove known line) and BUG-2 (preview: unexplored cells open) fixed; verify_core PASS 3194/3194 incl. 4 QA repro tests; Sim 49/49 (10m12s)."
+    "developer fix 2: QA BUG-1 (ForMove known line) and BUG-2 (preview: unexplored cells open) fixed; verify_core PASS 3194/3194 incl. 4 QA repro tests; Sim 49/49 (10m12s).",
+    "code-reviewer: re-review 2 APPROVED_WITH_WARNINGS — QA BUG-1/BUG-2 resolved (verify_core 3194/3194, LeakFuzzSim 8/8, revert kills 4). W-7 (low): ForMove KnownHit still uses real terrain of never-seen cells (R-004 letter; no practical leak since blocked UseMove is a free NoTarget rejection); fix (a) needs QA BUG1_Beam premise change — Orchestrator decides. Reports/review/SPIRITDEPTHS-013.md"
   ],
   "priority": "high",
   "result": {
@@ -41,7 +42,7 @@
     "review": "pass"
   },
   "retry_count": 2,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "SPIRITDEPTHS-013",
   "title": "P11 정보 조회·자동 조준·상황 가이드·기준 봇·밸런스 시뮬",
   "verification": [

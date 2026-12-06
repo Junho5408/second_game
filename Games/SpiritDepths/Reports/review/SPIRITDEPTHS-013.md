@@ -1,57 +1,58 @@
-# Review — SPIRITDEPTHS-013 (P11 정보 조회·자동 조준·상황 가이드·기준 봇·밸런스 시뮬) — re-review after fix pass 1
+# Review — SPIRITDEPTHS-013 (P11 정보 조회·자동 조준·상황 가이드·기준 봇·밸런스 시뮬) — re-review after fix pass 2
 
 - Reviewer: code-reviewer · Branch: `worktree-agent-a1659c68da032370f`
-- Reviewed fix commits: 442fe41 (R-1, W-4), 952e84e (R-2, R-3, W-1, W-2), 3c04fcc (R-4, W-2, W-4), 5fc01ff (status)
+- Reviewed fix commits: 5e0471b (QA BUG-1, BUG-2: `Core/Query/Targeting.cs` only), cfd2ba3 (status)
 - **RESULT: APPROVED_WITH_WARNINGS** → next status QA (verification has `qa`)
 
 ## History
 
-- **Round 1 (f4c0eae): CHANGES_REQUESTED.** R-1: the throw preview revealed unseen creatures. R-2: the knot rule depended on the unsaved `LastResult`. R-3: the bot's §13.2 guards, boundaries, rule order and "nearest" choices had no tests. R-4: no Recorder test on real runs. Warnings: W-1 corridor-trap stall (spec gap), W-2 guides on the run-ending step, W-3 remembered terrain, W-4 test quality.
-- **Round 2 (this report): APPROVED_WITH_WARNINGS.** All required items are resolved. Two independent checker findings were confirmed by mutation and are kept as low warnings (W-5, W-6).
+- **Round 1 (f4c0eae): CHANGES_REQUESTED.** R-1: the throw preview revealed unseen creatures. R-2: the knot rule depended on the unsaved `LastResult`. R-3: the bot's §13.2 rules had no tests. R-4: no Recorder test on real runs. Warnings W-1 to W-4.
+- **Round 2 (d6d5365): APPROVED_WITH_WARNINGS.** R-1 to R-4 were resolved. W-5 (Recorder inputs not asserted) and W-6 (held-open door with an unseen creature not tested) were left for QA.
+- **QA (1619258): FIX_REQUIRED.** W-5 and W-6 were closed by QA tests. BUG-1 (Medium): `ForMove` bolt/beam candidates depended on unseen wilds. BUG-2 (Low): `ThrowPath` revealed the terrain of unexplored cells.
+- **Round 3 (this report): APPROVED_WITH_WARNINGS.** BUG-1 and BUG-2 are resolved. One checker finding was confirmed and is kept as a low warning (W-7).
 
 ## Verification
 
 | Command | Result |
 |---|---|
 | `python3 studio/scripts/check_scope.py SpiritDepths SPIRITDEPTHS-013` | OK |
-| `bash studio/scripts/verify_core.sh SpiritDepths` | PASS, 3165/3165 |
+| `bash studio/scripts/verify_core.sh SpiritDepths` | PASS, 3194/3194. Includes the 4 QA repro tests that failed in the QA report. |
 | `python3 studio/scripts/check_meta.py Games/SpiritDepths/Unity` | OK |
-| `dotnet test --no-build --filter TestCategory=Sim` (Core.Tests) | 38/38 passed in 7 m 29 s. Bot rule 9 and the knot change keep determinism (AC-02). |
-| Mutation runs (scratch copy, full non-Sim suite, 3165 tests) | see W-5 and W-6 |
+| `dotnet test --filter FullyQualifiedName~Qa013LeakFuzzSim` (scratch copy of HEAD) | 8/8 passed, including `BUG1_ForMove` (1 m 12 s) |
+| Regression guard: `Targeting.cs` reverted to 65cd3e0 (scratch copy, non-Sim suite) | 4 tests fail: BUG1_Bolt, BUG1_Beam, BUG2, BUG1_ForMove_RevealsNoHiddenState. The fix is protected. |
+| Checker probe `RrProbe` (X-1) on HEAD (scratch copy) | Fails for `spark_flick` and `bonfire_lance`: `Expected "#3 fallback " But was "fallback (5,3)"`. Confirmed, see W-7. |
+| Bot / Sim impact | `ReferenceBot` and `GuideConditions` use only `Targeting.VisibleWilds/HpPct/SortWilds`, not `ForMove`/`ThrowPath`. Bot decisions and the balance Sim are unchanged by this fix. |
 
-## Round-1 items
+## Required items from earlier rounds
 
 | Item | Status | Evidence |
 |---|---|---|
-| R-1 throw preview leak | **Resolved** | `Targeting.cs` `SeenCreatureAt` is used for both the creature stop and the held-open door. `F022_ThrowPathIgnoresUnseenCreatures` covers a hidden creature behind grass and a seen one, and checks consistency with `Inspect`. The intended preview/real difference is recorded in DECISIONS (Orchestrator, "던지기 미리보기는 파티가 보는 칸…"). The held-open-door branch has no hidden-creature test (W-6). |
-| R-2 knot rule / LastResult | **Resolved** | `KnotDecision(World, Creature)` now decides from the bag and a fixed preference order (content order, sturdy → nimble → resonance). It no longer reads `GameSession`, so the IC-16 comment `내부 상태 = 층 도착 시각만` holds. The developer's argument is correct: a memoryless "last picked-up knot" rule would swap back and forth forever. DECISIONS records the rule and that the §13.2 wording will be updated by the game-designer. Tests: preferred kind equipped with no swap back, same kind never, less-preferred kind not, most preferred of several, a pickup at low HP equipped later after another step. |
-| R-3 bot §13.2 tests | **Resolved** | (a) `Rule2_LowHpWithAWildInSight_FightsInsteadOfResting` (b) `Rule6_HpExactly60…` (c) `Rule6_HpExactly70…` (d) `Rule4_IdentifiedTemperingCharmIsRead` (e) `Rule2_BeforeRule3…` (f) `Rule5_TheNearestWildIsTheTarget` and `Rule5_EqualDistance_TheLowerHpPctWild` (g) `Rule7_TheNearestItem` and `Rule7_EqualDistance_TheSmallerYXItem` (h) the three `Rule8_*` tests: (y, x) tie, walking distance against Chebyshev distance, and stairs (i) the `Knots_*` tests (j) `Rule3_LightAbove100KeepsTheFruit` asserts the exact command (k) no `Assume.` left in Bot/Query/Guides tests. The developer reports 9/9 round-1 mutations killed. |
-| R-4 Recorder tests | **Resolved (required part)** | `Recorder_AVictoryRun` asserts ReachedBoss1, Boss1Won, both entry levels, Boss2EntryLight, `FloorDurations.Count == 8`, and DeathFloor null. `Recorder_ADefeatRunPastFloorOne` and `Recorder_AFloorOneDefeat` check DeathFloor and the duration count. The optional DimWithoutFruit check and the other §13.1 inputs are still untested (W-5). |
-| W-1 corridor-trap stall | **Resolved** (Orchestrator decision) | Rule 9 `FallbackStep` takes one walking step that may cross revealed traps and unused springs toward the nearest frontier, or else the stairs; with no path it searches. DECISIONS records it, and the §13.2 text will be added by the game-designer. Tests: `Rule9_ARevealedTrapInACorridor…` plays 6 steps past the trap, `Rule9_OnlyTheStairsBehindARevealedTrap…`, and `Rule9_NothingToDoAndNoPath_Searches`. |
-| W-2 guides on the run-ending step | **Resolved** | `GuideTracker` returns early when the run has ended or the hero has 0 HP. Covered by `F021_TheRunEndingStepTriggersNoGuide`, which checks that no event is raised and no profile record is written. |
-| W-3 remembered terrain | Accepted | Recorded in DECISIONS as an accepted limitation. |
-| W-4 test quality | **Resolved** | The test checks `floor1_death_gap`, `death_share:<starter>:<n>` and the Pass verdict of every metric. AD-21 comments are on the `LastHeroTargetId` setters. `G04_ABossDoesNotCount` and `G04_ASummonDoesNotCount` are now separate tests. |
+| R-1 to R-4 (round 1) | Resolved (round 2) | No regression. The fix keeps `SeenCreatureAt` for the creature stop and the held-open door. |
+| W-5 Recorder inputs | Resolved (QA) | `Qa013RecorderTests`. QA reports 9/9 mutations killed. |
+| W-6 held-open door with an unseen creature | Resolved (QA) | `Qa013TargetingLeakTests` W-6 cases pass on HEAD. |
+| QA BUG-1: `ForMove` reveals unseen wilds | **Resolved** | `KnownHit` replaces `MoveUse.Targets` with the line as the party knows it. A bolt stops only at a hostile the party can see, and a door counts as open only under a creature the party can see. `BUG1_Bolt`, `BUG1_Beam`, `BUG1_ForMove_RevealsNoHiddenState` and the Sim `BUG1_ForMove` pass. AC-03 is still covered: dropping the visible-hostile stop fails `F022_AC03_AWildBehindAnotherOnTheBoltLineIsNoCandidate` (checker mutation). The real move still hits true positions, as the class summary documents. |
+| QA BUG-2: `ThrowPath` reveals unexplored terrain | **Resolved** | A cell that is neither visible nor remembered counts as open (`Known(w,p) && BlocksKnownLine`). `BUG2_ThePreviewDoesNotRevealTheTerrainOfUnexploredCells` passes. Remembered cells use the current terrain, as accepted for W-3. The doc comment is updated. |
+| DECISIONS entry for the preview/real difference | Present on the Orchestrator's main branch (bcea0f9, DECISIONS line 95), not on this branch. It arrives with the merge. |
 
 ## Checker findings (verified)
 
-Both findings were reproduced by mutation runs against the full non-Sim suite, 3165 tests, in a scratch copy. Both are kept, at low severity, as warnings. The round-1 fix lines for R-1 and R-4 asked for exactly what was delivered, the gaps do not affect behaviour today, and QA (the next stage, which owns `Tests/`) can close them.
-
-### W-5 (low) — some §13.1 Recorder inputs are still unasserted on real runs (checker X-1)
-- Where: `Core/Bot/BotRunner.cs` Recorder (`HeroTurn` `_dimNoFruit = true`; `Observe` `_lightZero = true`; `Entered` `_boss1Allies`, `_boss2Allies`, `_boss2Level`) and `Tests/EditMode/Core/Bot/BotRunTests.cs` `Recorder_*`.
-- Evidence: each of these mutants **survived** with 3165/3165 passing: `_lightZero = true` → no-op; `_dimNoFruit = true` → no-op; `_boss1Allies = _w.Allies.Count;` deleted; `_boss2Allies = …` deleted; `_boss2Level = level` → `_boss1Level`. `Assert.GreaterOrEqual(b2, b1)` cannot catch the last one.
-- Impact: these values feed `light_zero_rate`, `dim_no_fruit_rate`, `boss1/2_allies_mean` and `boss2_level_median`, which the tuning task reads. The code is correct today; only regression protection is missing.
-- Recommended correction (QA or a follow-up): on fixed seeds, assert LightHitZero (a run whose light reaches 0, plus false for the victory run if that holds) and DimWithoutFruit (a run or ScenarioBuilder case with light ≤ 100 and no fruit). Assert the Boss1/Boss2 ally counts against known values for the victory seed. Replace the boss-2 level check with an exact value, or with `Greater`, if the seed allows it.
-
-### W-6 (low) — no test for the held-open door when the creature on it is unseen (checker X-2)
-- Where: `Core/Query/Targeting.cs` `BlocksFlight` (`return t != Tile.Door || !SeenCreatureAt(w, p);`) and `Tests/EditMode/Core/Query/TargetingTests.cs` `F022_ThrowPathStopsBeforeAClosedDoorAndCrossesAHeldOpenOne`, which uses only a visible creature.
-- Evidence: restoring the pre-fix `w.CreatureAt(p) == null` **survived** with 3165/3165 passing. Restoring the creature-stop branch is killed by `F022_ThrowPathIgnoresUnseenCreatures`.
-- Impact: the old leak could come back unnoticed, letting the preview fly into the cell of a door held open by a hidden creature and so reveal it. The current code is correct.
-- Recommended correction: add a TargetingTests case with a remembered door cell outside party vision, for example behind tall grass, and a wild standing on it. Premise: `IsPartyVisible(door) == false`. Expect the path to stop before the door, with landing on the cell before it.
+### W-7 (low) — `ForMove` still uses the real terrain of cells the party has never seen (checker X-1, confirmed)
+- Where: `Core/Query/Targeting.cs` `KnownHit`, line 260 `if (!g.InBounds(p) || BlocksKnownLine(w, g, p)) return false;`. The doc at line 246 says "Terrain is the real terrain".
+- Problem: an unexplored cell on the bolt/beam line to a visible wild, for example behind tall grass or a target only an ally sees, decides the candidate list by its real terrain. This is the BUG-2 leak class. It departs from R-004 ("자동 조준은 파티 시야/기억을 쓴다"). It also disagrees with `ThrowPath`, which treats the same cell as open, and with the spirit of DECISIONS line 95 ("ForMove도 던지기 미리보기와 같은 원칙"). The QA leak fuzz cannot catch it, because its variant worlds never change the terrain of unknown cells.
+- Evidence: the probe from QA's BUG-1 layout. Room(9,7), grass (2,3), wall (4,4), hero (1,3), ally (5,5), wild #3 (5,3). The only difference between the two worlds is a Wall at (3,3), and (3,3) is Unknown in both. Result: `#3` without the wall, `fallback (5,3)` with it, for both bolt and beam.
+- Why only a warning: the practical leak is close to nil. A bolt or beam whose line is blocked is rejected `NoTarget` with no state change and no time cost (`UseMoveHandler`). So the player gets the same fact for free by pressing the key. The throw preview (BUG-2) was different, because a throw is never rejected and spends the item and a turn. The code also documents the behaviour explicitly.
+- A fix also touches QA-owned tests. I tried both options from the checker on a scratch copy (non-Sim suite):
+  - (a) treat an unknown cell as open, as `ThrowPath` does: `if (!g.InBounds(p) || (Known(w, p) && BlocksKnownLine(w, g, p))) return false;`. The probe passes. Only the premise assertion of `Qa013TargetingLeakTests.BUG1_Beam_…` fails ("the closed door stops the beam"), because its door at (3,3) is itself unexplored. The test's main assertion (same with and without the wild) still holds.
+  - (b) treat an unknown cell as blocking. `Qa013TargetingLeakTests.BUG1_Bolt_…` fails, because it expects `#3` across the unknown (3,3).
+- Recommended correction (Orchestrator decides, low priority):
+  - Either apply (a), so it is consistent with `ThrowPath`, and change the KnownHit and class-summary docs. QA then moves the `BUG1_Beam` door to a remembered cell, or drops that premise, and adds the probe as a with/without-unexplored-wall test for bolt and beam. This test file is outside the developer's `file_scope`.
+  - Or accept the current behaviour in DECISIONS with the free-rejection rationale above.
 
 ## Code notes on the fix (no action)
 
-- Rule 9 keeps its own BFS buffer `_walkField`, separate from `_field`, so the Travel field from rules 7 and 8 is not overwritten during the same decision. It uses `Valid(...)` like the other rules, so it only returns commands that pass validation.
-- §13.2 says "Search 안 씀", but rule 9 ends with `Search`. This is covered by the DECISIONS entry for rule 9, and the game-designer will reconcile the §13.2 text.
+- `KnownHit` walks `StraightLine.Cells` with the same length rule as `MoveShapes` (bolt → Chebyshev to the target, beam → range). Out of bounds ends the line. It allocates one list per candidate wild, which is fine for a per-keypress query.
+- The removed `Contains` helper had no other callers. `BlocksFlight` was renamed to `BlocksKnownLine` and is now shared by the preview and aiming. No duplication remains.
+- No new module dependency. Core still has no UnityEngine.
 
 ## 계약 갱신 필요 (architect contract sync)
 
@@ -59,16 +60,16 @@ Both findings were reproduced by mutation runs against the full non-Sim suite, 3
 2. IC-16 `BotRunResult`: add `int RejectedCommands`, and state that `Fingerprints` holds 16-hex FNV-1a digests of `GameSession.Fingerprint()` (or rename the field).
 3. IC-16 `BalanceSummary`/`BalanceMetric`: the public members `Runs, Finished, RejectedCommands, Starters, Metrics, AllPass, Find(id), ToMarkdown()` and `BalanceMetric` (id, label, unit, ValueTenths, Min/Max, Pass, N), plus the metric id scheme (`win_rate`, `win_rate:<starter>`, `boss1_reach`, `boss1_win`, `win_time_median`, `floor_time_median`, `boss1_level_median`, `boss2_level_median`, `boss1_allies_mean`, `boss2_allies_mean`, `light_zero_rate`, `dim_no_fruit_rate`, `boss2_light_median`, `death_share:<n>`, `death_share:<starter>:<n>`, `floor1_death_gap`).
 4. IC-15: the members of `StatusInfo`, `MoveInfo` and `TrapInfo` (for example Slot, CooldownTurnsLeft, Remaining, CountsActions, trap Name/Description), which the P15 info panel will bind to.
-5. ~~IC-16 `ReferenceBot` comment~~ — **resolved by R-2**: the bot no longer reads `LastResult`, so `내부 상태 = 층 도착 시각만` holds. IC-15 should note that `ThrowPath` reflects only creatures the party can see (DECISIONS, R-1).
+5. ~~IC-16 `ReferenceBot` comment~~ — resolved by R-2. IC-15 `ThrowPath`: reflects only creatures the party can see, and treats never-seen cells as open (DECISIONS, R-1, BUG-2). **New:** IC-15 `ForMove`: bolt/beam candidates use the line as the party knows it (only visible creatures stop a bolt or hold a door open), while the real move hits true positions (BUG-1). Add the outcome of W-7 for never-seen cells.
 6. (design, game-designer) CONTENT §13.2: the knot preference order (sturdy → nimble → resonance, replace only with a more preferred kind) and rule 9 (walking fallback across revealed traps and unused springs, then Search). Both are already in DECISIONS.
 
 ## Checklist summary
 
-1. Spec/AC: satisfied. The §13.2 deviations (knot order, rule 9) are recorded decisions.
-2. Conventions: Core has no UnityEngine; no `Assume`.
-3. Boundaries: no new module dependency from the fix (Guides already used State); no cycle.
-4. Null/invalid: the GuideTracker guard handles a missing hero; KnotRank handles an unknown id.
-5. Performance: Sim 38/38 in 7.5 min, the same as round 1; rule 9 runs only when rules 1–8 give nothing.
-6. No duplication: rule 9 reuses `DistanceField` and `MovementRules.Approach`.
-7. Regressions: the full suite and Sim pass. Two existing tests were updated from Wait to Search for rule 9, which is correct.
-8. Tests: the required items are met; the remaining gaps are W-5 and W-6.
+1. Spec/AC: F-022 AC-01 to AC-05 hold. BUG-1 and BUG-2 are fixed. Unknown terrain in `ForMove` is a small R-004 deviation with no practical leak (W-7).
+2. Conventions: Core has no UnityEngine and no `Assume`. Doc comments match the code, including the stated real-terrain behaviour.
+3. Boundaries: no new dependencies.
+4. Null/invalid: `InBounds` is checked before indexing, and the target cell ends the walk.
+5. Performance: one small list per candidate per query; the bot does not call it.
+6. Duplication: the blocker check is shared by the preview and aiming.
+7. Regressions: the full non-Sim suite passes and the leak-fuzz Sim passes. The bot does not use the changed functions.
+8. Tests: QA's repro tests protect both fixes (reverting fails 4 tests). The developer added no new tests in this pass, which is acceptable because QA's repros cover the change. The unknown-terrain case is untested (W-7).

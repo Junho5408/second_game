@@ -5,7 +5,7 @@
     "Estimated BalanceReport from a scratch experiment included in the report (not binding)"
   ],
   "agent": "game-designer",
-  "base_commit": null,
+  "base_commit": "612cdfb4c9160c86e67ee4108081f8f9b9e5cd7f",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-013"
@@ -15,12 +15,14 @@
     "Games/SpiritDepths/Docs/design/"
   ],
   "notes": [
-    "orchestrator: started in parallel with 013 QA (review approved, bot code fixed on branch worktree-agent-a1659c68da032370f); docs only, re-check numbers after 013 merge"
+    "orchestrator: started in parallel with 013 QA (review approved, bot code fixed on branch worktree-agent-a1659c68da032370f); docs only, re-check numbers after 013 merge",
+    "game-designer: started balance pass 1",
+    "game-designer: done. CONTENT §13.4 balance log (K4 set: 300-seed est. win 35.8%, reach5 76.3%, F1 death share 4.5%, dim-no-fruit 28.8%, all §13.1 OK). §13.2 rule 9 / 4b knot / no-rest-when-dim. Data change list + test ripple in completion report."
   ],
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-043",
   "title": "밸런스 1차: 기준 봇 측정(승률 4.4%·1층 사망 84%)으로 §13.3 조정값 결정 + §13.2 봇 문구 갱신",
   "verification": [

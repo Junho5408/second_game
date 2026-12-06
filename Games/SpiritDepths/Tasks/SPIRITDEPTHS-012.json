@@ -34,16 +34,18 @@
     "re-review 4 CHANGES_REQUESTED: R-7 investigateWaits upper bound rejects a legal state (unseen burn hit at the goal keeps the count, Hunting->Investigating adds a wait past the cap; autosave then Corrupt) - check lower bound only, fix DS-20/IC-14b/test, add burn round-trip regression; R-8 doc consistency (IC-14b unchecked list, DS-20 principle 3 wording, perm known-limit bullet). Edited-save hardening W-6..W-9 handed to Orchestrator for a follow-up task. verify_core 2969/2969, Sim 32/32, check_meta OK, check_scope OK. See Reports/review/SPIRITDEPTHS-012.md",
     "orchestrator: architect fix pass 1 for review round 4 R-7/R-8",
     "architect fix pass (review 4 R-7, R-8): investigateWaits lower bound only; play-based save round-trip fuzz SaveRangeFuzzTests + SaveRangeFuzzSimTests (catch R-7 at seed 8 floor 8 step 30 with the old bound; no other check fires); docs R-8a/b/c. verify_core pass, Sim 34/34, check_meta OK, check_scope OK.",
-    "re-review 5 APPROVED_WITH_WARNINGS: R-7 (investigateWaits lower bound only + burn/fuzz regressions) and R-8a/b/c resolved. verify_core 2973/2973, Sim 34/34, check_meta OK, check_scope OK. New W-10 (edited-save investigateWaits wrap, fold into W-8 follow-up), W-11 (Sim ~7 min). W-6..W-9 follow-up still open. See Reports/review/SPIRITDEPTHS-012.md"
+    "re-review 5 APPROVED_WITH_WARNINGS: R-7 (investigateWaits lower bound only + burn/fuzz regressions) and R-8a/b/c resolved. verify_core 2973/2973, Sim 34/34, check_meta OK, check_scope OK. New W-10 (edited-save investigateWaits wrap, fold into W-8 follow-up), W-11 (Sim ~7 min). W-6..W-9 follow-up still open. See Reports/review/SPIRITDEPTHS-012.md",
+    "QA re-test: BUG-1..3 fixed (19 repro pass unchanged); verify_core 2989/2989; Qa012 103/103; Sim 34/34 + new Qa012LegalEdgeSim 1/1; DS-20 principle-1 recheck via GameHost.SaveNow/ContinueRun: 0 legal states rejected. Known follow-ups in SPIRITDEPTHS-040. Report Reports/qa/SPIRITDEPTHS-012.md"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
-    "qa": "fail",
-    "review": "pass"
+    "qa": "pass",
+    "review": "pass",
+    "unity-editmode": "pending"
   },
   "retry_count": 1,
-  "status": "QA",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-012",
   "title": "P10 보스·저장·기록",
   "verification": [

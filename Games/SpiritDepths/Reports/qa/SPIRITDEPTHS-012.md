@@ -1,5 +1,76 @@
 # QA: SPIRITDEPTHS-012 (P10 보스·저장·기록)
 
+## 2차 재시험 (2026-12-06) — 결과: PASS → AWAITING_UNITY (`qa=pass`, `unity-editmode=pending`)
+
+- 대상: 브랜치 `worktree-agent-a25095f6858406528`, 커밋 `cbb2c0a`(리뷰 5차 APPROVED_WITH_WARNINGS). 수정 커밋 `1d9a91f`(DS-20 값 범위 표, IC-14b, `WorldDecoder` 범위 검사), `fb99f8e`(`investigateWaits` 하한만, 리뷰 R-7).
+- 프로덕션 코드는 수정하지 않았다. 1차 QA 파일(`Qa012*.cs` 8개)은 `259c347` 이후 바뀌지 않았다(`git diff 259c347..HEAD -- …/Qa/Qa012*` 비어 있음).
+
+### 1. BUG-1~3 수정 확인 — 모두 수정됨
+
+| 결함 | 판정 | 근거 |
+|---|---|---|
+| BUG-SPIRITDEPTHS-012-1 (레벨 상한) | 수정됨 | `Qa012BugReproTests` Bug1 사례(레벨 2147483647·21, 불러온 뒤 `Submit`) 통과. 이제 `Corrupt` |
+| BUG-SPIRITDEPTHS-012-2 (`nextCreatureId` 상한) | 수정됨 | Bug2 사례(int 최대, 증거 사례) 통과 |
+| BUG-SPIRITDEPTHS-012-3 (범위 밖 값) | 수정됨 | Bug3 11개 범위 사례와 `bossPhase` 3·0 사례, `Qa012CorruptSaveTests.EveryLeaf_WrongKindOrNumber_NeverThrows` 통과 |
+
+재현 시험 19건(`Qa012BugReproTests` 18 + `EveryLeaf_WrongKindOrNumber_NeverThrows` 1)이 **수정 없이** 모두 통과한다.
+
+### 2. 회귀
+
+| 명령 | 결과 |
+|---|---|
+| `bash studio/scripts/verify_core.sh SpiritDepths` | **PASS 2989/2989** (수정 후 2973 + 이번 QA 추가 16) |
+| `dotnet test … --filter "FullyQualifiedName~Qa012"` | **PASS 103/103** (1차 87 + 새 16) |
+| `dotnet test … --filter TestCategory=Sim` (전체) | **PASS 34/34**, 6분 59초 (새 Sim 시험 추가 전). 1차 `Qa012SaveFuzzSimTests` 통계는 1차와 같다 |
+| `dotnet test … --filter "TestCategory=Sim&FullyQualifiedName~Qa012LegalEdge"` | **PASS 1/1** (새 Sim: 60개 시드, 램프층 60/60 통과, 생성 덱 리필 300) |
+| `python3 studio/scripts/check_meta.py Games/SpiritDepths/Unity` | OK |
+| `python3 studio/scripts/check_scope.py SpiritDepths SPIRITDEPTHS-012 --role qa` | OK |
+
+### 3. "합법 상태는 절대 거부하지 않는다"(DS-20 원칙 1) 독립 재확인 — 거부 0건
+
+아키텍트의 `SaveRangeFuzz*`는 읽지 않고, 실제 규칙 경로로 새 범위의 끝에 닿는 상태를 만든 뒤 `GameHost.Attach(s, store).SaveNow()` → 새 `GameHost` → `ContinueRun()`으로 불러왔다. 매번 `Ok`, 같은 `SessionState`, 같은 지문(fingerprint)을 확인한다(`HostRoundTrip`). 새 파일 `Qa012LegalEdgeTests.cs`(16사례), `Qa012LegalEdgeSimTests.cs`(Sim 1사례).
+
+| 범위 끝 | 시험 | 결과 |
+|---|---|---|
+| 레벨 20(상한)에서 처치 → exp 0. Lv19 exp = need−1(범위 최대) 저장 → 1점 더해 Lv20 | `Exp_AtTheLevelCapAndJustBelowNeed` | 통과 |
+| 동료 경험치가 주인공 레벨에서 막힘 → exp = need(8)−1 | `Exp_AllyCappedAtTheHerosLevel` | 통과 |
+| 여러 레벨이 한 번에 오르는 처치 + 진화(sparknut Lv6 → hearthtail), 배움 선택 대기마다 저장 | `Exp_MultiLevelKillWithEvolution` | 통과 |
+| 영입 생물이 주인공 레벨로 합류(리본, Lv 8 → 3) | `Recruit_JoinsAtTheHerosLevel` | 통과 |
+| 소환물(무덤어미 2페이즈 소환) 실제 레벨로 살아 있는 동안 매 걸음 저장 | `Summons_AtTheirRealLevel_SavedEveryStep` (시드 1·3) | 통과. 소환물 있는 저장 56·31회 |
+| 가속 주인공으로 분수 시각(`now` = x.25/x.5/x.75)에서 상태·도주·재사용 대기·로그 시각, 매 걸음 저장 220걸음 | `FractionalTimes_StatusesFleeCooldowns_EveryStep` (시드 1·2) | 통과. 분수 시각 저장 127·156회, 분수 시각에 걸린 상태 105·187, 도주 중 21·1, 재사용 대기 237·397 |
+| 특성 도주(staticfluff, 25 % 미만) `fleeUntil` = now+8: 도주 중·끝나는 순간·끝난 뒤 14턴 | `FleeUntil_FromTheTraitThreshold_SavedThroughout` | 통과 |
+| 재사용 대기가 정확히 `now`에 끝남(저장 안 됨 → 불러온 쪽도 즉시 사용 가능, 동기 진행) | `Cooldown_EndingExactlyNow` | 통과 |
+| 빛 500(최대)에서 저장, 빛 열매로 상한까지 채운 뒤 저장, 빛 0과 빛 꺼짐 피해 | `Light_AtMaxAndAtZero` | 통과 |
+| 부활 램프로 되살아난 직후 저장 | `RevivalLamp_ReviveThenSave` | 통과 |
+| 1~10층 모든 도착 저장(보스층 5는 `FloorTransition.Descend` + `SaveNow`), 램프층 통과(`lampFloor`), 생성 덱 리필 | `EveryFloorArrival_LoadsThroughTheHost` (시드 1·2·3) + Sim 60시드 | 통과. 램프층 3/3·60/60, 리필 각 5(합 300) |
+| 실제 3층 긴 런 1500걸음(t 705), 15걸음마다 호스트 왕복 + 150걸음마다 동기 진행 5걸음 | `LongRun_RespawnsAndDeckRefills` | 통과 |
+
+1차 퍼즈(`Qa012SaveFuzz*`: 실제 1~10층, 무덤어미·벌종게 보스전, 매 걸음 `SaveCodec` 왕복, 동기 재로드)도 이제 새 범위 검사를 거치며 모두 통과한다 — 실제 플레이에서 나온 상태가 거부된 경우는 없다.
+
+시험 전제 조정(결함 아님): 처음 실행 때 4건이 시험 전제 때문에 실패했다 — staticfluff가 한 방에 죽음(HP 11/40으로 조정), 열매 사용 뒤 한 턴이 지나 빛 499(상한 검사로 변경), 3층 긴 런에서 재등장이 0회(아래), 부활 HP 값 가정(“HP > 0, 램프 소모”로 변경). 모두 디코더의 거부가 아니었다.
+
+### 알려진 후속 항목 (SPIRITDEPTHS-040으로 이관 — 이 작업의 실패로 보지 않음)
+
+- 리뷰 W-6: 손상 저장에 따라 `ContinueRun`이 오래 돌 수 있음
+- 리뷰 W-7: `pending.item` 검증 없음
+- 리뷰 W-8·W-10: 다시 저장할 때 카운터가 상한을 넘어 감길 수 있음
+- 리뷰 W-9: 끝난 런이 불러와짐
+- `perm`/`override`가 int 최대 근처일 때 넘침 위험
+
+### 이번에 시험하지 않은 영역
+
+- 재등장 덱(`SpawnDeck`)과 드롭 덱의 **리필 순간** 저장: 3층 긴 런(t 705)에서 재등장 0회, 스폰 덱 뽑기 6·리필 0, 드롭 분류 뽑기 1·리필 0이었다. 생성 덱(방·함정) 리필은 도착 스윕에서 확인했다. 덱 `draws = refills×size+(size−remaining)` 범위는 리필 0인 덱과 생성 덱 리필로만 실제 확인됐다.
+- 혼란 면역(`dazeImmuneFrom`)이 실제로 걸린 상태의 저장: 분수 시각 퍼즈에서 0회 관측.
+- Unity 측 실행(`unity-editmode`)은 CI 대기 중이다.
+
+### 상태 결정
+
+수용 기준 전부 통과, BUG-1~3 수정 확인, 합법 상태 거부 0건, Critical/High 결함 없음 → `qa=pass`, 작업에 `unity-editmode` 항목이 있으므로 **AWAITING_UNITY** (`unity-editmode=pending`).
+
+---
+
+# 1차 QA (기록, 커밋 `259c347`)
+
 **결과: FAIL → FIX_REQUIRED (`qa=fail`)**.
 
 - 작업 파일의 수용 기준은 모두 통과한다.

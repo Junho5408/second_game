@@ -4,7 +4,7 @@
     "Names/signatures grep-checked against code"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "a8dfdbf0c9d2ce623bda678851bb4785f6b4b394",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-040",
@@ -14,11 +14,13 @@
   "file_scope": [
     "Games/SpiritDepths/Docs/tech/"
   ],
-  "notes": [],
+  "notes": [
+    "architect started contract sync 8"
+  ],
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-042",
   "title": "계약 동기화 8: 040 편집된 저장 강화·013 P11 표면·041 예정 항목",
   "verification": [

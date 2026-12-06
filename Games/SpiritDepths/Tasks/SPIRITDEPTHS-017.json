@@ -31,7 +31,8 @@
     "Review fixes R-1..R-10, W-1..W-5 (ea898d5). verify_core PASS (3195). Stand-in PlayMode runner, NUnit mode (one fixture/class, name order, forced rebuild): 221 pass / 0 fail / 4 skip. Mutation runs: every fix is caught by its test. Contract gaps: R-7 coloured dew/charm paper needs a run-item icon hook (P12/P14); R-8 label-background style absent, so the toast and hint moved to the left side column.",
     "re-review: CHANGES_REQUESTED — R-1..R-8, R-10, W-1..W-5 resolved; R2-1 bolt preview (KnownLine: stop only on a seen hostile, length = Chebyshev to the target) + W2-1 burst area SeesFromMember; see Reports/review/SPIRITDEPTHS-017.md",
     "Round 2 fixes (0257c44): R2-1 KnownLine mirrors Targeting.KnownHit/MoveShapes.LineCells (bolt length min(Chebyshev, range), stops only on a visible hostile); W2-1 BurstArea = MoveShapes.Area. 3 new CursorTests fail on the old code. Stand-in runner (NUnit mode, forced rebuild) 224/0/4; verify_core PASS 3195; check_meta OK; check_scope OK.",
-    "re-review 3: APPROVED_WITH_WARNINGS — R2-1/W2-1 resolved (stand-in 224/0/4, mutation 3 fail on old code); warnings W2-2, W3-1, W-6..8; contract sync items 1-9 in Reports/review/SPIRITDEPTHS-017.md"
+    "re-review 3: APPROVED_WITH_WARNINGS — R2-1/W2-1 resolved (stand-in 224/0/4, mutation 3 fail on old code); warnings W2-2, W3-1, W-6..8; contract sync items 1-9 in Reports/review/SPIRITDEPTHS-017.md",
+    "Unity CI 47705269419 (b92dcbf): compile error CS0104 'CursorMode' ambiguous (SpiritDepths.Runtime.UI vs UnityEngine) in Tests/PlayMode/Windows/InfoTests.cs x7; PlayMode/EditMode did not run; screenshots job failed. Code failure, not environment. Dispatching qa-engineer for bug report."
   ],
   "priority": "high",
   "result": {

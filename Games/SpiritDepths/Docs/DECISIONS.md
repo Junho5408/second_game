@@ -63,3 +63,4 @@
 | 2026-12-06 | P05 계약 편차 승인(구현이 정답): D-1 AttackResolved는 그 피해의 HpChanged 직전에 내고 HpAfter=피해 후 HP(CONV §1.8 예외, 자기·동료·소환 모양은 AttackResolved 없음, 위력 0 적대 기술은 Effectiveness 100·Damage 0), D-2 ValidateMove의 NotSupported(미등록 효과)·NoTarget(CanUse 거짓), D-3 IStatusBehaviour 시그니처에 World 인자, D-4 쓰러짐 세부(야생 제거 후 보상, 초점 해제, 주인공은 World에 남음), D-5 리뷰 007 보고 항목. 문서 반영은 SPIRITDEPTHS-026 | 리뷰 007 W-6: 로그·재생 순서상 더 나음, 026이 007에 의존하므로 결정 먼저 기록 | Orchestrator |
 | 2026-12-06 | 입구·출구 방의 RoomInfo.RoomTypeId는 "room_empty"(null 아님) — 계약 IC-07은 026에서 갱신 | 리뷰 009 W1 | Orchestrator |
 | 2026-12-06 | AD-42: ITimePhase.Run(t)은 소수 시각에도 호출되므로 정수 턴 작업은 t.IsWhole을 먼저 확인 | QA 006 OBS-2, 계약 동기화 4 | architect + Orchestrator |
+| 2026-12-06 | 세이브가 있을 때 새 런 확인은 시작 몬스터를 고르는 순간에 묻고, 확인하면 GameHost.NewRun이 포기 기록·세이브 삭제(F-019 AC-06 '확인 시 저장 삭제' 충족). 그 전에 뒤로 가면 세이브 유지 | 리뷰 016 R-1, P14 범위 안 해결 | Orchestrator |

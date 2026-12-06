@@ -16,14 +16,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Save/"
   ],
   "notes": [
-    "verify_core 2768/2768 pass (baseline 2449). Sim filter 27/28: Qa008AiFuzzTests.AiFuzz_Sim_300RealFloors_300Steps_WithReplay fails because it snapshots move slots once per step and a spawned boss now enters phase 2 (R-026, new slots incl. burrow_call/molten_rain) and uses the new move in the same step; passes with BossPhaseListener disabled. Test is outside 012 scope (Qa/) - needs a qa fix task."
+    "verify_core 2768/2768 pass (baseline 2449). Sim filter 27/28: Qa008AiFuzzTests.AiFuzz_Sim_300RealFloors_300Steps_WithReplay fails because it snapshots move slots once per step and a spawned boss now enters phase 2 (R-026, new slots incl. burrow_call/molten_rain) and uses the new move in the same step; passes with BossPhaseListener disabled. Test is outside 012 scope (Qa/) - needs a qa fix task.",
+    "review CHANGES_REQUESTED: R-1 decoder OOM before row check (ContinueRun/NewRun throw), R-2 decoder accepts invariant-breaking creatures (next<now throws in ContinueRun, off-grid hero, missing hero, bad candidate ids, floor.number), R-3 evolved-hero record test, R-4 order/branch tests, R-5 conventions. See Reports/review/SPIRITDEPTHS-012.md"
   ],
   "priority": "high",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "fail"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-012",
   "title": "P10 보스·저장·기록",
   "verification": [

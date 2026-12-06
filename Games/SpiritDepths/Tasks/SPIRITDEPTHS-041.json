@@ -18,7 +18,11 @@
     "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Growth/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Save/",
     "Games/SpiritDepths/Unity/Assets/Game/Core/Gen/RespawnPhase.cs",
-    "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Boss/SummonMoveEffect.cs"
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Boss/SummonMoveEffect.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Testing/SessionTestHooks.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Gen/SpawnRules.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Recruit/RecruitRules.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Query/Targeting.cs"
   ],
   "notes": [
     "297b879: deck/perm/hp saturation + W-B done (verify 3206/3206, Sim 50/50, bot report identical). BLOCKED PART: nextCreatureId needs World.AddCreature to return null at the limit, and its dereferencing callers Gen/RespawnPhase.cs and Rules/Boss/SummonMoveEffect.cs are outside file_scope; left IN_PROGRESS for an Orchestrator scope decision.",

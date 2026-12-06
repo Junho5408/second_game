@@ -1,5 +1,45 @@
 # Review — SPIRITDEPTHS-017 (P15 창·모달·커서·정보 패널·메뉴·설정·가이드 알림·보스 막대)
 
+## Round 4 — Unity compile fix (CS0104 CursorMode)
+
+- Reviewer: code-reviewer
+- Range reviewed: 3b66411 (Orchestrator recorded CI failure) → HEAD 16cb902 (fix commit 003fe98). Branch: worktree-agent-a46f23c4714c49336
+- **RESULT: APPROVED_WITH_WARNINGS**. The fix is correct and minimal. The warnings are process notes and a latent risk.
+
+### Change
+- `Unity/Assets/Game/Tests/PlayMode/Windows/InfoTests.cs`: adds the alias `using CursorMode = SpiritDepths.Runtime.UI.CursorMode;` and an explanatory comment. No assertion or test logic changed.
+- `Reports/build/SPIRITDEPTHS-017.md` (QA bug report for Unity CI run 47705269419) and the task file.
+- Nothing under `Scripts/` changed.
+
+### Verification run
+| Command | Result |
+|---|---|
+| `check_scope.py SpiritDepths SPIRITDEPTHS-017` | OK |
+| `verify_core.sh SpiritDepths` | PASS (3195 passed, 0 failed) |
+| `check_meta.py Games/SpiritDepths/Unity` | OK |
+| `grep` for files that use `CursorMode.` and also have `using UnityEngine;` | `InfoTests.cs` (now aliased) and `CursorWindow.cs`. `CursorWindow.cs` declares the enum in its own namespace `SpiritDepths.Runtime.UI`, and namespace members take precedence over using-imported types, so it is not ambiguous |
+
+### Checklist
+1. Spec/AC: the fix targets the only CI error (CS0104 ×7 in InfoTests.cs). It unblocks the unity-compile/editmode/playmode/build items. The P15 behaviour is unchanged from the round 3 approval.
+2. Conventions: test-only, in scope (`Tests/PlayMode/Windows/`). A using alias is the standard C# resolution and does not rename the project enum.
+3. Boundaries: respected. Only one `enum CursorMode` exists in the project (`Scripts/UI/Cursor/CursorWindow.cs:19`), so the alias target is unambiguous.
+4–6. Null/perf/abstraction: not applicable (a compile-time alias).
+7. Regressions: none. The alias binds the same type that the 7 sites intended.
+8. Tests: no tests were changed or weakened. Actual pass/fail of P15 PlayMode/EditMode in Unity is still unverified. It needs a new `unity` run whose job list contains `unity (SpiritDepths)`.
+
+### Warnings
+- **W4-1** `Tasks/SPIRITDEPTHS-017.json`, commit 003fe98 (`qa(...)`): the commit changes `agent` (developer → qa-engineer) and resets `retry_count` (2 → 0). AGENTS.md §6 lets an agent change only status/result/notes. This matches `task.py set --agent` reassignment at the retry limit, which is an Orchestrator action. *Impact:* the audit trail mixes an Orchestrator decision into a QA commit. *Recommendation:* the Orchestrator confirms the reassignment was intended and records it in a note or in DECISIONS.md. Future reassignments go in an `orchestrator:` commit.
+- **W4-2** latent CS0104 risk: `CursorTests.cs`, `KeyTests.cs`, `BagWindowTests.cs` and `PartyWindowTests.cs` use `CursorMode` without importing `UnityEngine`. They compile today. If `using UnityEngine;` is ever added to any of them, it needs the same alias. *Recommendation:* the developer adds the alias pre-emptively in the next task that touches these files, or the Orchestrator adds a convention line to CODING_CONVENTION ("PlayMode tests that import UnityEngine alias CursorMode"). Renaming the enum would be a contract change.
+- **W4-3** The stand-in PlayMode runner (fake UnityEngine) did not include `UnityEngine.CursorMode`, so it could not catch this error. *Recommendation:* the QA/test tooling adds well-known UnityEngine type names (CursorMode, Cursor, Random, Object, Debug) to the fake surface, so ambiguity errors show up before CI.
+
+### Status
+REVIEW → AWAITING_UNITY: the verification has `unity-*` items and no `qa` item.
+
+---
+
+# Earlier rounds (kept for history)
+
+
 - Reviewer: code-reviewer
 - Round 3 (re-review). Base: a8dfdbf0 → HEAD 2e0478f (fix commit 0257c44). Branch: worktree-agent-afe7a3359b9f8b307
 - **RESULT: APPROVED_WITH_WARNINGS** (R2-1 and W2-1 are resolved. The remaining items are warnings and Orchestrator follow-ups.)

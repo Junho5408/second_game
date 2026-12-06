@@ -57,3 +57,35 @@ Each finding below is small, but findings 1 to 3 leave a later task guessing, or
 2-3. Conventions/boundaries: docs only, in scope.
 7. Breakage: the two changes intentionally break 2 Qa011 tests. A developer task is needed (F1).
 9. Implementable without guessing: F3 and F4 need guessing. Everything else is fully specified (AC-13, AC-30, F-017 AC-11/12 and F-023 AC-14 (a)-(e) verified by probe).
+
+---
+
+## Re-review (fix pass 1: f90cd71, 06872f6) — Result: **APPROVED**
+
+### Verification
+| Command | Result |
+|---|---|
+| `python3 studio/scripts/check_scope.py SpiritDepths SPIRITDEPTHS-035` | OK |
+| `bash studio/scripts/verify_core.sh SpiritDepths` | PASS, 2449/2449 (docs-only change) |
+| `python3 studio/scripts/check_meta.py Games/SpiritDepths/Unity` | OK |
+
+### Findings status
+- F1 resolved: a new note (append-only; it explicitly replaces the earlier count) gives 10 = keep 5 ((1)(2)(3)(4)(6)) + change 2 + wording 3. All the code locations it names exist and match:
+  - `ItemRules.ValidateEquip` checks slot/knot, then member, then BagFull (lines 80-90), so the same-kind check goes after the member check and before BagFull.
+  - In `SessionCommandHandlers`, the validate/can-step/step paths all call `Plan` (lines 86/94/101). `Plan` uses `MovePolicy.ForTravel` (line 106-107; MovePolicy.cs:44).
+  - The F-026 AC-09 UI (P15) and the P11 bot are both named.
+  - `Qa011RuleTests` `Shrine_ATravelStepOverTheSpringUsesIt` (L244) and `Knots_FullBag_SameKindSwapAndUnequipIntoAStackWithRoom` (L557) exist.
+- F2 resolved: in R-022, the sentence "직선… 한 번에 1개." is back on the `Throw` rule line. The 근거 sub-bullet now holds only the rationale.
+- F3 resolved: F-013 AC-29 now adds a nimble knot to the default bag. Checked against items.json (sturdy def 3, nimble agi 3) and sparknut Lv1 (DEF 4, AGI 6): the result is AGI 9, DEF 4, bag sturdy knot 2, time +1 (Equip 1.0). The nimble slot empties, so BagFull cannot happen.
+- F4 resolved: F-025 AC-04 now has stairs at (9,2), light 500, no floor items, and fewer than 500 turns since arrival. Checked against the CONTENT §13.2 steps (hero max HP 20):
+  - HP 10: step 6 rests, and the spring rule turns that into `Travel((7,2))`.
+  - Dry spring: `Rest`.
+  - HP 6: step 2 rests (no heal dew, no enemy visible), and the spring rule turns that into `Travel((7,2))`.
+  - HP 15: steps 6 and 7 do not apply, and step 8 has no exploration target, so the bot goes to the stairs: `Travel((9,2))`. That path goes around the spring via y=1 or y=3 (R-019).
+- F5 resolved: AC-12(b) now reads `AI=도망`, 겁먹음 3(시각 0 적용).
+
+### New issues
+None. The fix diff (cfd08f2..06872f6) touches only `Docs/design/` and the task file, which are in scope. It adds no contradictions, and every AC it changes has a fully defined expected result.
+
+### Follow-up (for the Orchestrator, not a finding)
+The two "change" decisions need a developer task. The scope is listed in the F1 note: ValidateEquip same-kind rejection, Travel spring avoidance, and updates to the 2 Qa011 tests. The P15 UI and the P11 bot pick these up when they are implemented.

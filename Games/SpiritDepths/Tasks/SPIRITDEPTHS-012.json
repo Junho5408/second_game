@@ -30,16 +30,17 @@
     "re-review 3 APPROVED_WITH_WARNINGS: R-6 resolved (focus = handed-out id, regression test). verify_core 2802/2802, Sim 28/28, check_meta OK, check_scope OK. Warnings W-1/W-2/W-4/W-5 + contract sync list in Reports/review/SPIRITDEPTHS-012.md",
     "QA FIX_REQUIRED: all acceptance criteria pass; 3 save-decoder range defects on edited/damaged saves - BUG-1 (Medium) creature level unbounded, int.Max loads Ok then GameHost.Submit throws OverflowException; BUG-2 (Low) nextCreatureId int.Max wraps ids negative, next save Corrupt; BUG-3 (Low) negative times/light out of 0..500/perm<0/stack>stackMax/boss phase not 1..2/maxFloor>10 load Ok. Repro: Qa012BugReproTests (18) + EveryLeaf (1) fail until fixed (verify_core 2870/2889). Sim 31/31. See Reports/qa/SPIRITDEPTHS-012.md",
     "orchestrator: developer retry limit reached; cause = no complete save value-range spec (R-2 -> R-6 -> QA BUG-1..3 are the same class). Reassigned to architect: write DS-20 range table derived from the rules, then implement WorldDecoder range checks against it. Scope + DATA_STRUCTURE.md/INTERFACE_CONTRACTS.md",
-    "architect fix (QA BUG-1..3): DS-20 value-range table + IC-14b check list; WorldDecoder range checks per table (unchecked fields + reasons in DS-20). verify_core 2969/2969 (Qa012BugRepro 18 + EveryLeaf pass), Sim 32/32, check_meta OK, check_scope OK. QA tests unchanged."
+    "architect fix (QA BUG-1..3): DS-20 value-range table + IC-14b check list; WorldDecoder range checks per table (unchecked fields + reasons in DS-20). verify_core 2969/2969 (Qa012BugRepro 18 + EveryLeaf pass), Sim 32/32, check_meta OK, check_scope OK. QA tests unchanged.",
+    "re-review 4 CHANGES_REQUESTED: R-7 investigateWaits upper bound rejects a legal state (unseen burn hit at the goal keeps the count, Hunting->Investigating adds a wait past the cap; autosave then Corrupt) - check lower bound only, fix DS-20/IC-14b/test, add burn round-trip regression; R-8 doc consistency (IC-14b unchecked list, DS-20 principle 3 wording, perm known-limit bullet). Edited-save hardening W-6..W-9 handed to Orchestrator for a follow-up task. verify_core 2969/2969, Sim 32/32, check_meta OK, check_scope OK. See Reports/review/SPIRITDEPTHS-012.md"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
     "qa": "fail",
-    "review": "pass"
+    "review": "fail"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-012",
   "title": "P10 보스·저장·기록",
   "verification": [

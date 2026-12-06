@@ -29,15 +29,16 @@
     "Orchestrator: scope extended with Gen/RespawnPhase.cs and Rules/Boss/SummonMoveEffect.cs for nextCreatureId saturation (AddCreature returns null at the limit; callers skip). RespawnsDone keeps counting the check (decoder bound unchanged). Accepted: at the limit a boss floor has no boss (edited saves only).",
     "nextCreatureId done (AddCreature null at 2^30, respawn/summon skip). verify 3213/3213, Sim 50/50, bot BalanceReport identical to pre-041 baseline.",
     "review: CHANGES_REQUESTED — R-1 decoder NRE for creature id >= 2^30 (AddCreature null), R-2 frozen-deck refill untested; see Reports/review/SPIRITDEPTHS-041.md",
-    "review fixes 1ce519e (R-1,R-2,W-1..W-5): verify 3227/3227, Sim 50/50, bot BalanceReport identical to a8dfdbf; mutations for R-2/W-1/W-2/W-5 each caught."
+    "review fixes 1ce519e (R-1,R-2,W-1..W-5): verify 3227/3227, Sim 50/50, bot BalanceReport identical to a8dfdbf; mutations for R-2/W-1/W-2/W-5 each caught.",
+    "review 2: APPROVED_WITH_WARNINGS — R-1/R-2/W-1..W-5 resolved (mutations caught); W-6 info, W-7 recruitMin<=recruitMax validator follow-up; contract sync 9 list in Reports/review/SPIRITDEPTHS-041.md"
   ],
   "priority": "low",
   "result": {
     "core-tests": "pass",
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-041",
   "title": "엔진 포화: 편집된 저장의 카운터·능력치 넘침 방지 (040 후속)",
   "verification": [

@@ -11,6 +11,11 @@ namespace SpiritDepths.Core.Map
     /// <see cref="Unreachable"/>. Each cell's passability is evaluated at most once per computation (the callbacks are pure
     /// predicates of the current state), so the number of callback invocations is not part of the contract; the distances
     /// are exactly those of a plain BFS.</para>
+    /// <para>SPIRITDEPTHS-033 (AD-44): the buffer also keeps two workspaces of the same kind — a terrain snapshot (walking
+    /// components per grid object and <see cref="TileGrid.Version"/>, for <see cref="WalkCandidateCount"/> and the snapshot
+    /// BFS) and a blocked-cell snapshot (<see cref="BeginBlockedSnapshot"/>). Both only answer what the plain computation
+    /// would answer, faster; neither is state. (A grid whose Version wrapped around after 2^32 SetTile calls is not
+    /// considered.)</para>
     /// </summary>
     public sealed class DistanceField
     {

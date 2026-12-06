@@ -27,10 +27,11 @@
   ],
   "priority": "low",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-038",
   "title": "시험 후속: 리뷰 037 W-1~W-6 (매듭 검사 순서·LastSeen·함정 기준·비밀방 검사기)",
   "verification": [

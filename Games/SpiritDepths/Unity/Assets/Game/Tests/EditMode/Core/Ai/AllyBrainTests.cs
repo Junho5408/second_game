@@ -230,6 +230,60 @@ namespace SpiritDepths.Tests.Ai
         }
 
         [Test]
+        public void R016_FocusUnseenCountIgnoresFractionalPhaseTimes()
+        {
+            ScenarioBuilder b = Room();
+            PutSpec hero = b.Hero("sparknut", 1, 2, 5);
+            PutSpec wild = b.Put("clodpup", 1, Side.Wild, 10, 5).Ai(WildAiState.Sleeping).Next(100);
+            b.ApplyAt(1.5, hero, "guarded", 3); // phase runs at 1.5, 2.5 (status events at fractional times, AD-42)
+            b.ApplyAt(2.5, hero, "hasted", 3);
+            GameSession s = b.Build();
+            Assert.IsTrue(s.Submit(Command.Focus(wild.Id)).Accepted);
+
+            s.Submit(Command.Move(Dir.W)); // out of sight from t1
+            AiFixtures.Waits(s, 2);         // t2, t3
+
+            Assert.AreEqual(wild.Id, s.World.Party.FocusId);
+            Assert.AreEqual(3, s.World.Party.FocusUnseenTurns, "whole times 1, 2, 3 only");
+        }
+
+        [Test]
+        public void R016_FocusIsReleasedWhenItsTargetStopsBeingAWild()
+        {
+            ScenarioBuilder b = Room();
+            b.Hero("sparknut", 1, 2, 5);
+            PutSpec wild = b.Put("clodpup", 1, Side.Wild, 4, 5).Ai(WildAiState.Sleeping).Next(100);
+            GameSession s = b.Build();
+            Assert.IsTrue(s.Submit(Command.Focus(wild.Id)).Accepted);
+
+            // Internal (AD-21): recruiting is P08's — the side change is what a successful recruit does to the creature.
+            s.World.SetSide(AiFixtures.C(s, wild), Side.Ally);
+            StepResult r = s.Submit(Command.Wait()); // the t1 whole time
+
+            Assert.IsNull(s.World.Party.FocusId);
+            List<FocusChangedEvent> changed = AiFixtures.Events<FocusChangedEvent>(r.Events);
+            Assert.AreEqual(1, changed.Count);
+            Assert.IsNull(changed[0].TargetId);
+        }
+
+        [Test]
+        public void R016_FocusIsReleasedWhenItsTargetIsGone()
+        {
+            ScenarioBuilder b = Room();
+            b.Hero("sparknut", 1, 2, 5);
+            PutSpec wild = b.Put("clodpup", 1, Side.Wild, 4, 5).Ai(WildAiState.Sleeping).Next(100);
+            GameSession s = b.Build();
+            Assert.IsTrue(s.Submit(Command.Focus(wild.Id)).Accepted);
+
+            // Internal (AD-21): a removal that does not go through combat (which clears the focus itself).
+            s.World.RemoveCreature(AiFixtures.C(s, wild), RemovalReason.Fainted);
+            StepResult r = s.Submit(Command.Wait());
+
+            Assert.IsNull(s.World.Party.FocusId);
+            Assert.AreEqual(1, AiFixtures.Events<FocusChangedEvent>(r.Events).Count);
+        }
+
+        [Test]
         public void R016_FocusTargetSeenAgainResetsTheUnseenCount()
         {
             ScenarioBuilder b = Room();

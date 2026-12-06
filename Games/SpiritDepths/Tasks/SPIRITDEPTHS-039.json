@@ -1,0 +1,26 @@
+{
+  "acceptance_criteria": [
+    "Every listed item is reflected in INTERFACE_CONTRACTS/DATA_STRUCTURE/ARCHITECTURE/CODING_CONVENTION or explicitly deferred with reason in the report",
+    "Signatures/names in docs match the code on the branch (grep-checked)"
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-037"
+  ],
+  "description": "Sync Docs/tech with merged/approved code. Sources: Reports/review/SPIRITDEPTHS-037.md '계약 갱신 필요' (IC-09b ForTravel(World, Pos destination) replacement + spring blocked; IC-13 Spring notation exists; IC-10g ValidateEquip same-kind rule and check order slot->member->same kind->BagFull); P10 review report on branch worktree-agent-a25095f6858406528 Reports/review/SPIRITDEPTHS-012.md '계약 갱신 필요' items 1-6 (BossRules.Find/ScriptOf internal; public BossPhaseListener/BossPhaseStatSource/SummonMoveEffect; IC-10h boss defeat order BossDefeated -> summons removed (+FocusChanged(null)) -> reward -> stairs -> exp -> RunEnded; decoder validation rule list incl. handed-out-id rule for focus/lastHeroTarget/learn queue; GameHost load path never throws -> Corrupt, NewRun drops undecodable save without abandon record; Probe header-only + ScreenFlow must skip abandon-confirm after ContinueFailed (assign to P15/017); ProfileCodec starter order), W-4 DS-20 floor null only with no creatures; plus still-open older items in the Orchestrator follow-up list given in the prompt. Add ARCHITECTURE §14 rows for 037/038/012, DECISIONS candidates in report. Docs only.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/tech/"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-039",
+  "title": "계약 동기화 7: 037·P10(보스·저장·기록)·038 후속을 계약에 반영",
+  "verification": [
+    "review"
+  ]
+}

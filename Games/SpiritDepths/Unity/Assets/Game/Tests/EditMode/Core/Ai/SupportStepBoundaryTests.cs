@@ -2,7 +2,9 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using SpiritDepths.Core.Ai;
 using SpiritDepths.Core.Commands;
+using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Rules.Combat;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Testing;
@@ -139,6 +141,30 @@ namespace SpiritDepths.Tests.Ai
             Assert.AreEqual("spark_flick", used[0].MoveId);
             Assert.AreEqual(AiFixtures.C(s, bw).Pos, used[0].TargetCell);
         }
+
+        // ---- C-2 (DECISIONS): a status-only move scores 800 whatever the number of hostiles it hits ----
+
+        [TestCase(1)]
+        [TestCase(3)]
+        public void R018_Score_StatusOnlyBurstIs800WhateverTheHostilesHit(int hostiles)
+        {
+            var b = AiFixtures.Builder();
+            b.Room(9, 5);
+            b.Hero("sparknut", 1, 1, 5);
+            PutSpec u = b.Put("frostcap", 2, Side.Ally, 4, 3).Next(100);
+            PutSpec t = b.Put("clodpup", 1, Side.Wild, 3, 3).Next(100);
+            if (hostiles >= 2) b.Put("clodpup", 1, Side.Wild, 5, 3).Next(100);
+            if (hostiles >= 3) b.Put("clodpup", 1, Side.Wild, 4, 2).Next(100);
+            GameSession s = b.Build();
+            World w = s.World;
+            MoveDef lull = w.Content.Move("snow_lull");
+            Assert.AreEqual(hostiles, MoveUseTargets(w, w.Get(u.Id), lull), "snow_lull (burst 1) hits that many hostiles");
+
+            Assert.AreEqual(800, ActionScoring.ScoreX100(w, w.Get(u.Id), lull, w.Get(t.Id)));
+        }
+
+        private static int MoveUseTargets(World w, Creature user, MoveDef move) =>
+            MoveUse.Targets(w, user, move, null).Count;
 
         // ---- T-7: beam × hostiles hit ----
 

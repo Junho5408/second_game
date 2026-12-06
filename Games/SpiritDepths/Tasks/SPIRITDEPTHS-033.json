@@ -23,14 +23,16 @@
   ],
   "notes": [
     "review 032 W-3: prove early NoCandidate check byte-identical incl. mover already at goal; compare Qa008AiFuzzTests + AiPerfSimTests before/after. AD-44 candidate order: ① StepToward far-goal BFS ② re-pick cost (walk components per TileGrid.Version / one-pass scan) ③ frequency = designer, don't change.",
-    "Debug max-of-3 all-awake (seed1/2/3): before 0.215/0.459/0.213 -> after 0.138/0.167/0.156 ms/step (load ~3); a paired run at load ~6.5 gave after 0.154/0.211/0.152 vs before 0.219/0.412/0.201. Release after 0.083/0.091/0.080. Equivalence: AiStepEquivalenceTests (20 seeds x 2000 steps x awake/mixed, golden from c59a1cd, AiFixtures rules only - P09-independent); real-floor AiPerf configs + Qa008 smoke/Sim hashes identical (scratch). No early NoCandidate shortcut (W-3). Follow-up for architect/Orchestrator: update ARCH section 11 / AD-44 measurement tables."
+    "Debug max-of-3 all-awake (seed1/2/3): before 0.215/0.459/0.213 -> after 0.138/0.167/0.156 ms/step (load ~3); a paired run at load ~6.5 gave after 0.154/0.211/0.152 vs before 0.219/0.412/0.201. Release after 0.083/0.091/0.080. Equivalence: AiStepEquivalenceTests (20 seeds x 2000 steps x awake/mixed, golden from c59a1cd, AiFixtures rules only - P09-independent); real-floor AiPerf configs + Qa008 smoke/Sim hashes identical (scratch). No early NoCandidate shortcut (W-3). Follow-up for architect/Orchestrator: update ARCH section 11 / AD-44 measurement tables.",
+    "review: APPROVED_WITH_WARNINGS (W-1 contract sync IC-06/ARCH §11/AD-44 -> architect; W-2 WildBrain impassable fallback untested; W-3 Sim test file split; W-4 perf margin thin). Goldens re-verified on c59a1cd; paired perf HEAD 0.191/0.166/0.143 vs base 0.250/0.496/0.228."
   ],
   "priority": "medium",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-033",
   "title": "AI 걸음 성능 예산 회복(배회 재선택·먼 목표 BFS) + 주석·README 정리",
   "verification": [

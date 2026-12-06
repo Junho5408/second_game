@@ -1,0 +1,320 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using SpiritDepths.Core.Json;
+using SpiritDepths.Core.Save;
+using SpiritDepths.Core.Session;
+using SpiritDepths.Core.State;
+using SpiritDepths.Tests.Support;
+using static SpiritDepths.Tests.Save.SaveFixtures;
+
+namespace SpiritDepths.Tests.Save
+{
+    /// <summary>
+    /// IC-14b / review 021 W-02 / F-019 AC-07: every unreadable save is <see cref="LoadError.Corrupt"/> (never an escaping
+    /// NullReferenceException/OverflowException, never Ok with an unknown id); another saveVersion is
+    /// <see cref="LoadError.Version"/> without a world (F-019 AC-04).
+    /// </summary>
+    public class SaveCorruptTests
+    {
+        // ---- the two cases IC-14b names ----
+
+        [Test]
+        public void IC14b_OneUnknownItemIdIsCorrupt()
+        {
+            AssertCorrupt(EditedSave(Rich(), "bag[0].item", "'no_such_item'"), "bag item");
+        }
+
+        [Test]
+        public void IC14b_OneMissingKeyIsCorrupt()
+        {
+            AssertCorrupt(RemovedSave(Rich(), "light"), "light");
+        }
+
+        // ---- every key, every node ----
+
+        /// <summary>Paths of every object member of the Rich() world JSON ("floor.traps[0].hidden").</summary>
+        private static void KeyPaths(JsonValue v, string path, List<string> into)
+        {
+            if (v.Kind == JsonKind.Object)
+            {
+                foreach (KeyValuePair<string, JsonValue> m in v.Members)
+                {
+                    string child = path.Length == 0 ? m.Key : path + "." + m.Key;
+                    into.Add(child);
+                    KeyPaths(m.Value, child, into);
+                }
+            }
+            else if (v.Kind == JsonKind.Array)
+            {
+                for (int i = 0; i < v.Items.Count; i++) KeyPaths(v.Items[i], path + "[" + i + "]", into);
+            }
+        }
+
+        /// <summary>Paths of every value (members and array items).</summary>
+        private static void NodePaths(JsonValue v, string path, List<string> into)
+        {
+            if (path.Length > 0) into.Add(path);
+            if (v.Kind == JsonKind.Object)
+            {
+                foreach (KeyValuePair<string, JsonValue> m in v.Members) NodePaths(m.Value, path.Length == 0 ? m.Key : path + "." + m.Key, into);
+            }
+            else if (v.Kind == JsonKind.Array)
+            {
+                for (int i = 0; i < v.Items.Count; i++) NodePaths(v.Items[i], path + "[" + i + "]", into);
+            }
+        }
+
+        private static JsonValue RichJson() => WorldJson.ToJson(Rich());
+
+        private static JsonValue At(JsonValue root, string path)
+        {
+            JsonValue v = root;
+            foreach (string part in path.Replace("[", ".[").Split('.'))
+            {
+                if (part.Length == 0) continue;
+                v = part[0] == '[' ? v.Items[int.Parse(part.Substring(1, part.Length - 2), System.Globalization.CultureInfo.InvariantCulture)] : v[part];
+            }
+            return v;
+        }
+
+        [Test]
+        public void W02_RemovingAnyKeyIsCorrupt()
+        {
+            var paths = new List<string>();
+            KeyPaths(RichJson(), "", paths);
+            Assert.Greater(paths.Count, 200, "the Rich world has every DS-20 key");
+            var loaded = new List<string>();
+            World w = Rich();
+            foreach (string p in paths)
+            {
+                LoadResult r = Load(RemovedSave(w, p));
+                if (r.Ok || r.Error != LoadError.Corrupt) loaded.Add(p + " → " + r.Error);
+            }
+            CollectionAssert.IsEmpty(loaded, "keys whose absence was not detected");
+        }
+
+        [Test]
+        public void W02_AWrongKindAnywhereIsCorrupt()
+        {
+            // Numbers become a string, nulls (nullable ints, strings, positions, objects) a bool, everything else a number:
+            // no DS-20 value accepts that.
+            JsonValue root = RichJson();
+            var paths = new List<string>();
+            NodePaths(root, "", paths);
+            var loaded = new List<string>();
+            World w = Rich();
+            foreach (string p in paths)
+            {
+                JsonKind kind = At(root, p).Kind;
+                string raw = kind == JsonKind.Number ? "'x'" : kind == JsonKind.Null ? "true" : "7";
+                LoadResult r = Load(EditedSave(w, p, raw));
+                if (r.Ok || r.Error != LoadError.Corrupt) loaded.Add(p + " = " + raw + " → " + r.Error);
+            }
+            CollectionAssert.IsEmpty(loaded, "values of the wrong kind that were accepted");
+        }
+
+        // ---- unknown content ids (the internal API accepts them silently) ----
+
+        [TestCase("bag[2].item", "'glow_fruitz'")]
+        [TestCase("identify.assigned[0][0]", "'no_dew'")]
+        [TestCase("identify.assigned[0][1]", "'mauve'")]
+        [TestCase("identify.identified[0]", "'charm_none'")]
+        [TestCase("gen.roomDecks[0].region", "'swamp'")]
+        [TestCase("gen.roomDecks[0].deck.cards[0][0]", "'room_lava'")]
+        [TestCase("gen.trapDecks[0].deck.cards[0][0]", "'trap_lava'")]
+        [TestCase("gen.genDecks.category.cards[0][0]", "'gems'")]
+        [TestCase("gen.genDecks.kinds[0].category", "'gems'")]
+        [TestCase("gen.genDecks.kinds[0].deck.cards[0][0]", "'dew_none'")]
+        [TestCase("gen.guarantees[0].item", "'dew_none'")]
+        [TestCase("gen.guarantees[0].bundle", "99")]
+        [TestCase("pending.learnQueue[0].move", "'no_move'")]
+        [TestCase("pending.item.item", "'charm_none'")]
+        [TestCase("pending.item.candidates[1].item", "'dew_none'")]
+        [TestCase("floor.region", "'swamp'")]
+        [TestCase("floor.rememberedItems[0][2]", "'dew_none'")]
+        [TestCase("floor.traps[0].trap", "'trap_lava'")]
+        [TestCase("floor.piles[0].stacks[0].item", "'fruit_none'")]
+        [TestCase("floor.spawnDeck.cards[0][0]", "'dragon'")]
+        [TestCase("floor.diagnostics.rooms[0].type", "'room_lava'")]
+        [TestCase("floor.diagnostics.placements[0].item", "'fruit_none'")]
+        [TestCase("creatures[0].species", "'dragon'")]
+        [TestCase("creatures[0].element", "'plasma'")]
+        [TestCase("creatures[0].knot", "'knot_none'")]
+        [TestCase("creatures[0].moves[0]", "'no_move'")]
+        [TestCase("creatures[2].cooldowns[0][0]", "'no_move'")]
+        [TestCase("creatures[2].statuses[0].id", "'no_status'")]
+        [TestCase("creatures[2].forcedMove", "'no_move'")]
+        [TestCase("run.starter", "'dragon'")]
+        [TestCase("run.finalAllies[0]", "'dragon'")]
+        public void W02_UnknownIdIsCorrupt(string path, string raw)
+        {
+            AssertCorrupt(EditedSave(Rich(), path, raw), path);
+        }
+
+        // ---- ranges, spellings, numbers ----
+
+        [TestCase("progress.inc", "'1234567890abcdef0'", TestName = "W02_HexTooLong")]
+        [TestCase("progress.inc", "'ffffffffffffffffff'", TestName = "W02_HexOverflow")]
+        [TestCase("progress.state", "'0123456789ABCDEF'", TestName = "W02_HexUpperCase")]
+        [TestCase("progress.state", "'0123456789abcdeg'", TestName = "W02_HexNotHex")]
+        [TestCase("progress.state", "'-123456789abcdef'", TestName = "W02_HexSign")]
+        [TestCase("progress.inc", "'0000000000000002'", TestName = "W02_IncEven")]
+        [TestCase("now", "99999999999", TestName = "W02_IntOverflow")]
+        [TestCase("now", "1.5", TestName = "W02_NotAnInteger")]
+        [TestCase("now", "1e3", TestName = "W02_Exponent")]
+        [TestCase("run.seed", "-1", TestName = "W02_SeedNegative")]
+        [TestCase("run.seed", "4294967296", TestName = "W02_SeedTooBig")]
+        [TestCase("run.result", "'abandon'", TestName = "W02_AbandonIsNeverAWorldResult")]
+        [TestCase("run.result", "'Victory'", TestName = "W02_EnumSpelling")]
+        [TestCase("party.mode", "'rush'", TestName = "W02_UnknownMode")]
+        [TestCase("party.hero", "3", TestName = "W02_HeroIsAWild")]
+        [TestCase("party.allies", "[2]", TestName = "W02_AllyMissingFromParty")]
+        [TestCase("party.allies", "[2,4,2]", TestName = "W02_AllyTwice")]
+        [TestCase("bag[16]", "null", TestName = "W02_BagSeventeenSlots")]
+        [TestCase("bag[0].count", "0", TestName = "W02_BagCountZero")]
+        [TestCase("floor.tiles[1]", "'#..?..#'", TestName = "W02_UnknownTileLetter")]
+        [TestCase("floor.tiles[1]", "'#....#'", TestName = "W02_ShortRow")]
+        [TestCase("floor.remembered[1]", "'0020000'", TestName = "W02_RememberedNotBinary")]
+        [TestCase("floor.width", "0", TestName = "W02_ZeroWidth")]
+        [TestCase("floor.arrival", "[7,1]", TestName = "W02_ArrivalOutsideGrid")]
+        [TestCase("floor.stairsDown", "[1,6]", TestName = "W02_StairsOutsideGrid")]
+        [TestCase("floor.traps[0].y", "-1", TestName = "W02_TrapOutsideGrid")]
+        [TestCase("floor.piles[0].stacks", "[]", TestName = "W02_EmptyPile")]
+        [TestCase("floor.piles[1]", "{'x':2,'y':3,'stacks':[{'item':'dew_heal','count':1}]}", TestName = "W02_TwoPilesOnOneCell")]
+        [TestCase("floor.spawnDeck.cards", "[]", TestName = "W02_DeckWithoutCards")]
+        [TestCase("floor.spawnDeck.cards[0][1]", "0", TestName = "W02_CardWeightZero")]
+        [TestCase("floor.spawnDeck.cards[0]", "['clodpup',1]", TestName = "W02_CardTupleShort")]
+        [TestCase("gen.roomDecks[1].region", "'moss'", TestName = "W02_RegionTwice")]
+        [TestCase("floor.diagnostics.deckDraws[1]", "['roomDeck',2]", TestName = "W02_DeckDrawsKeyTwice")]
+        [TestCase("creatures[1].id", "1", TestName = "W02_CreatureIdsNotAscending")]
+        [TestCase("creatures[0].id", "0", TestName = "W02_CreatureIdZero")]
+        [TestCase("creatures[0].hp", "-1", TestName = "W02_NegativeHp")]
+        [TestCase("creatures[0].side", "'neutral'", TestName = "W02_UnknownSide")]
+        [TestCase("creatures[0].perm", "[1,2]", TestName = "W02_PermTupleShort")]
+        [TestCase("creatures[1].override", "[1,2,3]", TestName = "W02_OverrideTupleShort")]
+        [TestCase("creatures[2].statuses[0].dur", "-2", TestName = "W02_NegativeDuration")]
+        [TestCase("pending.item.candidates[0]", "{'creature':1,'item':'dew_heal'}", TestName = "W02_CandidateWithTwoKeys")]
+        [TestCase("pending.item.candidates[0]", "{'monster':1}", TestName = "W02_CandidateUnknownKey")]
+        [TestCase("log[0].c", "'gossip'", TestName = "W02_UnknownLogCategory")]
+        [TestCase("floor", "[]", TestName = "W02_FloorIsAnArray")]
+        public void W02_BadValueIsCorrupt(string path, string raw)
+        {
+            AssertCorrupt(EditedSave(Rich(), path, raw), path + " = " + raw);
+        }
+
+        [Test]
+        public void W02_NullWhereDs20AllowsNoneIsCorrupt()
+        {
+            foreach (string p in new[] { "run", "run.starter", "run.result", "now", "progress", "party", "bag", "identify", "gen", "gen.genDecks",
+                         "dropDecks", "pending", "creatures", "log", "floor.tiles", "floor.arrival", "creatures[0].species", "creatures[0].moves",
+                         "creatures[0].perm", "pending.item.candidates", "floor.diagnostics" })
+            {
+                AssertCorrupt(EditedSave(Rich(), p, "null"), p + " = null");
+            }
+        }
+
+        [Test]
+        public void W01_NullableValuesAreAccepted()
+        {
+            World w = Rich();
+            foreach (string p in new[] { "run.cause", "gen.specialDeck", "gen.genDecks.category", "dropDecks.category",
+                         "floor.diagnostics.rooms[0].type", "floor.stairsDown", "floor.bossStairs", "floor.spawnDeck", "lastHeroTarget",
+                         "party.focus", "pending.item", "creatures[0].knot", "creatures[0].override", "creatures[2].aiGoal",
+                         "creatures[2].forcedMove", "creatures[0].dazeImmuneFrom", "creatures[2].fleeUntil", "creatures[0].moves[2]", "bag[0]",
+                         "floor" })
+            {
+                LoadResult r = Load(EditedSave(w, p, "null"));
+                Assert.IsTrue(r.Ok, p + " = null should load: " + r.Message);
+            }
+        }
+
+        [Test]
+        public void IC14b_UnknownExtraKeysAndGameVersionAreIgnored()
+        {
+            World w = Rich();
+            string json = JsonEdit.Set(JsonEdit.Set(SaveCodec.Encode(w), "gameVersion", "'9.9.9'"), "world.extra", "{'a':1}");
+            LoadResult r = Load(json);
+            Assert.IsTrue(r.Ok, r.Message);
+            Assert.AreEqual(WorldJson.Encode(w), WorldJson.Encode(r.World));
+        }
+
+        // ---- header and version (F-019 AC-04) ----
+
+        [TestCase(2)]
+        [TestCase(0)]
+        [TestCase(-1)]
+        public void F019_AC04_OtherVersionIsVersionWithoutWorld(int version)
+        {
+            string json = JsonEdit.Set(SaveCodec.Encode(Rich()), "saveVersion", version.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            LoadResult r = Load(json);
+            Assert.IsFalse(r.Ok);
+            Assert.AreEqual(LoadError.Version, r.Error);
+            Assert.AreEqual(version, r.FoundVersion);
+            Assert.IsNull(r.World);
+            Assert.AreEqual(version, SaveCodec.PeekVersion(json));
+        }
+
+        [Test]
+        public void F019_AC04_OtherVersionIsNotDecodedEvenWhenItsBodyIsGarbage()
+        {
+            LoadResult r = Load("{\"saveVersion\":2,\"world\":\"something new\"}");
+            Assert.AreEqual(LoadError.Version, r.Error);
+            Assert.AreEqual(2, r.FoundVersion);
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("{")]
+        [TestCase("not json")]
+        [TestCase("[1]")]
+        [TestCase("{}")]
+        [TestCase("{\"saveVersion\":\"1\",\"world\":{}}")]
+        [TestCase("{\"saveVersion\":1.5,\"world\":{}}")]
+        [TestCase("{\"saveVersion\":99999999999,\"world\":{}}")]
+        [TestCase("{\"saveVersion\":null,\"world\":{}}")]
+        public void F019_UnreadableHeaderIsCorruptWithVersionZero(string json)
+        {
+            LoadResult r = Load(json);
+            Assert.AreEqual(LoadError.Corrupt, r.Error);
+            Assert.AreEqual(0, r.FoundVersion);
+            Assert.IsNull(r.World);
+            Assert.IsNull(SaveCodec.PeekVersion(json));
+        }
+
+        [TestCase("{\"saveVersion\":1}")]
+        [TestCase("{\"saveVersion\":1,\"world\":null}")]
+        [TestCase("{\"saveVersion\":1,\"world\":[]}")]
+        [TestCase("{\"saveVersion\":1,\"world\":{}}")]
+        public void F019_V1WithoutAWorldIsCorruptWithVersionOne(string json)
+        {
+            LoadResult r = Load(json);
+            Assert.AreEqual(LoadError.Corrupt, r.Error);
+            Assert.AreEqual(1, r.FoundVersion);
+            Assert.AreEqual(1, SaveCodec.PeekVersion(json));
+        }
+
+        [Test]
+        public void IC14b_HeaderOfTheEncodedSave()
+        {
+            World w = Rich();
+            JsonValue j = JsonReader.Parse(SaveCodec.Encode(w));
+            Assert.AreEqual(3, j.Members.Count);
+            Assert.AreEqual("saveVersion", j.Members[0].Key);
+            Assert.AreEqual("gameVersion", j.Members[1].Key);
+            Assert.AreEqual("world", j.Members[2].Key);
+            Assert.AreEqual(1, j["saveVersion"].AsInt);
+            Assert.AreEqual(SpiritDepths.Core.GameInfo.Version, j["gameVersion"].AsString);
+            Assert.AreEqual(WorldJson.Encode(w), JsonWriter.Write(j["world"]));
+            Assert.AreEqual(1, SaveCodec.PeekVersion(SaveCodec.Encode(w)));
+        }
+
+        [Test]
+        public void IC14b_NullArguments()
+        {
+            Assert.Throws<System.ArgumentNullException>(() => SaveCodec.Encode(null));
+            Assert.Throws<System.ArgumentNullException>(() => SaveCodec.Decode("{}", null, DefaultRules));
+            Assert.Throws<System.ArgumentNullException>(() => SaveCodec.Decode("{}", Db, null));
+            Assert.Throws<System.FormatException>(() => WorldDecoder.Decode(null, Db, DefaultRules));
+        }
+    }
+}

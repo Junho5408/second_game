@@ -218,8 +218,9 @@ namespace SpiritDepths.Core.Map
         }
 
         /// <summary>Test hook: jumps the generation stamp without clearing the marks, so marks of earlier (low-generation)
-        /// computations stay behind as they would after ~2^31 real computations. Only for values above every existing mark
-        /// (the current generation or more); values below 1 are rejected.</summary>
+        /// computations stay behind as they would after ~2^31 real computations. Values below the current generation are
+        /// rejected (<see cref="ArgumentOutOfRangeException"/>) — every existing mark is at most the current generation, so an
+        /// accepted value never makes an old mark read as current.</summary>
         internal void JumpGenerationKeepingMarksForTests(int value)
         {
             if (value < _gen) throw new ArgumentOutOfRangeException(nameof(value), "must not go below the current generation " + _gen);

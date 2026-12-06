@@ -27,10 +27,6 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>Records panel (profile summary + the last 10 runs), toggled by <see cref="BtnRecords"/>.</summary>
         public const string TitleRecords = "title-records";
         public const string TitleFooter = "title-footer";
-        /// <summary>"New run" while a resumable save exists (F-019 AC-06): confirm modal and its two buttons.</summary>
-        public const string ModalNewRun = "modal-new-run";
-        public const string BtnNewRunOk = "btn-new-run-ok";
-        public const string BtnNewRunCancel = "btn-new-run-cancel";
 
         // ---- starter selection (P14 additions) ----
         public const string StarterHeading = "starter-heading";
@@ -39,6 +35,11 @@ namespace SpiritDepths.Runtime.UI
         public static string StarterName(int i) => "starter-name-" + Digit(i);
         public static string StarterInfo(int i) => "starter-info-" + Digit(i);
         public static string BtnStarter(int i) => "btn-starter-" + Digit(i);
+        /// <summary>Starter screen: a starter chosen while a resumable save exists (F-019 AC-06) → this confirm modal and its two
+        /// buttons (drawn by <see cref="StarterScreen"/>, laid out in <see cref="UiLayout"/>'s starter screen).</summary>
+        public const string ModalNewRun = "modal-new-run";
+        public const string BtnNewRunOk = "btn-new-run-ok";
+        public const string BtnNewRunCancel = "btn-new-run-cancel";
 
         // ---- HUD (IC-18) ----
         public const string HudParty = "hud-party";

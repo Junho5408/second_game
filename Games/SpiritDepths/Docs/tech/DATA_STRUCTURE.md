@@ -3,6 +3,7 @@
 > 담당: architect · 기준 태스크: SPIRITDEPTHS-002. CONTENT_SPECS의 표를 옮길 JSON 형식(DS-1~DS-16), Unity 로드 경로(DS-17),
 > 월드 상태·세이브(DS-20)·프로필(DS-21), 픽셀아트·소리 자료(DS-30~DS-32). C# 타입은 INTERFACE_CONTRACTS IC-03·IC-07·IC-17.
 > 값은 CONTENT_SPECS가 기준이다. 여기의 예시 값은 형식 설명용이며, 표와 다르면 CONTENT_SPECS를 따른다.
+> **계약 동기화 5(SPIRITDEPTHS-032)**: DS-20 "저장하지 않는 것"에 `World.PathBuffer`(AD-38)·칸별 생물 색인과 시험 훅(AD-43)을, `CREATURE`의 야생 AI 필드가 동료에서는 기본값임(영입 초기화, AD-46·IC-10e)을 적었다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
 
 ## DS-0 공통 규칙 (모든 콘텐츠 파일)
 
@@ -395,6 +396,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 ```
 
 - **보장 키**: 메모리의 `GenState.GuaranteeRemaining` 키는 `"<묶음>:<아이템 ID>"`(묶음 = 0부터 인덱스, `internal GenState.SetGuarantee(bundle, itemId, n)`로 씀). JSON은 이 키를 `bundle`·`item`으로 나눠 쓴다.
+- **야생 AI 필드**(`ai`·`aiGoal`·`lastSeen`·`investigateWaits`·`fleeUntil`·`traitFleeUsed`)는 모든 생물에 쓰지만 `WildBrain`만 쓴다. 주인공·동료는 기본값(`"wandering"`, null, null, 0, null, false)이고, 영입은 이 여섯 필드를 기본값으로 되돌린다(`RecruitRules` 영입 초기화, IC-10e — 그래서 영입한 동료와 처음부터 동료로 만든 생물의 지문이 같다, BUG-SPIRITDEPTHS-010-1). `bossPhase`·`forcedMove`는 보스 전용.
 - **두뇌 ID는 저장하지 않는다**: `CREATURE`에 `"brain"` 키가 없다. `Creature.BrainId`는 `side`·`boss`에서 계산되는 속성이다(`"hero"`/`"ally"`, 야생은 boss면 `"boss"` 아니면 `"wild"` — IC-07).
 - **null 가능 값(리뷰 021 W-01)** — 일반 규칙 "없는 값 = null"을 명시한 것: `run.cause`(진행 중·승리), `gen.specialDeck`·ITEMDECKS `category`(덱을 준비하지 않은 월드 — 빈 월드·`ScenarioBuilder` 월드, `GenState`/`ItemDeckState`의 "null = 아직 준비 안 됨"), `diagnostics.rooms[].type`(생성기는 null을 쓰지 않는다 — 입구·출구 `"room_empty"`, 비밀 `"room_secret"`, AD-39. null은 시험·디코더가 만든 `RoomInfo`뿐). 디코더(P10)는 이 값들의 null을 그대로 되돌린다.
 - **`diagnostics.deckDraws` 키**(IC-07 `FloorDiagnostics.DeckDraws`): `"roomDeck"`·`"trapDeck"`(그 층 지역의 덱), `"specialDeck"`, `"genCategory"`, `"genKind:<category>"`(categoryDeck의 분류마다, 0 포함). 보스 층·임시 층은 빈 배열. P11 Sim 보고가 이 이름을 읽는다.
@@ -404,7 +406,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 
 ### 저장하지 않는 것
 
-`ContentDb`, `RuleSet`, 시야 캐시(불러온 뒤 다시 계산), 시험 훅(강제 굴림·`ApplyAt`), 자동 행동(저장 전 멈춤), 층 생성·런 준비·장식 흐름(다시 만들 수 있음 — AD-03), 미룬 쓰러짐 목록 `World.PendingFaints`(AD-35 — 공격 행동 하나 안에서만 살고 `ResolvePendingFaints`·`EndIn…`이 비우므로 단계 사이에는 언제나 비어 있음), 런 종료 인계 `RunInfo.EndPending`·`PendingDeath`(AD-35 — 규칙이 런을 끝낸 그 단계 안에서 Session이 문장(`run.cause`)과 `RunEnded`로 바꾸고 지우므로 단계 사이에는 언제나 없다. 형식을 바꾸지 않는 이유: 끝난 런은 저장되지 않고(R-028 삭제) 지문은 결과로 보이는 값(문장)을 비교하면 충분하다).
+`ContentDb`, `RuleSet`, 시야 캐시(불러온 뒤 다시 계산), 작업 공간 — BFS 버퍼 `World.PathBuffer`(AD-38)와 칸별 생물 색인(AD-43, `SetFloor`·`AddCreature`가 생물 목록에서 다시 만듦 — 디코더는 따로 할 일 없음), 시험 훅(강제 굴림·`ApplyAt`, 시험 전용 internal 훅 `CreatureIndexActiveForTests`·`CreatureIndexHitsForTests`·`DistanceField.GenerationForTests`), 자동 행동(저장 전 멈춤), 층 생성·런 준비·장식 흐름(다시 만들 수 있음 — AD-03), 미룬 쓰러짐 목록 `World.PendingFaints`(AD-35 — 공격 행동 하나 안에서만 살고 `ResolvePendingFaints`·`EndIn…`이 비우므로 단계 사이에는 언제나 비어 있음), 런 종료 인계 `RunInfo.EndPending`·`PendingDeath`(AD-35 — 규칙이 런을 끝낸 그 단계 안에서 Session이 문장(`run.cause`)과 `RunEnded`로 바꾸고 지우므로 단계 사이에는 언제나 없다. 형식을 바꾸지 않는 이유: 끝난 런은 저장되지 않고(R-028 삭제) 지문은 결과로 보이는 값(문장)을 비교하면 충분하다).
 
 ### 버전
 

@@ -5,7 +5,7 @@
     "Docs/tech 밖 파일은 수정하지 않고 후속 목록으로 보고"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "a900a23ad286eb0d4105a7a10b4464114c1c61a1",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-010",
@@ -20,7 +20,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-032",
   "title": "계약 동기화 5: P14·P08·성능 인덱스·028 후속을 계약에 반영 + PickWanderGoal 탐색 한도 결정",
   "verification": [

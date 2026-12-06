@@ -4,8 +4,9 @@
 > 계약 ID = IC-xx. 각 계약: 위치(폴더·네임스페이스), 시그니처, 동작, 소유 작업(ARCHITECTURE §14의 P번호).
 > 표기: 아래 시그니처는 **공개 표면**이다. 여기 없는 공개 멤버를 추가해도 되지만(문서 갱신 요청과 함께), 여기 있는 것을 바꾸거나 빼면 계약 변경이다.
 > C# 9 / netstandard2.1: `record`·`init` 금지 → 불변 클래스는 생성자 + 읽기 전용 프로퍼티. `IReadOnlyList<T>`는 내부 복사본을 감싼 것.
-> **AD-35 계약 변경(SPIRITDEPTHS-023)은 코드에 적용됐다**(SPIRITDEPTHS-025 "AD-35 적용", P05 SPIRITDEPTHS-007이 사인 기록을 사용) — 사인 경로: IC-05 `CreatureFaintedEvent.Cause` 타입·`RunEndedEvent` 발행자, IC-07 `World.EndInDefeat`/`EndInVictory`·`RunInfo` 런 종료 인계·`DeathRecord`·미룬 쓰러짐 목록(`World.AddPendingFaint`/`TakePendingFaints`·`PendingFaint`), IC-08 `ITimePhase.Run` 주석, IC-09c `Texts.DeathCause` 출처 인자·"런 종료 알림", IC-10a `ApplyDamage`의 `detailId`·사인 기록, IC-10g·IC-10h 호출 규칙(P09·P10이 따름), IC-14b 복원(`EndPending` false). 남은 것: 코드 주석 `Core/State/ITimePhase.cs`의 "(hero fainted)"는 IC-08 문구(주인공 패배·승리)로 다음에 그 파일을 고치는 작업이 맞춘다(리뷰 025 W-1 — 동작 차이 없음).
+> **AD-35 계약 변경(SPIRITDEPTHS-023)은 코드에 적용됐다**(SPIRITDEPTHS-025 "AD-35 적용", P05 SPIRITDEPTHS-007이 사인 기록을 사용) — 사인 경로: IC-05 `CreatureFaintedEvent.Cause` 타입·`RunEndedEvent` 발행자, IC-07 `World.EndInDefeat`/`EndInVictory`·`RunInfo` 런 종료 인계·`DeathRecord`·미룬 쓰러짐 목록(`World.AddPendingFaint`/`TakePendingFaints`·`PendingFaint`), IC-08 `ITimePhase.Run` 주석, IC-09c `Texts.DeathCause` 출처 인자·"런 종료 알림", IC-10a `ApplyDamage`의 `detailId`·사인 기록, IC-10g·IC-10h 호출 규칙(P09·P10이 따름), IC-14b 복원(`EndPending` false). 리뷰 025 W-1의 `Core/State/ITimePhase.cs` 주석("(hero fainted)")은 SPIRITDEPTHS-027이 IC-08 문구(패배·승리, AD-35)로 고쳤다 — 남은 것 없음.
 > **계약 동기화 4(SPIRITDEPTHS-026)**: P05(리뷰 007 D-1~D-5, AD-36·AD-37), P07(리뷰 009, AD-39·AD-40), P12(리뷰 014 1·2회차, AD-41), `World.PathBuffer`(리뷰 024, AD-38), QA 006 OBS-2(AD-42), 리뷰 021 W-01·W-02를 승인된 코드에서 옮겼다.
+> **계약 동기화 5(SPIRITDEPTHS-032)**: P14(리뷰 016 "계약 갱신 필요" 1~8 + fix 1 추가분, AD-45), SPIRITDEPTHS-028(`CameraRig.SafeArea`·`UiLayout.BoardSafeArea` 등), P08(리뷰 010·QA 010, AD-46), 성능 SPIRITDEPTHS-027·031(리뷰 027 W-06·리뷰 031, AD-43), `PickWanderGoal` 결정(AD-44)을 승인된 코드에서 옮겼다. 바뀐 곳: IC-05 `ExpGainedEvent`, IC-06 `DistanceField`, IC-07 `CreatureAt`·`OnCreatureMoved`·`Creature.Pos`·internal 표, IC-10d·IC-10e·IC-10f·IC-10g, IC-17(`MediaException.SpriteId` 이름 유지 — 미결 문구 정리), IC-18(앱 `AttachHost` 문구, `IScreenFlow` 의미, `WindowId` 소유, 게이지 관례, `CameraRig`, P14 UI 표면·이름 표).
 > 이름 규칙(AD-20): 타입 이름은 네임스페이스 마디와 같으면 안 되고(ARCHITECTURE §2.1 목록), Runtime에서 `UnityEngine`·`System` 타입과 겹치면 안 된다. 위험한 모양은 scratch 컴파일(netstandard2.1, C# 9)로 확인했다: `State` 네임스페이스 + `World` 타입, `…Rules` 클래스, `InternalsVisibleTo`(dotnet `Core.Tests`), `MarkInstalled` + 구현 없는 partial, `using` 별칭으로 가려진 타입 쓰기, `[Explicit]` Sim 필터.
 
 ## 목차
@@ -561,14 +562,14 @@ public enum EventKind { /* 아래 표의 클래스 이름에서 "Event" 접미�
 | `CreatureRevivedEvent` | `int Id, int HpAfter` | 되살림 등잔 |
 | `CreatureRemovedEvent` | `int Id, RemovalReason Reason` | `Fainted`/`Released`/`SummonDispelled` |
 | `AiStateChangedEvent` | `int Id, WildAiState From, WildAiState To` | 야생·보스 AI 전환("!" 표시) |
-| `ExpGainedEvent` | `int Id, int Amount, int ExpAfter` | |
+| `ExpGainedEvent` | `int Id, int Amount, int ExpAfter` | `ExpAfter` = 경험치를 더한 **직후** 값 — 이어지는 레벨업(need 차감)·동료 상한(need − 1로 자름) **적용 전**, 최대 레벨이면 0(AD-46, 리뷰 010 W-8). 최종 값은 단계 뒤 `Creature.Exp`. 동료 상한으로 잘린 것은 따로 이벤트가 없다 |
 | `LeveledUpEvent` | `int Id, int Level, int MaxHpDelta` | |
 | `MoveLearnedEvent` | `int Id, string MoveId, int Slot, string ReplacedMoveId` | Replaced = null이면 빈 칸에 |
 | `LearnChoiceRequiredEvent` | `int Id, string MoveId` | 선택 대기 시작 |
 | `LearnSkippedEvent` | `int Id, string MoveId, bool AlreadyKnown` | |
 | `EvolvedEvent` | `int Id, string FromSpeciesId, string ToSpeciesId` | |
-| `RecruitAttemptedEvent` | `int TargetId, int ChancePct, bool Success, int NewLevel` | |
-| `AllyReleasedEvent` | `int Id` | |
+| `RecruitAttemptedEvent` | `int TargetId, int ChancePct, bool Success, int NewLevel` | 성공이면 `NewLevel` = 영입 뒤 레벨, 실패면 그 야생의 레벨. 이벤트 순서는 IC-10e |
+| `AllyReleasedEvent` | `int Id` | 바로 뒤 `CreatureRemoved(Released)` → `VisionChanged` → (매듭이 가방에 안 들어가면) `ItemPlaced(BagOverflow)` (IC-10e) |
 | `PartyModeChangedEvent` | `PartyMode Mode` | |
 | `FocusChangedEvent` | `int? TargetId` | 지정·해제 |
 | `ItemPickedUpEvent` | `string ItemId, int Count, int LeftOnFloor` | |
@@ -648,15 +649,27 @@ public static class Fov
     public static void Compute(TileGrid grid, ISightBlocker blocker, Pos origin, int radiusSq, bool[] visibleOut);   // visibleOut 길이 = W×H, 먼저 false로 지움
 }
 
-/// 8방향 BFS 거리(대각 비용 1). 재사용 버퍼.
+/// 8방향 BFS 거리(대각 비용 1). 재사용 버퍼 — 계산마다 앞 결과를 덮어쓴다.
+/// 세대 표식(SPIRITDEPTHS-027·031, ARCHITECTURE §11): 계산은 버퍼 전체를 지우지 않고 본 칸에만 그 계산의 세대를 찍는다. 표식이 지금 세대가 아닌 칸은
+/// Unreachable로 읽힌다 — 그래서 생성 직후와 모든 계산 뒤에 그 계산이 닿지 않은 칸은 Unreachable이다. 세대가 int.MaxValue를 넘으면 표식을 모두
+/// 지우고 1로 돌아간다. 방향 오프셋 표는 인스턴스 필드(정적 배열 아님, CODING_CONVENTION §1.4). 호출마다 할당 없음.
 public sealed class DistanceField
 {
     public const int Unreachable = int.MaxValue;
-    public DistanceField(int width, int height);
+    public DistanceField(int width, int height);                 // width·height ≤ 0 → ArgumentOutOfRangeException
     public int Width { get; }
     public int Height { get; }
-    public void Compute(Pos goal, Func<Pos, bool> passable, Pos? stopWhenReached = null); // goal은 passable과 무관하게 시작점. stopWhenReached의 거리 + 1 층까지 퍼뜨린 뒤 멈춤
+    public void Compute(Pos goal, Func<Pos, bool> passable, Pos? stopWhenReached = null); // goal은 passable과 무관하게 시작점. stopWhenReached의 거리 + 1 층까지 퍼뜨린 뒤 멈춤.
+    //   passable null → ArgumentNullException. **passable은 현재 상태의 순수 함수**여야 한다: 계산 한 번에 칸마다 많아야 한 번 불리고,
+    //   호출 횟수·순서는 계약이 아니다(리뷰 027 계약 1). 거리 값은 보통 BFS와 정확히 같다
     public int this[Pos p] { get; }                              // 닿지 못한 칸·격자 밖 → Unreachable
+    // ---- internal (Core 안 사용자) ----
+    internal void ComputeForStep(TileGrid grid, Pos goal, Func<Pos, bool> blocked, Pos mover);   // StepPlanner 형태(클로저 할당 없음): passable(p) = p == mover || (지형 통과 && !blocked(p)), d(mover) + 1 층에서 멈춤
+    internal void ComputeWalk(TileGrid grid, Pos goal, Pos? stopWhenReached);   // "걸음 거리": Wall·SecretDoor만 막음 (WalkDistance·PlaceArrivals·WildBrain·AllyBrain·Gen)
+    //   두 형태 모두 grid 크기가 버퍼와 다르면 ArgumentException, grid·blocked null → ArgumentNullException. blocked도 순수 함수(위와 같음)
+    // ---- 시험 전용 internal 훅(저장·지문과 무관 — 버퍼는 상태가 아님) ----
+    internal int GenerationForTests { get; set; }                // 지금 세대. set은 표식을 모두 지운다. 1 미만 → ArgumentOutOfRangeException
+    internal void JumpGenerationKeepingMarksForTests(int value); // 표식을 남긴 채 세대만 뛰기(넘침 시험). 지금 세대보다 작은 값 → ArgumentOutOfRangeException
 }
 
 public static class WalkDistance
@@ -720,7 +733,8 @@ public sealed class World
     public IReadOnlyList<Creature> Creatures { get; }            // 현재 층의 살아 있는 생물, Id 오름차순 (= 생성 순)
     public Creature Hero { get; }                                // Party.HeroId == 0 → null
     public Creature Get(int id);                                 // 없으면 null
-    public Creature CreatureAt(Pos p);                           // 없으면 null (자리 바꾸기 도중 두 생물이 한 칸이면 Id가 작은 쪽)
+    public Creature CreatureAt(Pos p);                           // 없으면 null (자리 바꾸기 도중 두 생물이 한 칸이면 Id가 작은 쪽).
+    //   현재 층 격자 안 칸은 O(1)(칸별 색인, AD-43), 격자 밖 좌표·층 없음은 생물 목록 선형 탐색 — 결과는 같은 정의
     public IReadOnlyList<Creature> Allies { get; }               // 영입 순 = Party.AllyIds 순. Party.Version이 바뀌었으면 읽을 때 다시 만든다
     public IReadOnlyList<Creature> PartyOrder { get; }           // 주인공 → 동료 영입 순 (같은 방식으로 다시 만듦)
     public bool IsPartyVisible(Pos p);                           // 파티 시야 = 파티원 시야의 합 (캐시). 층 없음·격자 밖 → false
@@ -734,7 +748,7 @@ public sealed class World
     //   빈 월드: Run(seed, starter, None), Now = 0, TimeEventsDoneAt = 0, Progress = Seeds.Create(seed, Progress),
     //   Floor = null, 생물 없음, Bag 빈 16칸, Light = balance.lightStart, Identify·Gen·DropDecks·Pending 빈 상태, Log 비어 있음.
     //   content·rules·starterId null → ArgumentNullException, 없는 스타터 종 → KeyNotFoundException
-    internal void SetFloor(FloorState floor);                    // 현재 층 교체(시야 캐시 무효화). 생물은 건드리지 않음
+    internal void SetFloor(FloorState floor);                    // 현재 층 교체(시야 캐시 무효화 + 칸별 생물 색인을 생물 목록에서 다시 만듦, AD-43). 생물은 건드리지 않음
     internal void Emit(GameEvent e);                             // 현재 단계 이벤트 버퍼에 추가. null → ArgumentNullException
     internal IReadOnlyList<GameEvent> PendingEvents { get; }     // 마지막 TakeEvents 뒤 쌓인 이벤트 (버퍼 그대로, 복사 아님)
     internal List<GameEvent> TakeEvents();                       // 버퍼를 (시각 순) 새 목록으로 돌려주고 비움
@@ -763,7 +777,10 @@ public sealed class World
     internal void SetNextCreatureId(int next);                   // 세이브 복원용. next가 기존 생물 Id 이하이거나 1 미만 → ArgumentOutOfRangeException
     internal void UpdateMemory();                                // R-004 기억: 파티 시야의 모든 칸을 기억하고 그 칸의 현재 맨 위 아이템(없으면 null)을 기록.
     //   이벤트 없음(VisionChanged는 호출자가). 층 없음 → 아무것도 안 함
-    internal void OnCreatureMoved(Creature c, Pos from, Pos to); // Creature.Pos setter가 부르는 시야 무효화 훅(파티원 이동·문 점유 변화). 직접 부를 일 없음
+    internal void OnCreatureMoved(Creature c, Pos from, Pos to); // Creature.Pos setter가 부르는 훅: 칸별 색인 갱신(from에서 빼고 to에 넣음) + 시야 무효화(파티원 이동·문 점유 변화).
+    //   목록에 있는 **같은 객체**일 때만(`_byId[c.Id]`와 ReferenceEquals — 제거된 생물의 Id가 SetNextCreatureId로 다시 쓰인 뒤 옛 객체에 쓴 위치는 무시, 리뷰 027 W-04).
+    //   직접 부를 일 없음. **불변식(AD-43)**: 생물은 AddCreature로만 들어오고(색인에 넣음) RemoveCreature로만 나가며(색인에서 뺌), 위치는 Creature.Pos setter로만 바뀐다.
+    //   P07 Gen·P08 Recruit·P10 WorldDecoder도 이것을 지킨다(SetSide는 위치를 바꾸지 않으므로 색인과 무관)
     internal ISightBlocker SightBlocker { get; }                 // 월드의 시야 차단: 벽·숨은 비밀 문·키 큰 풀, 문은 아무도 서 있지 않을 때만 막음(R-003)
     internal DistanceField PathBuffer { get; }                   // 재사용 BFS 버퍼(ARCHITECTURE §11, AD-38, SPIRITDEPTHS-024). 현재 층 격자 크기.
     //   처음 쓸 때 만들고, 격자의 너비·높이가 버퍼와 다를 때만 다시 할당(같은 크기 층은 같은 인스턴스). 층 없음 → InvalidOperationException.
@@ -771,6 +788,9 @@ public sealed class World
     //   **재진입 불가**: 쓰는 쪽은 계산한 뒤 결과를 다 읽고 나서 다른 사용자를 부른다(MovementRules.Approach·PlaceArrivals).
     //   계산 도중 불리는 정책·막힘 콜백은 이 버퍼를 쓰면 안 된다(Approach를 부르는 정책 금지). 뜨거운 경로(행동·턴마다)의 BFS는 new DistanceField 대신
     //   이것을 쓴다(P06 AI 포함). RespawnPhase 후보 계산(재출현 간격마다 한 번)은 자체 DistanceField를 할당한다(허용)
+    // ---- 시험 전용 internal 훅 (리뷰 027 W-01 → SPIRITDEPTHS-031). 상태가 아님: 저장·WorldJson·지문에 없고 규칙 코드는 읽지 않는다 ----
+    internal bool CreatureIndexActiveForTests { get; }           // Floor != null이고 칸별 색인이 현재 층용으로 만들어져 있음
+    internal int CreatureIndexHitsForTests { get; }              // CreatureAt이 색인으로 답한 횟수(격자 안 질의만, unchecked로 넘침 — 시험은 증분만 비교)
     // 각 상태 클래스의 프로퍼티는 { get; internal set; }(또는 위처럼 private set + internal Set 메서드), 컬렉션은 아래의 internal 변경 메서드를 가진다.
 }
 
@@ -849,7 +869,7 @@ public sealed class Creature
     public int Exp { get; internal set; }
     public int Hp { get; internal set; }
     public int MaxHp { get; }                                    // = R-005 1~7단계 HP — 캐시 아님, 항상 계산값
-    public Pos Pos { get; internal set; }                        // setter가 World.OnCreatureMoved로 시야를 무효화
+    public Pos Pos { get; internal set; }                        // **위치를 바꾸는 유일한 길**: setter가 World.OnCreatureMoved로 칸별 색인을 고치고 시야를 무효화(AD-43)
     public GameTime NextTime { get; internal set; }
     public int PermHp { get; internal set; }                     // 튼튼 이슬
     public int PermAtk { get; internal set; }                    // 단련 부적
@@ -1117,6 +1137,7 @@ public static class WorldJson
 | `DeathRecord` | 생성자·세 속성 (internal) | World, P04 Session |
 | `World`·`PendingFaint`(AD-35) | `PendingFaints`, `AddPendingFaint`, `TakePendingFaints`, `PendingFaint` 생성자·네 속성 (internal) | P05(유일 — `ApplyDamage(deferFaint)`가 넣고 `ResolvePendingFaints`가 꺼냄). World `EndIn…`이 비움 |
 | `World`(AD-38) | `PathBuffer` — 재사용 BFS 작업 공간(저장 안 함, 재진입 불가) | P04 `MovementRules.Approach`·`PlaceArrivals`(SPIRITDEPTHS-024), P06 AI·P11 이후 BFS 사용자 |
+| `World`(AD-43) | 칸별 생물 색인(private 필드 — 멤버는 `CreatureAt`·`SetFloor`·`AddCreature`·`RemoveCreature`·`OnCreatureMoved`가 유지), 시험 훅 `CreatureIndexActiveForTests`·`CreatureIndexHitsForTests` | SPIRITDEPTHS-027·031. 위치를 바꾸는 모든 작업(P04 이동·P07·P08·P09 순간이동·P10 복원)은 `Creature.Pos` setter만 쓴다 |
 | `MessageLog` | `Add`, `Clear` | P04, P10 |
 | `FloorDiagnostics` | `AddRoom`, `SetDeckDraws`, `AddPlacement` | P07, P10 |
 | 생성자 | `CreatureInit`, `FloorState`, `StatusInstance`, `StatOverride`, `ItemStack`, `TrapState`, `RoomInfo`, `ItemPlacement`, `LearnRequest`, `ItemChoice`, `LogLine`, `GenState`, `ItemDeckState`, `FloorDiagnostics` (모두 internal) | P04, P07, P10 |
@@ -1652,12 +1673,17 @@ public sealed class StatusRules : IStatusRules, IBehaviourCatalog   // RuleSet.S
 public static class GrowthRules                                 // 이름이 Growth가 아닌 이유: 네임스페이스 Rules.Growth (AD-20)
 {
     public static int KillExp(int receiverLevel, int wildLevel, ProgressionDef p);  // floor((2+Lv)×감쇠/100)
-    public static void GiveExp(World w, Creature member, int amount);              // 레벨업 끝까지·동료 상한(주인공 현재 Lv)·Lv20·진화·배우기 큐 적재
+    public static void GiveExp(World w, Creature member, int amount);              // 레벨업 끝까지·동료 상한(주인공 현재 Lv)·Lv20·진화·배우기 큐 적재.
+    //   순서: Exp += amount(최대 레벨이면 0) → ExpGained(amount, 그 직후 값 — 상한·레벨업 전, AD-46) → need 이상인 동안: 동료가 주인공 현재 Lv 이상이면
+    //   Exp = need − 1로 자르고 멈춤(이벤트 없음), 아니면 LeveledUp → HpChanged(LevelUp, 최대 HP가 늘었을 때) → 그 레벨 배울 기술 큐 → (한 번만) 진화(Evolved,
+    //   HpChanged(Evolve)) + 새 종의 같은 레벨 기술 큐. amount 0 → 아무것도 안 함, 음수 → ArgumentOutOfRangeException, 야생 → ArgumentException
     public static void AwardKill(World w, Creature wild);                          // 파티 순서로 GiveExp (IKillReward Order 100)
     public static void ProcessLearnQueue(World w);                                 // 큐 앞에서부터: 앎→건너뜀, 빈 칸→배움, 가득→대기(멈춤)
     public static RejectReason ValidateLearnChoice(World w, int memberId, int slotOrSkip);   // InvalidChoice
     public static void ResolveLearnChoice(World w, int memberId, int slotOrSkip);
-    public static void SetLevel(World w, Creature c, int level, bool keepHpRatio);  // 영입·깨달음 이슬 보조
+    public static void SetLevel(World w, Creature c, int level, bool keepHpRatio);  // 레벨 직접 설정 보조(이벤트 없음, 경험치·기술 그대로). keepHpRatio: HP = max(1, floor(새 최대 × hp% / 100)),
+    //   hp% = floor(HP × 100 / 지금 최대) — 아니면 HP += 최대 HP 변화(1..최대). 레벨 1..maxLevel 밖 → ArgumentOutOfRangeException.
+    //   **영입은 쓰지 않는다**(AD-46 ⑤ — R-015 3단계 hp%는 SetSide 전 야생 보정 값이라 RecruitRules가 직접 계산). 지금 운영 호출자 없음(깨달음 이슬 P09가 쓸 수 있음)
 }
 public sealed class GrowthSlot : IGrowthRules                   // RuleSet.Growth 구현(AD-31). GrowthRules.GiveExp·ProcessLearnQueue에 위임만. GrowthInstall이 넣음
 { }
@@ -1672,17 +1698,27 @@ public static class RecruitRules                                // 이름이 Rec
     public static bool IsRecruitable(Creature wild);             // 보스·소환물·Recruitable=false → false
     public static RejectReason Validate(World w, TargetRef target);   // NoTarget / NotRecruitable / PartyFull
     public static void Attempt(World w, Creature wild);          // d100 → 성공 처리 1~5 / 실패(꾸벅잠 제거·쫓음)
-    public static void Release(World w, Creature ally);          // 매듭 → 가방(가득이면 주인공 칸)
+    public static void Release(World w, Creature ally);          // 매듭 → 가방(가득이면 주인공 칸). 동료가 아님 → ArgumentException
 }
 ```
+
+- 의존(AD-46): `RecruitRules`는 실패 경로에서 `Ai.Perception.BecomeHunting`을, 상태 확인·제거에 `Rules.Status.StatusIds`·`w.Rules.Status`를 쓴다.
+- `Validate` 순서(R-029): 주인공과 거리 1인 야생이 아님(`TargetRef` 칸이면 그 칸의 생물) → `NoTarget` → 보스·소환물·`Recruitable == false` → `NotRecruitable` → 동료 2 → `PartyFull`. 보내기 검사(internal `ValidateRelease`): 층에 있는 동료가 아니면 `NoTarget`.
+- **이벤트 순서(리뷰 010 승인)** — 리본 사용이면 앞에 `ItemUsed`(IC-10f):
+  - 성공: 새 Lv = min(대상 Lv, 주인공 Lv) → `World.SetSide(c, Ally)`(영입 순 끝, 지금 파티 모드) → Lv·경험치 0·야생 AI 필드 초기화 → `RecruitAttempted(성공, 새 Lv)` → HP = max(1, floor(새 최대 × hp% / 100))(hp%는 영입 **전** 야생 보정 값) → `HpChanged(Recruit)` → 모든 상태 제거(`StatusRemoved(Recruit)` 적용 순, 멍함이면 R-009 면역 시작) → 기억 갱신 → `VisionChanged`. 기술·재사용 대기·다음 행동 시각은 그대로. 그 생물에 걸린 집중은 AI 집중 단계가 뒤에 `FocusChanged(null)`로 푼다(이제 야생이 아님).
+  - 실패: `RecruitAttempted(실패, 그 레벨)` → (꾸벅잠이면) `StatusRemoved(Recruit)` → `Perception.BecomeHunting`(바뀌었으면 `AiStateChanged`). 다른 상태는 그대로.
+  - 보내기(시각 0): `AllyReleased` → `CreatureRemoved(Released)` → `VisionChanged` → 매듭이 가방에 안 들어가면 주인공 칸에 놓고 `ItemPlaced(BagOverflow)`(들어가면 이벤트 없음).
+- **야생 AI 필드 초기화(`ResetWildAi`, BUG-SPIRITDEPTHS-010-1 수정 뒤)**: `WildBrain`이 쓰는 야생 전용 필드 6개 — `Ai` = Wandering, `AiGoal` = null, `LastSeen` = null, `InvestigateWaits` = 0, `FleeUntil` = null, `TraitFleeUsed` = false. 그래서 영입한 동료의 AI 필드는 처음부터 동료로 만든 생물과 같다(QA 010 `W5_…`·`R015_ARecruitHasTheWildAiFieldsOfAPutAlly`). 그대로 두는 것: `BossPhase`·`ForcedMoveId`(보스 전용, 영입 불가), `BrainId`(Side에서 계산), `Cooldowns`·`NextTime`(R-015 5단계·R-002), `DazeImmuneFrom`(상태 제거 경유 — R-015 5단계).
 
 ### IC-10f 가방 명령·식별 (`SpiritDepths.Core.Rules.Inventory`, P08)
 
 ```csharp
 public static class Identification
 {
-    public static string DisplayName(World w, string itemId);    // "붉은 이슬" / "회복 이슬" (R-023)
-    public static void Identify(World w, string itemId);         // + 같은 계열 마지막 하나 자동 식별(ByElimination)
+    public static string DisplayName(World w, string itemId);    // "붉은 이슬" / "회복 이슬" (R-023). **보이는 이름의 단일 출처는 Session `Texts.ItemName`**(AD-46 ④) —
+                                                                 // 이 메서드는 모든 아이템 Id에서 그것과 같은 값이어야 하고(QA 010 시험), 새 호출자는 Texts.ItemName을 쓴다.
+                                                                 // 차이: null itemId → ArgumentNullException(Texts.ItemName은 Texts.Unknown), 모르는 Id → Id 그대로(같음)
+    public static void Identify(World w, string itemId);         // ItemIdentified(false) + 같은 계열 마지막 하나 자동 식별(ItemIdentified(true), ByElimination). 미확인 종류가 아니거나 이미 식별 → 아무것도 안 함
 }
 public static class InventoryRules
 {
@@ -1695,14 +1731,18 @@ public static class InventoryRules
 }
 ```
 
+- **가방 칸 공통 규칙(AD-46 ②, DECISIONS 2026-12-06, 리뷰 010 W-3)**: `bagSlot`이 0..15 밖이거나 빈 칸이면 `UseItem`·`Drop`·(P09) `Throw`·`Equip` 모두 `InvalidItemTarget`(R-029에 전용 코드가 없음. `Bag` 인덱서는 범위 밖에서 예외이므로 검사가 먼저). 주인공·층이 없을 때도 같은 코드.
+- `ValidateUse` 순서: 위 가방 칸 규칙 → 매듭·되살림 등잔(쓸 수 없는 분류) `InvalidItemTarget` → 효과 미등록 `NotSupported` → `IItemEffect.ValidateTarget`(리본은 IC-10e 코드). `ValidatePickUp`: 더미 없음 `NothingHere` → 맨 위 더미가 한 개도 안 들어감 `BagFull`. `ChooseItemTarget`(internal `ValidateItemChoice`): 대기 없음 `NoChoicePending` → 후보 아님 `InvalidItemTarget`(대기 유지) → 효과 미등록 `NotSupported`.
+- 비용(AD-46 ① — Rules/Movement 의존): `PickUp`·`Drop`·`UseItem`은 효과 처리 **뒤** `ActionClock.Spend(w, hero, RuleCosts.X, ActionKind.Item)`(design 029 R-002 "배율을 정하는 때"). `UseItem` 순서: 1개 소비 → `ItemUsed(주인공, 아이템, 대상 생물 Id 또는 null)` → 이슬·부적이면 식별 → `Apply`(대기를 만들 수 있음) → 시각.
+
 ### IC-10g 아이템·생존·함정 (`Rules.Items`, `Rules.Survival`, `Rules.Traps`, P09)
 
 ```csharp
 public static class ItemRules        // Rules.Items
 {
-    public static RejectReason ValidateThrow(World w, int bagSlot, Pos cell);   // 시야·거리 1~5 (InvalidItemTarget)
+    public static RejectReason ValidateThrow(World w, int bagSlot, Pos cell);   // 시야·거리 1~5 (InvalidItemTarget). 빈·범위 밖 가방 칸 → InvalidItemTarget(IC-10f 공통 규칙)
     public static void Throw(World w, int bagSlot, Pos cell);
-    public static RejectReason ValidateEquip(World w, int bagSlot, int memberId);
+    public static RejectReason ValidateEquip(World w, int bagSlot, int memberId);   // 빈·범위 밖 가방 칸 → InvalidItemTarget(IC-10f 공통 규칙)
     public static void Equip(World w, int bagSlot, int memberId);
     public static void Unequip(World w, int memberId);
     public static void RollDrop(World w, Creature wild);         // IKillReward Order 200: d100 ≤ 10 → 드롭 덱
@@ -2342,12 +2382,12 @@ public static class MediaValidator
 }
 ```
 
-- `MediaException.SpriteId`는 소리·곡 Id도 담는다. 이름을 `ItemId`로 바꾸는 것은 P13 전에 할 수 있는 계약 변경 후보다(리뷰 014 권고 — 아직 결정 안 함, 바꾸면 이 절과 P12 시험을 함께 고침).
+- `MediaException.SpriteId`는 소리·곡 Id도 담는다(이름은 역사적 — 뜻은 "문제가 된 자료 Id"). 리뷰 014가 권고한 `ItemId`로의 이름 바꾸기는 **하지 않기로 했다**(SPIRITDEPTHS-032): P12 시험(`GT/Media/`)이 이 이름을 쓰고 P13 자료도 끝났으며, 동작 차이가 없는 공개 이름 변경은 비용만 든다.
 
 ## IC-18 Runtime 계약 (`SpiritDepths.Runtime.*`)
 
 UI는 IMGUI다(AD-11 개정). 이 절은 P12가 만드는 앱·시험 접점·설치·IMGUI 바탕, P14가 만드는 배치 함수, P15가 쓰는 창 등록을 정한다.
-P12 시그니처는 승인된 구현(SPIRITDEPTHS-014, 리뷰 014 1·2회차 "계약 갱신 필요" 표)에서 옮겼다(SPIRITDEPTHS-026). **굵게** 쓴 것은 P13·P14·P15가 기대는 약속이다.
+P12 시그니처는 승인된 구현(SPIRITDEPTHS-014, 리뷰 014 1·2회차 "계약 갱신 필요" 표)에서 옮겼다(SPIRITDEPTHS-026). P14 표면(`SpiritDepths.Runtime.UI`)은 승인된 구현(SPIRITDEPTHS-016 fix 1, 리뷰 016 "계약 갱신 필요" 1~8)과 SPIRITDEPTHS-028(HUD 안전 영역·게이지 글자·한 줄 버튼)에서 옮겼다(SPIRITDEPTHS-032, AD-45). **굵게** 쓴 것은 P13·P14·P15가 기대는 약속이다.
 
 ```csharp
 namespace SpiritDepths.Runtime.Systems   // P12
@@ -2389,8 +2429,9 @@ public sealed class GameApp : MonoBehaviour
     public int FramesProcessed { get; }          // 처리한 프레임 수(Update·시험)
     public bool IsPlaying { get; }               // 이벤트 재생 중 (= Services.Player.Busy)
     public void ProcessFrame(InputFrame frame, float dt);   // Update가 부르는 것과 같은 한 프레임(아래 "프레임 순서"). 시험의 입력·시간 주입점
-    /// 시험·ShotTour용: ScenarioBuilder로 만든 세션을 GameHost.Attach로 감싼 호스트로 바꾼다. 재생 큐를 비우고(Player.Clear) 설정 적용 → 보드 동기화·음악
-    /// → Screens?.OnHostAttached(host)(끝난 런 → 결과 화면, 아니면 게임 화면) → 카메라 → 마지막에 Ui.Refresh(). host null → ArgumentNullException.
+    /// 호스트를 붙인다: 시험·ShotTour는 ScenarioBuilder 세션을 GameHost.Attach로 감싼 호스트, **P14 ScreenFlow는 새 런·이어하기 뒤의 같은 호스트**(ShowHostRun —
+    /// 리뷰 016 계약 2). Services.Host = host → 재생 큐를 비우고(Player.Clear) 설정 적용 → 보드 동기화·음악 → Screens?.OnHostAttached(host)(세션 없음 → 타이틀,
+    /// 끝난 런 → 결과 화면, 아니면 게임 화면) → 카메라 → 마지막에 Ui.Refresh(). 첫 단계 재생은 부른 쪽 몫(ScreenFlow는 이 뒤에 Enqueue). host null → ArgumentNullException.
     public void AttachHost(GameHost host);
     /// **임시 진입(화면 미설치)과 "board" 장면**: Options.Seed(없으면 시각 시드)·TemporaryStarterId(스타터가 아니면 첫 스타터 + 경고 한 줄)로 새 런, 재생 큐 비움, 보드 표시.
     /// 콘텐츠·호스트 없음 → null. P14가 화면을 설치하면 이 경로는 Boot에서 쓰이지 않는다.
@@ -2425,10 +2466,11 @@ public sealed class AppServices                  // 이름이 AppContext가 아�
     public event Action<StepResult> StepPlayed;  // 재생 시작 시 알림 (HUD 갱신)
 }
 
-public interface IScreenFlow                     // P12 정의, P14 구현
+public interface IScreenFlow                     // P12 정의, P14 구현(ScreenFlow). 의미는 AD-45 ② — P15가 기댐
 {
-    void ShowTitle();                            // Boot 직후
-    void OnHostAttached(GameHost host);          // AttachHost 뒤 (끝난 런 → 결과 화면, 아니면 게임 화면)
+    void ShowTitle();                            // Boot 직후, 결과 "타이틀로", 스타터 화면 "뒤로", **P15 "저장하고 타이틀로"**(따로 저장하지 않음).
+                                                 // 진행 중인 런이면 GameHost.SaveNow(끝난 런은 저장 없음) → CloseRun → 재생 큐 비움·보드 비움 → Log 창 닫기 → 음악 멈춤 → 타이틀
+    void OnHostAttached(GameHost host);          // AttachHost 뒤: 세션 없음 → ShowTitle, 끝난 런 → 결과 화면, 아니면 게임 화면 (확인 모달·이어하기 실패 표시는 지움)
     void OnRunEnded(StepResult r);               // RunEnded 이벤트가 든 단계의 재생이 끝난 뒤 → 결과 화면
 }
 // 게임 화면 입력 여부(리뷰 014 contract-03, AD-41): IScreenFlow에 멤버를 두지 않는다. 런이 끝나면(SessionState.RunEnded) Runtime이 InputMapper.AcceptsGameInput으로
@@ -2438,7 +2480,9 @@ public interface IScreenFlow                     // P12 정의, P14 구현
 public static partial class AppWiring
 {
     internal static void Install(AppServices s);                 // InstallScreens(s); InstallWindows(s);  (P12)
-    static partial void InstallScreens(AppServices s);           // P14 Scripts/UI/Screens/ScreensInstall.cs: s.MarkInstalled("screens"); s.Ui.Skin = new UiSkin(); s.Screens = …; s.Ui.Register(…); 장면 등록
+    static partial void InstallScreens(AppServices s);           // P14 Scripts/UI/Screens/ScreensInstall.cs: s.MarkInstalled("screens"); s.Ui.Skin = new UiSkin(); s.Screens = new ScreenFlow(s);
+                                                                 //   레이어 TitleScreen·StarterScreen·GameScreen·ResultScreen(100)·HudLayer(200); s.Windows.Register(new LogWindow(s)) — **WindowId.Log는 P14 소유**;
+                                                                 //   s.Ui.IconSource = IconResolver.Resolve(그림 없으면 대체 그림); 장면 title·starter·game·result
     static partial void InstallWindows(AppServices s);           // P15 Scripts/UI/Windows/WindowsInstall.cs: s.MarkInstalled("windows"); s.Windows.Register(…); 장면 등록
 }
 
@@ -2514,6 +2558,9 @@ public readonly struct InputFrame
 public static class InputReader { public static InputFrame Read(GameApp app); }   // 레거시 Input Manager의 유일한 독자. app null → Empty
 
 public enum WindowId { Bag, ItemMenu, Party, ItemChoice, LearnChoice, ReleaseConfirm, EscMenu, Settings, Info, Cursor, Log, Records }
+// **소유(AD-45 ③)**: Log = P14 LogWindow(ScreensInstall이 등록 — P15가 다시 등록하면 Register 예외로 Boot 실패). Records = 예약, 아무도 등록하지 않음
+// (타이틀 "기록"은 P14 패널 title-records). 그 밖(Bag·ItemMenu·Party·ItemChoice·LearnChoice·ReleaseConfirm·EscMenu·Settings·Info·Cursor) = P15 WindowsInstall.
+// P14는 등록 여부를 보고 버튼을 켠다: HUD 가방·메뉴·초상화(Bag·EscMenu·Party), 타이틀 설정(Settings — 세션 없이도 열린다)
 public interface IWindow : IUiLayer { WindowId Id { get; } bool IsOpen { get; } void Open(object arg); void Close(); bool HandleInput(InputFrame f); /* 먹었으면 true */ bool IsModal { get; } /* 열린 모달은 모든 입력을 먹음 */ }
 public sealed class WindowHost                   // P15가 창을 등록한다. GameApp이 프레임 입력을 여기에 먼저 준다
 {
@@ -2537,7 +2584,8 @@ public sealed class UiItem
     public Rect Rect;                            // 화면 픽셀, 왼쪽 위 원점 (GUI 좌표)
     public string Text;                          // 표시 문자열(한국어). Bar·Icon은 선택
     public bool Visible = true, Enabled = true;
-    public float Fill;                           // Bar: 0..1
+    public float Fill;                           // Bar: 0..1. UiRoot는 Bar를 (스킨 스타일 테두리) + 내장 초록 채움(사방 2 px 안쪽 × Fill) + 내장 label 글자로 그린다 —
+                                                 // 스킨 색·글자가 필요한 게이지는 P14 UiItems.AddMeter 관례를 쓴다(아래 UI 절, AD-45 ④)
     public string SpriteKey;                     // Icon: SpriteKeys(IC-17) Id — UiRoot.IconSource로 그림
     public int Style;                            // 스킨 스타일 번호 — 뜻은 IUiSkin 구현(P14 UiSkin)이 정함. 0 = 그 종류의 기본
     public Action OnClick;                       // Button
@@ -2730,27 +2778,129 @@ public sealed class BoardView                    // 1칸 = 1 월드 단위, 칸 
     public int FloorVariant(Pos p);              // 현재 층의 그 칸 변형(범위 밖·층 없음 → 0). 층마다 다시 만든다. 규칙은 읽지 않음
     public void Destroy();
 }
-public sealed class CameraRig                    // 정사영, 정수 배율(1칸 = 16 × Zoom 화면 픽셀), 지도 가장자리에서 멈춤, 작은 지도는 가운데
+public sealed class CameraRig                    // 정사영, 정수 배율(1칸 = 16 × Zoom 화면 픽셀), 지도 가장자리에서 멈춤, 작은 지도는 가운데 + HUD 안전 영역(SPIRITDEPTHS-028)
 {
     public const int PixelsPerZoomStep = 360;    // 720 → ×2, 1080 → ×3
-    public CameraRig(Camera camera);
+    public CameraRig(Camera camera);             // camera가 있으면 orthographic·검은 단색 배경으로 맞춤
     public Camera Camera { get; }                // 없으면 null(아무 일도 없음)
     public int Zoom { get; }
     public static int ZoomFor(int screenHeight); // max(1, round(h / 360))
+    public Rect SafeArea { get; }                // 마지막 Follow가 쓴 HUD 없는 화면 사각형(픽셀, 왼쪽 위 원점) = UiLayout.BoardSafeArea(w, h). 첫 Follow 전 빈 사각형
+    /// focus(월드 단위, 칸 (x, y) 중심 = (x + 0.5, −y − 0.5))를 가운데에 두고 지도 가장자리로 자른 뒤, **focus 칸이 SafeArea 안에 오도록 축마다 필요한 만큼만** 더 움직인다
+    /// (안전 영역이 한 칸보다 좁으면 그 축의 가운데). 그래서 맵 가장자리·모서리 근처에서는 카메라가 맵 밖을 보여 HUD 아래가 검은 여백일 수 있다(ARCHITECTURE §9).
+    /// 연속이라 튀지 않음, 끝에 화면 픽셀 단위로 맞춤. 안전 영역은 화면 크기마다 캐시(프레임마다 할당 없음). Camera null·화면 크기 ≤ 0 → 아무것도 안 함.
+    /// Gameplay → UI(UiLayout) 참조는 같은 Runtime 어셈블리 안이라 순환이 아니다
     public void Follow(Vector2 focus, int mapWidth, int mapHeight, int screenWidth, int screenHeight);
 }
 public enum CellShade { Unknown, Remembered, Visible }   // 본 적 없음(검정)·기억(어둡게)·시야 안(원래 색)
 
-namespace SpiritDepths.Runtime.UI        // P14
-public static class UiLayout                     // 순수 함수(프레임·화면 불필요) — F-024 AC-02 시험 대상 (AD-25)
-{
+namespace SpiritDepths.Runtime.UI        // P14 (UI/Kit·UI/Screens·UI/Hud — 하위 폴더 모두 이 네임스페이스)
+public static class UiLayout                     // 순수 함수(프레임·화면 불필요) — F-024 AC-02 시험 대상 (AD-25). 모든 길이 = 1280×720 기준 길이 × Scale, 정수 픽셀로 반올림(≥ 1),
+{                                                // 자식은 부모의 반올림 값에서 계산하므로 언제나 부모 안. 화면 가장자리에 붙여 16:10·4:3에서 아래·오른쪽 무리가 실제로 움직인다
     public const int RefWidth = 1280, RefHeight = 720;
-    public static float Scale(int width, int height);                                  // max(0.75, min(w/1280, h/720)) — **P14는 다섯 크기(AD-25)에서 UiRoot.Scale과 같음을 시험한다**
-    public static IReadOnlyDictionary<string, Rect> Hud(int width, int height);        // HUD 이름 → 사각형 (아래 이름 표의 hud-*)
-    public static string ParentOf(string name);                                        // hud-member-* → hud-party, hud-move-* → hud-moves, hud-moves·hud-mode → hud-bar, 그 밖 null
-    public static IReadOnlyDictionary<string, Rect> Title(int width, int height);
-    public static IReadOnlyDictionary<string, Rect> Result(int width, int height);
+    public const float MinScale = 0.75f;
+    public const int HudLogLines = 4;                                                  // HUD 로그 줄 수(F-024 "로그 최근 4줄")
+    public static readonly IReadOnlyList<string> HudButtons;                           // 아래 바 버튼, 왼쪽부터: hud-btn-wait, -rest, -search, -bag, -menu (hud-bar의 자식)
+    public const int BarButtonWidth = 84;                                              // 아래 바 버튼 하나의 기준 폭(SPIRITDEPTHS-028: "기다리기"가 1024×720에서 한 줄)
+    public const int SafeAreaGap = 8;                                                  // HUD 패널과 BoardSafeArea 사이 기준 간격
+    public const int LogBodyPadding = 4;                                               // 전체 로그 본문 스타일(UiStyles.LogBody)의 위·아래 안쪽 여백(픽셀)
+    public static float Scale(int width, int height);                                  // max(0.75, min(w/1280, h/720)), 크기 ≤ 0 → 0.75 — **P14는 다섯 크기(AD-25)에서 UiRoot.Scale과 같음을 시험한다**
+    public static IReadOnlyDictionary<string, Rect> Hud(int width, int height);        // HUD 이름 → 사각형: 아래 이름 표의 hud-* 전부(P15 hud-boss 자리, hud-btn-* 다섯 포함).
+                                                                                       // 왼쪽 위 파티(멤버 카드 3) + 그 아래 빛·경험치, 오른쪽 위 층·시각, 위 가운데 보스 막대 자리,
+                                                                                       // 아래 가운데 바(기준 높이 66: [기술 1~3][모드][버튼 5]), 바 위 왼쪽 로그 4줄
+    public static string ParentOf(string name);                                        // hud-member-* → hud-party, hud-move-* → hud-moves, hud-moves·hud-mode·**hud-btn-*** → hud-bar, 그 밖(최상위)·null → null
+    public static Rect BoardSafeArea(int width, int height);                           // SPIRITDEPTHS-028: 어떤 HUD 패널도 덮지 않는 보드 사각형 하나(Hud와 같은 픽셀 좌표) — 왼쪽 무리
+                                                                                       // (파티·빛·경험치) 오른쪽, 오른쪽 무리(층·시각) 왼쪽, 보스 자리 아래, 로그·바 위, 각각 Px(SafeAreaGap) 간격.
+                                                                                       // 보수적(무리 옆 빈 곳은 쓰지 않음). 지원 크기에서는 화면 가운데를 포함, 너무 작은 화면에서는 폭·높이 0(음수 아님). CameraRig가 씀
+    public static IReadOnlyDictionary<string, Rect> Title(int width, int height);      // screen-title, title-logo, title-sub, title-message, btn-continue·btn-delete-save(같은 첫 칸 — 함께 보이지 않음),
+                                                                                       // btn-new-run, btn-records, btn-settings, title-records(오른쪽 패널), title-footer
+    public static IReadOnlyDictionary<string, Rect> Starter(int width, int height);    // screen-starter, starter-heading, starter-card-0..2·btn-starter-0..2(카드 아래쪽), btn-starter-back(왼쪽 아래),
+                                                                                       // **새 런 확인 모달 modal-new-run·btn-new-run-ok·btn-new-run-cancel**(가운데 — 리뷰 016 R-1. Title에는 없음)
+    public static IReadOnlyDictionary<string, Rect> Result(int width, int height);     // screen-result, result-panel(가운데 카드), result-outcome·floor·hero·time·ally·cause·seed, btn-retry, btn-title
+    public static IReadOnlyDictionary<string, Rect> LogFull(int width, int height);    // 전체 로그 창: log-full(가운데 패널), btn-log-close(오른쪽 아래)
+    public static int LogLineHeight(int width, int height);                            // 전체 로그의 보수적 줄 높이 = Px(24)(기준 글자 16 × 1.5 — 맑은 고딕 약 1.34em보다 큼, 리뷰 016 R-4)
+    public static int Px(int reference, int width, int height);                        // 기준 길이 → 그 크기의 화면 픽셀(반올림, ≥ 1) — 이름 있는 사각형 안의 하위 항목용
 }
+
+public static class UiNames { /* … */ }          // UiItem.Name 상수(아래 "UI 항목 이름" 표와 같음). 번호 이름 함수 StarterCard/StarterName/StarterInfo/BtnStarter(i), HudMember(i),
+                                                 //   HudMove(slot). 접두 상수 HudMemberPrefix "hud-member-", HudMovePrefix "hud-move-", HudButtonPrefix "hud-btn-"
+
+public static class UiStyles                     // UiItem.Style 번호(UiSkin이 해석). 0 = 그 종류의 기본, 종류에 맞지 않는 번호 → 그 종류의 기본. **번호는 계약**(P15가 씀)
+{
+    public const int Default = 0;
+    // Panel: Backdrop 1(불투명 전체 화면), Veil 2(보드 위 반투명), Card 3, CardEmpty 4, Modal 5(금색 테두리), Info 6(가운데 글자), Sheet 7(왼쪽 위 글자),
+    //        게이지 채움 FillHp 40, FillLight 41, FillLightDim 42, FillExp 43, FillDanger 44, FillHpLow 45
+    // Label: Heading 10, SubHeading 11, Subtle 12, Centered 13, BarText 14(막대 위 흰 글자), Body 15, Warning 16, Small 17,
+    //        LogBody 18(전체 로그 본문: 왼쪽 아래 기준, 줄바꿈 없음, 위·아래 여백 UiLayout.LogBodyPadding — 넘치면 위의 오래된 줄이 잘림, 리뷰 016 R-4),
+    //        BarTextShadow 19(BarText의 1 px 그림자 — 같은 사각형, 어두운 글자가 오른쪽·아래로 1 px, SPIRITDEPTHS-028)
+    // Button: Primary 20, Move 21(기술 칸), Portrait 22, Log 23(HUD 로그), BarButton 24(아래 바 버튼: 가운데·한 줄·좌우 여백 BarButtonPadding, SPIRITDEPTHS-028)
+    public const int BarButtonPadding = 4;       // BarButton 좌우 여백(픽셀)
+    // Bar: BarFrame 30(어두운 바탕), BarFrameDanger 31(빛 0 — 빨간 바탕)
+}
+
+public static class UiItems                      // UiItem 생성 도우미(IUiLayer.Build 안, OnGUI 밖)
+{
+    public static UiItem Panel(string name, Rect r, string text, int style);
+    public static UiItem Label(string name, Rect r, string text, int style);
+    public static UiItem Button(string name, Rect r, string text, int style, Action onClick, bool enabled = true);
+    public static UiItem Icon(string name, Rect r, string spriteKey);
+    /// **게이지 관례(AD-45 ④, 리뷰 016 W-4)**: 이름 있는 Bar(frameStyle, Fill = clamp01(fill), Text 없음) → fill > 0이고 fillStyle ≠ 0이면 FillRect 위 채움 Panel(fillStyle)
+    /// → text가 있으면 이름 없는 Label 둘(BarTextShadow, BarText — 이 순서). Bar를 돌려준다. 막대 글자는 흰색이고 모든 채움·바탕 색과 WCAG 대비 ≥ 4.5:1(SPIRITDEPTHS-028)
+    public static UiItem AddMeter(IList<UiItem> into, string name, Rect r, float fill, int frameStyle, int fillStyle, string text);
+    public static Rect FillRect(Rect r, float fill);   // **UiRoot가 채우는 안쪽 사각형** = (x + 2, y + 2, max(0, (w − 4) × clamp01(fill)), max(0, h − 4)) — 2 px는 계약 상수(UiRoot.DrawBar와 같음)
+    public static void AddAll(IList<UiItem> into, List<UiItem> items);
+}
+
+public enum ScreenId { None, Title, Starter, Game, Result }   // None = 첫 ShowTitle 전(콘텐츠 오류면 계속 None — 오류 화면)
+
+public sealed class ScreenFlow : IScreenFlow     // 화면 흐름(F-001, F-019 타이틀 부분, AD-45). Core 상태는 GameHost 공개 메서드로만(NewRun·ContinueRun·DeleteSave·SaveNow·CloseRun)
+{
+    public const string IncompatibleNotice, ContinueFailedNotice;   // 타이틀 안내 줄(title-message) 문구
+    public ScreenFlow(AppServices services);     // null → ArgumentNullException
+    public ScreenId Current { get; }
+    public int Version { get; }                  // 흐름이 바뀔 때마다(화면·모달·기록 패널·안내) +1 — 레이어는 이것이 바뀔 때만 문자열을 다시 만든다
+    public bool ConfirmingNewRun { get; }        // 스타터 화면의 새 런 확인 모달이 열림
+    public string PendingStarterId { get; }      // 확인을 기다리는 스타터, 모달이 없으면 null
+    public bool RecordsOpen { get; }             // 타이틀 기록 패널(title-records)이 열림
+    public bool ContinueFailed { get; }          // 마지막 이어하기가 불러오기에 실패함(타이틀이 삭제 버튼을 보여 줌)
+    public event Action<ScreenId> Changed;       // Current가 바뀐 뒤
+    public string Notice { get; }                // 이어하기 실패 → ContinueFailedNotice, 이어할 수 없는 저장(SaveStatus == SaveSlotStatus.Incompatible) → IncompatibleNotice, 그 밖 null
+    public bool CanContinue { get; }             // SaveStatus == SaveSlotStatus.Resumable && !ContinueFailed → "이어하기"
+    public bool CanDeleteSave { get; }           // 저장 파일이 있고 (Incompatible || ContinueFailed) → "저장 삭제"(F-019 AC-07)
+    // IScreenFlow: ShowTitle, OnHostAttached, OnRunEnded (의미는 위 IScreenFlow 주석)
+    public void RequestNewRun();                 // 타이틀 "새 런" = ShowStarter() — **언제나 스타터 화면**(확인은 스타터를 고를 때)
+    public bool StartRun(string starterId);      // 스타터 아님·호스트 없음 → false, 바뀌는 것 없음. SaveStatus == SaveSlotStatus.Resumable → 확인 모달(PendingStarterId) 열고 **false**.
+                                                 // 그 밖 → 새 런(시드 = AppOptions.Seed ?? 시각) → AttachHost → 도착 단계 재생 → true
+    public void ConfirmNewRun(bool ok);          // ok → 고른 스타터로 GameHost.NewRun(옛 런 포기 기록·저장 삭제, R-028) → 게임 화면. 취소 → 스타터 화면에 머묾, 저장 유지
+    public void ShowStarter();                   // 스타터 화면(타이틀 "새 런"·결과 "다시 하기"). 런을 ShowTitle처럼 떠난다(SaveNow·CloseRun)
+    public void ShowResult();                    // 붙은 런의 결과 화면(런 없으면 아무것도 안 함)
+    public bool ContinueRun();                   // 타이틀 "이어하기": GameHost.ContinueRun → 게임 화면 + Session.Start 결과 재생 → true. 불러오기 실패 → 타이틀에 안내·삭제 버튼, false
+    public void DeleteSave();                    // 타이틀 "저장 삭제": 기록 없이 지움(F-019 AC-07)
+    public void ToggleRecords();                 // 타이틀 "기록": title-records 패널 열기/닫기(창이 아님 — WindowId.Records 쓰지 않음)
+    public void OpenSettings();                  // 타이틀 "설정": WindowId.Settings가 등록돼 있으면 연다(P15), 아니면 아무것도 안 함
+}
+
+public sealed class LogWindow : IWindow          // 전체 로그(F-024 "L로 전체 100줄", log-full) — WindowId.Log, Order 400, IsModal true(열려 있으면 모든 입력을 먹음 — 시각이 흐르지 않음)
+{                                                // 열기: L(InputMapper → WindowHost) 또는 hud-log 클릭. 닫기: Esc·L·Enter·btn-log-close. ↑W·Num8 / ↓S·Num2 한 줄, 휠 3줄
+    public const string TitleText, CloseText, HintText;
+    public LogWindow(AppServices services);
+    public int Scroll { get; }                   // 아래로 숨긴 줄 수(0 = 최신이 맨 아래)
+    public int PageLines { get; }                // 본문에 들어가는 줄 수(보수적 줄 높이 UiLayout.LogLineHeight)
+    public int ShownLines { get; }
+    public void ScrollBy(int lines);             // + 오래된 쪽, − 최신 쪽, 로그 범위로 자름
+    // Visible = IsOpen && 세션 있음. 본문은 UiStyles.LogBody Label 하나(최신 줄이 잘리지 않음, 리뷰 016 R-4). 긴 줄은 오른쪽이 잘린다(리뷰 016 W-8 — 받아들인 절충)
+}
+
+public sealed class IconResolver                 // UiRoot.IconSource 구현: SpriteBank 그림, 없으면 SpriteBank.Placeholder(16, 색, 첫 글자) — 생물은 속성 색, 속성 아이콘은 그 속성,
+{                                                //   상태 아이콘은 IconColorHex, 그 밖 회색. 특정 그림 데이터에 기대지 않음
+    public const string CreaturePrefix = "creature_", ElementPrefix = "icon_element_", StatusPrefix = "icon_status_", ItemPrefix = "item_";
+    public const int PlaceholderSize = 16;
+    public IconResolver(SpriteBank bank, Func<ContentDb> content);   // bank null → ArgumentNullException
+    public Sprite Resolve(string key);           // null → null, 모르는 Id에도 던지지 않음
+    public void PlaceholderLook(string key, out Color32 fill, out char letter);   // 순수(시험)
+}
+// 그 밖의 P14 공개 타입은 구현 재량(계약 아님 — 이름·문구가 바뀔 수 있음): 레이어 TitleScreen·StarterScreen·GameScreen·ResultScreen·HudLayer, 문구·계산 HudTexts·ScreenTexts,
+// 색 UiPalette, 스킨 UiSkin(IUiSkin 구현 — TextureCount·StyleCount·Releases·TextureNamed는 시험용). ScreenPoses는 internal(ShotPose.Prepare 전용, CODING_CONVENTION §1.2).
 ```
 
 - **설정 적용(리뷰 014 contract-06)**: `GameApp`의 설정 적용은 private이고 Boot·`AttachHost`에서만 돈다. P15 설정 창은 `GameHost.UpdateSettings(new Settings(…))`로 저장한 뒤 **스스로** 적용한다: `Services.Sound.SetVolumes(bgm, sfx)`, `Services.Player.MoveSeconds = fast ? EventPlayer.FastMoveSeconds : EventPlayer.NormalMoveSeconds`, 전체 화면 `Screen.fullScreen = full`(지금 Runtime 어디에서도 `Settings.Fullscreen`을 적용하지 않는다 — P15 몫). 공개 `GameApp.ApplySettings()`가 필요하면 P12 파일 변경이므로 계약 변경 요청으로 한다.
@@ -2758,7 +2908,17 @@ public static class UiLayout                     // 순수 함수(프레임·화
 - **PlayMode 시험 규칙(리뷰 002 M-12)**: 앱은 `GameApp.Boot(AppOptions.ForTests(store))`로 만들고 `TearDown`에서 `GameApp.Shutdown()`(W2-03 — `using System; using UnityEngine;` 파일에서 맨 `Object`는 CS0104이므로 직접 파괴하지 않음). 진행은 `ProcessFrame(frame, dt)`(키 없는 프레임은 `InputFrame.Empty`)·`EventPlayer.FinishAll()`. `Boot`·`AttachHost`·`Ui.Click` 뒤에는 이미 `Ui.Refresh()`가 불렸으므로 바로 `Find`할 수 있다(W2-04). 그 밖의 경로(직접 `Host.Submit` 등)로 상태를 바꿨으면 `ProcessFrame(InputFrame.Empty, 0f)` 한 번 뒤에 단언한다. 저장 상태가 필요한 AC(이어하기 버튼, 이어할 수 없는 저장 F-019 AC-06·07)는 `MemorySaveStore`에 `WriteRun(…)`으로 미리 넣고 `Boot`. 런 상태가 필요한 AC(결과 화면, 가방, 보스 막대)는 `ScenarioBuilder`(Core `Testing`, 공개) → `GameHost.Attach(session, store)` → `AttachHost`. 화면 상태 단언은 `Services.Ui.Find(name)`·`Click(name)`·`Text`, 규칙 상태 단언은 `World`. 실제 `persistentDataPath`를 쓰는 시험 금지(`FileSaveStore` 시험은 임시 폴더).
 - **HUD 배치 시험(F-024 AC-02, M-13)**: `UiLayout.Hud(w, h)`를 (1920, 1080), (1280, 720), (1024, 720), (1280, 800), (1024, 768)에서 불러 ① 모든 사각형이 `[0, w] × [0, h]` 안, ② `ParentOf`가 null인 항목끼리 겹침 없음, ③ 자식은 부모 안. `UiRoot`의 HUD 레이어는 반드시 이 함수의 사각형을 그대로 쓴다(리뷰가 코드로 확인).
 - **이벤트 → 효과음 ID**(P12 `SoundBoard.SfxFor` — 이 표의 유일한 구현, P13 데이터 = `MediaValidator.RequiredSounds`): 주인공 `CreatureMoved(Step)` → `sfx_move`, `AttackResolved` 명중 → `sfx_hit`(Effectiveness ≥ 150 → `sfx_hit_strong`), 빗나감 → `sfx_miss`, `CommandRejected` → `sfx_reject`, `LeveledUp` → `sfx_level_up`, `Evolved` → `sfx_evolve`, `RecruitAttempted` 성공/실패 → `sfx_recruit_ok`/`sfx_recruit_fail`, `ItemPickedUp`·`ItemUsed` → `sfx_item`, `FloorEntered` → `sfx_stairs`. 배경음: 지역 `MusicId`(`bgm_moss`·`bgm_kiln`), 보스 층 `bgm_boss`. 한 단계에서 같은 효과음은 한 번(F-024 AC-07).
-- **UI 항목 이름**(`UiItem.Name`, PlayMode 시험이 `Services.Ui.Find(name)`으로 찾음): 화면 `screen-title`, `screen-starter`, `screen-game`, `screen-result`, `screen-error`(P12); 타이틀 버튼 `btn-new-run`, `btn-continue`, `btn-delete-save`, `btn-records`, `btn-settings`; HUD `hud-party`, `hud-member-0..2`, `hud-light`, `hud-exp`, `hud-floor`, `hud-time`, `hud-bar`(아래 줄: `hud-moves`·`hud-mode`를 담음), `hud-moves`, `hud-move-1..3`, `hud-mode`, `hud-log`, `hud-boss`; 결과 `result-outcome`, `result-floor`, `result-hero`, `result-time`, `result-ally`, `result-cause`, `result-seed`, `btn-retry`, `btn-title`; 창 `win-bag`, `bag-slot-0..15`, `win-item-menu`, `win-party`, `modal-item-choice`, `modal-learn`, `modal-release`, `menu-esc`, `win-settings`, `panel-info`, `toast-guide`, `log-full`.
+- **UI 항목 이름**(`UiItem.Name`, PlayMode 시험이 `Services.Ui.Find(name)`으로 찾음 — P14 상수는 `UiNames`):
+  - 화면: `screen-title`, `screen-starter`, `screen-game`(P14 게임 화면에서는 클릭을 통과시키는 빈 전체 화면 Label), `screen-result`, `screen-error`(P12).
+  - 타이틀(P14): `title-logo`, `title-sub`, `title-message`(이어할 수 없는 저장·이어하기 실패 안내 한 줄), 버튼 `btn-continue`(이어할 수 있는 저장) 또는 `btn-delete-save`(같은 칸), `btn-new-run`, `btn-records`(기록 패널 열기/닫기), `btn-settings`(설정 창이 등록됐을 때만 켜짐), 패널 `title-records`(프로필 요약 + 최근 10런 — 창이 아님), `title-footer`.
+  - 스타터 선택(P14): `starter-heading`, `starter-card-0..2`, `starter-name-0..2`, `starter-info-0..2`, `btn-starter-0..2`(`ContentDb.Starters` 순), `btn-starter-back`; **새 런 확인 모달은 스타터 화면 소유**: `modal-new-run`, `btn-new-run-ok`, `btn-new-run-cancel`(모달이 열려 있으면 그 아래 버튼은 꺼짐). 흐름은 AD-45 ①: `btn-new-run` → `screen-starter`(모달 없음) → `btn-starter-i` → (`SaveStatus == SaveSlotStatus.Resumable`이면) `modal-new-run`.
+  - HUD: `hud-party`, `hud-member-0..2`, `hud-light`, `hud-exp`, `hud-floor`, `hud-time`, `hud-bar`(아래 줄: `hud-moves`·`hud-mode`·`hud-btn-*`를 담음), `hud-moves`, `hud-move-1..3`, `hud-mode`, `hud-btn-wait`·`hud-btn-rest`·`hud-btn-search`(Core 명령)·`hud-btn-bag`·`hud-btn-menu`(P15 창 — 등록 전에는 꺼짐), `hud-log`(클릭 → 전체 로그), `hud-boss`(P15가 그림 — P14는 사각형만 예약).
+  - 결과: `screen-result` 위 `result-panel`(카드), `result-outcome`, `result-floor`, `result-hero`, `result-time`, `result-ally`, `result-cause`, `result-seed`, `btn-retry`, `btn-title`.
+  - 전체 로그(P14 `LogWindow`): `log-full`, `btn-log-close`.
+  - 창(P15): `win-bag`, `bag-slot-0..15`, `win-item-menu`, `win-party`, `modal-item-choice`, `modal-learn`, `modal-release`, `menu-esc`, `win-settings`, `panel-info`, `toast-guide`.
+- **모달 아래 HUD(리뷰 016 R-3, AD-45 ⑤)**: `WindowHost.AnyModalOpen`이면 HUD 버튼(기술·아래 바·초상화·`hud-log`)은 모두 `Enabled = false`이고 HUD 명령도 보내지 않는다 — IMGUI는 그리기 순서상 먼저 그린 버튼(HUD 200)에 클릭을 주기 때문. P15 모달도 이 규칙에 기댄다. 런이 끝났거나 게임 화면이 아니면 HUD 명령은 무시(AD-41).
+- **게이지(AD-45 ④)**: HUD 빛·경험치·HP와 P15 보스 막대는 `UiItems.AddMeter`로 만든다(`Bar.Text`를 쓰지 않음 — `UiRoot`는 그것을 스킨 없이 그림). `IUiSkin`은 넓히지 않는다.
+- **가짜 저장(리뷰 016 계약 8)**: P10 전에는 붙인 호스트에 가짜 `IRunPersistence`를 쓴 PlayMode 시험을 받아들였다. P10 뒤 F-019 시험(P15)은 실제 `MemorySaveStore.WriteRun` + `Boot`를 쓴다.
 - **ShotTour 장면 이름**: `board`(P12 임시 진입 1층), `title`·`starter`·`game`·`result`(P14), `bag`·`info`(P15). 결과 장면은 `ScenarioBuilder`로 끝낸 런을 `AttachHost`로 붙인다(시드·구성 고정).
 - 키 표는 F-024 그대로(`InputMapper`, 키 이름은 `GameKey`). Enter는 게임 화면에서 계단 위면 `Descend`, 창·커서가 열려 있으면 그 창이 먼저 먹는다. PlayMode 입력 시험(F-024 AC-01·07, F-022 AC-06, F-009 AC-15)은 `ProcessFrame(InputFrame.Key(GameKey.X), dt)`·`InputFrame.Click(cell)`로 넣는다.
 

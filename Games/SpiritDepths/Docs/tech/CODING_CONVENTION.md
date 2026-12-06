@@ -2,6 +2,7 @@
 
 > 담당: architect · 기준 태스크: SPIRITDEPTHS-002. 구조는 `ARCHITECTURE.md`, 시그니처는 `INTERFACE_CONTRACTS.md`(IC-xx), 자료 형식은 `DATA_STRUCTURE.md`(DS-xx).
 > 리뷰(code-reviewer)는 이 문서를 체크리스트로 쓴다.
+> **계약 동기화 5(SPIRITDEPTHS-032)**: §1.4 정적 배열·시험 전용 훅·위치 변경 규칙(리뷰 027 W-03·W-04·W-06, 리뷰 031), §1.9 칸별 색인, §3 `GameHost` 공개 메서드 목록·UI 관례(게이지·모달 아래 HUD·창 소유, AD-45)를 코드에 맞췄다.
 
 ## 1. Core (`Assets/Game/Core/`)
 
@@ -33,6 +34,9 @@
 ### 1.4 상태와 변경
 
 - **정적 가변 상태 금지**: `static` 필드는 `const` 또는 `static readonly` + 불변 값(읽기 전용 컬렉션)만. 캐시가 필요하면 `World` 인스턴스 필드(재사용 버퍼 포함).
+  - **`static readonly` 배열 금지**(리뷰 027 W-03 → SPIRITDEPTHS-031): 배열은 `readonly`여도 원소를 바꿀 수 있다. 표는 `IReadOnlyList<T>`(`Array.AsReadOnly`·`ReadOnlyCollection`)로 공개하거나, 뜨거운 경로에서 배열 인덱싱이 필요하면 **인스턴스** `private readonly T[]`를 생성자에서 한 번 만든다(`DistanceField`의 방향 오프셋). `static ReadOnlySpan<int> X => new int[] {…}`는 쓰지 않는다 — netstandard2.1/Mono에서는 byte·sbyte·bool 리터럴만 할당 없이 최적화되고 int는 읽을 때마다 할당한다.
+- **시험 전용 internal 훅**(SPIRITDEPTHS-031): 이름은 `…ForTests`로 끝내고(`World.CreatureIndexActiveForTests`·`CreatureIndexHitsForTests`, `DistanceField.GenerationForTests`·`JumpGenerationKeepingMarksForTests`), 상태가 아니다 — 저장·`WorldJson`·지문에 넣지 않고 규칙 코드는 읽지 않는다. 운영 경로 비용은 정수 증가 하나 정도까지(넘침은 `unchecked`, 시험은 증분만 비교). 훅 문서 주석은 실제 거부 조건과 같게 쓴다.
+- **위치는 `Creature.Pos` setter로만 바꾼다**(AD-43): setter가 `World.OnCreatureMoved`로 칸별 생물 색인·시야를 고친다. 생물은 `AddCreature`로만 넣고 `RemoveCreature`로만 뺀다. `Creature`의 위치 필드를 직접 쓰거나 생성 뒤 목록을 우회하는 코드는 색인을 깨뜨린다(P07·P08·P09 순간이동·P10 복원 포함).
 - 모든 게임 상태는 `World`에 있다. 행동 클래스(`IAiBrain`, `IMoveEffect`, `IItemEffect`, `IStatusBehaviour`, `IRoomPainter`, `IBossScript`, 리스너, 명령 처리기)는 **상태 없음** — 필드는 생성자에서 받은 불변 값만.
 - `World` 계열 타입의 공개 setter 금지(`{ get; internal set; }`). Runtime은 읽기만 한다.
 - **시험의 상태 설정(AD-21)**: 기본은 `ScenarioBuilder`·`SessionTestHooks`(공개). 예외: `Core/AssemblyInfo.cs`의 `InternalsVisibleTo("Core.Tests")`·`("SpiritDepths.Tests.EditMode")` 덕분에 **이 두 시험 어셈블리**는 internal 생성·변경 API(IC-07 목록: `World.CreateBlank`, `SetFloor`, `AddCreature`, `internal set` 등)를 쓸 수 있다. 쓰는 곳은 `ScenarioBuilder`보다 먼저 오는 작업(P01·P03)의 시험과, 공개 구성 API로 만들 수 없는 상태를 시험하는 경우뿐이다(이유를 주석에). PlayMode 시험·Runtime에는 internal 접근이 없다. 시험을 위해 공개 setter를 추가하지 않는다.
@@ -68,7 +72,8 @@
 
 ### 1.9 성능 (ARCHITECTURE §11)
 
-- 턴 루프·AI·시야·경로 같은 뜨거운 경로에서 LINQ·람다 캡처 할당·박싱·문자열 결합 금지. 재사용 버퍼는 `World`가 가진다 — BFS는 `World.PathBuffer`(IC-07, AD-38: 재진입 불가, 계산 도중의 정책 콜백에서 쓰지 않음).
+- 턴 루프·AI·시야·경로 같은 뜨거운 경로에서 LINQ·람다 캡처 할당·박싱·문자열 결합 금지. 재사용 버퍼는 `World`가 가진다 — BFS는 `World.PathBuffer`(IC-07, AD-38: 재진입 불가, 계산 도중의 정책 콜백에서 쓰지 않음). `DistanceField`의 통과·막힘 콜백은 현재 상태의 순수 함수로 쓴다(칸마다 많아야 한 번 불리고 횟수·순서는 계약이 아님, IC-06).
+- 칸의 생물은 `World.CreatureAt`으로 읽는다(현재 층 격자 안 O(1), AD-43). 뜨거운 경로에서 `World.Creatures`를 칸마다 훑지 않는다.
 - 시각 단계(`ITimePhase.Run`)는 소수 시각에도 불린다: 정수 턴 작업은 `t.IsWhole`을 먼저 보고, 할 일이 없는 시각에는 할당 없이 돌아간다(IC-08 호출 규칙, AD-42).
 - 시야는 캐시(위치·`TileGrid.Version`이 바뀔 때만 다시 계산). 야생의 "보인다"는 파티원 시야로 판정(AD-14).
 
@@ -91,14 +96,15 @@
 ## 3. Runtime (`Assets/Game/Scripts/`)
 
 - 네임스페이스 = 폴더: `SpiritDepths.Runtime`(Bootstrap), `.Systems`, `.Gameplay`, `.UI`(`UI/*` 하위 폴더 모두 `SpiritDepths.Runtime.UI`). asmdef는 `Scripts/SpiritDepths.Runtime.asmdef` 하나(추가 금지).
-- **규칙은 Core에만.** Runtime은 입력 읽기, 명령 만들기(`InputMapper`), 이벤트 재생, 그리기, 소리. Core 상태를 바꾸는 길은 `GameHost`의 공개 메서드(`NewRun`·`ContinueRun`·`Submit`·`Continue`·`StopAuto`·`SaveNow`·설정)뿐.
+- **규칙은 Core에만.** Runtime은 입력 읽기, 명령 만들기(`InputMapper`), 이벤트 재생, 그리기, 소리. Core 상태를 바꾸는 길은 `GameHost`의 공개 메서드(`NewRun`·`ContinueRun`·`Submit`·`Continue`·`StopAuto`·`SaveNow`·`CloseRun`·`DeleteSave`·설정 `UpdateSettings`)뿐. 화면 전환에 따른 저장·닫기는 P14 `ScreenFlow`가 맡는다(`ShowTitle`·`ShowStarter` = 진행 중인 런 `SaveNow` + `CloseRun`, AD-45) — `SaveNow`를 부르는 Runtime 코드는 `ScreenFlow`와 `GameApp`의 창 닫기(`Application.wantsToQuit`) 둘뿐이다(P15 "저장하고 타이틀로"는 `ShowTitle()`만).
 - 연출 시간·트윈·애니메이션 콜백에서 Core를 부르지 않는다(자동 행동의 `Continue`는 `GameApp`이 재생이 끝난 뒤 다음 프레임에 부름). 연출이 어떻게 되든 규칙 결과는 같다.
 - **`Update`는 `GameApp` 하나.** 다른 컴포넌트는 `Tick(float dt)`/`Refresh()`를 공개하고 `GameApp`이 정한 순서로 부른다. `Time.deltaTime`을 읽는 곳은 `GameApp.Update` 한 곳.
 - 정적 상태: `GameApp.Current`(시험 접근점)만 허용. 그 밖 static 가변 필드 금지(글꼴도 정적 캐시 없이 `UiRoot`가 가짐).
 - **`UnityEngine`·`System`과 겹치는 타입 이름 금지(AD-20)**: Runtime 파일은 보통 `using System; using UnityEngine;`와 Core 네임스페이스를 함께 쓰므로 `Grid`·`AppContext`·`Event`·`Light`·`Time`·`Random`·`Object`·`Cursor`·`Debug` 같은 이름의 타입을 Core·Runtime에 만들지 않는다(CS0104). 이미 있는 Core 이름과 Unity 이름이 부딪히면 그 파일에서 별칭을 쓴다. 파괴는 `MonoBehaviour` 안에서 상속된 `Destroy(…)`, 그 밖(시험·정적 메서드·일반 클래스)에서는 `UnityEngine.Object.Destroy(…)`로 쓴다(맨 `Object`는 `System.Object`와 CS0104, W2-03).
 - 씬·프리팹 YAML 금지. 오브젝트는 코드로 만든다. `Bootstrap.cs`는 템플릿에 `GameApp.Boot(AppOptions.Default())` 한 줄만 추가(P12). 앱을 만드는 길은 `GameApp.Boot` 하나(IC-18).
 - 입력: 레거시 Input Manager만, 읽는 곳은 `InputReader` 하나(`InputFrame`으로 넘김). `com.unity.inputsystem` 쓰지 않음. 런이 끝나면(`SessionState.RunEnded`) 게임 키·클릭·창 키를 Core에 보내지 않는다(`InputMapper.AcceptsGameInput`, AD-41).
-- UI: **IMGUI, 코드로 구성**(AD-11 개정). `OnGUI`는 `UiRoot` 하나뿐이고 `UiItem` 목록을 그리기만 한다. 화면·HUD·창은 `IUiLayer.Build`에서(= `OnGUI` 밖, `UiRoot.Refresh` 때) 항목을 만든다. `GUILayout` 금지 — 사각형은 `UiLayout`(P14) 순수 함수에서. 버튼 동작은 `UiItem.OnClick` 하나다. OnGUI의 `GUI.Button`은 눌린 **항목을 기억만** 하고(`UiRoot.Press`) 다음 `ProcessFrame` 처음에 `UiRoot.RunPendingPress()`가 실행한다(W3-08 — 항목이 다시 만들어졌으면 이름·종류·사각형·글자가 같은 항목, 그래서 이름 없는 버튼도 동작). 시험은 `UiRoot.Click(name)`(이름 있는 버튼)이나 `Press` + 프레임으로 같은 길을 쓴다. `OnGUI` 안에서 항목 목록을 바꾸지 않는다(IC-18). 스타일은 `UiItem.Style` 번호 + `UiRoot.Skin`(`IUiSkin`, AD-32). 항목 `Name`은 IC-18 표(시험이 찾음). 문자열은 상태가 바뀔 때만 다시 만든다. UI Toolkit(`UIDocument`·`PanelSettings`·UXML·USS)은 쓰지 않는다.
+- UI: **IMGUI, 코드로 구성**(AD-11 개정). `OnGUI`는 `UiRoot` 하나뿐이고 `UiItem` 목록을 그리기만 한다. 화면·HUD·창은 `IUiLayer.Build`에서(= `OnGUI` 밖, `UiRoot.Refresh` 때) 항목을 만든다. `GUILayout` 금지 — 사각형은 `UiLayout`(P14) 순수 함수에서. 버튼 동작은 `UiItem.OnClick` 하나다. OnGUI의 `GUI.Button`은 눌린 **항목을 기억만** 하고(`UiRoot.Press`) 다음 `ProcessFrame` 처음에 `UiRoot.RunPendingPress()`가 실행한다(W3-08 — 항목이 다시 만들어졌으면 이름·종류·사각형·글자가 같은 항목, 그래서 이름 없는 버튼도 동작). 시험은 `UiRoot.Click(name)`(이름 있는 버튼)이나 `Press` + 프레임으로 같은 길을 쓴다. `OnGUI` 안에서 항목 목록을 바꾸지 않는다(IC-18). 스타일은 `UiItem.Style` 번호 + `UiRoot.Skin`(`IUiSkin`, AD-32). 항목 `Name`은 IC-18 표(시험이 찾음, P14 상수 `UiNames`). 문자열은 상태가 바뀔 때만 다시 만든다. UI Toolkit(`UIDocument`·`PanelSettings`·UXML·USS)은 쓰지 않는다.
+- UI 관례(AD-45): **게이지**는 `UiItems.AddMeter`(Bar + `FillRect` 채움 Panel + 그림자·글자 Label — `Bar.Text`를 쓰지 않음). **모달 창이 열려 있으면 그 아래 레이어의 버튼은 `Enabled = false`**(IMGUI는 먼저 그린 버튼에 클릭을 줌). 모달 창은 열려 있는 동안 모든 입력을 먹는다(`IWindow.IsModal`). 창 Id는 한 작업만 등록한다(`WindowId.Log` = P14, 나머지 = P15, `Records` = 예약 — IC-18). 하위 사각형은 이름 있는 부모 사각형 안에서 `UiLayout.Px`로 계산한다.
 - `Physics`·`Physics2D`·Collider·Rigidbody 금지. 칸 ↔ 화면 변환은 `BoardView` 한 곳.
 - `Resources.Load`는 `ContentBoot`·`SpriteBank`·`SoundBoard`에서만. 만든 `Texture2D`·`Sprite`·`AudioClip`·`Font`(KoreanFont)는 만든 컴포넌트가 `OnDestroy`에서 `Destroy`. 스킨 텍스처·`GUIStyle`은 `IUiSkin` 구현이 `OnGUI` 안에서 처음 만들고 `Release()`에서 놓는다 — `Release()`는 `UiRoot`가 `OnDestroy`와 스킨 교체 때 부른다(AD-32).
 - 소리: `AudioSource`는 `SoundBoard`만 만든다. 소리 실패(장치 없음·합성 예외)는 조용히 무음으로(경고 한 번).

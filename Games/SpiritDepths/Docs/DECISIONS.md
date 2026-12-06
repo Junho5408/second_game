@@ -72,3 +72,9 @@
 | 2026-12-06 | ExpGainedEvent.ExpAfter = 레벨업·동료 상한 적용 전 값(최대 레벨이면 0)을 계약으로 확정(AD-46 ③) | 리뷰 010 W-8, QA 010 관찰 | architect + Orchestrator |
 | 2026-12-06 | IC-17 MediaException.SpriteId 이름 유지(그림이 아닌 소리 ID에도 쓰이나 이름 변경 비용 > 이득) | 계약 동기화 5(032) | architect |
 | 2026-12-06 | AD-44 후속 ①②(SPIRITDEPTHS-033) 완료: 야생 StepToward 막힘 칸 스냅숏 + 배회 후보 걷기 성분 캐시(grid 객체·TileGrid.Version 키). 모두 깬 Debug 걸음당 ≤0.2 ms(부하 시 0.21 1회), 행동 바이트 동일(c59a1cd 기준값 20시드×2000걸음). 규칙·재선택 빈도(③)는 바꾸지 않음. 불변식: 지형 변경은 반드시 TileGrid.SetTile(Version 증가) | 리뷰 033 APPROVED_WITH_WARNINGS | Orchestrator |
+| 2026-12-06 | AD-47: LightChanged는 값이 바뀐 정수 시각·열매(항상)에만, 빛 0에서는 없음(코드 유지, IC-05 갱신) | 리뷰 011 W-3, 기획 034 (g) | architect + Orchestrator |
+| 2026-12-06 | AD-48: Rules/Survival은 Map(읽기·SetTile)에 의존 가능, 열매 효과는 Survival 소유 | 리뷰 011 W-5 | architect |
+| 2026-12-06 | AD-49: 비밀 문 공개는 TrapRules.Reveal과 지도 부적이 각각 구현(Items→Traps 의존 금지, 맞는 RevealReason 없음). 순서 SetTile(Door)→TileChanged→SecretDoorRevealed 고정. 세 번째 사용처가 생기면 Rules/Movement 공유 도우미 | 리뷰 011 W-5, 036 | architect |
+| 2026-12-06 | AD-50: 모든 지형 변경은 TileGrid.SetTile(Version 증가) — 시야·DistanceField 지형 스냅숏이 의존. 막힘 스냅숏 수명은 다음 BeginBlockedSnapshot까지 | 리뷰 033 contract-01/02 | architect |
+| 2026-12-06 | AD-51: 시험에서 Assert.GreaterOrEqual/LessOrEqual 허용(Unity CI 47587431517·47594091454에서 이미 통과) | 리뷰 011 W-6 | architect |
+| 2026-12-06 | AD-52: 시험 표기 Spring 추가(037), F-024 AC-08은 ScenarioBuilder.Light(1) + AppRig.Attach로 구성 | 기획 034 | architect |

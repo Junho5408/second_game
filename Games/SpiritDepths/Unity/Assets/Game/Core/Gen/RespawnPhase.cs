@@ -16,7 +16,9 @@ namespace SpiritDepths.Core.Gen
     /// floor-like cells without creature or trap, outside party sight, at walking distance ≥ respawnMinWalk from the hero
     /// (a cell the hero cannot reach has walking distance ∞ and is a candidate too — R-021 as written, review R1). No cell → nothing happens and no card is drawn. Otherwise, from the Progress stream in this
     /// order: species = floor spawn deck draw, level = floor range (SpawnRules.WildLevel), cell = uniform pick. The wild is
-    /// "wandering", next action = t + 1.0; event CreatureSpawned(Respawn); FloorState.RespawnsDone + 1. Stateless.
+    /// "wandering", next action = t + 1.0; event CreatureSpawned(Respawn); FloorState.RespawnsDone + 1. At the creature Id
+    /// limit (<see cref="World.MaxNextCreatureId"/>, edited saves only — SPIRITDEPTHS-041) the draws and rolls happen and
+    /// RespawnsDone still counts the check, but no wild is added and no event is emitted. Stateless.
     /// </summary>
     public sealed class RespawnPhase : ITimePhase
     {
@@ -42,6 +44,7 @@ namespace SpiritDepths.Core.Gen
             Pos cell = cells[w.Progress.Below(cells.Count)];
             Creature c = SpawnRules.CreateWild(w, species, level, cell, WildAiState.Wandering, t, false);
             f.RespawnsDone++;
+            if (c == null) return; // creature Id limit reached (World.AddCreature)
             w.Emit(new CreatureSpawnedEvent(t, c.Id, c.SpeciesId, Side.Wild, cell, SpawnReason.Respawn));
         }
 

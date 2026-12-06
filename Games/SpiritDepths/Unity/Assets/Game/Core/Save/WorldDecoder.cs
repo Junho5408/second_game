@@ -41,10 +41,10 @@ namespace SpiritDepths.Core.Save
         /// <summary>
         /// Largest saved <c>nextCreatureId</c> (DS-20 값 범위, QA 012 BUG-2): 2^30. Creature creation is rate-limited by game
         /// time (respawns, summon cooldowns, ten generated floors) and game time ends at int.MaxValue quarters, so a run hands
-        /// out far fewer ids than this; the other half of the int range is headroom no step can use up (World.AddCreature
-        /// does not guard the counter).
+        /// out far fewer ids than this. The engine stops at the same value: World.AddCreature adds nothing at
+        /// <see cref="World.MaxNextCreatureId"/> (SPIRITDEPTHS-041), so a save at the limit is saved again after play.
         /// </summary>
-        internal const int MaxNextCreatureId = 1 << 30;
+        internal const int MaxNextCreatureId = World.MaxNextCreatureId;
 
         /// <summary>
         /// Largest saved <c>perm[]</c> and <c>override[]</c> value (engine limit <see cref="World.MaxStatBoost"/>, review 012

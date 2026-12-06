@@ -15,7 +15,8 @@ namespace SpiritDepths.Core.Rules.Boss
     /// direction order (<see cref="BossSteps.FreeNeighbours"/>): summon, hunting (last seen = a visible party member's cell,
     /// else its own — R-017 ①/③), next action = now + 1.0 (<see cref="SpawnRules.CreateWild"/>), CreatureSpawned(Summon).
     /// <see cref="CanUse"/> is false when the summons are at the cap or no neighbour is free — the move is then unusable (no
-    /// cooldown starts, R-026). Stateless.
+    /// cooldown starts, R-026). At the creature Id limit (<see cref="World.MaxNextCreatureId"/>, edited saves only —
+    /// SPIRITDEPTHS-041) the remaining summons are not placed (the move is still used). Stateless.
     /// </summary>
     public sealed class SummonMoveEffect : IMoveEffect
     {
@@ -37,6 +38,7 @@ namespace SpiritDepths.Core.Rules.Boss
             for (int i = 0; i < n && i < cells.Count; i++)
             {
                 Creature c = SpawnRules.CreateWild(w, effect.SpeciesId, effect.Level, cells[i], WildAiState.Hunting, w.Now, true);
+                if (c == null) break; // creature Id limit reached (World.AddCreature): no later one fits either
                 Perception.BecomeHunting(w, c, null); // already hunting: only the last seen cell, no event
                 w.Emit(new CreatureSpawnedEvent(w.Now, c.Id, c.SpeciesId, c.Side, c.Pos, SpawnReason.Summon));
             }

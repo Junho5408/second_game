@@ -49,6 +49,14 @@ namespace SpiritDepths.Core.State
         internal const int FirstCreatureId = 1;
 
         /// <summary>
+        /// Engine limit of the creature Id counter (SPIRITDEPTHS-041, DS-20 "nextCreatureId 상한"): 2^30. The last Id handed out
+        /// is 2^30 − 1; at the limit <see cref="AddCreature"/> adds nothing and returns null, so the counter never passes the
+        /// save decoder's bound (WorldDecoder.MaxNextCreatureId). Legal play stays far below (creature creation is bound by
+        /// game time: fewer than 10^8 Ids a run).
+        /// </summary>
+        internal const int MaxNextCreatureId = 1 << 30;
+
+        /// <summary>
         /// Engine limit of a creature's current HP (SPIRITDEPTHS-041, review 040 W-3): 2^30. Every rule that raises HP above
         /// what it was (level-up, evolution, the sturdy dew, <c>GrowthRules.SetLevel</c>) stops here, and the save decoder
         /// accepts <c>hp</c> up to this value, so an edited save at the limit stays re-savable. Legal HP is far below: max HP
@@ -241,12 +249,15 @@ namespace SpiritDepths.Core.State
 
         /// <summary>
         /// Adds a creature with Id = NextCreatureId++ (party lists updated for Hero/Ally). HP defaults to the maximum.
-        /// A second hero → <see cref="InvalidOperationException"/>.
+        /// A second hero → <see cref="InvalidOperationException"/>. When the counter is at <see cref="MaxNextCreatureId"/>
+        /// (only an edited save gets there) nothing is added and the result is <b>null</b> — callers that use the creature
+        /// skip it (SPIRITDEPTHS-041: RespawnPhase, SummonMoveEffect; the floor builders ignore the result).
         /// </summary>
         internal Creature AddCreature(CreatureInit init)
         {
             if (init == null) throw new ArgumentNullException(nameof(init));
             if (init.Side == Side.Hero && Hero != null) throw new InvalidOperationException("the world already has a hero (#" + Party.HeroId + ")");
+            if (_nextCreatureId >= MaxNextCreatureId) return null;
             var c = new Creature(this, _nextCreatureId, init);
             _nextCreatureId++;
             _creatures.Add(c);

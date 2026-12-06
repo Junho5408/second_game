@@ -706,6 +706,93 @@ namespace SpiritDepths.Tests.Save
             AssertCorrupt(WithDeckCounters(save, CategoryDeck, int.MaxValue - 1, 1), "below the limit the relation still holds");
         }
 
+        // ---- nextCreatureId: World.AddCreature hands out no Id past the decoder limit (2^30) ----
+
+        private static string WithNextCreatureId(World w, long next) => EditedSave(w, "nextCreatureId", N(next));
+
+        [Test]
+        public void S041_NextCreatureIdDecoderLimitIsTheEngineLimit()
+        {
+            World w = SmallRun().World;
+            Assert.AreEqual(World.MaxNextCreatureId, DecoderLimit(v => WithNextCreatureId(w, v), w.NextCreatureIdPeek, int.MaxValue));
+            Assert.AreEqual(1 << 30, World.MaxNextCreatureId);
+        }
+
+        [TestCase(0, TestName = "S041_RespawnsAtTheNextCreatureIdLimit_SpawnNothingAndAreSavedAgain")]
+        [TestCase(1, TestName = "S041_RespawnsOneBelowTheNextCreatureIdLimit_SpawnOnceAndAreSavedAgain")]
+        public void S041_RespawnsNearTheNextCreatureIdLimit(int below)
+        {
+            // W-8's floor: every respawn check finds "too few" wilds, so each one draws, rolls and wants to add a wild.
+            GameSession s = ScenarioBuilder.FromNewRun(Db, 3, "sparknut", 2, DefaultRules).Build();
+            new PutSpec(s.World.Hero.Id, s.World).Stats(100000, null, 1000, null);
+            s.World.Floor.InitialWildCount = 99;
+            int next = World.MaxNextCreatureId - below;
+            GameHost h = ContinueFrom(WithNextCreatureId(s.World, next), out LoadResult r, out _);
+            Assert.IsTrue(r.Ok, r.Message);
+            World w = h.Session.World;
+            int creatures = w.Creatures.Count;
+            var spawned = new List<CreatureSpawnedEvent>();
+            for (int i = 0; i < 400 && w.Floor.RespawnsDone < 2; i++)
+            {
+                StepResult step = h.Submit(Command.Wait());
+                Assert.IsTrue(step.Accepted, "wait " + i);
+                spawned.AddRange(Of<CreatureSpawnedEvent>(step.Events));
+            }
+            Assert.AreEqual(2, w.Floor.RespawnsDone, "premise: two respawn checks ran (each counts, created or not)");
+            Assert.AreEqual(below, spawned.Count, "only the Ids below the limit are handed out");
+            foreach (CreatureSpawnedEvent e in spawned) Assert.IsNotNull(w.Get(e.Id), "a spawn event names a real creature");
+            Assert.AreEqual(World.MaxNextCreatureId, w.NextCreatureIdPeek, "the counter stops at the limit");
+            Assert.LessOrEqual(w.Creatures.Count, creatures + below);
+            SaveAndContinue(h.Session, "respawns at the nextCreatureId limit");
+        }
+
+        [TestCase(0, TestName = "S041_SummonAtTheNextCreatureIdLimit_SummonsNothingAndIsSavedAgain")]
+        [TestCase(1, TestName = "S041_SummonOneBelowTheNextCreatureIdLimit_SummonsOneAndIsSavedAgain")]
+        public void S041_SummonNearTheNextCreatureIdLimit(int below)
+        {
+            // BossTests F018_AC03's shape without summons: the phase-2 moundmother's burrow_call wants to place two.
+            ScenarioBuilder b = Builder().Room(20, 12);
+            b.Hero("sparknut", 1, 2, 2);
+            PutSpec boss = b.Put("moundmother", 1, Side.Wild, 10, 7).Phase(2).Hp(80).Hunting(2, 2);
+            GameSession s = b.Build();
+            GameHost h = ContinueFrom(WithNextCreatureId(s.World, World.MaxNextCreatureId - below), out LoadResult r, out _);
+            Assert.IsTrue(r.Ok, r.Message);
+
+            StepResult step = h.Submit(Command.Wait());
+
+            Assert.IsTrue(step.Accepted);
+            Assert.IsTrue(Of<MoveUsedEvent>(step.Events).Exists(e => e.UserId == boss.Id && e.MoveId == "burrow_call"),
+                "premise: the boss used burrow_call");
+            List<CreatureSpawnedEvent> spawned = Of<CreatureSpawnedEvent>(step.Events);
+            Assert.AreEqual(below, spawned.Count, "only the Ids below the limit are handed out");
+            foreach (CreatureSpawnedEvent e in spawned) Assert.IsNotNull(h.Session.World.Get(e.Id));
+            Assert.AreEqual(World.MaxNextCreatureId, h.Session.World.NextCreatureIdPeek);
+            SaveAndContinue(h.Session, "summon at the nextCreatureId limit");
+            for (int i = 0; i < 10 && !h.Session.World.Run.Ended; i++) h.Submit(Command.Wait());
+            if (!h.Session.World.Run.Ended) SaveAndContinue(h.Session, "the fight goes on at the limit");
+        }
+
+        [TestCase(1, TestName = "S041_DescendToANormalFloorAtTheNextCreatureIdLimit_HasNoWildsAndIsSavedAgain")]
+        [TestCase(4, TestName = "S041_DescendToABossFloorAtTheNextCreatureIdLimit_HasNoBossAndIsSavedAgain")]
+        public void S041_DescendAtTheNextCreatureIdLimit(int from)
+        {
+            // Accepted (DECISIONS 2026-12-06, 041): a boss floor reached at the limit has no boss — only an edited save gets there.
+            GameSession s = ScenarioBuilder.FromNewRun(Db, 3, "sparknut", from, DefaultRules).Build();
+            GameHost h = ContinueFrom(WithNextCreatureId(s.World, World.MaxNextCreatureId), out LoadResult r, out _);
+            Assert.IsTrue(r.Ok, r.Message);
+            StepResult step = DescendNow(h);
+            World w = h.Session.World;
+            Assert.AreEqual(from + 1, w.Floor.Number);
+            Assert.AreEqual(from == 4 ? FloorKind.Boss : FloorKind.Normal, w.Floor.Kind, "premise: the floor kind");
+            Assert.IsNotNull(w.Hero, "the party arrives");
+            foreach (Creature c in w.Creatures) Assert.AreNotEqual(Side.Wild, c.Side, "no wild (and no boss) past the limit");
+            Assert.AreEqual(World.MaxNextCreatureId, w.NextCreatureIdPeek);
+            Assert.IsEmpty(Of<CreatureSpawnedEvent>(step.Events));
+            SaveAndContinue(h.Session, "floor " + w.Floor.Number + " at the nextCreatureId limit");
+            for (int i = 0; i < 5; i++) Assert.IsTrue(h.Submit(Command.Wait()).Accepted, "the run plays on: wait " + i);
+            SaveAndContinue(h.Session, "after waiting on floor " + w.Floor.Number);
+        }
+
         // =====================================================================================
         // Round-3 leftovers
         // =====================================================================================

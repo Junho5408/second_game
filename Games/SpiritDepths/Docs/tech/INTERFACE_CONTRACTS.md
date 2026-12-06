@@ -1790,8 +1790,8 @@ public static class SurvivalRules    // Rules.Survival
 //     시각이 balance.lightOutHpInterval(5)의 배수면 빛 꺼짐 피해 — 빛이 방금 0이 된 그 시각도 포함(R-011 "판정 시점", F-016 AC-12).
 //   RegenPhase(정수 시각, regenInterval(10)의 배수만): 파티 순서로 살아 있고 최대 HP 미만인 파티원마다 max(1, floor(최대 × regenPct / 100)) 회복(HpCause.NaturalRegen).
 //     빛 0이면 주인공만 건너뜀. 야생은 회복하지 않음. 같은 시각에 RegenPhase(200)가 LightPhase(300)보다 먼저(R-002 ① (b) → (c)).
-//   ShrineListener: **주인공만**, Tile.Spring 칸에 들어서면 SetTile(SpringDry) → TileChanged(SpringDry) → 파티 순서로 파티원마다(어디 있든) 최대 HP까지 회복
-//     (HpCause.Shrine, 이미 최대면 회복 사건 없음) → 나쁜 상태 모두 해제(RemoveReason.Shrine). 시각을 쓰지 않음(R-010 "샘터 빛샘", CONTENT §8).
+//   ShrineListener: **주인공만**, Tile.Spring 칸에 들어서면 SetTile(SpringDry) → TileChanged(SpringDry) → 파티 순서로 파티원마다(어디 있든) 차례로 — 쓰러진 파티원(Hp ≤ 0)은 건너뜀 — 최대 HP까지 회복
+//     (HpCause.Shrine, 이미 최대면 회복 사건 없음) → 그 파티원의 나쁜 상태 모두 해제(RemoveReason.Shrine), 그다음 파티원(전원 회복 뒤 전원 해제가 아님). 시각을 쓰지 않음(R-010 "샘터 빛샘", CONTENT §8).
 //   FruitEffect(ItemEffects "glow_fruit"·"small_glow_fruit"): 대상 없음 또는 주인공(Id·칸)만, 그 밖 → InvalidItemTarget. Apply = AddLight(item.params.light).
 // AD-35: 빛이 꺼진 피해 = w.Rules.Combat.ApplyDamage(w, hero, 1, HpCause.Light, null, null, false).
 //        가시 함정 피해 = ApplyDamage(w, c, dmg, HpCause.Trap, null, trapId, false). 쓰러짐·패배·사인은 Combat과 Session이 한다 —
@@ -1805,7 +1805,7 @@ public static class TrapRules        // Rules.Traps
 }
 // **비밀 문 드러냄 순서(AD-49)** — 비밀 문을 여는 모든 곳이 따른다(지금 TrapRules.Reveal과 지도 부적 둘):
 //   grid.SetTile(cell, Tile.Door) → TileChangedEvent(cell, Door) → SecretDoorRevealedEvent(cell). 지도 부적은 층의 모든 비밀 문을 (y, x) 순으로 이렇게 열고
-//   숨은 함정은 드러내지 않는다(Reveal을 쓸 수 없는 이유). 세 번째 사용처가 생기면 Rules/Movement의 internal 도우미로 합친다(AD-49).
+//   숨은 함정은 드러내지 않는다(동작 설명). Reveal을 부르지 않는 이유: Items는 Rules/Traps(P09)를 참조할 수 없고(ARCHITECTURE §2.1), 맞는 RevealReason이 없다. 세 번째 사용처가 생기면 Rules/Movement의 internal 도우미로 합친다(AD-49).
 // MovementListeners: TrapTriggerListener(100, 파티원만), ManualDiscoveryListener(300, 주인공만, c.Pos 기준 (y,x) 순 d100 ≤ 25)
 // 순간이동 함정: TrapTriggerListener가 MovementRules.Teleport를 부른다 → 도착 칸에서 리스너 전체가 중첩으로 돌고 바깥 루프는 멈춘다(IC-09b 중단 규칙, AD-26)
 ```
@@ -2104,7 +2104,7 @@ public sealed class SessionTestHooks                             // session.Test
 | "야생 하나가 이미 쓰러져 없음" | `s.Testing.Remove(id)` |
 | "10층에서 벼락종게…" | `ScenarioBuilder.FromNewRun(db, 1, "sparknut", floor: 10).FindFirst("bellcrab").Hp(1).Phase(2)` |
 | "거부(사유)" | `Assert.AreEqual(RejectReason.X, r.Reject)` + 명령 전후 `Fingerprint()` 같음 |
-| [Unity] "`Light=1`인 런에서 …" (F-024 AC-08, AD-52) | PlayMode: `new ScenarioBuilder(db).RoomKnown(w, h).Light(1)` + `Hero(…)` → `AppRig.Attach(app, b)`(= `Build` → `GameHost.Attach(s, new MemorySaveStore())` → `GameApp.AttachHost`) → 기다리기마다 `app.ProcessFrame(InputFrame.Key(GameKey.Space), dt)` + `app.Services.Player.FinishAll()`. 새 API·훅 없음 |
+| [Unity] "`Light=1`인 런에서 …" (F-024 AC-08, AD-52) | PlayMode: `var b = new ScenarioBuilder(db).RoomKnown(w, h).Light(1);` + 따로 `b.Hero(…);`(`PutSpec`을 돌려줌) → `AppRig.Attach(app, b)`(= `Build` → `GameHost.Attach(s, new MemorySaveStore())` → `GameApp.AttachHost`) → 기다리기마다 `app.ProcessFrame(InputFrame.Key(GameKey.Space), dt)` + `app.Services.Player.FinishAll()`. 새 API·훅 없음 |
 
 ## IC-14 호스트·세이브·기록
 

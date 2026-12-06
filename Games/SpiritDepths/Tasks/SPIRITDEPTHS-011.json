@@ -1,6 +1,7 @@
 {
   "acceptance_criteria": [
-    "IC-10g 표면. `LampReviver`는 `revival_lamp.params.hpPct`를 읽음(AD-29). 설치 표시 `items`·`survival`·`traps`. AD-26 시험: 숨은 순간이동 함정을 밟음 → 원래 칸의 샘터·수동 발견 없음, 도착 칸 주변으로 수동 발견 d100이 (y, x) 순으로 한 번씩만(`Roll` 소비 수로 확인). **M3**: F-001 AC-01(빛 500·가방 {리본 1, 작은 빛열매 1} 부분), AC-06, AC-09; F-004 AC-10; F-005 AC-15(a); F-006 AC-13; F-007 AC-08; F-009 AC-12 둘째 문장(숨은 함정은 동료가 밟으면 발동, `_Part`); F-010 AC-07·09·14; F-011 AC-02(전체: 처치·드롭·아이템 사용이 다른 플레이 — `GenPreview`·`FromNewRun` 비교, Sim 아님); F-013 AC-03~10·12~20·23·24; F-014 AC-03~08; F-015 AC-07·09; F-016 AC-01~10; F-017 AC-01~08; F-023 AC-04·05·08. 아이템·함정 행동 ID 전부 등록"
+    "IC-10g 표면. `LampReviver`는 `revival_lamp.params.hpPct`를 읽음(AD-29). 설치 표시 `items`·`survival`·`traps`. AD-26 시험: 숨은 순간이동 함정을 밟음 → 원래 칸의 샘터·수동 발견 없음, 도착 칸 주변으로 수동 발견 d100이 (y, x) 순으로 한 번씩만(`Roll` 소비 수로 확인). **M3**: F-001 AC-01(빛 500·가방 {리본 1, 작은 빛열매 1} 부분), AC-06, AC-09; F-004 AC-10; F-005 AC-15(a); F-006 AC-13; F-007 AC-08; F-009 AC-12 둘째 문장(숨은 함정은 동료가 밟으면 발동, `_Part`); F-010 AC-07·09·14; F-011 AC-02(전체: 처치·드롭·아이템 사용이 다른 플레이 — `GenPreview`·`FromNewRun` 비교, Sim 아님); F-013 AC-03~10·12~20·23·24; F-014 AC-03~08; F-015 AC-07·09; F-016 AC-01~10; F-017 AC-01~08; F-023 AC-04·05·08. 아이템·함정 행동 ID 전부 등록",
+    "기획 보완 029의 새 AC 시험: F-023 AC-13(Travel 도착·자동 줍기 후 빛 꺼짐으로 런 종료 → AutoStopped(Arrived) 뒤 RunEnded), F-017 AC-09(늪 함정 Move 비용 2.0/빠른 종 1.0), F-023 AC-12의 줍기 부분"
   ],
   "agent": "developer",
   "base_commit": null,

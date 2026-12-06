@@ -15,11 +15,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Boss/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Save/"
   ],
-  "notes": [],
+  "notes": [
+    "verify_core 2768/2768 pass (baseline 2449). Sim filter 27/28: Qa008AiFuzzTests.AiFuzz_Sim_300RealFloors_300Steps_WithReplay fails because it snapshots move slots once per step and a spawned boss now enters phase 2 (R-026, new slots incl. burrow_call/molten_rain) and uses the new move in the same step; passes with BossPhaseListener disabled. Test is outside 012 scope (Qa/) - needs a qa fix task."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-012",
   "title": "P10 보스·저장·기록",
   "verification": [

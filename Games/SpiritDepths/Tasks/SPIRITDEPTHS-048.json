@@ -11,12 +11,15 @@
     "Games/SpiritDepths/Docs/design/"
   ],
   "notes": [
-    "Design docs updated (a966396): R-028 abandon condition (AD-55/57), F-021 toast placement accepted (left HUD column) + AC-07, F-019 AC-11/12, R-004 AD-58 note, GAME_DESIGN tag/save text"
+    "Design docs updated (a966396): R-028 abandon condition (AD-55/57), F-021 toast placement accepted (left HUD column) + AC-07, F-019 AC-11/12, R-004 AD-58 note, GAME_DESIGN tag/save text",
+    "review APPROVED_WITH_WARNINGS: W-1 AC-12 example wording (species vs item id), W-2 AC-07/AC-11 need tests (047 or QA task)"
   ],
   "priority": "low",
-  "result": {},
+  "result": {
+    "review": "pass"
+  },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-048",
   "title": "기획 정리: 포기 기록 조건(AD-57)·가이드 알림 위치·GAME_DESIGN 표기",
   "verification": [

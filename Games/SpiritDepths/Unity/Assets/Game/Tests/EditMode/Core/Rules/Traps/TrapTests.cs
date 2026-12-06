@@ -381,11 +381,14 @@ namespace SpiritDepths.Tests.Rules.Traps
         /// <summary>F-017 AC-12 (R-019 "도착 배치는 들어섬이 아니다"): Room(5,5) with the down stairs on (2,1), hero sparknut (2,1), ally
         /// clodpup (3,1), <c>Roll(1, 1, 1, 1, 1, 1, 1, 1)</c>. Descend → floor 2's entrance; right after the arrival all eight forced
         /// rolls are left and the Progress stream did not move (no discovery, trap or shrine). Run seeds 1..30. The traps (cell,
-        /// kind, hidden) and the hidden secret doors of the arrived floor equal those of the same scenario descended without
-        /// forced rolls after three waits (F-011 AC-02 — the floor does not depend on the play).</summary>
+        /// kind, hidden) and the hidden secret doors of the arrived floor equal the generation result for (run seed, starter,
+        /// floor 2): <c>rules.Floors.Build(w, 2)</c> called directly on a fresh copy of the scenario world — no Descend, no
+        /// arrival (review 037 W-3: a reference that also went through the arrival path would hide an arrival-time change).
+        /// The same scenario descended without forced rolls after three waits gives the same floor too (F-011 AC-02).</summary>
         [Test]
         public void F017_AC12_ArrivalIsNotEntering_NoProgressRoll()
         {
+            int traps = 0, secretDoors = 0;
             for (uint seed = 1; seed <= 30; seed++)
             {
                 GameSession s = Ac12(seed, true);
@@ -401,11 +404,19 @@ namespace SpiritDepths.Tests.Rules.Traps
                 Assert.AreEqual(before, w.Progress.Core.State, "seed " + seed + ": the Progress stream did not move");
                 Assert.AreEqual(0, Of<TrapRevealedEvent>(r.Events).Count + Of<SecretDoorRevealedEvent>(r.Events).Count);
 
+                World gen = Ac12(seed, false).World;
+                FloorState reference = gen.Rules.Floors.Build(gen, 2);
+                Assert.AreEqual(FloorSecrets(reference), FloorSecrets(w.Floor), "seed " + seed + ": the generation result");
+                traps += reference.Traps.Count;
+                secretDoors += FloorSecrets(reference).Split(';').Count(part => part.StartsWith("S"));
+
                 GameSession other = Ac12(seed, false);
                 other.Testing.Repeat(Command.Wait(), 3);
                 Assert.IsTrue(other.Submit(Command.Descend()).Accepted);
-                Assert.AreEqual(FloorSecrets(other.World), FloorSecrets(w), "seed " + seed);
+                Assert.AreEqual(FloorSecrets(other.World.Floor), FloorSecrets(w.Floor), "seed " + seed);
             }
+            Assert.Greater(traps, 0, "the seeds must place traps on floor 2");
+            Assert.Greater(secretDoors, 0, "the seeds must place a secret door on floor 2");
         }
 
         private static GameSession Ac12(uint seed, bool forced)
@@ -417,16 +428,16 @@ namespace SpiritDepths.Tests.Rules.Traps
             return b.Build();
         }
 
-        /// <summary>Traps (cell, kind, hidden) and hidden secret doors of the current floor, as text.</summary>
-        private static string FloorSecrets(World w)
+        /// <summary>Traps (cell, kind, hidden) and hidden secret doors ("S" + cell) of a floor, as text.</summary>
+        private static string FloorSecrets(FloorState f)
         {
             var parts = new List<string>();
-            foreach (TrapState t in w.Floor.Traps) parts.Add(t.Cell + t.TrapId + (t.Hidden ? "H" : "R"));
-            for (int y = 0; y < w.Floor.Grid.Height; y++)
+            foreach (TrapState t in f.Traps) parts.Add(t.Cell + t.TrapId + (t.Hidden ? "H" : "R"));
+            for (int y = 0; y < f.Grid.Height; y++)
             {
-                for (int x = 0; x < w.Floor.Grid.Width; x++)
+                for (int x = 0; x < f.Grid.Width; x++)
                 {
-                    if (w.Floor.Grid[new Pos(x, y)] == Tile.SecretDoor) parts.Add("S" + new Pos(x, y));
+                    if (f.Grid[new Pos(x, y)] == Tile.SecretDoor) parts.Add("S" + new Pos(x, y));
                 }
             }
             return string.Join(";", parts);

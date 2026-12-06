@@ -45,14 +45,52 @@ namespace SpiritDepths.Core.Ai
         /// </summary>
         internal static StepOutcome StepToward(World w, Creature c, Pos goal)
         {
-            Func<Pos, bool> policy = c.Side == Side.Wild ? MovePolicy.ForWild(w, c) : MovePolicy.ForPartyMember(w, c);
-            if (c.HasStatus(StatusIds.Icebound)) return IsArrived(w, c, goal, policy) ? StepOutcome.Arrived : StepOutcome.Frozen;
-            StepDecision d = MovementRules.Approach(w, c, goal, policy);
+            bool wild = c.Side == Side.Wild;
+            if (c.HasStatus(StatusIds.Icebound))
+            {
+                Func<Pos, bool> policy = wild ? MovePolicy.ForWild(w, c) : MovePolicy.ForPartyMember(w, c);
+                return IsArrived(w, c, goal, policy) ? StepOutcome.Arrived : StepOutcome.Frozen;
+            }
+            StepDecision d = wild ? ApproachWild(w, c, goal) : MovementRules.Approach(w, c, goal, MovePolicy.ForPartyMember(w, c));
             if (d.Kind == StepKind.Arrived) return StepOutcome.Arrived;
             if (d.Kind != StepKind.Step) return StepOutcome.NoCandidate;
             if (!MovementRules.Step(w, c, d.Dir)) return StepOutcome.NoCandidate; // a creature the party policy could not see
             ActionClock.Spend(w, c, RuleCosts.Move, ActionKind.Move);
             return StepOutcome.Stepped;
+        }
+
+        /// <summary>
+        /// <c>MovementRules.Approach(w, c, goal, MovePolicy.ForWild(w, c))</c> with the same <see cref="StepDecision"/>, cheaper
+        /// (SPIRITDEPTHS-033, AD-44 ①): the BFS reads a blocked-cell snapshot of the path buffer instead of calling the policy
+        /// closure for every cell, and no closure is allocated. Why it is the same:
+        /// <list type="bullet">
+        /// <item>Same StepPlanner.Next call (Arrived checks, bounds, BFS, candidate order) — only the blocked function differs.</item>
+        /// <item>ForWild(p) = outside the grid || !Tiles.Passable || CreatureAt(p) is another creature. The snapshot function =
+        /// outside || !Tiles.Passable || p marked, marks = the cells of every listed creature other than the mover. For a
+        /// cell ≠ the mover's cell these agree: CreatureAt answers from the creature list (index or scan, AD-43), so it is
+        /// non-null there exactly when some listed creature stands there, and that creature is not the mover. The mover's
+        /// own cell is never asked (the BFS treats it as passable, StepPlanner asks neighbours only).</item>
+        /// <item>goalBlocked: Approach uses onGoal ≠ null && onGoal ≠ c && ForWild(goal); with a creature on an in-grid goal
+        /// ForWild(goal) is true (impassable terrain or another creature), so it is onGoal ≠ null && onGoal ≠ c.</item>
+        /// <item>Nothing moves between the marks and the decision (no callbacks run in between).</item>
+        /// </list>
+        /// No floor → <see cref="InvalidOperationException"/> as in Approach.
+        /// </summary>
+        internal static StepDecision ApproachWild(World w, Creature c, Pos goal)
+        {
+            FloorState floor = w.Floor ?? throw new InvalidOperationException("the world has no floor");
+            TileGrid g = floor.Grid;
+            Creature onGoal = g.InBounds(goal) ? w.CreatureAt(goal) : null;
+            bool goalBlocked = onGoal != null && onGoal != c;
+            DistanceField buffer = w.PathBuffer;
+            Func<Pos, bool> blocked = buffer.BeginBlockedSnapshot(g);
+            IReadOnlyList<Creature> all = w.Creatures;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Creature other = all[i];
+                if (other != c) buffer.MarkBlocked(other.Pos);
+            }
+            return StepPlanner.Next(g, c.Pos, goal, blocked, goalBlocked, buffer);
         }
 
         /// <summary>공통 약속 "도착": on the goal, or next to it while a creature that blocks under the policy stands on it.</summary>

@@ -40,6 +40,12 @@ namespace SpiritDepths.Core.Map
         private TileGrid _terrainGrid;
         private int _terrainVersion;
 
+        // ---- blocked-cell snapshot (SPIRITDEPTHS-033): _marked[i] == _markedGen ⇔ cell i marked since BeginBlockedSnapshot ----
+        private int[] _marked;
+        private int _markedGen;
+        private TileGrid _snapshotGrid;
+        private Func<Pos, bool> _snapshotBlocked;
+
         public DistanceField(int width, int height)
         {
             if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
@@ -90,7 +96,56 @@ namespace SpiritDepths.Core.Map
             if (blocked == null) throw new ArgumentNullException(nameof(blocked));
             CheckSize(grid);
             int moverIndex = InBounds(mover) ? mover.Y * Width + mover.X : -1;
+            if (ReferenceEquals(blocked, _snapshotBlocked) && ReferenceEquals(grid, _snapshotGrid))
+            {
+                // Our own snapshot function on its own grid (SPIRITDEPTHS-033): read the same answers from the arrays instead
+                // of calling it per cell. EnsureTerrain first — it uses _queue, so not inside Run.
+                EnsureTerrain(grid);
+                Run(goal, Mode.StepSnapshot, grid, null, moverIndex, mover);
+                return;
+            }
             Run(goal, Mode.Step, grid, blocked, moverIndex, mover);
+        }
+
+        /// <summary>
+        /// Starts a blocked-cell snapshot for "한 칸 다가가기" on <paramref name="grid"/> (SPIRITDEPTHS-033, AD-44 ①) and returns
+        /// its function: blocked(p) = p outside the grid, or Tiles.Passable(grid[p]) is false (read live), or p was marked by
+        /// <see cref="MarkBlocked"/> since this call. The caller marks the cells it wants blocked (the wild policy, AD-09:
+        /// every creature other than the mover), then passes the function to <see cref="StepPlanner.Next"/> with this buffer.
+        /// <see cref="ComputeForStep"/> recognises the function (same object, same grid) and reads the marks and the terrain
+        /// snapshot directly instead of calling it per cell — same answers, so the same distances.
+        /// <para>The marks are a snapshot: valid until the next call of this method; nothing may move in between. The returned
+        /// function is created once per buffer (no allocation per call).</para>
+        /// </summary>
+        internal Func<Pos, bool> BeginBlockedSnapshot(TileGrid grid)
+        {
+            if (grid == null) throw new ArgumentNullException(nameof(grid));
+            CheckSize(grid);
+            if (_marked == null) _marked = new int[_dist.Length];
+            if (_markedGen == int.MaxValue)
+            {
+                Array.Clear(_marked, 0, _marked.Length);
+                _markedGen = 0;
+            }
+            _markedGen++;
+            _snapshotGrid = grid;
+            if (_snapshotBlocked == null) _snapshotBlocked = SnapshotBlocked;
+            return _snapshotBlocked;
+        }
+
+        /// <summary>Marks <paramref name="p"/> blocked in the current snapshot (<see cref="BeginBlockedSnapshot"/>). Cells
+        /// outside the grid are ignored (they are blocked anyway).</summary>
+        internal void MarkBlocked(Pos p)
+        {
+            if (_marked == null) throw new InvalidOperationException("BeginBlockedSnapshot first");
+            if (InBounds(p)) _marked[p.Y * Width + p.X] = _markedGen;
+        }
+
+        private bool SnapshotBlocked(Pos p)
+        {
+            TileGrid g = _snapshotGrid;
+            if (!g.InBounds(p) || !Tiles.Passable(g[p])) return true;
+            return _marked[p.Y * Width + p.X] == _markedGen;
         }
 
         /// <summary>Walking-distance form: only Wall and SecretDoor (hidden secret door) block (공통 약속 "걸음 거리").</summary>
@@ -171,6 +226,20 @@ namespace SpiritDepths.Core.Map
             _gen = value;
         }
 
+        /// <summary>Test hook: the blocked-snapshot generation (set near int.MaxValue to exercise the wrap-around; clears the
+        /// marks). Values below 1 are rejected.</summary>
+        internal int BlockedSnapshotGenerationForTests
+        {
+            get => _markedGen;
+            set
+            {
+                if (value < 1) throw new ArgumentOutOfRangeException(nameof(value));
+                if (_marked == null) _marked = new int[_dist.Length];
+                Array.Clear(_marked, 0, _marked.Length);
+                _markedGen = value;
+            }
+        }
+
         private enum Mode
         {
             /// <summary>passable(p) of <see cref="Compute"/>.</summary>
@@ -179,6 +248,9 @@ namespace SpiritDepths.Core.Map
             Walk,
             /// <summary>p == mover || (Tiles.Passable(grid[p]) && !blocked(p)).</summary>
             Step,
+            /// <summary><see cref="Step"/> with blocked = the snapshot function: p == mover || (terrain snapshot passable &&
+            /// not marked). Terrain snapshot current (EnsureTerrain) — the same answers as Step.</summary>
+            StepSnapshot,
         }
 
         private void CheckSize(TileGrid grid)
@@ -281,6 +353,9 @@ namespace SpiritDepths.Core.Map
             int[] queue = _queue;
             int[] dx = _dx;
             int[] dy = _dy;
+            int[] comp = _comp;
+            int[] marked = _marked;
+            int markedGen = _markedGen;
             int head = 0;
             int tail = 0;
             int g = goal.Y * width + goal.X;
@@ -314,6 +389,9 @@ namespace SpiritDepths.Core.Map
                             break;
                         case Mode.Step:
                             ok = n == moverIndex || (Tiles.Passable(grid[new Pos(nx, ny)]) && !fn(new Pos(nx, ny)));
+                            break;
+                        case Mode.StepSnapshot:
+                            ok = n == moverIndex || (comp[n] != NotPassable && marked[n] != markedGen);
                             break;
                         default:
                             ok = fn(new Pos(nx, ny));

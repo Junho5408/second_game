@@ -1,0 +1,27 @@
+{
+  "acceptance_criteria": [
+    "나열한 각 AC에 시험이 있고 AC 문구의 조건·수치를 그대로 단언(실패 시 버그 리포트)"
+  ],
+  "agent": "qa-engineer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-029"
+  ],
+  "description": "기획 보완 029에서 추가된 AC 중 현재 코드로 시험 가능한 것을 Tests/EditMode/Core/Qa/Qa029*.cs로 작성: F-001 AC-12 (a)(b), F-002 AC-09, F-010 AC-19 (a)(b), F-010 AC-20 (a)(b)(c), F-010 AC-21, F-012 AC-08, F-023 AC-11, F-023 AC-12의 멈춤 조건 1 부분. 리뷰 029의 검사자가 만든 확인 시험(/tmp/claude-0/-home-user/cc7b3717-5b6d-5a7b-8a20-75785ad2e726/scratchpad/probe/SD/Unity/Assets/Game/Tests/EditMode/Core/ProbeSD029.cs, 있으면)을 참고. 줍기·빛·함정이 필요한 F-023 AC-12 줍기 부분·AC-13·F-017 AC-09는 P09 몫. 제품 코드 변경 금지 — 시험이 실패하면 버그 보고.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Qa/",
+    "Games/SpiritDepths/Reports/qa/"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-030",
+  "title": "기획 보완 029 새 AC 시험(지금 가능한 것)",
+  "verification": [
+    "core-tests",
+    "review"
+  ]
+}

@@ -15,7 +15,8 @@ namespace SpiritDepths.Tests.Bot
     /// <summary>
     /// F-025 [Sim] (AD-22: dotnet only, <c>dotnet test … --filter TestCategory=Sim</c>): AC-01 900 runs end inside 15,000,
     /// AC-02 repeat runs match, AC-03 the §13.1 report (measured and printed — tuning is a later task), and the §11 budgets
-    /// (one run ≤ 0.5 s single-threaded on average; 900 runs + aggregation ≤ 3 min on 4 threads). Runs are independent
+    /// (one run ≤ 0.5 s single-threaded on average; 900 runs + aggregation ≤ 3 min on 4 threads — measured and printed, not
+    /// asserted: ARCHITECTURE §11). Runs are independent
     /// (each has its own rule set and session); results are kept in seed order whatever thread ran them.
     /// </summary>
     [Category("Sim"), Explicit("Sim — dotnet test --filter TestCategory=Sim")]
@@ -53,7 +54,8 @@ namespace SpiritDepths.Tests.Bot
                 if (r.Result == RunResult.None) unfinished.Add(r.StarterId + "#" + r.Seed + " t=" + r.EndTime);
             }
             TestContext.WriteLine("F-025 AC-01: " + n + " runs + aggregation on 4 threads: "
-                                  + sw.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + " ms (§11 budget 180000 ms)");
+                                  + sw.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + " ms (§11 budget 180000 ms"
+                                  + (sw.ElapsedMilliseconds > 180000 ? " — OVER BUDGET)" : ")"));
             TestContext.WriteLine(summary.ToMarkdown());
 
             Assert.AreEqual(n, summary.Runs);
@@ -85,7 +87,7 @@ namespace SpiritDepths.Tests.Bot
         }
 
         [Test]
-        public void Perf11_OneRunSingleThreadedAveragesAtMostHalfASecond()
+        public void Perf11_OneRunSingleThreaded_Measured()
         {
             const int seeds = 10;
             int n = Starters.Length * seeds;
@@ -108,7 +110,9 @@ namespace SpiritDepths.Tests.Bot
                                   + mean.ToString("0.0", CultureInfo.InvariantCulture) + " ms, max " + max.ToString(CultureInfo.InvariantCulture)
                                   + " ms — slowest " + slowest);
 
-            Assert.LessOrEqual(mean, 500.0, "§11: ≤ 0.5 s per run on average");
+            // ARCHITECTURE §11: P11 measures and reports the budgets; going over is reported to the Orchestrator, not a test
+            // failure (CI machine variance).
+            if (mean > 500.0) TestContext.WriteLine("§11 OVER BUDGET: mean bot run > 0.5 s");
         }
     }
 }

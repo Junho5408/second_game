@@ -27,7 +27,8 @@
     "orchestrator: scope + Qa012SaveFuzzTests/SimTests + PersistenceTests to adapt host-vs-session event comparisons to the guides observer (GuideTriggered is host observer output, not simulation). Do after 040 merges (PersistenceTests overlap).",
     "developer: guides-observer test adaptation done; verify_core PASS 3140/3140; Sim 38/38 (7m02s).",
     "code-reviewer: CHANGES_REQUESTED — R-1 throw preview leak, R-2 knot rule/LastResult, R-3 bot §13.2 tests, R-4 Recorder tests; W-1 corridor-trap stall needs §13.2 line (designer). Reports/review/SPIRITDEPTHS-013.md",
-    "orchestrator: fix pass 1 (R-1..R-4, W-1 per Orchestrator decision, W-2, W-4); W-3 accepted (DECISIONS)"
+    "orchestrator: fix pass 1 (R-1..R-4, W-1 per Orchestrator decision, W-2, W-4); W-3 accepted (DECISIONS)",
+    "developer fix 1: R-1..R-4, W-1 rule 9, W-2, W-4 done; verify_core PASS 3165/3165; Sim 38/38 (7m33s); 9/9 reviewer mutations killed."
   ],
   "priority": "high",
   "result": {
@@ -35,7 +36,7 @@
     "review": "fail"
   },
   "retry_count": 1,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-013",
   "title": "P11 정보 조회·자동 조준·상황 가이드·기준 봇·밸런스 시뮬",
   "verification": [

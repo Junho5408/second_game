@@ -335,6 +335,8 @@ namespace SpiritDepths.Tests.Qa
             var sb = new StringBuilder();
             foreach (GameEvent e in r.Events)
             {
+                // GuideTriggered is host-observer output (F-021, per profile), not simulation: a plain session never has it.
+                if (e.Kind == EventKind.GuideTriggered) continue;
                 if (e is LogLineEvent l) sb.Append("Log[").Append(l.Text).Append("] ");
                 else sb.Append(e.Kind).Append(' ');
             }

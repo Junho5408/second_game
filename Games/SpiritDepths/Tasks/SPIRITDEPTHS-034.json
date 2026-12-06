@@ -1,0 +1,24 @@
+{
+  "acceptance_criteria": [
+    "(a)~(g) 각각 결정과 근거가 규칙 문서(R-xxx) 또는 FEATURE_SPECS AC에 명시",
+    "현재 코드와 다른 결정은 영향 AC·파일 목록과 함께 완료 보고에"
+  ],
+  "agent": "game-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [],
+  "description": "구현·리뷰 중 기획서가 침묵하거나 모호했던 항목을 결정하고 GAME_RULES/FEATURE_SPECS/CONTENT_SPECS에 명시. 현재 코드 동작(P09 브랜치 리뷰 011 I-1)을 기본안으로 하되 재미·명료성·공정성 기준으로 판단, 바꾸면 그 이유와 영향 받는 AC·코드 위치를 보고(코드는 고치지 않음). 항목: (a) R-022 던지기: 첫 칸부터 벽·닫힌 문·숨은 비밀 문이면 아이템이 주인공 칸에 떨어지고, 그을음·졸음 이슬은 던진 쪽 3×3에서 터짐(자기 피해) (b) 샘터: 주인공만 발동, 파티원마다 차례로 HP 전부 회복 후 나쁜 상태 해제(파티 순서) (c) 위협 부적: 파티 시야 안 살아 있는 야생 모두에 Id 순서로 겁먹음 (d) 빛이 0이 되는 그 정수 시각이 5의 배수면 그 시각에도 빛 꺼짐 피해 (e) 순간이동 함정·도약 부적 도착 후보에 샘터 칸(도착 시 샘터 발동)·풀숲 포함, 도약은 걸어서 닿지 않는 칸(봉인된 비밀 방 포함)도 '먼 칸'으로 셈 — 봉인된 방에 갇히는 경우 탈출 수단 확인 (f) QA 010 관찰: 도망 중인 야생에게 영입 실패 → 도망이 끝나고 쫓음(R-015 '실패 → AI 쫓음' 문언 그대로) — 의도 확인 (g) 빛 0일 때는 LightChanged 없음(값이 안 바뀜) — 표시상 문제 없는지(HUD는 빛 0 상태를 계속 보여 줌) 확인.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/design/"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-034",
+  "title": "기획 보완 2: P09 구현 중 기획서가 침묵한 항목 결정",
+  "verification": [
+    "review"
+  ]
+}

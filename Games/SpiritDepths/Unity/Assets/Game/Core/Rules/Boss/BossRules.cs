@@ -28,11 +28,11 @@ namespace SpiritDepths.Core.Rules.Boss
         public bool Has(BehaviourKind kind, string id) => kind == BehaviourKind.BossScript && id != null && _scripts.ContainsKey(id);
 
         /// <summary>The script registered under <paramref name="scriptId"/>; none → null.</summary>
-        public IBossScript Find(string scriptId) =>
+        internal IBossScript Find(string scriptId) =>
             scriptId != null && _scripts.TryGetValue(scriptId, out IBossScript s) ? s : null;
 
         /// <summary>The script of <paramref name="boss"/> (species boss.script, else the species id); not a boss or none → null.</summary>
-        public IBossScript ScriptOf(Creature boss)
+        internal IBossScript ScriptOf(Creature boss)
         {
             if (boss == null || !boss.IsBoss) return null;
             return Find(boss.Species.BossScriptId ?? boss.SpeciesId);

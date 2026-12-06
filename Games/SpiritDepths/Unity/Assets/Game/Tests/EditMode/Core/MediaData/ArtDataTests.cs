@@ -301,11 +301,31 @@ namespace SpiritDepths.Tests.MediaData
             Assert.AreEqual(0, sparknut.RecolorKeys.Count);
             Assert.AreEqual(0, Sprite("tile_moss_wall").RecolorKeys.Count);
             Assert.AreEqual(0, Sprite("icon_element_fire").RecolorKeys.Count);
-            // every file draws its outline with the same dark colour
-            foreach (string f in ArtFiles)
+        }
+
+        [Test]
+        public void DS30_ItemAndUiPicturesAreOutlined_GlyphsAreBareInk()
+        {
+            // Item pictures and UI icons sit on the board/panels, so each one shows the dark outline colour somewhere.
+            // Charm glyphs are overlays on the paper template: ink only, no outline, a single colour.
+            foreach (string f in new[] { "items", "ui" })
             {
-                PixelSprite any = ArtFile(f).Sprites[0];
-                Assert.IsTrue(Contains(Palette(any), Outline), f + ".json has the outline colour");
+                foreach (PixelSprite s in ArtFile(f).Sprites)
+                {
+                    uint[] px = Art.Render(s, 0);
+                    if (s.Id.StartsWith("glyph_", StringComparison.Ordinal))
+                    {
+                        Assert.AreEqual(0, CountOf(px, Outline), s.Id + " is bare ink (no outline)");
+                        var inks = new HashSet<uint>();
+                        foreach (uint c in px)
+                        {
+                            if ((c & 0xFF) != 0) inks.Add(c);
+                        }
+                        Assert.AreEqual(1, inks.Count, s.Id + " uses one ink colour");
+                        continue;
+                    }
+                    Assert.Greater(CountOf(px, Outline), 3, s.Id + " shows the outline colour #1B1426");
+                }
             }
         }
 
@@ -326,13 +346,6 @@ namespace SpiritDepths.Tests.MediaData
                 if (c == colour) n++;
             }
             return n;
-        }
-
-        private static uint[] Palette(PixelSprite s)
-        {
-            var a = new uint[s.Palette.Count];
-            for (int i = 0; i < a.Length; i++) a[i] = s.Palette[i];
-            return a;
         }
 
         private static void AssertMainColour(string spriteId, string elementId)

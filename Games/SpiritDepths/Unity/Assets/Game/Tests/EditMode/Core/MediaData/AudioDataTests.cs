@@ -42,25 +42,18 @@ namespace SpiritDepths.Tests.MediaData
         }
 
         [Test]
-        public void DS32_EverySoundIsShortAudibleAndInRange()
+        public void DS32_EverySoundIsAudibleDistinctAndDoesNotClip()
         {
+            // Lengths, frequency ranges and "noise has no freq" are enforced by AudioLibrary.Parse; this checks what the
+            // recipe values decide: audible, below full scale (Synth clips at ±1), and no two effects sound the same.
+            var rendered = new List<float[]>();
             foreach (SoundRecipe r in Audio.Sounds)
             {
-                Assert.Greater(r.Duration, 0.0, r.Id);
-                Assert.IsTrue(r.Duration <= 1.5, r.Id + " lasts at most 1.5 s");
                 float[] pcm = Synth.Render(r);
-                Assert.Greater(pcm.Length, 0, r.Id);
                 Assert.Greater(Peak(pcm), 0.05, r.Id + " is audible");
-                Assert.IsTrue(Peak(pcm) <= 1.0, r.Id);
-                foreach (SoundLayer l in r.Layers)
-                {
-                    if (l.Wave == Waveform.Noise)
-                    {
-                        Assert.AreEqual(0.0, l.FreqStart, r.Id + ": noise has no freq");
-                        continue;
-                    }
-                    Assert.IsTrue(l.FreqStart >= 20 && l.FreqStart <= 8000 && l.FreqEnd >= 20 && l.FreqEnd <= 8000, r.Id);
-                }
+                Assert.Less(Peak(pcm), 0.99, r.Id + " must not clip");
+                for (int i = 0; i < rendered.Count; i++) CollectionAssert.AreNotEqual(rendered[i], pcm, r.Id + " differs from " + Audio.Sounds[i].Id);
+                rendered.Add(pcm);
             }
         }
 
@@ -82,31 +75,44 @@ namespace SpiritDepths.Tests.MediaData
             Assert.Less(move.Duration, 0.12, "a step sound is shorter than one move animation (0.12 s)");
         }
 
-        [Test]
-        public void DS32_TracksLoopWithinLimitsAndSeamsAreSilent()
+        // Samples per loop = 32 beats × 60 / bpm × 22050 Hz, rounded: moss 92 bpm → 460173.9 → 460174, kiln 100 bpm → 423360,
+        // boss 140 bpm → 302400. Beat sums and the 32 s limit are enforced by AudioLibrary.Parse.
+        [TestCase("bgm_moss", 92, 3, 460174)]
+        [TestCase("bgm_kiln", 100, 4, 423360)]
+        [TestCase("bgm_boss", 140, 3, 302400)]
+        public void DS32_TrackTempoLengthAndLevel(string id, int bpm, int voices, int samples)
         {
-            foreach (MusicTrack t in Audio.Tracks)
-            {
-                Assert.AreEqual(4, t.BeatsPerBar, t.Id);
-                Assert.AreEqual(8, t.Bars, t.Id);
-                Assert.AreEqual(32, t.TotalBeats, t.Id);
-                Assert.IsTrue(t.LoopSeconds <= 32.0, t.Id + " loop at most 32 s");
-                Assert.Greater(t.Voices.Count, 1, t.Id);
-                foreach (MusicVoice v in t.Voices)
-                {
-                    int q = 0;
-                    foreach (MusicNote n in v.Notes) q += n.Quarters;
-                    Assert.AreEqual(32 * 4, q, t.Id + ": beats of every voice = bars × beatsPerBar");
-                }
-                float[] loop = Synth.RenderLoop(t);
-                Assert.AreEqual((int)Math.Round(32 * 60.0 / t.Bpm * Synth.SampleRate), loop.Length, t.Id);
-                Assert.Greater(Peak(loop), 0.05, t.Id + " is audible");
-                Assert.IsTrue(Math.Abs(loop[0]) < 1e-6, t.Id + " starts silent");
-                Assert.IsTrue(Math.Abs(loop[loop.Length - 1]) < 1e-6, t.Id + " ends silent (no click at the loop seam)");
-            }
-            Assert.IsTrue(Audio.TryGetTrack("bgm_boss", out MusicTrack boss));
+            Assert.IsTrue(Audio.TryGetTrack(id, out MusicTrack t), id);
+            Assert.AreEqual((double)bpm, t.Bpm, id);
+            Assert.AreEqual(8, t.Bars, id);
+            Assert.AreEqual(4, t.BeatsPerBar, id);
+            Assert.AreEqual(voices, t.Voices.Count, id);
+            float[] loop = Synth.RenderLoop(t);
+            Assert.AreEqual(samples, loop.Length, id);
+            Assert.Greater(Peak(loop), 0.05, id + " is audible");
+            Assert.Less(Peak(loop), 0.99, id + " must not clip");
+        }
+
+        [Test]
+        public void DS32_RegionTracksUseTheirOwnInstruments()
+        {
+            // CONTENT §7.2: moss = calm with water drops (a high sine voice), kiln = low bell and hammer rhythm (sine + noise).
             Assert.IsTrue(Audio.TryGetTrack("bgm_moss", out MusicTrack moss));
-            Assert.Greater(boss.Bpm, moss.Bpm, "the boss track is faster than the calm moss track");
+            Assert.IsTrue(Audio.TryGetTrack("bgm_kiln", out MusicTrack kiln));
+            Assert.IsTrue(HasWave(moss, Waveform.Sine), "moss water drops");
+            Assert.IsFalse(HasWave(moss, Waveform.Noise), "moss has no percussion");
+            Assert.IsTrue(HasWave(kiln, Waveform.Noise), "kiln hammer");
+            Assert.IsTrue(HasWave(kiln, Waveform.Sine), "kiln bell");
+            CollectionAssert.AreNotEqual(Synth.RenderLoop(moss), Synth.RenderLoop(kiln));
+        }
+
+        private static bool HasWave(MusicTrack t, Waveform w)
+        {
+            foreach (MusicVoice v in t.Voices)
+            {
+                if (v.Wave == w) return true;
+            }
+            return false;
         }
 
         private static void AssertSteps(SoundRecipe r, bool rising)

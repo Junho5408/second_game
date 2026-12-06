@@ -9,7 +9,7 @@
       {"wave": "noise", "start": 0.0, "length": 0.06, "attack": 0.002, "release": 0.05, "gain": 0.5},
       {"wave": "square", "duty": 0.25, "freq": [220, 110], "start": 0.0, "length": 0.1, "attack": 0.002, "release": 0.08, "gain": 0.6}
     ]},
-    {"id": "sfx_hit_strong", "volume": 0.75, "layers": [
+    {"id": "sfx_hit_strong", "volume": 0.62, "layers": [
       {"wave": "noise", "start": 0.0, "length": 0.09, "attack": 0.002, "release": 0.07, "gain": 0.6},
       {"wave": "square", "duty": 0.25, "freq": [330, 80], "start": 0.0, "length": 0.18, "attack": 0.002, "release": 0.14, "gain": 0.6},
       {"wave": "square", "duty": 0.5, "freq": [990, 660], "start": 0.0, "length": 0.06, "attack": 0.002, "release": 0.04, "gain": 0.3}

@@ -1,8 +1,9 @@
 {
   "acceptance_criteria": [
-    "Each of items (1)-(8) done per the 046 contract, each behaviour item with a test that fails without it",
-    "Legal play unchanged: BalanceReport tables identical before/after (no Core rule change except the edited-save clamp)",
-    "Tests for new design ACs (review 048 W-2): F-021 AC-07 [Unity] guide toast fully visible (no clipping) at 1920x1080 and 1280x720, no overlap with board area or other HUD, board left-click Travel and right-click info unaffected while shown; F-019 AC-11 [Core] full assertion set (floor 3 run edited to victory: continue fails, TotalRuns/Wins/Recent unchanged, save kept; NewRun: records unchanged, save replaced, new run on floor 1)"
+    "Each of items (1)-(9) done per the 046 contract; every behaviour item has a test that fails without it",
+    "AD-63: KnownLine/KnownHit results identical for every cell the party knows; the only visible change is that the preview stops at real walls on never-seen cells; existing CursorTests and TargetingTests stay green; Bot/Guides behaviour unchanged (BalanceReport tables identical before/after)",
+    "Tests for design ACs (review 048 W-2): F-021 AC-07 [Unity] guide toast fully visible (no clipping) at 1920x1080 and 1280x720, no overlap with board area or other HUD, board left-click Travel and right-click info unaffected while shown; F-019 AC-11 [Core] full assertion set (floor 3 run edited to victory: continue fails, TotalRuns/Wins/Recent unchanged, save kept; NewRun: records unchanged, save replaced, new run on floor 1)",
+    "CODING_CONVENTION §3/§4 CursorMode alias rule followed in every touched file that imports UnityEngine"
   ],
   "agent": "developer",
   "base_commit": null,
@@ -11,10 +12,18 @@
     "SPIRITDEPTHS-046",
     "SPIRITDEPTHS-045"
   ],
-  "description": "Implement the decisions recorded by SPIRITDEPTHS-046: (1) review 017 W-6: TitleScreen/StarterScreen buttons disabled while Windows.AnyModalOpen (incl. 저장 삭제) + test; (2) review 017 W-7: HUD move button calls Cursor.BeginAim(n) when NeedsAim (mouse = keyboard, F-024) + test; (3) run-item icon hook: bag shows assigned dew colour and charm paper like BoardView.ItemSprite (CONTENT §14, F-026) + test; (4) public Core party-known line helper replacing CursorWindow.KnownLine duplication (behaviour byte-identical, existing CursorTests stay green); (5) Ai/AiActions.cs HpPct clamp Math.Min(int.MaxValue, …) (review 041 open issue) + test; (6) ContentValidator: recruitMin ≤ recruitMax check (review 041 W-7) + test; (7) Scripts/UI/README.md says code-built IMGUI, not UI Toolkit; (8) DistanceField.cs:213 stale comment. Exact file list is fixed by 046; Orchestrator will adjust scope after 046.",
+  "description": "Implement the SPIRITDEPTHS-046 contract decisions AD-60..AD-66 (ARCHITECTURE, IC-15, IC-18): (1) AD-65 TitleScreen/StarterScreen buttons disabled while WindowHost.AnyModalOpen (+ MenuTests test); (2) AD-64 HUD move button aims like the key (BeginAim, fallback UseMove; the 4 CursorTests listed in IC-18); (3) AD-62 UiItem.Sprite + UiRoot.IconOf, BagWindow uses BoardView.ItemSprite (UiRootTests + BagWindowTests per IC-18); (4) AD-63 Core public Targeting.KnownLine(World, MoveDef, Pos), KnownHit rewritten on it, CursorWindow.KnownLine removed (TargetingTests 1-5 per IC-15); (5) Ai/AiActions.cs HpPct clamp Math.Min(int.MaxValue, …) (+ test); (6) ContentValidator recruitMin <= recruitMax check (+ test) (review 041 W-7); (7) SoundBoard BgmVolume/SfxVolume getters (+ PlayMode Systems test, and assert BGM in the settings test); (8) DistanceField.cs GenerationForTests doc stale 'values below 1 are rejected'; (9) tests for design ACs F-021 AC-07 and F-019 AC-11 (review 048 W-2). Scripts/UI/README.md already says IMGUI — no change.",
   "file_scope": [
-    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/",
-    "Games/SpiritDepths/Unity/Assets/Game/Core/Query/",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Systems/UiItem.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Systems/UiRoot.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Systems/SoundBoard.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Windows/",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Cursor/",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Info/",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Hud/HudLayer.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Screens/TitleScreen.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Screens/StarterScreen.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Query/Targeting.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Core/Ai/AiActions.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Core/Content/ContentValidator.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Core/Map/DistanceField.cs",

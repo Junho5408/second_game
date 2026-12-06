@@ -38,7 +38,7 @@ namespace SpiritDepths.Tests.Ai
         // ---- golden values (recorded before SPIRITDEPTHS-033 changed AiActions/WildBrain/DistanceField) ----
 
         // Quick guard (verify_core): seeds 1..4, 300 steps, both configurations. { events+signatures, fingerprint }
-        private static readonly ulong[,] QuickAwake =
+        private static ulong[,] QuickAwake => new ulong[,]
         {
             { 0xE70BF13D5D51C68FUL, 0x64AB9889AACB8BD7UL }, // seed 1
             { 0x3174C3D0F5414171UL, 0x469117BE198FB577UL }, // seed 2
@@ -46,7 +46,7 @@ namespace SpiritDepths.Tests.Ai
             { 0x946E933E328BC932UL, 0xF7ABA1D96AEFC16BUL }, // seed 4
         };
 
-        private static readonly ulong[,] QuickMixed =
+        private static ulong[,] QuickMixed => new ulong[,]
         {
             { 0x899C445C534B5748UL, 0x286A85B9B6BEF429UL }, // seed 1
             { 0x618B04ED40BC415EUL, 0x3DB7C17687518CF6UL }, // seed 2
@@ -56,7 +56,7 @@ namespace SpiritDepths.Tests.Ai
 
 #if !UNITY_5_3_OR_NEWER
         // Sim guard (dotnet only, AD-13): seeds 1..20, 2000 steps, both configurations.
-        private static readonly ulong[,] SimAwake =
+        private static ulong[,] SimAwake => new ulong[,]
         {
             { 0xF770BF9AD19357E0UL, 0x782DBB859C2FFA37UL }, // seed 1
             { 0xC1132A988CF81F83UL, 0x23EFF6F143A2C360UL }, // seed 2
@@ -80,7 +80,7 @@ namespace SpiritDepths.Tests.Ai
             { 0x8E07DD799FC71B80UL, 0x9F15EE8F4705AD82UL }, // seed 20
         };
 
-        private static readonly ulong[,] SimMixed =
+        private static ulong[,] SimMixed => new ulong[,]
         {
             { 0xC9BD742814C140F8UL, 0x04A291D95C079E7EUL }, // seed 1
             { 0x534A71E45B54C01AUL, 0x1405DB38BAA35D86UL }, // seed 2

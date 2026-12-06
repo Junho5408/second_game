@@ -78,3 +78,6 @@
 | 2026-12-06 | AD-50: 모든 지형 변경은 TileGrid.SetTile(Version 증가) — 시야·DistanceField 지형 스냅숏이 의존. 막힘 스냅숏 수명은 다음 BeginBlockedSnapshot까지 | 리뷰 033 contract-01/02 | architect |
 | 2026-12-06 | AD-51: 시험에서 Assert.GreaterOrEqual/LessOrEqual 허용(Unity CI 47587431517·47594091454에서 이미 통과) | 리뷰 011 W-6 | architect |
 | 2026-12-06 | AD-52: 시험 표기 Spring 추가(037), F-024 AC-08은 ScenarioBuilder.Light(1) + AppRig.Attach로 구성 | 기획 034 | architect |
+| 2026-12-06 | 같은 종류 매듭 Equip은 InvalidItemTarget으로 거부(시간·가방 변화 없음; 검사 순서 칸→파티원→같은 종류→BagFull). 코드 변경 SPIRITDEPTHS-037 | 기획 035 (QA 011 (5)) — 적 옆 오클릭으로 턴 손실 방지, Unequip(매듭 없음) 거부와 일관 | game-designer + Orchestrator |
+| 2026-12-06 | Travel은 쓰지 않은 샘터를 목적지가 아니면 막힌 칸으로 보고 돌아감(유일 경로면 시작 NoPath·도중 조건 7). 봇은 쉬기 대신 아는 샘으로(P11). 코드 변경 SPIRITDEPTHS-037 | 기획 035 — 샘터는 되돌릴 수 없는 1회 자원 | game-designer + Orchestrator |
+| 2026-12-06 | 층 도착 배치는 걸음이 아님(풀·물·함정·샘·수동 발견·진행 굴림 없음). 함정 위에서 영입된 동료는 밟지 않으며, 주인공이 자리를 바꿔 들어서면 주인공이 밟음 | 기획 035 (QA 011 (1)(2)) — 현재 코드 유지 | game-designer |

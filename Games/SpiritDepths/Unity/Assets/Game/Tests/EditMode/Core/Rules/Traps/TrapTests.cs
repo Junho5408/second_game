@@ -301,5 +301,135 @@ namespace SpiritDepths.Tests.Rules.Traps
             Assert.AreEqual(1, Of<TrapTriggeredEvent>(r.Events).Count);
             Assert.IsNull(s.World.Floor.TrapAt(new Pos(2, 1)));
         }
+
+        // ---------------------------------------------------------------- F-017 AC-10 … AC-12 (R-025 / R-019, design 034·035)
+
+        /// <summary>F-017 AC-10 (R-025 "순간이동 도착 칸"): Room(3,1), <c>Grass((1,1))</c>, <c>Spring((3,1))</c>, hidden warp trap on
+        /// (2,1), hero puddlit Lv1 HP=5 on the tall grass (1,1). Move(동) → the trap is gone; the candidates in (y, x) order are
+        /// [(1,1) tall grass, (3,1) spring] (the hero's own (2,1) is not one); the draw is exactly one Progress Below(2). Landing on
+        /// (1,1) turns it to short grass and leaves the spring; landing on (3,1) fires the shrine (the spring dries, HP 23).
+        /// Progress seeds 1..30 give both cases.</summary>
+        [Test]
+        public void F017_AC10_TheWarpLandsOnGrassOrSpringAndEntersIt()
+        {
+            var seen = new HashSet<Pos>();
+            for (uint seed = 1; seed <= 30; seed++)
+            {
+                var b = Builder().Room(3, 1).Grass((1, 1)).Spring((3, 1)).Trap("trap_warp", 2, 1, hidden: true).Seed(seed);
+                b.Hero("puddlit", 1, 1, 1).Hp(5);
+                GameSession s = b.Build();
+                World w = s.World;
+                Assert.AreEqual(Tile.TallGrass, w.Floor.Grid[new Pos(1, 1)], "Put is not entering");
+                Pcg32 expected = w.Progress.Core.Clone();
+                Pos predicted = new[] { new Pos(1, 1), new Pos(3, 1) }[expected.NextBelow(2)];
+
+                s.Submit(Command.Move(Dir.E));
+
+                Assert.IsNull(w.Floor.TrapAt(new Pos(2, 1)), "seed " + seed);
+                Assert.AreEqual(predicted, w.Hero.Pos, "seed " + seed);
+                Assert.AreEqual(expected.State, w.Progress.Core.State, "exactly one draw, seed " + seed);
+                if (w.Hero.Pos == new Pos(1, 1))
+                {
+                    Assert.AreEqual(Tile.ShortGrass, w.Floor.Grid[new Pos(1, 1)]);
+                    Assert.AreEqual(Tile.Spring, w.Floor.Grid[new Pos(3, 1)]);
+                    Assert.AreEqual(5, w.Hero.Hp);
+                }
+                else
+                {
+                    Assert.AreEqual(Tile.SpringDry, w.Floor.Grid[new Pos(3, 1)]);
+                    Assert.AreEqual(23, w.Hero.Hp);
+                    Assert.AreEqual(Tile.TallGrass, w.Floor.Grid[new Pos(1, 1)]);
+                }
+                seen.Add(w.Hero.Pos);
+            }
+            Assert.AreEqual(2, seen.Count, "both landing cells occur");
+        }
+
+        /// <summary>F-017 AC-11 (the blink charm enters its landing cell like the warp trap): Room(11,1), <c>Spring((11,1))</c>,
+        /// hidden spike trap on (10,1), hero puddlit Lv1 HP=5 (1,1) burn 3 (applied at 0), bag blink charm 1. (11,1) is the only
+        /// trap-free cell at walking distance ≥ 10, so the landing is fixed and the forced rolls are only manual discovery
+        /// d100s. Roll(25) → the hero on (11,1), the spring dries, HP 23, no burn, then one discovery roll at the landing cell
+        /// reveals (10,1); time 1. Roll(26) → (10,1) stays hidden, same shrine result. Nothing is rolled around (1,1): of the
+        /// forced values exactly one is used.</summary>
+        [TestCase(25, false)]
+        [TestCase(26, true)]
+        public void F017_AC11_TheBlinkCharmFiresTheShrineThenDiscoversAroundTheLandingCell(int roll, bool stillHidden)
+        {
+            var b = Builder().Room(11, 1).Spring((11, 1)).Trap("trap_spike", 10, 1, hidden: true)
+                .Bag("charm_blink", 1).Identified("charm_blink").Roll(roll, 1);
+            b.Hero("puddlit", 1, 1, 1).Hp(5).Status("burn", 3);
+            GameSession s = b.Build();
+            World w = s.World;
+
+            StepResult r = s.Submit(Command.UseItem(0));
+
+            Assert.AreEqual(new Pos(11, 1), w.Hero.Pos);
+            Assert.AreEqual(Tile.SpringDry, w.Floor.Grid[new Pos(11, 1)]);
+            Assert.AreEqual(23, w.Hero.Hp);
+            Assert.IsFalse(w.Hero.HasStatus("burn"));
+            Assert.AreEqual(stillHidden, w.Floor.TrapAt(new Pos(10, 1)).Hidden);
+            Assert.AreEqual(GameTime.FromTurns(1), w.Now);
+            Assert.AreEqual(1, w.Progress.ForcedRemaining, "exactly one forced roll used (the trailing 1 is left)");
+            List<EventKind> kinds = RuleKinds(r.Events);
+            if (!stillHidden)
+            {
+                Assert.Less(kinds.IndexOf(EventKind.HpChanged), kinds.IndexOf(EventKind.TrapRevealed), "shrine before discovery");
+                Assert.AreEqual(RevealReason.Manual, Of<TrapRevealedEvent>(r.Events).Single().Reason);
+            }
+        }
+
+        /// <summary>F-017 AC-12 (R-019 "도착 배치는 들어섬이 아니다"): Room(5,5) with the down stairs on (2,1), hero sparknut (2,1), ally
+        /// clodpup (3,1), <c>Roll(1, 1, 1, 1, 1, 1, 1, 1)</c>. Descend → floor 2's entrance; right after the arrival all eight forced
+        /// rolls are left and the Progress stream did not move (no discovery, trap or shrine). Run seeds 1..30. The traps (cell,
+        /// kind, hidden) and the hidden secret doors of the arrived floor equal those of the same scenario descended without
+        /// forced rolls after three waits (F-011 AC-02 — the floor does not depend on the play).</summary>
+        [Test]
+        public void F017_AC12_ArrivalIsNotEntering_NoProgressRoll()
+        {
+            for (uint seed = 1; seed <= 30; seed++)
+            {
+                GameSession s = Ac12(seed, true);
+                World w = s.World;
+                ulong before = w.Progress.Core.State;
+
+                StepResult r = s.Submit(Command.Descend());
+
+                Assert.IsTrue(r.Accepted, "seed " + seed);
+                Assert.AreEqual(2, w.Floor.Number);
+                Assert.AreEqual(w.Floor.Arrival, w.Hero.Pos);
+                Assert.AreEqual(8, w.Progress.ForcedRemaining, "seed " + seed + ": no d100 at the arrival");
+                Assert.AreEqual(before, w.Progress.Core.State, "seed " + seed + ": the Progress stream did not move");
+                Assert.AreEqual(0, Of<TrapRevealedEvent>(r.Events).Count + Of<SecretDoorRevealedEvent>(r.Events).Count);
+
+                GameSession other = Ac12(seed, false);
+                other.Testing.Repeat(Command.Wait(), 3);
+                Assert.IsTrue(other.Submit(Command.Descend()).Accepted);
+                Assert.AreEqual(FloorSecrets(other.World), FloorSecrets(w), "seed " + seed);
+            }
+        }
+
+        private static GameSession Ac12(uint seed, bool forced)
+        {
+            var b = Builder().Room(5, 5).Stairs(2, 1).Seed(seed);
+            if (forced) b.Roll(1, 1, 1, 1, 1, 1, 1, 1);
+            b.Hero("sparknut", 1, 2, 1);
+            b.Put("clodpup", 1, Side.Ally, 3, 1);
+            return b.Build();
+        }
+
+        /// <summary>Traps (cell, kind, hidden) and hidden secret doors of the current floor, as text.</summary>
+        private static string FloorSecrets(World w)
+        {
+            var parts = new List<string>();
+            foreach (TrapState t in w.Floor.Traps) parts.Add(t.Cell + t.TrapId + (t.Hidden ? "H" : "R"));
+            for (int y = 0; y < w.Floor.Grid.Height; y++)
+            {
+                for (int x = 0; x < w.Floor.Grid.Width; x++)
+                {
+                    if (w.Floor.Grid[new Pos(x, y)] == Tile.SecretDoor) parts.Add("S" + new Pos(x, y));
+                }
+            }
+            return string.Join(";", parts);
+        }
     }
 }

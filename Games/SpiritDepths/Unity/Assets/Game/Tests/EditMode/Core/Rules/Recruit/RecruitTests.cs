@@ -439,6 +439,137 @@ namespace SpiritDepths.Tests.Rules.Recruit
             Assert.AreEqual(a.BrainId, c.BrainId);
         }
 
+        // ---- F-008 AC-12 / AC-13 (design 034·035): full default rules — wild turns, traps and the shrine are installed ----
+
+        /// <summary>F-008 base with every module installed (RuleSetFactory.CreateDefault).</summary>
+        private static ScenarioBuilder FullBase(out PutSpec hero)
+        {
+            var b = new ScenarioBuilder(GrowthFixtures.Db);
+            b.Room(5, 5);
+            hero = b.Hero("sparknut", 1, 1, 1);
+            b.Bag("bond_ribbon", 2);
+            return b;
+        }
+
+        /// <summary>F-008 AC-12 (a) (R-015): wild staticfluff Lv1 (2,1) HP=2 (max 12) <c>AI=도망(특성, 끝 8)</c> — the trait flee
+        /// started at time 0 (TraitFleeUsed, FleeUntil 8; set through the internal setters, IC-13 has no notation for them).
+        /// Ribbon <c>Roll(100)</c> (chance 70) → fail, ribbon 1, AI 쫓음 (last seen (1,1)). Then one Wait → the next command is asked
+        /// at 2.0; meanwhile the staticfluff acted at 0 and 1 (attacks cost 1.0 — the fast-species 0.5 is for moves only), stayed
+        /// 쫓음 on (2,1) both times and kept its trait-flee record (no second flee).</summary>
+        [Test]
+        public void F008_AC12a_ATraitFleeingTargetFailsAndHuntsWithoutFleeingAgain()
+        {
+            ScenarioBuilder b = FullBase(out _);
+            PutSpec wild = b.Put("staticfluff", 1, Side.Wild, 2, 1).Hp(2).Ai(WildAiState.Fleeing);
+            b.Roll(100);
+            GameSession s = b.Build();
+            Creature c = s.World.Get(wild.Id);
+            Assert.AreEqual(12, c.MaxHp, "precondition: wild staticfluff Lv1 max HP 12");
+            c.TraitFleeUsed = true;
+            c.FleeUntil = GameTime.FromTurns(8);
+            Assert.AreEqual(70, RecruitRules.Chance(s.World, c));
+
+            StepResult r = s.Submit(Ribbon(wild));
+
+            var events = new List<GameEvent>(r.Events);
+            RecruitAttemptedEvent attempt = GrowthFixtures.Events<RecruitAttemptedEvent>(r.Events)[0];
+            Assert.IsFalse(attempt.Success);
+            Assert.AreEqual(1, s.World.Bag.Count("bond_ribbon"));
+            AiStateChangedEvent toHunting = GrowthFixtures.Events<AiStateChangedEvent>(r.Events)[0];
+            Assert.AreEqual(WildAiState.Fleeing, toHunting.From);
+            Assert.AreEqual(WildAiState.Hunting, toHunting.To);
+            Assert.AreEqual(GameTime.Zero, toHunting.Time, "the failure itself turns it to 쫓음");
+
+            StepResult wait = s.Submit(Command.Wait());
+            events.AddRange(wait.Events);
+
+            Assert.AreEqual(GameTime.FromTurns(2), s.World.Now, "next command at 2.0");
+            Assert.AreEqual(WildAiState.Hunting, c.Ai);
+            Assert.AreEqual(new Pos(2, 1), c.Pos, "no flee move");
+            Assert.IsTrue(c.TraitFleeUsed, "the trait-flee record is kept");
+            Assert.AreEqual(GameTime.FromTurns(2), c.NextTime, "two 1.0 actions");
+            var turns = new SortedSet<GameTime>();
+            foreach (GameEvent e in events)
+            {
+                if (e is AttackResolvedEvent a && a.UserId == wild.Id) turns.Add(a.Time);
+                if (e is CreatureMovedEvent m) Assert.AreNotEqual(wild.Id, m.Id, "the staticfluff never moves");
+                if (e is AiStateChangedEvent st && st.Id == wild.Id) Assert.AreEqual(WildAiState.Hunting, st.To, "never 도망 again");
+            }
+            CollectionAssert.AreEqual(new[] { GameTime.Zero, GameTime.FromTurns(1) }, turns, "it attacked at 0 and at 1");
+        }
+
+        /// <summary>F-008 AC-12 (b): wild clodpup Lv1 (2,2) <c>AI=도망</c>, scared 3 (applied at 0). Ribbon <c>Roll(100)</c> (chance
+        /// 20) → fail: at that moment AI 쫓음 and scared kept → at the start of its time-0 turn scared makes it flee again: it moves
+        /// to (3,3) (the cell at distance 2 from the hero with the largest d², 8).</summary>
+        [Test]
+        public void F008_AC12b_AScaredTargetFailsThenFleesAgainOnItsTurn()
+        {
+            ScenarioBuilder b = FullBase(out _);
+            PutSpec wild = b.Put("clodpup", 1, Side.Wild, 2, 2).Ai(WildAiState.Fleeing).Status("scared", 3);
+            b.Roll(100);
+            GameSession s = b.Build();
+            Creature c = s.World.Get(wild.Id);
+            Assert.AreEqual(20, RecruitRules.Chance(s.World, c));
+
+            StepResult r = s.Submit(Ribbon(wild));
+
+            Assert.IsFalse(GrowthFixtures.Events<RecruitAttemptedEvent>(r.Events)[0].Success);
+            Assert.AreEqual(1, s.World.Bag.Count("bond_ribbon"));
+            List<AiStateChangedEvent> ai = GrowthFixtures.Events<AiStateChangedEvent>(r.Events);
+            Assert.AreEqual(2, ai.Count);
+            Assert.AreEqual(WildAiState.Hunting, ai[0].To, "the failure → 쫓음");
+            Assert.AreEqual(WildAiState.Fleeing, ai[1].To, "its turn start: scared → 도망");
+            Assert.AreEqual(GameTime.Zero, ai[1].Time);
+            Assert.IsTrue(c.HasStatus("scared"), "scared is kept");
+            Assert.AreEqual(WildAiState.Fleeing, c.Ai);
+            Assert.AreEqual(new Pos(3, 3), c.Pos);
+            CreatureMovedEvent moved = GrowthFixtures.Events<CreatureMovedEvent>(r.Events).Find(m => m.Id == wild.Id);
+            Assert.AreEqual(GameTime.Zero, moved.Time);
+            Assert.AreEqual(new Pos(3, 3), moved.To);
+        }
+
+        /// <summary>F-008 AC-13 (R-003 "함정 위의 동료"): <c>Trap(가시, (2,1), 숨김|드러남)</c>, wild clodpup Lv1 HP=4 on (2,1)
+        /// <c>AI=자는 중</c>. Ribbon <c>Roll(80)</c> (20 + 45 + 15) → an ally (max 22, HP 5); the trap stays (no trigger, HP 5);
+        /// next command at 1.0 (the follow-mode ally at distance 1 waited at 0). <c>Move(동)</c> → swap: hero (2,1), ally (1,1);
+        /// the hero triggers the spike (HP 20 → 17) and the trap is gone; the ally keeps HP 5; next command at 2.0. Same result
+        /// with a revealed trap (no confirmation).</summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void F008_AC13_AnAllyRecruitedOnATrapNeverTriggersItTheSwappingHeroDoes(bool hidden)
+        {
+            ScenarioBuilder b = FullBase(out PutSpec hero);
+            b.Trap("trap_spike", 2, 1, hidden);
+            PutSpec wild = b.Put("clodpup", 1, Side.Wild, 2, 1).Hp(4).Ai(WildAiState.Sleeping);
+            b.Roll(80);
+            GameSession s = b.Build();
+            World w = s.World;
+            var trapCell = new Pos(2, 1);
+            Assert.AreEqual(80, RecruitRules.Chance(w, w.Get(wild.Id)));
+
+            StepResult r = s.Submit(Ribbon(wild));
+
+            Creature a = w.Get(wild.Id);
+            Assert.AreEqual(Side.Ally, a.Side);
+            Assert.AreEqual(22, a.MaxHp);
+            Assert.AreEqual(5, a.Hp);
+            Assert.IsNotNull(w.Floor.TrapAt(trapCell), "recruiting is not entering");
+            Assert.AreEqual(hidden, w.Floor.TrapAt(trapCell).Hidden);
+            Assert.AreEqual(0, GrowthFixtures.Events<TrapTriggeredEvent>(r.Events).Count);
+            Assert.AreEqual(GameTime.FromTurns(1), w.Now);
+            Assert.AreEqual(trapCell, a.Pos, "the ally waited at 0 (follow mode, distance 1)");
+
+            r = s.Submit(Command.Move(Dir.E));
+
+            Assert.AreEqual(trapCell, w.Get(hero.Id).Pos);
+            Assert.AreEqual(new Pos(1, 1), a.Pos);
+            TrapTriggeredEvent t = GrowthFixtures.Events<TrapTriggeredEvent>(r.Events)[0];
+            Assert.AreEqual(hero.Id, t.CreatureId, "the hero triggers it");
+            Assert.AreEqual(17, w.Get(hero.Id).Hp);
+            Assert.IsNull(w.Floor.TrapAt(trapCell));
+            Assert.AreEqual(5, a.Hp);
+            Assert.AreEqual(GameTime.FromTurns(2), w.Now);
+        }
+
         [Test]
         public void R001_TheSameRecruitGivesTheSameState()
         {

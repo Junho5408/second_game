@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Events;
@@ -272,6 +273,108 @@ namespace SpiritDepths.Tests.Rules.Survival
             Assert.IsTrue(stop >= 0 && end > stop, "AutoStopped(Arrived) before RunEnded: " + string.Join(",", kinds));
             Assert.AreEqual(EventKind.RunEnded, kinds[kinds.Count - 1], "RunEnded is the last rule event");
             Assert.AreEqual(1, Of<RunEndedEvent>(events).Count);
+        }
+
+        // ---------------------------------------------------------------- F-016 AC-12 / AC-13 (R-011 판정 시점·표시, design 034)
+
+        /// <summary>One Wait; returns its events. Each Wait of an unhindered hero is exactly one whole time step.</summary>
+        private static List<GameEvent> WaitOnce(GameSession s) => new List<GameEvent>(s.Submit(Command.Wait()).Events);
+
+        /// <summary>F-016 AC-12 (a): Room(5,5), hero sparknut Lv1 HP=10 (max 20), <c>Light=10</c>, waits only. Time 5: light 5,
+        /// HP 10. Time 10: regen first (the light is still 1) HP 11 → light 0 → light-out damage HP 10, in that event order.
+        /// Time 15: HP 9. Time 20: no regen, HP 8.</summary>
+        [Test]
+        public void F016_AC12_a_LightReachingZeroAtTimeTen_RegenFirstThenTheDamage()
+        {
+            var b = Builder().Room(5, 5).Light(10);
+            b.Hero("sparknut", 1, 1, 1).Hp(10);
+            GameSession s = b.Build();
+            World w = s.World;
+            var at10 = new List<GameEvent>();
+
+            for (int t = 1; t <= 20; t++)
+            {
+                List<GameEvent> ev = WaitOnce(s);
+                Assert.AreEqual(GameTime.FromTurns(t), w.Now);
+                if (t == 5)
+                {
+                    Assert.AreEqual(5, w.Light);
+                    Assert.AreEqual(10, w.Hero.Hp);
+                }
+                if (t == 10) at10 = ev;
+                if (t == 15) Assert.AreEqual(9, w.Hero.Hp);
+            }
+
+            Assert.AreEqual(8, w.Hero.Hp, "time 20: no regen, light-out −1");
+            var order = new List<string>();
+            foreach (GameEvent e in at10)
+            {
+                if (e is HpChangedEvent h) order.Add(h.Cause + ":" + h.Delta);
+                else if (e is LightChangedEvent l) order.Add("light:" + l.Value);
+            }
+            CollectionAssert.AreEqual(new[] { HpCause.NaturalRegen + ":1", "light:0", HpCause.Light + ":-1" }, order);
+        }
+
+        /// <summary>F-016 AC-12 (b): <c>Light=8</c> → light 0 at time 8 (not a multiple of 5, HP 10). Time 10: no regen, light-out
+        /// damage HP 9.</summary>
+        [Test]
+        public void F016_AC12_b_LightReachingZeroAtTimeEight_NoRegenAtTen()
+        {
+            var b = Builder().Room(5, 5).Light(8);
+            b.Hero("sparknut", 1, 1, 1).Hp(10);
+            GameSession s = b.Build();
+            World w = s.World;
+
+            for (int t = 1; t <= 8; t++) WaitOnce(s);
+            Assert.AreEqual(0, w.Light);
+            Assert.AreEqual(10, w.Hero.Hp);
+
+            WaitOnce(s);
+            List<GameEvent> at10 = WaitOnce(s);
+
+            Assert.AreEqual(GameTime.FromTurns(10), w.Now);
+            Assert.AreEqual(9, w.Hero.Hp);
+            List<HpChangedEvent> hp = Of<HpChangedEvent>(at10);
+            Assert.AreEqual(1, hp.Count, "no regen while the light is out");
+            Assert.AreEqual(HpCause.Light, hp[0].Cause);
+        }
+
+        /// <summary>F-016 AC-13 (R-011 표시): <c>Light=1</c>, hero sparknut Lv1, five Waits. Time 1: light 0 — one LightChanged
+        /// (value 0, entering Out) and one "꺼져감" log line. Times 2–4: no LightChanged, no light line. Time 5: HP 19 and one
+        /// light-out damage line, no LightChanged. The light shown stays 0 throughout.</summary>
+        [Test]
+        public void F016_AC13_LightOutShowsOnceThenOnlyTheDamage()
+        {
+            var b = Builder().Room(5, 5).Light(1);
+            b.Hero("sparknut", 1, 1, 1);
+            GameSession s = b.Build();
+            World w = s.World;
+
+            List<GameEvent> t1 = WaitOnce(s);
+            List<LightChangedEvent> lc = Of<LightChangedEvent>(t1);
+            Assert.AreEqual(1, lc.Count);
+            Assert.AreEqual(0, lc[0].Value);
+            Assert.AreEqual(LightBand.Out, lc[0].Band);
+            Assert.IsTrue(lc[0].Crossed);
+            Assert.AreEqual(1, CountLines(t1, "빛이 꺼져"), "one 꺼져감 line");
+            Assert.AreEqual(1, Of<LogLineEvent>(t1).Count);
+
+            for (int t = 2; t <= 4; t++)
+            {
+                List<GameEvent> ev = WaitOnce(s);
+                Assert.AreEqual(0, Of<LightChangedEvent>(ev).Count, "time " + t);
+                Assert.AreEqual(0, Of<LogLineEvent>(ev).Count, "time " + t);
+                Assert.AreEqual(0, w.Light);
+            }
+
+            List<GameEvent> t5 = WaitOnce(s);
+            Assert.AreEqual(GameTime.FromTurns(5), w.Now);
+            Assert.AreEqual(19, w.Hero.Hp);
+            Assert.AreEqual(0, Of<LightChangedEvent>(t5).Count);
+            Assert.AreEqual(HpCause.Light, Of<HpChangedEvent>(t5).Single().Cause);
+            Assert.AreEqual(1, Of<LogLineEvent>(t5).Count, "one light-out damage line");
+            Assert.AreEqual(1, CountLines(t5, "어둠 속에서"));
+            Assert.AreEqual(0, w.Light);
         }
     }
 }

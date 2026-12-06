@@ -30,11 +30,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Ai/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Testing/"
   ],
-  "notes": [],
+  "notes": [
+    "verify_core 2493/2493 pass (baseline 2449 + 44); Sim 29/29 pass; F-011 AC-10 Sim: 1600 floors checked (seeds 1-200 x floors 1-4,6-9), 496 with a secret room, 0 violations; public API: MovePolicy.ForTravel(World, Pos destination) replaces ForTravel(World), ScenarioBuilder.Spring(params (int x,int y)[])"
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-037",
   "title": "기획 034·035 변경 구현(같은 종류 매듭 거부·Travel 샘터 회피) + 새 AC 시험 + 정리",
   "verification": [

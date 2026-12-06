@@ -21,7 +21,9 @@ namespace SpiritDepths.Tests.Qa
     /// random out-of-turn stimuli between steps (alarm, scare, R-009 status applications). Every brain is wrapped by
     /// <see cref="Qa008CheckingBrain"/> (time spent, one cell at most, boss states, 살핌 goal, ally avoids revealed traps).
     /// After every step: no exception, one creature per cell, creatures on passable cells only, index consistency, HP range,
-    /// no wild/ally using a move outside its slots, wilds never attack wilds, nobody's next time in the past. Each floor is
+    /// no wild/ally using a move outside its slots (snapshot before the step; a boss's set is replaced by its species.json phase-2
+    /// set at its BossPhaseChanged event, R-026; summons are checked from their CreatureSpawned event on), wilds never attack
+    /// wilds, nobody's next time in the past. Each floor is
     /// replayed and must give the same per-step state signatures and the same final fingerprint (R-001).
     /// The 300-floor run is [Explicit, Category("Sim")]: <c>dotnet test --filter "TestCategory=Sim&amp;FullyQualifiedName~Qa008"</c>.
     /// </summary>
@@ -62,6 +64,7 @@ namespace SpiritDepths.Tests.Qa
         {
             internal int WildTurns, AllyTurns, BossTurns;
             internal int Floors, Steps, Accepted, BrainTurns, WildMoves, AllyMoves, WildAttacks, Alarms, Scares, Applies, RunsEnded;
+            internal int PhaseChanges, Spawned;
             internal int MaxInvestigateWaits;
             internal double SubmitMs, MaxStepMs;
             internal readonly Dictionary<WildAiState, int> EndStates = new Dictionary<WildAiState, int>();
@@ -77,6 +80,7 @@ namespace SpiritDepths.Tests.Qa
                   .Append(", boss ").Append(BossTurns).Append(')').Append(", wild moves ").Append(WildMoves).Append(", ally moves ").Append(AllyMoves)
                   .Append(", wild attacks ").Append(WildAttacks).Append(", alarms ").Append(Alarms).Append(", scares ").Append(Scares)
                   .Append(", status applies ").Append(Applies).Append(", runs ended ").Append(RunsEnded)
+                  .Append(", boss phase changes ").Append(PhaseChanges).Append(", spawned in step ").Append(Spawned)
                   .Append(", max 살핌 count ").Append(MaxInvestigateWaits).Append('\n');
                 sb.Append("submit avg ").Append((SubmitMs / Math.Max(1, Steps)).ToString("0.000", CultureInfo.InvariantCulture))
                   .Append(" ms/step, max ").Append(MaxStepMs.ToString("0.00", CultureInfo.InvariantCulture)).Append(" ms\n");
@@ -159,10 +163,12 @@ namespace SpiritDepths.Tests.Qa
                 }
                 var slots = new Dictionary<int, HashSet<string>>();
                 var sides = new Dictionary<int, Side>();
+                var speciesIds = new Dictionary<int, string>();
                 foreach (Creature c in w.Creatures)
                 {
                     slots[c.Id] = new HashSet<string>(Known(c));
                     sides[c.Id] = c.Side;
+                    speciesIds[c.Id] = c.SpeciesId;
                 }
                 Command cmd = HeroCommand(w, rng);
                 StepResult r;
@@ -190,7 +196,7 @@ namespace SpiritDepths.Tests.Qa
                     stats.StepsByFloor[floor] = n + 1;
                     if (r.Accepted) stats.Accepted++;
                 }
-                Check(w, s, r, slots, sides, ctx.Tag, fails, stats);
+                Check(w, s, r, slots, sides, speciesIds, ctx.Tag, fails, stats);
                 run.Signatures.Add(Signature(w, r));
             }
             if (stats != null)
@@ -320,7 +326,7 @@ namespace SpiritDepths.Tests.Qa
         }
 
         private static void Check(World w, GameSession s, StepResult r, Dictionary<int, HashSet<string>> slots, Dictionary<int, Side> sides,
-                                  string tag, List<string> fails, FuzzStats stats)
+                                  Dictionary<int, string> speciesIds, string tag, List<string> fails, FuzzStats stats)
         {
             var cells = new Dictionary<Pos, int>();
             TileGrid g = w.Floor.Grid;
@@ -338,19 +344,56 @@ namespace SpiritDepths.Tests.Qa
                 if (c.Side == Side.Wild && c.Ai == WildAiState.Investigating && !c.AiGoal.HasValue) fails.Add(tag + ": 살핌 #" + c.Id + " without a goal");
                 if (stats != null && c.Side == Side.Wild && c.InvestigateWaits > stats.MaxInvestigateWaits) stats.MaxInvestigateWaits = c.InvestigateWaits;
             }
-            foreach (MoveUsedEvent e in Qa008.Of<MoveUsedEvent>(r.Events))
+            // One ordered pass over the step's events: a boss entering phase 2 (R-026, BossPhaseChanged) gets its phase-2 set
+            // from species.json from that event on, so it may use burrow_call / molten_rain later in the same step but never
+            // before; a creature spawned during the step (burrow_call summons) is checked from its CreatureSpawned event on.
+            for (int i = 0; i < r.Events.Count; i++)
             {
-                if (!sides.TryGetValue(e.UserId, out Side side)) continue; // created during the step
-                if (!slots[e.UserId].Contains(e.MoveId)) fails.Add(tag + ": " + side + " #" + e.UserId + " used " + e.MoveId + " outside its slots");
-                if (stats != null && side == Side.Wild) stats.WildMoves++;
-                if (stats != null && side == Side.Ally) stats.AllyMoves++;
-            }
-            foreach (AttackResolvedEvent e in Qa008.Of<AttackResolvedEvent>(r.Events))
-            {
-                if (!sides.TryGetValue(e.UserId, out Side us) || !sides.TryGetValue(e.TargetId, out Side ts)) continue;
-                if (e.MoveId != MoveDef.BumpId && !slots[e.UserId].Contains(e.MoveId)) fails.Add(tag + ": #" + e.UserId + " attacked with unknown " + e.MoveId);
-                if ((us == Side.Wild) == (ts == Side.Wild)) fails.Add(tag + ": " + us + " #" + e.UserId + " attacked " + ts + " #" + e.TargetId + " with " + e.MoveId);
-                if (stats != null && us == Side.Wild) stats.WildAttacks++;
+                switch (r.Events[i])
+                {
+                    case BossPhaseChangedEvent p:
+                    {
+                        if (!slots.ContainsKey(p.BossId)) break; // spawned during the step: not a boss
+                        Creature b = w.Get(p.BossId);
+                        SpeciesDef def = b != null ? b.Species : null;
+                        if (def == null && speciesIds.TryGetValue(p.BossId, out string sid)) def = Qa008.Db.Species(sid);
+                        if (def == null || p.Phase < 1 || p.Phase > def.BossPhases.Count)
+                        {
+                            fails.Add(tag + ": #" + p.BossId + " BossPhaseChanged to phase " + p.Phase + " without such a phase");
+                            break;
+                        }
+                        slots[p.BossId] = new HashSet<string>(Known(def.BossPhases[p.Phase - 1].Moves));
+                        if (stats != null) stats.PhaseChanges++;
+                        break;
+                    }
+                    case CreatureSpawnedEvent sp:
+                    {
+                        if (sides.ContainsKey(sp.Id)) break;
+                        sides[sp.Id] = sp.Side;
+                        Creature c = w.Get(sp.Id); // wilds never learn moves: the slots at the step's end are those it spawned with
+                        if (c != null) slots[sp.Id] = new HashSet<string>(Known(c.MoveSlots));
+                        if (stats != null) stats.Spawned++;
+                        break;
+                    }
+                    case MoveUsedEvent e:
+                    {
+                        if (!sides.TryGetValue(e.UserId, out Side side)) break; // not in the world before the step, no spawn event
+                        if (slots.TryGetValue(e.UserId, out HashSet<string> known) && !known.Contains(e.MoveId))
+                            fails.Add(tag + ": " + side + " #" + e.UserId + " used " + e.MoveId + " outside its slots");
+                        if (stats != null && side == Side.Wild) stats.WildMoves++;
+                        if (stats != null && side == Side.Ally) stats.AllyMoves++;
+                        break;
+                    }
+                    case AttackResolvedEvent e:
+                    {
+                        if (!sides.TryGetValue(e.UserId, out Side us) || !sides.TryGetValue(e.TargetId, out Side ts)) break;
+                        if (e.MoveId != MoveDef.BumpId && slots.TryGetValue(e.UserId, out HashSet<string> known) && !known.Contains(e.MoveId))
+                            fails.Add(tag + ": #" + e.UserId + " attacked with unknown " + e.MoveId);
+                        if ((us == Side.Wild) == (ts == Side.Wild)) fails.Add(tag + ": " + us + " #" + e.UserId + " attacked " + ts + " #" + e.TargetId + " with " + e.MoveId);
+                        if (stats != null && us == Side.Wild) stats.WildAttacks++;
+                        break;
+                    }
+                }
             }
             if (stats != null)
             {
@@ -364,10 +407,13 @@ namespace SpiritDepths.Tests.Qa
         }
 
         /// <summary>The moves a creature may use: its slots and the basic attack.</summary>
-        private static IEnumerable<string> Known(Creature c)
+        private static IEnumerable<string> Known(Creature c) => Known(c.MoveSlots);
+
+        /// <summary>The moves of a slot list (or a species.json boss phase set) and the basic attack.</summary>
+        private static IEnumerable<string> Known(IReadOnlyList<string> moves)
         {
             yield return MoveDef.BumpId;
-            foreach (string id in c.MoveSlots)
+            foreach (string id in moves)
             {
                 if (id != null) yield return id;
             }

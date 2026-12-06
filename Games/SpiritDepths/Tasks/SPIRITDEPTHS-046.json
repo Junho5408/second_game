@@ -14,14 +14,15 @@
   "notes": [
     "Contract sync 9 committed 6d76dbd: IC/ARCH/DS/CONV for 017 P15, 041 saturation, 043 balance; AD-60..66 proposed; 047 file list in report",
     "review CHANGES_REQUESTED: R-1 KnownLine unseen-wall leak vs 047 byte-identical, R-2 IC-14b AD-55 wording, R-3 Close(Cursor) semantics, R-4 AI HpPct claim",
-    "Review 046 fixes committed: R-1..R-4, W-1..W-6 (AD-63 rewritten, AD-67 added)"
+    "Review 046 fixes committed: R-1..R-4, W-1..W-6 (AD-63 rewritten, AD-67 added)",
+    "Re-review APPROVED_WITH_WARNINGS: R-1..R-4/W-1..W-6 resolved; W2-1 Close(Cursor) Opened-sticky wording (low)"
   ],
   "priority": "medium",
   "result": {
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-046",
   "title": "계약 동기화 9: P15 표면·041 포화·043 기술 파급",
   "verification": [

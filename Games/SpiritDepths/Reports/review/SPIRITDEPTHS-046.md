@@ -1,81 +1,77 @@
-# Review — SPIRITDEPTHS-046 (계약 동기화 9: P15 표면·041 포화·043 기술 파급)
+# Review — SPIRITDEPTHS-046 (계약 동기화 9: P15 표면·041 포화·043 기술 파급) — round 2 (re-review)
 
 - Reviewer: code-reviewer
-- Base: 69d3209 · Head: a16dde3 (commits 6d76dbd, a16dde3)
+- Base: 69d3209 · Head: 8caed6b (fix commits 10f7810, 8caed6b; round-1 head a16dde3)
 - Branch: worktree-agent-a08992fb36c1909a2
-- 043 data checked on branch worktree-agent-a6a6301254508b85f (`git show`)
 
-## Result: CHANGES_REQUESTED
+## Result: APPROVED_WITH_WARNINGS
 
-The sync is broad and mostly accurate. Decisions (b), (d) and (e) can be implemented without guessing. Three things block approval:
-- Decision (c) (AD-63 `KnownLine`) adds an information leak, but the text says there is none. It also contradicts the "byte-identical" wording in SPIRITDEPTHS-047.
-- One source item the task names explicitly ("IC-2313 AD-55 implemented") is still unapplied in IC-14b.
-- The new `Close(WindowId.Cursor)` text contradicts the code.
+All four required items from round 1 (R-1..R-4) are fixed and match the code. All six warnings (W-1..W-6) are applied.
+The independent checker found one remaining inaccuracy (X-1). I confirmed it. It is low severity: the recommended way
+to end any aim is still correct, and no 047 acceptance criterion or test depends on the wrong sentence. It is recorded
+as warning W2-1.
 
-## Checks run
+## Checks run (round 2)
 
 | Command | Result |
 |---|---|
 | `check_scope.py SpiritDepths SPIRITDEPTHS-046` | OK |
 | `verify_core.sh SpiritDepths` | PASS (3227/3227) |
 | `check_meta.py Games/SpiritDepths/Unity` | OK |
-| GFM table pipe count over the 4 tech docs | AD-63 row is broken (new). AD-33 and IC:2176 are older breaks |
+| GFM table cell count over the 4 tech docs | only the older breaks remain (ARCHITECTURE:414 AD-33, IC:2176); the AD-63 row is fixed |
 
-## Findings (pre-review findings merged; duplicates combined)
+## Round-1 items
 
-### R-1 (high, required) — AD-63 `KnownLine` on real terrain leaks unseen walls; the "no new leak" claim is wrong (design-1, acc-2, complete-06)
-- Location: INTERFACE_CONTRACTS.md:2530-2534 (KnownLine rule, "바뀌는 화면 동작 하나", test ③ "본 적 없는 칸의 벽 앞에서 멈춤"); ARCHITECTURE.md:444 (AD-63 rule and rationale).
-- Problem: `ForMove`/`KnownHit` answer only yes/no, and only for a wild the party can see. The aim cursor can be put on any map cell (`CursorWindow.MoveTo` only clamps to the grid). `CursorMarks.Show` draws every path cell with no visibility check, and beams always run to their full range (5-7). If the preview line is cut at unseen real walls, sweeping the cursor maps walls in unexplored areas. This is the leak that review 013 R-1 / QA 013 BUG-2 closed for `ThrowPath`. Today's `CursorWindow.KnownBlocker` checks `if (!(w.IsPartyVisible(p) || w.IsRemembered(p))) return false;` on purpose ("Unseen creatures and unseen walls never shorten it"). The SPIRITDEPTHS-047 description item (4) also requires "behaviour byte-identical, existing CursorTests stay green". The 047 developer would get two specs that contradict each other.
-- Impact: a player-visible information leak, locked in by a test, plus an unclear spec for 047.
-- Fix (recommended): define public `Targeting.KnownLine` with the party-known rule. An unseen cell (neither visible nor remembered) is open, as in `ThrowPath`. Remembered and visible cells use the current terrain. Doors and seen creatures stay as specified. Keep the private `KnownHit` as it is (real terrain), so `ForMove` stays byte-identical. Restate equivalence ① as "equal to the `KnownHit` decision when every cell of the line up to the target is visible or remembered". Change test ③ to "an unseen wall does not shorten the line". Remove the "새 누출 없음" and "`KnownHit`은 정확히 이 식" claims. Record the accepted mismatch (the cursor can be red while the line is drawn through an unseen wall), as in the throw-preview principle. Alternative: keep real terrain, record the leak as an accepted trade-off with its reason, and ask the Orchestrator to reword 047 item (4). Either way, the docs and 047 must agree.
+| Item | Status | Evidence |
+|---|---|---|
+| R-1 KnownLine leak / 047 "byte-identical" conflict | Resolved | IC:2530-2535 and ARCH AD-63 now give the `CursorWindow.KnownLine`/`KnownBlocker` rule. Unseen cells count as open, a remembered/visible cell uses the current terrain, and a door counts as open only when a party-visible creature stands in it (`CursorWindow.cs:368-396`). The private `KnownHit` is unchanged. Equivalence ① is limited to lines whose cells are all known. Test ③ is flipped to "an unseen wall does not shorten the line". The accepted mismatch is recorded. This now agrees with 047 item (4). |
+| R-2 IC-14b AD-55 wording | Resolved | IC:2334 now says it is implemented and that `ShowTitle` keeps `ContinueFailed`. The places that clear it (`OnHostAttached`, a successful `ContinueRun`, `DeleteSave`) match `ScreenFlow.cs:93/186/195`. |
+| R-3 `Close(WindowId.Cursor)` semantics | Resolved, one leftover (W2-1) | IC:2900-2904, :3337-3339, :3437 ②, and ARCH AD-60 ① now name `Cancel()`/`CloseAll()` as the way to end any choice. ItemChoice/LearnChoice `Close()` does nothing (`CanOpen => false`, confirmed). The leftover: "a key/Begin… aim is not Opened, so Close() leaves it" ignores that `Opened` stays set (W2-1). |
+| R-4 AI hp% overflow claim | Resolved | DS:461 limits the long-hp% claim to 영입·`Targeting.HpPct` and names `AiActions.HpPct` (unclamped, `AiActions.cs:117`) as open until 047. The known-limits `hp` row now shows it as remaining. |
+| W-1 `SetLevel` in HpLimit lists | Resolved | IC:796, DS:461/488, ARCH:518 now point to IC-10d (1..new max HP). |
+| W-2 DS-2 starter stats | Resolved | DS-2 example is hp 24 / def 5, and the header lists DS-2. |
+| W-3 AD-63 row broken | Resolved | The row was rewritten without `||`. The cell count is correct. |
+| W-4 present tense for HUD → Cursor | Resolved | ARCH:82 now reads "(AD-64, SPIRITDEPTHS-047에서 추가 — 지금 `HudLayer`는 `UseMove`만 보냄)". |
+| W-5 decision (f) without AD row | Resolved | AD-67 is added, with signature, clamp, initial value 80 and the MenuTests expectation. IC references were updated. |
+| W-6 `??` on UnityEngine.Object | Resolved | AD-62 and IC:2980 now use the `!=` comparison. CODING_CONVENTION has a new line banning `??`/`?.`/`is null` on Unity objects. |
 
-### R-2 (medium, required) — source item "IC-2313 AD-55 implemented" not applied in IC-14b (complete-01)
-- Location: INTERFACE_CONTRACTS.md:2334 (`SaveStatus` bullet): "`ScreenFlow.StartRun` 의도한 계약, AD-55, 아직 구현 안 됨".
-- Problem: the task description names this item. 046 fixed the IC-18 StartRun comment and AD-55, but not this line, so IC-14b and IC-18/AD-55 now disagree. In the code, `ScreenFlow.cs:142` already implements it. This fails acceptance criterion 1 ("every item ... applied or explicitly deferred").
-- Fix: change it to "`ScreenFlow.StartRun`, AD-55 — SPIRITDEPTHS-017이 구현, `ShowTitle`은 `ContinueFailed`를 지우지 않음".
+## Findings (round 2)
 
-### R-3 (medium, required) — `Close(WindowId.Cursor)` / `Close()` semantics contradict code (acc-1)
-- Location: INTERFACE_CONTRACTS.md:3333 ("Close()(= Close(WindowId.Cursor)) = Cancel() — 조준만 취소"), :3431 point ②, :2900 ("Close()는 그런 창에서 '지금 하던 선택 취소'"); ARCHITECTURE.md:441 AD-60 ① ("`Close(WindowId.Cursor)`·`CloseAll`은 조준 취소일 뿐"). All of this text is new in 046.
-- Problem: `WindowBase.Close()` returns at once unless `Opened`, and only `Open()` sets `Opened`. An aim, throw, ribbon or focus started by a key or by `BeginAim`/`BeginThrow`/... is not Opened. So `Close(WindowId.Cursor)` cancels only an Info cursor opened with `Open` (the X key). `WindowContext.CloseAll` calls `Cursor?.Cancel()` separately for exactly this reason, and IC:3279 already says so. `ItemChoiceWindow`/`LearnChoiceWindow` have `CanOpen => false`, so their `Close()` does nothing. It does not cancel the choice.
-- Impact: a caller (047 HUD or another task) that trusts the contract and uses `Close(WindowId.Cursor)` to end an aim leaves the modal cursor active.
-- Fix: write "`Close(WindowId.Cursor)` cancels only a cursor opened with `Open` (Info mode). To end any aim, use `CursorWindow.Cancel()` or `WindowContext.CloseAll()`". For ItemChoice/LearnChoice, write "`Close()` does nothing (IsOpen follows the pending choice)". Make AD-60 ① match.
-
-### R-4 (medium, required) — DS-20 says AI hp% does not overflow; it does until 047 (acc-3, complete-03)
-- Location: DATA_STRUCTURE.md:461 ("hp% 계산(영입·AI·`Targeting`)은 long이라 상한의 HP도 넘치지 않는다") and :488 (hp row "(닫힘)").
-- Problem: `Core/Ai/AiActions.cs:113-117` `HpPct` casts `(int)((long)c.Hp * 100 / max)` with no clamp. Hp = 2^30 with MaxHp = 20 gives about 5.4e9, which wraps. ARCHITECTURE.md:518 lists this as still open (→ 047), and 047 item (5) is that clamp. The docs contradict each other.
-- Fix: limit the DS-20 claim to 영입·`Targeting`. Add "AI `AiActions.HpPct` gets the same clamp in SPIRITDEPTHS-047; until then an edited save can overflow". Do not mark the known-limits hp row fully closed, or add the open AI item there.
-
-### W-1 (low) — `SetLevel` listed as saturating at `World.HpLimit` (acc-5)
-- Location: INTERFACE_CONTRACTS.md:796 (`HpLimit` comment), DATA_STRUCTURE.md:461, :488, ARCHITECTURE.md:518 (041 row "hp 엔진 한계 2^30(회복·레벨업·진화·`SetLevel`)").
-- Problem: `GrowthRules.SetLevel` (Growth/GrowthRules.cs:196-207) computes in long and clamps HP to 1..new max HP. It does not use `HpLimit`, and IC-10d (:1733) already says so. The docs contradict each other, but in the safe direction.
-- Fix: remove `SetLevel` from the HpLimit lists and point to IC-10d.
-
-### W-2 (low) — pre-043 starter stats left in DS-2 example (acc-4, complete-04)
-- Location: DATA_STRUCTURE.md:55 (`"hp": 20 ... "def": 4`). The 043 data (branch worktree-agent-a6a6301254508b85f) has sparknut base hp 24 / def 5. The DS header says the 043 example values were synced.
-- Fix: update the example to 24/5 (or label it illustrative) and add DS-2 to the header list. ARCHITECTURE.md:482 (the P07 phase-table row) is historical task text. I suggest a reference ("F-001 AC-01 값") instead of literals, but it is optional.
-
-### W-3 (low) — AD-63 row breaks the AD table (complete-02)
-- Location: ARCHITECTURE.md:444: "`KnownHit` = InRange && (근접 || KnownLine이 대상 칸을 담음)". GFM splits the row on the unescaped `||`, even inside code spans, so the row gets 6 cells against a 4-column header.
-- Fix: write "근접이거나" (as IC:2531 does) or escape `\|\|`. This goes away anyway if R-1 rewrites the row.
-
-### W-4 (low) — present tense for planned HUD → Cursor reference (acc-6)
-- Location: ARCHITECTURE.md:82 (§2.2 P14 row). `HudLayer.cs:128` still submits `Command.UseMove(n)` and has no `CursorWindow` reference. Everywhere else, the docs mark 047 work as "047에서 추가".
-- Fix: add "(AD-64, SPIRITDEPTHS-047에서 추가)".
-
-### W-5 (low) — decision (f) has no AD row (complete-05)
-- Location: INTERFACE_CONTRACTS.md:3028/3443; ARCHITECTURE.md:11/520.
-- Note: (f) was not one of the required decisions (a)-(e). IC-18 gives the full signature, the 0..100 clamp, the initial value 80 and the MenuTests expectation, so 047 can implement it without guessing. Not blocking. Fold it into AD-62's row or add AD-67, so the proposed DECISIONS rows list it.
-
-### W-6 (low) — `??` on a UnityEngine.Object in AD-62 (design-2)
-- Location: ARCHITECTURE.md:443 ("Sprite ?? IconSource(SpriteKey)").
-- Note: IC-18:2976 states the rule in words ("item.Sprite가 있으면"), so the binding contract is fine. But a literal `??` would skip Unity's fake-null check for a sprite that `SpriteBank.Destroy` has destroyed. The impact is small (a UiItem rarely lives longer than its app), but the AD text should not suggest the operator. Write `item.Sprite != null ? item.Sprite : …` in AD-62. Optionally add a CODING_CONVENTION line: no `??`/`?.` on UnityEngine.Object.
+### W2-1 (low, warning) — `Close(WindowId.Cursor)` depends on history, not on how the aim started (checker X-1, confirmed)
+- Location: INTERFACE_CONTRACTS.md:2903 (WindowHost comment, "CursorWindow는 Open으로 연 정보 커서 … 만 취소"),
+  :3337-3339 (CursorWindow comment, "Opened가 아니므로 Close()로 끝나지 않는다"), :3437 ② ("그대로 남는다");
+  ARCHITECTURE.md:441 AD-60 ① ("키·`Begin…`으로 시작한 조준은 `Opened`가 아님").
+- Problem: in `WindowBase.cs:42-61`, `Opened` is set only by `Open` and cleared only by `Close`.
+  `CursorWindow.Cancel()` (`:203-215`) does not clear it, and the Esc, confirm and end paths call `Cancel()`, not `Close()`.
+  So after X (Open) → Esc (Cancel), `Opened` is still true. A later key-1 aim is then ended by
+  `Windows.Close(WindowId.Cursor)`. That contradicts the docs, which say it is left active. `CloseAll()` clears `Opened` on every window, so the state does reset there.
+- Impact: low. Every place gives the correct way to end any aim (`Cancel()`/`CloseAll()`). No 047 item or test asserts
+  what `Close(Cursor)` does to a key aim. A future test that did assert it would depend on test order.
+- Fix (next tech-doc touch, or the 047 developer's doc note): reword all four places. `Close()` acts only while
+  `Opened`. `Opened` is set by `Open` (X key) and cleared only by `Close()`/`CloseAll()`, not by `Cancel()`. So whether
+  `Close(WindowId.Cursor)` ends the current choice depends on input history, and callers and tests must not rely on it
+  either way. Use `Cancel()`/`CloseAll()`. Alternative: make `Cancel()` also clear `Opened`, which needs a protected reset in
+  `WindowBase` and is a Runtime change, then keep the current wording.
 
 ## Findings dropped
-None. Every pre-review finding was reproduced. acc-2, complete-06 and design-1 are one issue (R-1). acc-3 and complete-03 are one issue (R-4). acc-4 and complete-04 are one issue (W-2). design-2 was lowered to a wording warning because IC-18 already states the null rule correctly.
+None. X-1 was reproduced from the code and kept, lowered to a warning (W2-1).
 
-## Checklist
-1. Spec/acceptance: decisions (a), (b), (d), (e) are complete and exact. (c) needs R-1. Source coverage is missing one named item (R-2).
-2-3. Conventions/boundaries: fine. `MoveShapes.Hostile`/`IsParty` stay internal, Core stays engine-free, P12 additions are marked as 047.
-4-7. Not applicable (docs only). The risk is that 047 implements R-1 and R-3 as written.
-8. Test expectations: given for every decision. Test ③ of `KnownLine` locks in the leak (R-1).
-9. Can 047 proceed without guessing? Not for (c), because the docs and the 047 task contradict each other.
+## 계약 갱신 필요 (for SPIRITDEPTHS-047 / the next contract sync)
+1. W2-1: fix the `Close(WindowId.Cursor)` wording at IC:2903, :3337-3339, :3437 ② and ARCH AD-60 ①, or change `Cancel()` so it also clears `Opened`.
+2. After 047, drop the "047에서 추가" marks for the parts it implements: `Targeting.KnownLine` (AD-63), `UiItem.Sprite`/`UiRoot.IconOf` (AD-62),
+   HUD aim (AD-64), modal gating (AD-65), and `SoundBoard.BgmVolume`/`SfxVolume` (AD-67). Close the DS-20 `hp` row and the ARCH:518 open item
+   once `AiActions.HpPct` is clamped.
+
+## Checklist (round 2)
+1. Spec/acceptance: decisions (a)-(f) have exact signatures and test expectations. Every source item is applied (R-2 is closed).
+2-3. Conventions/boundaries: fine. `MoveShapes.Hostile`/`IsParty` stay internal, the Core helper is engine-free, and the Unity-object null rule was added.
+4-7. Not applicable (docs only).
+8. Test expectations: `KnownLine` tests ①-⑤ are consistent with the current cursor behaviour and with `ForMove`.
+9. Can 047 proceed without guessing? Yes. W2-1 is a wrong side remark, and the rule it sits next to is correct.
+
+## History
+- Round 1 (head a16dde3): CHANGES_REQUESTED. R-1 KnownLine on real terrain leaked unseen walls and conflicted with the 047 "byte-identical" text.
+  R-2 IC-14b still said AD-55 was not implemented. R-3 the `Close(WindowId.Cursor)` text contradicted the code. R-4 DS-20 said the AI hp% does not overflow.
+  W-1..W-6 covered the SetLevel/HpLimit lists, DS-2 starter stats, the broken AD-63 table row, present tense for the planned HUD→Cursor reference,
+  the missing AD row for decision (f), and `??` on a UnityEngine.Object.
+- Round 2 (head 8caed6b): APPROVED_WITH_WARNINGS. All round-1 items are resolved; one low warning remains (W2-1).

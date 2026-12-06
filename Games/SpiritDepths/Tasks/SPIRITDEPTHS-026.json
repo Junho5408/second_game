@@ -17,14 +17,15 @@
   ],
   "notes": [
     "Docs/tech synced (commit b9152b8): AD-36..AD-42 added; IC-05/07/08/09b/09c/10a-c/12/14b/17/18, DS-20, CONV 1.8/1.9/3. Unaccepted mismatches/open items listed in completion report.",
-    "review: CHANGES_REQUESTED — F-1 IC-09c O-1 arrived-step note wrong (GameSession.EvaluateAutomation drops auto on RunEnded regardless of arrival); F-2..F-4 IC-18 FileSaveStore wording. Reports/review/SPIRITDEPTHS-026.md"
+    "review: CHANGES_REQUESTED — F-1 IC-09c O-1 arrived-step note wrong (GameSession.EvaluateAutomation drops auto on RunEnded regardless of arrival); F-2..F-4 IC-18 FileSaveStore wording. Reports/review/SPIRITDEPTHS-026.md",
+    "fix pass 1: F-1..F-4"
   ],
   "priority": "high",
   "result": {
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-026",
   "title": "계약 동기화 4: P05·P07·P12·PathBuffer·AD-35 후속을 계약에 반영",
   "verification": [

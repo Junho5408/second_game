@@ -42,6 +42,8 @@ namespace SpiritDepths.Core.State
         private Creature[] _cellFirst;
         private int[] _cellCount;
         private FloorState _indexFloor;
+        // Test-only counter (W-01 of review 027): CreatureAt answers served by the index. Not state, never saved.
+        private int _indexHits;
 
         /// <summary>Creature Ids start at 1 (0 = "no creature", e.g. <see cref="Party.HeroId"/>).</summary>
         internal const int FirstCreatureId = 1;
@@ -122,7 +124,11 @@ namespace SpiritDepths.Core.State
             if (f != null && f == _indexFloor)
             {
                 TileGrid g = f.Grid;
-                if (p.X >= 0 && p.Y >= 0 && p.X < g.Width && p.Y < g.Height) return _cellFirst[p.Y * g.Width + p.X];
+                if (p.X >= 0 && p.Y >= 0 && p.X < g.Width && p.Y < g.Height)
+                {
+                    unchecked { _indexHits++; }
+                    return _cellFirst[p.Y * g.Width + p.X];
+                }
             }
             return CreatureAtLinear(p, null);
         }
@@ -385,7 +391,9 @@ namespace SpiritDepths.Core.State
         /// <summary>Creature position hook: invalidates vision when a party member moved or door occupancy may have changed.</summary>
         internal void OnCreatureMoved(Creature c, Pos from, Pos to)
         {
-            if (!_byId.ContainsKey(c.Id)) return;
+            // Same object, not just the same Id: a removed creature's Id may be reused (SetNextCreatureId), and a stale
+            // reference's Pos write must not touch the index then.
+            if (!_byId.TryGetValue(c.Id, out Creature cur) || !ReferenceEquals(cur, c)) return;
             IndexRemove(c, from);
             IndexAdd(c, to);
             if (IsPartySide(c) || IsDoor(from) || IsDoor(to)) _visionVersion++;
@@ -418,6 +426,14 @@ namespace SpiritDepths.Core.State
         }
 
         // ---- per-cell creature index (SPIRITDEPTHS-027) ----
+
+        /// <summary>Test hook: true when the per-cell index is built for the current floor (so CreatureAt answers cells of
+        /// the current grid from it instead of the linear fallback).</summary>
+        internal bool CreatureIndexActiveForTests => Floor != null && _indexFloor == Floor;
+
+        /// <summary>Test hook: how many <see cref="CreatureAt"/> calls were answered from the index (wraps; compare deltas).
+        /// Guards the O(1) path: reverting CreatureAt to the linear scan leaves it unchanged.</summary>
+        internal int CreatureIndexHitsForTests => _indexHits;
 
         /// <summary>Linear reference for <see cref="CreatureAt"/>: lowest-Id creature on <paramref name="p"/> other than
         /// <paramref name="except"/> (the list is in Id order).</summary>

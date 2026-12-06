@@ -16,10 +16,10 @@ namespace SpiritDepths.Core.Map
     {
         public const int Unreachable = int.MaxValue;
 
-        /// <summary>Neighbour offsets in the fixed direction order (N, NE, E, SE, S, SW, W, NW).</summary>
-        private static readonly int[] DX = BuildOffsets(true);
-        private static readonly int[] DY = BuildOffsets(false);
-
+        // Neighbour offsets in the fixed direction order (N, NE, E, SE, S, SW, W, NW). Per instance (built once in the
+        // constructor) rather than static: CODING_CONVENTION §1.4 allows static fields only for immutable values.
+        private readonly int[] _dx;
+        private readonly int[] _dy;
         private readonly int[] _dist;
         private readonly int[] _queue;
         // _mark[i] == _gen ⇔ cell i was evaluated by the current computation (its _dist entry is then valid: a distance or
@@ -36,6 +36,8 @@ namespace SpiritDepths.Core.Map
             _dist = new int[checked(width * height)];
             _queue = new int[_dist.Length];
             _mark = new int[_dist.Length];
+            _dx = BuildOffsets(true);
+            _dy = BuildOffsets(false);
             _gen = 1; // marks are 0 ≠ _gen: before the first computation every cell reads Unreachable
         }
 
@@ -87,7 +89,7 @@ namespace SpiritDepths.Core.Map
         }
 
         /// <summary>Test hook: the current generation stamp (set near int.MaxValue to exercise the wrap-around).
-        /// Setting it invalidates nothing by itself; values below 1 are rejected.</summary>
+        /// Setting it clears every mark (every cell then reads Unreachable); values below 1 are rejected.</summary>
         internal int GenerationForTests
         {
             get => _gen;
@@ -97,6 +99,15 @@ namespace SpiritDepths.Core.Map
                 Array.Clear(_mark, 0, _mark.Length);
                 _gen = value;
             }
+        }
+
+        /// <summary>Test hook: jumps the generation stamp without clearing the marks, so marks of earlier (low-generation)
+        /// computations stay behind as they would after ~2^31 real computations. Only for values above every existing mark
+        /// (the current generation or more); values below 1 are rejected.</summary>
+        internal void JumpGenerationKeepingMarksForTests(int value)
+        {
+            if (value < _gen) throw new ArgumentOutOfRangeException(nameof(value), "must not go below the current generation " + _gen);
+            _gen = value;
         }
 
         private enum Mode
@@ -142,8 +153,8 @@ namespace SpiritDepths.Core.Map
             int[] dist = _dist;
             int[] mark = _mark;
             int[] queue = _queue;
-            int[] dx = DX;
-            int[] dy = DY;
+            int[] dx = _dx;
+            int[] dy = _dy;
             int head = 0;
             int tail = 0;
             int g = goal.Y * width + goal.X;

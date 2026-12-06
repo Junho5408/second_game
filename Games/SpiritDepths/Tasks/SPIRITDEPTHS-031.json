@@ -4,7 +4,7 @@
     "동작 불변: verify_core 통과, Sim 퍼즈 통과"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "f0a068e64e484eacff4d26a88792416c6d15f9f1",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-027"
@@ -20,7 +20,7 @@
   "priority": "low",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-031",
   "title": "성능 후속: 색인 사용 보장 시험·세대 넘침 시험·정적 배열 규약",
   "verification": [

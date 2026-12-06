@@ -164,7 +164,50 @@ namespace SpiritDepths.Tests.Rules.Movement
                 int[] want = ReferenceBfs(12, 9, goal, p => Tiles.Passable(c.Grid[p]), stop);
                 Assert.IsNull(Compare(f, want, 12, 9, "computation " + i + " generation " + f.GenerationForTests));
             }
-            Assert.Less(f.GenerationForTests, 100, "the generation wrapped");
+            Assert.That(f.GenerationForTests, Is.InRange(1, 100), "the generation wrapped back to small positive values");
+        }
+
+        /// <summary>
+        /// Review 027 W-02: the wrap-around must clear the marks. One low-generation computation (generation 2) on an open
+        /// grid stamps every cell; the generation then jumps near int.MaxValue keeping that mark (as after ~2^31 real
+        /// computations). Two computations that evaluate only a corner (generations int.MaxValue and, wrapped, 1) leave the
+        /// stale marks in place, and the following computations run with generation 2, 3, … — without the clear, the stale
+        /// marks would read as "already evaluated in this computation" and the results would be wrong.
+        /// </summary>
+        [Test]
+        public void DistanceField_GenerationWrapAround_WithStaleLowMarks_KeepsResultsExact()
+        {
+            const int w = 12;
+            const int h = 9;
+            var f = new DistanceField(w, h);
+            var open = new TileGrid(w, h, Tile.Floor);
+            var stale = new Pos(7, 4);
+            f.ComputeWalk(open, stale, null);
+            Assert.IsNull(Compare(f, ReferenceBfs(w, h, stale, p => true, null), w, h, "low computation"));
+            Assert.AreEqual(2, f.GenerationForTests, "the low computation used generation 2");
+
+            f.JumpGenerationKeepingMarksForTests(int.MaxValue - 1);
+            var walls = new TileGrid(w, h, Tile.Wall);
+            var corner = new Pos(0, 0);
+            int[] cornerOnly = ReferenceBfs(w, h, corner, p => false, null);
+            f.ComputeWalk(walls, corner, null);
+            Assert.AreEqual(int.MaxValue, f.GenerationForTests);
+            Assert.IsNull(Compare(f, cornerOnly, w, h, "corner computation at int.MaxValue"));
+            f.ComputeWalk(walls, corner, null);
+            Assert.AreEqual(1, f.GenerationForTests, "the generation wrapped to 1");
+            Assert.IsNull(Compare(f, cornerOnly, w, h, "corner computation after the wrap"));
+
+            var rng = Pcg32.Seed(31, 2);
+            for (int i = 0; i < 10; i++)
+            {
+                Case c = i == 0 ? new Case { Grid = open, Blocked = new bool[w * h] } : RandomCase(rng, w, h);
+                Pos goal = i == 0 ? new Pos(2, 6) : RandomCell(rng, w, h, false); // i = 0: open grid, another goal than the stale one
+                Pos? stop = i % 3 == 2 ? RandomCell(rng, w, h, false) : (Pos?)null;
+                Func<Pos, bool> pred = p => Tiles.Passable(c.Grid[p]) && !c.IsBlocked(p);
+                f.Compute(goal, pred, stop);
+                Assert.IsNull(Compare(f, ReferenceBfs(w, h, goal, pred, stop), w, h, "computation " + i + " generation " + f.GenerationForTests));
+            }
+            Assert.That(f.GenerationForTests, Is.InRange(1, 100), "the generation wrapped back to small positive values");
         }
 
         /// <summary>공통 약속 1–3 written out with the reference BFS (no early stop, so it also checks the bounded search).</summary>

@@ -62,6 +62,54 @@ namespace SpiritDepths.Tests.State
             Assert.IsNull(m, tag + ": " + m);
         }
 
+        /// <summary>The O(1) path is really taken (review 027 W-01): the index is built for the current floor and every
+        /// query of a cell of the current grid is answered from it (the consistency checks alone cannot tell, because the
+        /// fallback is the very linear scan they compare against).</summary>
+        private static void AssertIndexUsed(World w, string tag)
+        {
+            Assert.IsTrue(w.CreatureIndexActiveForTests, tag + ": index built for the current floor");
+            TileGrid g = w.Floor.Grid;
+            int before = w.CreatureIndexHitsForTests;
+            for (int y = 0; y < g.Height; y++)
+            {
+                for (int x = 0; x < g.Width; x++) w.CreatureAt(new Pos(x, y));
+            }
+            Assert.AreEqual(g.Width * g.Height, unchecked(w.CreatureIndexHitsForTests - before), tag + ": in-grid queries answered by the index");
+            int outside = w.CreatureIndexHitsForTests;
+            w.CreatureAt(new Pos(-1, 0));
+            w.CreatureAt(new Pos(g.Width, g.Height));
+            Assert.AreEqual(outside, w.CreatureIndexHitsForTests, tag + ": positions outside the grid use the list scan");
+        }
+
+        [Test]
+        public void Index_IsUsed_AfterEveryWayAFloorIsSet()
+        {
+            World room = StateFixtures.WithRoom(10, 8);
+            StateFixtures.Put(room, "sparknut", 5, Side.Hero, 2, 2);
+            AssertIndexUsed(room, "StateFixtures.WithRoom");
+            room.SetFloor(StateFixtures.Room(5, 4));
+            AssertIndexUsed(room, "SetFloor, smaller grid");
+            room.SetFloor(StateFixtures.Room(14, 11));
+            AssertIndexUsed(room, "SetFloor, larger grid");
+
+            World noFloor = StateFixtures.Blank();
+            Assert.IsFalse(noFloor.CreatureIndexActiveForTests, "no floor, no index");
+
+            var b = new ScenarioBuilder(TestContent.Db);
+            b.Room(12, 8);
+            b.Hero("sparknut", 5, 2, 2);
+            b.Put("clodpup", 3, Side.Wild, 9, 6);
+            AssertIndexUsed(b.Build().World, "ScenarioBuilder.Build");
+
+            GameSession s = ScenarioBuilder.FromNewRun(TestContent.Db, 11, "sparknut", 1).Build();
+            AssertIndexUsed(s.World, "new run (generated floor 1)");
+            FloorTransition.Descend(s.World);
+            s.World.TakeEvents();
+            Assert.AreEqual(2, s.World.Floor.Number);
+            AssertIndexUsed(s.World, "FloorTransition.Descend");
+            AssertIndexUsed(ScenarioBuilder.FromNewRun(TestContent.Db, 5, "sparknut", 3).BuildWithoutStart().World, "new run at floor 3");
+        }
+
         [Test]
         public void RandomOperations_10000_IndexEqualsLinearScan()
         {
@@ -142,6 +190,7 @@ namespace SpiritDepths.Tests.State
                 AssertConsistent(w, "op " + op + " kind " + kind);
             }
             // The run must really have exercised the special cases.
+            AssertIndexUsed(w, "after the random operations");
             Assert.Greater(hero, 0, "a hero was added");
             Assert.Greater(multi, 0, "cells shared by two creatures");
             Assert.Greater(outside, 0, "creatures outside the grid");
@@ -210,6 +259,37 @@ namespace SpiritDepths.Tests.State
             AssertConsistent(w, "stale write");
         }
 
+        /// <summary>Review 027 W-04: a removed creature's Id is reused by a new creature; writing the old object's Pos must
+        /// not touch the index (the hook checks the object, not only the Id).</summary>
+        [Test]
+        public void RemovedCreature_IdReused_StalePosWrite_DoesNotTouchTheIndex()
+        {
+            World w = StateFixtures.WithRoom(6, 6);
+            Creature b = StateFixtures.Put(w, "clodpup", 2, Side.Wild, 4, 4);
+            Creature a = StateFixtures.Put(w, "clodpup", 2, Side.Wild, 2, 2);
+            int reused = a.Id;
+            w.RemoveCreature(a, RemovalReason.Fainted);
+            w.SetNextCreatureId(reused);
+            Creature c = StateFixtures.Put(w, "sparknut", 2, Side.Wild, 1, 1);
+            Assert.AreEqual(reused, c.Id, "the new creature reuses the removed one's Id");
+            Assert.AreNotSame(a, c);
+
+            a.Pos = new Pos(4, 4); // stale reference: from (2,2) to b's cell
+            a.Pos = new Pos(1, 1); // onto the new creature's cell
+            a.Pos = new Pos(5, 5); // and onto an empty cell
+            Assert.AreSame(b, w.CreatureAt(new Pos(4, 4)));
+            Assert.AreSame(c, w.CreatureAt(new Pos(1, 1)));
+            Assert.IsNull(w.CreatureAt(new Pos(2, 2)));
+            Assert.IsNull(w.CreatureAt(new Pos(5, 5)), "the removed creature is not found on its new cell");
+            AssertConsistent(w, "stale write after Id reuse");
+
+            c.Pos = new Pos(3, 3); // the listed creature still moves normally
+            Assert.IsNull(w.CreatureAt(new Pos(1, 1)));
+            Assert.AreSame(c, w.CreatureAt(new Pos(3, 3)));
+            AssertConsistent(w, "listed creature moved");
+            AssertIndexUsed(w, "after the stale writes");
+        }
+
         [Test]
         public void FloorChange_AlliesKeepOldCoordinatesUntilPlaced()
         {
@@ -228,8 +308,11 @@ namespace SpiritDepths.Tests.State
             AssertConsistent(w, "after placement");
         }
 
+        /// <summary>The index is derived data: WorldJson has no field for it, and two worlds reaching the same state by
+        /// different move histories (one with a shared cell on the way) encode identically. (The index itself is a function
+        /// of the current positions, so this does not prove more than "no index data in the save".)</summary>
         [Test]
-        public void Index_IsNotInTheFingerprint_SameStateByDifferentHistories()
+        public void WorldJson_HasNoIndexData_SameStateByDifferentHistoriesEncodesEqually()
         {
             World direct = StateFixtures.WithRoom(8, 8);
             StateFixtures.Put(direct, "sparknut", 5, Side.Hero, 2, 2);
@@ -303,6 +386,7 @@ namespace SpiritDepths.Tests.State
                 AssertConsistent(w, "step " + step);
             }
             Assert.Greater(w.Floor.Number, 1, "at least one descent happened");
+            AssertIndexUsed(w, "after the session");
         }
 
         private static Pos FreeAround(World w, Pos p)

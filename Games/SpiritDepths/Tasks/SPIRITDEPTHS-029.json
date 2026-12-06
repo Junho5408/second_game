@@ -1,0 +1,26 @@
+{
+  "acceptance_criteria": [
+    "9개 항목 각각이 GAME_RULES 또는 FEATURE_SPECS에 수치·조건으로 명시되고, 코드와 다르게 정한 항목은 영향 AC·작업을 보고에 나열",
+    "문서 간 모순 없음(관련 R-xxx/F-xxx/대응 표 갱신)"
+  ],
+  "agent": "game-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-001"
+  ],
+  "description": "구현·QA 중 기획서가 침묵하거나 모호했던 항목을 결정하고 GAME_RULES/FEATURE_SPECS에 명시. 현재 코드 동작을 기본안으로 하되 재미·명료성 기준으로 판단, 바꾸면 그 이유와 영향 받는 AC를 보고. 항목: (1) QA006 OBS-1 Travel이 아이템 칸에 도착하는 걸음에 다른 멈춤 조건이 겹치면 줍지 않고 멈춤 (2) QA007 O-1 quick_current 자기 가속이 자기 행동 비용에도 적용(0.5) (3) QA007 O-2 광역 공격이 주인공을 먼저 쓰러뜨리면 같은 공격으로 HP 0이 된 동료는 파티에 HP 0으로 남고 '마지막 동료'로 기록 (4) QA025 O-1 자동 행동 중 런 종료 시 AutoStopped 없음 (5) P06 살핌 대기 횟수 의미: '파티원을 못 본 채 기다린 횟수', 보면 0으로, 경보·목표 변경 시 0, 보이지 않는 피격(같은 목표)은 유지 — 매 턴 보이지 않는 피격(그을음)이면 쫓음으로 돌아가 3회에 못 닿음(QA008 O-1) (6) QA008 O-2 멍함·꾸벅잠 야생은 두뇌를 돌리지 않아 깨어남 굴림 없음 (7) R-018 상태 전용 기술 점수 800은 맞는 수와 무관(DECISIONS) (8) 새 런 확인 시점이 시작 몬스터 선택 시(DECISIONS 2026-12-06)로 F-019 AC-06/R-028 문구 갱신 (9) 재출현 후보: 닿을 수 없는 칸 포함(DECISIONS).",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/design/"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-029",
+  "title": "기획 보완 1: 구현·QA에서 나온 규칙 해석 질문 정리",
+  "verification": [
+    "review"
+  ]
+}

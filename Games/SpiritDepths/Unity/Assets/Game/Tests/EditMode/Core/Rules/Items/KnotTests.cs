@@ -83,6 +83,36 @@ namespace SpiritDepths.Tests.Rules.Items
             Assert.AreEqual(GameTime.Zero, f.World.Now);
         }
 
+        /// <summary>F-013 AC-29 / R-022 check order (review 037 W-1): the same-kind check comes before BagFull. A full bag (16
+        /// slots) whose sturdy stack is at its max of 20 — the worn sturdy knot could not go back — and the hero wears sturdy:
+        /// Equip(sturdy, hero) → InvalidItemTarget, not BagFull. The same bag with a different worn kind (nimble, no room for it)
+        /// → BagFull. Nothing changes and no time passes in either case.</summary>
+        [Test]
+        public void F013_AC29_SameKindIsCheckedBeforeBagFull()
+        {
+            var same = Builder().Room(9, 9).Bag("sturdy_knot", 20).FillBag();
+            PutSpec hero = same.Hero("sparknut", 1, 1, 1).Knot("sturdy_knot");
+            GameSession s = same.Build();
+            Assert.AreEqual(0, s.World.Bag.FreeSlots, "precondition: 16 slots full");
+            Assert.AreEqual(20, s.World.Bag.Count("sturdy_knot"), "precondition: the sturdy stack is at its max");
+
+            AssertRejected(s, Command.Equip(0, hero.Id), RejectReason.InvalidItemTarget);
+            Assert.AreEqual(20, s.World.Bag.Count("sturdy_knot"));
+            Assert.AreEqual("sturdy_knot", s.World.Hero.KnotId);
+            Assert.AreEqual(GameTime.Zero, s.World.Now);
+
+            var other = Builder().Room(9, 9).Bag("sturdy_knot", 20).FillBag();
+            PutSpec hero2 = other.Hero("sparknut", 1, 1, 1).Knot("nimble_knot");
+            GameSession o = other.Build();
+            Assert.AreEqual(0, o.World.Bag.FreeSlots, "precondition: 16 slots full");
+            Assert.AreEqual(0, o.World.Bag.Count("nimble_knot"), "precondition: no nimble stack to join");
+
+            AssertRejected(o, Command.Equip(0, hero2.Id), RejectReason.BagFull);
+            Assert.AreEqual(20, o.World.Bag.Count("sturdy_knot"));
+            Assert.AreEqual("nimble_knot", o.World.Hero.KnotId);
+            Assert.AreEqual(GameTime.Zero, o.World.Now);
+        }
+
         /// <summary>F-013 AC-29: with a nimble knot added to the bag (free slots left) the hero wearing sturdy swaps as in AC-10 —
         /// nimble on the hero, sturdy back to the bag (sturdy 2), AGI 9, DEF 4, time +1.</summary>
         [Test]

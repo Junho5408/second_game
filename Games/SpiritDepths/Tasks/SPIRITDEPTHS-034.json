@@ -11,11 +11,13 @@
   "file_scope": [
     "Games/SpiritDepths/Docs/design/"
   ],
-  "notes": [],
+  "notes": [
+    "7건 모두 현재 구현 유지로 결정. 코드 변경 없음. 새 AC(F-008 AC-12, F-011 AC-10, F-013 AC-26~28, F-016 AC-11~13, F-017 AC-10, F-024 AC-08)는 시험 추가 필요, 시험 표기 Door/SecretDoor/Spring/Light 추가"
+  ],
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-034",
   "title": "기획 보완 2: P09 구현 중 기획서가 침묵한 항목 결정",
   "verification": [

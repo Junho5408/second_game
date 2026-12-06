@@ -20,9 +20,10 @@ namespace SpiritDepths.Core.Ai
     /// No candidate → wait and drop the goal (AD-08).</item>
     /// <item>쫓음: target = <see cref="Perception.ChaseTarget"/>, last seen cell = its cell; self heal (hp% ≤ allyHealHpPct) →
     /// self buff (a party member visible within buffRange) → R-018 → one step toward the target → wait. Nobody visible →
-    /// 살핌 (goal = last seen cell, count 0) and act as 살핌.</item>
+    /// 살핌 (goal = last seen cell; the count restarts only for a different goal) and act as 살핌.</item>
     /// <item>살핌: someone visible → 쫓음. investigateWaits waits counted → 돌아다님 (goal dropped) and act. Otherwise arrived at
-    /// the goal or no candidate (AD-08) → wait and count +1; else one step.</item>
+    /// the goal or no candidate (AD-08) → wait and count +1; else one step. The count is "waits without seeing a party
+    /// member" (R-017): seeing one, an alarm or a new goal resets it; an unseen hit (쫓음 → 살핌, same goal) does not.</item>
     /// <item>도망: away from the nearest party member (Chebyshev; the adjacent cell with the largest distance that increases it →
     /// largest d² to it → direction order); none → R-018 on an adjacent party member (nearest first); else wait.</item>
     /// </list>

@@ -5,7 +5,7 @@
     "No other §13.2 rule changes; wording consistent with GAME_RULES Search and IC-16"
   ],
   "agent": "game-designer",
-  "base_commit": null,
+  "base_commit": "82491c3ff0cfc08a3b6f03b8294db310019b2084",
   "deliverables": [],
   "dependencies": [],
   "description": "045 report open issue 1: in 14/900 BalanceReport runs (frostbun 20,61,239; puddlit 61,85,99,140,158,196,200,229,239; sparknut 200,242 — seeds 1-300) the hero ends up in a sealed secret room (mostly after rule 6 reads an unidentified teleport charm; 2 runs without a jump). Rule 9 has no frontier/stairs target, so it Searches in place; Search only reveals within distance 3 and the secret door is farther (e.g. puddlit#196 f2 hero (30,27), door (30,21)), so the bot searches until light 0 and dies (longest streak 508, puddlit#140 f9). QA assertion Qa013BotPolicySimTests 'no Search loop' maxSearch<=2 fails. Decide a deterministic, memoryless (bot sees only saved world state, IC-16) §13.2 rule 9 change so the bot reaches the secret door (e.g. walk to remembered floor cells so every wall cell of the reachable area is within Search range in a fixed order, using only saved state), define the Search-streak bound the QA test should assert (keep it a real bound; justify the number), and say how §13.4 numbers are treated (developer re-measures in the 045 fix; if any metric leaves its target, give the knob). Update CONTENT_SPECS §13.2 (and FEATURE_SPECS F-025 AC if an AC changes). Read GAME_RULES Search/secret-door rules and IC-16 first.",
@@ -17,7 +17,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-049",
   "title": "기준 봇 §13.2 9번: 닫힌 비밀 방에서 Search 반복 해소 (045 QA 실패)",
   "verification": [

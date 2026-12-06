@@ -28,12 +28,13 @@ namespace SpiritDepths.Tests.Gen
             CollectionAssert.IsEmpty(Check(HandFloor.Valid().WithSecret()));
         }
 
-        /// <summary>Secret room interior (2,20)–(5,23), ring x 1..6 / y 19..24, door (3,19).</summary>
-        [TestCase("corner", "corner")]
-        [TestCase("split", "cut off")]
-        [TestCase("doorBehindPillars", "distance 1")]
-        [TestCase("twoDoors", "secret doors 2")]
-        public void EachBrokenConditionIsReported(string what, string expected)
+        /// <summary>The valid hand floor with a secret room, broken one way. Secret room interior (2,20)–(5,23), ring x 1..6 /
+        /// y 19..24, door (3,19), reached by the corridor x = 3, y 7..18 from the entrance room. Review 037 W-4 added
+        /// <c>doorCutOff</c> (the corridor cell outside the door walled → condition ③), <c>doorInsideRoom</c> (the door moved
+        /// into the room, off the ring → condition ①) and <c>splitWithSideOpening</c> (the room split by the row y = 22, its
+        /// halves meeting only through the ring cell (1,22) opened outside the room → condition ②: the sealed-room walk stays
+        /// on the room's own cells).</summary>
+        private static HandFloor Broken(string what)
         {
             HandFloor h = HandFloor.Valid().WithSecret();
             switch (what)
@@ -51,11 +52,49 @@ namespace SpiritDepths.Tests.Gen
                 case "twoDoors":
                     h.Grid.SetTile(new Pos(1, 21), Tile.SecretDoor);
                     break;
+                case "doorCutOff":
+                    h.Grid.SetTile(new Pos(3, 18), Tile.Wall);
+                    break;
+                case "doorInsideRoom":
+                    h.Grid.SetTile(new Pos(3, 19), Tile.Floor);
+                    h.Grid.SetTile(new Pos(3, 20), Tile.SecretDoor);
+                    break;
+                case "splitWithSideOpening":
+                    for (int x = 2; x <= 5; x++) h.Grid.SetTile(new Pos(x, 22), Tile.Wall);
+                    h.Grid.SetTile(new Pos(1, 22), Tile.Floor);
+                    break;
+                default:
+                    throw new System.ArgumentException("unknown case " + what, nameof(what));
             }
+            return h;
+        }
 
-            List<string> problems = Check(h);
+        [TestCase("corner", "corner")]
+        [TestCase("split", "cut off")]
+        [TestCase("doorBehindPillars", "distance 1")]
+        [TestCase("twoDoors", "secret doors 2")]
+        [TestCase("doorCutOff", "unreachable from the entrance")]
+        [TestCase("doorInsideRoom", "not on the secret room's ring")]
+        [TestCase("splitWithSideOpening", "cut off")]
+        public void EachBrokenConditionIsReported(string what, string expected)
+        {
+            List<string> problems = Check(Broken(what));
 
             Assert.IsTrue(Has(problems, expected), string.Join(" | ", problems));
+        }
+
+        /// <summary>The W-4 cases break exactly the one condition they name: every reported problem is of that kind (the
+        /// cut-off door leaves all 16 room cells unreachable; the inside door is the one ring problem; the side opening leaves
+        /// the 4 cells of the lower half cut off).</summary>
+        [TestCase("doorCutOff", "unreachable from the entrance", 16)]
+        [TestCase("doorInsideRoom", "not on the secret room's ring", 1)]
+        [TestCase("splitWithSideOpening", "cut off", 4)]
+        public void TheNewBrokenCasesReportOnlyTheirCondition(string what, string expected, int count)
+        {
+            List<string> problems = Check(Broken(what));
+
+            Assert.AreEqual(count, problems.Count, string.Join(" | ", problems));
+            Assert.IsTrue(problems.TrueForAll(s => s.Contains(expected)), string.Join(" | ", problems));
         }
 
         /// <summary>F-011 AC-10, light companion of the [Sim] (AD-22): seeds 1–3 (starter = seed mod 3) × floors 1–4·6–9 — every

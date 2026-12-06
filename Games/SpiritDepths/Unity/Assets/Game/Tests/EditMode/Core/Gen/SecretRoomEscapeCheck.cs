@@ -27,8 +27,8 @@ namespace SpiritDepths.Tests.Gen
         /// <summary>
         /// The three R-020 escape conditions for one floor's secret room; each problem is one text, empty = escapable:
         /// ① the floor has exactly one secret door, a non-corner cell of the secret room's surrounding ring, at distance 1
-        /// from a floor cell inside the room; ② the secret room's floor cells all reach one another on foot (the room sealed —
-        /// the door hidden); ③ with the secret door counted as passable, every secret-room floor cell is reachable on foot
+        /// from a floor cell inside the room; ② the secret room's floor cells all reach one another on foot over the room's own
+        /// cells only (the room sealed — the door hidden; a path that leaves the room does not count, review 037 W-4); ③ with the secret door counted as passable, every secret-room floor cell is reachable on foot
         /// from the entrance (<see cref="FloorState.Arrival"/>).
         /// </summary>
         internal static List<string> Escape(FloorState f, RoomInfo room)
@@ -63,10 +63,10 @@ namespace SpiritDepths.Tests.Gen
             foreach (Pos c in inner) besideFloor |= Pos.Chebyshev(c, door) == 1;
             if (!besideFloor) p.Add("secret door " + door + " is not at distance 1 from a floor cell of the room");
 
-            // ② the sealed room: every floor cell reaches every other (walk from one; the hidden door blocks)
+            // ② the sealed room: every floor cell reaches every other (walk from one, confined to the room; the hidden door blocks)
             if (inner.Count > 0)
             {
-                bool[,] sealedReach = Walk(g, inner[0], secretDoorPassable: false);
+                bool[,] sealedReach = Walk(g, inner[0], secretDoorPassable: false, within: room);
                 foreach (Pos c in inner)
                 {
                     if (!sealedReach[c.X, c.Y]) p.Add("secret room cell " + c + " cut off from " + inner[0] + " inside the sealed room");
@@ -74,7 +74,7 @@ namespace SpiritDepths.Tests.Gen
             }
 
             // ③ door counted as passable: every floor cell of the room is reachable from the entrance
-            bool[,] fromEntrance = Walk(g, f.Arrival, secretDoorPassable: true);
+            bool[,] fromEntrance = Walk(g, f.Arrival, secretDoorPassable: true, within: null);
             foreach (Pos c in inner)
             {
                 if (!fromEntrance[c.X, c.Y]) p.Add("secret room cell " + c + " unreachable from the entrance through the door");
@@ -83,8 +83,9 @@ namespace SpiritDepths.Tests.Gen
         }
 
         /// <summary>Own 8-direction walk (R-003: diagonals free of corner rules); impassable tiles (walls) block, hidden secret
-        /// doors block unless <paramref name="secretDoorPassable"/>.</summary>
-        internal static bool[,] Walk(TileGrid g, Pos start, bool secretDoorPassable)
+        /// doors block unless <paramref name="secretDoorPassable"/>; <paramref name="within"/> non-null → only that room's
+        /// interior cells are entered.</summary>
+        internal static bool[,] Walk(TileGrid g, Pos start, bool secretDoorPassable, RoomInfo within)
         {
             var seen = new bool[g.Width, g.Height];
             var queue = new Queue<Pos>();
@@ -97,6 +98,7 @@ namespace SpiritDepths.Tests.Gen
                 {
                     Pos n = c.Step(d);
                     if (!g.InBounds(n) || seen[n.X, n.Y]) continue;
+                    if (within != null && !Inside(within, n)) continue;
                     Tile t = g[n];
                     if (!Tiles.Passable(t) && !(t == Tile.SecretDoor && secretDoorPassable)) continue;
                     seen[n.X, n.Y] = true;

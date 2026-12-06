@@ -25,8 +25,9 @@ namespace SpiritDepths.Core.Save
     /// <para>World invariants (review 012 R-1/R-2) are FormatExceptions too: the floor is at most the largest content floor
     /// and every row is checked before the grid is allocated; 1 ≤ floor.number ≤ floors.json count and maxFloor ≥
     /// floor.number; creatures only with a floor, each on its own passable in-grid cell, next ≥ now, aiGoal/lastSeen on the
-    /// grid; a run in progress on a floor has a hero; focus and creature candidates exist; a waiting learn choice belongs
-    /// to an existing party member; queued learn members and lastHeroTarget are ids that were handed out.</para>
+    /// grid; a run in progress on a floor has a hero; the pending item's creature candidates exist; a waiting learn choice
+    /// belongs to an existing party member; queued learn members, lastHeroTarget and party.focus are ids that were handed
+    /// out (review 012 R-6: a focus may name a creature that is gone until FocusPhase releases it at the next whole time).</para>
     /// <para>Not restored (DS-20 "저장하지 않는 것"): Travel/Rest, test hooks, vision caches, scratch buffers, the deferred-faint
     /// list and the run-end hand-over (always empty between steps). Cooldowns already over at save time were not written.</para>
     /// </summary>
@@ -196,18 +197,21 @@ namespace SpiritDepths.Core.Save
             }
 
             /// <summary>
-            /// Review 012 R-2: creature references the rules follow without a null check. A run in progress on a floor has a
-            /// hero; the focus and the pending item's creature candidates exist; a waiting learn choice belongs to an existing
-            /// party member. Ids that may legitimately outlive their creature (lastHeroTarget is never cleared, MoveUse;
-            /// queued learn requests of a member that fainted are skipped by GrowthRules) only have to be ids that were
-            /// handed out (1 ≤ id &lt; nextCreatureId).
+            /// Review 012 R-2/R-6: creature references the rules follow without a null check. A run in progress on a floor
+            /// has a hero; the pending item's creature candidates exist (the choice stops the step at once and only
+            /// ChooseItemTarget is accepted, so nothing can remove them); a waiting learn choice belongs to an existing party
+            /// member (ProcessLearnQueue only waits for one, and only LearnChoice is accepted meanwhile). Ids that may
+            /// legitimately outlive their creature only have to be ids that were handed out (1 ≤ id &lt; nextCreatureId):
+            /// lastHeroTarget (never cleared, MoveUse), queued learn requests behind the waiting one (GrowthRules skips gone
+            /// members) and party.focus (FocusPhase releases a gone or recruited focus only at the next whole time; Release
+            /// and an ally fainting do not clear it).
             /// </summary>
             private static void CheckReferences(World w, JsonValue root, JsonValue party, int nextId)
             {
                 if (w.Floor != null && w.Run.Result == RunResult.None && w.Party.HeroId == 0)
                     throw Bad(party, "hero", "a run in progress on a floor needs a hero");
-                if (w.Party.FocusId.HasValue && w.Get(w.Party.FocusId.Value) == null)
-                    throw Bad(party, "focus", "no creature #" + w.Party.FocusId.Value);
+                if (w.Party.FocusId.HasValue && (w.Party.FocusId.Value < 1 || w.Party.FocusId.Value >= nextId))
+                    throw Bad(party, "focus", "#" + w.Party.FocusId.Value + " was never a creature id");
                 if (w.LastHeroTargetId.HasValue && (w.LastHeroTargetId.Value < 1 || w.LastHeroTargetId.Value >= nextId))
                     throw Bad(root, "lastHeroTarget", "#" + w.LastHeroTargetId.Value + " was never a creature id");
                 JsonValue pending = root["pending"];

@@ -284,11 +284,15 @@ namespace SpiritDepths.Tests.Save
         }
 
         [Test]
-        public void R2_FocusMustExist()
+        public void R6_FocusMustBeAHandedOutId()
         {
-            string json = JsonEdit.Set(EditedSave(Rich(), "party.focus", "9"), "world.nextCreatureId", "10");
-            AssertCorrupt(json, "focus #9");
+            AssertCorrupt(EditedSave(Rich(), "party.focus", "0"), "focus id 0");
+            AssertCorrupt(EditedSave(Rich(), "party.focus", "5"), "focus id not yet handed out (nextCreatureId 5)");
             Assert.IsTrue(Load(EditedSave(Rich(), "party.focus", "2")).Ok, "an existing (just recruited) creature until FocusPhase releases it");
+            // A focus whose creature is gone is released by FocusPhase only at the next whole time (review 012 R-6), so it loads.
+            World w = Rich();
+            w.RemoveCreature(w.Get(3), RemovalReason.Released);
+            Assert.AreEqual(3, Reload(w).Party.FocusId);
         }
 
         [Test]

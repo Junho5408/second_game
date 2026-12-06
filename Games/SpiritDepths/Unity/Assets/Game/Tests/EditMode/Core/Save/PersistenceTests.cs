@@ -117,6 +117,47 @@ namespace SpiritDepths.Tests.Save
             Assert.IsTrue(store.HasRun, "kept until the player deletes it");
         }
 
+        /// <summary>
+        /// Review 012 R-6 (reviewer probe X-1): a hasted hero focuses a sleeping wild, recruits it with a ribbon and releases
+        /// it — the step ends at 0.5 with the focus on the gone #2 (FocusPhase releases it only at the next whole time). That
+        /// world is a legal between-step state: it must save, continue, and lose the focus at time 1.
+        /// </summary>
+        [Test]
+        public void R6_DanglingFocusBetweenWholeTimesSavesAndContinues()
+        {
+            ScenarioBuilder b = Builder().Room(5, 5).Bag("bond_ribbon", 2);
+            b.Hero("sparknut", 1, 1, 1).Status("hasted", 9);
+            PutSpec wild = b.Put("clodpup", 1, Side.Wild, 2, 1).Hp(2).Ai(WildAiState.Sleeping);
+            GameSession s = b.Build();
+            Assert.IsTrue(s.Submit(Command.Focus(wild.Id)).Accepted, "focus");
+            s.Testing.Roll(1);
+            Assert.IsTrue(s.Submit(Command.UseItem(0, TargetRef.Creature(wild.Id))).Accepted, "ribbon");
+            Assert.AreEqual(Side.Ally, s.World.Get(wild.Id).Side, "premise: recruited");
+            Assert.IsTrue(s.Submit(Command.Release(wild.Id)).Accepted, "release");
+            World w = s.World;
+            Assert.IsNull(w.Get(wild.Id), "premise: gone");
+            Assert.AreEqual(wild.Id, w.Party.FocusId, "premise: the focus still names it");
+            Assert.IsFalse(w.Now.IsWhole, "premise: between whole times (" + w.Now + ")");
+
+            LoadResult direct = SaveCodec.Decode(SaveCodec.Encode(w), Db, DefaultRules);
+            Assert.IsTrue(direct.Ok, direct.Message);
+
+            var store = new MemorySaveStore();
+            GameHost.Attach(s, store).SaveNow();
+            var h = new GameHost(Db, store, DefaultRules);
+            LoadResult r = h.ContinueRun();
+            Assert.IsTrue(r.Ok, r.Message);
+            Assert.AreEqual(s.Fingerprint(), h.Session.Fingerprint());
+
+            for (int i = 0; i < 4 && h.Session.World.Now < GameTime.FromTurns(2); i++)
+            {
+                s.Submit(Command.Wait());
+                h.Submit(Command.Wait());
+                Assert.AreEqual(s.Fingerprint(), h.Session.Fingerprint(), "wait " + i);
+            }
+            Assert.IsNull(h.Session.World.Party.FocusId, "released at the next whole time");
+        }
+
         // ---- F-001 AC-01, F-019 ----
 
         [Test]

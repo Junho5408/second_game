@@ -4,7 +4,7 @@
     "No exception from any saturated path; legal play unchanged (full Sim filter and verify_core pass)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "a8dfdbf0c9d2ce623bda678851bb4785f6b4b394",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-040"
@@ -25,12 +25,20 @@
     "Games/SpiritDepths/Unity/Assets/Game/Core/Query/Targeting.cs"
   ],
   "notes": [
-    "Orchestrator: scope extended with Gen/RespawnPhase.cs and Rules/Boss/SummonMoveEffect.cs for nextCreatureId saturation (AddCreature returns null at the limit; callers skip). RespawnsDone keeps counting the check (decoder bound unchanged). Accepted: at the limit a boss floor has no boss (edited saves only)."
+    "297b879: deck/perm/hp saturation + W-B done (verify 3206/3206, Sim 50/50, bot report identical). BLOCKED PART: nextCreatureId needs World.AddCreature to return null at the limit, and its dereferencing callers Gen/RespawnPhase.cs and Rules/Boss/SummonMoveEffect.cs are outside file_scope; left IN_PROGRESS for an Orchestrator scope decision.",
+    "Orchestrator: scope extended with Gen/RespawnPhase.cs and Rules/Boss/SummonMoveEffect.cs for nextCreatureId saturation (AddCreature returns null at the limit; callers skip). RespawnsDone keeps counting the check (decoder bound unchanged). Accepted: at the limit a boss floor has no boss (edited saves only).",
+    "nextCreatureId done (AddCreature null at 2^30, respawn/summon skip). verify 3213/3213, Sim 50/50, bot BalanceReport identical to pre-041 baseline.",
+    "review: CHANGES_REQUESTED — R-1 decoder NRE for creature id >= 2^30 (AddCreature null), R-2 frozen-deck refill untested; see Reports/review/SPIRITDEPTHS-041.md",
+    "review fixes 1ce519e (R-1,R-2,W-1..W-5): verify 3227/3227, Sim 50/50, bot BalanceReport identical to a8dfdbf; mutations for R-2/W-1/W-2/W-5 each caught.",
+    "review 2: APPROVED_WITH_WARNINGS — R-1/R-2/W-1..W-5 resolved (mutations caught); W-6 info, W-7 recruitMin<=recruitMax validator follow-up; contract sync 9 list in Reports/review/SPIRITDEPTHS-041.md"
   ],
   "priority": "low",
-  "result": {},
-  "retry_count": 0,
-  "status": "ASSIGNED",
+  "result": {
+    "core-tests": "pass",
+    "review": "pass"
+  },
+  "retry_count": 1,
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-041",
   "title": "엔진 포화: 편집된 저장의 카운터·능력치 넘침 방지 (040 후속)",
   "verification": [

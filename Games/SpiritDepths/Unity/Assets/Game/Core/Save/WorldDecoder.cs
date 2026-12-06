@@ -41,24 +41,30 @@ namespace SpiritDepths.Core.Save
         /// <summary>
         /// Largest saved <c>nextCreatureId</c> (DS-20 값 범위, QA 012 BUG-2): 2^30. Creature creation is rate-limited by game
         /// time (respawns, summon cooldowns, ten generated floors) and game time ends at int.MaxValue quarters, so a run hands
-        /// out far fewer ids than this; the other half of the int range is headroom no step can use up (World.AddCreature
-        /// does not guard the counter).
+        /// out far fewer ids than this. The engine stops at the same value: World.AddCreature adds nothing at
+        /// <see cref="World.MaxNextCreatureId"/> (SPIRITDEPTHS-041), so a save at the limit is saved again after play.
         /// </summary>
-        internal const int MaxNextCreatureId = 1 << 30;
+        internal const int MaxNextCreatureId = World.MaxNextCreatureId;
 
         /// <summary>
-        /// Largest saved <c>perm[]</c> and <c>override[]</c> value (engine limit, review 012 R-8c, SPIRITDEPTHS-040): 2^20.
+        /// Largest saved <c>perm[]</c> and <c>override[]</c> value (engine limit <see cref="World.MaxStatBoost"/>, review 012
+        /// R-8c, SPIRITDEPTHS-040; the sturdy dew and the tempering charm stop there, SPIRITDEPTHS-041): 2^20.
         /// Legal permanent boosts are tiny — only sturdy dew (+6 max HP) and the tempering charm (+1 ATK/DEF) raise them, and
         /// neither is in a random deck (item_decks guarantees 2+2 dews and 3+3 charms, the moundmother reward 1 dew), so a run
         /// has at most 30 HP / 6 ATK / 6 DEF of them; overrides are test hooks (DS-20 principle 3: engine limit only; the
         /// largest in the tests is 100000). With stage 1 ≤ ~10^3, the stage 4–6 adds small and the stage-7 product ≤ 156 %
         /// (empowered 130 × boss phase 120), a stat stays below 1.7·10^6 — the stage-7 <c>checked((int)…)</c>, HitRules'
         /// <c>checked(power + atk)</c> and its long numerator (≤ 10^14) and GrowthRules.SetLevel's <c>newMax × pct</c> stay
-        /// inside int / long with ≥ 10× headroom. This bounds the stats only: the current <c>hp</c> has no decoder upper bound
-        /// (DS-20), so SetLevel's <c>hp × 100</c> and Heal's <c>hp + amount</c> can still overflow on an edited hp near
-        /// int.MaxValue (review 040 W-3; an hp engine limit is a follow-up).
+        /// inside int / long with ≥ 10× headroom. The current <c>hp</c> has its own limit, <see cref="MaxSavedHp"/>.
         /// </summary>
-        internal const int MaxStatBoost = 1 << 20;
+        internal const int MaxStatBoost = World.MaxStatBoost;
+
+        /// <summary>
+        /// Largest saved <c>hp</c> (engine limit <see cref="World.HpLimit"/> = 2^30, SPIRITDEPTHS-041, review 040 W-3): HP may
+        /// exceed max HP (R-005 stages 4–6 drop max HP without cutting HP), so the bound is the engine's, not max HP. Every rule
+        /// that raises HP saturates there, so a save at the limit is saved again after play.
+        /// </summary>
+        internal const int MaxSavedHp = World.HpLimit;
 
         /// <summary>db / rules null → <see cref="ArgumentNullException"/>; any problem with <paramref name="world"/> →
         /// <see cref="FormatException"/>.</summary>
@@ -227,6 +233,9 @@ namespace SpiritDepths.Core.Save
                     ExpectObject(c, root, "creatures");
                     int id = Int(c, "id");
                     if (id <= lastId) throw Bad(c, "id", "creature ids must be ascending and >= 1");
+                    // Review 041 R-1: below nextCreatureId (≤ MaxNextCreatureId) before the creature is built, so AddCreature
+                    // always has an Id to give.
+                    if (id >= nextId) throw Bad(c, "id", id + " is not below nextCreatureId " + nextId);
                     lastId = id;
                     ReadCreature(w, c, id);
                 }
@@ -509,8 +518,9 @@ namespace SpiritDepths.Core.Save
                 int draws = Int(o, "draws");
                 int refills = Int(o, "refills");
                 d.Restore(remaining, draws, refills);
-                // Deck.Draw: every draw takes one card, emptying the deck refills it — so draws = refills × size + taken cards.
-                if ((long)refills * d.Size + (d.Size - d.Remaining) != draws)
+                // Deck.Draw: every draw takes one card, emptying the deck refills it — so draws = refills × size + taken cards;
+                // counters stopped at Deck.MaxDrawCount keep refills = MaxDrawCount / size (SPIRITDEPTHS-041).
+                if (!d.CountersMatch(draws, refills))
                     throw Bad(o, "draws", draws + " does not match " + refills + " refills of " + d.Size + " cards with " + d.Remaining + " left");
                 return d;
             }
@@ -692,7 +702,8 @@ namespace SpiritDepths.Core.Save
                 }
                 string element = Str(c, "element");
                 if (!_db.TryGetElement(element, out _)) throw Bad(c, "element", "unknown element '" + element + "'");
-                int hp = IntAtLeast(c, "hp", 0); // no upper bound: max HP can drop without cutting HP (R-005 stages 4–6, e.g. Unequip — DS-20)
+                // Not max HP: max HP can drop without cutting HP (R-005 stages 4–6, e.g. Unequip — DS-20); the engine limit instead.
+                int hp = IntIn(c, "hp", 0, MaxSavedHp);
                 // DS-20 값 범위 (QA 012 BUG-1/BUG-3): level 1..the highest level the content creates, experience below the
                 // next level's need (GrowthRules levels up or caps at need − 1; recruits and wilds have 0), a boss in one of
                 // its phases (1 at creation, BossPhaseListener sets 2), 0 for everyone else.
@@ -730,7 +741,7 @@ namespace SpiritDepths.Core.Save
                     Override = ReadOverride(c),
                 };
                 w.SetNextCreatureId(id);
-                Creature cr = w.AddCreature(init);
+                Creature cr = w.AddCreature(init) ?? throw Bad(c, "id", id + " is at the creature Id limit " + MaxNextCreatureId);
                 cr.BossPhase = bossPhase; // exact value (CreatureInit treats 0 as "default")
                 cr.DazeImmuneFrom = TimeOrNull(c, "dazeImmuneFrom", 0, w.Now.Quarters); // set to w.Now when daze ends (StatusRules)
                 string forced = StrOrNull(c, "forcedMove");

@@ -82,8 +82,9 @@ namespace SpiritDepths.Core.Rules.Items
         {
             if (choice.Kind != ChoiceKind.Creature) throw new ArgumentException("temper needs a creature choice", nameof(choice));
             Creature c = w.Get(choice.CreatureId) ?? throw new ArgumentException("no creature #" + choice.CreatureId, nameof(choice));
-            c.PermAtk += item.Params.TryGetValue("atk", out int atk) ? atk : 0;
-            c.PermDef += item.Params.TryGetValue("def", out int def) ? def : 0;
+            // Stops at the engine limit (SPIRITDEPTHS-041: only an edited save gets there).
+            c.PermAtk = World.SaturatingAdd(c.PermAtk, item.Params.TryGetValue("atk", out int atk) ? atk : 0, World.MaxStatBoost);
+            c.PermDef = World.SaturatingAdd(c.PermDef, item.Params.TryGetValue("def", out int def) ? def : 0, World.MaxStatBoost);
         }
     }
 

@@ -47,6 +47,8 @@ namespace SpiritDepths.Core.Gen
         /// moves = the R-021 default (last three lineage moves at or below the level — <see cref="Creature"/> computes them);
         /// HP full; next action time = <paramref name="bornAt"/> + 1.0 (R-002). Ai is set as given (a Hunting caller sets
         /// LastSeen itself, R-017). Boss species become bosses (phase 1). Does not emit events (the caller does).
+        /// Returns <b>null</b> (adds nothing) when the creature Id counter is at <see cref="World.MaxNextCreatureId"/> — only an
+        /// edited save gets there (SPIRITDEPTHS-041, <see cref="World.AddCreature"/>); callers that use the wild skip it.
         /// </summary>
         public static Creature CreateWild(World w, string speciesId, int level, Pos cell, WildAiState ai, GameTime bornAt, bool summon)
         {

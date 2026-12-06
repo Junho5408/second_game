@@ -53,11 +53,21 @@ namespace SpiritDepths.Core.Util
         /// <summary>Cards left in the current cycle (1..Size).</summary>
         public int Remaining { get; private set; }
 
-        /// <summary>Cards drawn so far (C-02 diagnostics, saved).</summary>
+        /// <summary>Cards drawn so far (C-02 diagnostics, saved). Stops at <see cref="MaxDrawCount"/>.</summary>
         public int DrawCount { get; private set; }
 
-        /// <summary>How many times the deck was refilled.</summary>
+        /// <summary>How many times the deck was refilled. Stops together with <see cref="DrawCount"/>.</summary>
         public int RefillCount { get; private set; }
+
+        /// <summary>
+        /// Where the counters stop (SPIRITDEPTHS-041): int.MaxValue draws. Once <see cref="DrawCount"/> has reached it, later
+        /// draws still take cards and refill the deck, but neither counter changes again — so <see cref="RefillCount"/> stays
+        /// at <c>MaxDrawCount / Size</c>, the value it had when the draw counter got there. Legal play stays far below: decks
+        /// are drawn while a floor is generated (ten floors a run), per respawn, and per drop of a defeated wild — rates bound
+        /// by game time like the creature ids (DS-20 "nextCreatureId 상한"). Only an edited save starts a deck at the limit.
+        /// <see cref="CountersMatch"/> is the save rule.
+        /// </summary>
+        internal const int MaxDrawCount = int.MaxValue;
 
         /// <summary>r = rng.Below(Remaining) → walk the cards in definition order by Remaining → take one →
         /// refill immediately when the deck became empty (AD-04).</summary>
@@ -78,14 +88,27 @@ namespace SpiritDepths.Core.Util
             if (chosen == null) throw new InvalidOperationException("deck state is inconsistent");
             chosen.Remaining--;
             Remaining--;
-            DrawCount++;
+            bool counting = DrawCount < MaxDrawCount; // saturated counters stay where they stopped (SPIRITDEPTHS-041)
+            if (counting) DrawCount++;
             if (Remaining == 0)
             {
                 for (int i = 0; i < _cards.Length; i++) _cards[i].Remaining = _cards[i].Weight;
                 Remaining = Size;
-                RefillCount++;
+                if (counting) RefillCount++;
             }
             return chosen.Id;
+        }
+
+        /// <summary>
+        /// The counters <see cref="Draw"/> can produce for this deck's size and remaining count (the save decoder's rule,
+        /// DS-20): one card per draw and a refill whenever the deck empties, so draws = refills × <see cref="Size"/> +
+        /// (Size − <see cref="Remaining"/>) — or, once the draw counter has stopped at <see cref="MaxDrawCount"/>, draws =
+        /// MaxDrawCount with refills = MaxDrawCount / Size and any remaining count.
+        /// </summary>
+        internal bool CountersMatch(int drawCount, int refillCount)
+        {
+            if (drawCount == MaxDrawCount) return refillCount == MaxDrawCount / Size;
+            return (long)refillCount * Size + (Size - Remaining) == drawCount;
         }
 
         /// <summary>Deep copy including remaining counts and counters.</summary>

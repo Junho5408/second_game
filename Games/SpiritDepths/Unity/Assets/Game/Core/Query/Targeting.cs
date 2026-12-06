@@ -162,11 +162,12 @@ namespace SpiritDepths.Core.Query
 
         // ---- helpers ----
 
-        /// <summary>floor(HP × 100 / max HP); max HP ≤ 0 → 0.</summary>
+        /// <summary>floor(HP × 100 / max HP), computed in long and capped at int.MaxValue (review 041 W-5: an edited HP up to
+        /// World.HpLimit far above max HP); max HP ≤ 0 → 0. Every legal value gives the int result.</summary>
         internal static int HpPct(Creature c)
         {
             int max = c.MaxHp;
-            return max <= 0 ? 0 : c.Hp * PercentBase / max;
+            return max <= 0 ? 0 : (int)Math.Min(int.MaxValue, (long)c.Hp * PercentBase / max);
         }
 
         /// <summary>Wilds (boss and summons included) standing in party vision, creation order.</summary>

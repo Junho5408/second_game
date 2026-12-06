@@ -258,6 +258,47 @@ namespace SpiritDepths.Tests.Rules.Boss
             CollectionAssert.AreEqual(new[] { heroId, ally.Id }, exp.Select(e => e.Id).ToArray(), "party order, no summon exp");
             CollectionAssert.AreEqual(new[] { 40, 40 }, exp.Select(e => e.Amount).ToArray());
             Assert.IsFalse(w.Run.Ended);
+
+            // R-026 order (review 012 R-4): BossDefeated → summons vanish → reward → stairs → experience.
+            List<GameEvent> ev = r.Events.ToList();
+            int defeated = ev.FindIndex(e => e is BossDefeatedEvent);
+            int firstDispel = ev.FindIndex(e => e is CreatureRemovedEvent c && c.Reason == RemovalReason.SummonDispelled);
+            int lastDispel = ev.FindLastIndex(e => e is CreatureRemovedEvent c && c.Reason == RemovalReason.SummonDispelled);
+            int firstReward = ev.FindIndex(e => e is ItemPlacedEvent p && p.Reason == PlaceReason.Reward);
+            int lastReward = ev.FindLastIndex(e => e is ItemPlacedEvent p && p.Reason == PlaceReason.Reward);
+            int stairs = ev.FindIndex(e => e is TileChangedEvent t && t.NewTile == Tile.StairsDown);
+            int firstExp = ev.FindIndex(e => e is ExpGainedEvent);
+            Assert.IsTrue(defeated >= 0 && defeated < firstDispel, "BossDefeated before the summons vanish");
+            Assert.IsTrue(lastDispel < firstReward, "summons vanish before the reward");
+            Assert.IsTrue(lastReward < stairs, "reward before the stairs");
+            Assert.IsTrue(stairs < firstExp, "stairs before the experience");
+        }
+
+        /// <summary>R-016 (review 012 R-4): a focused summon dispelled by the boss's defeat releases the focus once.</summary>
+        [Test]
+        public void R016_DispelledFocusedSummonReleasesTheFocus()
+        {
+            ScenarioBuilder b = ScenarioBuilder.FromNewRun(Db, 1, "sparknut", 5, DefaultRules);
+            b.FindFirst("moundmother").Hp(1).Hunting(10, 8);
+            b.MoveHero(10, 8);
+            PutSpec s1 = b.Put("clodpup", 5, Side.Wild, 13, 7).Summon().Ai(WildAiState.Sleeping).Next(100);
+            b.Put("clodpup", 5, Side.Wild, 7, 7).Summon().Ai(WildAiState.Sleeping).Next(100);
+            b.Roll(1, 100);
+            GameSession s = b.Build();
+            World w = s.World;
+            w.Party.FocusId = s1.Id; // internal (AD-21): Focus command checks would need the summon in sight first
+            w.Party.FocusUnseenTurns = 2;
+
+            StepResult r = s.Submit(Command.Move(Dir.N));
+
+            Assert.IsNull(w.Party.FocusId);
+            Assert.AreEqual(0, w.Party.FocusUnseenTurns);
+            List<FocusChangedEvent> focus = Of<FocusChangedEvent>(r.Events);
+            Assert.AreEqual(1, focus.Count, "released once");
+            Assert.IsNull(focus[0].TargetId);
+            List<GameEvent> ev = r.Events.ToList();
+            int dispel = ev.FindIndex(e => e is CreatureRemovedEvent c && c.Id == s1.Id);
+            Assert.AreEqual(dispel + 1, ev.IndexOf(focus[0]), "right after that summon vanished");
         }
 
         /// <summary>F-018 AC-06: a 100-HP moundmother taking 100 damage faints at once — no phase change, no summons.</summary>
@@ -397,6 +438,8 @@ namespace SpiritDepths.Tests.Rules.Boss
             Assert.AreEqual(RunResult.Victory, end.Result);
             Assert.AreEqual(SessionState.RunEnded, s.State);
             Assert.IsTrue(Of<BossDefeatedEvent>(r.Events).Single().Time == end.Time);
+            List<GameEvent> ev = r.Events.ToList();
+            Assert.Less(ev.FindIndex(e => e is BossDefeatedEvent), ev.FindIndex(e => e is RunEndedEvent), "BossDefeated before RunEnded");
             AssertRejected(s, Command.Move(Dir.S), RejectReason.RunEnded);
         }
 

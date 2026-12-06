@@ -23,15 +23,16 @@
     "fix pass 1: R-01..R-08 addressed; verify_core PASS 1363; MediaData 25 tests; check_meta OK; previews p13_preview.png, p13_redesign.png",
     "re-review: CHANGES_REQUESTED — R-01..R-08 resolved; R-09 wellfawn regression (no water antlers, shoulder dome reads as hump, frame-1 hoof puddles missing); see Reports/review/SPIRITDEPTHS-015.md",
     "fix pass 2: R-09 wellfawn antlers/hump/puddles only",
-    "fix pass 2: R-09 wellfawn antlers/no dome/puddles both frames; verify_core PASS 1363; ArtDataTests 16 pass; check_meta OK; p13_redesign.png"
+    "fix pass 2: R-09 wellfawn antlers/no dome/puddles both frames; verify_core PASS 1363; ArtDataTests 16 pass; check_meta OK; p13_redesign.png",
+    "re-review 3: APPROVED — R-09 resolved (wellfawn water antlers, no dome, puddles both frames); see Reports/review/SPIRITDEPTHS-015.md"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 2,
-  "status": "REVIEW",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-015",
   "title": "P13 픽셀아트·소리 데이터 (CONTENT §14)",
   "verification": [

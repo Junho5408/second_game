@@ -23,7 +23,7 @@
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-040",
   "title": "편집된 저장 강화: 이어하기 멈춤·대기 아이템 검증·카운터 여유·끝난 런 처리 (리뷰 012 W-6~W-9)",
   "verification": [

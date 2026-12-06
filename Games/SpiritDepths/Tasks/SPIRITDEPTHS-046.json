@@ -12,12 +12,15 @@
     "Games/SpiritDepths/Docs/tech/"
   ],
   "notes": [
-    "Contract sync 9 committed 6d76dbd: IC/ARCH/DS/CONV for 017 P15, 041 saturation, 043 balance; AD-60..66 proposed; 047 file list in report"
+    "Contract sync 9 committed 6d76dbd: IC/ARCH/DS/CONV for 017 P15, 041 saturation, 043 balance; AD-60..66 proposed; 047 file list in report",
+    "review CHANGES_REQUESTED: R-1 KnownLine unseen-wall leak vs 047 byte-identical, R-2 IC-14b AD-55 wording, R-3 Close(Cursor) semantics, R-4 AI HpPct claim"
   ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "review": "fail"
+  },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-046",
   "title": "계약 동기화 9: P15 표면·041 포화·043 기술 파급",
   "verification": [

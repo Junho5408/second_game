@@ -1,7 +1,7 @@
 {
   "acceptance_criteria": [
     "Each of items (1)-(9) done per the 046 contract; every behaviour item has a test that fails without it",
-    "AD-63: KnownLine/KnownHit results identical for every cell the party knows; the only visible change is that the preview stops at real walls on never-seen cells; existing CursorTests and TargetingTests stay green; Bot/Guides behaviour unchanged (BalanceReport tables identical before/after)",
+    "AD-63 (as revised in 046 round 2): public Targeting.KnownLine uses the party-known rule (unseen cells open, no wall leak); CursorWindow preview behaviour byte-identical to before (existing CursorTests green), ForMove/KnownHit byte-identical (TargetingTests green), Bot/Guides behaviour unchanged (BalanceReport tables identical before/after)",
     "Tests for design ACs (review 048 W-2): F-021 AC-07 [Unity] guide toast fully visible (no clipping) at 1920x1080 and 1280x720, no overlap with board area or other HUD, board left-click Travel and right-click info unaffected while shown; F-019 AC-11 [Core] full assertion set (floor 3 run edited to victory: continue fails, TotalRuns/Wins/Recent unchanged, save kept; NewRun: records unchanged, save replaced, new run on floor 1)",
     "CODING_CONVENTION §3/§4 CursorMode alias rule followed in every touched file that imports UnityEngine"
   ],

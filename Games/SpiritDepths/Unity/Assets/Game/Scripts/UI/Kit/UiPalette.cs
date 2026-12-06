@@ -4,7 +4,7 @@ namespace SpiritDepths.Runtime.UI
 {
     /// <summary>
     /// Colours of the code-built skin (cave night: deep blue panels, pale text, warm gold accents). Immutable values only.
-    /// F-024 light gauge: normal pale "spirit light", ≤ 100 yellow, 0 red.
+    /// F-024 light gauge: normal blue "spirit light", ≤ 100 dark yellow, 0 red track.
     /// </summary>
     public static class UiPalette
     {
@@ -31,11 +31,19 @@ namespace SpiritDepths.Runtime.UI
         public static readonly Color TextSubtle = Hex(0x9AA6BD, 1f);
         public static readonly Color TextDim = Hex(0x6B7790, 1f);
         public static readonly Color TextWarning = Hex(0xFFD54A, 1f);
-        public static readonly Color FillHp = Hex(0x5BC76B, 1f);
-        public static readonly Color FillHpLow = Hex(0xE8A03A, 1f);
-        public static readonly Color FillLight = Hex(0xBFE3FF, 1f);
-        public static readonly Color FillLightDim = Hex(0xFFD54A, 1f);
-        public static readonly Color FillExp = Hex(0xA98BFF, 1f);
+
+        // Bar fills (SPIRITDEPTHS-028): saturated mid-dark colours so the white bar text (BarText) keeps a WCAG contrast of at least
+        // 4.5:1 on every fill — the first light gauge (pale blue under white text, about 1.1:1) was unreadable on the CI capture.
+        // The dark track behind the empty part contrasts with the white text anyway.
+        public static readonly Color FillHp = Hex(0x2E8238, 1f);
+        public static readonly Color FillHpLow = Hex(0xA8540E, 1f);
+        public static readonly Color FillLight = Hex(0x3474B4, 1f);
+        public static readonly Color FillLightDim = Hex(0x8A6A00, 1f);
+        public static readonly Color FillExp = Hex(0x7050C8, 1f);
+        public static readonly Color FillDanger = Hex(0xB0342C, 1f);
+        /// <summary>Text drawn over a bar (white) and its 1 px drop shadow.</summary>
+        public static readonly Color BarText = Hex(0xFFFFFF, 1f);
+        public static readonly Color BarTextShadow = Hex(0x000000, 0.85f);
         public static readonly Color Danger = Hex(0xE0524A, 1f);
 
         /// <summary>0xRRGGBB + alpha → Color.</summary>

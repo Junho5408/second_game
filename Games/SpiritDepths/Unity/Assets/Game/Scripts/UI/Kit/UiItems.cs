@@ -23,7 +23,9 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>
         /// A meter: the named Bar (frame style, <see cref="UiItem.Fill"/> = <paramref name="fill"/>, no text), a solid fill Panel of
         /// <paramref name="fillStyle"/> exactly over the inner rectangle UiRoot fills (2 px inset × fill — so the fill colour is
-        /// the skin's, not UiRoot's built-in green), and an unnamed centred Label with <paramref name="text"/>. Returns the Bar.
+        /// the skin's, not UiRoot's built-in green), and the <paramref name="text"/> as two unnamed Labels over the whole bar: its
+        /// 1 px drop shadow (<see cref="UiStyles.BarTextShadow"/>) and the white text (<see cref="UiStyles.BarText"/>), in that
+        /// order (SPIRITDEPTHS-028). Returns the Bar.
         /// </summary>
         public static UiItem AddMeter(IList<UiItem> into, string name, Rect r, float fill, int frameStyle, int fillStyle, string text)
         {
@@ -31,7 +33,11 @@ namespace SpiritDepths.Runtime.UI
             var bar = new UiItem { Name = name, Kind = UiItemKind.Bar, Rect = r, Fill = f, Style = frameStyle };
             into.Add(bar);
             if (f > 0f && fillStyle != UiStyles.Default) into.Add(Panel(null, FillRect(r, f), null, fillStyle));
-            if (!string.IsNullOrEmpty(text)) into.Add(Label(null, r, text, UiStyles.BarText));
+            if (!string.IsNullOrEmpty(text))
+            {
+                into.Add(Label(null, r, text, UiStyles.BarTextShadow));
+                into.Add(Label(null, r, text, UiStyles.BarText));
+            }
             return bar;
         }
 

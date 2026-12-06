@@ -31,6 +31,12 @@ namespace SpiritDepths.Runtime.UI
             UiNames.HudBtnWait, UiNames.HudBtnRest, UiNames.HudBtnSearch, UiNames.HudBtnBag, UiNames.HudBtnMenu,
         });
 
+        /// <summary>Reference width of one bottom-bar button (<see cref="HudButtons"/>).</summary>
+        public const int BarButtonWidth = 84;
+
+        /// <summary>Reference gap between the HUD panels and <see cref="BoardSafeArea"/>.</summary>
+        public const int SafeAreaGap = 8;
+
         /// <summary>max(0.75, min(w/1280, h/720)); a non-positive size → 0.75 (identical to UiRoot.Scale).</summary>
         public static float Scale(int width, int height)
         {
@@ -86,7 +92,8 @@ namespace SpiritDepths.Runtime.UI
             int barH = u.P(66), inner = barH - 2 * pad;
             int moveW = u.P(150), movesW = 3 * moveW + 4 * small;
             int modeW = u.P(112);
-            int btnW = u.P(76), btnsW = HudButtons.Count * btnW + (HudButtons.Count - 1) * small;
+            // 84 (was 76): "기다리기" (4 Hangul ≈ 4 em) + the BarButton padding fits on one line at 1024×720 (SPIRITDEPTHS-028).
+            int btnW = u.P(BarButtonWidth), btnsW = HudButtons.Count * btnW + (HudButtons.Count - 1) * small;
             int barW = pad + movesW + pad + modeW + pad + btnsW + pad;
             int barX = (w - barW) / 2, barY = h - m - barH;
             d[UiNames.HudBar] = new Rect(barX, barY, barW, barH);
@@ -104,6 +111,24 @@ namespace SpiritDepths.Runtime.UI
             int logW = u.P(560), logH = HudLogLines * u.P(20) + 2 * pad;
             d[UiNames.HudLog] = new Rect(m, barY - pad - logH, logW, logH);
             return new ReadOnlyDictionary<string, Rect>(d);
+        }
+
+        /// <summary>
+        /// The board area no HUD panel covers (SPIRITDEPTHS-028), in the same screen pixels as <see cref="Hud"/>: right of the left
+        /// column (party, light gauge, experience bar), left of the right column (floor, time), below the boss-bar slot, above the
+        /// log and the bottom bar — each with a <see cref="SafeAreaGap"/> gap. One rectangle, so it is conservative (the free space
+        /// beside the columns is not used). <c>CameraRig.Follow</c> keeps the hero's cell inside it. It contains the screen centre
+        /// at the supported sizes; on a screen too small for the HUD its width/height may be 0 (never negative).
+        /// </summary>
+        public static Rect BoardSafeArea(int width, int height)
+        {
+            IReadOnlyDictionary<string, Rect> d = Hud(width, height);
+            int gap = Px(SafeAreaGap, width, height);
+            float left = Mathf.Max(d[UiNames.HudParty].xMax, Mathf.Max(d[UiNames.HudLight].xMax, d[UiNames.HudExp].xMax)) + gap;
+            float right = Mathf.Min(d[UiNames.HudFloor].xMin, d[UiNames.HudTime].xMin) - gap;
+            float top = d[UiNames.HudBoss].yMax + gap;
+            float bottom = Mathf.Min(d[UiNames.HudLog].yMin, d[UiNames.HudBar].yMin) - gap;
+            return Rect.MinMaxRect(left, top, Mathf.Max(left, right), Mathf.Max(top, bottom));
         }
 
         /// <summary>Title screen: backdrop, logo, sub title, notice line, button column (continue and delete-save share the first

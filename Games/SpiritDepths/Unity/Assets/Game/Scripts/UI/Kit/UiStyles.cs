@@ -47,6 +47,9 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>Full-log body: anchored lower-left, no word wrap, vertical padding <see cref="UiLayout.LogBodyPadding"/> — an
         /// overflow hides the oldest lines at the top, never the newest at the bottom (review 016 R-4).</summary>
         public const int LogBody = 18;
+        /// <summary>The 1 px drop shadow of <see cref="BarText"/>: same rectangle, dark text one pixel right and down (SPIRITDEPTHS-028).
+        /// <see cref="UiItems.AddMeter"/> adds it right before the bar text.</summary>
+        public const int BarTextShadow = 19;
 
         // ---- Button ----
         /// <summary>Main menu button (bigger text, gold border).</summary>
@@ -57,6 +60,12 @@ namespace SpiritDepths.Runtime.UI
         public const int Portrait = 22;
         /// <summary>HUD log: translucent, upper-left multi-line text.</summary>
         public const int Log = 23;
+        /// <summary>HUD bottom-bar button (wait, rest, search, bag, menu): centred, one line (no word wrap), narrow side padding
+        /// <see cref="BarButtonPadding"/> so the label fits the bar's button width at every supported size (SPIRITDEPTHS-028).</summary>
+        public const int BarButton = 24;
+
+        /// <summary>Left and right padding (pixels) of <see cref="BarButton"/>.</summary>
+        public const int BarButtonPadding = 4;
 
         // ---- Bar ----
         /// <summary>Bar frame (dark track).</summary>

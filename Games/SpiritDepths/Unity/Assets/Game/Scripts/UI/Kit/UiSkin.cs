@@ -110,7 +110,7 @@ namespace SpiritDepths.Runtime.UI
                 case UiStyles.FillLight: return Plain(fs, Solid("fill-light", UiPalette.FillLight), TextAnchor.MiddleCenter);
                 case UiStyles.FillLightDim: return Plain(fs, Solid("fill-light-dim", UiPalette.FillLightDim), TextAnchor.MiddleCenter);
                 case UiStyles.FillExp: return Plain(fs, Solid("fill-exp", UiPalette.FillExp), TextAnchor.MiddleCenter);
-                case UiStyles.FillDanger: return Plain(fs, Solid("fill-danger", UiPalette.Danger), TextAnchor.MiddleCenter);
+                case UiStyles.FillDanger: return Plain(fs, Solid("fill-danger", UiPalette.FillDanger), TextAnchor.MiddleCenter);
                 default: return Base(fs, UiPalette.Text, TextAnchor.UpperLeft, Bordered("panel", UiPalette.Panel, UiPalette.PanelBorder));
             }
         }
@@ -135,8 +135,16 @@ namespace SpiritDepths.Runtime.UI
                 }
                 case UiStyles.BarText:
                 {
-                    GUIStyle s = Base(Scaled(fs, 0.78f), UiPalette.Text, TextAnchor.MiddleCenter, null);
+                    GUIStyle s = Base(Scaled(fs, 0.78f), UiPalette.BarText, TextAnchor.MiddleCenter, null);
                     s.padding = new RectOffset(2, 2, 0, 0);
+                    s.fontStyle = FontStyle.Bold;
+                    return s;
+                }
+                case UiStyles.BarTextShadow:
+                {
+                    // Same text as BarText, its content rectangle moved 1 px right and 1 px down (padding 3/1, 2/0 instead of 2/2, 0/0).
+                    GUIStyle s = Base(Scaled(fs, 0.78f), UiPalette.BarTextShadow, TextAnchor.MiddleCenter, null);
+                    s.padding = new RectOffset(3, 1, 2, 0);
                     s.fontStyle = FontStyle.Bold;
                     return s;
                 }
@@ -195,6 +203,13 @@ namespace SpiritDepths.Runtime.UI
                     s.wordWrap = false;
                     s.hover.textColor = UiPalette.Text;
                     s.active.textColor = UiPalette.Text;
+                    return s;
+                }
+                case UiStyles.BarButton:
+                {
+                    GUIStyle s = Interactive(fs, TextAnchor.MiddleCenter, "button", UiPalette.Button, UiPalette.ButtonHover, UiPalette.ButtonBorder);
+                    s.padding = new RectOffset(UiStyles.BarButtonPadding, UiStyles.BarButtonPadding, 4, 4);
+                    s.wordWrap = false;
                     return s;
                 }
                 default: return Interactive(fs, TextAnchor.MiddleCenter, "button", UiPalette.Button, UiPalette.ButtonHover, UiPalette.ButtonBorder);

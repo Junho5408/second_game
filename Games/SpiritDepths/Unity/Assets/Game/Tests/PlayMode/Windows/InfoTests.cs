@@ -9,6 +9,8 @@ using SpiritDepths.Runtime.Systems;
 using SpiritDepths.Runtime.UI;
 using SpiritDepths.Tests.PlayMode.Systems;
 using UnityEngine;
+// UnityEngine.CursorMode exists too; without the alias every CursorMode below is CS0104 in Unity (run 47705269419).
+using CursorMode = SpiritDepths.Runtime.UI.CursorMode;
 
 namespace SpiritDepths.Tests.PlayMode.Windows
 {

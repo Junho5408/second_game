@@ -4,6 +4,7 @@
 > 월드 상태·세이브(DS-20)·프로필(DS-21), 픽셀아트·소리 자료(DS-30~DS-32). C# 타입은 INTERFACE_CONTRACTS IC-03·IC-07·IC-17.
 > 값은 CONTENT_SPECS가 기준이다. 여기의 예시 값은 형식 설명용이며, 표와 다르면 CONTENT_SPECS를 따른다.
 > **계약 동기화 5(SPIRITDEPTHS-032)**: DS-20 "저장하지 않는 것"에 `World.PathBuffer`(AD-38)·칸별 생물 색인과 시험 훅(AD-43)을, `CREATURE`의 야생 AI 필드가 동료에서는 기본값임(영입 초기화, AD-46·IC-10e)을 적었다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
+> **계약 동기화 6(SPIRITDEPTHS-036)**: DS-20 "저장하지 않는 것"에 `World.PathBuffer`의 지형·막힌 칸 스냅숏과 그 시험 훅(SPIRITDEPTHS-033, AD-50)을 적었다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
 
 ## DS-0 공통 규칙 (모든 콘텐츠 파일)
 
@@ -406,7 +407,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 
 ### 저장하지 않는 것
 
-`ContentDb`, `RuleSet`, 시야 캐시(불러온 뒤 다시 계산), 작업 공간 — BFS 버퍼 `World.PathBuffer`(AD-38)와 칸별 생물 색인(AD-43, `SetFloor`·`AddCreature`가 생물 목록에서 다시 만듦 — 디코더는 따로 할 일 없음), 시험 훅(강제 굴림·`ApplyAt`, 시험 전용 internal 훅 `CreatureIndexActiveForTests`·`CreatureIndexHitsForTests`·`DistanceField.GenerationForTests`), 자동 행동(저장 전 멈춤), 층 생성·런 준비·장식 흐름(다시 만들 수 있음 — AD-03), 미룬 쓰러짐 목록 `World.PendingFaints`(AD-35 — 공격 행동 하나 안에서만 살고 `ResolvePendingFaints`·`EndIn…`이 비우므로 단계 사이에는 언제나 비어 있음), 런 종료 인계 `RunInfo.EndPending`·`PendingDeath`(AD-35 — 규칙이 런을 끝낸 그 단계 안에서 Session이 문장(`run.cause`)과 `RunEnded`로 바꾸고 지우므로 단계 사이에는 언제나 없다. 형식을 바꾸지 않는 이유: 끝난 런은 저장되지 않고(R-028 삭제) 지문은 결과로 보이는 값(문장)을 비교하면 충분하다).
+`ContentDb`, `RuleSet`, 시야 캐시(불러온 뒤 다시 계산), 작업 공간 — BFS 버퍼 `World.PathBuffer`(AD-38 — 그 안의 지형 스냅숏·막힌 칸 스냅숏(AD-50) 포함: 지형 스냅숏은 격자 객체·`TileGrid.Version`이 다르면 다시 만들어지므로 복원된 새 격자에서 저절로 맞고, `Version` 값 자체도 저장하지 않는다)와 칸별 생물 색인(AD-43, `SetFloor`·`AddCreature`가 생물 목록에서 다시 만듦 — 디코더는 따로 할 일 없음), 시험 훅(강제 굴림·`ApplyAt`, 시험 전용 internal 훅 `CreatureIndexActiveForTests`·`CreatureIndexHitsForTests`·`DistanceField.GenerationForTests`·`JumpGenerationKeepingMarksForTests`·`TerrainSnapshotCurrentForTests`·`BlockedSnapshotGenerationForTests`), 자동 행동(저장 전 멈춤), 층 생성·런 준비·장식 흐름(다시 만들 수 있음 — AD-03), 미룬 쓰러짐 목록 `World.PendingFaints`(AD-35 — 공격 행동 하나 안에서만 살고 `ResolvePendingFaints`·`EndIn…`이 비우므로 단계 사이에는 언제나 비어 있음), 런 종료 인계 `RunInfo.EndPending`·`PendingDeath`(AD-35 — 규칙이 런을 끝낸 그 단계 안에서 Session이 문장(`run.cause`)과 `RunEnded`로 바꾸고 지우므로 단계 사이에는 언제나 없다. 형식을 바꾸지 않는 이유: 끝난 런은 저장되지 않고(R-028 삭제) 지문은 결과로 보이는 값(문장)을 비교하면 충분하다).
 
 ### 버전
 

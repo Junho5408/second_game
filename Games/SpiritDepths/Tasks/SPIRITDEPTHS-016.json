@@ -20,15 +20,16 @@
     "0e950a5: P14 screens. verify_core PASS 1812; check_meta OK; check_scope OK. Runtime/PlayMode only verifiable on Unity CI (scratch stub run: 126 pass, 3 P12 temporary-entry tests ignored as intended). Contract additions listed in the completion report (UiNames, UiLayout.Starter/LogFull/Px, hud-btn-* under hud-bar, LogWindow registers WindowId.Log).",
     "review: CHANGES_REQUESTED — R-1 AC-06 confirm/test naming, R-2 arrival step dropped, R-3 HUD clicks under modal log, R-4 log clips newest lines, R-5 cooldown/knot/region tests. See Reports/review/SPIRITDEPTHS-016.md",
     "fix pass 1: R-1 (confirm at starter pick → NewRun deletes), R-2..R-5 + warnings",
-    "fix pass 1 e965fa9: R-1..R-5 + W-1,W-2,W-3,W-5,W-6. verify_core PASS 1812; check_meta OK; check_scope OK. Fake-engine PlayMode run: 137 pass / 0 fail / 3 ignored (P12 temporary entry); new behaviour tests fail on 9248a84 (14 failures). W-4 left for the contract update."
+    "fix pass 1 e965fa9: R-1..R-5 + W-1,W-2,W-3,W-5,W-6. verify_core PASS 1812; check_meta OK; check_scope OK. Fake-engine PlayMode run: 137 pass / 0 fail / 3 ignored (P12 temporary entry); new behaviour tests fail on 9248a84 (14 failures). W-4 left for the contract update.",
+    "re-review: APPROVED_WITH_WARNINGS — R-1..R-5 resolved; W-4 (contract), W-7 (=X-1, AC-06/IC-18 doc wording for confirm-on-starter-pick), W-8 (log no-wrap) open. Screenshot check pending. See Reports/review/SPIRITDEPTHS-016.md"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-016",
   "title": "P14 IMGUI 화면: 스킨·배치·타이틀·스타터 선택·결과·HUD·로그",
   "verification": [

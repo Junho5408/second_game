@@ -60,11 +60,11 @@ namespace SpiritDepths.Tests.Query
             PutSpec far = Wild(b, 5, 1);  // distance 4, the line (2,1)..(4,1) is clear
             PutSpec near = Wild(b, 2, 2); // distance 1
             GameSession s = b.Build();
-            s.World.LastHeroTargetId = far.Id;
+            s.World.LastHeroTargetId = far.Id; // internal setter (AD-21): how AD-27 records it is P05's test (LastTargetTests)
 
             CollectionAssert.AreEqual(new[] { far.Id, near.Id }, Ids(Targeting.ForMove(s.World, 1)));
 
-            s.World.LastHeroTargetId = 999; // gone (dead / left)
+            s.World.LastHeroTargetId = 999; // internal setter (AD-21): a target that is gone (dead / left)
             CollectionAssert.AreEqual(new[] { near.Id, far.Id }, Ids(Targeting.ForMove(s.World, 1)));
         }
 
@@ -76,7 +76,7 @@ namespace SpiritDepths.Tests.Query
             PutSpec outOfRange = Wild(b, 7, 1); // distance 6 > range 4
             PutSpec near = Wild(b, 2, 2);
             GameSession s = b.Build();
-            s.World.LastHeroTargetId = outOfRange.Id;
+            s.World.LastHeroTargetId = outOfRange.Id; // internal setter (AD-21)
 
             CollectionAssert.AreEqual(new[] { near.Id }, Ids(Targeting.ForMove(s.World, 1)));
         }
@@ -107,7 +107,7 @@ namespace SpiritDepths.Tests.Query
 
             CollectionAssert.AreEqual(new[] { a.Id, bb.Id, e.Id, c.Id, d.Id }, Ids(Targeting.ForMove(s.World, 1)));
 
-            s.World.LastHeroTargetId = d.Id;
+            s.World.LastHeroTargetId = d.Id; // internal setter (AD-21)
             CollectionAssert.AreEqual(new[] { d.Id, a.Id, bb.Id, e.Id, c.Id }, Ids(Targeting.ForMove(s.World, 1)));
         }
 
@@ -332,6 +332,52 @@ namespace SpiritDepths.Tests.Query
             Assert.IsNotNull(thrown);
             CollectionAssert.AreEqual(thrown.Path, preview);
             Assert.AreEqual(thrown.Landing, landing);
+        }
+
+        /// <summary>Review 013 R-1: a creature the party cannot see (behind tall grass) never shortens the preview (no leak);
+        /// the same creature in sight does.</summary>
+        [Test]
+        public void F022_ThrowPathIgnoresUnseenCreatures()
+        {
+            ScenarioBuilder b = B().Room(9, 3).Grass((3, 2));
+            b.Hero("sparknut", 1, 1, 2);
+            Wild(b, 4, 2);
+            GameSession s = b.Build();
+            Assert.IsFalse(s.World.IsPartyVisible(new Pos(4, 2)), "premise: hidden behind the grass");
+
+            IReadOnlyList<Pos> path = Targeting.ThrowPath(s.World, new Pos(5, 2), out Pos landing);
+
+            CollectionAssert.AreEqual(new[] { new Pos(2, 2), new Pos(3, 2), new Pos(4, 2), new Pos(5, 2) }, path);
+            Assert.AreEqual(new Pos(5, 2), landing);
+            Assert.AreEqual(CellVisibility.Unknown, InfoQuery.Inspect(s.World, new Pos(4, 2)).Visibility, "consistent with Inspect");
+
+            ScenarioBuilder seen = B().Room(9, 3);
+            seen.Hero("sparknut", 1, 1, 2);
+            Wild(seen, 4, 2);
+            GameSession s2 = seen.Build();
+            Assert.IsTrue(s2.World.IsPartyVisible(new Pos(4, 2)), "premise: in sight");
+            CollectionAssert.AreEqual(new[] { new Pos(2, 2), new Pos(3, 2), new Pos(4, 2) }, Targeting.ThrowPath(s2.World, new Pos(5, 2), out Pos l2));
+            Assert.AreEqual(new Pos(4, 2), l2);
+        }
+
+        /// <summary>A closed door is a blocker unless a creature the party can see holds it open.</summary>
+        [Test]
+        public void F022_ThrowPathStopsBeforeAClosedDoorAndCrossesAHeldOpenOne()
+        {
+            ScenarioBuilder b = B().Room(9, 3).Door((3, 2));
+            b.Hero("sparknut", 1, 1, 2);
+            GameSession s = b.Build();
+            CollectionAssert.AreEqual(new[] { new Pos(2, 2) }, Targeting.ThrowPath(s.World, new Pos(5, 2), out Pos landing));
+            Assert.AreEqual(new Pos(2, 2), landing);
+
+            ScenarioBuilder held = B().Room(9, 3).Door((3, 2));
+            held.Hero("sparknut", 1, 1, 2);
+            Wild(held, 3, 2);
+            GameSession s2 = held.Build();
+            Assert.IsTrue(s2.World.IsPartyVisible(new Pos(3, 2)), "premise: the door cell is seen");
+            CollectionAssert.AreEqual(new[] { new Pos(2, 2), new Pos(3, 2) }, Targeting.ThrowPath(s2.World, new Pos(5, 2), out Pos l2),
+                "flies into the door cell and stops on the creature");
+            Assert.AreEqual(new Pos(3, 2), l2);
         }
 
         [Test]

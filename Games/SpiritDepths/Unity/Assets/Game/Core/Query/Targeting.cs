@@ -125,11 +125,14 @@ namespace SpiritDepths.Core.Query
         }
 
         /// <summary>
-        /// Throw preview (same flight as <c>ItemRules.Throw</c>, R-022): the cells flown over toward <paramref name="cell"/>
-        /// along the straight line of length = distance; it stops on the first cell holding a creature, or before a wall / hidden
-        /// secret door / closed door (a door nobody stands on); <paramref name="landing"/> = the last cell flown over, the hero's
-        /// cell when the first cell already blocks. The hero's own cell → empty path, landing = the hero's cell.
-        /// No hero or floor → <see cref="InvalidOperationException"/>.
+        /// Throw preview (the flight of <c>ItemRules.Throw</c>, R-022, as the party knows it): the cells flown over toward
+        /// <paramref name="cell"/> along the straight line of length = distance; it stops on the first cell holding a creature
+        /// <b>the party can see</b>, or before a wall / hidden secret door / closed door (a door with no creature the party can
+        /// see on it); <paramref name="landing"/> = the last cell flown over, the hero's cell when the first cell already blocks.
+        /// The hero's own cell → empty path, landing = the hero's cell. No hero or floor → <see cref="InvalidOperationException"/>.
+        /// <para>No information leak (R-023, CONTENT §14, review 013 R-1): a creature outside party vision never shortens the
+        /// preview, so the preview is the real flight whenever every creature on the line is visible, and may be longer than
+        /// the real flight when an unseen creature stands on it (the throw then stops there — the player learns it by throwing).</para>
         /// </summary>
         public static IReadOnlyList<Pos> ThrowPath(World w, Pos cell, out Pos landing)
         {
@@ -146,7 +149,7 @@ namespace SpiritDepths.Core.Query
                 if (!g.InBounds(p) || BlocksFlight(w, g, p)) break;
                 path.Add(p);
                 landing = p;
-                if (w.CreatureAt(p) != null) break;
+                if (SeenCreatureAt(w, p)) break;
             }
             return path.AsReadOnly();
         }
@@ -228,12 +231,16 @@ namespace SpiritDepths.Core.Query
 
         private static TargetList Empty(Pos? fallback) => new TargetList(new List<TargetCandidate>().AsReadOnly(), fallback, false);
 
-        /// <summary>Same blockers as the throw flight (R-022): wall, hidden secret door, a door nobody stands on.</summary>
+        /// <summary>The throw-flight blockers (R-022) as the party knows them: wall, hidden secret door, a door with no creature
+        /// the party can see on it.</summary>
         private static bool BlocksFlight(World w, TileGrid g, Pos p)
         {
             Tile t = g[p];
             if (!Tiles.BlocksLineBase(t)) return false;
-            return t != Tile.Door || w.CreatureAt(p) == null;
+            return t != Tile.Door || !SeenCreatureAt(w, p);
         }
+
+        /// <summary>A creature stands on <paramref name="p"/> and the cell is in party vision.</summary>
+        private static bool SeenCreatureAt(World w, Pos p) => w.IsPartyVisible(p) && w.CreatureAt(p) != null;
     }
 }

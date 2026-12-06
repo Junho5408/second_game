@@ -112,6 +112,103 @@ namespace SpiritDepths.Tests.Save
             CollectionAssert.AreEqual(new[] { "frostcap", "clodpup" }, r.AllySpeciesIds);
         }
 
+        // ---- review 012 R-3: the record names the current (evolved) hero, not the starter (DS-21 example) ----
+
+        [Test]
+        public void R3_DefeatRecordOfAnEvolvedHero()
+        {
+            var b = Builder().Room(5, 5).Floor(4).Starter("sparknut");
+            b.Hero("hearthtail", 14, 1, 1).Hp(1);
+            b.Put("clodpup", 1, Side.Wild, 2, 1).Hunting(1, 1).Moves();
+            b.Roll(1, 100);
+            GameSession s = b.Build();
+            s.Submit(Command.Wait());
+            Assert.AreEqual(RunResult.Defeat, s.World.Run.Result);
+
+            var p = new Profile();
+            RecordKeeper.OnRunEnd(p, s.World);
+
+            RunRecord r = p.Recent[0];
+            Assert.AreEqual("sparknut", r.StarterId);
+            Assert.AreEqual("hearthtail", r.HeroSpeciesId);
+            Assert.AreEqual(14, r.HeroLevel);
+        }
+
+        [Test]
+        public void R3_AbandonRecordOfAnEvolvedHero()
+        {
+            var b = Builder().Room(5, 5).Floor(4).Starter("sparknut");
+            b.Hero("hearthtail", 14, 1, 1);
+            GameSession s = b.Build();
+
+            var p = new Profile();
+            RecordKeeper.OnAbandon(p, Reload(s.World)); // as GameHost.NewRun: the decoded save
+
+            RunRecord r = p.Recent[0];
+            Assert.AreEqual("sparknut", r.StarterId);
+            Assert.AreEqual("hearthtail", r.HeroSpeciesId);
+            Assert.AreEqual(14, r.HeroLevel);
+        }
+
+        // ---- review 012 R-4: allies and floor sources ----
+
+        [Test]
+        public void R4_AbandonAlliesFollowRecruitOrderNotIdOrder()
+        {
+            var b = Builder().Room(6, 6).Floor(2);
+            b.Hero("puddlit", 4, 1, 1);
+            PutSpec first = b.Put("frostcap", 2, Side.Ally, 2, 1);
+            PutSpec second = b.Put("clodpup", 1, Side.Ally, 3, 1);
+            GameSession s = b.Build();
+            // Recruit order ≠ Id order: #second was recruited first (internal API, AD-21 — the builder adds allies in Id order).
+            s.World.RestoreParty(s.World.Hero.Id, new[] { second.Id, first.Id });
+
+            var p = new Profile();
+            RecordKeeper.OnAbandon(p, Reload(s.World)); // the saved world keeps the recruit order (IC-14b step 8)
+
+            CollectionAssert.AreEqual(new[] { "clodpup", "frostcap" }, p.Recent[0].AllySpeciesIds);
+        }
+
+        /// <summary>The run-end allies are <c>Run.FinalAllySpeciesIds</c> (the party at the moment the run ended, R-027), not
+        /// the live party. Built with the internal API (AD-21): a real run end makes both equal or leaves the live party empty.</summary>
+        [Test]
+        public void R4_RunEndAlliesComeFromFinalAlliesNotTheLiveParty()
+        {
+            var b = Builder().Room(6, 6).Floor(3);
+            b.Hero("sparknut", 2, 1, 1);
+            b.Put("clodpup", 1, Side.Ally, 2, 1);
+            World w = b.Build().World;
+            w.Run.Result = RunResult.Defeat;
+            w.Run.DeathCause = "그을음";
+            w.Run.SetFinalAllies(new[] { "frostcap", "diverbug" });
+
+            var p = new Profile();
+            RecordKeeper.OnRunEnd(p, w);
+
+            CollectionAssert.AreEqual(new[] { "frostcap", "diverbug" }, p.Recent[0].AllySpeciesIds);
+        }
+
+        /// <summary>Floor reached = max(Run.MaxFloorReached, Floor.Number), both sides (internal API, AD-21: in play the two
+        /// only differ transiently).</summary>
+        [TestCase(5, 3, 5)]
+        [TestCase(1, 3, 3)]
+        public void R4_FloorReachedIsTheLargerOfMaxFloorAndTheCurrentFloor(int maxFloor, int floor, int expected)
+        {
+            var b = Builder().Room(4, 4).Floor(floor);
+            b.Hero("sparknut", 1, 1, 1);
+            World w = b.Build().World;
+            w.Run.MaxFloorReached = maxFloor;
+            w.Run.Result = RunResult.Defeat;
+
+            var p = new Profile();
+            RecordKeeper.OnRunEnd(p, w);
+            RecordKeeper.OnAbandon(p, w);
+
+            Assert.AreEqual(expected, p.Recent[0].Floor, "abandon");
+            Assert.AreEqual(expected, p.Recent[1].Floor, "run end");
+            Assert.AreEqual(expected, p.BestFloor);
+        }
+
         [Test]
         public void R028_RecentKeepsTenNewestFirst()
         {

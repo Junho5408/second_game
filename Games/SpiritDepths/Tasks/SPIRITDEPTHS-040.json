@@ -24,15 +24,17 @@
     "review: CHANGES_REQUESTED — R-1 quadratic pending.item trial (W-6 regression); R-2 W-8 AC needs Orchestrator decision; W-1..W-6 (Reports/review/SPIRITDEPTHS-040.md)",
     "orchestrator: fix pass 1 (review R-1, W-2..W-5); R-2 resolved by narrowing W-8 + follow-up 041",
     "fix pass 1: R-1 candidate-set rules before the trial (bounded), W-2 shared TryResume, W-3 doc, W-4 message pins, W-5 fight asserts",
-    "re-review: APPROVED_WITH_WARNINGS — R-1/W-2..W-5 resolved; W-A contract/doc sync (Orchestrator/architect, before COMPLETED), W-B Assume->Assert (Reports/review/SPIRITDEPTHS-040.md)"
+    "re-review: APPROVED_WITH_WARNINGS — R-1/W-2..W-5 resolved; W-A contract/doc sync (Orchestrator/architect, before COMPLETED), W-B Assume->Assert (Reports/review/SPIRITDEPTHS-040.md)",
+    "Unity CI https://github.com/junho5408/second_game/actions/runs/47678134317 success; contract doc sync deferred to SPIRITDEPTHS-042 (DECISIONS)"
   ],
   "priority": "medium",
   "result": {
     "core-tests": "pass",
-    "review": "pass"
+    "review": "pass",
+    "unity-editmode": "pass"
   },
   "retry_count": 1,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-040",
   "title": "편집된 저장 강화: 이어하기 멈춤·대기 아이템 검증·카운터 여유·끝난 런 처리 (리뷰 012 W-6~W-9)",
   "verification": [

@@ -1,0 +1,30 @@
+{
+  "acceptance_criteria": [
+    "W-01~W-05 각각 해결, 행동 수정에는 수정 전 실패하는 시험",
+    "동작 불변: verify_core 통과, Sim 퍼즈 통과"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-027"
+  ],
+  "description": "리뷰 027 W-01~W-05: (W-01) CreatureAt가 색인을 실제로 쓰는지 지키는 시험(선형 탐색으로 되돌리면 실패), (W-02) DistanceField 세대 넘침 시험이 넘침 처리를 검증하도록(InRange 단언, 비청소 시험 훅으로 오래된 작은 도장 남기기) + GenerationForTests 주석 정정, (W-03) static readonly int[] DX/DY를 인스턴스 readonly 필드로(CONV §1.4), (W-04) OnCreatureMoved가 같은 객체인지 확인, (W-05) 시험 이름을 내용에 맞게. 동작 불변(Sim 퍼즈 서명 동일).",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Core/State/World.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Map/DistanceField.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/State/CreatureIndexTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Movement/PathEquivalenceTests.cs"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-031",
+  "title": "성능 후속: 색인 사용 보장 시험·세대 넘침 시험·정적 배열 규약",
+  "verification": [
+    "core-tests",
+    "review"
+  ]
+}

@@ -162,3 +162,20 @@ Each seed is replayed: same per-step signatures and same final fingerprint.
 - Boss kill experience 40 (R-012) and save/restore of the learn queue, item choice and identification (R-028). These are P10.
 - Unity presentation of level-up, choice and recruit UI. No `unity-*` items on this task.
 - F-014 AC-02 (colour spread over 100 seeds, Sim) was not re-run. QA checked distinct names and the same assignment for the same seed over 30 real seeds.
+
+## Re-test after the fix (2026-12-06)
+
+**Result: PASS** → COMPLETED. The verification list is `core-tests`, `review`, `qa`. It has no `unity-*` item, so a passing QA completes the task.
+
+Scope: `d2a4430`, the fix plus the developer's regression test `R015_ARecruitHasTheWildAiFieldsOfAPutAlly`, and `dc80ffc`, review APPROVED. Since `bba1362` the only production change is the single line `c.TraitFleeUsed = false;` and its doc comment in `RecruitRules.ResetWildAi` (`git diff --stat bba1362 HEAD`: RecruitRules.cs, RecruitTests.cs, the review report and the task file).
+
+| Command | Result |
+|---|---|
+| `dotnet test … --filter "W5_RecruitedTraitFleer…\|R015_ARecruitHasTheWildAiFieldsOfAPutAlly"` | PASS 2/2 |
+| `bash studio/scripts/verify_core.sh SpiritDepths` | PASS 2200/2200 |
+| `dotnet test Games/SpiritDepths/Core.Tests --filter "TestCategory=Sim"` | PASS 25/25 (1 min 53 s), including `Fuzz_Sim_200Seeds_400Steps_WithReplay` |
+| Qa010 fuzz totals | Same as the first pass: 54 060 steps, 736 recruits, 0 invariant failures and 0 replay differences. The fix does not change any fuzz signature |
+| `python3 studio/scripts/check_meta.py Games/SpiritDepths/Unity` | OK |
+| `python3 studio/scripts/check_scope.py SpiritDepths SPIRITDEPTHS-010 --role qa` | OK |
+
+BUG-SPIRITDEPTHS-010-1 is **closed**. Every acceptance criterion still passes. The observations and untested areas above are unchanged.

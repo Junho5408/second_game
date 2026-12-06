@@ -24,16 +24,17 @@
     "QA FAIL: all ACs pass; BUG-SPIRITDEPTHS-010-1 (Low, review W-5: recruited ally keeps TraitFleeUsed=true) reproduced by Qa010RecruitTests.W5_RecruitedTraitFleer_HasNoWildFleeFlag (fails until fixed; fix = c.TraitFleeUsed = false in RecruitRules.ResetWildAi). Report Reports/qa/SPIRITDEPTHS-010.md",
     "QA FIX_REQUIRED: BUG-SPIRITDEPTHS-010-1 TraitFleeUsed not reset on recruit; back to developer",
     "Fix BUG-SPIRITDEPTHS-010-1: ResetWildAi resets TraitFleeUsed; regression R015_ARecruitHasTheWildAiFieldsOfAPutAlly. verify_core 2200/2200, Sim 25/25, check_meta OK, check_scope OK.",
-    "re-review APPROVED: BUG-SPIRITDEPTHS-010-1 fix (TraitFleeUsed reset) verified; verify_core 2200/2200, check_meta OK, check_scope OK"
+    "re-review APPROVED: BUG-SPIRITDEPTHS-010-1 fix (TraitFleeUsed reset) verified; verify_core 2200/2200, check_meta OK, check_scope OK",
+    "QA re-pass: BUG-SPIRITDEPTHS-010-1 fixed (d2a4430); verify_core 2200/2200, Sim 25/25, scope OK. Reports/qa/SPIRITDEPTHS-010.md"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
-    "qa": "fail",
+    "qa": "pass",
     "review": "pass"
   },
   "retry_count": 1,
-  "status": "QA",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-010",
   "title": "P08 성장·영입·가방 명령·식별",
   "verification": [

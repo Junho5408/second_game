@@ -16,11 +16,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/State/CreatureIndexTests.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Movement/PathEquivalenceTests.cs"
   ],
-  "notes": [],
+  "notes": [
+    "verify_core PASS 2047/2047; Sim 24/24 (Debug+Release). Mutations: m1 (SetFloor w/o RebuildCreatureIndex) and m1b (CreatureAt linear) -> 4 CreatureIndex tests fail; m2 (no wrap branch) -> both wrap tests fail; m4 (wrap w/o Array.Clear) -> WithStaleLowMarks fails; pre-fix Id-only OnCreatureMoved -> IdReused test fails."
+  ],
   "priority": "low",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-031",
   "title": "성능 후속: 색인 사용 보장 시험·세대 넘침 시험·정적 배열 규약",
   "verification": [

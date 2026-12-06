@@ -479,6 +479,7 @@ namespace SpiritDepths.Tests.Rules.Recruit
             Assert.AreEqual(WildAiState.Fleeing, toHunting.From);
             Assert.AreEqual(WildAiState.Hunting, toHunting.To);
             Assert.AreEqual(GameTime.Zero, toHunting.Time, "the failure itself turns it to 쫓음");
+            Assert.AreEqual(new Pos(1, 1), c.LastSeen, "last seen (1,1) (review 037 W-2; the fail path itself: next test)");
 
             StepResult wait = s.Submit(Command.Wait());
             events.AddRange(wait.Events);
@@ -496,6 +497,33 @@ namespace SpiritDepths.Tests.Rules.Recruit
                 if (e is AiStateChangedEvent st && st.Id == wild.Id) Assert.AreEqual(WildAiState.Hunting, st.To, "never 도망 again");
             }
             CollectionAssert.AreEqual(new[] { GameTime.Zero, GameTime.FromTurns(1) }, turns, "it attacked at 0 and at 1");
+        }
+
+        /// <summary>F-008 AC-12 (a) at the RecruitRules level (review 037 W-2): <c>Submit</c> returns after the wild's own time-0
+        /// turn, whose sight refresh also sets LastSeen, so this calls <see cref="RecruitRules.Attempt"/> directly on the same
+        /// fleeing staticfluff with LastSeen preset elsewhere ((4,4)): the failure alone → AI 쫓음, last seen the hero's (1,1),
+        /// the trait-flee record kept, no time spent.</summary>
+        [Test]
+        public void F008_AC12a_TheFailedRecruitItselfSetsLastSeenToTheHero()
+        {
+            ScenarioBuilder b = FullBase(out _);
+            PutSpec wild = b.Put("staticfluff", 1, Side.Wild, 2, 1).Hp(2).Ai(WildAiState.Fleeing);
+            b.Roll(100);
+            GameSession s = b.Build();
+            Creature c = s.World.Get(wild.Id);
+            c.TraitFleeUsed = true;
+            c.FleeUntil = GameTime.FromTurns(8);
+            c.LastSeen = new Pos(4, 4);
+            Assert.AreEqual(1, s.World.Progress.ForcedRemaining, "precondition: the forced roll is unused");
+
+            RecruitRules.Attempt(s.World, c);
+
+            Assert.AreEqual(0, s.World.Progress.ForcedRemaining, "the recruit roll used Roll(100)");
+            Assert.AreEqual(Side.Wild, c.Side, "Roll(100) ≥ chance 70 → failure");
+            Assert.AreEqual(WildAiState.Hunting, c.Ai);
+            Assert.AreEqual(new Pos(1, 1), c.LastSeen, "the failure sets last seen to the hero's cell");
+            Assert.IsTrue(c.TraitFleeUsed, "the trait-flee record is kept");
+            Assert.AreEqual(GameTime.Zero, s.World.Now);
         }
 
         /// <summary>F-008 AC-12 (b): wild clodpup Lv1 (2,2) <c>AI=도망</c>, scared 3 (applied at 0). Ribbon <c>Roll(100)</c> (chance

@@ -8,7 +8,7 @@
 > **계약 동기화 4(SPIRITDEPTHS-026)**: P05(리뷰 007 D-1~D-5, AD-36·AD-37), P07(리뷰 009, AD-39·AD-40), P12(리뷰 014 1·2회차, AD-41), `World.PathBuffer`(리뷰 024, AD-38), QA 006 OBS-2(AD-42), 리뷰 021 W-01·W-02를 승인된 코드에서 옮겼다.
 > **계약 동기화 5(SPIRITDEPTHS-032)**: P14(리뷰 016 "계약 갱신 필요" 1~8 + fix 1 추가분, AD-45), SPIRITDEPTHS-028(`CameraRig.SafeArea`·`UiLayout.BoardSafeArea` 등), P08(리뷰 010·QA 010, AD-46), 성능 SPIRITDEPTHS-027·031(리뷰 027 W-06·리뷰 031, AD-43), `PickWanderGoal` 결정(AD-44)을 승인된 코드에서 옮겼다. 바뀐 곳: IC-05 `ExpGainedEvent`, IC-06 `DistanceField`, IC-07 `CreatureAt`·`OnCreatureMoved`·`Creature.Pos`·internal 표, IC-10d·IC-10e·IC-10f·IC-10g, IC-17(`MediaException.SpriteId` 이름 유지 — 미결 문구 정리), IC-18(앱 `AttachHost` 문구, `IScreenFlow` 의미, `WindowId` 소유, 게이지 관례, `CameraRig`, P14 UI 표면·이름 표). fix 1(리뷰 032 M-1): IC-10f 주인공·층 없음 문장 정정.
 > **계약 동기화 6(SPIRITDEPTHS-036)**: 병합된 P09(SPIRITDEPTHS-011, 리뷰·QA 011)와 성능 SPIRITDEPTHS-033(리뷰 033), 기획 보완 034(리뷰 034 F-1)를 코드에서 옮겼다. 바뀐 곳: IC-05 `LightChangedEvent` 발행 시점(AD-47), IC-06 `TileGrid.Version` 불변식·`DistanceField` 스냅숏 internal 멤버·시험 훅(AD-50), IC-07 `PathBuffer` 사용자, IC-10g 코드 대조(공개 표면 일치 — 빛열매 효과·`AddLight` 의미·비밀 문 드러냄 순서·internal 목록 보충, AD-48·AD-49), IC-11 `AiActions.ApproachWild`, IC-13 `Door`·`SecretDoor`·`Spring`(037 예정)·`Light=n` 표기와 F-024 AC-08 구성(AD-52).
-> **계약 동기화 7(SPIRITDEPTHS-039)**: 병합된 SPIRITDEPTHS-037·038과 승인된 P10(SPIRITDEPTHS-012, 리뷰 012 3회차, 아직 병합 전 — 브랜치 코드와 대조)에서 옮겼다. 바뀐 곳: IC-09b `MovePolicy.ForTravel(World, Pos destination)` 대체·샘 막힘(AD-56), IC-10g `ValidateEquip` 검사 순서(AD-56), IC-10h 전체(공개 표면·페이즈 전환·소환·처치 순서, AD-53), IC-13 `Spring` 있음, IC-14a 불러오기 경로(예외 없음)·`SaveStatus`가 머리만 본 값, IC-14b 시그니처·디코더 불변식 검사·`ProfileCodec`·`RecordKeeper` 규칙(AD-54), IC-18 `ScreenFlow.StartRun`의 이어하기 실패 뒤 동작(AD-55 — **아직 구현 안 됨**, P15).
+> **계약 동기화 7(SPIRITDEPTHS-039)**: 병합된 SPIRITDEPTHS-037·038과 승인된 P10(SPIRITDEPTHS-012, 리뷰 012 3회차, 아직 병합 전 — 브랜치 코드와 대조)에서 옮겼다. 바뀐 곳: IC-09b `MovePolicy.ForTravel(World, Pos destination)` 대체·샘 막힘(AD-56), IC-10g `ValidateEquip` 검사 순서(AD-56), IC-10h 전체(공개 표면·페이즈 전환·소환·처치 순서, AD-53), IC-13 `Spring` 있음, IC-14a 불러오기 경로(예외 없음)·`SaveStatus`는 JSON 해석 + `saveVersion`만 본 값(디코드 안 함), IC-14b 시그니처·디코더 불변식 검사·`ProfileCodec`·`RecordKeeper` 규칙(AD-54), IC-18 `ScreenFlow.StartRun`의 이어하기 실패 뒤 동작(AD-55 — **아직 구현 안 됨**, P15).
 > 이름 규칙(AD-20): 타입 이름은 네임스페이스 마디와 같으면 안 되고(ARCHITECTURE §2.1 목록), Runtime에서 `UnityEngine`·`System` 타입과 겹치면 안 된다. 위험한 모양은 scratch 컴파일(netstandard2.1, C# 9)로 확인했다: `State` 네임스페이스 + `World` 타입, `…Rules` 클래스, `InternalsVisibleTo`(dotnet `Core.Tests`), `MarkInstalled` + 구현 없는 partial, `using` 별칭으로 가려진 타입 쓰기, `[Explicit]` Sim 필터.
 
 ## 목차
@@ -1416,7 +1416,7 @@ public static class MovementRules                               // 이름이 Mov
 ```
 
 - 칸에 들어설 때 처리 순서(`Step`/`Swap`/`Teleport` 공통): 위치 변경 → 문 열림·닫힘(이전 칸 문이 비면 닫힘) → 키 큰 풀 → 짧은 풀 → 얕은 물(그을음 제거: `w.Rules.Status.Remove(w, c, "burn", RemoveReason.Water)`) → 파티 시야 갱신 → `MovementListeners`(함정 → 샘터 → 수동 발견).
-- **`ForTravel(World w, Pos destination)` (SPIRITDEPTHS-037, R-019 "샘터 피해 가기", F-023 AC-14)**: 예전 `ForTravel(World)`를 **대체**했다(겹쳐 쓰기 아님 — 옛 시그니처는 없다). 막힘 판정 순서: `TerrainBlocked`(지도 밖·벽·숨은 비밀 문) → 기억도 시야도 아닌 칸 → 드러난 함정 → `p != destination`이고 `Tile.Spring`(마르지 않은 빛샘) → 보이는 야생. 마른 샘(`Tile.SpringDry`)은 바닥이라 막지 않는다. w null → ArgumentNullException. 굴림 없음(칸 하나 더 읽기). 유일한 사용자: `SessionCommandHandlers`의 Travel 계획(internal `AutoRules.Plan` — internal `ValidateTravel`·`CanTravelStep`·`TravelStep`이 모두 이 경로) — 시작 시 길 없음 → `NoPath` 거부, 걸음 사이 길 없음 → `AutoStopped(NoStep)`(조건 7).
+- **`ForTravel(World w, Pos destination)` (SPIRITDEPTHS-037, R-019 "샘터 피해 가기", F-023 AC-14)**: 예전 `ForTravel(World)`를 **대체**했다(겹쳐 쓰기 아님 — 옛 시그니처는 없다). 막힘 판정 순서: `TerrainBlocked`(지도 밖·벽·숨은 비밀 문) → 기억도 시야도 아닌 칸 → 드러난 함정 → `p != destination`이고 `Tile.Spring`(마르지 않은 빛샘) → 보이는 야생. 마른 샘(`Tile.SpringDry`)은 바닥이라 막지 않는다. w null → ArgumentNullException. 굴림 없음(칸 하나 더 읽기). 유일한 사용자: `SessionCommandHandlers`의 Travel 계획(private `AutoRules.Plan` — internal `ValidateTravel`·`CanTravelStep`·`TravelStep`이 모두 이 경로) — 시작 시 길 없음 → `NoPath` 거부, 걸음 사이 길 없음 → `AutoStopped(NoStep)`(조건 7).
 - **BFS 버퍼(리뷰 006 contract-09 — SPIRITDEPTHS-024로 해소, AD-38)**: `Approach`와 `PlaceArrivals`는 `World.PathBuffer`(IC-07 internal)에 계산하므로 호출마다 `DistanceField`를 할당하지 않는다(공개 시그니처 변화 없음, 결과·굴림 순서 동일 — `PathBufferTests`). `policy`는 계산 도중 불리므로 `Approach`를 다시 부르면 안 된다(버퍼 재진입 불가). 먼 목표 BFS 비용(80×40 개방 지도 약 0.9 ms, 리뷰 024)은 P06·P11 Sim에서 ARCHITECTURE §11 예산과 다시 견준다.
 - **리스너 루프 중단 규칙(AD-26, 리뷰 002 M-09)**: 리스너 하나가 끝날 때마다 `c`가 아직 살아 있고, `c.Pos == to`이고, 런이 끝나지 않았는지 본다. 하나라도 아니면 남은 리스너를 부르지 않는다. 순간이동 함정이 리스너 안에서 `Teleport`를 부르면 도착 칸에서 들어섬 처리 전체(리스너 포함)가 **중첩으로 한 번** 돌고, 바깥 루프는 그 뒤 위치가 `to`가 아니므로 멈춘다. 그래서 샘터·수동 발견은 도착 칸에서만, 각각 한 번만 일어난다(R-025 "순간이동이면 도착 칸에서"). 리스너는 기준 칸으로 언제나 `c.Pos`(= 그 호출의 `to`)를 쓴다.
 
@@ -2186,7 +2186,7 @@ public sealed class LoadResult
 {
     public bool Ok { get; }                                      // Error == None && World != null
     public LoadError Error { get; }
-    public int FoundVersion { get; }                             // 머리에서 읽은 saveVersion, 못 읽으면 0
+    public int FoundVersion { get; }                             // 머리에서 읽은 saveVersion, 못 읽으면 0 (호스트 DecodeSafely가 코덱 예외·null 결과를 바꾼 실패도 0 — IC-14a 불러오기 경로)
     public World World { get; }                                  // Ok일 때만, 아니면 null
     public string Message { get; }                               // 진단 문구(영문, 로그·시험용). 없으면 null
     public static LoadResult Success(World w, int foundVersion);              // w null → ArgumentNullException
@@ -2286,7 +2286,7 @@ public static partial class HostWiring
 ```
 
 - **불러오기 경로는 예외를 던지지 않는다(P10, 리뷰 012 W-3·"계약 갱신 필요" 6)**: 저장 파일은 믿을 수 없는 입력이다. `NewRun`·`ContinueRun`은 `Persistence.DecodeRun`을 private `DecodeSafely`로 부른다 — 코덱이 던지는 **모든** 예외(큰 크기 선언의 `OutOfMemoryException` 포함)와 null 결과는 `Failure(Corrupt, 0, …)`가 된다. `ContinueRun`은 디코드 성공 뒤 `GameSession.FromWorld(r.World)`·`Start()`도 감싼다: 예외 → `Failure(Corrupt, r.FoundVersion, "saved world cannot start: …")`이고 **`Session`은 그대로**(바꾸지 않음). 그래서 타이틀은 나쁜 파일 때문에 멈추지 않고, 플레이어는 "저장 삭제"를 쓸 수 있다. `NewRun`은 디코드만 한다(월드를 시작하지 않음) — 디코드 실패면 포기 기록 없이 저장을 지우고 새 런을 시작한다.
-- **`SaveStatus`는 머리만 본 값이다**: `RunPersistence.Probe`는 `saveVersion`만 읽는다(IC-14b). 본문이 깨진 v1 저장은 `Resumable`로 보이고 `ContinueRun`에서야 `Corrupt`가 된다. 따라서 `ContinueRun`이 실패한 뒤에도 `SaveStatus`는 `Resumable`이다 — Runtime은 실패를 스스로 기억해야 한다(IC-18 `ScreenFlow.ContinueFailed`; 실패 뒤 새 런은 포기 확인 없이 — `ScreenFlow.StartRun` 의도한 계약, AD-55, 아직 구현 안 됨).
+- **`SaveStatus`는 디코드하지 않은 값이다**: `RunPersistence.Probe`는 파일 전체를 JSON으로 해석하고 `saveVersion`만 본다(`WorldDecoder`는 돌리지 않음, IC-14b). JSON이 아니거나(예: 잘린 파일) `saveVersion`이 없으면 `Incompatible`(이어하기가 아예 안 보임), **올바른 JSON인 v1 저장이 디코드에 실패하면**(모양·ID·월드 불변식 오류) `Resumable`로 보이고 `ContinueRun`에서야 `Corrupt`가 된다. 따라서 `ContinueRun`이 실패한 뒤에도 `SaveStatus`는 `Resumable`이다 — Runtime은 실패를 스스로 기억해야 한다(IC-18 `ScreenFlow.ContinueFailed`; 실패 뒤 새 런은 포기 확인 없이 — `ScreenFlow.StartRun` 의도한 계약, AD-55, 아직 구현 안 됨).
 - 호스트 설치 이름: `persistence`(P10), `guides`(P11). P10은 `new GameHost(db, new MemorySaveStore()).InstalledModules`에 `persistence`가 있고 `Persistence is RunPersistence`임을, P11은 `guides`가 있고 `Observers`에 `GuideTracker`가 있음을 시험한다. P11 완전성 시험은 호스트 이름 2개 전부도 단언한다. P04는 `MarkInstalled` 중복 예외만 시험한다(설치 결과는 단언하지 않음, IC-08).
 
 ### IC-14b 세이브 (`SpiritDepths.Core.Save`, P10)
@@ -2301,7 +2301,7 @@ public static class SaveCodec
     public static LoadResult Decode(string json, ContentDb db, RuleSet rules);   // db·rules null → ArgumentNullException. Ok(world, 1) |
                                                                  // saveVersion ≠ 1 → Failure(Version, 찾은 값), 월드를 만들지 않음 |
                                                                  // 빈 글·JSON 아님·saveVersion 없음/정수 아님 → Failure(Corrupt, 0) | world 없음·WorldDecoder의 FormatException → Failure(Corrupt, 1)
-    public static int? PeekVersion(string json);                 // 머리의 saveVersion. null·빈 글·JSON 아님·객체 아님·정수 아님 → null
+    public static int? PeekVersion(string json);                 // 글 전체를 JSON으로 해석해(JsonReader.Parse) 맨 위 saveVersion만 읽는다(world는 보지 않음). null·빈 글·JSON 아님·객체 아님·정수 아님 → null
 }
 public static class ProfileCodec                                 // DS-21 profile.json. 상태 없음
 {
@@ -2316,7 +2316,8 @@ public static class WorldDecoder
 public sealed class RunPersistence : IRunPersistence             // GameHost.Persistence 구현(SaveInstall). 상태 없음. 메서드는 SaveCodec·ProfileCodec·RecordKeeper에 위임
 {
     public SaveSlotStatus Probe(string runJson);                 // null·빈 글 → None, PeekVersion == SaveCodec.Version → Resumable, 그 밖(다른 버전·머리를 못 읽음) → Incompatible.
-                                                                 // **머리만 읽는다** — 본문이 깨진 v1은 Resumable이고 ContinueRun에서 Corrupt(리뷰 012 W-1)
+                                                                 // JSON 전체를 해석하고 saveVersion만 본다 — WorldDecoder는 돌리지 않음. JSON 아님(잘린 파일 등)·버전 없음 → Incompatible.
+                                                                 // 디코드에 실패하는 올바른 JSON v1 저장 → Resumable, ContinueRun에서 Corrupt(리뷰 012 W-1)
     // EncodeRun = SaveCodec.Encode, DecodeRun = SaveCodec.Decode, DecodeProfile/EncodeProfile = ProfileCodec, RecordRunEnd = RecordKeeper.OnRunEnd, RecordAbandon = RecordKeeper.OnAbandon
 }
 public static class RecordKeeper                                 // R-027·R-028·DS-21. 상태 없음 (아래 "RecordKeeper 규칙")
@@ -2354,7 +2355,7 @@ public static class RecordKeeper                                 // R-027·R-028
 10. **마지막으로 `SetNextCreatureId(nextCreatureId)`** (7단계가 마지막 생물 Id + 1로 옮겨 둔 값을 저장값으로 덮는다).
 
 **`ProfileCodec` 규칙(리뷰 012 "계약 갱신 필요" 4, W-2)**:
-- 인코딩: 키 순서 = DS-21 순서. `winsByStarter` = **세 스타터를 DS-21 순서(sparknut, puddlit, frostbun — 0도 씀)** 다음 승리가 있는 그 밖의 Id를 Ordinal 순. `recent` 새 것 먼저, `guidesSeen`은 `Profile.GuidesSeen` 순서 그대로(G01~ 순), `seed`는 부호 없는 32비트 정수.
+- 인코딩: 키 순서 = DS-21 순서. `winsByStarter` = **세 스타터를 DS-21 순서(sparknut, puddlit, frostbun — 0도 씀)** 다음 `Profile.WinsByStarter`의 그 밖의 Id 전부(0 포함 — 디코드가 남긴 0도 다시 씀)를 Ordinal 순. `recent` 새 것 먼저, `guidesSeen`은 `Profile.GuidesSeen` 순서 그대로(G01~ 순), `seed`는 부호 없는 32비트 정수.
 - 디코딩: `recent`가 `Profile.RecentCapacity`(10)보다 많으면 **앞(새 것) 10개만** 남긴다. `winsByStarter`의 세 스타터는 0이면 넣지 않고(`WinsOf` = 0), 그 밖의 Id는 0이어도 남긴다. 같은 스타터 두 번·음수 승리·음수 횟수·음량 0..100 밖·`result`가 없거나 none·`level` < 1·`seed` 범위 밖·키 없음·종류가 다름 → 새 `Profile`(DS-21 "읽기 실패 → 새 프로필" — 호스트가 다음 프로필 쓰기에서 덮어씀).
 - **스타터 순서는 코덱 안의 상수다(W-2)**: 코덱은 `ContentDb`를 받지 않으므로 species.json `starterOrder`를 읽지 못한다. species.json의 스타터·순서가 바뀌면 이 상수도 함께 바꿔야 한다 — 둘이 같다는 시험(ContentDb 대조)은 P10 후속 선택 항목(developer/QA). 다른 순서여도 기록이 깨지지는 않는다(목록에 없는 스타터는 뒤에 Ordinal 순으로 남음).
 
@@ -3023,7 +3024,7 @@ public sealed class ScreenFlow : IScreenFlow     // 화면 흐름(F-001, F-019 �
                                                  // **의도한 계약(AD-55, 리뷰 012 W-1) — 아직 구현 안 됨, 소유 P15 = SPIRITDEPTHS-017**: ContinueFailed가 true이면
                                                  // SaveStatus가 Resumable이어도 확인 모달을 열지 않고 바로 새 런 → true (GameHost.NewRun이 디코드할 수 없는 저장을
                                                  // 포기 기록 없이 지움 — IC-14a). 지금 코드는 이때도 모달을 연다
-    public void ConfirmNewRun(bool ok);          // ok → 고른 스타터로 GameHost.NewRun(옛 런 포기 기록·저장 삭제, R-028) → 게임 화면. 취소 → 스타터 화면에 머묾, 저장 유지
+    public void ConfirmNewRun(bool ok);          // ok → 고른 스타터로 GameHost.NewRun(디코드 성공 시 옛 런 포기 기록, 그다음 저장 삭제 — R-028, IC-14a) → 게임 화면. 취소 → 스타터 화면에 머묾, 저장 유지
     public void ShowStarter();                   // 스타터 화면(타이틀 "새 런"·결과 "다시 하기"). 런을 ShowTitle처럼 떠난다(SaveNow·CloseRun)
     public void ShowResult();                    // 붙은 런의 결과 화면(런 없으면 아무것도 안 함)
     public bool ContinueRun();                   // 타이틀 "이어하기": GameHost.ContinueRun → 게임 화면 + Session.Start 결과 재생 → true. 불러오기 실패 → 타이틀에 안내·삭제 버튼, false

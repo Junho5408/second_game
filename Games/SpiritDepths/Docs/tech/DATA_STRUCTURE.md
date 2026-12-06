@@ -432,7 +432,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
   "guidesSeen": ["G01", "G02"], "guidesEnabled": true,
   "settings": { "bgmVolume": 80, "sfxVolume": 80, "fastMoves": false, "fullscreen": false } }
 ```
-- `recent` 최대 10, 새 것 먼저. result에 `"abandon"`(포기) 포함. `guidesSeen`은 G 번호 순. `winsByStarter`는 스타터 순서(sparknut, puddlit, frostbun)로 세 종 항상(0 포함), 그 뒤에 승리가 있는 그 밖의 Id를 서수 순(P10 `ProfileCodec`). `seed`는 0..4294967295.
+- `recent` 최대 10, 새 것 먼저. result에 `"abandon"`(포기) 포함. `guidesSeen`은 G 번호 순. `winsByStarter`는 스타터 순서(sparknut, puddlit, frostbun)로 세 종 항상(0 포함), 그 뒤에 `Profile.WinsByStarter`의 그 밖의 Id 전부(0 포함 — 디코드가 남긴 0도 다시 씀)를 서수 순(P10 `ProfileCodec`). `seed`는 0..4294967295.
 - `profileVersion` ≠ 1이거나 읽기 실패 → 새 프로필로 시작(기록 파일은 덮어씀 — v1 범위). 읽기 실패 = JSON 아님·키 없음·종류가 다름·같은 스타터 두 번·음수(횟수·승리·층)·음량 0..100 밖·`result`가 없거나 `"none"`·`level` < 1·`seed` 범위 밖. `recent`가 10보다 길면 오류가 아니라 앞(새 것) 10개만 읽는다(IC-14b "ProfileCodec 규칙").
 
 ---

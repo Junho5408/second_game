@@ -25,7 +25,8 @@
     "Implementation committed (4 commits, 4d6d204..4872c2e). verify_core: 2349 pass, 3 fail — all in out-of-scope Tests/EditMode/Core/Qa/Qa010RecruitTests.cs (R015_Failure_OnAHuntingWild_NoStateEvents, R015_Failure_WakesAndHunts_OtherStatusesStay, R015_Success_FullStateAndEventOrder): they assert the full rule-event list of a 1.0 UseItem step with the default rules, which now ends with the IC-05 per-whole-turn LightChanged. Needs a QA-owned fix (e.g. KindsUntilTurnEnd drops LightChanged) before core-tests=pass; status left IN_PROGRESS.",
     "orchestrator: Qa010 helper fixed by QA (b6c9531); verify_core 2352/2352",
     "review: APPROVED_WITH_WARNINGS (Reports/review/SPIRITDEPTHS-011.md). QA: please add tests for W-1 (R-022 throw blocking) and W-2 (R-010 regen min 1).",
-    "qa: PASS (Reports/qa/SPIRITDEPTHS-011.md). +81 QA cases (W-1/W-2/W-4 + rule areas) and Qa011 fuzz + Sim; verify_core 2433/2433, Sim 27/27; 33 mutants killed; no bugs; 6 spec-silent cases for the designer."
+    "qa: PASS (Reports/qa/SPIRITDEPTHS-011.md). +81 QA cases (W-1/W-2/W-4 + rule areas) and Qa011 fuzz + Sim; verify_core 2433/2433, Sim 27/27; 33 mutants killed; no bugs; 6 spec-silent cases for the designer.",
+    "qa: correction — 31 mutants (not 33), all killed."
   ],
   "priority": "high",
   "result": {

@@ -24,7 +24,7 @@
 | `dotnet test … --filter "FullyQualifiedName~Qa011"` | PASS 81/81 |
 | `python3 studio/scripts/check_meta.py Games/SpiritDepths/Unity` | OK |
 | `python3 studio/scripts/check_scope.py SpiritDepths SPIRITDEPTHS-011 --role qa` | OK |
-| 변이 시험(저장소 밖 스크래치 복사본, `Qa011*`만 실행) | 33개 변이 모두 잡힘(아래 표) |
+| 변이 시험(저장소 밖 스크래치 복사본, `Qa011*`만 실행) | 31개 변이 모두 잡힘(아래 표) |
 
 ## 리뷰 인계 시험 (W-1·W-2·W-4)
 

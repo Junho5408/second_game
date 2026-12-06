@@ -10,7 +10,7 @@
     "SPIRITDEPTHS-015",
     "SPIRITDEPTHS-016"
   ],
-  "description": "ARCHITECTURE.md §14.2 P15 행과 §14.3 메모가 작업 정의다. 계약은 Docs/tech/ (IC/DS/CONV), 규칙은 Docs/design/. 공통 금지(§14 머리말) 준수.",
+  "description": "ARCHITECTURE.md §14.2 P15 행과 §14.3 메모가 작업 정의다. 계약은 Docs/tech/ (IC/DS/CONV), 규칙은 Docs/design/. 공통 금지(§14 머리말) 준수. 계약 동기화 4 메모: GameApp.ApplySettings는 private — 설정 창이 음량·이동 속도·Screen.fullScreen을 직접 적용(IC-18). 공개 ApplySettings가 필요하면 계약 변경 요청.",
   "file_scope": [
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Windows/",
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Cursor/",

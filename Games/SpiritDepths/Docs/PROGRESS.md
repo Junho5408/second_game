@@ -3,14 +3,16 @@
 > 담당: Orchestrator
 
 ## 현재 단계
-- 구현 M1: SPIRITDEPTHS-003(P01 Core 기반)부터. 작업 003~017 = ARCHITECTURE §14 P01~P15
+- M1 마무리: P06 몬스터 AI(008), P14 타이틀·HUD(016) 구현 중 / 계약 동기화 4(026) 진행 중
 
 ## 완료
-- SPIRITDEPTHS-001 기획 문서 4종 — review 3회차 APPROVED_WITH_WARNINGS (`Reports/review/SPIRITDEPTHS-001.md`).
-  - 5속성 순환 물>불>얼음>땅>전기>물(사용자 결정), 오리지널 정령 16종·기술 31·아이템 20·보스 2, 10층.
-  - 넘겨받은 경고 C-01~C-07: 구현 작업에서 처리 (C-05 야생 이동 시 생물 막힘 읽기, C-06 시험 구성 상태 표기는 architect가 결정).
-
-- SPIRITDEPTHS-002 아키텍처 문서 4종 — review 3회차 APPROVED_WITH_WARNINGS. 넘긴 경고 W3-01~08 → P04/P10/P12 작업 설명에 기록. UI는 IMGUI(AD-11 개정).
+- 001 기획, 002 아키텍처 (리뷰 3회차 승인)
+- 003 P01 Core 기반, 004 P02 규칙 데이터, 005 P03 지도·상태, 006 P04 턴 엔진 (Unity CI 47527928883)
+- 007 P05 전투·상태·기술 (Unity CI 47588220479), 009 P07 던전 생성 (Unity CI 47587431517)
+- 014 P12 Runtime 기반 (Unity CI 47535607202, board.png 한글 확인)
+- 015 P13 픽셀아트·소리 데이터 (퐁당이 IP 재디자인 포함)
+- 후속: 018/021/022 계약 동기화, 019/020 시험 보강, 023 AD-35 결정, 024 PathBuffer, 025 AD-35 적용
 
 ## 진행 중 / 막힘
-- 없음
+- 막힘 없음. 다음: P08 성장·영입(P06 후) → P09 → P10 → P11, P15(P11·P13·P14 후)
+- 기획 검토 대기 메모: QA 006 OBS-1, QA 007 O-1/O-2, QA 025 O-1 (다음 game-designer 패스)

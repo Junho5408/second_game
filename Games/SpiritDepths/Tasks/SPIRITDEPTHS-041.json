@@ -31,8 +31,8 @@
     "core-tests": "pass",
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-041",
   "title": "엔진 포화: 편집된 저장의 카운터·능력치 넘침 방지 (040 후속)",
   "verification": [

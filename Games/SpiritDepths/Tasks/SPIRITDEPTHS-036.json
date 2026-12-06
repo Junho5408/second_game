@@ -12,12 +12,15 @@
     "Games/SpiritDepths/Docs/tech/"
   ],
   "notes": [
-    "contract sync 6 done: IC-05/06/07/10g/11/13, ARCH §2.1/§11/AD-44/§14.3, AD-47..AD-52, CONV §1.4/§1.9/§2, DS-20. Follow-ups for Orchestrator in completion report (ShrineListener comment, Spring setter in 037, F-024 AC-08 owner, map-charm order assert, review 033 W-2/W-3)."
+    "contract sync 6 done: IC-05/06/07/10g/11/13, ARCH §2.1/§11/AD-44/§14.3, AD-47..AD-52, CONV §1.4/§1.9/§2, DS-20. Follow-ups for Orchestrator in completion report (ShrineListener comment, Spring setter in 037, F-024 AC-08 owner, map-charm order assert, review 033 W-2/W-3).",
+    "review: CHANGES_REQUESTED — F-1 AD-49/IC-10g false Reveal reason (real: Items<=P08 dependency rule + no RevealReason), F-2 AD-52 ③ Hero() returns PutSpec, F-3 ShrineListener skips Hp<=0. See Reports/review/SPIRITDEPTHS-036.md"
   ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "review": "fail"
+  },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-036",
   "title": "계약 동기화 6: P09·033·034 후속을 계약에 반영",
   "verification": [

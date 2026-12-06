@@ -7,6 +7,7 @@ using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
 using SpiritDepths.Core.Json;
+using SpiritDepths.Core.Rules.Growth;
 using SpiritDepths.Core.Save;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
@@ -72,8 +73,8 @@ namespace SpiritDepths.Tests.Save
             // Review 012 W-6 probe: hp ≈ int.Max keeps the hero alive while TurnEngine plays every turn until its next action.
             GameSession s = SmallRun();
             string json = EditedSave(s.World, "creatures[0].next", N(s.World.Now.Quarters + 2000000L));
-            json = JsonEdit.Set(json, "world.creatures[0].hp", "2000000000");
-            Assert.IsTrue(Load(json).Ok, "premise: the decoder accepts it (next and hp have no upper bound, DS-20)");
+            json = JsonEdit.Set(json, "world.creatures[0].hp", N(HpLimit));
+            Assert.IsTrue(Load(json).Ok, "premise: the decoder accepts it (next has no upper bound, hp is at its engine limit, DS-20)");
 
             ContinueFrom(json, out LoadResult r, out long ms);
 
@@ -88,7 +89,7 @@ namespace SpiritDepths.Tests.Save
             GameSession s = SmallRun();
             int now = s.World.Now.Quarters;
             string json = EditedSave(s.World, "creatures[0].statuses", "[{'id':'dazed','at':" + N(now) + ",'dur':0,'actions':1000000}]");
-            json = JsonEdit.Set(json, "world.creatures[0].hp", "2000000000");
+            json = JsonEdit.Set(json, "world.creatures[0].hp", N(HpLimit));
             Assert.IsTrue(Load(json).Ok, "premise: the decoder accepts it (status actions have no upper bound, DS-20)");
 
             ContinueFrom(json, out LoadResult r, out long ms);
@@ -437,7 +438,7 @@ namespace SpiritDepths.Tests.Save
             json = JsonEdit.Set(json, "world.floor", "null");
             json = JsonEdit.Set(json, "world.creatures", "[]");
             LoadResult decoded = Load(json);
-            Assume.That(decoded.Ok, "premise: a world without a floor and a hero decodes: " + decoded.Message);
+            Assert.IsTrue(decoded.Ok, "premise: a world without a floor and a hero decodes: " + decoded.Message); // review 040 W-B
             AssertRefused(json, "a world whose Start throws");
 
             var store = new MemorySaveStore();
@@ -497,6 +498,212 @@ namespace SpiritDepths.Tests.Save
             Assert.Less(hero.Hp, heroHp, "the boss hit the hero");
             Assert.Less(boss.Hp, bossHp, "the hero and the ally hit the boss");
             Assert.Greater(boss.MaxHp, 1000000, "premise: the boss fights with its limit stats (hp override 2^20)");
+        }
+
+        // =====================================================================================
+        // SPIRITDEPTHS-041: the engine saturates what the decoder bounds (review 040 R-2, W-1, W-3)
+        // =====================================================================================
+
+        /// <summary>The hp engine limit (2^30, World.HpLimit) — written out so the tests state the number they pin.</summary>
+        private const int HpLimit = 1 << 30;
+
+        /// <summary>Hero sparknut Lv <paramref name="level"/> at (1,1) of a 5×3 room with <paramref name="item"/> (identified)
+        /// in bag slot 0, saved with the hero's HP edited to <paramref name="hp"/> (null = unchanged).</summary>
+        private static string HeroWithItem(int level, string item, long? hp, Action<PutSpec> hero = null)
+        {
+            ScenarioBuilder b = Builder().Room(5, 3).Bag(item, 1).Identified(item);
+            PutSpec h = b.Hero("sparknut", level, 1, 1);
+            hero?.Invoke(h);
+            World w = b.Build().World;
+            return hp.HasValue ? EditedSave(w, "creatures[0].hp", N(hp.Value)) : SaveCodec.Encode(w);
+        }
+
+        /// <summary>ContinueRun on <paramref name="json"/> (must load), then <paramref name="play"/> on the resumed session.</summary>
+        private static GameSession ContinuePlay(string json, Action<GameSession> play)
+        {
+            GameHost h = ContinueFrom(json, out LoadResult r, out _);
+            Assert.IsTrue(r.Ok, "the edited save loads: " + r.Message);
+            play(h.Session);
+            return h.Session;
+        }
+
+        [Test]
+        public void S041_HpDecoderLimitIsTheEngineLimit()
+        {
+            World w = SmallRun().World;
+            string Edited(long v) => EditedSave(w, "creatures[0].hp", N(v));
+            Assert.AreEqual(HpLimit, DecoderLimit(Edited, 0, int.MaxValue), "hp ≤ 2^30 (DS-20 값 범위)");
+            Assert.AreEqual(HpLimit, World.HpLimit);
+            Assert.Less(Db.Species("clodpup").Base.Hp * 1000L, HpLimit, "premise: far above any legal HP");
+        }
+
+        [Test]
+        public void S041_LevelUpAtTheHpLimit_SaturatesAndIsSavedAgain()
+        {
+            GameSession s = ContinuePlay(HeroWithItem(3, "dew_insight", HpLimit), g =>
+            {
+                Assert.IsTrue(g.Submit(Command.UseItem(0)).Accepted);
+                Assert.AreEqual(4, g.World.Hero.Level, "premise: the insight dew levelled the hero up");
+            });
+            Assert.AreEqual(HpLimit, s.World.Hero.Hp, "level-up HP growth stops at the engine limit");
+            SaveAndContinue(s, "level-up at the hp limit");
+        }
+
+        [Test]
+        public void S041_EvolutionAtTheHpLimit_SaturatesAndIsSavedAgain()
+        {
+            int evolve = Db.Progression.EvolveLevel;
+            GameSession s = ContinuePlay(HeroWithItem(evolve - 1, "dew_insight", HpLimit), g =>
+            {
+                Assert.IsTrue(g.Submit(Command.UseItem(0)).Accepted);
+                Assert.AreNotEqual("sparknut", g.World.Hero.SpeciesId, "premise: the hero evolved");
+            });
+            Assert.AreEqual(HpLimit, s.World.Hero.Hp, "level-up and evolution HP growth stop at the engine limit");
+            SaveAndContinue(s, "evolution at the hp limit");
+        }
+
+        [Test]
+        public void S041_SetLevelAtTheHpLimit_KeepsTheRatioWithoutOverflow()
+        {
+            GameSession s = ContinuePlay(HeroWithItem(3, "dew_heal", HpLimit), g =>
+            {
+                Creature hero = g.World.Hero;
+                GrowthRules.SetLevel(g.World, hero, 5, true);
+                Assert.AreEqual(hero.MaxHp, hero.Hp, "HP above max HP keeps a ratio > 100 % → max HP (no hp × 100 overflow)");
+                GrowthRules.SetLevel(g.World, hero, 6, false);
+                Assert.AreEqual(hero.MaxHp, hero.Hp, "HP growth path stays within max HP");
+            });
+            SaveAndContinue(s, "SetLevel at the hp limit");
+        }
+
+        [Test]
+        public void S041_HealAndRegenAtTheHpLimit_ChangeNothingAndAreSavedAgain()
+        {
+            // Heal (Rules/Combat) clamps to max HP; above max it changes nothing (no hp + amount overflow below 2^31).
+            GameSession s = ContinuePlay(HeroWithItem(3, "dew_heal", HpLimit), g =>
+            {
+                Assert.IsTrue(g.Submit(Command.UseItem(0)).Accepted);
+                for (int i = 0; i < 20; i++) Assert.IsTrue(g.Submit(Command.Wait()).Accepted, "wait " + i);
+            });
+            Assert.AreEqual(HpLimit, s.World.Hero.Hp);
+            SaveAndContinue(s, "heal at the hp limit");
+        }
+
+        [Test]
+        public void S041_SturdyDewAtTheHpLimit_SaturatesAndIsSavedAgain()
+        {
+            GameSession s = ContinuePlay(HeroWithItem(3, "dew_sturdy", HpLimit), g =>
+                Assert.IsTrue(g.Submit(Command.UseItem(0)).Accepted));
+            Assert.AreEqual(6, s.World.Hero.PermHp, "premise: the dew was drunk");
+            Assert.AreEqual(HpLimit, s.World.Hero.Hp, "the sturdy dew's HP gain stops at the engine limit");
+            SaveAndContinue(s, "sturdy dew at the hp limit");
+        }
+
+        [Test]
+        public void S041_SturdyDewAtThePermLimit_SaturatesAndIsSavedAgain()
+        {
+            int max = WorldDecoder.MaxStatBoost;
+            GameSession s = ContinuePlay(HeroWithItem(3, "dew_sturdy", null, h => h.Perm(max, 0, 0)), g =>
+            {
+                Assert.IsTrue(g.Submit(Command.UseItem(0)).Accepted);
+                Assert.AreEqual(0, g.World.Bag.Count("dew_sturdy"), "premise: the dew was drunk");
+            });
+            Assert.AreEqual(max, s.World.Hero.PermHp, "perm HP stops at MaxStatBoost");
+            SaveAndContinue(s, "sturdy dew at the perm limit");
+        }
+
+        [Test]
+        public void S041_TemperAtThePermLimit_SaturatesAndIsSavedAgain()
+        {
+            int max = WorldDecoder.MaxStatBoost;
+            // One candidate (no ally next to the hero) → applied at once.
+            GameSession s = ContinuePlay(HeroWithItem(3, "charm_temper", null, h => h.Perm(0, max, max)), g =>
+            {
+                Assert.IsTrue(g.Submit(Command.UseItem(0)).Accepted);
+                Assert.AreEqual(0, g.World.Bag.Count("charm_temper"), "premise: the charm was read");
+            });
+            Assert.AreEqual(max, s.World.Hero.PermAtk, "perm ATK stops at MaxStatBoost");
+            Assert.AreEqual(max, s.World.Hero.PermDef, "perm DEF stops at MaxStatBoost");
+            SaveAndContinue(s, "temper at the perm limit");
+
+            // The pending-choice path (ChooseItemTarget → ApplyChoice) on a loaded choice: an ally at its limit is tempered.
+            ScenarioBuilder b = Builder().Room(5, 3);
+            b.Hero("sparknut", 3, 1, 1);
+            b.Put("clodpup", 2, Side.Ally, 2, 1).Perm(0, max, max);
+            World w = b.Build().World;
+            string json = EditedSave(w, "pending.item", "{'item':'charm_temper','candidates':" + TwoMembers + ",'readAt':" + N(w.Now.Quarters) + "}");
+            GameSession chosen = ContinuePlay(json, g =>
+                Assert.IsTrue(g.Submit(Command.ChooseItemTarget(ChoiceRef.Creature(2))).Accepted));
+            Assert.AreEqual(max, chosen.World.Get(2).PermAtk);
+            Assert.AreEqual(max, chosen.World.Get(2).PermDef);
+            SaveAndContinue(chosen, "temper choice at the perm limit");
+        }
+
+        /// <summary>
+        /// The deck at <paramref name="path"/> of <paramref name="json"/> with its counters set to <paramref name="draws"/>
+        /// draws, <paramref name="draws"/> / size refills and the cards' remaining counts making up draws mod size taken
+        /// cards (Deck.Draw's relation) — plus <paramref name="extraTaken"/> more taken cards, which breaks the relation.
+        /// </summary>
+        private static string WithDeckCounters(string json, string path, int draws, int extraTaken = 0)
+        {
+            JsonValue deck = JsonReader.Parse(json)["world"];
+            foreach (string key in path.Split('.')) deck = deck[key];
+            IReadOnlyList<JsonValue> cards = deck["cards"].Items;
+            int size = 0;
+            foreach (JsonValue c in cards) size += c.Items[1].AsInt;
+            int take = draws % size + extraTaken;
+            Assert.Less(take, size, "premise: at least one card stays");
+            var parts = new List<string>();
+            foreach (JsonValue c in cards)
+            {
+                int weight = c.Items[1].AsInt;
+                int t = Math.Min(weight, take);
+                take -= t;
+                parts.Add("['" + c.Items[0].AsString + "'," + N(weight) + "," + N(weight - t) + "]");
+            }
+            string raw = "{'cards':[" + string.Join(",", parts) + "],'draws':" + N(draws) + ",'refills':" + N(draws / size) + "}";
+            return JsonEdit.Set(json, "world." + path, raw);
+        }
+
+        private const string CategoryDeck = "gen.genDecks.category";
+
+        [TestCase(0, TestName = "S041_DeckDrawsAtTheirLimit_GenerateAFloorAndAreSavedAgain")]
+        [TestCase(1, TestName = "S041_DeckDrawsOneBelowTheirLimit_GenerateAFloorAndAreSavedAgain")]
+        public void S041_DeckDrawsNearTheirLimit_GenerateAFloorAndAreSavedAgain(int below)
+        {
+            // Descending generates floor 2, which draws the item category deck several times (FloorAttempt).
+            GameSession start = ScenarioBuilder.FromNewRun(Db, 3, "sparknut", 1, DefaultRules).Build();
+            string save = SaveCodec.Encode(start.World);
+
+            GameHost control = ContinueFrom(save, out LoadResult c, out _);
+            Assert.IsTrue(c.Ok, c.Message);
+            int before = control.Session.World.Gen.GenDecks.Category.DrawCount;
+            DescendNow(control);
+            int drawn = control.Session.World.Gen.GenDecks.Category.DrawCount - before;
+            Assert.GreaterOrEqual(drawn, 2, "premise: the floor draws the category deck at least twice");
+
+            int limit = int.MaxValue;
+            GameHost h = ContinueFrom(WithDeckCounters(save, CategoryDeck, limit - below), out LoadResult r, out _);
+            Assert.IsTrue(r.Ok, "the deck at " + (limit - below) + " draws loads: " + r.Message);
+            DescendNow(h);
+            Deck deck = h.Session.World.Gen.GenDecks.Category;
+            Assert.AreEqual(limit, deck.DrawCount, "the draw counter stops at int.MaxValue");
+            Assert.AreEqual(limit / deck.Size, deck.RefillCount, "the refill counter stops where the draw counter stopped");
+            Assert.AreEqual(JsonWriter.Write(JsonReader.Parse(WorldJson.Encode(control.Session.World))["floor"]["tiles"]),
+                JsonWriter.Write(JsonReader.Parse(WorldJson.Encode(h.Session.World))["floor"]["tiles"]),
+                "the counters change nothing else: the same floor");
+            SaveAndContinue(h.Session, "deck at its draw limit");
+        }
+
+        [Test]
+        public void S041_ASaturatedDeckLoadsOnlyWithItsFrozenRefillCount()
+        {
+            string save = SaveCodec.Encode(ScenarioBuilder.FromNewRun(Db, 3, "sparknut", 1, DefaultRules).Build().World);
+            // Cards drawn after the counters stopped: the remaining counts no longer follow draws, the refills stay draws / size.
+            Assert.IsTrue(Load(WithDeckCounters(save, CategoryDeck, int.MaxValue, 1)).Ok, "saturated deck, cards drawn on");
+            string wrongRefills = JsonEdit.Set(WithDeckCounters(save, CategoryDeck, int.MaxValue), "world." + CategoryDeck + ".refills", "0");
+            AssertCorrupt(wrongRefills, "saturated draws with refills that never stopped there");
+            AssertCorrupt(WithDeckCounters(save, CategoryDeck, int.MaxValue - 1, 1), "below the limit the relation still holds");
         }
 
         // =====================================================================================

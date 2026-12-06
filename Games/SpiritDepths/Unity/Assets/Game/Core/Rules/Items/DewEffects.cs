@@ -51,7 +51,9 @@ namespace SpiritDepths.Core.Rules.Items
         }
     }
 
-    /// <summary>"dew_sturdy": permanent max HP + params.maxHp, current HP + the same (R-005 "최대 HP가 바뀌면"), HpChanged(Dew).</summary>
+    /// <summary>"dew_sturdy": permanent max HP + params.maxHp, current HP + the same (R-005 "최대 HP가 바뀌면"), HpChanged(Dew).
+    /// The permanent boost stops at <see cref="World.MaxStatBoost"/> and HP at <see cref="World.HpLimit"/> (SPIRITDEPTHS-041:
+    /// only an edited save gets there; the event carries the HP actually gained).</summary>
     internal sealed class SturdyDewEffect : DewEffect
     {
         protected override void Drink(World w, ItemDef item, Creature drinker)
@@ -59,12 +61,13 @@ namespace SpiritDepths.Core.Rules.Items
             int add = Param(item, "maxHp");
             if (add == 0) return;
             int oldMax = drinker.MaxHp;
-            drinker.PermHp += add;
+            drinker.PermHp = World.SaturatingAdd(drinker.PermHp, add, World.MaxStatBoost);
             int newMax = drinker.MaxHp;
             int delta = newMax - oldMax;
             if (delta == 0) return;
-            drinker.Hp = Math.Max(1, drinker.Hp + delta);
-            w.Emit(new HpChangedEvent(w.Now, drinker.Id, delta, drinker.Hp, newMax, HpCause.Dew));
+            int oldHp = drinker.Hp;
+            drinker.Hp = Math.Max(1, World.SaturatingAdd(oldHp, delta, World.HpLimit));
+            w.Emit(new HpChangedEvent(w.Now, drinker.Id, drinker.Hp - oldHp, drinker.Hp, newMax, HpCause.Dew));
         }
     }
 

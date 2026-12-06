@@ -190,7 +190,8 @@ namespace SpiritDepths.Core.Rules.Growth
         /// Sets the level directly (helper for recruiting and the insight dew, no events, experience and moves untouched).
         /// <paramref name="keepHpRatio"/>: HP = max(1, floor(new max HP × hp% / 100)) with hp% = floor(HP × 100 / old max HP)
         /// (R-015 step 3); otherwise HP += max HP change, kept within 1..max HP. A level outside 1..maxLevel →
-        /// <see cref="ArgumentOutOfRangeException"/>.
+        /// <see cref="ArgumentOutOfRangeException"/>. Computed in long, so an HP up to <see cref="World.HpLimit"/> (above max
+        /// HP) cannot overflow <c>HP × 100</c> (SPIRITDEPTHS-041); the results are the int formulas' for every legal HP.
         /// </summary>
         public static void SetLevel(World w, Creature c, int level, bool keepHpRatio)
         {
@@ -199,11 +200,11 @@ namespace SpiritDepths.Core.Rules.Growth
             int max = w.Content.Progression.MaxLevel;
             if (level < 1 || level > max) throw new ArgumentOutOfRangeException(nameof(level), "level must be 1.." + max);
             int oldMax = c.MaxHp;
-            int pct = oldMax > 0 ? c.Hp * PercentBase / oldMax : PercentBase;
+            long pct = oldMax > 0 ? (long)c.Hp * PercentBase / oldMax : PercentBase;
             c.Level = level;
             int newMax = c.MaxHp;
-            int hp = keepHpRatio ? newMax * pct / PercentBase : c.Hp + (newMax - oldMax);
-            c.Hp = Math.Max(1, Math.Min(newMax, hp));
+            long hp = keepHpRatio ? newMax * pct / PercentBase : (long)c.Hp + (newMax - oldMax);
+            c.Hp = (int)Math.Max(1, Math.Min(newMax, hp));
         }
 
         // =====================================================================================
@@ -217,15 +218,26 @@ namespace SpiritDepths.Core.Rules.Growth
             return hero != null && ally.Level >= hero.Level;
         }
 
-        /// <summary>L + 1; max HP growth is added to the current HP (R-005, R-012).</summary>
+        /// <summary>L + 1; max HP growth is added to the current HP (R-005, R-012), up to <see cref="World.HpLimit"/>
+        /// (SPIRITDEPTHS-041: only an edited save gets there; HpChanged carries the HP actually gained).</summary>
         private static void LevelUp(World w, Creature m)
         {
             int oldMax = m.MaxHp;
             m.Level += 1;
             int delta = m.MaxHp - oldMax;
-            if (delta > 0) m.Hp += delta;
+            int gained = GainHp(m, delta);
             w.Emit(new LeveledUpEvent(w.Now, m.Id, m.Level, delta));
-            if (delta > 0) w.Emit(new HpChangedEvent(w.Now, m.Id, delta, m.Hp, m.MaxHp, HpCause.LevelUp));
+            if (delta > 0) w.Emit(new HpChangedEvent(w.Now, m.Id, gained, m.Hp, m.MaxHp, HpCause.LevelUp));
+        }
+
+        /// <summary>HP += <paramref name="delta"/> when it is positive, saturated at <see cref="World.HpLimit"/>; returns the HP
+        /// actually gained (= delta for every legal HP).</summary>
+        private static int GainHp(Creature m, int delta)
+        {
+            if (delta <= 0) return 0;
+            int old = m.Hp;
+            m.Hp = World.SaturatingAdd(old, delta, World.HpLimit);
+            return m.Hp - old;
         }
 
         /// <summary>R-014: a first-stage species with an evolution, not a boss, at Lv ≥ evolveLevel.</summary>
@@ -235,17 +247,17 @@ namespace SpiritDepths.Core.Rules.Growth
             return !m.IsBoss && s.Stage == SpeciesStage.First && s.EvolvesToId != null && m.Level >= w.Content.Progression.EvolveLevel;
         }
 
-        /// <summary>R-014: new species, same level; stats recomputed (permanent bonuses and knot kept), HP += max HP growth;
-        /// moves, cooldowns and statuses kept.</summary>
+        /// <summary>R-014: new species, same level; stats recomputed (permanent bonuses and knot kept), HP += max HP growth
+        /// (up to <see cref="World.HpLimit"/>, SPIRITDEPTHS-041); moves, cooldowns and statuses kept.</summary>
         private static void Evolve(World w, Creature m)
         {
             string from = m.SpeciesId;
             int oldMax = m.MaxHp;
             m.SpeciesId = m.Species.EvolvesToId;
             int delta = m.MaxHp - oldMax;
-            if (delta > 0) m.Hp += delta;
+            int gained = GainHp(m, delta);
             w.Emit(new EvolvedEvent(w.Now, m.Id, from, m.SpeciesId));
-            if (delta > 0) w.Emit(new HpChangedEvent(w.Now, m.Id, delta, m.Hp, m.MaxHp, HpCause.Evolve));
+            if (delta > 0) w.Emit(new HpChangedEvent(w.Now, m.Id, gained, m.Hp, m.MaxHp, HpCause.Evolve));
         }
 
         /// <summary>R-013: the learnset entries of exactly <paramref name="level"/>, definition order.</summary>

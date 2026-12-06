@@ -48,6 +48,29 @@ namespace SpiritDepths.Core.State
         /// <summary>Creature Ids start at 1 (0 = "no creature", e.g. <see cref="Party.HeroId"/>).</summary>
         internal const int FirstCreatureId = 1;
 
+        /// <summary>
+        /// Engine limit of a creature's current HP (SPIRITDEPTHS-041, review 040 W-3): 2^30. Every rule that raises HP above
+        /// what it was (level-up, evolution, the sturdy dew, <c>GrowthRules.SetLevel</c>) stops here, and the save decoder
+        /// accepts <c>hp</c> up to this value, so an edited save at the limit stays re-savable. Legal HP is far below: max HP
+        /// stays under 1.7·10^6 (see <see cref="MaxStatBoost"/>) and HP passes max HP only by the small max-HP drops of
+        /// R-005 stages 4–6. Below 2^30, <c>hp + amount</c> of a heal (amount ≤ max HP) and <c>hp × 100</c> in long stay in
+        /// range; heals clamp to max HP and never raise HP above it.
+        /// </summary>
+        internal const int HpLimit = 1 << 30;
+
+        /// <summary>
+        /// Engine limit of a permanent boost (<see cref="Creature.PermHp"/>, <see cref="Creature.PermAtk"/>,
+        /// <see cref="Creature.PermDef"/>) and of a test-hook stat override (review 012 R-8c, SPIRITDEPTHS-040/041): 2^20. The
+        /// sturdy dew and the tempering charm stop here, and the save decoder accepts perm/override up to it
+        /// (WorldDecoder.MaxStatBoost). Legal boosts are at most 30 HP / 6 ATK / 6 DEF per run (the items are not in a random
+        /// deck); see WorldDecoder.MaxStatBoost for why the stat arithmetic stays inside int at this limit.
+        /// </summary>
+        internal const int MaxStatBoost = 1 << 20;
+
+        /// <summary><paramref name="value"/> + <paramref name="add"/>, at most <paramref name="limit"/> (long sum: no
+        /// overflow). For counters and stats the engine saturates at a save-decoder limit (SPIRITDEPTHS-041).</summary>
+        internal static int SaturatingAdd(int value, long add, int limit) => (int)Math.Min(limit, value + add);
+
         private World(ContentDb content, RuleSet rules, uint seed, string starterId)
         {
             Content = content ?? throw new ArgumentNullException(nameof(content));

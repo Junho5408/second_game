@@ -107,19 +107,20 @@ namespace SpiritDepths.Core.Session
         }
 
         /// <summary>
-        /// R-028: a Resumable save that <see cref="ContinueRun"/> could resume (decodes and passes <see cref="ResumeProblem"/>)
-        /// is recorded as abandoned (RecordAbandon, profile saved) and deleted; any other save is only deleted (an Incompatible
-        /// one, one that cannot be decoded, a finished or otherwise unresumable run — no record, AD-54/AD-55). Then the new run
-        /// starts and is saved after arrival.
+        /// R-028: a Resumable save that <see cref="ContinueRun"/> would resume (the same check, <see cref="TryResume"/>: it
+        /// decodes, passes <see cref="ResumeProblem"/>, starts without an exception and its run does not end while it starts)
+        /// is recorded as abandoned (RecordAbandon of the resumed world — a save the engine writes is unchanged by Start, which
+        /// returns at once — profile saved) and deleted; any other save is only deleted (an Incompatible one, one that cannot
+        /// be decoded or resumed — no record, AD-54/AD-55, review 040 W-2). Then the new run starts and is saved after arrival.
         /// </summary>
         public StepResult NewRun(uint seed, string starterId)
         {
             if (SaveStatus == SaveSlotStatus.Resumable)
             {
                 LoadResult saved = DecodeSafely(Store.ReadRun());
-                if (saved.Ok && ResumeProblemSafely(saved.World) == null)
+                if (saved.Ok && TryResume(saved.World, out GameSession resumed) == null)
                 {
-                    Persistence.RecordAbandon(Profile, saved.World);
+                    Persistence.RecordAbandon(Profile, resumed.World);
                     WriteProfile();
                 }
             }
@@ -141,22 +142,37 @@ namespace SpiritDepths.Core.Session
             if (!Store.HasRun) return LoadResult.Failure(LoadError.Corrupt, 0, "no saved run");
             LoadResult r = DecodeSafely(Store.ReadRun());
             if (!r.Ok) return r;
+            string refused = TryResume(r.World, out GameSession loaded);
+            if (refused != null) return LoadResult.Failure(LoadError.Corrupt, r.FoundVersion, refused);
+            Session = loaded;
+            return r;
+        }
+
+        /// <summary>
+        /// The one resume check of <see cref="ContinueRun"/> and <see cref="NewRun"/> (review 040 W-2): <see cref="ResumeProblem"/>,
+        /// then <see cref="GameSession.FromWorld"/> + <see cref="GameSession.Start"/> (any exception → refused), then the run must
+        /// not have ended while it started (W-9). Returns null and the started session, or the refusal message (session null).
+        /// <paramref name="w"/> is started (mutated) when the check gets that far.
+        /// </summary>
+        private static string TryResume(World w, out GameSession session)
+        {
+            session = null;
             GameSession loaded;
             try
             {
-                string refused = ResumeProblem(r.World);
-                if (refused != null) return LoadResult.Failure(LoadError.Corrupt, r.FoundVersion, "saved run cannot be resumed: " + refused);
-                loaded = GameSession.FromWorld(r.World);
+                string refused = ResumeProblem(w);
+                if (refused != null) return "saved run cannot be resumed: " + refused;
+                loaded = GameSession.FromWorld(w);
                 loaded.Start();
             }
             catch (Exception e)
             {
-                return LoadResult.Failure(LoadError.Corrupt, r.FoundVersion, "saved world cannot start: " + e.Message);
+                return "saved world cannot start: " + e.Message;
             }
             if (loaded.World.Run.Ended)
-                return LoadResult.Failure(LoadError.Corrupt, r.FoundVersion, "saved run cannot be resumed: it ends (" + loaded.World.Run.Result + ") while it is resumed");
-            Session = loaded;
-            return r;
+                return "saved run cannot be resumed: it ends (" + loaded.World.Run.Result + ") while it is resumed";
+            session = loaded;
+            return null;
         }
 
         /// <summary>
@@ -191,19 +207,6 @@ namespace SpiritDepths.Core.Session
             if (forced > MaxResumeForcedWaits)
                 return "the hero still has " + forced + " forced waits (more than " + MaxResumeForcedWaits + ")";
             return null;
-        }
-
-        /// <summary><see cref="ResumeProblem"/> on the load path of NewRun: an exception on an untrusted world counts as a problem.</summary>
-        private static string ResumeProblemSafely(World w)
-        {
-            try
-            {
-                return ResumeProblem(w);
-            }
-            catch (Exception e)
-            {
-                return "saved world cannot be checked: " + e.Message;
-            }
         }
 
         /// <summary>The load path only (W-3): any exception of the codec on an untrusted file — including

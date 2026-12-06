@@ -53,8 +53,10 @@ namespace SpiritDepths.Core.Save
         /// has at most 30 HP / 6 ATK / 6 DEF of them; overrides are test hooks (DS-20 principle 3: engine limit only; the
         /// largest in the tests is 100000). With stage 1 ≤ ~10^3, the stage 4–6 adds small and the stage-7 product ≤ 156 %
         /// (empowered 130 × boss phase 120), a stat stays below 1.7·10^6 — the stage-7 <c>checked((int)…)</c>, HitRules'
-        /// <c>checked(power + atk)</c> and its long numerator (≤ 10^14), GrowthRules.SetLevel's int <c>hp × 100</c> and
-        /// <c>newMax × pct</c> all stay inside int / long with ≥ 10× headroom.
+        /// <c>checked(power + atk)</c> and its long numerator (≤ 10^14) and GrowthRules.SetLevel's <c>newMax × pct</c> stay
+        /// inside int / long with ≥ 10× headroom. This bounds the stats only: the current <c>hp</c> has no decoder upper bound
+        /// (DS-20), so SetLevel's <c>hp × 100</c> and Heal's <c>hp + amount</c> can still overflow on an edited hp near
+        /// int.MaxValue (review 040 W-3; an hp engine limit is a follow-up).
         /// </summary>
         internal const int MaxStatBoost = 1 << 20;
 
@@ -274,6 +276,7 @@ namespace SpiritDepths.Core.Save
                     throw Bad(pending, "item", "'" + choice.ItemId + "' has no item effect");
                 if (choice.Candidates.Count < 2)
                     throw Bad(pending, "item", "a choice has at least two candidates (one is applied at once, none does nothing)");
+                CheckCandidateSet(w, choice, pending);
                 ItemDef def = _db.Item(choice.ItemId);
                 foreach (ChoiceRef candidate in choice.Candidates)
                 {
@@ -286,6 +289,48 @@ namespace SpiritDepths.Core.Save
                     catch (Exception e) when (!(e is OutOfMemoryException))
                     {
                         throw new FormatException("pending.item: '" + choice.ItemId + "' cannot take the candidate " + candidate + " (" + e.Message + ")", e);
+                    }
+                }
+            }
+
+            /// <summary>
+            /// Review 040 R-1: the candidate set is one the engine can make, checked in linear time before the trial, which
+            /// costs one decode per candidate — so the trial is bounded by the party size or the bag (≤ <see cref="Bag.Slots"/>
+            /// decodes) and an edited file with thousands of candidates is refused at once instead of taking O(N²).
+            /// The charms list each candidate once (temper: party order; identify: each bag kind once), a creature candidate is
+            /// the hero or an ally (temper offers <see cref="World.PartyOrder"/> members only) and an item-kind candidate is a
+            /// kind in the bag (identify offers bag kinds only, the charm was taken out before). Nothing changes them before
+            /// the save: the choice stops the step at once (TurnEngine) and only ChooseItemTarget is accepted meanwhile.
+            /// </summary>
+            private static void CheckCandidateSet(World w, ItemChoice choice, JsonValue pending)
+            {
+                var party = new HashSet<int>();
+                if (w.Party.HeroId != 0) party.Add(w.Party.HeroId);
+                foreach (int id in w.Party.AllyIds) party.Add(id);
+                var bagKinds = new HashSet<string>(StringComparer.Ordinal);
+                for (int i = 0; i < Bag.Slots; i++)
+                {
+                    ItemStack s = w.Bag[i];
+                    if (s != null) bagKinds.Add(s.ItemId);
+                }
+                int kinds = 0;
+                foreach (ChoiceRef r in choice.Candidates)
+                {
+                    if (r.Kind == ChoiceKind.ItemKind) kinds++;
+                }
+                if (kinds > Bag.Slots) throw Bad(pending, "item", "more item-kind candidates (" + kinds + ") than bag slots (" + Bag.Slots + ")");
+                var seen = new HashSet<ChoiceRef>();
+                foreach (ChoiceRef r in choice.Candidates)
+                {
+                    if (!seen.Add(r)) throw Bad(pending, "item", "the candidate " + r + " is listed twice");
+                    if (r.Kind == ChoiceKind.Creature)
+                    {
+                        if (!party.Contains(r.CreatureId))
+                            throw Bad(pending, "item", "the candidate creature #" + r.CreatureId + " is not the hero or an ally");
+                    }
+                    else if (!bagKinds.Contains(r.ItemId))
+                    {
+                        throw Bad(pending, "item", "the candidate kind '" + r.ItemId + "' is not in the bag");
                     }
                 }
             }

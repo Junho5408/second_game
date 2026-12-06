@@ -259,7 +259,9 @@ namespace SpiritDepths.Tests.Save
             // #1 becomes a wild, the party has no hero.
             string noHero = JsonEdit.Set(EditedSave(Rich(), "creatures[0].side", "'wild'"), "world.party.hero", "null");
             AssertCorrupt(noHero, "no hero, run in progress");
-            LoadResult ended = Load(JsonEdit.Set(noHero, "world.run.result", "'defeat'"));
+            // Without Rich()'s pending temper choice: its candidate #1 is no party member any more once it is a wild (review 040
+            // R-1 refuses that, whatever the run result).
+            LoadResult ended = Load(JsonEdit.Set(JsonEdit.Set(noHero, "world.run.result", "'defeat'"), "world.pending.item", "null"));
             Assert.IsTrue(ended.Ok, "an ended run may have no hero: " + ended.Message);
         }
 
@@ -269,6 +271,21 @@ namespace SpiritDepths.Tests.Save
             Assert.IsTrue(Load(EditedSave(Rich(), "pending.item.candidates[0].creature", "4")).Ok, "ally #4 is a valid candidate");
             string gone = JsonEdit.Set(EditedSave(Rich(), "pending.item.candidates[0].creature", "99"), "world.nextCreatureId", "100");
             AssertCorrupt(gone, "candidate #99");
+            // Review 040 W-4: pinned to the existence check itself (CheckReferences) — the later party rule and the
+            // ApplyChoice trial would refuse #99 too, so only the message shows which check fired.
+            StringAssert.Contains("candidate creature #99 does not exist", Load(gone).Message);
+        }
+
+        [Test]
+        public void R2_UnknownCandidateKindIsCorruptByTheIdCheck()
+        {
+            // Review 040 W-4: an identify choice (item-kind candidates) with an unknown kind is refused by the content id check
+            // while the candidates are read (ReadPending → Item), not only by the later bag rule or the trial.
+            World w = Rich();
+            string json = EditedSave(w, "pending.item", "{'item':'charm_identify','candidates':[{'item':'dew_heal'},{'item':'dew_none'}],'readAt':"
+                + w.Now.Quarters.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}");
+            AssertCorrupt(json, "unknown kind dew_none");
+            StringAssert.Contains("unknown item 'dew_none'", Load(json).Message);
         }
 
         [Test]

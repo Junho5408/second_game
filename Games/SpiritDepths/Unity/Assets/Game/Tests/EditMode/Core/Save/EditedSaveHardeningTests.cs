@@ -218,6 +218,84 @@ namespace SpiritDepths.Tests.Save
             Assert.GreaterOrEqual(loaded, 3, "premise: the engine's own choices (temper over members, identify over kinds) load");
         }
 
+        // Review 040 R-1: candidate sets the charms never make (CharmEffect.Choose: party members / bag kinds, each once).
+
+        private static void AssertChoiceRefused(string json, string expected, string tag)
+        {
+            LoadResult r = Load(json);
+            Assert.IsFalse(r.Ok, tag + ": must not load");
+            Assert.AreEqual(LoadError.Corrupt, r.Error, tag);
+            StringAssert.Contains(expected, r.Message, tag);
+        }
+
+        [Test]
+        public void R1_CandidateSetsTheCharmsNeverMakeAreCorrupt()
+        {
+            World w = ChoiceRun().World;
+            AssertChoiceRefused(WithChoice(w, "charm_temper", "[{'creature':1},{'creature':1}]"), "listed twice", "a member twice");
+            AssertChoiceRefused(WithChoice(w, "charm_identify", "[{'item':'dew_heal'},{'item':'dew_heal'}]"), "listed twice", "a kind twice");
+            AssertChoiceRefused(WithChoice(w, "charm_identify", "[{'item':'dew_heal'},{'item':'dew_cinder'}]"), "is not in the bag",
+                "a kind the bag does not hold");
+
+            // A wild candidate: temper offers party members only (the trial alone would accept it — Temper takes any creature).
+            ScenarioBuilder b = Builder().Room(5, 3);
+            b.Hero("sparknut", 3, 1, 1);
+            b.Put("clodpup", 2, Side.Wild, 3, 1);
+            AssertChoiceRefused(WithChoice(b.Build().World, "charm_temper", TwoMembers), "is not the hero or an ally", "a wild candidate");
+        }
+
+        [Test]
+        public void R1_MoreItemKindsThanBagSlotsAreCorrupt()
+        {
+            // 17 distinct kinds can never be in a 16-slot bag; the count is refused before the bag check.
+            var kinds = new List<string>();
+            foreach (ItemDef d in Db.ItemList)
+                if (kinds.Count <= Bag.Slots) kinds.Add("{'item':'" + d.Id + "'}");
+            Assert.AreEqual(Bag.Slots + 1, kinds.Count, "premise: content has more kinds than bag slots");
+            AssertChoiceRefused(WithChoice(ChoiceRun().World, "charm_identify", "[" + string.Join(",", kinds) + "]"),
+                "than bag slots", "17 kinds");
+        }
+
+        [Test]
+        public void R1_ThousandsOfDuplicateCandidatesAreCorruptWithinABoundedTime()
+        {
+            // Review 040 R-1 probe: N × the same kind made the trial decode the N-candidate file N times (O(N²)).
+            var items = new List<string>();
+            for (int i = 0; i < 10000; i++) items.Add("{'item':'dew_heal'}");
+            string json = WithChoice(ChoiceRun().World, "charm_identify", "[" + string.Join(",", items) + "]");
+
+            ContinueFrom(json, out LoadResult r, out long ms);
+
+            Assert.AreEqual(LoadError.Corrupt, r.Error, r.Message);
+            Assert.Less(ms, 2000, "ContinueRun must answer at once, not decode the file 10000 times");
+            AssertRefused(json, "10000 duplicate candidates");
+        }
+
+        [Test]
+        public void R1_ManyDistinctWildCandidatesAreCorruptWithinABoundedTime()
+        {
+            // Distinct existing creatures: no duplicate, every one passes Temper's ApplyChoice — only the party rule bounds it.
+            ScenarioBuilder b = Builder().Room(38, 28); // the 40×30 grid of the generator (walls around)
+            b.Hero("sparknut", 3, 1, 1);
+            b.Put("clodpup", 2, Side.Ally, 2, 1);
+            int wilds = 0;
+            for (int y = 3; y <= 28; y++)
+                for (int x = 1; x <= 38; x++) { b.Put("clodpup", 1, Side.Wild, x, y).Ai(WildAiState.Sleeping); wilds++; }
+            World w = b.Build().World;
+            var ids = new List<string> { "{'creature':1}", "{'creature':2}" };
+            foreach (Creature c in w.Creatures)
+                if (c.Side == Side.Wild) ids.Add("{'creature':" + N(c.Id) + "}");
+            Assert.AreEqual(wilds + 2, ids.Count, "premise: every wild is a candidate");
+            string json = WithChoice(w, "charm_temper", "[" + string.Join(",", ids) + "]");
+
+            ContinueFrom(json, out LoadResult r, out long ms);
+
+            Assert.AreEqual(LoadError.Corrupt, r.Error, r.Message);
+            StringAssert.Contains("is not the hero or an ally", r.Message);
+            Assert.Less(ms, 2000, "ContinueRun must answer at once, not decode the world once per candidate");
+            AssertRefused(json, wilds + " wild candidates");
+        }
+
         // =====================================================================================
         // W-8 / W-10: a counter at its decoder limit can be played on and saved again
         // =====================================================================================
@@ -338,6 +416,35 @@ namespace SpiritDepths.Tests.Save
             Assert.IsTrue(probe.World.Run.Ended, "premise: Start ends the run");
 
             AssertRefused(json, "run ending inside ContinueRun");
+
+            // Review 040 W-2: NewRun uses the same resume check — a save ContinueRun refuses is deleted without a record.
+            var store = new MemorySaveStore();
+            store.WriteRun(json);
+            var h = new GameHost(Db, store, DefaultRules);
+            Assert.AreEqual(SaveSlotStatus.Resumable, h.SaveStatus, "premise: valid JSON v1");
+            h.NewRun(1, "sparknut");
+            Assert.AreEqual(0, h.Profile.TotalRuns, "a save that ends while it is resumed is not recorded as an abandon");
+        }
+
+        [Test]
+        public void W2_NewRunDoesNotRecordASaveWhoseStartThrows()
+        {
+            // Review 040 W-2: a save that decodes and passes ResumeProblem but whose Start throws (the next time event lies
+            // before now — the decoder checks the clock only with a hero, so take the hero out of the party: the world has no
+            // hero, which ResumeProblem leaves to Start) is refused by ContinueRun and not recorded by NewRun.
+            GameSession s = SmallRun();
+            string json = JsonEdit.Set(EditedSave(s.World, "creatures[0].side", "'wild'"), "world.party.hero", "null");
+            json = JsonEdit.Set(json, "world.floor", "null");
+            json = JsonEdit.Set(json, "world.creatures", "[]");
+            LoadResult decoded = Load(json);
+            Assume.That(decoded.Ok, "premise: a world without a floor and a hero decodes: " + decoded.Message);
+            AssertRefused(json, "a world whose Start throws");
+
+            var store = new MemorySaveStore();
+            store.WriteRun(json);
+            var h = new GameHost(Db, store, DefaultRules);
+            h.NewRun(1, "sparknut");
+            Assert.AreEqual(0, h.Profile.TotalRuns, "a save ContinueRun refuses is not recorded as an abandon");
         }
 
         // =====================================================================================
@@ -371,14 +478,25 @@ namespace SpiritDepths.Tests.Save
             b.Put("bellcrab", 20, Side.Wild, 3, 2).Stats(max, max, max, max).Phase(2).Status("empowered", 50).Status("guarded", 50)
                 .Ai(WildAiState.Hunting);
             GameSession s = b.Build();
+            Creature hero = s.World.Hero;
+            Creature boss = s.World.Get(3);
+            Assert.AreEqual("bellcrab", boss.SpeciesId, "premise: #3 is the boss");
+            int heroHp = hero.Hp, bossHp = boss.Hp;
+            int accepted = 0;
             for (int i = 0; i < 30 && !s.World.Run.Ended; i++)
             {
                 StepResult r = i % 2 == 0 ? s.Submit(Command.Move(Dir.E)) : s.Submit(Command.UseMove(1, new Pos(3, 2)));
+                if (r.Accepted) accepted++;
                 if (s.World.Run.Ended) break;
                 LoadResult back = SaveCodec.Decode(SaveCodec.Encode(s.World), Db, DefaultRules);
                 Assert.IsTrue(back.Ok, "step " + i + ": " + back.Message);
                 Assert.AreEqual(s.Fingerprint(), WorldJson.Encode(back.World), "step " + i);
             }
+            // Review 040 W-5: the fight really ran through the stage-7 and HitRules arithmetic at the limit.
+            Assert.GreaterOrEqual(accepted, 15, "most steps are accepted (bump attacks; the move on cooldown is rejected)");
+            Assert.Less(hero.Hp, heroHp, "the boss hit the hero");
+            Assert.Less(boss.Hp, bossHp, "the hero and the ally hit the boss");
+            Assert.Greater(boss.MaxHp, 1000000, "premise: the boss fights with its limit stats (hp override 2^20)");
         }
 
         // =====================================================================================

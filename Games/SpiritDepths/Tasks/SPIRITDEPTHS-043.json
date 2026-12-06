@@ -24,8 +24,8 @@
   "result": {
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-043",
   "title": "밸런스 1차: 기준 봇 측정(승률 4.4%·1층 사망 84%)으로 §13.3 조정값 결정 + §13.2 봇 문구 갱신",
   "verification": [

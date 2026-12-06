@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using SpiritDepths.Core.Events;
 using SpiritDepths.Core.Session;
+using SpiritDepths.Core.State;
 
 namespace SpiritDepths.Core.Guides
 {
@@ -12,7 +13,8 @@ namespace SpiritDepths.Core.Guides
     /// F-021 AC-06). Then the profile is written through the host's codec and store (seen guides survive the run, AC-01).
     /// Guides off (<c>Profile.GuidesEnabled</c> false) → nothing at all: no event, no record (AC-02).
     /// <para>Changes only the profile: the world, its time and its fingerprint stay as they were (AC-05). No log line is added
-    /// (the "도움말" tab is built by the UI from the event's guide id and guides.json). Stateless.</para>
+    /// (the "도움말" tab is built by the UI from the event's guide id and guides.json). Nothing on the step that ends the run
+    /// (or leaves the hero at 0 HP). Stateless.</para>
     /// </summary>
     public sealed class GuideTracker : IStepObserver
     {
@@ -22,6 +24,10 @@ namespace SpiritDepths.Core.Guides
             if (r == null) throw new ArgumentNullException(nameof(r));
             Profile p = host.Profile;
             if (s == null || p == null || !p.GuidesEnabled) return;
+            // The step that ends the run (or leaves the hero at 0 HP) shows the result screen, not guides (review 013 W-2):
+            // G12 "rest to recover" or G04 would only be used up there.
+            Creature hero = s.World.Hero;
+            if (s.World.Run.Ended || hero == null || hero.Hp <= 0) return;
             IReadOnlyList<string> ids = GuideConditions.Evaluate(host, s, r);
             bool any = false;
             for (int i = 0; i < ids.Count; i++)

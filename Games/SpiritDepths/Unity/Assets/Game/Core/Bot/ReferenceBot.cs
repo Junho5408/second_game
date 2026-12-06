@@ -15,11 +15,11 @@ using SpiritDepths.Core.Util;
 namespace SpiritDepths.Core.Bot
 {
     /// <summary>
-    /// The reference bot of CONTENT §13.2 (IC-16, F-025): the first rule that applies gives the command. Deterministic — it
-    /// reads only the world (and, for the knot rule, the session's last result); its only memory is the floor arrival time,
-    /// which the world already keeps (<see cref="FloorState.ArrivalTime"/>), so nothing needs saving. Every command it returns
-    /// passes its handler's <c>Validate</c> at the time of the decision (a rule whose command would be rejected is skipped);
-    /// when nothing applies it waits.
+    /// The reference bot of CONTENT §13.2 (IC-16, F-025): the first rule that applies gives the command. Deterministic — a
+    /// function of the saved world only (review 013 R-2): its only memory is the floor arrival time, which the world already
+    /// keeps (<see cref="FloorState.ArrivalTime"/>), so nothing needs saving and a loaded run decides exactly like the unsaved
+    /// one. Every command it returns passes its handler's <c>Validate</c> at the time of the decision (a rule whose command
+    /// would be rejected is skipped).
     /// <list type="number">
     /// <item>0. Item choice pending → the first candidate (party order: the hero for tempering; bag order for appraisal).</item>
     /// <item>1. Learn choice pending → replace the lowest "bot score" slot (first such slot) when the new move scores higher,
@@ -30,8 +30,12 @@ namespace SpiritDepths.Core.Bot
     /// <item>2. hp% ≤ 35: drink an identified healing dew; none and no wild in sight → rest (spring rule).</item>
     /// <item>3. light ≤ balance.lightDim: eat a small glow fruit, else a glow fruit.</item>
     /// <item>4. Drink an identified sturdy dew; read an identified tempering charm.</item>
-    /// <item>Knots (§13.2 note): the hero wears none → equip the first knot in the bag; a knot of another kind picked up in the
-    /// last step → equip it (never the same kind, R-022; an old knot that went back to the bag is not re-equipped).</item>
+    /// <item>Knots (§13.2 note "매듭은 주으면 주인공에게, 같은 종류는 달지 않음"), decided from the bag (review 013 R-2): the hero
+    /// wears none → equip the bag's most preferred knot; the hero wears one → equip a bag knot of another kind only when that
+    /// kind is preferred to the worn one. Preference = content order of the knot kinds (items.json: sturdy → nimble →
+    /// resonance). A memoryless "the last picked-up knot goes on" is impossible — after a swap the old knot is back in the
+    /// bag and the state equals "the old kind was just picked up" — so a fixed order is what keeps the swap from repeating.
+    /// The same kind is never equipped (R-022 rejects it).</item>
     /// <item>5. A wild in sight: ribbon (one in the bag, fewer than 2 allies, an adjacent recruitable wild with hp% ≤ 40 —
     /// the lowest hp% first); otherwise the nearest visible wild (distance → hp% → Id) gets the R-018 choice
     /// (<see cref="ActionScoring.Choose"/>; the basic attack is a Move into it), or one step toward it (Travel policy), or a wait.</item>
@@ -40,6 +44,9 @@ namespace SpiritDepths.Core.Bot
     /// Travel distance, ties (y, x)).</item>
     /// <item>8. Travel to the nearest remembered cell touching an unremembered one (Travel distance, ties (y, x)); none, or
     /// 500 turns after the floor arrival → Travel to the down stairs (if remembered) and Descend on them.</item>
+    /// <item>9. Fallback (DECISIONS 2026-12-06, review 013 W-1): rules 1–8 gave nothing (no frontier or stairs Travel can
+    /// reach) → one <c>Move</c> along the shortest walking path that may cross revealed traps (and unused springs) toward the
+    /// walking-nearest frontier cell (ties (y, x)), else toward the remembered down stairs; no such path → <c>Search</c>.</item>
     /// </list>
     /// <para>Spring rule (쉬기 대신 샘, F-025 AC-04): when rule 2 or 6 rests and the floor has a remembered unused spring,
     /// Travel to it instead (rejected → rest). "Travel distance" = steps over cells Travel may use (passable, remembered or
@@ -75,8 +82,9 @@ namespace SpiritDepths.Core.Bot
         private const string Fruit = "glow_fruit";
         private const string Ribbon = "bond_ribbon";
 
-        // Scratch BFS buffer (not decision state: rebuilt from the world on every use).
+        // Scratch BFS buffers (not decision state: rebuilt from the world on every use).
         private DistanceField _field;
+        private DistanceField _walkField;
 
         /// <summary>
         /// The command for session <paramref name="s"/> now (class summary). The run has ended or there is no hero →
@@ -119,7 +127,7 @@ namespace SpiritDepths.Core.Bot
             if ((c = UseIdentified(w, SturdyDew)) != null) return c;
             if ((c = UseIdentified(w, TemperCharm)) != null) return c;
             // knots
-            if ((c = KnotDecision(s, w, hero)) != null) return c;
+            if ((c = KnotDecision(w, hero)) != null) return c;
             // 5. fight
             if (enemy && (c = FightDecision(w, hero, wilds)) != null) return c;
             // 6. no wild in sight
@@ -134,7 +142,9 @@ namespace SpiritDepths.Core.Bot
             if ((c = ItemDecision(w, hero, field)) != null) return c;
             // 8. explore / stairs
             if ((c = ExploreDecision(w, hero, field)) != null) return c;
-            return Command.Wait();
+            // 9. fallback: walk (across revealed traps) toward a frontier or the stairs, else search
+            if ((c = FallbackStep(w, hero)) != null) return c;
+            return Valid(w, Command.Search()) ?? Command.Wait();
         }
 
         /// <summary>§13.2 rule 1 bot score × 100 of <paramref name="moveId"/> for <paramref name="learner"/>: power × S (stab% or
@@ -171,32 +181,33 @@ namespace SpiritDepths.Core.Bot
             return Command.LearnChoice(m.Id, take ? worstSlot : Command.LearnSkip);
         }
 
-        private static Command KnotDecision(GameSession s, World w, Creature hero)
+        private static Command KnotDecision(World w, Creature hero)
         {
-            if (hero.KnotId == null)
+            int wornRank = hero.KnotId == null ? int.MaxValue : KnotRank(w, hero.KnotId);
+            int bestSlot = -1, bestRank = wornRank;
+            for (int i = 0; i < Bag.Slots; i++)
             {
-                for (int i = 0; i < Bag.Slots; i++)
+                ItemStack st = w.Bag[i];
+                if (st == null || w.Content.Item(st.ItemId).Category != ItemCategory.Knot) continue;
+                int rank = KnotRank(w, st.ItemId);
+                if (rank < bestRank)
                 {
-                    ItemStack st = w.Bag[i];
-                    if (st != null && w.Content.Item(st.ItemId).Category == ItemCategory.Knot)
-                    {
-                        Command c = Valid(w, Command.Equip(i, hero.Id));
-                        if (c != null) return c;
-                    }
+                    bestRank = rank;
+                    bestSlot = i;
                 }
-                return null;
             }
-            StepResult last = s.LastResult;
-            if (last == null) return null;
-            for (int i = 0; i < last.Events.Count; i++)
+            return bestSlot < 0 ? null : Valid(w, Command.Equip(bestSlot, hero.Id));
+        }
+
+        /// <summary>Knot preference: the kind's index in the content item list (lower = preferred).</summary>
+        internal static int KnotRank(World w, string itemId)
+        {
+            IReadOnlyList<ItemDef> items = w.Content.ItemList;
+            for (int i = 0; i < items.Count; i++)
             {
-                if (!(last.Events[i] is ItemPickedUpEvent p)) continue;
-                if (!w.Content.TryGetItem(p.ItemId, out ItemDef def) || def.Category != ItemCategory.Knot) continue;
-                if (string.Equals(p.ItemId, hero.KnotId, StringComparison.Ordinal)) continue;
-                int slot = FirstSlot(w, p.ItemId);
-                if (slot >= 0) return Valid(w, Command.Equip(slot, hero.Id));
+                if (string.Equals(items[i].Id, itemId, StringComparison.Ordinal)) return i;
             }
-            return null;
+            return int.MaxValue - 1;
         }
 
         private static Command FightDecision(World w, Creature hero, List<Creature> wilds)
@@ -308,6 +319,51 @@ namespace SpiritDepths.Core.Bot
             return frontier.HasValue ? Valid(w, Command.Travel(frontier.Value)) : null;
         }
 
+        /// <summary>Rule 9 (class summary): one Move toward the walking-nearest frontier (else the remembered stairs) over cells
+        /// a hero may walk — passable, remembered or visible, no visible wild; revealed traps and unused springs allowed.
+        /// Null when there is no such target or no valid first step.</summary>
+        private Command FallbackStep(World w, Creature hero)
+        {
+            FloorState f = w.Floor;
+            TileGrid g = f.Grid;
+            DistanceField walk = Field(ref _walkField, g);
+            walk.Compute(hero.Pos, p => p == hero.Pos || WalkPassable(w, g, p));
+            Pos? target = null;
+            int bestDist = DistanceField.Unreachable;
+            for (int y = 0; y < g.Height; y++)
+            {
+                for (int x = 0; x < g.Width; x++)
+                {
+                    var p = new Pos(x, y);
+                    int d = walk[p];
+                    if (d == DistanceField.Unreachable || d == 0 || d >= bestDist) continue;
+                    if (!w.IsRemembered(p) || !TouchesUnremembered(w, g, p)) continue;
+                    target = p; // (y, x) scan order keeps the smallest (y, x) among equal distances
+                    bestDist = d;
+                }
+            }
+            if (!target.HasValue)
+            {
+                Pos? stairs = f.StairsDown;
+                if (stairs.HasValue && stairs.Value != hero.Pos && w.IsRemembered(stairs.Value) && walk[stairs.Value] != DistanceField.Unreachable)
+                    target = stairs.Value;
+            }
+            if (!target.HasValue) return null;
+            Pos goal = target.Value;
+            StepDecision step = MovementRules.Approach(w, hero, goal, p => p != hero.Pos && !WalkPassable(w, g, p));
+            return step.Kind == StepKind.Step ? Valid(w, Command.Move(step.Dir)) : null;
+        }
+
+        /// <summary>Rule 9 walking: passable terrain, remembered or visible, no visible wild (revealed traps and springs allowed).</summary>
+        private static bool WalkPassable(World w, TileGrid g, Pos p)
+        {
+            if (!g.InBounds(p) || !Tiles.Passable(g[p])) return false;
+            bool visible = w.IsPartyVisible(p);
+            if (!visible && !w.IsRemembered(p)) return false;
+            Creature c = w.CreatureAt(p);
+            return c == null || c.Side != Side.Wild || !visible;
+        }
+
         // =====================================================================================
         // helpers
         // =====================================================================================
@@ -337,9 +393,15 @@ namespace SpiritDepths.Core.Bot
         private DistanceField TravelDistances(World w, Creature hero)
         {
             TileGrid g = w.Floor.Grid;
-            if (_field == null || _field.Width != g.Width || _field.Height != g.Height) _field = new DistanceField(g.Width, g.Height);
-            _field.Compute(hero.Pos, p => TravelPassable(w, g, p));
-            return _field;
+            DistanceField field = Field(ref _field, g);
+            field.Compute(hero.Pos, p => TravelPassable(w, g, p));
+            return field;
+        }
+
+        private static DistanceField Field(ref DistanceField buffer, TileGrid g)
+        {
+            if (buffer == null || buffer.Width != g.Width || buffer.Height != g.Height) buffer = new DistanceField(g.Width, g.Height);
+            return buffer;
         }
 
         private static bool TravelPassable(World w, TileGrid g, Pos p)

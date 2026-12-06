@@ -98,7 +98,7 @@ namespace SpiritDepths.Tests.Bot
             b.Put("clodpup", 1, Side.Ally, 2, 2);
             GameSession s = b.Build();
             Assert.IsTrue(s.Submit(Command.UseItem(0)).Accepted);
-            Assume.That(s.State == SessionState.AwaitingItemChoice, "premise: tempering asks for a target");
+            Assert.AreEqual(SessionState.AwaitingItemChoice, s.State, "premise: tempering asks for a target");
 
             Command c = new ReferenceBot().Decide(s);
 
@@ -169,7 +169,7 @@ namespace SpiritDepths.Tests.Bot
 
             ScenarioBuilder alone = B().RoomKnown(5, 3).Mode(PartyMode.Follow);
             alone.Hero("sparknut", 1, 1, 2);
-            Assert.AreEqual("Wait()", Decide(alone.Build()), "no ally: the mode does not matter (F-025 AC-04 starts with the Travel)");
+            Assert.AreEqual("Search()", Decide(alone.Build()), "no ally: the mode does not matter (F-025 AC-04 starts with the Travel); rule 9");
         }
 
         [Test]
@@ -210,7 +210,7 @@ namespace SpiritDepths.Tests.Bot
             b.Hero("sparknut", 1, 1, 2);
             GameSession s = b.Build();
 
-            Assert.AreNotEqual("UseItem(0)", Decide(s));
+            Assert.AreEqual("Travel((5,2))", Decide(s), "the fruit is kept; nothing else to do → the stairs");
         }
 
         [Test]
@@ -233,6 +233,158 @@ namespace SpiritDepths.Tests.Bot
             Assert.AreEqual("Equip(1,#" + hero.Id + ")", Decide(s));
         }
 
+        // ---- R-3: guards, boundaries, order, "nearest" ----
+
+        [Test]
+        public void Rule2_LowHpWithAWildInSight_FightsInsteadOfResting()
+        {
+            ScenarioBuilder b = B().RoomKnown(5, 3).Spring((4, 3));
+            b.Hero("sparknut", 1, 1, 2).Hp(7).Moves(); // 35 %, basic attack only, no healing dew
+            b.Put("clodpup", 1, Side.Wild, 2, 2).Ai(WildAiState.Sleeping);
+            GameSession s = b.Build();
+
+            Assert.AreEqual("Move(E)", Decide(s), "rule 5 (bump), not Rest / Travel to the spring");
+        }
+
+        [Test]
+        public void Rule2_BeforeRule3_TheHealingDewBeforeTheFruit()
+        {
+            ScenarioBuilder b = B().RoomKnown(5, 3).Light(100).Bag("small_glow_fruit", 1).Bag("dew_heal", 1).Identified("dew_heal");
+            b.Hero("sparknut", 1, 1, 2).Hp(7);
+            GameSession s = b.Build();
+
+            Assert.AreEqual("UseItem(1)", Decide(s));
+        }
+
+        [Test]
+        public void Rule4_IdentifiedTemperingCharmIsRead()
+        {
+            ScenarioBuilder b = B().RoomKnown(5, 3).Bag("glow_fruit", 1).Bag("charm_temper", 1).Identified("charm_temper");
+            b.Hero("sparknut", 1, 1, 2);
+            GameSession s = b.Build();
+
+            Assert.AreEqual("UseItem(1)", Decide(s));
+        }
+
+        [Test]
+        public void Rule6_HpExactly60_DoesNotTryTheUnknownItem()
+        {
+            ScenarioBuilder b = B().RoomKnown(5, 3).Bag("dew_haste", 1);
+            b.Hero("sparknut", 1, 1, 2).Hp(12); // 60 %
+            GameSession s = b.Build();
+
+            Assert.AreEqual("Rest()", Decide(s), "hp% > 60 is false; hp% < 70 → rest");
+        }
+
+        [Test]
+        public void Rule6_HpExactly70_DoesNotRest()
+        {
+            ScenarioBuilder b = B().RoomKnown(5, 3).Stairs(5, 2);
+            b.Hero("sparknut", 1, 1, 2).Hp(14); // 70 %
+            GameSession s = b.Build();
+
+            Assert.AreEqual("Travel((5,2))", Decide(s));
+        }
+
+        [Test]
+        public void Rule5_TheNearestWildIsTheTarget()
+        {
+            ScenarioBuilder b = B().RoomKnown(5, 3);
+            b.Hero("sparknut", 1, 1, 2).Moves(); // basic attack only
+            b.Put("clodpup", 1, Side.Wild, 4, 3).Ai(WildAiState.Sleeping); // distance 3, created first
+            b.Put("clodpup", 1, Side.Wild, 2, 1).Ai(WildAiState.Sleeping); // distance 1
+            GameSession s = b.Build();
+
+            Assert.AreEqual("Move(NE)", Decide(s), "bump the adjacent wild, not a step toward the far one");
+        }
+
+        [Test]
+        public void Rule5_EqualDistance_TheLowerHpPctWild()
+        {
+            ScenarioBuilder b = B().RoomKnown(5, 3);
+            b.Hero("sparknut", 1, 1, 2).Moves();
+            b.Put("clodpup", 1, Side.Wild, 2, 1).Ai(WildAiState.Sleeping);        // distance 1, hp% 100
+            b.Put("clodpup", 1, Side.Wild, 2, 3).Hp(8).Ai(WildAiState.Sleeping);  // distance 1, hp% 50
+            GameSession s = b.Build();
+
+            Assert.AreEqual("Move(SE)", Decide(s));
+        }
+
+        [Test]
+        public void Rule7_TheNearestItem()
+        {
+            ScenarioBuilder b = B().RoomKnown(9, 3).Item(7, 2, "glow_fruit").Item(3, 2, "glow_fruit");
+            b.Hero("sparknut", 1, 1, 2);
+
+            Assert.AreEqual("Travel((3,2))", Decide(b.Build()));
+        }
+
+        [Test]
+        public void Rule7_EqualDistance_TheSmallerYXItem()
+        {
+            ScenarioBuilder b = B().RoomKnown(9, 3).Item(3, 3, "glow_fruit").Item(3, 1, "glow_fruit");
+            b.Hero("sparknut", 1, 1, 2);
+
+            Assert.AreEqual("Travel((3,1))", Decide(b.Build()));
+        }
+
+        // ---- knots (R-2: decided from the bag, review 013) ----
+
+        [Test]
+        public void Knots_APreferredKindInTheBagIsEquipped()
+        {
+            ScenarioBuilder b = B().RoomKnown(5, 3).Stairs(5, 2).Bag("glow_fruit", 1).Bag("sturdy_knot", 1);
+            PutSpec hero = b.Hero("sparknut", 1, 1, 2).Knot("nimble_knot");
+            GameSession s = b.Build();
+
+            Assert.AreEqual("Equip(1,#" + hero.Id + ")", Decide(s));
+            Assert.IsTrue(s.Submit(Command.Equip(1, hero.Id)).Accepted);
+            Assert.AreEqual(1, s.World.Bag.Count("nimble_knot"), "premise: the old knot is back in the bag");
+            Assert.AreEqual("Travel((5,2))", Decide(s), "no swap back");
+        }
+
+        [Test]
+        public void Knots_TheSameKindIsNeverEquipped()
+        {
+            ScenarioBuilder b = B().RoomKnown(5, 3).Stairs(5, 2).Bag("sturdy_knot", 1);
+            b.Hero("sparknut", 1, 1, 2).Knot("sturdy_knot");
+
+            Assert.AreEqual("Travel((5,2))", Decide(b.Build()));
+        }
+
+        [Test]
+        public void Knots_ALessPreferredKindDoesNotReplaceTheWornOne()
+        {
+            ScenarioBuilder b = B().RoomKnown(5, 3).Stairs(5, 2).Bag("resonance_knot", 1).Bag("nimble_knot", 1);
+            b.Hero("sparknut", 1, 1, 2).Knot("sturdy_knot");
+
+            Assert.AreEqual("Travel((5,2))", Decide(b.Build()));
+        }
+
+        [Test]
+        public void Knots_TheMostPreferredOfSeveral()
+        {
+            ScenarioBuilder b = B().RoomKnown(5, 3).Bag("resonance_knot", 1).Bag("sturdy_knot", 1).Bag("nimble_knot", 1);
+            PutSpec hero = b.Hero("sparknut", 1, 1, 2);
+
+            Assert.AreEqual("Equip(1,#" + hero.Id + ")", Decide(b.Build()));
+        }
+
+        [Test]
+        public void Knots_PickedUpAtLowHp_IsStillEquippedLater()
+        {
+            ScenarioBuilder b = B().RoomKnown(5, 3).Item(1, 2, "sturdy_knot");
+            PutSpec hero = b.Hero("sparknut", 1, 1, 2).Knot("nimble_knot").Hp(7); // 35 %, no healing dew
+            GameSession s = b.Build();
+            Assert.IsTrue(s.Submit(Command.PickUp()).Accepted);
+
+            Assert.AreEqual("Rest()", Decide(s), "rule 2 comes first");
+
+            s.Testing.SetHp(hero.Id, 20);
+            Assert.IsTrue(s.Submit(Command.Wait()).Accepted, "another step: the pickup is no longer the last result");
+            Assert.AreEqual("Equip(0,#" + hero.Id + ")", Decide(s));
+        }
+
         [Test]
         public void Rule5_RibbonForAnAdjacentWeakRecruitableWild()
         {
@@ -252,10 +404,7 @@ namespace SpiritDepths.Tests.Bot
             b.Put("clodpup", 1, Side.Wild, 2, 2).Hp(7).Ai(WildAiState.Sleeping); // 43 %
             GameSession s = b.Build();
 
-            Command c = new ReferenceBot().Decide(s);
-
-            Assert.IsTrue(c.Kind == CommandKind.UseMove || c.Kind == CommandKind.Move, c.ToString());
-            if (c.Kind == CommandKind.Move) Assert.AreEqual(Dir.E, c.Dir, "the basic attack bumps the wild");
+            Assert.AreEqual("UseMove(1,(2,2))", Decide(s), "R-018 choice on the wild: spark_flick");
         }
 
         [Test]
@@ -313,18 +462,51 @@ namespace SpiritDepths.Tests.Bot
             Assert.AreEqual("Travel((5,3))", Decide(s), "no frontier, item ignored → stairs");
         }
 
-        [Test]
-        public void Rule8_ExploresTheNearestFrontierThenTheStairs()
+        /// <summary>A big remembered room where <paramref name="forget"/> cells are made unremembered (frontiers). The cells are
+        /// far outside the hero's sight, so arrival does not remember them again.</summary>
+        private static GameSession Forgetting(int w, int h, int heroX, int heroY, (int x, int y)[] walls, params (int x, int y)[] forget)
         {
-            ScenarioBuilder b = B().Room(15, 3).Stairs(3, 2);
-            b.Hero("sparknut", 1, 1, 2);
+            ScenarioBuilder b = B().RoomKnown(w, h);
+            if (walls != null) b.Wall(walls);
+            b.Hero("sparknut", 1, heroX, heroY);
             GameSession s = b.Build();
+            foreach ((int x, int y) in forget)
+            {
+                Assert.IsFalse(s.World.IsPartyVisible(new Pos(x, y)), "premise: out of sight");
+                s.World.Floor.SetRemembered(new Pos(x, y), false); // internal (AD-21): an unexplored cell at an exact place
+            }
+            return s;
+        }
 
-            Command c = new ReferenceBot().Decide(s);
+        [Test]
+        public void Rule8_EqualWalkingDistance_TheSmallerYXFrontierWins()
+        {
+            // Frontiers at walking distance 10: around (12,1) → (11,1), (11,2); around (1,12) → (1,11), (2,11).
+            // (y, x) order picks (11,1); an (x, y) order would pick (1,11).
+            GameSession s = Forgetting(30, 30, 1, 1, null, (12, 1), (1, 12));
 
-            Assert.AreEqual(CommandKind.Travel, c.Kind);
-            Assert.IsTrue(s.World.IsRemembered(c.Cell.Value));
-            Assert.AreNotEqual(new Pos(3, 2), c.Cell.Value, "unexplored cells first");
+            Assert.AreEqual("Travel((11,1))", Decide(s));
+        }
+
+        [Test]
+        public void Rule8_TheWalkingNearestFrontierWins_NotTheChebyshevNearest()
+        {
+            // A wall column x = 12 (y 1..19) with a gap at y = 20. Frontier A next to (13,1) is 12 cells away in a straight line but
+            // about 37 steps to walk; frontier B next to (1,17) is 15 steps away.
+            var wall = new (int x, int y)[19];
+            for (int i = 0; i < wall.Length; i++) wall[i] = (12, i + 1);
+            GameSession s = Forgetting(30, 20, 1, 1, wall, (13, 1), (1, 17));
+
+            Assert.AreEqual("Travel((1,16))", Decide(s));
+        }
+
+        [Test]
+        public void Rule8_NothingUnexplored_TravelsToTheStairs()
+        {
+            ScenarioBuilder b = B().RoomKnown(9, 3).Stairs(9, 2);
+            b.Hero("sparknut", 1, 1, 2);
+
+            Assert.AreEqual("Travel((9,2))", Decide(b.Build()));
         }
 
         [Test]
@@ -348,13 +530,48 @@ namespace SpiritDepths.Tests.Bot
         }
 
         [Test]
-        public void NothingToDo_Waits()
+        public void Rule9_NothingToDoAndNoPath_Searches()
         {
             ScenarioBuilder b = B().RoomKnown(5, 3);
             b.Hero("sparknut", 1, 1, 2);
             GameSession s = b.Build();
 
-            Assert.AreEqual("Wait()", Decide(s), "no stairs, nothing unexplored, full HP");
+            Assert.AreEqual("Search()", Decide(s), "no stairs, nothing unexplored, full HP");
+        }
+
+        /// <summary>Review 013 W-1 (seed 37): a revealed trap in a one-cell corridor cuts Travel off from the unexplored part.
+        /// Rule 9 walks across it instead of waiting until the light runs out.</summary>
+        [Test]
+        public void Rule9_ARevealedTrapInACorridor_WalksOnTowardTheFrontier()
+        {
+            ScenarioBuilder b = B().Room(20, 1).Trap("trap_spike", 3, 1, hidden: false);
+            b.Hero("sparknut", 1, 1, 1);
+            GameSession s = b.Build();
+            Assert.IsFalse(s.World.IsRemembered(new Pos(15, 1)), "premise: the far end is unexplored");
+            Assert.IsFalse(s.World.Floor.StairsDown.HasValue && s.World.IsRemembered(s.World.Floor.StairsDown.Value), "premise: no known stairs");
+
+            Assert.AreEqual("Move(E)", Decide(s));
+
+            // Played on: the bot steps onto the trap and goes on exploring instead of waiting.
+            var bot = new ReferenceBot();
+            for (int i = 0; i < 6 && !s.World.Run.Ended; i++)
+            {
+                Command c = bot.Decide(s);
+                Assert.AreNotEqual(CommandKind.Wait, c.Kind, i + ": " + c);
+                Assert.IsTrue(s.Submit(c).Accepted, i + ": " + c);
+                if (s.State == SessionState.AutoActive) s.RunAuto();
+            }
+            Assert.Greater(s.World.Hero.Pos.X, 3, "past the trap");
+        }
+
+        [Test]
+        public void Rule9_OnlyTheStairsBehindARevealedTrap_WalksTowardThem()
+        {
+            ScenarioBuilder b = B().RoomKnown(9, 1).Trap("trap_spike", 3, 1, hidden: false).Stairs(9, 1);
+            b.Hero("sparknut", 1, 1, 1);
+            GameSession s = b.Build();
+
+            Assert.AreEqual("Move(E)", Decide(s));
         }
 
         [Test]
@@ -393,7 +610,7 @@ namespace SpiritDepths.Tests.Bot
             b.Put("clodpup", 1, Side.Wild, 2, 1).Ai(WildAiState.Hunting).Moves();
             GameSession s = b.Build();
             s.Submit(Command.Wait());
-            Assume.That(s.World.Run.Ended, "premise: F-001 AC-05 defeat");
+            Assert.IsTrue(s.World.Run.Ended, "premise: F-001 AC-05 defeat");
 
             Assert.Throws<InvalidOperationException>(() => new ReferenceBot().Decide(s));
             Assert.Throws<ArgumentNullException>(() => new ReferenceBot().Decide(null));

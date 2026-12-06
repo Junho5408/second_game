@@ -16,14 +16,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Ai/"
   ],
   "notes": [
-    "P06 done: Core/Ai (Wild/Ally/Boss brains, ActionScoring R-018, Perception, PartyCommands+handlers, AlarmRules, AiOnDamageListener 200, FocusPhase 450, AiInstall 'ai'). 76 tests in Tests/EditMode/Core/Ai (+7 perf Sim). verify_core PASS 1889/1889; Sim 23/23. Perf (Debug, Wait step, 10 wilds+2 allies): real floors 6/10 asleep 0.11-0.22 ms, all awake 0.28-0.67 ms, open 78x38 1.35 ms (far-goal BFS) - over budget, fix proposed in report. P12_NoGameInputAfterTheRunEnded result=Passed (not Ignored) in unity run 47588220479."
+    "P06 done: Core/Ai (Wild/Ally/Boss brains, ActionScoring R-018, Perception, PartyCommands+handlers, AlarmRules, AiOnDamageListener 200, FocusPhase 450, AiInstall 'ai'). 76 tests in Tests/EditMode/Core/Ai (+7 perf Sim). verify_core PASS 1889/1889; Sim 23/23. Perf (Debug, Wait step, 10 wilds+2 allies): real floors 6/10 asleep 0.11-0.22 ms, all awake 0.28-0.67 ms, open 78x38 1.35 ms (far-goal BFS) - over budget, fix proposed in report. P12_NoGameInputAfterTheRunEnded result=Passed (not Ignored) in unity run 47588220479.",
+    "review R1 CHANGES_REQUESTED: T-1 AC-04 premise/LastSeen untested (high); B-1 icebound treated as AD-08 no-candidate; B-2 focus not released on recruit; T-2..T-4 tests. See Reports/review/SPIRITDEPTHS-008.md"
   ],
   "priority": "high",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "fail"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-008",
   "title": "P06 AI: 야생·동료·파티 명령·행동 선택·보스 두뇌",
   "verification": [

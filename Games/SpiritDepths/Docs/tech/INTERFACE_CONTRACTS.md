@@ -8,6 +8,7 @@
 > **계약 동기화 4(SPIRITDEPTHS-026)**: P05(리뷰 007 D-1~D-5, AD-36·AD-37), P07(리뷰 009, AD-39·AD-40), P12(리뷰 014 1·2회차, AD-41), `World.PathBuffer`(리뷰 024, AD-38), QA 006 OBS-2(AD-42), 리뷰 021 W-01·W-02를 승인된 코드에서 옮겼다.
 > **계약 동기화 5(SPIRITDEPTHS-032)**: P14(리뷰 016 "계약 갱신 필요" 1~8 + fix 1 추가분, AD-45), SPIRITDEPTHS-028(`CameraRig.SafeArea`·`UiLayout.BoardSafeArea` 등), P08(리뷰 010·QA 010, AD-46), 성능 SPIRITDEPTHS-027·031(리뷰 027 W-06·리뷰 031, AD-43), `PickWanderGoal` 결정(AD-44)을 승인된 코드에서 옮겼다. 바뀐 곳: IC-05 `ExpGainedEvent`, IC-06 `DistanceField`, IC-07 `CreatureAt`·`OnCreatureMoved`·`Creature.Pos`·internal 표, IC-10d·IC-10e·IC-10f·IC-10g, IC-17(`MediaException.SpriteId` 이름 유지 — 미결 문구 정리), IC-18(앱 `AttachHost` 문구, `IScreenFlow` 의미, `WindowId` 소유, 게이지 관례, `CameraRig`, P14 UI 표면·이름 표). fix 1(리뷰 032 M-1): IC-10f 주인공·층 없음 문장 정정.
 > **계약 동기화 6(SPIRITDEPTHS-036)**: 병합된 P09(SPIRITDEPTHS-011, 리뷰·QA 011)와 성능 SPIRITDEPTHS-033(리뷰 033), 기획 보완 034(리뷰 034 F-1)를 코드에서 옮겼다. 바뀐 곳: IC-05 `LightChangedEvent` 발행 시점(AD-47), IC-06 `TileGrid.Version` 불변식·`DistanceField` 스냅숏 internal 멤버·시험 훅(AD-50), IC-07 `PathBuffer` 사용자, IC-10g 코드 대조(공개 표면 일치 — 빛열매 효과·`AddLight` 의미·비밀 문 드러냄 순서·internal 목록 보충, AD-48·AD-49), IC-11 `AiActions.ApproachWild`, IC-13 `Door`·`SecretDoor`·`Spring`(037 예정)·`Light=n` 표기와 F-024 AC-08 구성(AD-52).
+> **계약 동기화 7(SPIRITDEPTHS-039)**: 병합된 SPIRITDEPTHS-037·038과 승인된 P10(SPIRITDEPTHS-012, 리뷰 012 3회차, 아직 병합 전 — 브랜치 코드와 대조)에서 옮겼다. 바뀐 곳: IC-09b `MovePolicy.ForTravel(World, Pos destination)` 대체·샘 막힘(AD-56), IC-10g `ValidateEquip` 검사 순서(AD-56), IC-10h 전체(공개 표면·페이즈 전환·소환·처치 순서, AD-53), IC-13 `Spring` 있음, IC-14a 불러오기 경로(예외 없음)·`SaveStatus`는 JSON 해석 + `saveVersion`만 본 값(디코드 안 함), IC-14b 시그니처·디코더 불변식 검사·`ProfileCodec`·`RecordKeeper` 규칙(AD-54), IC-18 `ScreenFlow.StartRun`의 이어하기 실패 뒤 동작(AD-55 — **아직 구현 안 됨**, P15).
 > 이름 규칙(AD-20): 타입 이름은 네임스페이스 마디와 같으면 안 되고(ARCHITECTURE §2.1 목록), Runtime에서 `UnityEngine`·`System` 타입과 겹치면 안 된다. 위험한 모양은 scratch 컴파일(netstandard2.1, C# 9)로 확인했다: `State` 네임스페이스 + `World` 타입, `…Rules` 클래스, `InternalsVisibleTo`(dotnet `Core.Tests`), `MarkInstalled` + 구현 없는 partial, `using` 별칭으로 가려진 타입 쓰기, `[Explicit]` Sim 필터.
 
 ## 목차
@@ -1398,7 +1399,8 @@ public static class MovePolicy                                  // C-05 / AD-09
 {
     public static Func<Pos, bool> ForWild(World w, Creature mover);          // 벽·숨은 비밀 문·모든 생물
     public static Func<Pos, bool> ForPartyMember(World w, Creature mover);   // 벽·숨은 비밀 문·파티 시야에 보이는 생물·드러난 함정
-    public static Func<Pos, bool> ForTravel(World w);                        // 벽·숨은 비밀 문·보이는 야생·드러난 함정·기억/시야 밖 칸 (동료는 통과)
+    public static Func<Pos, bool> ForTravel(World w, Pos destination);       // 벽·숨은 비밀 문·보이는 야생·드러난 함정·기억/시야 밖 칸·목적지가 아닌
+                                                                             // 마르지 않은 빛샘(Tile.Spring) (동료는 통과, 마른 샘 Tile.SpringDry는 바닥) — 037
 }
 
 public static class MovementRules                               // 이름이 Movement가 아닌 이유: 네임스페이스 Rules.Movement (AD-20)
@@ -1414,6 +1416,7 @@ public static class MovementRules                               // 이름이 Mov
 ```
 
 - 칸에 들어설 때 처리 순서(`Step`/`Swap`/`Teleport` 공통): 위치 변경 → 문 열림·닫힘(이전 칸 문이 비면 닫힘) → 키 큰 풀 → 짧은 풀 → 얕은 물(그을음 제거: `w.Rules.Status.Remove(w, c, "burn", RemoveReason.Water)`) → 파티 시야 갱신 → `MovementListeners`(함정 → 샘터 → 수동 발견).
+- **`ForTravel(World w, Pos destination)` (SPIRITDEPTHS-037, R-019 "샘터 피해 가기", F-023 AC-14)**: 예전 `ForTravel(World)`를 **대체**했다(겹쳐 쓰기 아님 — 옛 시그니처는 없다). 막힘 판정 순서: `TerrainBlocked`(지도 밖·벽·숨은 비밀 문) → 기억도 시야도 아닌 칸 → 드러난 함정 → `p != destination`이고 `Tile.Spring`(마르지 않은 빛샘) → 보이는 야생. 마른 샘(`Tile.SpringDry`)은 바닥이라 막지 않는다. w null → ArgumentNullException. 굴림 없음(칸 하나 더 읽기). 유일한 사용자: `SessionCommandHandlers`의 Travel 계획(private `AutoRules.Plan` — internal `ValidateTravel`·`CanTravelStep`·`TravelStep`이 모두 이 경로) — 시작 시 길 없음 → `NoPath` 거부, 걸음 사이 길 없음 → `AutoStopped(NoStep)`(조건 7).
 - **BFS 버퍼(리뷰 006 contract-09 — SPIRITDEPTHS-024로 해소, AD-38)**: `Approach`와 `PlaceArrivals`는 `World.PathBuffer`(IC-07 internal)에 계산하므로 호출마다 `DistanceField`를 할당하지 않는다(공개 시그니처 변화 없음, 결과·굴림 순서 동일 — `PathBufferTests`). `policy`는 계산 도중 불리므로 `Approach`를 다시 부르면 안 된다(버퍼 재진입 불가). 먼 목표 BFS 비용(80×40 개방 지도 약 0.9 ms, 리뷰 024)은 P06·P11 Sim에서 ARCHITECTURE §11 예산과 다시 견준다.
 - **리스너 루프 중단 규칙(AD-26, 리뷰 002 M-09)**: 리스너 하나가 끝날 때마다 `c`가 아직 살아 있고, `c.Pos == to`이고, 런이 끝나지 않았는지 본다. 하나라도 아니면 남은 리스너를 부르지 않는다. 순간이동 함정이 리스너 안에서 `Teleport`를 부르면 도착 칸에서 들어섬 처리 전체(리스너 포함)가 **중첩으로 한 번** 돌고, 바깥 루프는 그 뒤 위치가 `to`가 아니므로 멈춘다. 그래서 샘터·수동 발견은 도착 칸에서만, 각각 한 번만 일어난다(R-025 "순간이동이면 도착 칸에서"). 리스너는 기준 칸으로 언제나 `c.Pos`(= 그 호출의 `to`)를 쓴다.
 
@@ -1772,7 +1775,10 @@ public static class ItemRules        // Rules.Items
 {
     public static RejectReason ValidateThrow(World w, int bagSlot, Pos cell);   // 시야·거리 1~5 (InvalidItemTarget). 빈·범위 밖 가방 칸 → InvalidItemTarget(IC-10f 공통 규칙)
     public static void Throw(World w, int bagSlot, Pos cell);
-    public static RejectReason ValidateEquip(World w, int bagSlot, int memberId);   // 빈·범위 밖 가방 칸 → InvalidItemTarget(IC-10f 공통 규칙)
+    public static RejectReason ValidateEquip(World w, int bagSlot, int memberId);   // 검사 순서(R-022, 037): ① 가방 칸 — 빈·범위 밖·매듭이 아님 → InvalidItemTarget(IC-10f 공통 규칙)
+                                                                 // ② 대상 — 파티원이 아님 → InvalidItemTarget ③ 같은 종류 — 이미 그 매듭을 맴(ItemId 같음, Ordinal) → InvalidItemTarget
+                                                                 // ④ 가방 가득 — 다른 매듭을 매고 있고 칸의 수가 2 이상이며 옛 매듭이 들어갈 자리 없음 → BagFull. 그 밖 None
+                                                                 // (③이 ④보다 먼저: 가득 찬 가방에서 같은 종류도 InvalidItemTarget — KnotTests.F013_AC29_SameKindIsCheckedBeforeBagFull)
     public static void Equip(World w, int bagSlot, int memberId);
     public static void Unequip(World w, int memberId);
     public static void RollDrop(World w, Creature wild);         // IKillReward Order 200: d100 ≤ 10 → 드롭 덱
@@ -1812,15 +1818,67 @@ public static class TrapRules        // Rules.Traps
 
 ### IC-10h 보스 (`SpiritDepths.Core.Rules.Boss`, P10)
 
+**코드 대조(SPIRITDEPTHS-039)**: 아래는 승인된 P10 구현(SPIRITDEPTHS-012, 리뷰 012 3회차 APPROVED_WITH_WARNINGS, "계약 갱신 필요" 1~3)에서 옮겼다. 공개 클래스 셋(`BossPhaseListener`·`BossPhaseStatSource`·`SummonMoveEffect`)은 P09 `KnotStatSource` 선례를 따른 공개 표면이다(AD-53). 그 밖은 internal이다: 스크립트 `MoundmotherScript`·`BellcrabScript`, 공용 단계 `BossSteps`(`DefOf`·`AliveSummons`·`FreeNeighbours`·`CanUse`·`Knows`·`ApplyPhase2Data`·`Defeat`), `BossRules.Find`·`ScriptOf`.
+설치(`Rules/Boss/BossInstall.cs`, `RuleSetFactory.InstallBoss`): `MarkInstalled("boss")` → `r.Boss = bosses` → `r.SubCatalogs.Add(bosses)`(검증기가 `boss.script` Id 등록을 확인) → `r.DamageListeners.Add(new BossPhaseListener(bosses))` → `r.StatSources.Add(new BossPhaseStatSource())` → `r.MoveEffects["summon"] = new SummonMoveEffect()`.
+
 ```csharp
-public interface IBossScript { string SpeciesId { get; } void OnPhase2(World w, Creature boss); bool TryAction(World w, Creature boss); void OnDefeated(World w, Creature boss); }
-public sealed class BossRules : IBossRules { }                  // 보스 종 ID → IBossScript 등록표
-// 스크립트: "moundmother"(단단함 10·강제 burrow_call·소환 우선, 처치 시 소환물 제거·보상·계단·경험치 40), "bellcrab"(속성 fire·상태 제거·ATK 120%·기술 교체, 처치 시 승리)
-// DamageListener BossPhaseListener(300): 처음으로 HP ≤ 최대 × Phase2HpPct/100 이고 HP > 0 → BossPhase=2, OnPhase2
-// 승리(AD-35): bellcrab 스크립트의 OnDefeated가 w.EndInVictory()만 부른다(RunEndedEvent는 Session이 그 단계 끝에 냄)
-// StatSource BossPhaseStatSource(710, StatusMul 단계): 벼락종게 2페이즈 ATK 120
-// MoveEffect "summon": 인접 8칸 방향 고정 순서, min(Max, Cap − 살아 있는 소환물) 마리, 소환물 AI 쫓음·NextTime = t+1
+public interface IBossScript                                     // 보스 하나의 스크립트(R-026). 상태 없음 — 상태는 모두 World에
+{
+    string SpeciesId { get; }                                    // 등록 Id = species.json boss.script (콘텐츠에서는 종 Id와 같음)
+    void OnPhase2(World w, Creature boss);                       // BossPhaseListener가 공통 페이즈 전환 직후 부름: 보스별 부분(상태·강제 기술·재사용 대기)
+    bool TryAction(World w, Creature boss);                      // R-018 전 보스 차례(강제·우선 기술). true = 행동함(시각 씀)
+    void OnDefeated(World w, Creature boss);                     // 보스가 쓰러져 제거된 뒤(boss.Pos = 쓰러진 칸): 보상·계단·경험치·승리. 런이 끝나지 않았을 때만 불림
+}
+
+public sealed class BossRules : IBossRules, IBehaviourCatalog    // RuleSet.Boss 슬롯 + BehaviourKind.BossScript 등록표. 상태 없음(생성 때 고정)
+{
+    public BossRules();                                          // "moundmother"·"bellcrab" 등록
+    public bool Has(BehaviourKind kind, string id);              // kind == BossScript이고 등록된 Id만 true (id null → false)
+    public bool TryScriptedAction(World w, Creature boss);       // 그 보스 스크립트의 TryAction, 스크립트 없음 → false. w·boss null → ArgumentNullException
+    public void OnDefeated(World w, Creature boss, Creature killer);   // BossDefeated(boss.Id, boss.SpeciesId) → 스크립트의 OnDefeated(없으면 그것뿐). killer는 쓰지 않음.
+                                                                 // w·boss null → ArgumentNullException
+    internal IBossScript Find(string scriptId);                  // 없음·null → null
+    internal IBossScript ScriptOf(Creature boss);                // Find(boss.Species.BossScriptId ?? boss.SpeciesId). null·보스 아님 → null
+}
+
+public sealed class BossPhaseListener : IDamageListener          // Order RuleOrder.BossPhase(300). 상태 없음
+{
+    public BossPhaseListener(BossRules bosses);                  // null → ArgumentNullException
+    public int Order { get; }
+    public void OnDamaged(World w, Creature target, int amount, Creature source, HpCause cause);   // 아래 "페이즈 전환". w null → ArgumentNullException
+}
+
+public sealed class BossPhaseStatSource : IStatModifierSource    // Order RuleOrder.BossPhaseMul(710), Stage StatStage.StatusMul (R-005 7단계). 상태 없음
+{
+    public int Order { get; }
+    public StatStage Stage { get; }
+    public int AddFor(World w, Creature c, StatKind stat);       // 언제나 0
+    public int PercentFor(World w, Creature c, StatKind stat);   // 보스의 ATK만 species.json boss.phases[BossPhase − 1].atkPct(벼락종게 2페이즈 120).
+                                                                 // 다른 능력치·보스 아님·BossPhase < 1·목록 밖 페이즈 → 100
+}
+
+public sealed class SummonMoveEffect : IMoveEffect               // MoveEffects["summon"] (moves.json effect {species, level, max, cap}, R-026 burrow_call). 상태 없음
+{
+    public bool CanUse(World w, Creature user, MoveDef move, MoveEffectDef effect);   // 살아 있는 소환물 < effect.Cap이고 빈 이웃 칸이 하나 이상. false면 기술을 못 씀(재사용 대기 시작 안 함)
+    public void Apply(World w, Creature user, Creature target, MoveDef move, MoveEffectDef effect, int damageDealt, bool rolledSuccess);
+                                                                 // min(effect.Max, effect.Cap − 살아 있는 소환물)마리를 빈 이웃 칸에 고정 방향 순서로(아래)
+    // w·user·effect null → ArgumentNullException (둘 다)
+}
 ```
+
+- **페이즈 전환(R-026, `BossPhaseListener.OnDamaged`)**: 대상이 보스이고, HP > 0이고, `BossPhase == 1`이고, `HP × 100 ≤ 최대 HP × bosses.json phase2HpPct`일 때 **한 번만**: `BossPhase = 2` → 원소 = species.json 2페이즈 `ElementId`(null이면 종 원소) → `SetMoveSlots`(2페이즈 기술) → `BossPhaseChanged(boss, 2, 원소)` → 스크립트의 `OnPhase2`. HP를 0으로 만든 피해는 아무것도 바꾸지 않는다(1페이즈로 쓰러짐). bosses.json 항목이 없거나 페이즈가 둘 미만이면 아무것도 안 함.
+  - `OnPhase2`의 공통 부분(internal `BossSteps.ApplyPhase2Data`, bosses.json `phase2` DS-12): `clearStatuses` → `w.Rules.Status.RemoveAll(w, boss, RemoveReason.Phase)` → `selfStatus`가 있고 `selfStatusTurns > 0`이면 `w.Rules.Status.Apply(w, boss, selfStatus, turns, boss)` → `forcedMove`가 있으면 `boss.ForcedMoveId = forcedMove`.
+  - **"moundmother"**(흙더미어미, CONTENT §10.1): 공통 부분만(단단함 10 + 강제 `burrow_call`). `TryAction`: ① 강제 기술이 있으면 **먼저 지운다**(쓰든 못 쓰든 소비) — `MoveUse.ValidateMove(w, boss, id, null) == None`이면 `MoveUse.Execute(w, boss, id, null)` → true, 아니면 취소(재사용 대기 없음, false → R-018, F-018 AC-10). ② 강제 기술이 없고 2페이즈이면 `phase2.forcedMove`(소환)를 **알고 쓸 수 있을 때마다** 우선 사용 → true. 그 밖 false.
+  - **"bellcrab"**(벼락종게, CONTENT §10.2): 공통 부분(상태 모두 해제) 뒤 `boss.ClearCooldowns()`("재사용 대기 없이 시작"). ATK ×1.2는 `BossPhaseStatSource`. `TryAction`은 언제나 false(R-018만).
+- **소환(`SummonMoveEffect.Apply`)**: 칸 = 사용자의 8이웃을 **고정 방향 순서 `Dirs.All`(N → NE → … → NW)**로 보아 격자 안·지나갈 수 있는 지형·생물 없음인 칸. 마리마다 `SpawnRules.CreateWild(w, effect.SpeciesId, effect.Level, 칸, WildAiState.Hunting, w.Now, summon: true)`(다음 행동 = 지금 + 1.0) → `Perception.BecomeHunting(w, c, null)`(이미 쫓음이므로 마지막 본 칸만 — R-017 ①/③, 사건 없음) → `CreatureSpawned(c, Summon)`. "살아 있는 소환물" = World의 `IsSummon` 생물 수(층 전체). 의존: Boss → Gen(`SpawnRules`)·Ai(`Perception`) — ARCHITECTURE §2.1 Boss 행.
+- **처치 순서(R-026, 리뷰 012 R-4가 시험으로 고정)** — 보스가 쓰러지는 단계에서 일어나는 사건 순서 전체:
+  1. Combat 쓰러짐 처리(IC-10a): `CreatureFainted(boss)` → `CreatureRemoved(Fainted)` → (보스가 집중 대상이었으면) `FocusChanged(null)` → `IBossRules.OnDefeated(w, boss, killer)`. 런이 이미 끝났으면 부르지 않는다.
+  2. `BossRules.OnDefeated`: `BossDefeated(boss.Id, boss.SpeciesId)` → 스크립트 `OnDefeated` = internal `BossSteps.Defeat`(bosses.json 항목 없음 → 아무것도 안 함):
+  3. **남은 소환물 제거** — World 순서로 소환물마다 `RemoveCreature(SummonDispelled)` → `CreatureRemoved(SummonDispelled)`(경험치·드롭 없음) → 그 소환물이 집중 대상이었으면 `Party.FocusId = null`·`FocusUnseenTurns = 0`·`FocusChanged(null)`(R-016 — 층을 떠난 집중 대상 해제).
+  4. **보상** — bosses.json `reward` 목록 순으로 쓰러진 칸에 `FloorState.PutItem` → `ItemPlaced(Reward)`(마지막 것이 맨 위). 층 없음·칸이 격자 밖 → 건너뜀.
+  5. **계단** — `FloorState.BossStairsCell`이 있으면 `SetTile(StairsDown)`·`StairsDown = 그 칸` → `TileChanged(StairsDown)`.
+  6. **경험치** — bosses.json `killExp`(> 0)를 파티 순서로 살아 있는(HP > 0, World에 있는) 파티원마다 `w.Rules.Growth.GiveExp`(R-012). 런이 끝나면 그 자리에서 멈춘다.
+  7. **승리** — bosses.json `victory`가 true이고 런이 끝나지 않았으면 `w.EndInVictory()`만 부른다(AD-35). `RunEndedEvent(Victory)`는 **Session이 그 단계 끝에** 낸다(IC-09c "런 종료 알림") — 10층(벼락종게)의 마지막 사건.
 
 ## IC-11 AI (`SpiritDepths.Core.Ai`, P06)
 
@@ -1982,8 +2040,8 @@ public sealed class ScenarioBuilder
     public ScenarioBuilder Water(params (int x, int y)[] cells);
     public ScenarioBuilder Door(params (int x, int y)[] cells);   // 문(아무도 없으면 닫힘, R-003)
     public ScenarioBuilder SecretDoor(params (int x, int y)[] cells);   // 숨은 비밀 문
-    // public ScenarioBuilder Spring(params (int x, int y)[] cells);   // **아직 코드에 없음 — SPIRITDEPTHS-037이 추가 예정(AD-52)**: 마르지 않은 빛샘(Tile.Spring, CONTENT §8).
-    //   다른 지형 표기와 같은 검증(Build 때 격자 밖 → InvalidOperationException). 그 전까지 시험은 Build 뒤 internal SetTile로 놓는다(ShrineTests)
+    public ScenarioBuilder Spring(params (int x, int y)[] cells); // 마르지 않은 빛샘(Tile.Spring, CONTENT §8, AD-52 — SPIRITDEPTHS-037이 추가). 다른 지형 표기와 같은 검증
+                                                                 // (Build 때 격자 밖 → InvalidOperationException). 생물을 샘 칸에 놓는 것은 들어섬이 아니다(샘터가 발동하지 않음)
     public ScenarioBuilder Stairs(int x, int y);                 // 내려가는 계단
     public ScenarioBuilder Trap(string trapId, int x, int y, bool hidden);   // Trap(종류, (x,y), 숨김|드러남)
     public ScenarioBuilder Item(int x, int y, string itemId, int count = 1);  // 바닥 더미 맨 위에 쌓음
@@ -2085,7 +2143,7 @@ public sealed class SessionTestHooks                             // session.Test
 | `Room(w, h)` / `Room*(w, h)` | `b.Room(w, h)` / `b.RoomKnown(w, h)` |
 | `Wall((x,y), …)`, `Grass(…)` | `b.Wall((x,y), …)`, `b.Grass(…)` |
 | `Door((x,y), …)`, `SecretDoor((x,y), …)` (기획 034) | `b.Door((x,y), …)`, `b.SecretDoor((x,y), …)` — 있음 |
-| `Spring((x,y))` (기획 034) | `b.Spring((x,y))` — **SPIRITDEPTHS-037에서 추가 예정**(AD-52). 그 전: Build 뒤 `s.World.Floor.Grid.SetTile(new Pos(x, y), Tile.Spring)`(internal, dotnet·EditMode 시험만) |
+| `Spring((x,y), …)` (기획 034) | `b.Spring((x,y), …)` — 있음(SPIRITDEPTHS-037, AD-52). Build 검증은 다른 지형 표기와 같다 |
 | `Light=n` (기획 034) | `b.Light(n)` — 있음 |
 | `Trap(종류, (x,y), 숨김|드러남)` | `b.Trap("trap_spike", x, y, hidden: true)` |
 | `Put(종, Lv, 편, (x,y))` | `b.Put("clodpup", 1, Side.Wild, x, y)` (편: 주인공 `Hero`, 동료 `Ally`, 야생 `Wild`) |
@@ -2128,7 +2186,7 @@ public sealed class LoadResult
 {
     public bool Ok { get; }                                      // Error == None && World != null
     public LoadError Error { get; }
-    public int FoundVersion { get; }                             // 머리에서 읽은 saveVersion, 못 읽으면 0
+    public int FoundVersion { get; }                             // 머리에서 읽은 saveVersion, 못 읽으면 0 (호스트 DecodeSafely가 코덱 예외·null 결과를 바꾼 실패도 0 — IC-14a 불러오기 경로)
     public World World { get; }                                  // Ok일 때만, 아니면 null
     public string Message { get; }                               // 진단 문구(영문, 로그·시험용). 없으면 null
     public static LoadResult Success(World w, int foundVersion);              // w null → ArgumentNullException
@@ -2199,10 +2257,11 @@ public sealed partial class GameHost
     public IList<IStepObserver> Observers { get; }
     public SaveSlotStatus SaveStatus { get; }
     public GameSession Session { get; }                          // 진행 중인 런, 없으면 null
-    public StepResult NewRun(uint seed, string starterId);       // 저장 Resumable → RecordAbandon + 삭제, Incompatible → 삭제만. 도착 후 저장
+    public StepResult NewRun(uint seed, string starterId);       // 저장 Resumable → 디코드 성공이면 RecordAbandon + 프로필 저장, 그다음 삭제. 디코드 실패(예외 포함)면
+                                                                 // **포기 기록 없이** 삭제만(P10 W-3). Incompatible → 삭제만. 도착 후 저장 (아래 "불러오기 경로")
     public LoadResult ContinueRun();                             // 저장을 지우지 않는다. 성공이면 Session = FromWorld(r.World) 후 Start.
                                                                  // 저장 없음(!Store.HasRun) → Failure(LoadError.Corrupt, 0, "no saved run") (Persistence를 부르지 않음).
-                                                                 // 디코드 실패 → Persistence.DecodeRun의 결과 그대로
+                                                                 // 디코드 실패 → Persistence.DecodeRun의 결과 그대로. **예외를 던지지 않는다**(아래 "불러오기 경로")
     public void DeleteSave();                                    // 이어할 수 없는 저장 삭제(기록 없음)
     public void SaveNow();                                       // 자동 행동 멈춤 후 저장 (런 진행 중일 때만)
     public void CloseRun();                                      // 타이틀로 (세션 버림)
@@ -2226,6 +2285,8 @@ public static partial class HostWiring
 }
 ```
 
+- **불러오기 경로는 예외를 던지지 않는다(P10, 리뷰 012 W-3·"계약 갱신 필요" 6)**: 저장 파일은 믿을 수 없는 입력이다. `NewRun`·`ContinueRun`은 `Persistence.DecodeRun`을 private `DecodeSafely`로 부른다 — 코덱이 던지는 **모든** 예외(큰 크기 선언의 `OutOfMemoryException` 포함)와 null 결과는 `Failure(Corrupt, 0, …)`가 된다. `ContinueRun`은 디코드 성공 뒤 `GameSession.FromWorld(r.World)`·`Start()`도 감싼다: 예외 → `Failure(Corrupt, r.FoundVersion, "saved world cannot start: …")`이고 **`Session`은 그대로**(바꾸지 않음). 그래서 타이틀은 나쁜 파일 때문에 멈추지 않고, 플레이어는 "저장 삭제"를 쓸 수 있다. `NewRun`은 디코드만 한다(월드를 시작하지 않음) — 디코드 실패면 포기 기록 없이 저장을 지우고 새 런을 시작한다.
+- **`SaveStatus`는 디코드하지 않은 값이다**: `RunPersistence.Probe`는 파일 전체를 JSON으로 해석하고 `saveVersion`만 본다(`WorldDecoder`는 돌리지 않음, IC-14b). JSON이 아니거나(예: 잘린 파일) `saveVersion`이 없으면 `Incompatible`(이어하기가 아예 안 보임), **올바른 JSON인 v1 저장이 디코드에 실패하면**(모양·ID·월드 불변식 오류) `Resumable`로 보이고 `ContinueRun`에서야 `Corrupt`가 된다. 따라서 `ContinueRun`이 실패한 뒤에도 `SaveStatus`는 `Resumable`이다 — Runtime은 실패를 스스로 기억해야 한다(IC-18 `ScreenFlow.ContinueFailed`; 실패 뒤 새 런은 포기 확인 없이 — `ScreenFlow.StartRun` 의도한 계약, AD-55, 아직 구현 안 됨).
 - 호스트 설치 이름: `persistence`(P10), `guides`(P11). P10은 `new GameHost(db, new MemorySaveStore()).InstalledModules`에 `persistence`가 있고 `Persistence is RunPersistence`임을, P11은 `guides`가 있고 `Observers`에 `GuideTracker`가 있음을 시험한다. P11 완전성 시험은 호스트 이름 2개 전부도 단언한다. P04는 `MarkInstalled` 중복 예외만 시험한다(설치 결과는 단언하지 않음, IC-08).
 
 ### IC-14b 세이브 (`SpiritDepths.Core.Save`, P10)
@@ -2236,21 +2297,51 @@ public static partial class HostWiring
 public static class SaveCodec
 {
     public const int Version = 1;
-    public static string Encode(World w);                        // {"saveVersion":1,"gameVersion":…,"world":WorldJson.ToJson(w)} (DS-20)
-    public static LoadResult Decode(string json, ContentDb db, RuleSet rules);   // saveVersion ≠ 1 → Version, 월드 없음
-    public static int? PeekVersion(string json);                 // 해석 실패 → null
+    public static string Encode(World w);                        // {"saveVersion":1,"gameVersion":GameInfo.Version,"world":WorldJson.ToJson(w)} (DS-20, 정식 압축 JSON). w null → ArgumentNullException
+    public static LoadResult Decode(string json, ContentDb db, RuleSet rules);   // db·rules null → ArgumentNullException. Ok(world, 1) |
+                                                                 // saveVersion ≠ 1 → Failure(Version, 찾은 값), 월드를 만들지 않음 |
+                                                                 // 빈 글·JSON 아님·saveVersion 없음/정수 아님 → Failure(Corrupt, 0) | world 없음·WorldDecoder의 FormatException → Failure(Corrupt, 1)
+    public static int? PeekVersion(string json);                 // 글 전체를 JSON으로 해석해(JsonReader.Parse) 맨 위 saveVersion만 읽는다(world는 보지 않음). null·빈 글·JSON 아님·객체 아님·정수 아님 → null
 }
-public static class ProfileCodec { public const int Version = 1; string Encode(Profile p); Profile Decode(string json); }
-public static class WorldDecoder { public static World Decode(JsonValue world, ContentDb db, RuleSet rules); }   // 모양·ID 오류 → FormatException(→ Corrupt)
-public sealed class RunPersistence : IRunPersistence { }
-public static class RecordKeeper { void OnRunEnd(Profile p, World w); void OnAbandon(Profile p, World saved); }
+public static class ProfileCodec                                 // DS-21 profile.json. 상태 없음
+{
+    public const int Version = 1;
+    public static string Encode(Profile p);                      // 정식 압축 JSON. p null → ArgumentNullException (아래 "ProfileCodec 규칙")
+    public static Profile Decode(string json);                   // **실패하지 않는다**: null·빈 글·JSON 아님·profileVersion ≠ 1·모양/범위 오류 → new Profile()
+}
+public static class WorldDecoder
+{
+    public static World Decode(JsonValue world, ContentDb db, RuleSet rules);   // db·rules null → ArgumentNullException. world null·모양·ID·불변식 오류 → FormatException(→ Corrupt)
+}
+public sealed class RunPersistence : IRunPersistence             // GameHost.Persistence 구현(SaveInstall). 상태 없음. 메서드는 SaveCodec·ProfileCodec·RecordKeeper에 위임
+{
+    public SaveSlotStatus Probe(string runJson);                 // null·빈 글 → None, PeekVersion == SaveCodec.Version → Resumable, 그 밖(다른 버전·머리를 못 읽음) → Incompatible.
+                                                                 // JSON 전체를 해석하고 saveVersion만 본다 — WorldDecoder는 돌리지 않음. JSON 아님(잘린 파일 등)·버전 없음 → Incompatible.
+                                                                 // 디코드에 실패하는 올바른 JSON v1 저장 → Resumable, ContinueRun에서 Corrupt(리뷰 012 W-1)
+    // EncodeRun = SaveCodec.Encode, DecodeRun = SaveCodec.Decode, DecodeProfile/EncodeProfile = ProfileCodec, RecordRunEnd = RecordKeeper.OnRunEnd, RecordAbandon = RecordKeeper.OnAbandon
+}
+public static class RecordKeeper                                 // R-027·R-028·DS-21. 상태 없음 (아래 "RecordKeeper 규칙")
+{
+    public static void OnRunEnd(Profile p, World w);             // 승리·패배. p·w null → ArgumentNullException, Run.Result가 Victory·Defeat가 아님 → InvalidOperationException
+    public static void OnAbandon(Profile p, World saved);        // 포기(R-028): 이어할 수 있던 저장의 월드. p·saved null → ArgumentNullException
+}
 ```
 
 **`WorldDecoder` 복원 절차 (리뷰 005 §10)** — DS-20의 키를 IC-07의 internal API로 되돌린다. 복원 중에는 규칙을 돌리지 않는다(`Emit`·`UpdateMemory`·리스너 호출 없음, 기억·시야 값은 저장된 것 그대로).
-`ArgumentException`(파생 포함)·`KeyNotFoundException`·`InvalidOperationException`·`JsonException`은 모두 `FormatException`으로 감싸 `Corrupt`가 된다.
+`ArgumentException`(파생 포함)·`KeyNotFoundException`·`InvalidOperationException`·`JsonException`·`OverflowException`은 모두 `FormatException`으로 감싸 `Corrupt`가 된다(P10 코드 — 그 밖의 예외는 호스트의 `DecodeSafely`가 잡는다, IC-14a).
 이 목록은 **catch 필터의 전부가 아니고**, internal API가 내용을 검사한다는 뜻도 아니다(리뷰 021 W-02):
 - **모양 검사는 디코더가 직접 한다**: 필수 키 없음(`JsonValue[key]`가 null), null이면 안 되는 값의 null, 종류가 다른 값, hex·숫자 해석 오류(`OverflowException` 포함)는 디코더가 그 자리에서 `FormatException`을 던진다 — `NullReferenceException`·`OverflowException`이 밖으로 새면 안 된다.
 - **ID 검사도 디코더가 `ContentDb`로 한다**: 아이템·기술·상태·함정·지역·방 종류 Id. internal API는 **종 Id만** 확인한다(`CreateBlank`·`AddCreature` → `KeyNotFoundException`) — `Bag.SetSlot`, `FloorState.PutItem`·`AddTrap`, `Creature.SetCooldown`·`AddStatus`·`SetMoveSlots`, `PendingState.EnqueueLearn`, `FloorState` 지역은 모르는 Id를 받아들이고 `IdentifyState.Identify`는 조용히 무시한다. 그래서 모르는 Id가 `Ok`로 읽히지 않으려면(F-019 AC-07) 디코더 검사가 필요하다. P10 시험은 모르는 아이템 Id 하나와 빠진 키 하나를 `Corrupt`로 확인한다.
+
+- **월드 불변식 검사도 디코더가 한다(P10 리뷰 012 R-1·R-2·R-6, "계약 갱신 필요" 5)**: 엔진이 null 검사 없이 믿는 불변식을 깨는 저장은 `Ok`로 읽히면 안 된다(이어하기 뒤 예외). 아래는 모두 `FormatException`(→ `Corrupt`)이다.
+  - **층 크기(할당 전)**: `width`·`height` ≥ 1이고 콘텐츠가 만드는 가장 큰 층 이하(`layout.json` 지도 크기와 bosses.json 보스 지도의 행 수·가장 긴 행 중 큰 값). `tiles`·`remembered`의 행 수 = height, 행마다 글자 수 = width — **`TileGrid`를 만들기 전에** 모두 본다(R-1, 큰 크기 선언으로 메모리를 다 쓰지 않게).
+  - **층 번호**: 1 ≤ `floor.number` ≤ floors.json 층 수, `run.maxFloor` ≥ `floor.number`.
+  - **런 결과**: `run.result`가 `abandon`이면 오류(포기는 월드에 쓰이지 않는다 — 기록에만).
+  - **생물**: 층이 있을 때만 있을 수 있다. 각 생물은 격자 안·지나갈 수 있는 칸·**자기만의 칸**(같은 칸에 둘 → 오류), `next` ≥ `now`(아무도 과거에 행동하지 않음), `aiGoal`·`lastSeen`은 격자 안. Id는 1 이상 오름차순.
+  - **주인공**: 층이 있고 런이 진행 중(`run.result` = none)이면 `party.hero`가 있어야 한다.
+  - **존재해야 하는 참조**: 아이템 선택 대기(`pending.item`)의 생물 후보는 World에 있어야 한다(선택 대기는 단계를 바로 멈추고 `ChooseItemTarget`만 받으므로 그 사이에 사라질 수 없음). 배우기 선택 대기(`learnWaiting`)는 큐가 비어 있지 않고, 큐 맨 앞이 World에 있는 **파티원**(야생 아님)이어야 한다.
+  - **나눠 준 Id면 되는 참조**(1 ≤ id < `nextCreatureId`, 그 생물이 지금 없어도 됨): `learnQueue`의 대기 뒤 요청들(GrowthRules가 사라진 파티원을 건너뜀), `lastHeroTarget`(지우지 않음, IC-10a), **`party.focus`**(R-6: `FocusPhase`가 사라졌거나 영입된 집중 대상을 **다음 정수 시각에** 해제하고, `Release`·동료 쓰러짐은 지우지 않으므로 정수 시각 사이의 저장에는 사라진 Id가 남을 수 있다).
+  - 생물 Id 오름차순이 아님 → 오류(7단계). 더 검사하지 않는 것(선택): 상태 `at` ≤ `now`, 진행 중 런 생물의 HP ≥ 1 — 엔진이 만든 월드에서는 언제나 참이고 깨져도 예외가 나지 않는다.
 
 1. `World.CreateBlank(db, rules, run.seed, run.starter)`. `run`: `Result`·`DeathCause`·`MaxFloorReached` internal set, `SetFinalAllies(finalAllies)`. `EndPending`은 false 그대로(구조화 사인은 저장되지 않음 — AD-35, DS-20).
 2. `SetNow(now)`, `SetTimeEventsDoneAt(timeEventsDoneAt)`, `Progress = new RngStream(StreamKind.Progress, new Pcg32(state, inc))`(16자리 hex), `SetLight(light)`, `LastHeroTargetId`.
@@ -2258,10 +2349,21 @@ public static class RecordKeeper { void OnRunEnd(Profile p, World w); void OnAba
 4. DECK: `new Deck(cards의 (id, weight))` → `Deck.Restore(remaining 목록, draws, refills)`. `gen`: `SetRoomDeck`·`SetTrapDeck`·`SpecialRoomDeck`·`GenDecks`(ITEMDECKS: `Category` + `SetKind`)·`SetGuarantee(bundle, item, remaining)`(bundle 0부터)·`LampFloor`·`LampPlaced`. `dropDecks`도 ITEMDECKS로.
 5. `pending`: `EnqueueLearn(new LearnRequest(member, move))`를 저장 순서대로, 그 뒤 `LearnWaiting`, `Item = new ItemChoice(item, candidates, readAt)`(`ChoiceRef.Creature(id)`·`ChoiceRef.ItemKind(id)`).
 6. `floor`(null이면 건너뜀): `new TileGrid(width, height, …)` + `SetTile`(DS-20 타일 글자) → `new FloorState(number, region, kind, grid)` → `IsTestRoom`, `SetRemembered`, `SetRememberedTopItem`, `AddTrap`, 더미마다 스택을 아래 → 위로 `PutItem`, `Arrival`·`StairsDown`·`BossStairsCell`·`SpawnDeck`·`InitialWildCount`·`ArrivalTime`·`RespawnEnabled`·`RespawnsDone`, `Diagnostics`(`Attempts`·`AddRoom`·`SetDeckDraws`·`SecretExtraKnots`·`AddPlacement`) → `SetFloor(floor)`. (`ShrineUsed`는 타일에서 계산 — 키 없음.)
-7. `creatures`: **Id 오름차순으로, 각 생물마다 `SetNextCreatureId(id)`를 부른 다음 `AddCreature(init)`**. `CreatureInit`에 species·level·side·x,y·next와 `Hp`·`MoveSlots`·`Ai`·`IsBoss`·`IsSummon`·`ElementId`·`Exp`·`BossPhase`·`KnotId`·`Perm*`·`Override`를 모두 명시한다(기본값에 기대지 않음). 그 뒤 `DazeImmuneFrom`·`ForcedMoveId`·`AiGoal`·`LastSeen`·`InvestigateWaits`·`FleeUntil`·`TraitFleeUsed` internal set, `SetCooldown`, `AddStatus(new StatusInstance(id, at, dur, actions))`(적용 순). Id가 오름차순이 아니면 `SetNextCreatureId`가 `ArgumentOutOfRangeException`. `BrainId`는 저장하지 않는다(Side·IsBoss에서 계산).
-8. `party`: **생물을 모두 넣은 뒤 `RestoreParty(hero ?? 0, allies)`** — 저장된 영입 순 그대로(`AddCreature`가 만든 Id 순 목록을 바꾼다). `hero`가 주인공 진영 생물이 아니거나, 동료 진영 생물이 정확히 한 번씩 나열되지 않으면 예외. 그 뒤 `Mode`·`FocusId`·`FocusUnseenTurns`.
+7. `creatures`: **Id 오름차순으로, 각 생물마다 `SetNextCreatureId(id)`를 부른 다음 `AddCreature(init)`**. `CreatureInit`에 species·level·side·x,y·next와 `Hp`·`MoveSlots`·`Ai`·`IsBoss`·`IsSummon`·`ElementId`·`Exp`·`BossPhase`·`KnotId`·`Perm*`·`Override`를 모두 명시한다(기본값에 기대지 않음). 그 뒤 `DazeImmuneFrom`·`ForcedMoveId`·`AiGoal`·`LastSeen`·`InvestigateWaits`·`FleeUntil`·`TraitFleeUsed` internal set, `SetCooldown`, `AddStatus(new StatusInstance(id, at, dur, actions))`(적용 순). Id가 1 이상 오름차순이 아니면 디코더가 먼저 `FormatException`(P10 — 그 뒤 `SetNextCreatureId`의 `ArgumentOutOfRangeException`에 기대지 않음). 칸·시각 불변식은 `AddCreature` **전에** 검사한다(위 "월드 불변식 검사"). `BrainId`는 저장하지 않는다(Side·IsBoss에서 계산).
+8. `party`: **생물을 모두 넣은 뒤 `RestoreParty(hero ?? 0, allies)`** — 저장된 영입 순 그대로(`AddCreature`가 만든 Id 순 목록을 바꾼다). `hero`가 주인공 진영 생물이 아니거나, 동료 진영 생물이 정확히 한 번씩 나열되지 않으면 예외. 그 뒤 `Mode`·`FocusId`·`FocusUnseenTurns` → 참조 검사(주인공·선택 대기·나눠 준 Id — 위 "월드 불변식 검사", `nextCreatureId` 저장값 기준).
 9. `log`: 줄마다 `Log.Add(new LogLine(t, text, category))`.
 10. **마지막으로 `SetNextCreatureId(nextCreatureId)`** (7단계가 마지막 생물 Id + 1로 옮겨 둔 값을 저장값으로 덮는다).
+
+**`ProfileCodec` 규칙(리뷰 012 "계약 갱신 필요" 4, W-2)**:
+- 인코딩: 키 순서 = DS-21 순서. `winsByStarter` = **세 스타터를 DS-21 순서(sparknut, puddlit, frostbun — 0도 씀)** 다음 `Profile.WinsByStarter`의 그 밖의 Id 전부(0 포함 — 디코드가 남긴 0도 다시 씀)를 Ordinal 순. `recent` 새 것 먼저, `guidesSeen`은 `Profile.GuidesSeen` 순서 그대로(G01~ 순), `seed`는 부호 없는 32비트 정수.
+- 디코딩: `recent`가 `Profile.RecentCapacity`(10)보다 많으면 **앞(새 것) 10개만** 남긴다. `winsByStarter`의 세 스타터는 0이면 넣지 않고(`WinsOf` = 0), 그 밖의 Id는 0이어도 남긴다. 같은 스타터 두 번·음수 승리·음수 횟수·음량 0..100 밖·`result`가 없거나 none·`level` < 1·`seed` 범위 밖·키 없음·종류가 다름 → 새 `Profile`(DS-21 "읽기 실패 → 새 프로필" — 호스트가 다음 프로필 쓰기에서 덮어씀).
+- **스타터 순서는 코덱 안의 상수다(W-2)**: 코덱은 `ContentDb`를 받지 않으므로 species.json `starterOrder`를 읽지 못한다. species.json의 스타터·순서가 바뀌면 이 상수도 함께 바꿔야 한다 — 둘이 같다는 시험(ContentDb 대조)은 P10 후속 선택 항목(developer/QA). 다른 순서여도 기록이 깨지지는 않는다(목록에 없는 스타터는 뒤에 Ordinal 순으로 남음).
+
+**`RecordKeeper` 규칙(R-027·R-028, 리뷰 012 "계약 갱신 필요" 4)**:
+- 기록마다: `TotalRuns` +1 → `BestFloor = max(BestFloor, 도달 층)` → `recent` 맨 앞에 `RunRecord` 하나(용량 10). 도달 층 = `max(Run.MaxFloorReached, Floor?.Number ?? 0)`.
+- 주인공 종·레벨 = 지금 주인공(진화한 종 그대로, 리뷰 012 R-3). 주인공이 없으면(없어야 하지만) 스타터 종·Lv 1. `time` = `w.Now.ToString()`, `seed` = `Run.Seed`.
+- `OnRunEnd`: 동료 = `Run.FinalAllySpeciesIds`(런이 끝난 순간의 파티, R-027), 사인 = 패배면 `Run.DeathCause`, 승리면 null. 승리면 `Wins` +1, 그 스타터 승리 +1. 패배는 승리 불변.
+- `OnAbandon`: 결과 `Abandon`, 동료 = 저장된 월드의 동료를 **영입 순**(`World.Allies`), 사인 null, 승리 불변.
 
 **왕복 시험(P10)**: `Encode(Decode(Encode(w))) == Encode(w)`로 비교한다 — 이미 지난 재사용 대기는 저장하지 않으므로 메모리 객체끼리가 아니라 `Encode` 출력끼리 비교한다. 그와 함께 **리뷰 005 W7의 리프 값을 직접 단언**한다(위치 y·함정/더미/배치 y·`progress.inc`·`override` 칸 순서·`identified`/`finalAllies` ID·후보 creature Id): 상수를 쓰는 인코더와 상수를 읽는 디코더는 `Encode`만 비교하는 왕복을 통과하기 때문이다.
 
@@ -2919,7 +3021,10 @@ public sealed class ScreenFlow : IScreenFlow     // 화면 흐름(F-001, F-019 �
     public void RequestNewRun();                 // 타이틀 "새 런" = ShowStarter() — **언제나 스타터 화면**(확인은 스타터를 고를 때)
     public bool StartRun(string starterId);      // 스타터 아님·호스트 없음 → false, 바뀌는 것 없음. SaveStatus == SaveSlotStatus.Resumable → 확인 모달(PendingStarterId) 열고 **false**.
                                                  // 그 밖 → 새 런(시드 = AppOptions.Seed ?? 시각) → AttachHost → 도착 단계 재생 → true
-    public void ConfirmNewRun(bool ok);          // ok → 고른 스타터로 GameHost.NewRun(옛 런 포기 기록·저장 삭제, R-028) → 게임 화면. 취소 → 스타터 화면에 머묾, 저장 유지
+                                                 // **의도한 계약(AD-55, 리뷰 012 W-1) — 아직 구현 안 됨, 소유 P15 = SPIRITDEPTHS-017**: ContinueFailed가 true이면
+                                                 // SaveStatus가 Resumable이어도 확인 모달을 열지 않고 바로 새 런 → true (GameHost.NewRun이 디코드할 수 없는 저장을
+                                                 // 포기 기록 없이 지움 — IC-14a). 지금 코드는 이때도 모달을 연다
+    public void ConfirmNewRun(bool ok);          // ok → 고른 스타터로 GameHost.NewRun(디코드 성공 시 옛 런 포기 기록, 그다음 저장 삭제 — R-028, IC-14a) → 게임 화면. 취소 → 스타터 화면에 머묾, 저장 유지
     public void ShowStarter();                   // 스타터 화면(타이틀 "새 런"·결과 "다시 하기"). 런을 ShowTitle처럼 떠난다(SaveNow·CloseRun)
     public void ShowResult();                    // 붙은 런의 결과 화면(런 없으면 아무것도 안 함)
     public bool ContinueRun();                   // 타이틀 "이어하기": GameHost.ContinueRun → 게임 화면 + Session.Start 결과 재생 → true. 불러오기 실패 → 타이틀에 안내·삭제 버튼, false

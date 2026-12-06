@@ -4,7 +4,7 @@
     "Signatures/names in docs match the code on the branch (grep-checked)"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "cc5f7a3324ea67f68e4c8e7581c5d6317e80142a",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-037"
@@ -13,11 +13,19 @@
   "file_scope": [
     "Games/SpiritDepths/Docs/tech/"
   ],
-  "notes": [],
+  "notes": [
+    "contract sync 7 committed; AD-53..56 proposed for DECISIONS; W-1 (AD-55) needs ScreenFlow.cs in P15 scope",
+    "review: CHANGES_REQUESTED — Probe parses full JSON (not header-only) in ~9 places + AD-55 test input; winsByStarter 0-entries; AutoRules.Plan private; FoundVersion comment; ARCH:256 abandon wording",
+    "orchestrator: fix pass 1 for review F-1..F-5",
+    "fix pass 1: review 039 F-1..F-6 wording fixed",
+    "review fix pass 1: APPROVED — F-1..F-6 verified against code"
+  ],
   "priority": "medium",
-  "result": {},
-  "retry_count": 0,
-  "status": "ASSIGNED",
+  "result": {
+    "review": "pass"
+  },
+  "retry_count": 1,
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-039",
   "title": "계약 동기화 7: 037·P10(보스·저장·기록)·038 후속을 계약에 반영",
   "verification": [

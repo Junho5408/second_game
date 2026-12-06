@@ -4,18 +4,25 @@
     "Design decisions (a)-(e) recorded in IC-18/AD rows with exact signatures and test expectations so SPIRITDEPTHS-047 needs no guessing"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "69d320994b752bf47c28e84103dd01e4cd5498a6",
   "deliverables": [],
   "dependencies": [],
   "description": "Docs/tech only. Sources: Reports/review/SPIRITDEPTHS-017.md '계약 갱신 필요' 1-9 (+ fix-pass additions: WindowLayout.SideColumn/Toast/CursorHint, CursorWindow.BurstArea/KnownLine, SettingsWindow.ApplySavedFullscreen, InfoPanel.CountUnknown, WindowContext.Clock, InfoTooltipLayer.HoverSource, CloseAll cancels cursor, WindowPoses.Register; IC-2313 AD-55 implemented; ShowTitle keeps ContinueFailed; UI names; layer orders 210/320/350/450; Panel vs Label click trade-off; aim previews follow Core geometry), Reports/review/SPIRITDEPTHS-041.md '계약 갱신 필요' (IC-01/03, IC-14b, DS-20 id/nextCreatureId/hp/perm/deck rows, known-limits table, GrowthRules/Recruit/Targeting saturation, §14 row), Reports/review/SPIRITDEPTHS-043.md W-6 (DS-8 deck rule + room_nest example + sleepPct note, balance example lightDim 150/regen 6/wake 10, IC Dim(1~lightDim) wording, ContentValidator.NestAndVaultWilds rationale). DESIGN decisions to record for the follow-up developer task SPIRITDEPTHS-047: (a) run-item icon hook so the bag can show the assigned dew colour and charm paper (UiItem.Sprite vs IconResolver via BoardView.ItemSprite — pick one, give the exact signature); (b) whether to add a Label background style to the UI skin; (c) a public Core helper for the party-known move line (to replace CursorWindow.KnownLine duplicating Targeting.KnownHit) — signature; (d) HUD move button aim (AD-45 + F-024 mouse column); (e) TitleScreen/StarterScreen modal gating. Put proposed DECISIONS rows in the report.",
   "file_scope": [
     "Games/SpiritDepths/Docs/tech/"
   ],
-  "notes": [],
+  "notes": [
+    "Contract sync 9 committed 6d76dbd: IC/ARCH/DS/CONV for 017 P15, 041 saturation, 043 balance; AD-60..66 proposed; 047 file list in report",
+    "review CHANGES_REQUESTED: R-1 KnownLine unseen-wall leak vs 047 byte-identical, R-2 IC-14b AD-55 wording, R-3 Close(Cursor) semantics, R-4 AI HpPct claim",
+    "Review 046 fixes committed: R-1..R-4, W-1..W-6 (AD-63 rewritten, AD-67 added)",
+    "Re-review APPROVED_WITH_WARNINGS: R-1..R-4/W-1..W-6 resolved; W2-1 Close(Cursor) Opened-sticky wording (low)"
+  ],
   "priority": "medium",
-  "result": {},
-  "retry_count": 0,
-  "status": "ASSIGNED",
+  "result": {
+    "review": "pass"
+  },
+  "retry_count": 1,
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-046",
   "title": "계약 동기화 9: P15 표면·041 포화·043 기술 파급",
   "verification": [

@@ -22,12 +22,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Traps/"
   ],
   "notes": [
-    "Implementation committed (4 commits, 4d6d204..4872c2e). verify_core: 2349 pass, 3 fail — all in out-of-scope Tests/EditMode/Core/Qa/Qa010RecruitTests.cs (R015_Failure_OnAHuntingWild_NoStateEvents, R015_Failure_WakesAndHunts_OtherStatusesStay, R015_Success_FullStateAndEventOrder): they assert the full rule-event list of a 1.0 UseItem step with the default rules, which now ends with the IC-05 per-whole-turn LightChanged. Needs a QA-owned fix (e.g. KindsUntilTurnEnd drops LightChanged) before core-tests=pass; status left IN_PROGRESS."
+    "Implementation committed (4 commits, 4d6d204..4872c2e). verify_core: 2349 pass, 3 fail — all in out-of-scope Tests/EditMode/Core/Qa/Qa010RecruitTests.cs (R015_Failure_OnAHuntingWild_NoStateEvents, R015_Failure_WakesAndHunts_OtherStatusesStay, R015_Success_FullStateAndEventOrder): they assert the full rule-event list of a 1.0 UseItem step with the default rules, which now ends with the IC-05 per-whole-turn LightChanged. Needs a QA-owned fix (e.g. KindsUntilTurnEnd drops LightChanged) before core-tests=pass; status left IN_PROGRESS.",
+    "orchestrator: Qa010 helper fixed by QA (b6c9531); verify_core 2352/2352"
   ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-011",
   "title": "P09 아이템 효과·던지기·매듭·빛·회복·샘터·함정·드롭·등잔",
   "verification": [

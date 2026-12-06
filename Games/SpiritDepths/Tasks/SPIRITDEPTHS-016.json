@@ -3,7 +3,7 @@
     "IC-18 UI 항목 이름 계약. `ScreensInstall`이 `MarkInstalled(\"screens\")`, `s.Ui.Skin = new UiSkin()`(`UI/Kit/`, `IUiSkin` 구현 — 스타일·텍스처는 `Get`에서 처음 만들고 `Release`에서 파괴, AD-32), `services.Screens`를 넣고, 장면 `title`·`starter`·`game`·`result` 등록. 타이틀(새 런·이어하기(`SaveStatus`에 따라)·기록·설정 자리), 스타터 선택, 결과 화면 7항목, HUD(F-024 목록), 로그 4줄/전체 100줄, 거부 사유 문구. F-001 AC-11(`ScenarioBuilder`로 그을음 3 + HP 1인 불 속성 아닌 주인공(퐁당이) → `Wait` → 그을음 틱으로 패배 → `AttachHost` → 결과 7항목 → `Click(\"btn-retry\")` → `screen-starter`); F-024 AC-02(`UiLayout.Hud` 다섯 크기, AD-25 — 1920×1080 실화면은 플레이테스트)·AC-03. 리뷰어가 CI `screenshots`의 `player/title.png`·`player/game.png`에서 한글이 □ 없이 보이는지 확인"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "13a7dc478a34113d4839aafbf4454ce1daec167d",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-014",
@@ -16,11 +16,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Hud/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Screens/"
   ],
-  "notes": [],
+  "notes": [
+    "0e950a5: P14 screens. verify_core PASS 1812; check_meta OK; check_scope OK. Runtime/PlayMode only verifiable on Unity CI (scratch stub run: 126 pass, 3 P12 temporary-entry tests ignored as intended). Contract additions listed in the completion report (UiNames, UiLayout.Starter/LogFull/Px, hud-btn-* under hud-bar, LogWindow registers WindowId.Log)."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-016",
   "title": "P14 IMGUI 화면: 스킨·배치·타이틀·스타터 선택·결과·HUD·로그",
   "verification": [

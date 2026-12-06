@@ -100,3 +100,58 @@ Runtime `ResultScreen.LineNames` (`private static readonly string[]`) predates t
 
 ## Required for re-review
 F-1, F-2, F-3 fixed; F-4 noted. M-1/M-2 recommended.
+
+---
+
+# Re-review — fix 1 (`d61098b`, `45587bb`)
+
+**Result: APPROVED_WITH_WARNINGS**
+
+Range `5b206c2..45587bb`. Changed: `Docs/tech/{ARCHITECTURE,CODING_CONVENTION,INTERFACE_CONTRACTS}.md`, task file (status/result/notes only).
+
+## Verification
+- `check_scope.py SpiritDepths SPIRITDEPTHS-032` → OK
+- `verify_core.sh SpiritDepths` → PASS (2229/2229)
+- `check_meta.py Games/SpiritDepths/Unity` → OK
+- Independent checker re-ran `AiPerfSimTests` (Debug) in a scratch copy with counters on `WildBrain.PickWanderGoal`, the AD-08 goal drops
+  and wild `AiActions.StepToward`. Every call count in the new §11 / AD-44 tables matches exactly (seed 2 all-awake 1.465 / 0.988 / 9.48;
+  seeds 1 and 3 0.265 / 0.120 / 6.21 and 0.255 / 0.169 / 1.61; 6/10 asleep picks 0.045 / 0.083 / 0.020, StepToward 0.83 / 3.07 / 0.32;
+  open room 0.105 / 0 / 3.38). The cost shares (39/35%, 47/54%, open room 71%) agree with the tables.
+
+## Findings status
+- **F-1 resolved.** AD-44 and §11 now give per-config deterministic counts and shares. They name the re-pick thrash as the cause, and the
+  cause matches the code: `WanderTurn` treats `NoCandidate` as AD-08 (drop the goal, wait, re-pick next turn). `PickWanderGoal` uses
+  `ComputeWalk`, which ignores creatures. `StepPlanner.Next` with `MovePolicy.ForWild` blocks every other creature (AD-09).
+  `ComputeWalk` and `Tiles.Passable` block the same terrain. Follow-ups are ordered by measured cost (StepToward far-goal BFS, then
+  re-pick cost). Frequency is left to game-designer, since a byte-identical fix can't change it. `TileGrid.Version` exists, so the
+  cache suggestion is feasible. The old 1st-pass undercount is explained in the AD rationale.
+- **F-2 resolved (option b).** The §11 budget stays Debug, 10 wilds + 2 allies, ≤ 0.2 ms, judged on the all-awake config, which matches the
+  heading. The doc states the overrun plainly (seed 2 ≈ 2×) and calls Release 0.195 "한계선" (at the limit). The 6/10 rows are labelled
+  참고 (reference only), with the note that sleepers never wake in a `Wait`-only run. No reference-config, stress-figure or AC-2 wording is
+  left in `Docs/tech/`.
+- **F-3 resolved.** CONV §3 now includes `SetGuidesEnabled`·`ResetGuides` (`GameHost.cs:153,160`).
+- **F-4 resolved.** CONV §1.4 now marks the `JumpGenerationKeepingMarksForTests` comment as a known violation, fixed by the developer follow-up.
+- **M-1 resolved.** The IC-10f sentence matches `InventoryRules.ValidateUse` (line 76: hero only) and `ValidateDrop` (line 127: floor or hero).
+- **M-2 resolved.** The developer and Orchestrator follow-ups are now listed in the task notes.
+
+## Warnings (non-blocking)
+### W-1 — AD-44 "Orchestrator 결정" has no DECISIONS.md entry yet
+- **Where:** `ARCHITECTURE.md` AD-44 rationale ("예산 기준을 바꾸지 않는 것은 Orchestrator 결정이다").
+- **Impact:** The decision is attributed to the Orchestrator, but no DECISIONS.md entry records it. `DECISIONS.md` is outside this task's scope.
+- **Fix:** When the Orchestrator copies AD-42..46 into `Docs/DECISIONS.md` (already in the task note), confirm the §11 budget decision and
+  open the developer perf follow-up (AD-44 ①②, byte-identical, verified by `Qa008AiFuzzTests` and `AiPerfSimTests` before and after).
+
+### W-2 — 6/10-asleep timing range is narrower than one observed run
+- **Where:** `ARCHITECTURE.md` §11 reference row, seed 2 Debug "0.089~0.096".
+- **Problem:** The checker's uninstrumented-equivalent run measured 0.125 ms. The ranges come from two runs and the doc says there is ±10% noise.
+- **Impact:** Low. The row is reference only and is not the budget basis.
+- **Fix:** None required. P11 can widen the range when it reports timings.
+
+### W-3 (info) — follow-up ① example must still be proven byte-identical
+The example "이동자의 들어갈 수 있는 이웃이 없으면 바로 `NoCandidate`" is plausible. The developer task must still prove it gives the same
+`StepDecision` as `StepPlanner.Next` in every case, including when the mover is already at the goal. AD-44 already requires the
+fuzz-signature and fingerprint comparison, so no doc change is needed.
+
+## Conclusion
+All required findings are fixed. AC (1)–(6) were confirmed in the first pass. AC (7) is now backed by reproducible numbers. AC (8)
+(no edits outside `Docs/tech/`, follow-ups reported) is met. Verification is `review` only → **COMPLETED**.

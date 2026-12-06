@@ -19,14 +19,15 @@
   "notes": [
     "Docs/tech synced to code (P14 ScreenFlow/UiLayout/UiItems, 028 CameraRig.SafeArea, P08 recruit/inventory order, 027/031 index+stamps); AD-43..46 added; AD-44 PickWanderGoal measured (Release <=0.032 ms/call, step 0.042-0.050 ms ref config) - no code change. Follow-ups in report.",
     "review: CHANGES_REQUESTED — AD-44 pick frequency/share wrong (seed 2 all-awake 1.465 calls/step, ~38% Debug), §11 reference-config basis change unrecorded/contradicts heading, CONV §3 omits SetGuidesEnabled/ResetGuides, CONV §1.4 hook rule vs DistanceField comment. See Reports/review/SPIRITDEPTHS-032.md",
-    "fix 1 (review 032): F-1 AD-44 re-measured per config (deterministic call counts; seed2 all-awake 1.465 picks/step, pick 39%/StepToward 47% Debug; cause = re-pick thrash AD-08/AD-09), follow-ups ordered StepToward far-goal BFS > pick cost; F-2 §11 budget unchanged, all-awake Debug overrun 0.18-0.39 ms recorded, developer perf follow-up to be opened by Orchestrator (byte-identical); F-3 CONV §3 SetGuidesEnabled/ResetGuides; F-4 known hook-comment violation noted; M-1 IC-10f fixed. Developer follow-ups (outside scope): Scripts/UI/README.md says UI Toolkit -> IMGUI (AD-11); DistanceField.JumpGenerationKeepingMarksForTests comment 'below 1' -> 'below current generation'; StatusEffectTests.cs:70-71 stale _Part comment (now covered by InventoryTests.F006_AC03_*, dup per review 010 W-7); UiNames ModalNewRun listed under title comment (is on starter). Orchestrator: copy AD-42..AD-46 + IC-17 SpriteId keep-name to DECISIONS.md."
+    "fix 1 (review 032): F-1 AD-44 re-measured per config (deterministic call counts; seed2 all-awake 1.465 picks/step, pick 39%/StepToward 47% Debug; cause = re-pick thrash AD-08/AD-09), follow-ups ordered StepToward far-goal BFS > pick cost; F-2 §11 budget unchanged, all-awake Debug overrun 0.18-0.39 ms recorded, developer perf follow-up to be opened by Orchestrator (byte-identical); F-3 CONV §3 SetGuidesEnabled/ResetGuides; F-4 known hook-comment violation noted; M-1 IC-10f fixed. Developer follow-ups (outside scope): Scripts/UI/README.md says UI Toolkit -> IMGUI (AD-11); DistanceField.JumpGenerationKeepingMarksForTests comment 'below 1' -> 'below current generation'; StatusEffectTests.cs:70-71 stale _Part comment (now covered by InventoryTests.F006_AC03_*, dup per review 010 W-7); UiNames ModalNewRun listed under title comment (is on starter). Orchestrator: copy AD-42..AD-46 + IC-17 SpriteId keep-name to DECISIONS.md.",
+    "review (fix 1): APPROVED_WITH_WARNINGS — F-1..F-4, M-1, M-2 resolved; W-1 record AD-44 budget decision in DECISIONS.md + open developer perf follow-up; W-2 6/10 timing noise. See Reports/review/SPIRITDEPTHS-032.md"
   ],
   "priority": "high",
   "result": {
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-032",
   "title": "계약 동기화 5: P14·P08·성능 인덱스·028 후속을 계약에 반영 + PickWanderGoal 탐색 한도 결정",
   "verification": [

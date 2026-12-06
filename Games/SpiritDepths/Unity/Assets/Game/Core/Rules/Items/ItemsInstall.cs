@@ -7,13 +7,15 @@ namespace SpiritDepths.Core.Session
 {
     public static partial class RuleSetFactory
     {
-        /// <summary>P09 items module (IC-10g): the knot stat source (400),
-        /// the Throw / Equip / Unequip handlers and the dew and charm item effects. The glow fruits are
+        /// <summary>P09 items module (IC-10g): the knot stat source (400), the revival lamp (Reviver slot), the drop reward
+        /// (KillReward 200), the Throw / Equip / Unequip handlers and the dew and charm item effects. The glow fruits are
         /// Survival's, the ribbon Inventory's.</summary>
         static partial void InstallItems(RuleSet r)
         {
             r.MarkInstalled("items");
             r.StatSources.Add(new KnotStatSource());
+            r.Reviver = new LampReviver();
+            r.KillRewards.Add(new DropReward());
             r.CommandHandlers[CommandKind.Throw] = new ThrowHandler();
             r.CommandHandlers[CommandKind.Equip] = new EquipHandler();
             r.CommandHandlers[CommandKind.Unequip] = new UnequipHandler();

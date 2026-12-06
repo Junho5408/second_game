@@ -22,7 +22,7 @@
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-028",
   "title": "화면 다듬기: 빛 게이지 대비·카메라와 HUD 겹침·버튼 글자 줄바꿈",
   "verification": [

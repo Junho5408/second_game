@@ -17,14 +17,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/"
   ],
   "notes": [
-    "P13 art (creatures/tiles/items/ui.json) + audio (sfx/music.json) + GT/MediaData 21 tests; verify_core PASS 1359; check_meta OK; preview /tmp/claude-0/-home-user/cc7b3717-5b6d-5a7b-8a20-75785ad2e726/scratchpad/p13_preview.png"
+    "P13 art (creatures/tiles/items/ui.json) + audio (sfx/music.json) + GT/MediaData 21 tests; verify_core PASS 1359; check_meta OK; preview /tmp/claude-0/-home-user/cc7b3717-5b6d-5a7b-8a20-75785ad2e726/scratchpad/p13_preview.png",
+    "review: CHANGES_REQUESTED — puddlit reads as DQ Slime (IP), frostbun reads as cat/no breath cloud, flickfinch lacks lightning crest; see Reports/review/SPIRITDEPTHS-015.md"
   ],
   "priority": "high",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "fail"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-015",
   "title": "P13 픽셀아트·소리 데이터 (CONTENT §14)",
   "verification": [

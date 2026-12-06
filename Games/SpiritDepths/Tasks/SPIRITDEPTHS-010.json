@@ -4,7 +4,7 @@
     "F-006 AC-03 전체(꽁꽁 중 UseItem 성공 부분 포함) — P05의 _Part를 여기서 전체 시험(리뷰 007 contract-03)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "76db9aa44e10318150192eea70d971b6065da42d",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-008"
@@ -18,11 +18,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Recruit/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Inventory/"
   ],
-  "notes": [],
+  "notes": [
+    "P08 implemented: verify_core PASS 2081/2081, check_meta OK, check_scope OK. Open: StatusEffectTests.cs _Part comment (review 007 W-5) is outside scope; Recruit uses Ai.Perception (earlier module); Identification category word derived from item names (no Korean literals)."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-010",
   "title": "P08 성장·영입·가방 명령·식별",
   "verification": [

@@ -25,15 +25,17 @@
     "re-review CHANGES_REQUESTED: R-1..R-5, W-3 resolved; R-6 decoder rejects a legal dangling focus (hasted recruit+release → Corrupt, run lost). See Reports/review/SPIRITDEPTHS-012.md",
     "orchestrator: fix pass 2 for re-review R-6 (focus may dangle)",
     "fix pass 2: R-6 focus = handed-out id (1 <= id < nextCreatureId), regression test from probe X-1; candidates and waiting learn member keep the exists rule (TurnEngine stops at a pending choice before anything else runs and GameSession rejects every other command). verify_core 2802/2802, Sim 28/28, check_meta OK, check_scope OK.",
-    "re-review 3 APPROVED_WITH_WARNINGS: R-6 resolved (focus = handed-out id, regression test). verify_core 2802/2802, Sim 28/28, check_meta OK, check_scope OK. Warnings W-1/W-2/W-4/W-5 + contract sync list in Reports/review/SPIRITDEPTHS-012.md"
+    "re-review 3 APPROVED_WITH_WARNINGS: R-6 resolved (focus = handed-out id, regression test). verify_core 2802/2802, Sim 28/28, check_meta OK, check_scope OK. Warnings W-1/W-2/W-4/W-5 + contract sync list in Reports/review/SPIRITDEPTHS-012.md",
+    "QA FIX_REQUIRED: all acceptance criteria pass; 3 save-decoder range defects on edited/damaged saves - BUG-1 (Medium) creature level unbounded, int.Max loads Ok then GameHost.Submit throws OverflowException; BUG-2 (Low) nextCreatureId int.Max wraps ids negative, next save Corrupt; BUG-3 (Low) negative times/light out of 0..500/perm<0/stack>stackMax/boss phase not 1..2/maxFloor>10 load Ok. Repro: Qa012BugReproTests (18) + EveryLeaf (1) fail until fixed (verify_core 2870/2889). Sim 31/31. See Reports/qa/SPIRITDEPTHS-012.md"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
+    "qa": "fail",
     "review": "pass"
   },
   "retry_count": 2,
-  "status": "QA",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-012",
   "title": "P10 보스·저장·기록",
   "verification": [

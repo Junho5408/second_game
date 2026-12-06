@@ -62,12 +62,14 @@
 ### 1.8 이벤트
 
 - 상태를 바꾼 **뒤** 이벤트를 낸다. 값 필드는 "그 뒤 값"(`HpAfter` 등). 상태 변화 없이 내는 이벤트는 `CommandRejected`·`LogLine`·`AutoStopped`·`VisionChanged`뿐.
+  - **유일한 순서 예외 — `AttackResolved`(AD-36, 리뷰 007 D-1 승인)**: 명중한 피해의 `AttackResolved`는 그 피해의 `HpChanged` **바로 앞**에 낸다(그래야 피해 줄·"상성" 문구가 리스너 결과 — "꾸벅잠이 풀렸다"·AI "!"·보스 페이즈 전환 — 보다 먼저 기록·재생된다, ARCHITECTURE §5). 값 필드는 그래도 "그 뒤 값"이다: `HpAfter` = 그 피해 뒤 HP(= max(0, 앞 HP − Damage), `ApplyDamage`가 min(amount, HP)만 빼므로 언제나 실제 값). 빗나감·위력 0은 HP가 바뀌지 않으므로 예외가 아니다. 다른 이벤트에 이 예외를 넓히려면 계약 변경.
 - 이벤트 클래스·필드 순서는 계약(IC-05). 새 사건 종류가 필요하면 계약 변경 요청.
 - Runtime이 필요로 하는 연출 정보(범위 칸, 비행 경로)는 이벤트에 실어 보낸다 — Runtime이 규칙을 다시 계산하지 않게.
 
 ### 1.9 성능 (ARCHITECTURE §11)
 
-- 턴 루프·AI·시야·경로 같은 뜨거운 경로에서 LINQ·람다 캡처 할당·박싱·문자열 결합 금지. 재사용 버퍼는 `World`가 가진다.
+- 턴 루프·AI·시야·경로 같은 뜨거운 경로에서 LINQ·람다 캡처 할당·박싱·문자열 결합 금지. 재사용 버퍼는 `World`가 가진다 — BFS는 `World.PathBuffer`(IC-07, AD-38: 재진입 불가, 계산 도중의 정책 콜백에서 쓰지 않음).
+- 시각 단계(`ITimePhase.Run`)는 소수 시각에도 불린다: 정수 턴 작업은 `t.IsWhole`을 먼저 보고, 할 일이 없는 시각에는 할당 없이 돌아간다(IC-08 호출 규칙, AD-42).
 - 시야는 캐시(위치·`TileGrid.Version`이 바뀔 때만 다시 계산). 야생의 "보인다"는 파티원 시야로 판정(AD-14).
 
 ## 2. Core 시험 (`Assets/Game/Tests/EditMode/Core/`)
@@ -95,8 +97,8 @@
 - 정적 상태: `GameApp.Current`(시험 접근점)만 허용. 그 밖 static 가변 필드 금지(글꼴도 정적 캐시 없이 `UiRoot`가 가짐).
 - **`UnityEngine`·`System`과 겹치는 타입 이름 금지(AD-20)**: Runtime 파일은 보통 `using System; using UnityEngine;`와 Core 네임스페이스를 함께 쓰므로 `Grid`·`AppContext`·`Event`·`Light`·`Time`·`Random`·`Object`·`Cursor`·`Debug` 같은 이름의 타입을 Core·Runtime에 만들지 않는다(CS0104). 이미 있는 Core 이름과 Unity 이름이 부딪히면 그 파일에서 별칭을 쓴다. 파괴는 `MonoBehaviour` 안에서 상속된 `Destroy(…)`, 그 밖(시험·정적 메서드·일반 클래스)에서는 `UnityEngine.Object.Destroy(…)`로 쓴다(맨 `Object`는 `System.Object`와 CS0104, W2-03).
 - 씬·프리팹 YAML 금지. 오브젝트는 코드로 만든다. `Bootstrap.cs`는 템플릿에 `GameApp.Boot(AppOptions.Default())` 한 줄만 추가(P12). 앱을 만드는 길은 `GameApp.Boot` 하나(IC-18).
-- 입력: 레거시 Input Manager만, 읽는 곳은 `InputReader` 하나(`InputFrame`으로 넘김). `com.unity.inputsystem` 쓰지 않음.
-- UI: **IMGUI, 코드로 구성**(AD-11 개정). `OnGUI`는 `UiRoot` 하나뿐이고 `UiItem` 목록을 그리기만 한다. 화면·HUD·창은 `IUiLayer.Build`에서(= `OnGUI` 밖, `UiRoot.Refresh` 때) 항목을 만든다. `GUILayout` 금지 — 사각형은 `UiLayout`(P14) 순수 함수에서. 버튼 동작은 `UiItem.OnClick` 하나이고 실행 경로는 `UiRoot.Click(name)` 하나다(OnGUI의 `GUI.Button`은 이름만 기억하고 다음 `ProcessFrame` 처음에 `Click(name)` — `OnGUI` 안에서 항목 목록을 바꾸지 않음, IC-18). 스타일은 `UiItem.Style` 번호 + `UiRoot.Skin`(`IUiSkin`, AD-32). 항목 `Name`은 IC-18 표(시험이 찾음). 문자열은 상태가 바뀔 때만 다시 만든다. UI Toolkit(`UIDocument`·`PanelSettings`·UXML·USS)은 쓰지 않는다.
+- 입력: 레거시 Input Manager만, 읽는 곳은 `InputReader` 하나(`InputFrame`으로 넘김). `com.unity.inputsystem` 쓰지 않음. 런이 끝나면(`SessionState.RunEnded`) 게임 키·클릭·창 키를 Core에 보내지 않는다(`InputMapper.AcceptsGameInput`, AD-41).
+- UI: **IMGUI, 코드로 구성**(AD-11 개정). `OnGUI`는 `UiRoot` 하나뿐이고 `UiItem` 목록을 그리기만 한다. 화면·HUD·창은 `IUiLayer.Build`에서(= `OnGUI` 밖, `UiRoot.Refresh` 때) 항목을 만든다. `GUILayout` 금지 — 사각형은 `UiLayout`(P14) 순수 함수에서. 버튼 동작은 `UiItem.OnClick` 하나다. OnGUI의 `GUI.Button`은 눌린 **항목을 기억만** 하고(`UiRoot.Press`) 다음 `ProcessFrame` 처음에 `UiRoot.RunPendingPress()`가 실행한다(W3-08 — 항목이 다시 만들어졌으면 이름·종류·사각형·글자가 같은 항목, 그래서 이름 없는 버튼도 동작). 시험은 `UiRoot.Click(name)`(이름 있는 버튼)이나 `Press` + 프레임으로 같은 길을 쓴다. `OnGUI` 안에서 항목 목록을 바꾸지 않는다(IC-18). 스타일은 `UiItem.Style` 번호 + `UiRoot.Skin`(`IUiSkin`, AD-32). 항목 `Name`은 IC-18 표(시험이 찾음). 문자열은 상태가 바뀔 때만 다시 만든다. UI Toolkit(`UIDocument`·`PanelSettings`·UXML·USS)은 쓰지 않는다.
 - `Physics`·`Physics2D`·Collider·Rigidbody 금지. 칸 ↔ 화면 변환은 `BoardView` 한 곳.
 - `Resources.Load`는 `ContentBoot`·`SpriteBank`·`SoundBoard`에서만. 만든 `Texture2D`·`Sprite`·`AudioClip`·`Font`(KoreanFont)는 만든 컴포넌트가 `OnDestroy`에서 `Destroy`. 스킨 텍스처·`GUIStyle`은 `IUiSkin` 구현이 `OnGUI` 안에서 처음 만들고 `Release()`에서 놓는다 — `Release()`는 `UiRoot`가 `OnDestroy`와 스킨 교체 때 부른다(AD-32).
 - 소리: `AudioSource`는 `SoundBoard`만 만든다. 소리 실패(장치 없음·합성 예외)는 조용히 무음으로(경고 한 번).

@@ -348,7 +348,7 @@ P02의 `GT/ContentData/` 시험은 여기에 더해 CONTENT 표의 대표값을 
 
 | 키 | 값 | 비고 |
 |---|---|---|
-| `run` | `{seed, starter, result, cause, maxFloor, finalAllies}` | result `"none"`/`"victory"`/`"defeat"`, finalAllies = 종 ID 배열. **cause = 사인 문장 그대로**(`RunInfo.DeathCause`, 예 `"흙강아지 · 기본 공격"`, 살아 있음·승리 → null). Session이 런이 끝난 단계 끝에 `Texts.DeathCause`로 만든다(AD-35). 구조화 사인(`DeathRecord`)은 넣지 않는다 — 아래 "저장하지 않는 것" |
+| `run` | `{seed, starter, result, cause: string\|null, maxFloor, finalAllies}` | result `"none"`/`"victory"`/`"defeat"`(`abandon`은 호스트 기록만 — 월드에 쓰지 않음), finalAllies = 종 ID 배열. **cause = 사인 문장 그대로**(`RunInfo.DeathCause`, 예 `"흙강아지 · 기본 공격"`, 살아 있음·승리 → null — 그래서 **진행 중 저장에서는 언제나 null**). Session이 런이 끝난 단계 끝에 `Texts.DeathCause`로 만든다(AD-35). 구조화 사인(`DeathRecord`)은 넣지 않는다 — 아래 "저장하지 않는 것" |
 | `now` | int | 현재 시각(Quarters) |
 | `timeEventsDoneAt` | int | |
 | `nextCreatureId` | int | |
@@ -369,8 +369,8 @@ P02의 `GT/ContentData/` 시험은 여기에 더해 CONTENT 표의 대표값을 
 
 ```text
 DECK        = {"cards": [[id, weight, remaining], …], "draws": int, "refills": int}      // 카드 = 정의 순서
-ITEMDECKS   = {"category": DECK, "kinds": [{"category": "dew", "deck": DECK}, …]}        // categoryDeck 순서
-GEN         = {"roomDecks": [{"region": id, "deck": DECK}], "specialDeck": DECK,
+ITEMDECKS   = {"category": DECK|null, "kinds": [{"category": "dew", "deck": DECK}, …]}        // categoryDeck 순서
+GEN         = {"roomDecks": [{"region": id, "deck": DECK}], "specialDeck": DECK|null,
                "trapDecks": [{"region": id, "deck": DECK}], "genDecks": ITEMDECKS,
                "guarantees": [{"bundle": int, "item": id, "remaining": int}],             // 묶음·아이템 정의 순서. bundle = item_decks.json bundles의 0부터 인덱스
                "lampFloor": int, "lampPlaced": bool}
@@ -382,7 +382,7 @@ FLOOR       = {"number", "region", "kind": "normal"|"boss", "testRoom": bool, "w
                "traps": [{"x", "y", "trap", "hidden"}], "piles": [{"x", "y", "stacks": [{"item", "count"}]}],  // 더미 아래 → 위
                "arrival": [x, y], "stairsDown": [x, y]|null, "bossStairs": [x, y]|null,
                "spawnDeck": DECK|null, "initialWilds", "arrivalTime", "respawn": bool, "respawnsDone",
-               "diagnostics": {"attempts", "rooms": [{"x","y","w","h","type","role"}], "deckDraws": [[key, n], …], "secretExtraKnots",
+               "diagnostics": {"attempts", "rooms": [{"x","y","w","h","type": id|null,"role"}], "deckDraws": [[key, n], …], "secretExtraKnots",
                                "placements": [{"x","y","item","source"}]}}
 CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "summon": bool, "element", "level", "exp", "hp",
                "x", "y", "next", "perm": [hp, atk, def], "knot": id|null, "moves": [id|null, …],
@@ -396,6 +396,8 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 
 - **보장 키**: 메모리의 `GenState.GuaranteeRemaining` 키는 `"<묶음>:<아이템 ID>"`(묶음 = 0부터 인덱스, `internal GenState.SetGuarantee(bundle, itemId, n)`로 씀). JSON은 이 키를 `bundle`·`item`으로 나눠 쓴다.
 - **두뇌 ID는 저장하지 않는다**: `CREATURE`에 `"brain"` 키가 없다. `Creature.BrainId`는 `side`·`boss`에서 계산되는 속성이다(`"hero"`/`"ally"`, 야생은 boss면 `"boss"` 아니면 `"wild"` — IC-07).
+- **null 가능 값(리뷰 021 W-01)** — 일반 규칙 "없는 값 = null"을 명시한 것: `run.cause`(진행 중·승리), `gen.specialDeck`·ITEMDECKS `category`(덱을 준비하지 않은 월드 — 빈 월드·`ScenarioBuilder` 월드, `GenState`/`ItemDeckState`의 "null = 아직 준비 안 됨"), `diagnostics.rooms[].type`(생성기는 null을 쓰지 않는다 — 입구·출구 `"room_empty"`, 비밀 `"room_secret"`, AD-39. null은 시험·디코더가 만든 `RoomInfo`뿐). 디코더(P10)는 이 값들의 null을 그대로 되돌린다.
+- **`diagnostics.deckDraws` 키**(IC-07 `FloorDiagnostics.DeckDraws`): `"roomDeck"`·`"trapDeck"`(그 층 지역의 덱), `"specialDeck"`, `"genCategory"`, `"genKind:<category>"`(categoryDeck의 분류마다, 0 포함). 보스 층·임시 층은 빈 배열. P11 Sim 보고가 이 이름을 읽는다.
 - `pending.learnWaiting` = `PendingState.LearnWaiting`(배우기 선택 대기). `CurrentLearn`은 이것이 true이고 큐가 비지 않을 때만 `learnQueue[0]`.
 
 타일 글자: `#` Wall · `.` Floor · `+` Door · `"` TallGrass · `,` ShortGrass · `~` Water · `<` StairsUp · `>` StairsDown · `S` SecretDoor(숨김) · `*` Spring · `o` SpringDry · `:` Ash.

@@ -5,6 +5,7 @@
 > 값은 CONTENT_SPECS가 기준이다. 여기의 예시 값은 형식 설명용이며, 표와 다르면 CONTENT_SPECS를 따른다.
 > **계약 동기화 5(SPIRITDEPTHS-032)**: DS-20 "저장하지 않는 것"에 `World.PathBuffer`(AD-38)·칸별 생물 색인과 시험 훅(AD-43)을, `CREATURE`의 야생 AI 필드가 동료에서는 기본값임(영입 초기화, AD-46·IC-10e)을 적었다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
 > **계약 동기화 6(SPIRITDEPTHS-036)**: DS-20 "저장하지 않는 것"에 `World.PathBuffer`의 지형·막힌 칸 스냅숏과 그 시험 훅(SPIRITDEPTHS-033, AD-50)을 적었다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
+> **계약 동기화 7(SPIRITDEPTHS-039)**: 승인된 P10(SPIRITDEPTHS-012, 리뷰 012)에서 DS-20 `floor` null 조건(W-4)과 디코더가 거부하는 값 목록(R-1·R-2·R-6), DS-21 `winsByStarter` 뒤쪽 Id·읽기 실패 목록·`recent` 자르기를 옮겼다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
 
 ## DS-0 공통 규칙 (모든 콘텐츠 파일)
 
@@ -363,7 +364,7 @@ P02의 `GT/ContentData/` 시험은 여기에 더해 CONTENT 표의 대표값을 
 | `gen` | GEN | 아래 |
 | `dropDecks` | ITEMDECKS | 아래 |
 | `pending` | `{"learnQueue": [{"member","move"}], "learnWaiting": bool, "item": ITEMCHOICE·null}` | |
-| `floor` | FLOOR·null | 층이 없는 월드(빈 월드) → `null` |
+| `floor` | FLOOR·null | 층이 없는 월드(빈 월드) → `null`. **null은 `creatures`가 빈 배열일 때만**(생물은 층 위에만 있다 — 디코더가 거부, 리뷰 012 W-4) |
 | `creatures` | [CREATURE] | Id 오름차순 (현재 층의 살아 있는 생물 전부, 파티 포함) |
 | `log` | `[{"t": int, "c": "<category>", "text": "…"}]` | 최근 100줄, 오래된 것 먼저 |
 
@@ -401,6 +402,12 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 - **두뇌 ID는 저장하지 않는다**: `CREATURE`에 `"brain"` 키가 없다. `Creature.BrainId`는 `side`·`boss`에서 계산되는 속성이다(`"hero"`/`"ally"`, 야생은 boss면 `"boss"` 아니면 `"wild"` — IC-07).
 - **null 가능 값(리뷰 021 W-01)** — 일반 규칙 "없는 값 = null"을 명시한 것: `run.cause`(진행 중·승리), `gen.specialDeck`·ITEMDECKS `category`(덱을 준비하지 않은 월드 — 빈 월드·`ScenarioBuilder` 월드, `GenState`/`ItemDeckState`의 "null = 아직 준비 안 됨"), `diagnostics.rooms[].type`(생성기는 null을 쓰지 않는다 — 입구·출구 `"room_empty"`, 비밀 `"room_secret"`, AD-39. null은 시험·디코더가 만든 `RoomInfo`뿐). 디코더(P10)는 이 값들의 null을 그대로 되돌린다.
 - **`diagnostics.deckDraws` 키**(IC-07 `FloorDiagnostics.DeckDraws`): `"roomDeck"`·`"trapDeck"`(그 층 지역의 덱), `"specialDeck"`, `"genCategory"`, `"genKind:<category>"`(categoryDeck의 분류마다, 0 포함). 보스 층·임시 층은 빈 배열. P11 Sim 보고가 이 이름을 읽는다.
+- **디코더가 거부하는 값(P10, 리뷰 012 R-1·R-2·R-6 — 전체 목록과 이유는 IC-14b "월드 불변식 검사")**: 위 형식에 맞아도 아래는 `LoadError.Corrupt`다.
+  - `floor.width`·`height`가 콘텐츠의 가장 큰 층(일반 지도·보스 지도)보다 큼, `tiles`·`remembered` 행 수·길이가 다름(격자를 만들기 전에 검사), `floor.number`가 1..floors.json 층 수 밖, `run.maxFloor` < `floor.number`, `run.result` = `"abandon"`.
+  - `floor`가 null인데 생물이 있음, 생물이 격자 밖·지나갈 수 없는 칸·다른 생물과 같은 칸, `next` < `now`, `aiGoal`·`lastSeen`이 격자 밖, 생물 `id`가 오름차순이 아님.
+  - 층이 있고 `run.result` = `"none"`인데 `party.hero`가 null.
+  - `pending.item`의 `{"creature": id}` 후보가 `creatures`에 없음, `learnWaiting` true인데 큐가 비었거나 큐 맨 앞이 `creatures`의 주인공·동료가 아님.
+  - `learnQueue[].member`·`lastHeroTarget`·`party.focus`가 1..`nextCreatureId`−1 밖. 이 셋은 **지금 없는 생물의 Id여도 된다**(나눠 준 Id면 됨 — `focus`는 다음 정수 시각에 해제되기 전 저장일 수 있음, R-6).
 - `pending.learnWaiting` = `PendingState.LearnWaiting`(배우기 선택 대기). `CurrentLearn`은 이것이 true이고 큐가 비지 않을 때만 `learnQueue[0]`.
 
 타일 글자: `#` Wall · `.` Floor · `+` Door · `"` TallGrass · `,` ShortGrass · `~` Water · `<` StairsUp · `>` StairsDown · `S` SecretDoor(숨김) · `*` Spring · `o` SpringDry · `:` Ash.
@@ -425,8 +432,8 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
   "guidesSeen": ["G01", "G02"], "guidesEnabled": true,
   "settings": { "bgmVolume": 80, "sfxVolume": 80, "fastMoves": false, "fullscreen": false } }
 ```
-- `recent` 최대 10, 새 것 먼저. result에 `"abandon"`(포기) 포함. `guidesSeen`은 G 번호 순. `winsByStarter`는 스타터 순서(sparknut, puddlit, frostbun)로 세 종 항상(0 포함).
-- `profileVersion` ≠ 1이거나 읽기 실패 → 새 프로필로 시작(기록 파일은 덮어씀 — v1 범위).
+- `recent` 최대 10, 새 것 먼저. result에 `"abandon"`(포기) 포함. `guidesSeen`은 G 번호 순. `winsByStarter`는 스타터 순서(sparknut, puddlit, frostbun)로 세 종 항상(0 포함), 그 뒤에 승리가 있는 그 밖의 Id를 서수 순(P10 `ProfileCodec`). `seed`는 0..4294967295.
+- `profileVersion` ≠ 1이거나 읽기 실패 → 새 프로필로 시작(기록 파일은 덮어씀 — v1 범위). 읽기 실패 = JSON 아님·키 없음·종류가 다름·같은 스타터 두 번·음수(횟수·승리·층)·음량 0..100 밖·`result`가 없거나 `"none"`·`level` < 1·`seed` 범위 밖. `recent`가 10보다 길면 오류가 아니라 앞(새 것) 10개만 읽는다(IC-14b "ProfileCodec 규칙").
 
 ---
 

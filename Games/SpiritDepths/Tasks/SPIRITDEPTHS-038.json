@@ -1,0 +1,37 @@
+{
+  "acceptance_criteria": [
+    "W-1: a test fails if BagFull is checked before the same-kind check (mutation shown in report)",
+    "W-2: LastSeen asserted at both Submit and RecruitRules level",
+    "W-3: F017_AC12 hidden state compared with a generation reference, not a second session",
+    "W-4: checker self-test covers unreachable-from-entrance and off-ring door; condition 2 walk confined to room cells",
+    "W-6: checker tests + 1-3 seed check in an unwrapped non-Explicit file compiled by Unity",
+    "W-5: no Assert.IsInstanceOf in Core tests; no production code changed; verify_core and Sim filter pass"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [],
+  "description": "Review 037 (Reports/review/SPIRITDEPTHS-037.md) warnings W-1..W-6, test-only. W-1 KnotTests: full bag with sturdy stack at 20, hero wears sturdy -> Equip InvalidItemTarget (same-kind before BagFull, R-022) + different worn kind -> BagFull. W-2 RecruitTests F-008 AC-12a: assert LastSeen==(1,1) after Submit + a RecruitRules-level LastSeen check after a failed recruit of a fleeing wild. W-3 TrapTests F017_AC12: compare against a generation reference (GenPreview/GenFixtures as F-011 AC-02) or assert all traps Hidden and secret-door count equals generator's. W-4/W-6 SecretRoomEscape: move Escape/Walk/Inside into an internal test helper, move SecretRoomEscapeCheckTests to an unwrapped non-Explicit Gen/SecretRoomEscapeTests.cs (+1-3 seed generated-floor check, AD-22), add doorCutOff case (unreachable from entrance) and an off-ring door case; restrict condition-2 walk to Inside(room) cells. W-5 CharmTests: replace Assert.IsInstanceOf with as + IsNotNull. Also: StatusEffectTests.cs:70-71 stale _Part comment -> 'tested in full by P08 (SPIRITDEPTHS-010)'. Production code must not change.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Items/KnotTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Items/CharmTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Recruit/RecruitTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Traps/TrapTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Status/StatusEffectTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Gen/SecretRoomEscapeSimTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Gen/SecretRoomEscapeTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Gen/SecretRoomEscapeCheck.cs"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-038",
+  "title": "시험 후속: 리뷰 037 W-1~W-6 (매듭 검사 순서·LastSeen·함정 기준·비밀방 검사기)",
+  "verification": [
+    "core-tests",
+    "review",
+    "unity-editmode"
+  ]
+}

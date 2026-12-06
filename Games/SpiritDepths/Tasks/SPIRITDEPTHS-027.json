@@ -1,0 +1,37 @@
+{
+  "acceptance_criteria": [
+    "World.CreatureAt가 O(1)(칸별 색인), 모든 위치 변경 경로에서 색인이 일관됨을 시험(무작위 조작 1만 회 뒤 선형 탐색 결과와 동일)",
+    "야생 10마리 각성 상태 40×30 실제 층에서 한 걸음 평균 ≤ 0.2ms(Release) 측정 보고, Debug 수치도 보고. 미달이면 원인·추가안 보고",
+    "동작 불변: 전체 Core 시험 통과, 같은 시드·명령의 지문·이벤트 동일(기존 결정성 시험), 색인은 WorldJson에 나타나지 않음",
+    "주석 정리: ITimePhase.cs의 '(hero fainted)' → 'w.Run.Ended — 패배·승리(AD-35)', IStatusBehaviour.cs의 'Deviation from IC-10b (reported)' 문장 삭제"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-008"
+  ],
+  "description": "P06 보고: 깨어 있는 야생 10마리일 때 한 걸음 0.28~0.81ms(40×30 실제 층), 1.35~2.6ms(78×38 개방 방), Debug — ARCH §11 목표 0.2ms 초과. 원인: World.CreatureAt O(n) 선형 탐색이 MovePolicy에서 BFS 칸마다 호출(약 절반), 먼 목표 BFS를 매 턴 재계산. 1) World에 칸별 생물 색인(internal, 이동·추가·제거·SetSide·RestoreParty에서 갱신, 지문·세이브 무관) 2) 필요하면 목표별 거리장 캐시(격자·점유 버전으로 무효화) — 결과는 공통 약속 1~3단계와 완전히 같아야 함. Release·Debug 모두 측정 보고. 동작 불변(전체 시험·지문).",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Core/State/World.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/State/Creature.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Movement/",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Map/StepPlanner.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Map/DistanceField.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/State/ITimePhase.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Status/IStatusBehaviour.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/State/CreatureIndexTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Movement/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-027",
+  "title": "성능: 칸별 생물 색인(O(1) CreatureAt)과 이동 경로 비용 절감",
+  "verification": [
+    "core-tests",
+    "review"
+  ]
+}

@@ -372,8 +372,11 @@ namespace SpiritDepths.Tests.Save
             AssertCorrupt(EditedSave(Rich(), "party.focusUnseen", N(unseen)), "FocusPhase would have released the focus");
 
             int waits = Db.Balance.Get("investigateWaits");
+            // Review 012 R-7: no upper bound — sourceless hits at the goal push the count past the limit in play (SaveRangeFuzzTests).
             Assert.IsTrue(Load(EditedSave(Rich(), "creatures[2].investigateWaits", N(waits))).Ok, "waits counted up to the limit load");
-            AssertCorrupt(EditedSave(Rich(), "creatures[2].investigateWaits", N(waits + 1)), "waits past the limit");
+            Assert.IsTrue(Load(EditedSave(Rich(), "creatures[2].investigateWaits", N(waits + 1))).Ok, "waits past the limit load");
+            Assert.IsTrue(Load(EditedSave(Rich(), "creatures[2].investigateWaits", "1000000")).Ok, "a large count loads");
+            AssertCorrupt(EditedSave(Rich(), "creatures[2].investigateWaits", "-1"), "a negative count");
 
             long flee = 12 + 4L * Db.Balance.Get("traitFleeTurns");
             Assert.IsTrue(Load(EditedSave(Rich(), "creatures[2].fleeUntil", N(flee))).Ok, "a flee started now loads");

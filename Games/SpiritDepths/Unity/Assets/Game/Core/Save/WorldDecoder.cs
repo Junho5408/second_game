@@ -626,8 +626,11 @@ namespace SpiritDepths.Core.Save
                 cr.ForcedMoveId = forced;
                 cr.AiGoal = PosOrNull(grid, c, "aiGoal");
                 cr.LastSeen = PosOrNull(grid, c, "lastSeen");
-                // WildBrain counts waits up to balance.investigateWaits and leaves 살핌 at the next turn.
-                cr.InvestigateWaits = IntIn(c, "investigateWaits", 0, Math.Max(0, _db.Balance.Get("investigateWaits")));
+                // Lower bound only (review 012 R-7): a sourceless hit (burn tick, trap) makes a wild at its 살핌 goal hunt with goal
+                // and count kept (Perception.BecomeHunting, F-010 AC-16); its next turn investigates the same goal and counts one
+                // more wait without the cap check (WildBrain), so the count passes balance.investigateWaits. The brain only
+                // compares it with >=.
+                cr.InvestigateWaits = IntAtLeast(c, "investigateWaits", 0);
                 // AiOnDamageListener: w.Now + traitFleeTurns, kept after it passed until the brain clears it.
                 long fleeMax = (long)w.Now.Quarters + (long)_db.Balance.Get("traitFleeTurns") * GameTime.QuartersPerTurn;
                 cr.FleeUntil = TimeOrNull(c, "fleeUntil", 0, (int)Math.Min(int.MaxValue, Math.Max(0L, fleeMax)));

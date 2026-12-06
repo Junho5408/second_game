@@ -13,11 +13,13 @@
     "Games/SpiritDepths/Docs/design/CONTENT_SPECS.md",
     "Games/SpiritDepths/Docs/design/FEATURE_SPECS.md"
   ],
-  "notes": [],
+  "notes": [
+    "CONTENT §13.2 rule 9 sealed search + QA bounds (streak<=5, interval<=52), §13.4 049 design measurement + knobs, F-025 AC-07/AC-08"
+  ],
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-049",
   "title": "기준 봇 §13.2 9번: 닫힌 비밀 방에서 Search 반복 해소 (045 QA 실패)",
   "verification": [

@@ -118,6 +118,62 @@ namespace SpiritDepths.Tests.Bot
             CollectionAssert.AreEqual(a.FloorDurations, b.FloorDurations);
         }
 
+        // ---- R-4: the Recorder's §13.1 inputs on real runs ----
+
+        /// <summary>The first seed in 1..<paramref name="maxSeed"/> whose bot run with <paramref name="starter"/> matches.</summary>
+        private static BotRunResult FirstRun(string starter, uint maxSeed, Func<BotRunResult, bool> match)
+        {
+            RuleSet rules = RuleSetFactory.CreateDefault();
+            for (uint seed = 1; seed <= maxSeed; seed++)
+            {
+                BotRunResult r = BotRunner.Run(Db, rules, seed, starter);
+                if (match(r)) return r;
+            }
+            Assert.Fail("no " + starter + " seed in 1.." + maxSeed + " matches");
+            return null;
+        }
+
+        [Test]
+        public void Recorder_AVictoryRun()
+        {
+            BotRunResult r = FirstRun("puddlit", 80, x => x.Result == RunResult.Victory);
+
+            Assert.AreEqual(10, r.FloorReached);
+            Assert.IsTrue(r.ReachedBoss1);
+            Assert.IsTrue(r.Boss1Won);
+            Assert.IsNotNull(r.Boss1EntryLevel);
+            Assert.IsNotNull(r.Boss2EntryLevel);
+            Assert.GreaterOrEqual(r.Boss2EntryLevel.Value, r.Boss1EntryLevel.Value);
+            Assert.IsNotNull(r.Boss2EntryLight);
+            Assert.AreEqual(8, r.FloorDurations.Count, "normal floors 1–4 and 6–9; the boss floors are not counted");
+            for (int i = 0; i < r.FloorDurations.Count; i++) Assert.IsTrue(r.FloorDurations[i] > GameTime.Zero, "floor " + i);
+            Assert.IsNull(r.DeathFloor);
+            Assert.IsTrue(r.EndTime > GameTime.Zero);
+        }
+
+        [Test]
+        public void Recorder_ADefeatRunPastFloorOne()
+        {
+            BotRunResult r = FirstRun("frostbun", 80, x => x.Result == RunResult.Defeat && x.FloorReached >= 2 && x.FloorReached <= 4);
+
+            Assert.AreEqual(r.FloorReached, r.DeathFloor, "a bot never goes back up: it dies on the deepest floor");
+            Assert.AreEqual(r.FloorReached - 1, r.FloorDurations.Count, "one duration per normal floor left behind");
+            Assert.IsFalse(r.ReachedBoss1);
+            Assert.IsFalse(r.Boss1Won);
+            Assert.IsNull(r.Boss1EntryLevel);
+            Assert.IsNull(r.Boss2EntryLevel);
+            Assert.IsNull(r.Boss2EntryLight);
+        }
+
+        [Test]
+        public void Recorder_AFloorOneDefeat()
+        {
+            BotRunResult r = FirstRun("sparknut", 40, x => x.Result == RunResult.Defeat && x.FloorReached == 1);
+
+            Assert.AreEqual(1, r.DeathFloor);
+            CollectionAssert.IsEmpty(r.FloorDurations);
+        }
+
         [Test]
         public void Runner_LimitsStopTheRunWithoutAResult()
         {
@@ -198,6 +254,32 @@ namespace SpiritDepths.Tests.Bot
             Assert.AreEqual(0, s.Find("death_share:2").ValueTenths);
             Assert.IsNull(s.Find("death_share:5"), "boss floors are not in the normal-floor table");
             Assert.IsNull(s.Find("death_share:10"));
+
+            // Per starter (review 013 W-4): sparknut's one death is on floor 3, puddlit's two on floors 6 and 1.
+            Assert.AreEqual(1000, s.Find("death_share:sparknut:3").ValueTenths);
+            Assert.IsFalse(s.Find("death_share:sparknut:3").Pass);
+            Assert.AreEqual(0, s.Find("death_share:sparknut:1").ValueTenths);
+            Assert.AreEqual(500, s.Find("death_share:puddlit:1").ValueTenths);
+            Assert.AreEqual(500, s.Find("death_share:puddlit:6").ValueTenths);
+            Assert.AreEqual(0, s.Find("death_share:puddlit:2").ValueTenths);
+            Assert.IsTrue(s.Find("death_share:puddlit:2").Pass);
+            Assert.IsNull(s.Find("death_share:puddlit:5"));
+            Assert.AreEqual(500, s.Find("floor1_death_gap").ValueTenths, "50% − 0%");
+            Assert.IsFalse(s.Find("floor1_death_gap").Pass);
+
+            // Verdicts against the §13.1 bounds.
+            Assert.IsFalse(s.Find("boss1_reach").Pass, "50% < 75%");
+            Assert.IsTrue(s.Find("boss1_win").Pass);
+            Assert.IsTrue(s.Find("win_time_median").Pass);
+            Assert.IsTrue(s.Find("floor_time_median").Pass);
+            Assert.IsTrue(s.Find("boss1_level_median").Pass);
+            Assert.IsTrue(s.Find("boss2_level_median").Pass);
+            Assert.IsTrue(s.Find("boss1_allies_mean").Pass);
+            Assert.IsTrue(s.Find("boss2_allies_mean").Pass);
+            Assert.IsFalse(s.Find("light_zero_rate").Pass, "25% > 15%");
+            Assert.IsTrue(s.Find("dim_no_fruit_rate").Pass);
+            Assert.IsTrue(s.Find("boss2_light_median").Pass);
+            Assert.IsFalse(s.Find("death_share:1").Pass, "33.3% > 25%");
             Assert.IsFalse(s.AllPass);
         }
 

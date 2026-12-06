@@ -157,6 +157,24 @@ namespace SpiritDepths.Tests.Guides
             CollectionAssert.AreEqual(new[] { "G01", "G02", "G06", "G12" }, Guides(r));
         }
 
+        /// <summary>Review 013 W-2: the step that ends the run triggers nothing (G12 / G01 would only be used up on the result
+        /// screen) and records nothing.</summary>
+        [Test]
+        public void F021_TheRunEndingStepTriggersNoGuide()
+        {
+            ScenarioBuilder b = B().Room(5, 5).Roll(1, 100);
+            b.Hero("sparknut", 1, 1, 1).Hp(1);
+            b.Put("clodpup", 1, Side.Wild, 2, 1).Ai(WildAiState.Hunting).Moves();
+            var store = new MemorySaveStore();
+            GameHost h = GameHost.Attach(b.Build(), store);
+
+            StepResult r = h.Submit(Command.Wait());
+
+            Assert.IsTrue(h.Session.World.Run.Ended, "premise: F-001 AC-05 defeat in this step");
+            CollectionAssert.IsEmpty(Guides(r));
+            CollectionAssert.IsEmpty(h.Profile.GuidesSeen);
+        }
+
         [Test]
         public void F021_TrackerWithoutASessionDoesNothing()
         {
@@ -235,7 +253,22 @@ namespace SpiritDepths.Tests.Guides
         }
 
         [Test]
-        public void G04_ABossOrSummonDoesNotCount()
+        public void G04_ABossDoesNotCount()
+        {
+            ScenarioBuilder b = B().Room(15, 12).Floor(5).Bag("bond_ribbon", 1);
+            b.Hero("hearthtail", 8, 10, 10);
+            b.Put("moundmother", 1, Side.Wild, 10, 7).Hp(10).Ai(WildAiState.Sleeping).Next(1000);
+            GameSession s = b.Build();
+            Assert.IsTrue(s.World.IsPartyVisible(new Pos(10, 7)), "premise: the weak boss is in sight");
+
+            IReadOnlyList<string> ids = GuideConditions.Evaluate(null, s, Step(s));
+
+            CollectionAssert.Contains(ids, "G01", "premise: a wild in sight");
+            CollectionAssert.DoesNotContain(ids, "G04");
+        }
+
+        [Test]
+        public void G04_ASummonDoesNotCount()
         {
             ScenarioBuilder b = B().Room(9, 5).Bag("bond_ribbon", 1);
             b.Hero("sparknut", 1, 1, 1);

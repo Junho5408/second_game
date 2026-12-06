@@ -27,6 +27,19 @@ namespace SpiritDepths.Core.Map
         private readonly int[] _mark;
         private int _gen;
 
+        // ---- terrain snapshot (SPIRITDEPTHS-033): walking components of one grid at one TileGrid.Version ----
+        // Built on first use and rebuilt whenever the grid object or its Version differs (every SetTile bumps Version), so
+        // it always describes the grid's current terrain. Not state: never saved, not in the fingerprint.
+        // _comp[i] = walking component of cell i (8-neighbour connectivity over Tiles.Passable cells), NotPassable for walls
+        // and hidden secret doors. _compFloorCells holds the floor-like passable cells grouped by component, each group in
+        // ascending index = (y, x) order; group c is [_compFloorStart[c], _compFloorStart[c + 1]).
+        private const int NotPassable = -1;
+        private int[] _comp;
+        private int[] _compFloorStart;
+        private int[] _compFloorCells;
+        private TileGrid _terrainGrid;
+        private int _terrainVersion;
+
         public DistanceField(int width, int height)
         {
             if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
@@ -88,6 +101,54 @@ namespace SpiritDepths.Core.Map
             Run(goal, Mode.Walk, grid, null, -1, stopWhenReached);
         }
 
+        /// <summary>
+        /// R-017 돌아다님 candidates without a search (SPIRITDEPTHS-033, AD-44 ②): the number of floor-like cells other than
+        /// <paramref name="from"/> with a finite walking distance from <paramref name="from"/> — exactly the cells
+        /// <see cref="ComputeWalk"/>(grid, from, null) reaches, filtered by <see cref="Tiles.IsFloorLike"/> and ≠ from.
+        /// From outside the grid → 0 (ComputeWalk reaches nothing). From an impassable cell (wall, hidden secret door — no
+        /// creature stands there) → −1: not answered here, the caller runs the BFS. Uses the terrain snapshot (rebuilt only
+        /// when the grid or its Version changed); no allocation after the first call per grid size.
+        /// </summary>
+        internal int WalkCandidateCount(TileGrid grid, Pos from)
+        {
+            if (grid == null) throw new ArgumentNullException(nameof(grid));
+            CheckSize(grid);
+            if (!InBounds(from)) return 0;
+            EnsureTerrain(grid);
+            int i = from.Y * Width + from.X;
+            int c = _comp[i];
+            if (c == NotPassable) return -1;
+            int count = _compFloorStart[c + 1] - _compFloorStart[c];
+            return Tiles.IsFloorLike(grid[from]) ? count - 1 : count;
+        }
+
+        /// <summary>
+        /// The <paramref name="k"/>-th (0-based, (y, x) order) of the <see cref="WalkCandidateCount"/> cells. Requires
+        /// 0 ≤ k &lt; WalkCandidateCount(grid, from) (otherwise <see cref="ArgumentOutOfRangeException"/>).
+        /// </summary>
+        internal Pos WalkCandidateAt(TileGrid grid, Pos from, int k)
+        {
+            int count = WalkCandidateCount(grid, from);
+            if (k < 0 || k >= count) throw new ArgumentOutOfRangeException(nameof(k), "candidate " + k + " of " + count);
+            int self = from.Y * Width + from.X;
+            int c = _comp[self];
+            int lo = _compFloorStart[c];
+            int hi = _compFloorStart[c + 1];
+            // The group is sorted; `from` is in it iff it is floor-like. Skip it: candidates before it keep their place,
+            // the ones after it move down by one.
+            if (Tiles.IsFloorLike(grid[from]))
+            {
+                int at = Array.BinarySearch(_compFloorCells, lo, hi - lo, self);
+                if (k >= at - lo) k++;
+            }
+            int cell = _compFloorCells[lo + k];
+            return new Pos(cell % Width, cell / Width);
+        }
+
+        /// <summary>Test hook: the terrain snapshot was (re)built for this grid object at its current Version.</summary>
+        internal bool TerrainSnapshotCurrentForTests(TileGrid grid) =>
+            grid != null && ReferenceEquals(grid, _terrainGrid) && grid.Version == _terrainVersion;
+
         /// <summary>Test hook: the current generation stamp (set near int.MaxValue to exercise the wrap-around).
         /// Setting it clears every mark (every cell then reads Unreachable); values below 1 are rejected.</summary>
         internal int GenerationForTests
@@ -127,6 +188,71 @@ namespace SpiritDepths.Core.Map
         }
 
         private bool InBounds(Pos p) => p.X >= 0 && p.Y >= 0 && p.X < Width && p.Y < Height;
+
+        /// <summary>
+        /// Makes the terrain snapshot describe <paramref name="grid"/> as it is now: nothing to do when it was built for the
+        /// same object at the same <see cref="TileGrid.Version"/>, otherwise a full rebuild (component labelling by BFS over
+        /// Tiles.Passable cells with the same 8 neighbours as <see cref="ComputeWalk"/>, then a counting sort of the floor-like
+        /// cells by component). Uses <c>_queue</c> as scratch, so it must not run inside <see cref="Run"/>.
+        /// </summary>
+        private void EnsureTerrain(TileGrid grid)
+        {
+            if (ReferenceEquals(grid, _terrainGrid) && grid.Version == _terrainVersion) return;
+            int cells = _dist.Length;
+            if (_comp == null)
+            {
+                _comp = new int[cells];
+                _compFloorStart = new int[cells + 1];
+                _compFloorCells = new int[cells];
+            }
+            int width = Width;
+            int height = Height;
+            const int Unlabelled = -2;
+            for (int i = 0; i < cells; i++) _comp[i] = Tiles.Passable(grid[new Pos(i % width, i / width)]) ? Unlabelled : NotPassable;
+            int components = 0;
+            int[] queue = _queue;
+            for (int s = 0; s < cells; s++)
+            {
+                if (_comp[s] != Unlabelled) continue;
+                int id = components++;
+                int head = 0;
+                int tail = 0;
+                _comp[s] = id;
+                queue[tail++] = s;
+                while (head < tail)
+                {
+                    int cur = queue[head++];
+                    int cx = cur % width;
+                    int cy = cur / width;
+                    for (int k = 0; k < 8; k++)
+                    {
+                        int nx = cx + _dx[k];
+                        int ny = cy + _dy[k];
+                        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+                        int n = ny * width + nx;
+                        if (_comp[n] != Unlabelled) continue;
+                        _comp[n] = id;
+                        queue[tail++] = n;
+                    }
+                }
+            }
+            // Counting sort of the floor-like cells by component; scanning in index order keeps each group in (y, x) order.
+            Array.Clear(_compFloorStart, 0, components + 1);
+            for (int i = 0; i < cells; i++)
+            {
+                if (_comp[i] != NotPassable && Tiles.IsFloorLike(grid[new Pos(i % width, i / width)])) _compFloorStart[_comp[i] + 1]++;
+            }
+            for (int c = 0; c < components; c++) _compFloorStart[c + 1] += _compFloorStart[c];
+            for (int i = 0; i < cells; i++) queue[i] = 0; // per-component fill cursor (offset within the group)
+            for (int i = 0; i < cells; i++)
+            {
+                int c = _comp[i];
+                if (c == NotPassable || !Tiles.IsFloorLike(grid[new Pos(i % width, i / width)])) continue;
+                _compFloorCells[_compFloorStart[c] + queue[c]++] = i;
+            }
+            _terrainGrid = grid;
+            _terrainVersion = grid.Version;
+        }
 
         /// <summary>Starts a new computation: every cell reads Unreachable until stamped.</summary>
         private void NextGeneration()

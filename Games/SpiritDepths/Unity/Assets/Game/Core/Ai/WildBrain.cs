@@ -230,11 +230,27 @@ namespace SpiritDepths.Core.Ai
         /// <summary>
         /// R-017 돌아다님 goal: uniform (progress stream <c>Below</c>, never a forced roll — AD-17) among floor-like cells other
         /// than its own with a finite walking distance from its own cell, in (y, x) order. None → null (no roll).
+        /// <para>Performance (SPIRITDEPTHS-033, AD-44 ②): the candidate set depends only on the terrain (walking distance
+        /// ignores creatures), so it is read from the path buffer's walking-component snapshot (rebuilt only when the grid's
+        /// Version changes) — same count, same <c>Below(count)</c> call, same k-th cell as the BFS + two scans below, which
+        /// stay as the fallback for a wild standing on an impassable cell.</para>
         /// </summary>
         private static Pos? PickWanderGoal(World w, Creature self)
         {
             TileGrid g = w.Floor.Grid;
             DistanceField walk = w.PathBuffer;
+            int candidates = walk.WalkCandidateCount(g, self.Pos);
+            if (candidates >= 0)
+            {
+                if (candidates == 0) return null;
+                return walk.WalkCandidateAt(g, self.Pos, w.Progress.Below(candidates));
+            }
+            return PickWanderGoalByScan(w, self, g, walk);
+        }
+
+        /// <summary>The plain form of <see cref="PickWanderGoal"/>: walking-distance BFS from its own cell, count, roll, pick.</summary>
+        private static Pos? PickWanderGoalByScan(World w, Creature self, TileGrid g, DistanceField walk)
+        {
             walk.ComputeWalk(g, self.Pos, null);
             int count = 0;
             for (int y = 0; y < g.Height; y++)

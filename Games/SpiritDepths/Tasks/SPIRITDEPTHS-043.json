@@ -17,12 +17,15 @@
   "notes": [
     "orchestrator: started in parallel with 013 QA (review approved, bot code fixed on branch worktree-agent-a1659c68da032370f); docs only, re-check numbers after 013 merge",
     "game-designer: started balance pass 1",
-    "game-designer: done. CONTENT §13.4 balance log (K4 set: 300-seed est. win 35.8%, reach5 76.3%, F1 death share 4.5%, dim-no-fruit 28.8%, all §13.1 OK). §13.2 rule 9 / 4b knot / no-rest-when-dim. Data change list + test ripple in completion report."
+    "game-designer: done. CONTENT §13.4 balance log (K4 set: 300-seed est. win 35.8%, reach5 76.3%, F1 death share 4.5%, dim-no-fruit 28.8%, all §13.1 OK). §13.2 rule 9 / 4b knot / no-rest-when-dim. Data change list + test ripple in completion report.",
+    "review: CHANGES_REQUESTED — R-1 F-010 AC-10 sleep ratio vs 6~9층 30%, R-2 GAME_RULES 깨어남 30% x2, R-3 frostbun 3층 사망 24.7% near cap, R-4 glow_fruit description/change list, R-5 rule 8 late fallback, R-6 rule 9 first step (Reports/review/SPIRITDEPTHS-043.md)"
   ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "review": "fail"
+  },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-043",
   "title": "밸런스 1차: 기준 봇 측정(승률 4.4%·1층 사망 84%)으로 §13.3 조정값 결정 + §13.2 봇 문구 갱신",
   "verification": [

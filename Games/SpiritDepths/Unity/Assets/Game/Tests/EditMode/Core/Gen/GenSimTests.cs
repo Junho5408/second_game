@@ -44,9 +44,12 @@ namespace SpiritDepths.Tests.Gen
             internal int PondRooms;
             internal int Sleep1;
             internal int Initial1;
-            internal int SleepOther;
-            internal int InitialOther;
-            internal int Floor1Sturdy;
+            internal int Sleep2To4;
+            internal int Initial2To4;
+            internal int Sleep6To9;
+            internal int Initial6To9;
+            internal int Floor6Sturdy;
+            internal int Floor1Ribbon;
             internal int LampFloor;
             internal int Lamps;
             internal string Floor1Tiles;
@@ -95,22 +98,29 @@ namespace SpiritDepths.Tests.Gen
                 for (int i = 0; i < initial; i++)
                 {
                     bool asleep = ft.Wilds[i].Ai == WildAiState.Sleeping;
+                    // F-010 AC-10 (SPIRITDEPTHS-043): each floor group is counted on its own (sleepPct 70 / 60 / 30).
                     if (fl == 1)
                     {
                         s.Initial1++;
                         s.Sleep1 += asleep ? 1 : 0;
                     }
+                    else if (fl <= 4)
+                    {
+                        s.Initial2To4++;
+                        s.Sleep2To4 += asleep ? 1 : 0;
+                    }
                     else
                     {
-                        s.InitialOther++;
-                        s.SleepOther += asleep ? 1 : 0;
+                        s.Initial6To9++;
+                        s.Sleep6To9 += asleep ? 1 : 0;
                     }
                 }
                 int b = fl <= 4 ? 0 : 1;
                 bundle[b, 0] += ft.CountPlaced("dew_sturdy", PlacementSource.Guarantee);
                 bundle[b, 1] += ft.CountPlaced("charm_temper", PlacementSource.Guarantee);
                 bundle[b, 2] += ft.CountPlaced("bond_ribbon", PlacementSource.Guarantee);
-                if (fl == 1) s.Floor1Sturdy = ft.CountPlaced("dew_sturdy", PlacementSource.Guarantee);
+                if (fl == 6) s.Floor6Sturdy = ft.CountPlaced("dew_sturdy", PlacementSource.Guarantee);
+                if (fl == 1) s.Floor1Ribbon = ft.CountPlaced("bond_ribbon", PlacementSource.Guarantee);
                 int fruit = 0;
                 foreach (ItemPlacement ip in f.Diagnostics.Placements)
                 {
@@ -125,10 +135,14 @@ namespace SpiritDepths.Tests.Gen
                 }
                 if (fruit < 1) s.Ac15.Add(at + "no floor fruit");
             }
+            // F-015 AC-01 (SPIRITDEPTHS-043): floors 1–4 sturdy 0 / temper 0 / ribbon 2 (their sturdy/temper share is the start
+            // bag), floors 6–9 sturdy 2 / temper 3 / ribbon 2.
+            int[,] need = { { 0, 0, 2 }, { 2, 3, 2 } };
             for (int b = 0; b < 2; b++)
             {
-                if (bundle[b, 0] != 2 || bundle[b, 1] != 3 || bundle[b, 2] != 2)
-                    s.Ac15.Add("seed " + seed + " bundle " + b + ": " + bundle[b, 0] + "/" + bundle[b, 1] + "/" + bundle[b, 2] + " (need 2/3/2)");
+                if (bundle[b, 0] != need[b, 0] || bundle[b, 1] != need[b, 1] || bundle[b, 2] != need[b, 2])
+                    s.Ac15.Add("seed " + seed + " bundle " + b + ": " + bundle[b, 0] + "/" + bundle[b, 1] + "/" + bundle[b, 2]
+                               + " (need " + need[b, 0] + "/" + need[b, 1] + "/" + need[b, 2] + ")");
             }
             if (s.Lamps != 1) s.Ac15.Add("seed " + seed + ": lamps " + s.Lamps);
             return s;
@@ -238,19 +252,24 @@ namespace SpiritDepths.Tests.Gen
         [Test]
         public void F010_AC10_SleepingRatioOfInitialWilds()
         {
-            int s1 = 0, n1 = 0, so = 0, no = 0;
+            int s1 = 0, n1 = 0, s2 = 0, n2 = 0, s6 = 0, n6 = 0;
             foreach (SeedSummary s in Range(SeedCount))
             {
                 s1 += s.Sleep1;
                 n1 += s.Initial1;
-                so += s.SleepOther;
-                no += s.InitialOther;
+                s2 += s.Sleep2To4;
+                n2 += s.Initial2To4;
+                s6 += s.Sleep6To9;
+                n6 += s.Initial6To9;
             }
             double p1 = s1 * 100.0 / n1;
-            double po = so * 100.0 / no;
-            TestContext.WriteLine("[Sim] F-010 AC-10: asleep floor 1 " + p1.ToString("F2") + " %, floors 2–4·6–9 " + po.ToString("F2") + " %");
-            Assert.That(p1, Is.InRange(67.0, 73.0));
-            Assert.That(po, Is.InRange(57.0, 63.0));
+            double p2 = s2 * 100.0 / n2;
+            double p6 = s6 * 100.0 / n6;
+            TestContext.WriteLine("[Sim] F-010 AC-10: asleep floor 1 " + p1.ToString("F2") + " % (" + n1 + "), floors 2–4 " + p2.ToString("F2")
+                                  + " % (" + n2 + "), floors 6–9 " + p6.ToString("F2") + " % (" + n6 + ")");
+            Assert.That(p1, Is.InRange(67.0, 73.0), "floor 1");
+            Assert.That(p2, Is.InRange(57.0, 63.0), "floors 2–4");
+            Assert.That(p6, Is.InRange(27.0, 33.0), "floors 6–9");
         }
 
         [Test]
@@ -284,13 +303,21 @@ namespace SpiritDepths.Tests.Gen
         }
 
         [Test]
-        public void F015_AC02_FloorOneSturdyDewAverage()
+        public void F015_AC02_FloorSixSturdyDewAndFloorOneRibbonAverages()
         {
-            int total = 0;
-            foreach (SeedSummary s in Range(SeedCount)) total += s.Floor1Sturdy;
-            double mean = total / (double)SeedCount;
-            TestContext.WriteLine("[Sim] F-015 AC-02: floor-1 guaranteed sturdy dew mean " + mean.ToString("F3"));
-            Assert.That(mean, Is.InRange(0.44, 0.56));
+            // F-015 AC-02 (SPIRITDEPTHS-043): floor 6 guaranteed sturdy dew mean and floor 1 guaranteed ribbon mean, both 0.44–0.56.
+            int sturdy = 0, ribbon = 0;
+            foreach (SeedSummary s in Range(SeedCount))
+            {
+                sturdy += s.Floor6Sturdy;
+                ribbon += s.Floor1Ribbon;
+            }
+            double sturdyMean = sturdy / (double)SeedCount;
+            double ribbonMean = ribbon / (double)SeedCount;
+            TestContext.WriteLine("[Sim] F-015 AC-02: floor-6 guaranteed sturdy dew mean " + sturdyMean.ToString("F3")
+                                  + ", floor-1 guaranteed ribbon mean " + ribbonMean.ToString("F3"));
+            Assert.That(sturdyMean, Is.InRange(0.44, 0.56), "floor 6 sturdy dew");
+            Assert.That(ribbonMean, Is.InRange(0.44, 0.56), "floor 1 ribbon");
         }
 
         [Test]

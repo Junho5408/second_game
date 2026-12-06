@@ -91,16 +91,17 @@ namespace SpiritDepths.Tests.Qa
 
         // ---------------------------------------------------------------- hand formulas (spec transcription)
 
-        /// <summary>CONTENT §2: element, HP, +HP, ATK, +ATK, DEF, +DEF, AGI, +AGI (growth in tenths).</summary>
+        /// <summary>CONTENT §2: element, HP, +HP, ATK, +ATK, DEF, +DEF, AGI, +AGI (growth in tenths). SPIRITDEPTHS-043 values:
+        /// sparknut HP 24 / DEF 5, frostbun DEF 5, iciclehare HP 26 (+5.0) / DEF 6.</summary>
         internal static readonly Dictionary<string, (string el, int hp, int ghp, int atk, int gatk, int def, int gdef, int agi, int gagi)> Species =
             new Dictionary<string, (string, int, int, int, int, int, int, int, int)>
             {
-                ["sparknut"] = ("fire", 20, 40, 7, 15, 4, 9, 6, 6),
+                ["sparknut"] = ("fire", 24, 40, 7, 15, 5, 9, 6, 6),
                 ["hearthtail"] = ("fire", 24, 45, 8, 18, 5, 11, 7, 7),
                 ["puddlit"] = ("water", 23, 45, 6, 13, 5, 11, 5, 5),
                 ["wellfawn"] = ("water", 27, 50, 7, 15, 6, 13, 6, 6),
-                ["frostbun"] = ("ice", 25, 50, 5, 12, 6, 12, 4, 5),
-                ["iciclehare"] = ("ice", 30, 55, 6, 14, 7, 14, 5, 6),
+                ["frostbun"] = ("ice", 25, 50, 5, 12, 5, 12, 4, 5),
+                ["iciclehare"] = ("ice", 26, 50, 6, 14, 6, 14, 5, 6),
                 ["clodpup"] = ("earth", 22, 45, 6, 13, 6, 13, 4, 4),
                 ["cairnhound"] = ("earth", 27, 50, 8, 16, 7, 15, 5, 5),
                 ["staticfluff"] = ("electric", 16, 35, 6, 14, 4, 9, 8, 8),

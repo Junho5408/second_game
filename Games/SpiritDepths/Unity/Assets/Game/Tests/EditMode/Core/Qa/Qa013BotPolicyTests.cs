@@ -33,7 +33,7 @@ namespace SpiritDepths.Tests.Qa
         [Test]
         public void ASparknutVictory_EveryDecisionFollowsTheRuleOrder()
         {
-            Qa013.Trace t = Qa013.Play(11, "sparknut");
+            Qa013.Trace t = Qa013.Play(1, "sparknut"); // re-chosen in SPIRITDEPTHS-045 (sparknut#11 is a defeat with the 043 data)
             Assert.AreEqual(RunResult.Victory, t.Result, "premise");
             Assert.Greater(t.Decisions, 500, "premise: a long run");
             Assert.Greater(t.ActualRuleCounts.Count, 8, "premise: many rules fired: " + Qa013.Counts(t.ActualRuleCounts));
@@ -41,17 +41,19 @@ namespace SpiritDepths.Tests.Qa
         }
 
         [Test]
-        public void ALongRule9Walk_frostbun75_MakesProgressAndEnds()
+        public void ALongRule9Walk_frostbun110_MakesProgressAndEnds()
         {
-            Qa013.Trace t = Qa013.Play(75, "frostbun");
+            // the longest rule-9 streak of the 900 runs since SPIRITDEPTHS-045 (52 moves; frostbun#75 no longer walks by rule 9)
+            Qa013.Trace t = Qa013.Play(110, "frostbun");
             Assert.GreaterOrEqual(t.MaxFallbackStreak, 20, "premise: rule 9 walks a long way (a revealed trap / spring cuts the Travel path)");
             AssertFaithful(t);
         }
 
         [Test]
-        public void TheLongestWaitStreakOf900Runs_puddlit18()
+        public void TheLongestWaitStreakOf900Runs_frostbun120()
         {
-            Qa013.Trace t = Qa013.Play(18, "puddlit");
+            // the longest wait streak of the 900 runs since SPIRITDEPTHS-045 (23; puddlit#18 no longer waits)
+            Qa013.Trace t = Qa013.Play(120, "frostbun");
             Assert.GreaterOrEqual(t.MaxWaitStreak, 10, "premise: a visible wild the bot cannot reach for a while (rule 5)");
             AssertFaithful(t);
         }
@@ -72,6 +74,27 @@ namespace SpiritDepths.Tests.Qa
                 "the glow fruit before the small one");
             Assert.IsNull(Qa013.Mismatch(w, Command.UseItem(1 - fruit), "R3", Qa013.Actual(w, Command.UseItem(1 - fruit))));
             Assert.AreEqual(new ReferenceBot().Decide(GameSession.FromWorld(w)).ToString(), Command.UseItem(1 - fruit).ToString());
+        }
+
+        /// <summary>§13.2 "희미할 때 쉬지 않음" (SPIRITDEPTHS-043/045): dim light, no fruit, no spring, hp% 50 → rule 6 does not
+        /// rest, so a Rest is caught; with a fruit in the bag, or light above lightDim, the rest is expected again.</summary>
+        [Test]
+        public void Oracle_DimWithoutFruit_ExpectsNoRest_AndARestIsCaught()
+        {
+            ScenarioBuilder b = new ScenarioBuilder(Qa013.Db).RoomKnown(9, 3).Stairs(9, 2).Light(150);
+            b.Hero("sparknut", 1, 1, 2).Hp(12);
+            World w = b.Build().World;
+
+            Assert.AreEqual("R7-9", Qa013.Expected(w));
+            Command rest = Command.Rest();
+            Assert.IsNotNull(Qa013.Mismatch(w, rest, "R7-9", Qa013.Actual(w, rest)), "a rest at dim light without fruit");
+            Assert.AreEqual("Travel((9,2))", new ReferenceBot().Decide(GameSession.FromWorld(w)).ToString());
+
+            w.SetLight(151);
+            Assert.AreEqual("REST", Qa013.Expected(w), "above lightDim the rest is expected");
+            w.SetLight(150);
+            w.Bag.Add("glow_fruit", 1, 20);
+            Assert.AreEqual("R3", Qa013.Expected(w), "a fruit: rule 3 eats it first");
         }
 
         [Test]

@@ -16,14 +16,14 @@ namespace SpiritDepths.Runtime.UI
     /// </summary>
     public static class HudTexts
     {
-        public const int DefaultLightMax = 500, DefaultLightDim = 100;
+        public const int DefaultLightMax = 500, DefaultLightDim = 150;
         public const string EmptySlot = "빈 자리";
 
         public static int LightMax(ContentDb db) => Balance(db, "lightMax", DefaultLightMax);
 
         public static int LightDim(ContentDb db) => Balance(db, "lightDim", DefaultLightDim);
 
-        /// <summary>R-011: 0 → Out ("꺼져감"), ≤ lightDim (100) → Dim ("희미함", yellow), else Normal.</summary>
+        /// <summary>R-011: 0 → Out ("꺼져감"), ≤ lightDim (balance.json, default 150) → Dim ("희미함", yellow), else Normal.</summary>
         public static LightBand Band(World w)
         {
             if (w.Light <= 0) return LightBand.Out;

@@ -126,7 +126,7 @@ namespace SpiritDepths.Tests.Save
             w.Gen.SetTrapDeck("moss", MakeDeck("trap_spike"));
             w.Gen.GenDecks.Category = MakeDeck("dew", "charm");
             w.Gen.GenDecks.SetKind(ItemCategory.Dew, MakeDeck("dew_heal"));
-            w.Gen.SetGuarantee(0, "dew_sturdy", 2);
+            w.Gen.SetGuarantee(0, "bond_ribbon", 2); // bundle 0 (floors 1–4) = bond_ribbon 2 only since SPIRITDEPTHS-043
             w.Gen.LampFloor = 3;
             w.DropDecks.Category = MakeDeck("dew");
             w.DropDecks.SetKind(ItemCategory.Charm, MakeDeck("charm_map"));

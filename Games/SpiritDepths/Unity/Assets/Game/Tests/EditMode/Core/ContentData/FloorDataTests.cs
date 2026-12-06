@@ -9,14 +9,14 @@ namespace SpiritDepths.Tests.ContentData
     public class FloorDataTests
     {
         // §7: floor, region, rooms, initial wilds, Lv min–max, traps, random items min–max, special rooms, secret %, sleep % (R-017)
-        [TestCase(1, "moss", 5, 4, 1, 2, 1, 3, 4, 1, 0, 70)]
-        [TestCase(2, "moss", 5, 5, 2, 3, 2, 3, 4, 1, 35, 60)]
-        [TestCase(3, "moss", 6, 5, 3, 4, 2, 3, 4, 1, 35, 60)]
+        [TestCase(1, "moss", 5, 2, 1, 1, 1, 3, 4, 1, 0, 70)]
+        [TestCase(2, "moss", 5, 5, 1, 2, 2, 3, 4, 1, 35, 60)]
+        [TestCase(3, "moss", 6, 5, 2, 4, 2, 3, 4, 1, 35, 60)]
         [TestCase(4, "moss", 6, 6, 4, 5, 3, 3, 4, 1, 35, 60)]
-        [TestCase(6, "kiln", 6, 6, 7, 8, 3, 3, 4, 1, 35, 60)]
-        [TestCase(7, "kiln", 7, 7, 8, 9, 4, 3, 4, 1, 35, 60)]
-        [TestCase(8, "kiln", 7, 7, 9, 10, 4, 3, 4, 1, 35, 60)]
-        [TestCase(9, "kiln", 7, 8, 10, 11, 5, 3, 4, 1, 35, 60)]
+        [TestCase(6, "kiln", 6, 7, 7, 8, 3, 3, 4, 1, 35, 30)]
+        [TestCase(7, "kiln", 7, 8, 8, 9, 4, 3, 4, 1, 35, 30)]
+        [TestCase(8, "kiln", 7, 8, 9, 10, 4, 3, 4, 1, 35, 30)]
+        [TestCase(9, "kiln", 7, 9, 10, 11, 5, 3, 4, 1, 35, 30)]
         public void Content7_NormalFloorRow(int floor, string region, int rooms, int wilds, int lvMin, int lvMax, int traps,
             int itemsMin, int itemsMax, int special, int secretPct, int sleepPct)
         {
@@ -55,8 +55,8 @@ namespace SpiritDepths.Tests.ContentData
         // §7.1 rows: deck in table column order (weight 0 columns omitted, DS-8) and the "합" column
         [TestCase(1, "frostcap 3, diverbug 1, clodpup 3, staticfluff 1, @unchosen1 1, @unchosen2 1", 10)]
         [TestCase(2, "frostcap 3, diverbug 1, clodpup 3, staticfluff 2, @unchosen1 1, @unchosen2 1", 11)]
-        [TestCase(3, "frostcap 2, diverbug 2, clodpup 3, staticfluff 2, foxfire 1, @unchosen1 1, @unchosen2 1", 12)]
-        [TestCase(4, "frostcap 2, diverbug 2, clodpup 2, staticfluff 3, foxfire 1, @unchosen1 1, @unchosen2 1", 12)]
+        [TestCase(3, "frostcap 2, diverbug 2, clodpup 2, staticfluff 2, foxfire 2, @unchosen1 1, @unchosen2 1", 12)]
+        [TestCase(4, "frostcap 2, diverbug 2, clodpup 1, staticfluff 3, foxfire 2, @unchosen1 1, @unchosen2 1", 12)]
         [TestCase(6, "frostcap 1, diverbug 2, foxfire 3, flickfinch 2, cairnhound 2, stormjelly 1, @unchosen1 1, @unchosen2 1", 13)]
         [TestCase(7, "frostcap 1, diverbug 1, foxfire 3, flickfinch 3, cairnhound 2, stormjelly 2, @unchosen1 1, @unchosen2 1", 14)]
         [TestCase(8, "frostcap 1, diverbug 1, foxfire 2, flickfinch 3, cairnhound 3, stormjelly 2, @unchosen1 1, @unchosen2 1", 14)]
@@ -102,7 +102,7 @@ namespace SpiritDepths.Tests.ContentData
         [TestCase(3, "room_pond", "물웅덩이 방", "normal", "maxPct=50, minPct=30")]
         [TestCase(4, "room_ash", "잿더미 방", "normal", "")]
         [TestCase(5, "room_shrine", "샘터", "special", "")]
-        [TestCase(6, "room_nest", "둥지", "special", "items=1, levelBonus=0, wilds=3")]
+        [TestCase(6, "room_nest", "둥지", "special", "items=1, levelBonus=0, wilds=1")]
         [TestCase(7, "room_vault", "보물방", "special", "guardians=1, items=2, levelBonus=1")]
         [TestCase(8, "room_secret", "비밀 방", "secret", "extraKnotPct=30, items=1")]
         public void Content8_RoomTypeRow(int index, string id, string name, string kind, string parameters)

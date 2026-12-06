@@ -9,7 +9,7 @@ namespace SpiritDepths.Tests.ContentData
     public class ItemDataTests
     {
         // id, name, category, unidentified, params (sorted key=value)
-        [TestCase("glow_fruit", "빛열매", "fruit", false, "light=300")]
+        [TestCase("glow_fruit", "빛열매", "fruit", false, "light=200")]
         [TestCase("small_glow_fruit", "작은 빛열매", "fruit", false, "light=150")]
         [TestCase("bond_ribbon", "인연 리본", "ribbon", false, "")]
         [TestCase("revival_lamp", "되살림 등잔", "special", false, "hpPct=50")]

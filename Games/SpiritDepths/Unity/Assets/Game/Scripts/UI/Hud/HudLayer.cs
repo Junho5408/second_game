@@ -17,7 +17,7 @@ namespace SpiritDepths.Runtime.UI
     /// <item><c>hud-party</c> with <c>hud-member-0..2</c> (hero, allies in recruit order): portrait (click → party window when
     /// P15 registered it), "name Lv n", HP bar, status icons, knot. An empty slot says "빈 자리". The party mode is in
     /// <c>hud-mode</c> (it is one mode for all allies).</item>
-    /// <item><c>hud-light</c> (≤ 100 yellow, 0 red track), <c>hud-exp</c>, <c>hud-floor</c> (floor · region), <c>hud-time</c>.</item>
+    /// <item><c>hud-light</c> (≤ balance.lightDim yellow, 0 red track), <c>hud-exp</c>, <c>hud-floor</c> (floor · region), <c>hud-time</c>.</item>
     /// <item><c>hud-bar</c>: <c>hud-moves</c> with <c>hud-move-1..3</c> (element icon, name, power/range or the cooldown turns;
     /// click = the 1/2/3 key → <c>UseMove</c>), <c>hud-mode</c>, buttons wait / rest / search (Core commands) and bag / menu
     /// (open the P15 windows; disabled until they are registered) in the one-line <see cref="UiStyles.BarButton"/> style.</item>

@@ -81,7 +81,7 @@ namespace SpiritDepths.Tests.Qa
             s = F004("clodpup", 2, 1, (h, w) => { h.Stats(null, null, null, 30); w.Stats(null, null, null, 0); }, 100, 100);
             Assert.IsTrue(Qa007.Of<AttackResolvedEvent>(s.Submit(Command.Move(Dir.E)).Events)[0].Hit, "AC-07: 100 hits");
 
-            // AC-09: the wild's basic attack on the hero: chance 84, Roll(84, 100) → hero HP 15
+            // AC-09: the wild's basic attack on the hero: chance 84, Roll(84, 100) → damage 5, hero HP 24 → 19
             ScenarioBuilder b = Qa007.Builder(r => r.Brains["wild"] = new BumpBrain());
             b.Room(5, 5);
             b.Hero("sparknut", 1, 1, 1);
@@ -89,7 +89,7 @@ namespace SpiritDepths.Tests.Qa
             b.Roll(84, 100);
             s = b.Build();
             s.Submit(Command.Wait());
-            Assert.AreEqual(15, s.World.Hero.Hp, "AC-09");
+            Assert.AreEqual(19, s.World.Hero.Hp, "AC-09");
 
             s = F004("clodpup", 2, 1, (h, w) => w.Status("guarded", 5), 96, 100);
             s.Submit(Command.Move(Dir.E));

@@ -364,7 +364,7 @@ namespace SpiritDepths.Tests.Save
         [TestCase("creatures[2].statuses[0].at", "13", TestName = "Range_StatusAppliedAfterNow")]
         [TestCase("creatures[2].statuses[0].at", "-1", TestName = "Range_StatusAppliedBeforeTimeZero")]
         [TestCase("creatures[2].statuses[0].dur", "2147483647", TestName = "Range_StatusEndOverflows")]
-        [TestCase("gen.guarantees[0].remaining", "3", TestName = "Range_GuaranteeAboveTheBundle")] // bundle 0 has 2 dew_sturdy
+        [TestCase("gen.guarantees[0].remaining", "3", TestName = "Range_GuaranteeAboveTheBundle")] // bundle 0 has 2 bond_ribbon (SPIRITDEPTHS-043)
         [TestCase("gen.lampFloor", "5", TestName = "Range_LampOnABossFloor")]
         [TestCase("floor.spawnDeck.draws", "1", TestName = "Range_DeckDrawsWithoutTakenCards")]
         [TestCase("floor.spawnDeck.refills", "1", TestName = "Range_DeckRefillsWithoutDraws")]

@@ -27,14 +27,15 @@ namespace SpiritDepths.Tests.Qa
         /// level min, level max, traps, secret room %).</summary>
         internal static readonly Dictionary<int, int[]> Table = new Dictionary<int, int[]>
         {
-            { 1, new[] { 5, 4, 1, 2, 1, 0 } },
-            { 2, new[] { 5, 5, 2, 3, 2, 35 } },
-            { 3, new[] { 6, 5, 3, 4, 2, 35 } },
+            // SPIRITDEPTHS-043 (CONTENT §7): floor 1 wilds 2 · Lv 1–1, floor 2 Lv 1–2, floor 3 Lv 2–4, floors 6–9 wilds 7/8/8/9.
+            { 1, new[] { 5, 2, 1, 1, 1, 0 } },
+            { 2, new[] { 5, 5, 1, 2, 2, 35 } },
+            { 3, new[] { 6, 5, 2, 4, 2, 35 } },
             { 4, new[] { 6, 6, 4, 5, 3, 35 } },
-            { 6, new[] { 6, 6, 7, 8, 3, 35 } },
-            { 7, new[] { 7, 7, 8, 9, 4, 35 } },
-            { 8, new[] { 7, 7, 9, 10, 4, 35 } },
-            { 9, new[] { 7, 8, 10, 11, 5, 35 } },
+            { 6, new[] { 6, 7, 7, 8, 3, 35 } },
+            { 7, new[] { 7, 8, 8, 9, 4, 35 } },
+            { 8, new[] { 7, 8, 9, 10, 4, 35 } },
+            { 9, new[] { 7, 9, 10, 11, 5, 35 } },
         };
 
         /// <summary>Session install + the P07 generator and respawn phase (+ optional extra phases), frozen.

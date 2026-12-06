@@ -71,7 +71,8 @@ namespace SpiritDepths.Tests.Ai
         {
             var b = AiFixtures.Builder();
             b.Room(15, 9);
-            b.Hero("sparknut", 1, 1, 5).Hp(heroHp);
+            // Max HP 20 keeps the 40% / 45% boundary exact (sparknut Lv1 has 24 since SPIRITDEPTHS-043).
+            b.Hero("sparknut", 1, 1, 5).Stats(20, null, null, null).Hp(heroHp);
             PutSpec ally = b.Put("puddlit", 5, Side.Ally, 4, 5);
             b.Put("clodpup", 1, Side.Wild, 5, 5).Next(100).Stats(50, null, null, null); // adjacent to the ally (따라와 candidate)
             GameSession s = b.Build();

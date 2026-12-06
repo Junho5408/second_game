@@ -559,7 +559,7 @@ namespace SpiritDepths.Tests.Rules.Recruit
         /// <summary>F-008 AC-13 (R-003 "함정 위의 동료"): <c>Trap(가시, (2,1), 숨김|드러남)</c>, wild clodpup Lv1 HP=4 on (2,1)
         /// <c>AI=자는 중</c>. Ribbon <c>Roll(80)</c> (20 + 45 + 15) → an ally (max 22, HP 5); the trap stays (no trigger, HP 5);
         /// next command at 1.0 (the follow-mode ally at distance 1 waited at 0). <c>Move(동)</c> → swap: hero (2,1), ally (1,1);
-        /// the hero triggers the spike (HP 20 → 17) and the trap is gone; the ally keeps HP 5; next command at 2.0. Same result
+        /// the hero triggers the spike (HP 24 → 21) and the trap is gone; the ally keeps HP 5; next command at 2.0. Same result
         /// with a revealed trap (no confirmation).</summary>
         [TestCase(true)]
         [TestCase(false)]
@@ -592,7 +592,7 @@ namespace SpiritDepths.Tests.Rules.Recruit
             Assert.AreEqual(new Pos(1, 1), a.Pos);
             TrapTriggeredEvent t = GrowthFixtures.Events<TrapTriggeredEvent>(r.Events)[0];
             Assert.AreEqual(hero.Id, t.CreatureId, "the hero triggers it");
-            Assert.AreEqual(17, w.Get(hero.Id).Hp);
+            Assert.AreEqual(21, w.Get(hero.Id).Hp, "24 − floor(24 × 15 / 100)");
             Assert.IsNull(w.Floor.TrapAt(trapCell));
             Assert.AreEqual(5, a.Hp);
             Assert.AreEqual(GameTime.FromTurns(2), w.Now);

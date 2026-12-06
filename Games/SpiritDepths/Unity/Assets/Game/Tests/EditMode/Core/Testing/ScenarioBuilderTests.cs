@@ -349,10 +349,10 @@ namespace SpiritDepths.Tests.Testing
             Assert.AreEqual(Side.Wild, x.Side);
             Assert.AreEqual(Side.Ally, w.Get(3).Side);
             CollectionAssert.AreEqual(new[] { 3 }, w.Party.AllyIds);
-            // FEATURE_SPECS 자주 쓰는 값: 불씨톨 Lv1 20·7·4·6, 야생 흙강아지 Lv1 16·4·6·4.
-            Assert.AreEqual(new[] { 20, 7, 4, 6 }, Stats(w, h));
+            // FEATURE_SPECS 자주 쓰는 값 (SPIRITDEPTHS-043): 불씨톨 Lv1 24·7·5·6, 야생 흙강아지 Lv1 16·4·6·4.
+            Assert.AreEqual(new[] { 24, 7, 5, 6 }, Stats(w, h));
             Assert.AreEqual(new[] { 16, 4, 6, 4 }, Stats(w, x));
-            Assert.AreEqual(20, h.Hp, "HP = max");
+            Assert.AreEqual(24, h.Hp, "HP = max");
             Assert.AreEqual(WildAiState.Wandering, x.Ai, "default AI");
         }
 
@@ -406,7 +406,7 @@ namespace SpiritDepths.Tests.Testing
             World w = b.Build().World;
             Creature h = w.Get(hero.Id);
 
-            Assert.AreEqual(new[] { 30, 7, 4, 9 }, Stats(w, h), "· keeps the computed value");
+            Assert.AreEqual(new[] { 30, 7, 5, 9 }, Stats(w, h), "· keeps the computed value");
             Assert.AreEqual(30, h.Hp);
         }
 

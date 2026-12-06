@@ -17,7 +17,7 @@ namespace SpiritDepths.Tests.Rules.Items
     {
         private static int Stat(GameSession s, Creature c, StatKind k) => StatCalculator.Get(s.World, c, k);
 
-        /// <summary>F-013 AC-10: sturdy knot → DEF 4 → 7; nimble knot → sturdy back to the bag, AGI 6 → 9, DEF 4; a full bag →
+        /// <summary>F-013 AC-10: sturdy knot → DEF 5 → 8; nimble knot → sturdy back to the bag, AGI 6 → 9, DEF 5; a full bag →
         /// Unequip rejected (BagFull).</summary>
         [Test]
         public void F013_AC10_EquipSwapAndUnequipWithAFullBag()
@@ -26,12 +26,12 @@ namespace SpiritDepths.Tests.Rules.Items
             PutSpec hero = b.Hero("sparknut", 1, 1, 1);
             GameSession s = b.Build();
             Creature h = s.World.Hero;
-            Assert.AreEqual(4, Stat(s, h, StatKind.Def));
+            Assert.AreEqual(5, Stat(s, h, StatKind.Def));
 
             StepResult r = s.Submit(Command.Equip(0, hero.Id));
             Assert.IsTrue(r.Accepted);
             Assert.AreEqual("sturdy_knot", h.KnotId);
-            Assert.AreEqual(7, Stat(s, h, StatKind.Def));
+            Assert.AreEqual(8, Stat(s, h, StatKind.Def));
             Assert.AreEqual(0, s.World.Bag.Count("sturdy_knot"));
             Assert.AreEqual(GameTime.FromTurns(1), s.World.Now, "Equip costs 1.0");
             KnotChangedEvent e = Of<KnotChangedEvent>(r.Events)[0];
@@ -44,7 +44,7 @@ namespace SpiritDepths.Tests.Rules.Items
             Assert.AreEqual("nimble_knot", h.KnotId);
             Assert.AreEqual(1, s.World.Bag.Count("sturdy_knot"), "the old knot is back in the bag");
             Assert.AreEqual(9, Stat(s, h, StatKind.Agi));
-            Assert.AreEqual(4, Stat(s, h, StatKind.Def));
+            Assert.AreEqual(5, Stat(s, h, StatKind.Def));
             Assert.AreEqual("sturdy_knot", Of<KnotChangedEvent>(r.Events)[0].OldKnotId);
 
             var full = Builder().Room(9, 9).FillBag();
@@ -53,8 +53,8 @@ namespace SpiritDepths.Tests.Rules.Items
             AssertRejected(f, Command.Unequip(hero2.Id), RejectReason.BagFull);
         }
 
-        /// <summary>F-013 AC-29 (R-022 "같은 종류 매듭", SPIRITDEPTHS-035): the hero wears a sturdy knot (DEF 7), bag sturdy 1 →
-        /// Equip(sturdy, hero) is rejected (InvalidItemTarget): bag sturdy 1, the hero's knot still sturdy, DEF 7, time 0, no
+        /// <summary>F-013 AC-29 (R-022 "같은 종류 매듭", SPIRITDEPTHS-035): the hero wears a sturdy knot (DEF 8), bag sturdy 1 →
+        /// Equip(sturdy, hero) is rejected (InvalidItemTarget): bag sturdy 1, the hero's knot still sturdy, DEF 8, time 0, no
         /// KnotChanged. Same rejection with a full bag (16 slots) holding a sturdy stack of 3.</summary>
         [Test]
         public void F013_AC29_EquippingTheSameKindAsTheWornKnotIsRejected()
@@ -63,13 +63,13 @@ namespace SpiritDepths.Tests.Rules.Items
             PutSpec hero = b.Hero("sparknut", 1, 1, 1).Knot("sturdy_knot");
             GameSession s = b.Build();
             Creature h = s.World.Hero;
-            Assert.AreEqual(7, Stat(s, h, StatKind.Def), "precondition: DEF 4 + 3");
+            Assert.AreEqual(8, Stat(s, h, StatKind.Def), "precondition: DEF 5 + 3");
 
             AssertRejected(s, Command.Equip(0, hero.Id), RejectReason.InvalidItemTarget);
 
             Assert.AreEqual(1, s.World.Bag.Count("sturdy_knot"));
             Assert.AreEqual("sturdy_knot", h.KnotId);
-            Assert.AreEqual(7, Stat(s, h, StatKind.Def));
+            Assert.AreEqual(8, Stat(s, h, StatKind.Def));
             Assert.AreEqual(GameTime.Zero, s.World.Now);
 
             var full = Builder().Room(9, 9).Bag("sturdy_knot", 3).FillBag();
@@ -114,7 +114,7 @@ namespace SpiritDepths.Tests.Rules.Items
         }
 
         /// <summary>F-013 AC-29: with a nimble knot added to the bag (free slots left) the hero wearing sturdy swaps as in AC-10 —
-        /// nimble on the hero, sturdy back to the bag (sturdy 2), AGI 9, DEF 4, time +1.</summary>
+        /// nimble on the hero, sturdy back to the bag (sturdy 2), AGI 9, DEF 5, time +1.</summary>
         [Test]
         public void F013_AC29_ADifferentKindStillSwaps()
         {
@@ -130,7 +130,7 @@ namespace SpiritDepths.Tests.Rules.Items
             Assert.AreEqual(2, s.World.Bag.Count("sturdy_knot"));
             Assert.AreEqual(0, s.World.Bag.Count("nimble_knot"));
             Assert.AreEqual(9, Stat(s, h, StatKind.Agi));
-            Assert.AreEqual(4, Stat(s, h, StatKind.Def));
+            Assert.AreEqual(5, Stat(s, h, StatKind.Def));
             Assert.AreEqual(GameTime.FromTurns(1), s.World.Now);
             List<KnotChangedEvent> e = Of<KnotChangedEvent>(r.Events);
             Assert.AreEqual(1, e.Count);
@@ -139,7 +139,7 @@ namespace SpiritDepths.Tests.Rules.Items
         }
 
         /// <summary>F-013 AC-29: the same-kind check looks only at the target member's knot — an ally clodpup at (2,1) wears a
-        /// sturdy knot, the knotless hero equips a sturdy knot from the bag → accepted (DEF 7, time +1).</summary>
+        /// sturdy knot, the knotless hero equips a sturdy knot from the bag → accepted (DEF 8, time +1).</summary>
         [Test]
         public void F013_AC29_TheSameKindCheckLooksOnlyAtTheTarget()
         {
@@ -154,7 +154,7 @@ namespace SpiritDepths.Tests.Rules.Items
             Assert.AreEqual("sturdy_knot", s.World.Hero.KnotId);
             Assert.AreEqual("sturdy_knot", s.World.Get(ally.Id).KnotId);
             Assert.AreEqual(0, s.World.Bag.Count("sturdy_knot"));
-            Assert.AreEqual(7, Stat(s, s.World.Hero, StatKind.Def));
+            Assert.AreEqual(8, Stat(s, s.World.Hero, StatKind.Def));
             Assert.AreEqual(GameTime.FromTurns(1), s.World.Now);
         }
 

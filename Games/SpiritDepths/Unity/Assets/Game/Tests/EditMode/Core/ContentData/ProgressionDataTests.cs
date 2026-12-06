@@ -66,17 +66,17 @@ namespace SpiritDepths.Tests.ContentData
         [Test]
         public void DS14_BalanceValues()
         {
-            // R-005/R-021 wild 75·70, R-021 respawn 60/10, R-010 regen 10/5/rest 200, R-011 light 500/500/100/5, R-004 sight 72,
-            // R-022 bag 16/throw 5, R-025 search 3/25/60, R-003 water +3, R-006 20/100/3, R-007 90–110/125, R-017 30/3/8,
+            // R-005/R-021 wild 75·70, R-021 respawn 60/10, R-010 regen 10/6/rest 200, R-011 light 500/500/150/5, R-004 sight 72,
+            // R-022 bag 16/throw 5, R-025 search 3/25/60, R-003 water +3, R-006 20/100/3, R-007 90–110/125, R-017 10/3/8 (SPIRITDEPTHS-043: regen 6, lightDim 150, wake 10),
             // R-016 focus 5/heal 40/follow 2/target 3/buff 3, R-015 20/6/15/10/5/95.
             var expected = new Dictionary<string, int>
             {
                 { "wildHpPct", 75 }, { "wildAtkPct", 70 }, { "respawnInterval", 60 },
-                { "regenInterval", 10 }, { "regenPct", 5 }, { "restMaxTurns", 200 },
-                { "lightMax", 500 }, { "lightStart", 500 }, { "lightDim", 100 }, { "lightOutHpInterval", 5 },
+                { "regenInterval", 10 }, { "regenPct", 6 }, { "restMaxTurns", 200 },
+                { "lightMax", 500 }, { "lightStart", 500 }, { "lightDim", 150 }, { "lightOutHpInterval", 5 },
                 { "sightRadiusSq", 72 }, { "bagSlots", 16 }, { "throwRange", 5 }, { "searchRadius", 3 }, { "manualDiscoverPct", 25 }, { "hiddenTrapPct", 60 },
                 { "waterAgiBonus", 3 }, { "hitMin", 20 }, { "hitMax", 100 }, { "hitAgiFactor", 3 }, { "varianceMin", 90 }, { "varianceMax", 110 },
-                { "stabPct", 125 }, { "wakePct", 30 }, { "investigateWaits", 3 }, { "traitFleeTurns", 8 }, { "focusUnseenTurns", 5 },
+                { "stabPct", 125 }, { "wakePct", 10 }, { "investigateWaits", 3 }, { "traitFleeTurns", 8 }, { "focusUnseenTurns", 5 },
                 { "allyHealHpPct", 40 }, { "allyFollowDistance", 2 }, { "followTargetRange", 3 }, { "buffRange", 3 },
                 { "recruitBase", 20 }, { "recruitHpFactorTenths", 6 }, { "recruitStatusBonus", 15 }, { "recruitLevelPenalty", 10 }, { "recruitMin", 5 }, { "recruitMax", 95 },
                 { "respawnMinWalk", 10 },

@@ -15,7 +15,8 @@ namespace SpiritDepths.Core.Bot
     /// <item>5층 보스 도달률 = runs that entered the first boss floor; 보스1 승리율 = of those, the ones that defeated it.</item>
     /// <item>승리 런 총 시각 = median EndTime of victories; 일반 층당 시각 = median of all <see cref="BotRunResult.FloorDurations"/>.</item>
     /// <item>보스 입장 Lv (median) and 동료 수 (mean) over the runs that entered that boss floor; 보스2 입장 빛 = median.</item>
-    /// <item>빛 0 비율, 희미함 + 열매 없음 비율 = flagged runs / runs.</item>
+    /// <item>빛 0 비율, 희미함 + 열매 없음 비율 = flagged runs / runs. The latter's name shows the runs' lightDim
+    /// (<see cref="BotRunResult.LightDim"/>, all runs must share it).</item>
     /// <item>층별 사망 비율 = defeats on floor n / all defeats, for every normal floor (1–4, 6–9 — R-019), overall and per
     /// starter; plus the floor-1 share gap between starters (≤ 10%p).</item>
     /// </list>
@@ -48,16 +49,20 @@ namespace SpiritDepths.Core.Bot
         private const int PerMille = 1000;
 
         /// <summary>The §13.1 summary of <paramref name="runs"/> (order matters only for the starter order). Null or an empty
-        /// list → <see cref="ArgumentException"/>-family exception.</summary>
+        /// list, or runs measured with different <see cref="BotRunResult.LightDim"/> values → <see cref="ArgumentException"/>-family
+        /// exception.</summary>
         public static BalanceSummary Aggregate(IReadOnlyList<BotRunResult> runs)
         {
             if (runs == null) throw new ArgumentNullException(nameof(runs));
             if (runs.Count == 0) throw new ArgumentException("no runs", nameof(runs));
             var starters = new List<string>();
             int finished = 0, rejected = 0;
+            int lightDim = 0;
             for (int i = 0; i < runs.Count; i++)
             {
                 BotRunResult r = runs[i] ?? throw new ArgumentException("null run at " + i, nameof(runs));
+                if (i == 0) lightDim = r.LightDim;
+                else if (r.LightDim != lightDim) throw new ArgumentException("runs measured with different lightDim values", nameof(runs));
                 if (!starters.Contains(r.StarterId)) starters.Add(r.StarterId);
                 if (r.Result == RunResult.Victory || r.Result == RunResult.Defeat) finished++;
                 rejected += r.RejectedCommands;
@@ -111,7 +116,7 @@ namespace SpiritDepths.Core.Bot
             metrics.Add(new BalanceMetric("boss1_allies_mean", "보스1 입장 시 동료 수(평균)", "", Mean(boss1Allies, boss1N), Boss1AlliesMin, null, boss1N));
             metrics.Add(new BalanceMetric("boss2_allies_mean", "보스2 입장 시 동료 수(평균)", "", Mean(boss2Allies, boss2N), Boss2AlliesMin, null, boss2N));
             metrics.Add(new BalanceMetric("light_zero_rate", "빛 0에 도달한 런 비율", "%", Rate(Count(runs, r => r.LightHitZero), runs.Count), null, LightZeroMax, runs.Count));
-            metrics.Add(new BalanceMetric("dim_no_fruit_rate", "빛 ≤ 100 + 열매 없음 차례가 있었던 런 비율", "%",
+            metrics.Add(new BalanceMetric("dim_no_fruit_rate", "빛 ≤ 희미함 기준(" + I(lightDim) + ") + 열매 없음 차례가 있었던 런 비율", "%",
                 Rate(Count(runs, r => r.DimWithoutFruit), runs.Count), DimNoFruitMin, DimNoFruitMax, runs.Count));
             metrics.Add(new BalanceMetric("boss2_light_median", "보스2 입장 시 빛(중앙값)", "", Median(boss2Lights), Boss2LightMin, Boss2LightMax, boss2Lights.Count));
 

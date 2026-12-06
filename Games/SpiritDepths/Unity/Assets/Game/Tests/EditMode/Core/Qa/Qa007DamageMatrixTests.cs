@@ -239,7 +239,7 @@ namespace SpiritDepths.Tests.Qa
             Assert.AreEqual(3, StatCalculator.Get(w, m, StatKind.Agi));
             Creature k = w.Get(crab.Id);
             Assert.AreEqual(360, k.MaxHp);
-            Assert.AreEqual(22, StatCalculator.Get(w, k, StatKind.Atk));
+            Assert.AreEqual(36, StatCalculator.Get(w, k, StatKind.Atk), "CONTENT §10.2 (SPIRITDEPTHS-043)");
             Assert.AreEqual(20, StatCalculator.Get(w, k, StatKind.Def));
             Assert.AreEqual(7, StatCalculator.Get(w, k, StatKind.Agi));
             Assert.AreEqual("electric", k.ElementId, "bellcrab phase 1 is electric");

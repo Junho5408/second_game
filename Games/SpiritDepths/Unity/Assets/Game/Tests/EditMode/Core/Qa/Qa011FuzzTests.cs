@@ -116,7 +116,17 @@ namespace SpiritDepths.Tests.Qa
             {
                 ScenarioBuilder b = ScenarioBuilder.FromNewRun(Qa008.Db, seed, starter, floor);
                 int kinds = 3 + rng.NextBelow(9);
-                for (int i = 0; i < kinds; i++) b.Bag(Items[rng.NextBelow(Items.Length)], 1 + rng.NextBelow(25));
+                // SPIRITDEPTHS-045: the start bag has 4 slots since SPIRITDEPTHS-043 (was 2), so random stacks can overflow the 16
+                // slots (seed 27: Bag(charm_lure, 23) did not fit). A mirror of the bag (start bag + earlier stacks, same
+                // Bag.Add) caps each stack at what fits; seeds whose stacks all fit get exactly the same bag as before.
+                var fit = new Bag();
+                foreach (ItemCount ic in Qa008.Db.ItemDecks.StartBag) fit.Add(ic.ItemId, ic.Count, Qa008.Db.Item(ic.ItemId).StackMax);
+                for (int i = 0; i < kinds; i++)
+                {
+                    string id = Items[rng.NextBelow(Items.Length)];
+                    int put = fit.Add(id, 1 + rng.NextBelow(25), Qa008.Db.Item(id).StackMax);
+                    if (put > 0) b.Bag(id, put);
+                }
                 if (rng.NextBelow(5) == 0) b.FillBag(Items[rng.NextBelow(Items.Length)]);
                 if (rng.NextBelow(3) == 0) b.Light(rng.NextBelow(12));
                 s = b.Build();

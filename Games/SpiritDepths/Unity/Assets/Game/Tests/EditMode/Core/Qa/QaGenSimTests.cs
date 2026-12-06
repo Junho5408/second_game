@@ -96,15 +96,18 @@ namespace SpiritDepths.Tests.Qa
             TestContext.WriteLine("[Sim QA] room-graph loops histogram 0..7: " + string.Join(",", loopHist));
             TestContext.WriteLine("[Sim QA] regenerated normal floors: " + retriedFloors + " of " + (Seeds * 8) + ", max attempts " + worst);
             var means = new System.Text.StringBuilder();
-            double[] expect = { 0.5, 0.75, 0.5 };
             foreach (int n in QaGen.NormalFloors)
             {
                 means.Append("floor ").Append(n).Append(':');
+                // a bundle of 4 floors spreads its count evenly: need / 4 per floor (floors 1–4: 0 / 0 / 0.5, floors 6–9:
+                // 0.5 / 0.75 / 0.5 — CONTENT §9, SPIRITDEPTHS-043)
+                int bundleIndex = n <= 4 ? 0 : 1;
                 for (int k = 0; k < 3; k++)
                 {
+                    double expectK = QaGenItemsAndSetupTests.BundleNeed[bundleIndex, k] / 4.0;
                     double m = sums[n, k] / (double)Seeds;
                     means.Append(' ').Append(m.ToString("0.000"));
-                    if (Math.Abs(m - expect[k]) > 0.07) errors.Add("floor " + n + " guarantee item " + k + " mean " + m + " (expected " + expect[k] + ")");
+                    if (Math.Abs(m - expectK) > 0.07) errors.Add("floor " + n + " guarantee item " + k + " mean " + m + " (expected " + expectK + ")");
                 }
                 means.Append(" | ");
             }

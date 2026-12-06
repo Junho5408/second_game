@@ -19,18 +19,19 @@ namespace SpiritDepths.Tests.Save
     /// real generated floors with AI wilds, allies, statuses, traps and items are driven at random, and after every step
     /// <c>SaveCodec.Decode(SaveCodec.Encode(w))</c> must be Ok and re-encode to the same world JSON. Two drivers:
     /// <see cref="SaveRangeFuzz.Driver.Ai"/> is the QA 008 AI fuzz driver (same setup, stimuli and hero commands, same
-    /// random streams — seed 8 floor 8 reaches 살핌 count 4 at step 30, review 012 R-7), <see cref="SaveRangeFuzz.Driver.Items"/>
+    /// random streams — seed 8 floor 4 reaches 살핌 count 4 within 60 steps with the SPIRITDEPTHS-044 data; it was seed 8 floor 8
+    /// before, review 012 R-7), <see cref="SaveRangeFuzz.Driver.Items"/>
     /// adds a bag of every item kind, item/throw/equip/descend/rest commands and answers the choices. The large run is
     /// <c>SaveRangeFuzzSimTests</c> (AD-22).
     /// </summary>
     public sealed class SaveRangeFuzzTests
     {
         [Test]
-        public void R7_AiFuzzSeed8Floor8_EveryStepRoundTrips()
+        public void R7_AiFuzzSeed8Floor4_EveryStepRoundTrips()
         {
             var fails = new List<string>();
             var stats = new SaveRangeFuzz.Stats();
-            SaveRangeFuzz.Play(8, 8, 60, SaveRangeFuzz.Driver.Ai, fails, stats);
+            SaveRangeFuzz.Play(8, 4, 60, SaveRangeFuzz.Driver.Ai, fails, stats);
             Assert.IsEmpty(fails, string.Join("\n", fails.GetRange(0, Math.Min(20, fails.Count))));
             Assert.Greater(stats.MaxInvestigateWaits, Db.Balance.Get("investigateWaits"),
                 "premise: the run reaches a 살핌 count above balance.investigateWaits (R-7)");

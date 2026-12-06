@@ -22,7 +22,12 @@ namespace SpiritDepths.Tests.Qa
         private static readonly string[] Colours = { "red", "orange", "yellow", "green", "blue", "purple", "white", "gray" };
         private static readonly string[] Glyphs = { "star", "moon", "fish", "leaf", "snowflake", "key", "ring", "bird" };
 
-        /// <summary>Per-run R-024 problems: bundle totals 2/3/2 exactly (sturdy/temper from the piles — they exist only as
+        /// <summary>CONTENT §9 (copied from the spec, SPIRITDEPTHS-043): guarantee bundle → sturdy dew / tempering charm / ribbon.
+        /// Floors 1–4 hold only the ribbons (their sturdy / temper share is the start bag); an item the bundle does not hold has
+        /// no guarantee key.</summary>
+        internal static readonly int[,] BundleNeed = { { 0, 0, 2 }, { 2, 3, 2 } };
+
+        /// <summary>Per-run R-024 problems: bundle totals exactly <see cref="BundleNeed"/> (sturdy/temper from the piles — they exist only as
         /// guarantees; ribbons from the guarantee placements), nothing guaranteed in a secret room, remaining counts drop by
         /// what was placed and reach 0 at the bundle end, one lamp on the lamp floor ∈ {2,3,4,6,7,8} outside the secret room,
         /// one floor fruit per normal floor outside the secret room, boss floors without items.</summary>
@@ -81,6 +86,12 @@ namespace SpiritDepths.Tests.Qa
                     for (int i = 0; i < 3; i++)
                     {
                         string key = b + ":" + items[i];
+                        if (BundleNeed[b, i] == 0)
+                        {
+                            if (before.ContainsKey(key) || after.ContainsKey(key)) p.Add(at + "unexpected guarantee key " + key);
+                            if (placed[i] != 0) p.Add(at + key + " placed " + placed[i] + " but the bundle has none");
+                            continue;
+                        }
                         if (!before.ContainsKey(key) || !after.ContainsKey(key)) { p.Add(at + "no guarantee key " + key); continue; }
                         if (before[key] - after[key] != placed[i]) p.Add(at + key + " remaining " + before[key] + "→" + after[key] + " but placed " + placed[i]);
                         if ((n == 4 || n == 9) && after[key] != 0) p.Add(at + key + " left " + after[key] + " at the bundle end");
@@ -90,12 +101,16 @@ namespace SpiritDepths.Tests.Qa
                 if (n == 1)
                 {
                     // floor 1 has no "before" from the loop: compare to the setup counts
-                    if (after["0:dew_sturdy"] != 2 - sturdy || after["0:charm_temper"] != 3 - temper || after["0:bond_ribbon"] != 2 - ribbon) p.Add(at + "floor 1 remaining counts");
+                    if (after.ContainsKey("0:dew_sturdy") || after.ContainsKey("0:charm_temper") || sturdy != 0 || temper != 0
+                        || after["0:bond_ribbon"] != BundleNeed[0, 2] - ribbon) p.Add(at + "floor 1 remaining counts");
                 }
             }
             if (lamps != 1) p.Add("seed " + seed + ": lamps " + lamps);
-            if (bundle[0, 0] != 2 || bundle[0, 1] != 3 || bundle[0, 2] != 2) p.Add("seed " + seed + " floors 1-4: " + bundle[0, 0] + "/" + bundle[0, 1] + "/" + bundle[0, 2]);
-            if (bundle[1, 0] != 2 || bundle[1, 1] != 3 || bundle[1, 2] != 2) p.Add("seed " + seed + " floors 6-9: " + bundle[1, 0] + "/" + bundle[1, 1] + "/" + bundle[1, 2]);
+            for (int b = 0; b < 2; b++)
+            {
+                if (bundle[b, 0] != BundleNeed[b, 0] || bundle[b, 1] != BundleNeed[b, 1] || bundle[b, 2] != BundleNeed[b, 2])
+                    p.Add("seed " + seed + (b == 0 ? " floors 1-4: " : " floors 6-9: ") + bundle[b, 0] + "/" + bundle[b, 1] + "/" + bundle[b, 2]);
+            }
             return p;
         }
 
@@ -107,7 +122,8 @@ namespace SpiritDepths.Tests.Qa
             Assert.IsEmpty(all, string.Join(" | ", all.GetRange(0, Math.Min(8, all.Count))));
         }
 
-        /// <summary>Setup keys: the guarantee keys are "&lt;bundle&gt;:&lt;item&gt;" with 2/3/2 per bundle right after setup.</summary>
+        /// <summary>Setup keys: the guarantee keys are "&lt;bundle&gt;:&lt;item&gt;" right after setup — bundle 0 ribbon 2 only, bundle 1
+        /// 2/3/2 (CONTENT §9, SPIRITDEPTHS-043).</summary>
         [Test]
         public void R024_SetupCountsPerBundle()
         {
@@ -115,7 +131,7 @@ namespace SpiritDepths.Tests.Qa
             new DungeonGenerator().SetupRun(w);
             var expected = new Dictionary<string, int>
             {
-                { "0:dew_sturdy", 2 }, { "0:charm_temper", 3 }, { "0:bond_ribbon", 2 },
+                { "0:bond_ribbon", 2 },
                 { "1:dew_sturdy", 2 }, { "1:charm_temper", 3 }, { "1:bond_ribbon", 2 },
             };
             CollectionAssert.AreEquivalent(expected, new Dictionary<string, int>(w.Gen.GuaranteeRemaining));

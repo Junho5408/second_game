@@ -27,7 +27,7 @@ namespace SpiritDepths.Core.Bot
     /// damage move; 800 for any move without power (status, self, ally).</item>
     /// <item>Party mode is always 싸워: SetPartyMode(Fight) (time 0) whenever there is an ally and the mode is something else
     /// (without allies the mode has no effect, so F-025 AC-04's first command is the Travel itself).</item>
-    /// <item>2. hp% ≤ 35: drink an identified healing dew; none and no wild in sight → rest (spring rule).</item>
+    /// <item>2. hp% ≤ 35: drink an identified healing dew; none and no wild in sight → rest (spring rule, dim rule).</item>
     /// <item>3. light ≤ balance.lightDim: eat a small glow fruit, else a glow fruit.</item>
     /// <item>4. Drink an identified sturdy dew; read an identified tempering charm.</item>
     /// <item>Knots (§13.2 note "매듭은 주으면 주인공에게, 같은 종류는 달지 않음"), decided from the bag (review 013 R-2): the hero
@@ -39,7 +39,7 @@ namespace SpiritDepths.Core.Bot
     /// <item>5. A wild in sight: ribbon (one in the bag, fewer than 2 allies, an adjacent recruitable wild with hp% ≤ 40 —
     /// the lowest hp% first); otherwise the nearest visible wild (distance → hp% → Id) gets the R-018 choice
     /// (<see cref="ActionScoring.Choose"/>; the basic attack is a Move into it), or one step toward it (Travel policy), or a wait.</item>
-    /// <item>6. No wild in sight: an unidentified dew/charm (bag order) is used when hp% &gt; 60; hp% &lt; 70 → rest (spring rule).</item>
+    /// <item>6. No wild in sight: an unidentified dew/charm (bag order) is used when hp% &gt; 60; hp% &lt; 70 → rest (spring rule, dim rule).</item>
     /// <item>7. A visible item pile whose top kind fits the bag: pick it up when standing on it, else Travel there (nearest by
     /// Travel distance, ties (y, x)).</item>
     /// <item>8. Travel to the nearest remembered cell touching an unremembered one (Travel distance, ties (y, x)); none, or
@@ -52,6 +52,9 @@ namespace SpiritDepths.Core.Bot
     /// Travel to it instead (rejected → rest). "Travel distance" = steps over cells Travel may use (passable, remembered or
     /// visible, no revealed trap, no unused spring, no visible wild) — the bot's reading of §13.2 "걸음 거리" for cells it can
     /// actually Travel to.</para>
+    /// <para>Dim rule (희미할 때 쉬지 않음, SPIRITDEPTHS-043, F-025 AC-05): when rule 2 or 6 would rest (no spring Travel), light
+    /// ≤ balance.lightDim and the bag holds no small glow fruit or glow fruit, the rule does not apply and the next rule
+    /// decides (a fruit in the bag keeps the rest — AC-05 (f)).</para>
     /// </summary>
     public sealed class ReferenceBot
     {
@@ -368,7 +371,10 @@ namespace SpiritDepths.Core.Bot
         // helpers
         // =====================================================================================
 
-        /// <summary>Rest — or, with a remembered unused spring on this floor, Travel to it (rejected → rest).</summary>
+        /// <summary>Rest — or, with a remembered unused spring on this floor, Travel to it (rejected → rest). §13.2 "희미할 때
+        /// 쉬지 않음" (SPIRITDEPTHS-043/045, F-025 AC-05): when no spring Travel is possible, light ≤ balance.lightDim and the
+        /// bag holds no fruit (small glow fruit or glow fruit) → null, so the caller falls through to the next rule instead of
+        /// resting (resting then only burns light, and at light 0 there is no regen — R-010). The spring still comes first.</summary>
         private static Command RestOrSpring(World w)
         {
             FloorState f = w.Floor;
@@ -386,7 +392,15 @@ namespace SpiritDepths.Core.Bot
                     }
                 }
             }
+            if (DimWithoutFruit(w)) return null;
             return Valid(w, Command.Rest());
+        }
+
+        /// <summary>§13.2 "희미할 때 쉬지 않음" condition: light ≤ balance.lightDim and no small glow fruit / glow fruit in the bag.</summary>
+        private static bool DimWithoutFruit(World w)
+        {
+            if (w.Light > w.Content.Balance.Get("lightDim")) return false;
+            return FirstSlot(w, SmallFruit) < 0 && FirstSlot(w, Fruit) < 0;
         }
 
         /// <summary>Distances from the hero over cells Travel may use (class summary).</summary>

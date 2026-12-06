@@ -18,7 +18,7 @@ namespace SpiritDepths.Core.Guides
     /// <item>G03 this step picked up an item kind that is still unidentified (a dew or charm, R-023).</item>
     /// <item>G04 the bag holds a bond ribbon and a recruitable wild (F-020 CanRecruit) with hp% ≤ 50 is in party vision.</item>
     /// <item>G05 a recruit succeeded in this step.</item>
-    /// <item>G06 light ≤ balance.lightDim (100).</item>
+    /// <item>G06 light ≤ balance.lightDim (150).</item>
     /// <item>G07 a learn choice started (LearnChoiceRequired).</item>
     /// <item>G08 an evolution (Evolved).</item>
     /// <item>G09 a trap was revealed or triggered.</item>

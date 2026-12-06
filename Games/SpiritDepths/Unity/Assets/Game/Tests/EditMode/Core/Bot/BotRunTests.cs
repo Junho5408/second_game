@@ -202,7 +202,7 @@ namespace SpiritDepths.Tests.Bot
 
         private static BotRunResult Result(string starter, RunResult result, int floor, int endTurns, int? deathFloor = null,
             int? boss1Level = null, int boss1Allies = 0, bool boss1Won = false, int? boss2Level = null, int boss2Allies = 0,
-            int? boss2Light = null, bool lightZero = false, bool dimNoFruit = false, int[] floorTurns = null)
+            int? boss2Light = null, bool lightZero = false, bool dimNoFruit = false, int[] floorTurns = null, int lightDim = 150)
         {
             var durations = new List<GameTime>();
             if (floorTurns != null)
@@ -211,7 +211,7 @@ namespace SpiritDepths.Tests.Bot
             }
             return new BotRunResult(1, starter, result, floor, GameTime.FromTurns(endTurns), 10, boss1Level, boss2Level, boss1Allies,
                 boss2Allies, boss1Level.HasValue, boss1Won, lightZero, dimNoFruit, boss2Light, durations.AsReadOnly(), deathFloor,
-                new List<string>().AsReadOnly(), 0);
+                new List<string>().AsReadOnly(), 0, lightDim);
         }
 
         private static List<BotRunResult> Sample()
@@ -248,6 +248,8 @@ namespace SpiritDepths.Tests.Bot
             Assert.AreEqual(20, s.Find("boss2_allies_mean").ValueTenths);
             Assert.AreEqual(250, s.Find("light_zero_rate").ValueTenths);
             Assert.AreEqual(250, s.Find("dim_no_fruit_rate").ValueTenths);
+            Assert.AreEqual("빛 ≤ 희미함 기준(150) + 열매 없음 차례가 있었던 런 비율", s.Find("dim_no_fruit_rate").Name,
+                "the label shows the runs' lightDim (SPIRITDEPTHS-045), not a hard-coded 100");
             Assert.AreEqual(2000, s.Find("boss2_light_median").ValueTenths);
             Assert.AreEqual(333, s.Find("death_share:1").ValueTenths, "1 of 3 deaths");
             Assert.AreEqual(333, s.Find("death_share:3").ValueTenths);
@@ -321,6 +323,19 @@ namespace SpiritDepths.Tests.Bot
         {
             Assert.Throws<ArgumentNullException>(() => BalanceReport.Aggregate(null));
             Assert.Throws<ArgumentException>(() => BalanceReport.Aggregate(new List<BotRunResult>()));
+        }
+
+        [Test]
+        public void BalanceReport_DimLabelFollowsTheRunsLightDim()
+        {
+            BalanceSummary s = BalanceReport.Aggregate(new List<BotRunResult> { Result("frostbun", RunResult.Defeat, 1, 50, 1, lightDim: 120) });
+
+            Assert.AreEqual("빛 ≤ 희미함 기준(120) + 열매 없음 차례가 있었던 런 비율", s.Find("dim_no_fruit_rate").Name);
+            Assert.Throws<ArgumentException>(() => BalanceReport.Aggregate(new List<BotRunResult>
+            {
+                Result("frostbun", RunResult.Defeat, 1, 50, 1, lightDim: 150),
+                Result("frostbun", RunResult.Defeat, 1, 50, 1, lightDim: 100),
+            }), "one report = one dim threshold");
         }
 
         [Test]

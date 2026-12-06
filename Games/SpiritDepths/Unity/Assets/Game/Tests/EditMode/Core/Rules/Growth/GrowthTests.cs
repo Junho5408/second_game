@@ -29,18 +29,18 @@ namespace SpiritDepths.Tests.Rules.Growth
             b.Room(5, 5);
             PutSpec hero = b.Hero("sparknut", 1, 1, 1);
             GameSession s = b.Build();
-            Assert.AreEqual(20, s.World.Get(hero.Id).Hp);
+            Assert.AreEqual(24, s.World.Get(hero.Id).Hp);
 
             StepResult r = s.Testing.GiveExp(hero.Id, 10);
 
             Creature h = s.World.Get(hero.Id);
             Assert.AreEqual(2, h.Level);
             Assert.AreEqual(0, h.Exp);
-            Assert.AreEqual(24, h.MaxHp);
+            Assert.AreEqual(28, h.MaxHp);
             Assert.AreEqual(8, Stat(s, hero.Id, StatKind.Atk));
-            Assert.AreEqual(4, Stat(s, hero.Id, StatKind.Def));
+            Assert.AreEqual(5, Stat(s, hero.Id, StatKind.Def));
             Assert.AreEqual(6, Stat(s, hero.Id, StatKind.Agi));
-            Assert.AreEqual(24, h.Hp, "current HP 20 → 24");
+            Assert.AreEqual(28, h.Hp, "current HP 24 → 28");
             var up = GrowthFixtures.Events<LeveledUpEvent>(r.Events);
             Assert.AreEqual(1, up.Count);
             Assert.AreEqual(2, up[0].Level);
@@ -170,7 +170,7 @@ namespace SpiritDepths.Tests.Rules.Growth
             b.Room(5, 5);
             PutSpec hero = b.Hero("sparknut", 6, 1, 1).Hp(30);
             GameSession s = b.Build();
-            Assert.AreEqual(40, s.World.Get(hero.Id).MaxHp);
+            Assert.AreEqual(44, s.World.Get(hero.Id).MaxHp);
             string[] movesBefore = GrowthFixtures.Moves(s.World.Get(hero.Id));
 
             StepResult r = s.Testing.GiveExp(hero.Id, 35);
@@ -179,7 +179,7 @@ namespace SpiritDepths.Tests.Rules.Growth
             Assert.AreEqual(7, h.Level);
             Assert.AreEqual("hearthtail", h.SpeciesId);
             Assert.AreEqual(51, h.MaxHp);
-            Assert.AreEqual(41, h.Hp);
+            Assert.AreEqual(37, h.Hp, "Lv 7 HP 34/48, evolution +3 → 37/51");
             Assert.AreEqual(18, Stat(s, hero.Id, StatKind.Atk));
             Assert.AreEqual(11, Stat(s, hero.Id, StatKind.Def));
             Assert.AreEqual(11, Stat(s, hero.Id, StatKind.Agi));

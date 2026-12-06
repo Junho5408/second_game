@@ -52,8 +52,10 @@ namespace SpiritDepths.Tests.Rules.Traps
         public void F017_AC01_HiddenSpikeTrapHurtsAndDisappears()
         {
             var b = Builder().Room(5, 5).Trap("trap_spike", 2, 1, true);
-            b.Hero("sparknut", 1, 1, 1);
+            // AC-01 is written for max HP 20; sparknut Lv1 has 24 since SPIRITDEPTHS-043, so the HP is set by Stats.
+            b.Hero("sparknut", 1, 1, 1).Stats(20, null, null, null);
             GameSession s = b.Build();
+            Assert.AreEqual(20, s.World.Hero.MaxHp, "premise: max HP 20 (AC-01)");
 
             StepResult r = s.Submit(Command.Move(Dir.E));
 

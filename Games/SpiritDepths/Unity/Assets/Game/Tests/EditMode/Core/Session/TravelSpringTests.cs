@@ -60,9 +60,9 @@ namespace SpiritDepths.Tests.Session
         }
 
         /// <summary>(a) Travel((5,2)) → 4 steps (2,2) → (3,1) → (4,2) → (5,2), "arrived", time 4, the spring at (3,2) still unused,
-        /// HP 10. (d) the same with HP=20 (max): the same path — the rule does not depend on HP.</summary>
+        /// HP 10. (d) the same with HP=24 (max, sparknut Lv1 since SPIRITDEPTHS-043): the same path — the rule does not depend on HP.</summary>
         [TestCase(10)]
-        [TestCase(20)]
+        [TestCase(24)]
         public void F023_AC14_ad_TravelGoesAroundTheSpringWhateverTheHp(int hp)
         {
             GameSession s = Base(hp).Build();
@@ -76,7 +76,7 @@ namespace SpiritDepths.Tests.Session
             Assert.AreEqual(hp, s.World.Hero.Hp);
         }
 
-        /// <summary>(b) Travel((3,2)) — the spring is the destination → 2 steps (2,2) → (3,2); the spring dries, HP 20, stop
+        /// <summary>(b) Travel((3,2)) — the spring is the destination → 2 steps (2,2) → (3,2); the spring dries, HP 24 (max), stop
         /// "arrived", time 2.</summary>
         [Test]
         public void F023_AC14_b_TheSpringAsTheDestinationIsEnteredAndUsed()
@@ -88,7 +88,7 @@ namespace SpiritDepths.Tests.Session
             CollectionAssert.AreEqual(new[] { new Pos(2, 2), SpringCell }, steps);
             Assert.AreEqual(AutoStopReason.Arrived, last.AutoStop);
             Assert.AreEqual(Tile.SpringDry, s.World.Floor.Grid[SpringCell]);
-            Assert.AreEqual(20, s.World.Hero.Hp);
+            Assert.AreEqual(24, s.World.Hero.Hp);
             Assert.AreEqual(1, ShrineHeals(last));
             Assert.AreEqual(GameTime.FromTurns(2), s.World.Now);
         }

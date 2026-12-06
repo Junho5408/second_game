@@ -20,6 +20,7 @@ namespace SpiritDepths.Tests.Qa
         private static readonly (uint Seed, string Starter)[] Runs =
         {
             (2, "puddlit"), (14, "frostbun"), (11, "sparknut"), (1, "sparknut"), (9, "frostbun"), (4, "puddlit"),
+            (29, "frostbun"), // SPIRITDEPTHS-044 data: the run whose run-ending step has an unseen guide's condition (premise below)
         };
 
         internal sealed class HostedRun

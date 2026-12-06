@@ -31,7 +31,7 @@ namespace SpiritDepths.Tests.Gen
             if (random < 3 || random > 4) p.Add("random items " + random);
             if (f.Traps.Count != def.Traps) p.Add("traps " + f.Traps.Count);
             string special = SpecialType(f);
-            int nest = special == "room_nest" ? 3 : 0;
+            int nest = special == "room_nest" ? 1 : 0; // CONTENT §8 둥지 1마리 (SPIRITDEPTHS-043, before 3)
             int vault = special == "room_vault" ? 1 : 0;
             if (t.Wilds.Count != def.InitialWilds + nest + vault) p.Add("wilds " + t.Wilds.Count + " for special " + special);
             var deckSpecies = new List<string>();

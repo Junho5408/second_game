@@ -317,7 +317,7 @@ namespace SpiritDepths.Tests.Save
             { "gen.genDecks.category", w => w.Gen.GenDecks.Category.Draw(OwnStream()) },
             { "gen.genDecks.kinds", w => w.Gen.GenDecks.SetKind(ItemCategory.Charm, MakeDeck("charm_map")) },
             { "gen.genDecks.kinds.draws", w => w.Gen.GenDecks.Kinds[ItemCategory.Dew].Draw(OwnStream()) },
-            { "gen.guarantees", w => w.Gen.SetGuarantee(0, "dew_sturdy", 1) },
+            { "gen.guarantees", w => w.Gen.SetGuarantee(0, "bond_ribbon", 1) },
             { "gen.lampFloor", w => w.Gen.LampFloor = 4 },
             { "gen.lampPlaced", w => w.Gen.LampPlaced = true },
             { "dropDecks.category", w => w.DropDecks.Category.Draw(OwnStream()) },

@@ -78,12 +78,12 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             StringAssert.Contains("Lv 1", m0.Text);
             StringAssert.Contains("흙강아지", Find(app, "hud-member-1").Text);
             Assert.AreEqual(HudTexts.EmptySlot, Find(app, "hud-member-2").Text);
-            Assert.IsNotNull(FindInside(app, m0.Rect, it => it.Kind == UiItemKind.Label && it.Text == "HP 20/20"), "HP bar text");
+            Assert.IsNotNull(FindInside(app, m0.Rect, it => it.Kind == UiItemKind.Label && it.Text == "HP 24/24"), "HP bar text (불씨톨 Lv 1 HP 24, R-005)");
             Assert.IsNotNull(FindInside(app, m0.Rect, it => it.Kind == UiItemKind.Bar && Mathf.Approximately(it.Fill, 1f)), "HP bar");
             Assert.IsNotNull(FindInside(app, m0.Rect, it => it.Kind == UiItemKind.Icon && it.SpriteKey == SpriteKeys.Creature("sparknut")), "portrait");
             Assert.IsNotNull(FindInside(app, m0.Rect, it => it.Kind == UiItemKind.Icon && it.SpriteKey == SpriteKeys.StatusIcon("soaked")), "status icon");
 
-            // Light 80 ≤ 100 → "희미함", yellow fill (F-024).
+            // Light 80 ≤ balance.lightDim (150) → "희미함", yellow fill (F-024).
             UiItem light = Find(app, "hud-light");
             Assert.AreEqual(UiItemKind.Bar, light.Kind);
             Assert.AreEqual(80f / 500f, light.Fill, 1e-5f);

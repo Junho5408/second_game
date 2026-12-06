@@ -215,7 +215,7 @@ namespace SpiritDepths.Tests.Qa
 
         /// <summary>
         /// The bellcrab fought to the end on the real floor 10 through the host: phase 2 once at the first HP ≤ 180 — element
-        /// fire, statuses gone, ATK 26 at the base level, moves [molten_rain, ash_wave, cinder_nip]; the kill ends the run in
+        /// fire, statuses gone, ATK 43 (= floor(36 × 120 / 100), SPIRITDEPTHS-043) at the base level, moves [molten_rain, ash_wave, cinder_nip]; the kill ends the run in
         /// victory through EndInVictory (AD-35): one RunEnded after BossDefeated in that step, result Victory, no death cause,
         /// final allies = the party at that moment; the host deletes the save and records the win (F-001 AC-07, R-027);
         /// further commands are RunEnded.
@@ -238,7 +238,7 @@ namespace SpiritDepths.Tests.Qa
             Assert.IsTrue(store.HasRun);
             int winsBefore = h.Profile.WinsOf(starter);
             Creature crab = w.Get(boss.Id);
-            Assert.AreEqual(22, StatCalculator.Get(w, crab, StatKind.Atk), "premise: phase-1 ATK");
+            Assert.AreEqual(36, StatCalculator.Get(w, crab, StatKind.Atk), "premise: phase-1 ATK");
             int lastHp = crab.Hp, phaseChanges = 0, step = 0;
             StepResult last = null;
             var pcg = Pcg32.Seed(seed, 10);
@@ -261,7 +261,7 @@ namespace SpiritDepths.Tests.Qa
                     Assert.AreEqual("fire", pc.ElementId);
                     Assert.AreEqual("fire", crab.ElementId);
                     Assert.IsEmpty(crab.Statuses, "statuses cleared (slowed 30 was on)");
-                    Assert.AreEqual(26, StatCalculator.Get(w, crab, StatKind.Atk));
+                    Assert.AreEqual(43, StatCalculator.Get(w, crab, StatKind.Atk));
                     CollectionAssert.AreEqual(new[] { "molten_rain", "ash_wave", "cinder_nip" }, crab.MoveSlots.ToArray());
                 }
             }

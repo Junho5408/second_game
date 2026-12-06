@@ -23,7 +23,9 @@ namespace SpiritDepths.Tests.Qa
     /// <para><see cref="Play"/> drives a real bot run with the same loop as <c>BotRunner.Run</c> (so its end state can be compared
     /// with the runner's) and, around every hero decision, (a) measures the §13.1 Recorder inputs from the world itself — light
     /// read after every step, floor numbers instead of FloorEntered events — and (b) checks the decision against an independent
-    /// reading of the CONTENT §13.2 rule order (+ DECISIONS 2026-12-06: knot order, rule 9 fallback), and (c) tracks stalls
+    /// reading of the CONTENT §13.2 rule order (+ DECISIONS 2026-12-06: knot order, rule 9 fallback; + SPIRITDEPTHS-043/045
+    /// "희미할 때 쉬지 않음": rules 2 and 6 do not rest when no spring Travel is possible, light ≤ lightDim and the bag holds no
+    /// fruit), and (c) tracks stalls
     /// (Wait / Search streaks, steps without time passing, floors far past the 500-turn rule).</para>
     /// </summary>
     internal static class Qa013
@@ -307,15 +309,37 @@ namespace SpiritDepths.Tests.Qa
             int hp = HpPct(hero);
             bool enemy = VisibleWilds(w).Count > 0;
             if (hp <= 35 && w.Identify.IsIdentified(HealDew) && Has(w, HealDew)) return "R2heal";
-            if (hp <= 35 && !enemy) return "REST";
+            bool restAllowed = RestAllowed(w);
+            if (hp <= 35 && !enemy && restAllowed) return "REST";
             if (w.Light <= Db.Balance.Get("lightDim") && (Has(w, SmallFruit) || Has(w, Fruit))) return "R3";
             if (w.Identify.IsIdentified(SturdyDew) && Has(w, SturdyDew)) return "R4";
             if (w.Identify.IsIdentified(TemperCharm) && Has(w, TemperCharm)) return "R4";
             if (BetterKnotInBag(w)) return "KNOT";
             if (enemy) return RibbonCase(w) ? "R5ribbon" : "R5";
             if (hp > 60 && FirstUnidentifiedSlot(w) >= 0) return "R6use";
-            if (hp < 70) return "REST";
+            if (hp < 70 && restAllowed) return "REST";
             return "R7-9";
+        }
+
+        /// <summary>§13.2 "희미할 때 쉬지 않음" (SPIRITDEPTHS-043): a rest (or its spring Travel) is expected unless the light is
+        /// ≤ lightDim, the bag holds neither fruit, and no remembered unused spring of this floor accepts a Travel ("쉬기 대신 샘"
+        /// comes first).</summary>
+        internal static bool RestAllowed(World w)
+        {
+            if (w.Light > Db.Balance.Get("lightDim") || Has(w, SmallFruit) || Has(w, Fruit)) return true;
+            if (w.Floor == null) return false;
+            TileGrid g = w.Floor.Grid;
+            for (int y = 0; y < g.Height; y++)
+            {
+                for (int x = 0; x < g.Width; x++)
+                {
+                    var p = new Pos(x, y);
+                    if (g[p] != Tile.Spring || !w.IsRemembered(p)) continue;
+                    if (w.Rules.CommandHandlers.TryGetValue(CommandKind.Travel, out ICommandHandler h)
+                        && h.Validate(w, Command.Travel(p)) == RejectReason.None) return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>The §13.2 rule a command belongs to, as a label.</summary>
@@ -451,8 +475,11 @@ namespace SpiritDepths.Tests.Qa
             }
         }
 
-        /// <summary>Walking distance (8 directions, creatures ignored) to <paramref name="goal"/> over known passable cells that
-        /// Travel may use (no revealed trap, no unused spring other than the goal). Unreachable = int.MaxValue.</summary>
+        /// <summary>Walking distance (8 directions) to <paramref name="goal"/> over known passable cells that Travel may use (no
+        /// revealed trap, no unused spring other than the goal, no visible wild other than the goal — §13.2 "Travel 거리"; allies
+        /// and unseen creatures ignored). Unreachable = int.MaxValue. SPIRITDEPTHS-045: the visible-wild rule was missing; with
+        /// the 043 data a visible wild in the only short corridor made the bot's (correct) detour look like a step away
+        /// (puddlit#208, floor 7, t 996).</summary>
         internal static int[] KnownWalk(World w, Pos goal)
         {
             TileGrid g = w.Floor.Grid;
@@ -473,6 +500,8 @@ namespace SpiritDepths.Tests.Qa
                     if (!w.IsPartyVisible(n) && !w.IsRemembered(n)) continue;
                     TrapState tr = w.Floor.TrapAt(n);
                     if (tr != null && !tr.Hidden) continue;
+                    Creature there = w.CreatureAt(n);
+                    if (there != null && there.Side == Side.Wild && w.IsPartyVisible(n)) continue;
                     d[g.Index(n)] = d[g.Index(p)] + 1;
                     q.Enqueue(n);
                 }

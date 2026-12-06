@@ -45,7 +45,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             GameSession s = AppRig.Attach(app, b);
             World w = s.World;
             UiItem m0 = Find(app, "hud-member-0");
-            Assert.IsNotNull(FindInside(app, m0.Rect, it => it.Kind == UiItemKind.Label && it.Text == "HP 20/20"));
+            Assert.IsNotNull(FindInside(app, m0.Rect, it => it.Kind == UiItemKind.Label && it.Text == "HP 24/24"), "불씨톨 Lv 1 HP 24 (R-005)");
 
             for (int turn = 1; turn <= 6; turn++)
             {
@@ -59,7 +59,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
                 Assert.AreEqual(UiStyles.BarFrameDanger, light.Style, "time " + turn + ": red");
                 Assert.IsNotNull(FindInside(app, light.Rect, it => it.Kind == UiItemKind.Label && it.Text == "빛 0/500 · 꺼져감"),
                     "time " + turn + ": the text stays");
-                string hp = turn < 5 ? "HP 20/20" : "HP 19/20";
+                string hp = turn < 5 ? "HP 24/24" : "HP 23/24";
                 m0 = Find(app, "hud-member-0");
                 Assert.IsNotNull(FindInside(app, m0.Rect, it => it.Kind == UiItemKind.Label && it.Text == hp), "time " + turn + ": " + hp);
                 if (turn == 5)
@@ -69,7 +69,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
                     Assert.IsTrue(line, "the light-out log line at time 5");
                 }
             }
-            Assert.AreEqual(19, w.Hero.Hp);
+            Assert.AreEqual(23, w.Hero.Hp);
         }
     }
 }

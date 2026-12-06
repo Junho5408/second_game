@@ -6,6 +6,7 @@ using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
 using SpiritDepths.Core.Map;
+using SpiritDepths.Core.Query;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Testing;
@@ -23,22 +24,27 @@ namespace SpiritDepths.Tests.Bot
 
         private static string Decide(GameSession s) => new ReferenceBot().Decide(s).ToString();
 
+        /// <summary>The hp% boundary tests below (35 / 60 / 65 / 70 %) are written for a max HP of 20; sparknut Lv1 has 24 since
+        /// SPIRITDEPTHS-043, so those heroes get it through <c>Stats</c>.</summary>
+        private const int MaxHp20 = 20;
+
         // ---- F-025 AC-04 ----
 
-        /// <summary>Room*(9,3), (9,2) = down stairs, Spring((7,2)), sparknut Lv1 (max HP 20) at (1,2), light 500, no wild, no
-        /// floor item, no unidentified item in the bag, before 500 turns on the floor.</summary>
-        private static GameSession SpringRoom(int hp)
+        /// <summary>Room*(9,3), (9,2) = down stairs, Spring((7,2)), sparknut Lv1 (max HP 24) at (1,2), light 500, no wild, no
+        /// floor item, no unidentified item in the bag, before 500 turns on the floor (F-025 AC-04, SPIRITDEPTHS-043 values).</summary>
+        private static GameSession SpringRoom(int hp, int light = 500, bool spring = true)
         {
-            ScenarioBuilder b = B().RoomKnown(9, 3).Stairs(9, 2).Spring((7, 2)).Light(500);
+            ScenarioBuilder b = B().RoomKnown(9, 3).Stairs(9, 2).Light(light);
+            if (spring) b.Spring((7, 2));
             b.Hero("sparknut", 1, 1, 2).Hp(hp);
             return b.Build();
         }
 
         [Test]
-        public void F025_AC04_Hp10_TravelsToTheSpringInsteadOfResting()
+        public void F025_AC04_Hp12_TravelsToTheSpringInsteadOfResting()
         {
-            GameSession s = SpringRoom(10);
-            Assert.AreEqual(20, s.World.Hero.MaxHp, "premise: hp% 50");
+            GameSession s = SpringRoom(12);
+            Assert.AreEqual(24, s.World.Hero.MaxHp, "premise: hp% 50");
 
             Assert.AreEqual("Travel((7,2))", Decide(s));
         }
@@ -46,24 +52,26 @@ namespace SpiritDepths.Tests.Bot
         [Test]
         public void F025_AC04_DrySpring_Rests()
         {
-            GameSession s = SpringRoom(10);
+            GameSession s = SpringRoom(12);
             s.World.Floor.Grid.SetTile(new Pos(7, 2), Tile.SpringDry);
 
             Assert.AreEqual("Rest()", Decide(s));
         }
 
         [Test]
-        public void F025_AC04_Hp6_NoHealingDew_TravelsToTheSpring()
+        public void F025_AC04_Hp7_NoHealingDew_TravelsToTheSpring()
         {
-            GameSession s = SpringRoom(6);
+            GameSession s = SpringRoom(7);
+            Assert.AreEqual(29, Targeting.HpPct(s.World.Hero), "premise: hp% 29 (rule 2)");
 
             Assert.AreEqual("Travel((7,2))", Decide(s));
         }
 
         [Test]
-        public void F025_AC04_Hp15_GoesToTheStairsAroundTheSpring()
+        public void F025_AC04_Hp18_GoesToTheStairsAroundTheSpring()
         {
-            GameSession s = SpringRoom(15);
+            GameSession s = SpringRoom(18);
+            Assert.AreEqual(75, Targeting.HpPct(s.World.Hero), "premise: hp% 75 (no rule 6)");
 
             Command c = new ReferenceBot().Decide(s);
             Assert.AreEqual("Travel((9,2))", c.ToString());
@@ -76,7 +84,91 @@ namespace SpiritDepths.Tests.Bot
             Assert.AreEqual(new Pos(9, 2), s.World.Hero.Pos);
             CollectionAssert.DoesNotContain(visited, new Pos(7, 2));
             Assert.AreEqual(Tile.Spring, s.World.Floor.Grid[new Pos(7, 2)], "unused");
-            Assert.AreEqual(15, s.World.Hero.Hp, "no spring heal");
+            Assert.AreEqual(18, s.World.Hero.Hp, "no spring heal");
+        }
+
+        // ---- F-025 AC-05: 희미할 때 쉬지 않음 (§13.2, SPIRITDEPTHS-043/045) ----
+        // The AC-04 room with (7,2) a plain floor (no spring), HP 12 (hp% 50), no fruit, no unidentified item, every cell
+        // remembered, before 500 turns. Without the rule (a) and (d) rest; (b), (e), (f) pin the rule's edges (threshold
+        // ≤ lightDim, spring first, a fruit keeps the rest) and (c) keeps rule 3 ahead of it.
+
+        [Test]
+        public void F025_AC05_a_Light150WithoutFruit_SkipsTheRestOfRule6()
+        {
+            GameSession s = SpringRoom(12, light: 150, spring: false);
+            Assert.AreEqual(150, Db.Balance.Get("lightDim"), "premise: lightDim 150");
+            Assert.AreEqual(50, Targeting.HpPct(s.World.Hero), "premise: hp% 50 (rule 6 rests below 70)");
+
+            Assert.AreEqual("Travel((9,2))", Decide(s), "rule 8: the stairs");
+        }
+
+        [Test]
+        public void F025_AC05_b_Light151_Rests()
+        {
+            GameSession s = SpringRoom(12, light: 151, spring: false);
+
+            Assert.AreEqual("Rest()", Decide(s));
+        }
+
+        [Test]
+        public void F025_AC05_c_Light150WithASmallFruit_EatsIt()
+        {
+            ScenarioBuilder b = B().RoomKnown(9, 3).Stairs(9, 2).Light(150).Bag("small_glow_fruit", 1);
+            b.Hero("sparknut", 1, 1, 2).Hp(12);
+            GameSession s = b.Build();
+
+            Assert.AreEqual("UseItem(0)", Decide(s), "rule 3");
+        }
+
+        [Test]
+        public void F025_AC05_d_Light0Hp7_SkipsTheRestOfRule2Too()
+        {
+            GameSession s = SpringRoom(7, light: 0, spring: false);
+            Assert.AreEqual(29, Targeting.HpPct(s.World.Hero), "premise: hp% 29 (rule 2)");
+            Assert.AreEqual(0, s.World.Bag.Count("dew_heal"), "premise: no healing dew");
+
+            Assert.AreEqual("Travel((9,2))", Decide(s));
+        }
+
+        [Test]
+        public void F025_AC05_e_AnUnusedSpringStillComesFirst()
+        {
+            GameSession s = SpringRoom(12, light: 150, spring: true);
+
+            Assert.AreEqual("Travel((7,2))", Decide(s), "쉬기 대신 샘 before 희미할 때 쉬지 않음");
+        }
+
+        [Test]
+        public void F025_AC05_f_AFruitInTheBagKeepsTheRest()
+        {
+            ScenarioBuilder b = B().RoomKnown(9, 3).Stairs(9, 2).Light(150).Bag("small_glow_fruit", 1);
+            b.Hero("sparknut", 1, 1, 2).Hp(7);
+            GameSession s = b.Build();
+            Assert.AreEqual(29, Targeting.HpPct(s.World.Hero), "premise: hp% 29");
+
+            Assert.AreEqual("Rest()", Decide(s), "rule 2 before rule 3; a fruit in the bag → the dim rule does not apply");
+        }
+
+        [Test]
+        public void F025_AC05_AGlowFruitAlsoCountsAsAFruit()
+        {
+            ScenarioBuilder b = B().RoomKnown(9, 3).Stairs(9, 2).Light(150).Bag("glow_fruit", 1);
+            b.Hero("sparknut", 1, 1, 2).Hp(7);
+
+            Assert.AreEqual("Rest()", Decide(b.Build()), "빛열매 is a fruit too (§13.2 열매 = 빛열매·작은 빛열매)");
+        }
+
+        [Test]
+        public void F025_AC05_TheThresholdIsReadFromTheBalanceData()
+        {
+            ContentDb db = SpiritDepths.Tests.Gen.GenFixtures.DbWith("balance", "values.lightDim", "120");
+            ScenarioBuilder b = new ScenarioBuilder(db).RoomKnown(9, 3).Stairs(9, 2).Light(121);
+            b.Hero("sparknut", 1, 1, 2).Hp(12);
+            Assert.AreEqual("Rest()", new ReferenceBot().Decide(b.Build()).ToString(), "121 > lightDim 120");
+
+            b = new ScenarioBuilder(db).RoomKnown(9, 3).Stairs(9, 2).Light(120);
+            b.Hero("sparknut", 1, 1, 2).Hp(12);
+            Assert.AreEqual("Travel((9,2))", new ReferenceBot().Decide(b.Build()).ToString(), "120 ≤ lightDim 120");
         }
 
         private static void Collect(StepResult r, int heroId, List<Pos> visited)
@@ -176,7 +268,7 @@ namespace SpiritDepths.Tests.Bot
         public void Rule2_LowHpDrinksAnIdentifiedHealingDew()
         {
             ScenarioBuilder b = B().RoomKnown(5, 3).Bag("glow_fruit", 1).Bag("dew_heal", 1).Identified("dew_heal");
-            b.Hero("sparknut", 1, 1, 2).Hp(7); // 35 %
+            b.Hero("sparknut", 1, 1, 2).Stats(MaxHp20, null, null, null).Hp(7); // 35 %
             b.Put("clodpup", 1, Side.Wild, 4, 2).Ai(WildAiState.Sleeping);
             GameSession s = b.Build();
 
@@ -187,7 +279,7 @@ namespace SpiritDepths.Tests.Bot
         public void Rule2_AnUnidentifiedHealingDewIsNotDrunkAtLowHp()
         {
             ScenarioBuilder b = B().RoomKnown(5, 3).Bag("dew_heal", 1);
-            b.Hero("sparknut", 1, 1, 2).Hp(7);
+            b.Hero("sparknut", 1, 1, 2).Stats(MaxHp20, null, null, null).Hp(7);
             GameSession s = b.Build();
 
             Assert.AreEqual("Rest()", Decide(s), "rule 2: no wild in sight → rest (rule 6 needs hp% > 60 for unknown items)");
@@ -196,7 +288,7 @@ namespace SpiritDepths.Tests.Bot
         [Test]
         public void Rule3_DimLightEatsTheSmallFruitFirst()
         {
-            ScenarioBuilder b = B().RoomKnown(5, 3).Light(100).Bag("glow_fruit", 1).Bag("small_glow_fruit", 1);
+            ScenarioBuilder b = B().RoomKnown(5, 3).Light(150).Bag("glow_fruit", 1).Bag("small_glow_fruit", 1);
             b.Hero("sparknut", 1, 1, 2);
             GameSession s = b.Build();
 
@@ -204,9 +296,9 @@ namespace SpiritDepths.Tests.Bot
         }
 
         [Test]
-        public void Rule3_LightAbove100KeepsTheFruit()
+        public void Rule3_LightAboveLightDimKeepsTheFruit()
         {
-            ScenarioBuilder b = B().RoomKnown(5, 3).Light(101).Bag("small_glow_fruit", 1).Stairs(5, 2);
+            ScenarioBuilder b = B().RoomKnown(5, 3).Light(151).Bag("small_glow_fruit", 1).Stairs(5, 2);
             b.Hero("sparknut", 1, 1, 2);
             GameSession s = b.Build();
 
@@ -239,7 +331,7 @@ namespace SpiritDepths.Tests.Bot
         public void Rule2_LowHpWithAWildInSight_FightsInsteadOfResting()
         {
             ScenarioBuilder b = B().RoomKnown(5, 3).Spring((4, 3));
-            b.Hero("sparknut", 1, 1, 2).Hp(7).Moves(); // 35 %, basic attack only, no healing dew
+            b.Hero("sparknut", 1, 1, 2).Stats(MaxHp20, null, null, null).Hp(7).Moves(); // 35 %, basic attack only, no healing dew
             b.Put("clodpup", 1, Side.Wild, 2, 2).Ai(WildAiState.Sleeping);
             GameSession s = b.Build();
 
@@ -249,8 +341,8 @@ namespace SpiritDepths.Tests.Bot
         [Test]
         public void Rule2_BeforeRule3_TheHealingDewBeforeTheFruit()
         {
-            ScenarioBuilder b = B().RoomKnown(5, 3).Light(100).Bag("small_glow_fruit", 1).Bag("dew_heal", 1).Identified("dew_heal");
-            b.Hero("sparknut", 1, 1, 2).Hp(7);
+            ScenarioBuilder b = B().RoomKnown(5, 3).Light(150).Bag("small_glow_fruit", 1).Bag("dew_heal", 1).Identified("dew_heal");
+            b.Hero("sparknut", 1, 1, 2).Stats(MaxHp20, null, null, null).Hp(7);
             GameSession s = b.Build();
 
             Assert.AreEqual("UseItem(1)", Decide(s));
@@ -270,7 +362,7 @@ namespace SpiritDepths.Tests.Bot
         public void Rule6_HpExactly60_DoesNotTryTheUnknownItem()
         {
             ScenarioBuilder b = B().RoomKnown(5, 3).Bag("dew_haste", 1);
-            b.Hero("sparknut", 1, 1, 2).Hp(12); // 60 %
+            b.Hero("sparknut", 1, 1, 2).Stats(MaxHp20, null, null, null).Hp(12); // 60 %
             GameSession s = b.Build();
 
             Assert.AreEqual("Rest()", Decide(s), "hp% > 60 is false; hp% < 70 → rest");
@@ -280,7 +372,7 @@ namespace SpiritDepths.Tests.Bot
         public void Rule6_HpExactly70_DoesNotRest()
         {
             ScenarioBuilder b = B().RoomKnown(5, 3).Stairs(5, 2);
-            b.Hero("sparknut", 1, 1, 2).Hp(14); // 70 %
+            b.Hero("sparknut", 1, 1, 2).Stats(MaxHp20, null, null, null).Hp(14); // 70 %
             GameSession s = b.Build();
 
             Assert.AreEqual("Travel((5,2))", Decide(s));
@@ -374,7 +466,7 @@ namespace SpiritDepths.Tests.Bot
         public void Knots_PickedUpAtLowHp_IsStillEquippedLater()
         {
             ScenarioBuilder b = B().RoomKnown(5, 3).Item(1, 2, "sturdy_knot");
-            PutSpec hero = b.Hero("sparknut", 1, 1, 2).Knot("nimble_knot").Hp(7); // 35 %, no healing dew
+            PutSpec hero = b.Hero("sparknut", 1, 1, 2).Stats(MaxHp20, null, null, null).Knot("nimble_knot").Hp(7); // 35 %, no healing dew
             GameSession s = b.Build();
             Assert.IsTrue(s.Submit(Command.PickUp()).Accepted);
 
@@ -422,7 +514,7 @@ namespace SpiritDepths.Tests.Bot
         public void Rule6_UnknownItemIsTriedAboveSixtyPct()
         {
             ScenarioBuilder b = B().RoomKnown(5, 3).Bag("glow_fruit", 1).Bag("charm_map", 1).Bag("dew_haste", 1);
-            b.Hero("sparknut", 1, 1, 2).Hp(13); // 65 %
+            b.Hero("sparknut", 1, 1, 2).Stats(MaxHp20, null, null, null).Hp(13); // 65 %
             GameSession s = b.Build();
 
             Assert.AreEqual("UseItem(1)", Decide(s));
@@ -432,7 +524,7 @@ namespace SpiritDepths.Tests.Bot
         public void Rule6_BelowSeventyPctRests()
         {
             ScenarioBuilder b = B().RoomKnown(5, 3);
-            b.Hero("sparknut", 1, 1, 2).Hp(13);
+            b.Hero("sparknut", 1, 1, 2).Stats(MaxHp20, null, null, null).Hp(13);
             GameSession s = b.Build();
 
             Assert.AreEqual("Rest()", Decide(s));

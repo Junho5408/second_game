@@ -17,7 +17,8 @@ namespace SpiritDepths.Tests.Rules.Survival
         public void F016_AC03_MaxHp20RegensOneEveryTenTurns()
         {
             var b = Builder().Room(5, 5);
-            b.Hero("sparknut", 1, 1, 1).Hp(10);
+            // AC-03 is written for max HP 20 (floor(20 × 6 / 100) = 1); sparknut Lv1 has 24 since SPIRITDEPTHS-043.
+            b.Hero("sparknut", 1, 1, 1).Stats(20, null, null, null).Hp(10);
             GameSession s = b.Build();
 
             s.Testing.Repeat(Command.Wait(), 9);
@@ -96,14 +97,15 @@ namespace SpiritDepths.Tests.Rules.Survival
         public void F016_AC06_RestEndsWhenThePartyIsFull()
         {
             var b = Builder().Room(5, 5);
-            b.Hero("sparknut", 1, 1, 1).Hp(18);
+            b.Hero("sparknut", 1, 1, 1).Hp(22);
             b.Put("puddlit", 1, Side.Ally, 2, 1).Hp(22).Next(0.5);
             GameSession s = b.Build();
 
             List<GameEvent> events = Auto(s, Command.Rest());
 
-            Assert.AreEqual(GameTime.FromTurns(20), s.World.Now, "18 → 19 (t10) → 20 (t20); ally 22 → 23 (t10)");
-            Assert.AreEqual(20, s.World.Hero.Hp);
+            // regenPct 6 (SPIRITDEPTHS-043): sparknut max 24 → +1, puddlit max 23 → +1 every 10 turns.
+            Assert.AreEqual(GameTime.FromTurns(20), s.World.Now, "22 → 23 (t10) → 24 (t20); ally 22 → 23 (t10)");
+            Assert.AreEqual(24, s.World.Hero.Hp);
             Assert.AreEqual(s.World.Allies[0].MaxHp, s.World.Allies[0].Hp);
             Assert.AreEqual(AutoStopReason.RestFull, Of<AutoStoppedEvent>(events)[0].Reason);
             Assert.AreEqual(SessionState.AwaitingCommand, s.State);
@@ -127,18 +129,19 @@ namespace SpiritDepths.Tests.Rules.Survival
             Assert.AreEqual(SessionState.AwaitingCommand, s.State);
         }
 
-        /// <summary>F-016 AC-08: the light reaching 100 during a rest stops it (dim warning).</summary>
+        /// <summary>F-016 AC-08: the light reaching 150 (lightDim, SPIRITDEPTHS-043) during a rest stops it (dim warning); 151
+        /// does not (the rest goes on through 154…151).</summary>
         [Test]
-        public void F016_AC08_LightReaching100StopsTheRest()
+        public void F016_AC08_LightReaching150StopsTheRest()
         {
-            var b = Builder().Room(5, 5).Light(105);
+            var b = Builder().Room(5, 5).Light(155);
             b.Hero("sparknut", 1, 1, 1).Hp(1);
             GameSession s = b.Build();
 
             List<GameEvent> events = Auto(s, Command.Rest());
 
             Assert.AreEqual(GameTime.FromTurns(5), s.World.Now);
-            Assert.AreEqual(100, s.World.Light);
+            Assert.AreEqual(150, s.World.Light);
             Assert.AreEqual(AutoStopReason.LightBand, Of<AutoStoppedEvent>(events)[0].Reason);
             Assert.AreEqual(1, CountLines(events, "빛이 희미해졌다"));
         }
@@ -156,18 +159,19 @@ namespace SpiritDepths.Tests.Rules.Survival
             Assert.AreEqual(SessionState.AwaitingCommand, s.State);
         }
 
-        /// <summary>F-016 AC-10: Stats(39,7,4,6) HP 1 → the rest ends at time 200 (200 waits), HP 21, light 300.</summary>
+        /// <summary>F-016 AC-10: Stats(49,7,4,6) HP 1 → the rest ends at time 200 (200 waits), HP 41 (floor(49 × 6 / 100) = 2
+        /// every 10 turns), light 300.</summary>
         [Test]
         public void F016_AC10_RestStopsAtTheTwoHundredTurnLimit()
         {
             var b = Builder().Room(5, 5);
-            b.Hero("sparknut", 1, 1, 1).Stats(39, 7, 4, 6).Hp(1);
+            b.Hero("sparknut", 1, 1, 1).Stats(49, 7, 4, 6).Hp(1);
             GameSession s = b.Build();
 
             List<GameEvent> events = Auto(s, Command.Rest());
 
             Assert.AreEqual(GameTime.FromTurns(200), s.World.Now);
-            Assert.AreEqual(21, s.World.Hero.Hp);
+            Assert.AreEqual(41, s.World.Hero.Hp);
             Assert.AreEqual(300, s.World.Light);
             Assert.AreEqual(AutoStopReason.RestLimit, Of<AutoStoppedEvent>(events)[0].Reason);
         }

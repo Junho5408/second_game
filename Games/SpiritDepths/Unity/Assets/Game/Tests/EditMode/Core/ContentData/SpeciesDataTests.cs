@@ -10,12 +10,12 @@ namespace SpiritDepths.Tests.ContentData
     public class SpeciesDataTests
     {
         // CONTENT §2 row: id, name, element, stage, evolvesTo, HP, +HP, ATK, +ATK, DEF, +DEF, AGI, +AGI, fast, flee (0 = "—"), §2.1 learnset
-        [TestCase("sparknut", "불씨톨", "fire", "first", "hearthtail", 20, 4.0, 7, 1.5, 4, 0.9, 6, 0.6, false, 0, "1 spark_flick, 3 cinder_nip, 5 hearth_glow")]
+        [TestCase("sparknut", "불씨톨", "fire", "first", "hearthtail", 24, 4.0, 7, 1.5, 5, 0.9, 6, 0.6, false, 0, "1 spark_flick, 3 cinder_nip, 5 hearth_glow")]
         [TestCase("hearthtail", "화롯다람쥐", "fire", "second", null, 24, 4.5, 8, 1.8, 5, 1.1, 7, 0.7, false, 0, "9 ash_wave, 11 boulder_ram, 13 bonfire_lance")]
         [TestCase("puddlit", "퐁당이", "water", "first", "wellfawn", 23, 4.5, 6, 1.3, 5, 1.1, 5, 0.5, false, 0, "1 splash_shot, 3 drench, 5 spring_mend")]
         [TestCase("wellfawn", "샘사슴", "water", "second", null, 27, 5.0, 7, 1.5, 6, 1.3, 6, 0.6, false, 0, "9 ripple_ring, 11 quake_stomp, 13 geyser")]
-        [TestCase("frostbun", "서리토", "ice", "first", "iciclehare", 25, 5.0, 5, 1.2, 6, 1.2, 4, 0.5, false, 0, "1 frost_flick, 3 frost_snare, 5 warmth_steal")]
-        [TestCase("iciclehare", "고드름토끼", "ice", "second", null, 30, 5.5, 6, 1.4, 7, 1.4, 5, 0.6, false, 0, "9 hail_burst, 11 geyser, 13 snow_quilt")]
+        [TestCase("frostbun", "서리토", "ice", "first", "iciclehare", 25, 5.0, 5, 1.2, 5, 1.2, 4, 0.5, false, 0, "1 frost_flick, 3 frost_snare, 5 warmth_steal")]
+        [TestCase("iciclehare", "고드름토끼", "ice", "second", null, 26, 5.0, 6, 1.4, 6, 1.4, 5, 0.6, false, 0, "9 hail_burst, 11 geyser, 13 snow_quilt")]
         [TestCase("clodpup", "흙강아지", "earth", "first", "cairnhound", 22, 4.5, 6, 1.3, 6, 1.3, 4, 0.4, false, 0, "1 mud_toss, 4 clay_shell, 6 sludge_snare")]
         [TestCase("cairnhound", "돌무지견", "earth", "second", null, 27, 5.0, 8, 1.6, 7, 1.5, 5, 0.5, false, 0, "9 quake_stomp, 12 boulder_ram")]
         [TestCase("staticfluff", "찌릿솜", "electric", "first", "stormjelly", 16, 3.5, 6, 1.4, 4, 0.9, 8, 0.8, true, 25, "1 zap_shot, 4 static_tap, 6 quick_current")]
@@ -112,7 +112,7 @@ namespace SpiritDepths.Tests.ContentData
             Assert.AreEqual("벼락종게", s.Name);
             Assert.AreEqual(SpeciesStage.Boss, s.Stage);
             Assert.AreEqual("electric", s.ElementId);
-            AssertStats(s, 360, 22, 20, 7);
+            AssertStats(s, 360, 36, 20, 7);
             Assert.AreEqual(0, s.Growth.HpTenths + s.Growth.AtkTenths + s.Growth.DefTenths + s.Growth.AgiTenths);
             Assert.IsFalse(s.Fast);
             Assert.IsNull(s.FleeThresholdPct);
@@ -124,17 +124,17 @@ namespace SpiritDepths.Tests.ContentData
             Assert.AreEqual(2, s.BossPhases.Count);
             AssertPhase(s.BossPhases[0], "electric", 100, "zap_shot", "static_tap", "bell_storm");
             AssertPhase(s.BossPhases[1], "fire", 120, "molten_rain", "ash_wave", "cinder_nip");
-            // §10.2: phase 2 ATK × 1.2 → 26
-            Assert.AreEqual(26, s.Base.Atk * s.BossPhases[1].AtkPct / 100);
+            // §10.2: phase 2 ATK × 1.2 → 43 (ATK 36, SPIRITDEPTHS-043)
+            Assert.AreEqual(43, s.Base.Atk * s.BossPhases[1].AtkPct / 100);
         }
 
         /// <summary>
         /// FEATURE_SPECS 공통 표기 "자주 쓰는 값" (R-005 steps 1–2 applied to the real data): starters Lv1 and wild Lv1,
         /// plus the R-005 example (wild clodpup Lv5 = the §10.1 burrow_call summon: HP 30, ATK 7, DEF 11, AGI 5).
         /// </summary>
-        [TestCase("sparknut", 1, false, 20, 7, 4, 6)]
+        [TestCase("sparknut", 1, false, 24, 7, 5, 6)]
         [TestCase("puddlit", 1, false, 23, 6, 5, 5)]
-        [TestCase("frostbun", 1, false, 25, 5, 6, 4)]
+        [TestCase("frostbun", 1, false, 25, 5, 5, 4)]
         [TestCase("clodpup", 1, true, 16, 4, 6, 4)]
         [TestCase("frostcap", 1, true, 13, 3, 5, 3)]
         [TestCase("diverbug", 1, true, 11, 4, 6, 6)]

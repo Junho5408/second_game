@@ -1,0 +1,24 @@
+{
+  "acceptance_criteria": [
+    "각 항목 결정·근거가 규칙(R-xxx)·AC에 명시",
+    "코드와 다른 결정은 영향 AC·파일과 함께 보고"
+  ],
+  "agent": "game-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [],
+  "description": "현재 코드 동작을 기본안으로 결정하고 규칙·AC에 명시(바꾸면 영향 AC·코드 위치 보고, 코드는 고치지 않음). 항목: QA 011 (1) 함정 위에서 영입된 야생은 그 함정을 밟지 않은 채 동료가 되고, 주인공이 그와 자리를 바꾸면 주인공이 밟음 — R-003 가정과 다름 (2) 층 도착(배치)은 걸음이 아니라 입구 주변 수동 발견 없음 (3) 도약 부적 순간이동도 도착 칸에서 샘터·수동 발견(R-025는 함정만 명시) (4) 보이는 인접 벽도 던지기 대상 가능 → 이슬이 던진 쪽에서 터짐 (5) 이미 낀 것과 같은 종류 매듭 장착은 받아들여지고 1.0 비용, 변화 없음 — 거부(NoEffect)가 나은지 (6) 빛 1→0이 10의 배수 시각이면 회복 뒤 빛 피해(034에서 결정됨 — 일관성만 확인). 리뷰 034: W-1 CONTENT §8 빛샘 제외 대상에 '생성 야생(처음·둥지·금고)' 추가(FloorAttempt.RoomCells가 이미 제외), W-2 F-008 AC-12(a) 문구 — 찌릿솜(빠름) 행동 시각 0·0.5·1·1.5, 시작 상태(특성 도망 사용함·도망 끝 8) 표기, W-3 F-016 AC-11 '처리·로그 순서' → '사건 순서'(마름은 로그 없음). 새 규칙 질문: Travel(자동 이동)이 쓰지 않은 샘터를 지나가며 HP 가득일 때 낭비함 — 목적지가 아니면 피해 가기 등 결정(바꾸면 developer 작업 필요).",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/design/"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-035",
+  "title": "기획 보완 3: QA 011 미정 항목·034 문구·Travel 샘터",
+  "verification": [
+    "review"
+  ]
+}

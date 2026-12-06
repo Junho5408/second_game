@@ -1,0 +1,24 @@
+{
+  "acceptance_criteria": [
+    "(1)~(4)가 IC/DS/CONV/ARCH에 실제 코드와 같은 시그니처·의미로 반영",
+    "결정 사항은 AD로 기록"
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [],
+  "description": "구현이 정답. 리뷰 보고서와 실제 코드를 읽고 시그니처를 그대로 옮긴다. (1) 리뷰 011: IC-05 LightChanged 시점 = 값이 바뀐 정수 시각·열매(항상), 빛 0에서는 없음(034 R-011과 일치); ARCH §2.1 Survival 의존에 Map(읽기·SetTile) 추가, 열매 효과는 Survival 행; 비밀 문 공개 중복(TrapRules.Reveal vs 지도 부적) — 공유 도우미 필요 여부 결정(필요하면 developer 후속 제안); CONV W-03 Assert.GreaterOrEqual/LessOrEqual 허용 여부 결정(Unity NUnit에 있음, PlayMode·QA 선례) (2) 리뷰 033: IC-06 DistanceField 내부(BeginBlockedSnapshot, MarkBlocked, WalkCandidateCount(-1 지나갈 수 없는 시작, 0 격자 밖), WalkCandidateAt(범위 밖 예외), TerrainSnapshotCurrentForTests, BlockedSnapshotGenerationForTests)와 ComputeForStep 동일 객체 빠른 길(스냅숏 수명: 다음 BeginBlockedSnapshot까지, 그 사이 이동 없음); IC-06 TileGrid.Version 불변식(모든 지형 변경은 SetTile로 Version 증가 — 시야·DistanceField 지형 스냅숏이 의존, 새 변경자도 반드시 증가); ARCH §11·AD-44 갱신(①② 완료, 033 측정값, ③ 빈도는 미변경); §14 033 행; CONV §1.4 '알려진 위반' 문장 삭제(고쳐짐) (3) 034: IC-13 ScenarioBuilder 표기 Door/SecretDoor/Spring/Light=n — 실제 코드에 있는 것(Door·SecretDoor·Light)과 없는 것(Spring setter) 구분해 기록, Spring setter는 시험 작업 037에서 추가 예정으로 표기; F-024 AC-08 [Unity] Light=1로 런을 시작하는 방법 결정(P15 시험용 접점) (4) P09 공개 표면 IC-10g가 코드와 같은지 최종 확인. Docs/tech 밖은 수정하지 말고 후속 목록으로.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/tech/"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-036",
+  "title": "계약 동기화 6: P09·033·034 후속을 계약에 반영",
+  "verification": [
+    "review"
+  ]
+}

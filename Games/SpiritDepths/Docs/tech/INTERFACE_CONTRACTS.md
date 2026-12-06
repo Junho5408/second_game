@@ -1484,7 +1484,7 @@ public static class Texts                                       // 한국어 고
 | `StopAuto()` (`LastResult`) | `[AutoStopped(Interrupted), LogLine]` | true | `AwaitingCommand` | `Interrupted` |
 
 - `AutoStop` = **이번 결과에서 멈춘** 자동 행동의 이유다. Submit이 새 Travel/Rest를 시작해 그 단계 뒤에도 계속되면 `AutoStop = Interrupted`(앞의 것이 멈췄으므로)이고 `State = AutoActive`다. 그래서 호스트·Runtime은 자동 행동이 진행 중인지를 `AutoStop`이 아니라 **`State == AutoActive`**로 판단한다.
-- 자동 행동 걸음 도중 런이 끝나면(도착하지 않음) 자동 행동은 조용히 버려진다: `AutoStopped` 이벤트 없음, `AutoStop` null, `State = RunEnded`(현재 코드 — 기획 문서에 명시 없음, QA 025 O-1). 도착한 걸음에서 끝나면 `AutoStopped(Arrived)` 뒤에 `RunEnded`(런 종료 알림이 `Finish`에 있으므로 여전히 마지막 규칙 이벤트).
+- 자동 행동 걸음의 `TurnEngine.Advance`가 런을 끝내면 **도착 여부와 상관없이** 자동 행동은 조용히 버려진다: `AutoStopped` 이벤트 없음, `AutoStop` null, `State = RunEnded`(멈춤 조건 판정 — `Arrived` 포함 — 은 Advance가 주인공 차례로 돌아왔을 때만 한다. 예: Travel이 목표에 닿은 뒤 같은 Advance에서 야생이 주인공을 쓰러뜨림 → `AutoStopped(Arrived)` 없음. 현재 코드 — 기획 문서에 명시 없음, QA 025 O-1). `AutoStopped(Arrived)` 뒤에 `RunEnded`가 오는 경우는 **Travel 자동 줍기 경로 하나**뿐이다: 아이템 칸에 도착해 줍기를 실행한 뒤의 Advance가 런을 끝내면 `StopAutomation`이 `AutoStopped(Arrived)`를 내고 `Finish`가 `RunEnded`를 덧붙인다(여전히 마지막 규칙 이벤트).
 - **World.Log에 넣지 않는 줄**: 거부 줄, `StopAuto` 줄, Submit 중단 줄은 결과(`Events`)에만 있고 `World.Log`에는 넣지 않는다(지문 불변 — R-029). 받아들여진 단계의 줄만 `World.Log`에 쌓인다.
 - 호스트 관찰자(`IStepObserver`)는 그 뒤에 `GuideTriggered`·`LogLine`을 `Append`로 덧붙일 수 있다.
 
@@ -2454,14 +2454,17 @@ public sealed class FileSaveStore : ISaveStore
     public static string DefaultRoot();          // 에디터(Application.isEditor — PlayMode 시험 포함): temporaryCachePath/EditorFolder, 플레이어: persistentDataPath (AD-24)
     public string RootDirectory { get; }
     public string PathOf(string name);           // RootDirectory/<name>.json
-    public int WarningCount { get; }             // 남긴 경고 수(종류별 최대 한 번: 만들기·복구·읽기·쓰기·지우기·정리)
+    public int WarningCount { get; }             // 남긴 경고 수(종류별 최대 한 번: 만들기 create·복구 recover·읽기 read·쓰기 write·지우기 delete·정리 cleanup·되돌리기 rollback)
     public int FailureCount { get; }             // 삼킨 입출력 실패 전부(다시 경고하지 않은 것 포함)
     // ISaveStore: HasRun, ReadRun, WriteRun, DeleteRun, ReadProfile, WriteProfile, DeleteProfile
-    // 쓰기: ① <이름>.json.tmp → ② 대상 있으면 Replace, 없으면 Move → ③ ②가 IOException·PlatformNotSupportedException이면 .bak 경유(대상을 먼저 지우지 않음);
-    //   ③의 뒤 단계가 실패하면 .bak을 대상으로 되돌린 뒤 포기(W3-04).
+    // 쓰기: ① <이름>.json.tmp → ② 대상 있으면 Replace, 없으면 Move → ③ **대상이 있었고** ②의 Replace가 IOException·PlatformNotSupportedException
+    //   (UnauthorizedAccessException 제외)이면 .bak 경유(남은 .bak 지움, Move(대상 → .bak), Move(tmp → 대상), .bak 지움 — 대상을 먼저 지우지 않음).
+    //   그 밖의 ①·② 실패(대상이 없던 Move 실패, UnauthorizedAccessException 등)는 .tmp를 지우려 한 뒤 포기("write" 경고).
+    //   ③의 뒤 단계가 실패하면 .bak을 대상으로 되돌리고(실패하면 "rollback" 경고 — .bak은 다음 시작의 복구가 되돌림) .tmp를 지우려 한 뒤 포기(W3-04).
+    //   ③ 마지막 .bak 지우기 실패는 "cleanup" 경고뿐(대상은 완전함).
     // Delete*: **.bak → .tmp → 대상** 순서로 각각 따로(.bak이 남으면 다음 시작의 복구가 지운 저장을 되살리므로 함께 지움, W3-04). .bak을 못 지우면 대상을 남기고 끝낸다(리뷰 014 L1).
     // 입출력 실패(IOException·UnauthorizedAccessException): 공개 메서드는 던지지 않는다. Debug.LogWarning 한 번(종류별) 후
-    // 쓰기는 포기(이전 파일 그대로), 읽기는 null(= 저장 없음/프로필 없음). 규칙 결과에는 영향 없음
+    // 쓰기는 .tmp를 지우려 한 뒤 포기(이전 파일 그대로), 읽기는 null(= 저장 없음/프로필 없음). 규칙 결과에는 영향 없음
 }
 public interface ISaveFileSystem                 // FileSaveStore가 쓰는 파일 연산(시험 접점). 구현은 System.IO.File과 같은 예외를 던진다
 {

@@ -110,9 +110,9 @@ namespace SpiritDepths.Tests.PlayMode.Screens
         {
             // Items that are shown together must not overlap (backdrops and containers excluded).
             CheckScreen(UiLayout.Title(w, h), w, h, new[] { "title-logo", "title-sub", "title-message", "btn-continue", "btn-new-run", "btn-records", "btn-settings", "title-records", "title-footer" });
-            CheckScreen(UiLayout.Title(w, h), w, h, new[] { "btn-new-run-ok", "btn-new-run-cancel" });
-            AssertInside(UiLayout.Title(w, h), "btn-new-run-ok", "modal-new-run");
-            AssertInside(UiLayout.Title(w, h), "btn-new-run-cancel", "modal-new-run");
+            CheckScreen(UiLayout.Starter(w, h), w, h, new[] { "btn-new-run-ok", "btn-new-run-cancel" });
+            AssertInside(UiLayout.Starter(w, h), "btn-new-run-ok", "modal-new-run");
+            AssertInside(UiLayout.Starter(w, h), "btn-new-run-cancel", "modal-new-run");
             CheckScreen(UiLayout.Starter(w, h), w, h, new[] { "starter-heading", "starter-card-0", "starter-card-1", "starter-card-2", "btn-starter-back" });
             for (int i = 0; i < 3; i++) AssertInside(UiLayout.Starter(w, h), "btn-starter-" + i, "starter-card-" + i);
             CheckScreen(UiLayout.Result(w, h), w, h, new[] { "result-outcome", "result-floor", "result-hero", "result-time", "result-ally", "result-cause", "result-seed", "btn-retry", "btn-title" });

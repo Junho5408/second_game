@@ -13,7 +13,8 @@ namespace SpiritDepths.Runtime.UI
     /// install. Opened by L (InputMapper → WindowHost) or a click on <c>hud-log</c>. Modal: while open it takes every input (no
     /// game command, time does not pass). Esc / L / Enter / the close button close it; ↑ W / ↓ S (also keypad 8 / 2) and the wheel
     /// scroll one line (wheel: 3 lines). Shows <c>World.Log</c> (Core keeps the last 100 lines, F-024 AC-05), newest at the
-    /// bottom; <see cref="Scroll"/> = lines hidden below.
+    /// bottom; <see cref="Scroll"/> = lines hidden below. The body is one lower-left anchored, non-wrapping label sized from a
+    /// conservative line height (<see cref="UiLayout.LogLineHeight"/>), so the newest lines are never clipped (review 016 R-4).
     /// </summary>
     public sealed class LogWindow : IWindow
     {
@@ -37,7 +38,8 @@ namespace SpiritDepths.Runtime.UI
 
         public bool IsModal => true;
 
-        public int Order => 300;
+        /// <summary>A modal: IC-18 order 400 (review 016 W-3).</summary>
+        public int Order => 400;
 
         public bool Visible => IsOpen && _s.Host?.Session != null;
 
@@ -110,7 +112,7 @@ namespace SpiritDepths.Runtime.UI
             Rect close = r[UiNames.BtnLogClose];
             int inset = UiLayout.Px(16, w, h), titleH = UiLayout.Px(34, w, h), lineH = UiLayout.LogLineHeight(w, h);
             var body = new Rect(panel.x + inset, panel.y + inset + titleH, panel.width - 2 * inset, Mathf.Max(lineH, close.y - inset - (panel.y + inset + titleH)));
-            PageLines = Mathf.Max(1, Mathf.FloorToInt(body.height / lineH));
+            PageLines = Mathf.Max(1, Mathf.FloorToInt((body.height - 2 * UiLayout.LogBodyPadding) / lineH));
             int max = Mathf.Max(0, lines.Count - PageLines);
             if (Scroll > max) Scroll = max;
             _kScroll = Scroll;
@@ -127,7 +129,7 @@ namespace SpiritDepths.Runtime.UI
             if (lines.Count == 0) title = TitleText;
             _items.Add(UiItems.Panel(UiNames.LogFull, panel, null, UiStyles.Modal));
             _items.Add(UiItems.Label(null, new Rect(panel.x + inset, panel.y + inset, panel.width - 2 * inset, titleH), title, UiStyles.SubHeading));
-            _items.Add(UiItems.Label(null, body, sb.ToString(), UiStyles.Body));
+            _items.Add(UiItems.Label(null, body, sb.ToString(), UiStyles.LogBody));
             _items.Add(UiItems.Label(null, new Rect(panel.x + inset, close.y, close.x - panel.x - 2 * inset, close.height), HintText, UiStyles.Small));
             _items.Add(UiItems.Button(UiNames.BtnLogClose, close, CloseText, UiStyles.Default, Close));
         }

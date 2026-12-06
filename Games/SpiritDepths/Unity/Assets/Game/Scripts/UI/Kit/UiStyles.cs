@@ -44,6 +44,9 @@ namespace SpiritDepths.Runtime.UI
         public const int Warning = 16;
         /// <summary>Small left-aligned text (knot name on a member card).</summary>
         public const int Small = 17;
+        /// <summary>Full-log body: anchored lower-left, no word wrap, vertical padding <see cref="UiLayout.LogBodyPadding"/> — an
+        /// overflow hides the oldest lines at the top, never the newest at the bottom (review 016 R-4).</summary>
+        public const int LogBody = 18;
 
         // ---- Button ----
         /// <summary>Main menu button (bigger text, gold border).</summary>

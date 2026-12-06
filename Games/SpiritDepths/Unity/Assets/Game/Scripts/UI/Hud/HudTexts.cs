@@ -107,7 +107,8 @@ namespace SpiritDepths.Runtime.UI
         public static string TimeText(World w) => "시각 " + w.Now;
 
         /// <summary>
-        /// Move slot <paramref name="slot"/> (1..3): "1  불티 튕기기" + second line "불 · 위력 6 · 사거리 4", or "재사용까지 2턴" while the
+        /// Move slot <paramref name="slot"/> (1..3): "1  불티 튕기기" + second line "위력 6 · 거리 4" (the element is the slot's colour
+        /// icon; short so it fits the 1024-wide slot, review 016 W-5), or "재사용까지 2턴" while the
         /// cooldown runs (F-024 "재사용 남은 턴 숫자" — turns = ceil(remaining quarters / 4)); an empty slot "1  —".
         /// </summary>
         public static string MoveText(World w, Creature hero, int slot)
@@ -116,9 +117,8 @@ namespace SpiritDepths.Runtime.UI
             if (id == null || !w.Content.TryGetMove(id, out MoveDef m)) return Num(slot) + "  —";
             string head = Num(slot) + "  " + m.Name;
             int wait = CooldownTurns(w, hero, id);
-            string element = w.Content.TryGetElement(m.ElementId, out ElementDef e) ? e.Name : m.ElementId;
             if (wait > 0) return head + "\n재사용까지 " + Num(wait) + "턴";
-            return head + "\n" + element + " · 위력 " + Num(m.Power) + " · 사거리 " + Num(m.Range);
+            return head + "\n위력 " + Num(m.Power) + " · 거리 " + Num(m.Range);
         }
 
         /// <summary>The move id in slot 1..3; empty / out of range / no hero → null.</summary>

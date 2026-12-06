@@ -304,6 +304,109 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.IsNotNull(s);
         }
 
+        // ------------------------------------------------------------------ fix pass 1 (review 016)
+
+        /// <summary>R-3: under the modal full-log window every HUD button is disabled — IMGUI would give a click inside the window
+        /// to the HUD button drawn under it (the HUD draws first).</summary>
+        [Test]
+        public void R3_HudButtonsDoNotReactUnderTheModalLog()
+        {
+            GameApp app = AppRig.Boot();
+            GameSession s = LongLog(app);
+            var window = (LogWindow)app.Services.Windows.Get(WindowId.Log);
+            app.ProcessFrame(InputFrame.Key(GameKey.L), 0f);
+            Assert.IsTrue(window.IsOpen);
+            window.ScrollBy(5);
+            app.ProcessFrame(InputFrame.Empty, 0f);
+            Assert.IsFalse(app.Services.Ui.Click("hud-log"), "hud-log under the window is disabled");
+            Assert.AreEqual(5, window.Scroll, "the scroll was not reset by a click falling through");
+            GameTime t = s.World.Now;
+            Assert.IsFalse(app.Services.Ui.Click("hud-btn-wait"));
+            Assert.IsFalse(app.Services.Ui.Click("hud-move-1"));
+            Assert.AreEqual(t, s.World.Now);
+            foreach (UiItem it in app.Services.Ui.Items)
+            {
+                if (it.Kind == UiItemKind.Button && it.Visible && it.Name != "btn-log-close")
+                    Assert.IsFalse(it.Enabled, it + " is enabled under the modal");
+            }
+            app.ProcessFrame(InputFrame.Key(GameKey.Escape), 0f);
+            Assert.IsTrue(Find(app, "hud-log").Enabled, "enabled again once the window closed");
+            Assert.IsTrue(Find(app, "hud-btn-wait").Enabled);
+        }
+
+        /// <summary>R-4: the full-log page is sized from a conservative line height (≥ 1.4 × the font: Malgun Gothic is ~1.34 em),
+        /// and the body is anchored at the bottom without word wrap, so an overflow hides the oldest lines, never the newest.</summary>
+        [TestCase(1920, 1080)]
+        [TestCase(1280, 720)]
+        [TestCase(1024, 720)]
+        [TestCase(1280, 800)]
+        [TestCase(1024, 768)]
+        public void R4_TheFullLogPageFitsItsBodyAndKeepsTheNewestLines(int w, int h)
+        {
+            Assert.GreaterOrEqual(UiLayout.LogLineHeight(w, h), 1.4f * UiRoot.FontSizeFor(w, h), "line height at " + w + "x" + h);
+            GameApp app = AppRig.Boot();
+            GameSession s = LongLog(app);
+            app.Services.Ui.ScreenSize = new Vector2Int(w, h);
+            app.ProcessFrame(InputFrame.Key(GameKey.L), 0f);
+            var window = (LogWindow)app.Services.Windows.Get(WindowId.Log);
+            IReadOnlyList<LogLine> lines = s.World.Log.Lines;
+            UiItem body = FindInside(app, Find(app, "log-full").Rect,
+                it => it.Kind == UiItemKind.Label && it.Text != null && it.Text.EndsWith(lines[lines.Count - 1].Text));
+            Assert.IsNotNull(body);
+            Assert.AreEqual(UiStyles.LogBody, body.Style);
+            Assert.LessOrEqual(window.PageLines * UiLayout.LogLineHeight(w, h) + 2 * UiLayout.LogBodyPadding, body.Rect.height);
+            var skin = new UiSkin();
+            GUIStyle style = skin.Get(UiItemKind.Label, UiStyles.LogBody, null, UiRoot.FontSizeFor(w, h));
+            Assert.AreEqual(TextAnchor.LowerLeft, style.alignment, "overflow goes off the top (oldest lines)");
+            Assert.IsFalse(style.wordWrap, "one log line = one text line");
+            skin.Release();
+        }
+
+        /// <summary>R-5: F-024 "재사용 남은 턴 숫자" — whole turns, rounded up (ready at 1.5 → 2 turns at time 0, 1 turn at time 1).</summary>
+        [Test]
+        public void F024_MoveSlotsShowTheCooldownTurnsLeft()
+        {
+            GameApp app = AppRig.Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(6, 3);
+            b.Hero("sparknut", 1, 1, 1).Cooldown("spark_flick", 1.5);
+            GameSession s = AppRig.Attach(app, b);
+            StringAssert.Contains("재사용까지 2턴", Find(app, "hud-move-1").Text);
+            app.ProcessFrame(InputFrame.Key(GameKey.Space), 0f);
+            app.Services.Player.FinishAll();
+            app.ProcessFrame(InputFrame.Empty, 0f);
+            Assert.AreEqual(GameTime.FromTurns(1), s.World.Now);
+            StringAssert.Contains("재사용까지 1턴", Find(app, "hud-move-1").Text);
+            app.ProcessFrame(InputFrame.Key(GameKey.Space), 0f);
+            app.Services.Player.FinishAll();
+            app.ProcessFrame(InputFrame.Empty, 0f);
+            StringAssert.DoesNotContain("재사용까지", Find(app, "hud-move-1").Text, "ready again");
+            StringAssert.Contains("위력 " + s.World.Content.Move("spark_flick").Power, Find(app, "hud-move-1").Text);
+        }
+
+        /// <summary>R-5: knot in the member card, region in hud-floor, a non-default party mode in hud-mode.</summary>
+        [Test]
+        public void F024_HudShowsTheKnotRegionAndPartyMode()
+        {
+            GameApp app = AppRig.Boot();
+            ContentDb db = AppRig.Db(app);
+            var b = new ScenarioBuilder(db);
+            b.RoomKnown(6, 3);
+            b.Mode(PartyMode.Fight);
+            b.Hero("sparknut", 1, 1, 1).Knot("sturdy_knot");
+            b.Put("clodpup", 1, Side.Ally, 2, 1);
+            AppRig.Attach(app, b);
+            UiItem m0 = Find(app, "hud-member-0");
+            Assert.IsNotNull(FindInside(app, m0.Rect, it => it.Kind == UiItemKind.Label && it.Text == "매듭: " + db.Item("sturdy_knot").Name));
+            Assert.IsNull(FindInside(app, Find(app, "hud-member-1").Rect, it => it.Kind == UiItemKind.Label && it.Text != null && it.Text.StartsWith("매듭")),
+                "no knot → no knot line");
+            StringAssert.StartsWith("모드: 싸워", Find(app, "hud-mode").Text);
+
+            GameSession run = ScenarioBuilder.FromNewRun(db, 3, "puddlit").Build();
+            app.AttachHost(GameHost.Attach(run, new MemorySaveStore()));
+            Assert.AreEqual("1층 · " + db.Region(run.World.Floor.RegionId).Name, Find(app, "hud-floor").Text);
+        }
+
         [Test]
         public void P14_IconsFallBackToPlaceholders()
         {
@@ -324,7 +427,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual('B', letter);
             icons.PlaceholderLook("item_ribbon", out _, out letter);
             Assert.AreEqual('R', letter);
-            Assert.IsNotNull(app.Services.Ui.IconSource, "the install routes UiRoot icons through the resolver");
+            Assert.IsTrue(app.Services.Ui.IconSource.Target is IconResolver, "the install routes UiRoot icons through the resolver (review 016 W-1)");
         }
     }
 }

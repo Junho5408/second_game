@@ -9,12 +9,12 @@ namespace SpiritDepths.Runtime.UI
     /// <summary>
     /// ShotTour scenes of the screens (AD-25, IC-18 "title·starter·game·result"), registered after P12's "board". Fixed set-ups
     /// (CODING_CONVENTION §1.2: Runtime may use Core <c>Testing</c> only in ShotPose.Prepare — the methods below are only used as
-    /// ShotPose.Prepare and by tests): the game scene is a generated
+    /// ShotPose.Prepare — hence internal, with private Prepare methods, review 016 W-6): the game scene is a generated
     /// floor 1 (<c>ScenarioBuilder.FromNewRun</c>, seed 1, first starter) on a memory store; the result scene is a 퐁당이 with
     /// HP 1 and burn 3 that waits until the burn tick ends the run (F-001 AC-11 set-up), attached with <c>AttachHost</c>.
     /// The real save store is never touched by the game/result scenes.
     /// </summary>
-    public static class ScreenPoses
+    internal static class ScreenPoses
     {
         public const string Title = "title";
         public const string Starter = "starter";
@@ -33,7 +33,7 @@ namespace SpiritDepths.Runtime.UI
         }
 
         /// <summary>Game scene: generated floor 1 of seed 1 with the first starter (no content → nothing).</summary>
-        public static void PrepareGame(GameApp app)
+        private static void PrepareGame(GameApp app)
         {
             ContentDb db = app.Services.Content;
             if (db == null || db.Starters.Count == 0) return;
@@ -42,7 +42,7 @@ namespace SpiritDepths.Runtime.UI
         }
 
         /// <summary>Result scene: the F-001 AC-11 defeat (퐁당이 HP 1, burn 3, Wait until the run ended; at most 6 waits).</summary>
-        public static void PrepareResult(GameApp app)
+        private static void PrepareResult(GameApp app)
         {
             ContentDb db = app.Services.Content;
             if (db == null) return;
@@ -52,7 +52,7 @@ namespace SpiritDepths.Runtime.UI
 
         /// <summary>The F-001 AC-11 set-up: 7×5 known room, 퐁당이 Lv 1 HP 1 with burn 3 at (3,3), seed <see cref="Seed"/>; waits until
         /// the run ended (burn tick at time 1, R-009 — fire is immune, so the hero is a water starter, C-03).</summary>
-        public static GameSession EndedRun(ContentDb db)
+        private static GameSession EndedRun(ContentDb db)
         {
             var b = new ScenarioBuilder(db);
             b.RoomKnown(7, 5);

@@ -82,7 +82,8 @@ namespace SpiritDepths.Runtime.UI
             d[UiNames.HudBoss] = new Rect((w - bossW) / 2, m, bossW, bossH);
 
             // Bottom bar: [moves 1-3][mode][buttons].
-            int barH = u.P(58), inner = barH - 2 * pad;
+            // 66: at 1024×720 (scale 0.8) a move slot is 37 px tall — room for its two text lines (review 016 W-5).
+            int barH = u.P(66), inner = barH - 2 * pad;
             int moveW = u.P(150), movesW = 3 * moveW + 4 * small;
             int modeW = u.P(112);
             int btnW = u.P(76), btnsW = HudButtons.Count * btnW + (HudButtons.Count - 1) * small;
@@ -106,7 +107,7 @@ namespace SpiritDepths.Runtime.UI
         }
 
         /// <summary>Title screen: backdrop, logo, sub title, notice line, button column (continue and delete-save share the first
-        /// slot — never shown together), records panel on the right, new-run confirm modal with its buttons, footer.</summary>
+        /// slot — never shown together), records panel on the right, footer.</summary>
         public static IReadOnlyDictionary<string, Rect> Title(int width, int height)
         {
             var u = new Units(width, height);
@@ -134,21 +135,12 @@ namespace SpiritDepths.Runtime.UI
             int rh = Mathf.Max(u.P(120), Mathf.Min(u.P(380), footerY - gap - top));
             d[UiNames.TitleRecords] = new Rect(w - m - rw, top, rw, rh);
 
-            int mw = u.P(560), mh = u.P(200);
-            int mx = (w - mw) / 2, my = (h - mh) / 2;
-            d[UiNames.ModalNewRun] = new Rect(mx, my, mw, mh);
-            int mbw = u.P(200), mbh = u.P(44), mbGap = u.P(24);
-            int mby = my + mh - u.P(20) - mbh;
-            int mbx = mx + (mw - 2 * mbw - mbGap) / 2;
-            d[UiNames.BtnNewRunOk] = new Rect(mbx, mby, mbw, mbh);
-            d[UiNames.BtnNewRunCancel] = new Rect(mbx + mbw + mbGap, mby, mbw, mbh);
-
             d[UiNames.TitleFooter] = new Rect(m, footerY, w - 2 * m, fh);
             return new ReadOnlyDictionary<string, Rect>(d);
         }
 
         /// <summary>Starter selection: backdrop, heading, three cards side by side (each with its choose button at the bottom),
-        /// back button bottom-left (P14 addition to the IC-18 layout functions).</summary>
+        /// back button bottom-left, new-run confirm modal with its buttons (P14 addition to the IC-18 layout functions).</summary>
         public static IReadOnlyDictionary<string, Rect> Starter(int width, int height)
         {
             var u = new Units(width, height);
@@ -170,6 +162,16 @@ namespace SpiritDepths.Runtime.UI
             }
             int backW = u.P(200), backH = u.P(44);
             d[UiNames.BtnStarterBack] = new Rect(m, h - m - backH, backW, backH);
+
+            // New-run confirm (a resumable save exists and a starter was picked, review 016 R-1).
+            int mw = u.P(600), mh = u.P(220);
+            int mx = (w - mw) / 2, my = (h - mh) / 2;
+            d[UiNames.ModalNewRun] = new Rect(mx, my, mw, mh);
+            int mbw = u.P(200), mbh = u.P(44), mbGap = u.P(24);
+            int mby = my + mh - u.P(20) - mbh;
+            int mbx = mx + (mw - 2 * mbw - mbGap) / 2;
+            d[UiNames.BtnNewRunOk] = new Rect(mbx, mby, mbw, mbh);
+            d[UiNames.BtnNewRunCancel] = new Rect(mbx + mbw + mbGap, mby, mbw, mbh);
             return new ReadOnlyDictionary<string, Rect>(d);
         }
 
@@ -209,8 +211,15 @@ namespace SpiritDepths.Runtime.UI
             return new ReadOnlyDictionary<string, Rect>(d);
         }
 
-        /// <summary>Text line height of the full log window at that size (its page = lines that fit between title and button).</summary>
-        public static int LogLineHeight(int width, int height) => new Units(width, height).P(20);
+        /// <summary>Vertical padding (pixels, top and bottom) of the full-log body style.</summary>
+        public const int LogBodyPadding = 4;
+
+        /// <summary>
+        /// Conservative text line height of the full log window (its page = lines that fit in the body): 24 reference px = 1.5 ×
+        /// the 16 px base font — above the ~1.34 em line height of Malgun Gothic (KoreanFont's first choice), so a full page never
+        /// overflows (review 016 R-4). The real GUIStyle line height is only known inside OnGUI.
+        /// </summary>
+        public static int LogLineHeight(int width, int height) => new Units(width, height).P(24);
 
         /// <summary>A 1280×720 reference length in screen pixels at that size (rounded, ≥ 1) — for sub-items inside named rects.</summary>
         public static int Px(int reference, int width, int height) => new Units(width, height).P(reference);

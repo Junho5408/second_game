@@ -6,17 +6,20 @@ using SpiritDepths.Runtime.Systems;
 namespace SpiritDepths.Runtime.UI
 {
     /// <summary>
-    /// The screen flow (IC-18 <see cref="IScreenFlow"/>, F-001, F-019 title part): title → (confirm when a resumable save exists) →
-    /// starter selection → game → result → retry (starter selection) or title. The layers (<see cref="TitleScreen"/>,
+    /// The screen flow (IC-18 <see cref="IScreenFlow"/>, F-001, F-019 title part): title → starter selection → (confirm when a
+    /// resumable save exists) → game → result → retry (starter selection) or title. The layers (<see cref="TitleScreen"/>,
     /// <see cref="StarterScreen"/>, <see cref="GameScreen"/>, <see cref="ResultScreen"/>, HUD) read <see cref="Current"/>; every
     /// change bumps <see cref="Version"/> so they rebuild their strings only then.
     /// <para>Core state changes only through GameHost's public methods (CODING_CONVENTION §3): <c>NewRun</c>, <c>ContinueRun</c>,
     /// <c>DeleteSave</c>, <c>SaveNow</c>, <c>CloseRun</c>. A started or continued run is shown with <c>GameApp.AttachHost(host)</c>
     /// on the same host (board sync, music, settings, then <see cref="OnHostAttached"/> → game screen).</para>
     /// <para>Leaving a run for the title or the starter screen saves a run in progress first (<c>SaveNow</c>; nothing when it
-    /// ended) and closes it (<c>CloseRun</c>), so no game key reaches a hidden run. The new-run confirm only opens the starter
-    /// screen: the old save is recorded as abandoned and deleted by <c>GameHost.NewRun</c> when a starter is picked (R-028) —
-    /// backing out of the starter screen keeps it.</para>
+    /// ended) and closes it (<c>CloseRun</c>), so no game key reaches a hidden run.</para>
+    /// <para>New run with a resumable save (R-028, F-019 AC-06 "확인 시 저장 삭제", review 016 R-1): "새 런" always opens the starter
+    /// screen; picking a starter then opens the confirm modal, and its "ok" calls <c>GameHost.NewRun</c>, which records the old
+    /// run as 포기 and deletes the save at that moment. Cancelling the modal or backing out of the starter screen keeps the save.</para>
+    /// <para>The first step of a run started or continued here (arrival / continue step) is played like any other step
+    /// (review 016 R-2): StepPlayed, sounds and guide events of the arrival are not lost.</para>
     /// </summary>
     public sealed class ScreenFlow : IScreenFlow
     {
@@ -35,8 +38,11 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>Incremented on every flow change (screen, modal, records panel, notice).</summary>
         public int Version { get; private set; }
 
-        /// <summary>The new-run confirm modal is open (title, resumable save).</summary>
+        /// <summary>The new-run confirm modal is open (starter screen, a starter was picked while a resumable save exists).</summary>
         public bool ConfirmingNewRun { get; private set; }
+
+        /// <summary>The starter waiting for the confirm; null when no confirm is open.</summary>
+        public string PendingStarterId { get; private set; }
 
         /// <summary>The records panel is open (title).</summary>
         public bool RecordsOpen { get; private set; }
@@ -71,7 +77,7 @@ namespace SpiritDepths.Runtime.UI
         {
             LeaveRun();
             _s.Sound?.PlayMusic(null);
-            ConfirmingNewRun = false;
+            ClearConfirm();
             ContinueFailed = false;
             Set(ScreenId.Title);
         }
@@ -79,7 +85,7 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>No run → title; an ended run → result; otherwise the game screen.</summary>
         public void OnHostAttached(GameHost host)
         {
-            ConfirmingNewRun = false;
+            ClearConfirm();
             ContinueFailed = false;
             GameSession session = host?.Session;
             if (session == null) ShowTitle();
@@ -91,31 +97,24 @@ namespace SpiritDepths.Runtime.UI
 
         // ------------------------------------------------------------------ actions (buttons)
 
-        /// <summary>Title "새 런": with a resumable save first the confirm modal (F-019 AC-06), otherwise the starter screen.</summary>
-        public void RequestNewRun()
-        {
-            if (_s.Host != null && _s.Host.SaveStatus == SaveSlotStatus.Resumable)
-            {
-                ConfirmingNewRun = true;
-                Bump();
-                return;
-            }
-            ShowStarter();
-        }
+        /// <summary>Title "새 런": always the starter screen (the confirm for a resumable save comes when a starter is picked).</summary>
+        public void RequestNewRun() => ShowStarter();
 
-        /// <summary>Confirm modal: ok → starter screen, cancel → stay on the title.</summary>
+        /// <summary>Confirm modal (starter screen): ok → the new run with the picked starter (old run recorded as 포기, save
+        /// deleted — <c>GameHost.NewRun</c>); cancel → stay on the starter screen, the save is kept.</summary>
         public void ConfirmNewRun(bool ok)
         {
-            ConfirmingNewRun = false;
-            if (ok) ShowStarter();
-            else Bump();
+            string starter = PendingStarterId;
+            ClearConfirm();
+            if (ok && starter != null && BeginRun(starter)) return;
+            Bump();
         }
 
         /// <summary>Starter selection (from the title or the result's "다시 하기"). Leaves a run like <see cref="ShowTitle"/>.</summary>
         public void ShowStarter()
         {
             LeaveRun();
-            ConfirmingNewRun = false;
+            ClearConfirm();
             Set(ScreenId.Starter);
         }
 
@@ -127,19 +126,41 @@ namespace SpiritDepths.Runtime.UI
         }
 
         /// <summary>
-        /// Starts a new run with that starter: seed = <c>AppOptions.Seed</c> or a clock seed, <c>GameHost.NewRun</c> (abandons and
-        /// deletes an old save, R-028), then the game screen. Not a starter / no host → false, nothing changes.
+        /// Starter picked: with a resumable save the confirm modal opens first (returns false, nothing changed yet); otherwise the
+        /// run starts at once (<see cref="BeginRun"/>). Not a starter / no host → false, nothing changes.
         /// </summary>
         public bool StartRun(string starterId)
         {
+            if (!IsStarter(starterId)) return false;
+            if (_s.Host.SaveStatus == SaveSlotStatus.Resumable)
+            {
+                PendingStarterId = starterId;
+                ConfirmingNewRun = true;
+                Bump();
+                return false;
+            }
+            return BeginRun(starterId);
+        }
+
+        /// <summary>
+        /// Seed = <c>AppOptions.Seed</c> or a clock seed, <c>GameHost.NewRun</c> (a resumable save is recorded as 포기 and deleted,
+        /// R-028), the game screen, then the arrival step is played (review 016 R-2).
+        /// </summary>
+        private bool BeginRun(string starterId)
+        {
+            if (!IsStarter(starterId)) return false;
             GameHost host = _s.Host;
-            ContentDb db = _s.Content;
-            if (host == null || db == null || starterId == null) return false;
-            if (!db.TryGetSpecies(starterId, out SpeciesDef def) || !def.IsStarter) return false;
             uint seed = _s.Options.Seed ?? unchecked((uint)DateTime.Now.Ticks);
-            host.NewRun(seed, starterId);
+            StepResult arrival = host.NewRun(seed, starterId);
             ShowHostRun(host);
+            Play(arrival);
             return true;
+        }
+
+        private bool IsStarter(string starterId)
+        {
+            ContentDb db = _s.Content;
+            return _s.Host != null && db != null && starterId != null && db.TryGetSpecies(starterId, out SpeciesDef def) && def.IsStarter;
         }
 
         /// <summary>Title "이어하기" (F-019): ContinueRun → game screen; a failed load keeps the title with a notice and the delete
@@ -157,6 +178,7 @@ namespace SpiritDepths.Runtime.UI
             }
             ContinueFailed = false;
             ShowHostRun(host);
+            Play(host.Session?.LastResult);   // the continue step (Session.Start), review 016 R-2
             return true;
         }
 
@@ -194,6 +216,17 @@ namespace SpiritDepths.Runtime.UI
             _s.Player?.Clear();
             _s.Board?.SyncFromWorld(host.Session?.World);
             OnHostAttached(host);
+        }
+
+        private void Play(StepResult r)
+        {
+            if (r != null && _s.Player != null) _s.Player.Enqueue(r);
+        }
+
+        private void ClearConfirm()
+        {
+            ConfirmingNewRun = false;
+            PendingStarterId = null;
         }
 
         private void LeaveRun()

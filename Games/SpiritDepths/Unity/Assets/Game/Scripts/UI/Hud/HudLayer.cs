@@ -25,8 +25,10 @@ namespace SpiritDepths.Runtime.UI
     /// window (<see cref="LogWindow"/>, L).</item>
     /// </list>
     /// Button commands take the same path as keys: finish the playback, stop an active Travel/Rest instead (F-023 AC-09), else
-    /// <c>GameHost.Submit</c> → EventPlayer — and nothing while a modal is open or the run ended. Items are rebuilt only when the
-    /// shown state changed (world, last step, time, light, hero HP, log, party, windows, size).
+    /// <c>GameHost.Submit</c> → EventPlayer — and nothing while a modal is open or the run ended. While a modal window is open
+    /// (e.g. the full log) every HUD button is disabled: IMGUI gives a click to the first button under it in draw order, and the HUD
+    /// (200) draws before windows, so an enabled HUD button under a modal would react (review 016 R-3). Items are rebuilt only when
+    /// the shown state changed (world, last step, time, light, hero HP, log, party, windows, modal, size).
     /// </summary>
     public sealed class HudLayer : IUiLayer
     {
@@ -87,8 +89,11 @@ namespace SpiritDepths.Runtime.UI
 
         private void Open(WindowId id)
         {
-            if (_s.Windows != null && _s.Windows.IsRegistered(id)) _s.Windows.Open(id);
+            if (_s.Windows == null || _s.Windows.AnyModalOpen) return;
+            if (_s.Windows.IsRegistered(id)) _s.Windows.Open(id);
         }
+
+        private bool ModalOpen => _s.Windows != null && _s.Windows.AnyModalOpen;
 
         // ------------------------------------------------------------------ items
 
@@ -97,10 +102,11 @@ namespace SpiritDepths.Runtime.UI
             World world = session.World;
             IReadOnlyDictionary<string, Rect> r = UiLayout.Hud(w, h);
             int fs = UiRoot.FontSizeFor(w, h);
+            bool free = !ModalOpen;
 
             _items.Add(UiItems.Panel(UiNames.HudParty, r[UiNames.HudParty], null, UiStyles.Default));
             IReadOnlyList<Creature> party = world.PartyOrder;
-            for (int i = 0; i < 3; i++) Member(world, i, i < party.Count ? party[i] : null, r[UiNames.HudMember(i)], w, h);
+            for (int i = 0; i < 3; i++) Member(world, i, i < party.Count ? party[i] : null, r[UiNames.HudMember(i)], w, h, free);
 
             Creature hero = world.Hero;
             UiItems.AddMeter(_items, UiNames.HudLight, r[UiNames.HudLight], HudTexts.LightFill(world), HudTexts.LightFrameStyle(world),
@@ -119,7 +125,7 @@ namespace SpiritDepths.Runtime.UI
                 string moveId = HudTexts.MoveId(hero, slot);
                 int n = slot;
                 _items.Add(UiItems.Button(UiNames.HudMove(slot), mr, HudTexts.MoveText(world, hero, slot), UiStyles.Move,
-                    () => Submit(Command.UseMove(n)), moveId != null));
+                    () => Submit(Command.UseMove(n)), free && moveId != null));
                 if (moveId != null && world.Content.TryGetMove(moveId, out var def))
                 {
                     float y = mr.y + Mathf.Max(0f, (mr.height - iconSize) / 2f);
@@ -127,20 +133,20 @@ namespace SpiritDepths.Runtime.UI
                 }
             }
             _items.Add(UiItems.Panel(UiNames.HudMode, r[UiNames.HudMode], HudTexts.ModeText(world), UiStyles.Info));
-            _items.Add(UiItems.Button(UiNames.HudBtnWait, r[UiNames.HudBtnWait], WaitText, UiStyles.Default, () => Submit(Command.Wait())));
-            _items.Add(UiItems.Button(UiNames.HudBtnRest, r[UiNames.HudBtnRest], RestText, UiStyles.Default, () => Submit(Command.Rest())));
-            _items.Add(UiItems.Button(UiNames.HudBtnSearch, r[UiNames.HudBtnSearch], SearchText, UiStyles.Default, () => Submit(Command.Search())));
+            _items.Add(UiItems.Button(UiNames.HudBtnWait, r[UiNames.HudBtnWait], WaitText, UiStyles.Default, () => Submit(Command.Wait()), free));
+            _items.Add(UiItems.Button(UiNames.HudBtnRest, r[UiNames.HudBtnRest], RestText, UiStyles.Default, () => Submit(Command.Rest()), free));
+            _items.Add(UiItems.Button(UiNames.HudBtnSearch, r[UiNames.HudBtnSearch], SearchText, UiStyles.Default, () => Submit(Command.Search()), free));
             _items.Add(UiItems.Button(UiNames.HudBtnBag, r[UiNames.HudBtnBag], BagText, UiStyles.Default, () => Open(WindowId.Bag),
-                Registered(WindowId.Bag)));
+                free && Registered(WindowId.Bag)));
             _items.Add(UiItems.Button(UiNames.HudBtnMenu, r[UiNames.HudBtnMenu], MenuText, UiStyles.Default, () => Open(WindowId.EscMenu),
-                Registered(WindowId.EscMenu)));
+                free && Registered(WindowId.EscMenu)));
 
             _items.Add(UiItems.Button(UiNames.HudLog, r[UiNames.HudLog], HudTexts.LogText(session, UiLayout.HudLogLines), UiStyles.Log,
-                () => Open(WindowId.Log)));
+                () => Open(WindowId.Log), free));
         }
 
         /// <summary>One member card: portrait (button → party window), "name Lv", HP bar, status icons, knot. No member → "빈 자리".</summary>
-        private void Member(World world, int index, Creature c, Rect card, int w, int h)
+        private void Member(World world, int index, Creature c, Rect card, int w, int h, bool free)
         {
             string name = UiNames.HudMember(index);
             if (c == null)
@@ -152,7 +158,7 @@ namespace SpiritDepths.Runtime.UI
             int inset = UiLayout.Px(4, w, h);
             float pic = Mathf.Max(1f, card.height - 2 * inset);
             var portrait = new Rect(card.x + inset, card.y + inset, pic, pic);
-            _items.Add(UiItems.Button(null, portrait, null, UiStyles.Portrait, () => Open(WindowId.Party)));
+            _items.Add(UiItems.Button(null, portrait, null, UiStyles.Portrait, () => Open(WindowId.Party), free));
             _items.Add(UiItems.Icon(null, portrait, SpriteKeys.Creature(c.SpeciesId)));
 
             float x = portrait.xMax + UiLayout.Px(8, w, h);
@@ -180,10 +186,12 @@ namespace SpiritDepths.Runtime.UI
         {
             private readonly object _world, _result;
             private readonly int _w, _h, _now, _light, _heroHp, _heroMax, _log, _party, _mode, _windows;
+            private readonly bool _modal;
             private readonly bool _valid;
 
-            private Key(object world, object result, int w, int h, int now, int light, int heroHp, int heroMax, int log, int party, int mode, int windows)
+            private Key(object world, object result, int w, int h, int now, int light, int heroHp, int heroMax, int log, int party, int mode, int windows, bool modal)
             {
+                _modal = modal;
                 _world = world;
                 _result = result;
                 _w = w;
@@ -204,6 +212,7 @@ namespace SpiritDepths.Runtime.UI
                 World world = s.World;
                 Creature hero = world.Hero;
                 int win = 0;
+                bool modal = windows != null && windows.AnyModalOpen;
                 if (windows != null)
                 {
                     if (windows.IsRegistered(WindowId.Bag)) win |= 1;
@@ -212,13 +221,13 @@ namespace SpiritDepths.Runtime.UI
                 }
                 int party = world.PartyOrder.Count * 1000 + (world.Party.FocusId ?? -1);
                 return new Key(world, s.LastResult, w, h, world.Now.Quarters, world.Light, hero != null ? hero.Hp : -1,
-                    hero != null ? hero.Level * 100000 + hero.Exp : -1, world.Log.Lines.Count, party, (int)world.Party.Mode, win);
+                    hero != null ? hero.Level * 100000 + hero.Exp : -1, world.Log.Lines.Count, party, (int)world.Party.Mode, win, modal);
             }
 
             public bool Equals(Key o) =>
                 _valid && o._valid && ReferenceEquals(_world, o._world) && ReferenceEquals(_result, o._result) && _w == o._w && _h == o._h &&
                 _now == o._now && _light == o._light && _heroHp == o._heroHp && _heroMax == o._heroMax && _log == o._log &&
-                _party == o._party && _mode == o._mode && _windows == o._windows;
+                _party == o._party && _mode == o._mode && _windows == o._windows && _modal == o._modal;
         }
     }
 }

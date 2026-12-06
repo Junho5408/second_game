@@ -237,10 +237,14 @@ namespace SpiritDepths.Tests.PlayMode.Screens
         }
 
         // ------------------------------------------------------------------ save on the title (F-019 title part)
+        //
+        // Save states come from a fake IRunPersistence put into an attached host: P10's codec is not installed yet, so the IC-18
+        // rule "MemorySaveStore.WriteRun + Boot" cannot make a resumable save here (review 016 W-2). The fake hands back the very
+        // World it saved, so these tests check the title flow, not the save codec (P10 / P15 test that).
 
         /// <summary>A run in progress on a host with <paramref name="fake"/> persistence, one step taken, then the title
         /// ("저장하고 타이틀로" — P15's menu calls the same ShowTitle).</summary>
-        private static GameHost SavedRunThenTitle(GameApp app, FakePersistence fake, MemorySaveStore store, out Pos heroPos, out GameTime time)
+        private static GameHost SavedRunThenTitle(GameApp app, FakePersistence fake, MemorySaveStore store, out GameSession session)
         {
             var b = new ScenarioBuilder(AppRig.Db(app));
             b.RoomKnown(8, 4);
@@ -251,8 +255,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             app.AttachHost(host);
             app.ProcessFrame(InputFrame.Key(GameKey.D), 0f);
             app.Services.Player.FinishAll();
-            heroPos = s.World.Hero.Pos;
-            time = s.World.Now;
+            session = s;
             app.Services.Screens.ShowTitle();
             app.ProcessFrame(InputFrame.Empty, 0f);
             return host;
@@ -264,8 +267,8 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             GameApp app = AppRig.Boot();
             var fake = new FakePersistence();
             var store = new MemorySaveStore();
-            GameHost host = SavedRunThenTitle(app, fake, store, out Pos pos, out GameTime time);
-            Assert.AreEqual(new Pos(3, 2), pos);
+            GameHost host = SavedRunThenTitle(app, fake, store, out GameSession left);
+            Assert.AreEqual(new Pos(3, 2), left.World.Hero.Pos);
             Assert.Greater(fake.Encodes, 0, "leaving for the title saved the run in progress");
             Assert.IsTrue(store.HasRun);
             Assert.AreEqual(SaveSlotStatus.Resumable, host.SaveStatus);
@@ -279,48 +282,107 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.IsTrue(Click(app, "btn-continue"));
             Assert.IsNotNull(Find(app, "screen-game"));
             Assert.IsNotNull(host.Session);
-            Assert.AreEqual(pos, host.Session.World.Hero.Pos, "same floor position");
-            Assert.AreEqual(time, host.Session.World.Now);
+            Assert.AreNotSame(left, host.Session, "a new session from the decoded save (GameHost.ContinueRun)");
+            Assert.AreEqual(fake.SavedFingerprint, host.Session.Fingerprint(), "the state as it was saved");
             Assert.AreSame(host.Session.World, app.Services.Board.World);
         }
 
         [Test]
-        public void F019_AC06_NewRunWithASaveAsksFirstAndAbandonsOnlyWhenAStarterIsPicked()
+        public void R2_TheArrivalStepOfANewRunIsPlayed()
+        {
+            GameApp app = AppRig.Boot();
+            var played = new List<StepResult>();
+            app.Services.StepPlayed += played.Add;
+            Click(app, "btn-new-run");
+            Assert.IsTrue(Click(app, "btn-starter-0"));
+            app.Services.Player.FinishAll();
+            app.ProcessFrame(InputFrame.Empty, 0f);
+            Assert.AreEqual(1, played.Count, "the NewRun step was played (StepPlayed, sounds, guide events)");
+            bool arrived = false;
+            foreach (var e in played[0].Events) arrived |= e.Kind == EventKind.FloorEntered;
+            Assert.IsTrue(arrived, "it is the arrival step");
+        }
+
+        [Test]
+        public void R2_TheContinueStepIsPlayed()
+        {
+            GameApp app = AppRig.Boot();
+            var fake = new FakePersistence();
+            GameHost host = SavedRunThenTitle(app, fake, new MemorySaveStore(), out _);
+            var played = new List<StepResult>();
+            app.Services.StepPlayed += played.Add;
+            Assert.IsTrue(Click(app, "btn-continue"));
+            app.Services.Player.FinishAll();
+            app.ProcessFrame(InputFrame.Empty, 0f);
+            Assert.AreEqual(1, played.Count);
+            Assert.AreSame(host.Session.LastResult, played[0], "the step of Session.Start after loading");
+        }
+
+        /// <summary>
+        /// _Part (review 016 R-1): P14's side of F-019 AC-06 — "새 런" opens the starter screen; with a resumable save, picking a
+        /// starter asks first; cancel / back keep the save; "ok" records the old run as 포기 and deletes its save at that moment
+        /// (R-028, AC-09). Missing here, owned by P15 (ARCHITECTURE §14.2): the Esc-menu "저장하고 타이틀로" path and real
+        /// persistence from a pre-filled MemorySaveStore + Boot.
+        /// </summary>
+        [Test]
+        public void F019_AC06_Part_NewRunWithASaveAsksWhenAStarterIsPickedAndDeletesOnConfirm()
         {
             GameApp app = AppRig.Boot();
             var fake = new FakePersistence();
             var store = new MemorySaveStore();
-            SavedRunThenTitle(app, fake, store, out _, out _);
+            SavedRunThenTitle(app, fake, store, out _);
 
             Assert.IsTrue(Click(app, "btn-new-run"));
+            Assert.IsNotNull(Find(app, "screen-starter"), "새 런 always opens the starter screen");
+            Assert.IsNull(Find(app, "modal-new-run"));
+            Assert.IsTrue(Click(app, "btn-starter-back"), "back out");
+            Assert.IsTrue(store.HasRun, "backing out keeps the save");
+            Assert.IsNotNull(Find(app, "btn-continue"));
+
+            Click(app, "btn-new-run");
+            Assert.IsTrue(Click(app, "btn-starter-0"));
             UiItem modal = Find(app, "modal-new-run");
             Assert.IsNotNull(modal, "confirm first (F-019 AC-06)");
             StringAssert.Contains("포기", modal.Text);
-            Assert.IsFalse(Find(app, "btn-continue").Enabled, "buttons under the modal are disabled");
-            Assert.IsFalse(Click(app, "btn-records"));
+            Assert.IsNull(app.Services.Host.Session, "nothing started yet");
+            Assert.IsFalse(Find(app, "btn-starter-1").Enabled, "buttons under the modal are disabled");
+            Assert.IsFalse(Click(app, "btn-starter-back"));
 
             Assert.IsTrue(Click(app, "btn-new-run-cancel"));
             Assert.IsNull(Find(app, "modal-new-run"));
-            Assert.IsTrue(Find(app, "btn-continue").Enabled);
-            Assert.IsTrue(store.HasRun, "cancel keeps the save");
-
-            Click(app, "btn-new-run");
-            Assert.IsTrue(Click(app, "btn-new-run-ok"));
             Assert.IsNotNull(Find(app, "screen-starter"));
-            Assert.AreEqual(0, fake.Abandons, "nothing is recorded before a starter is picked");
-            Assert.IsTrue(Click(app, "btn-starter-0"));
-            Assert.AreEqual(1, fake.Abandons, "GameHost.NewRun recorded the old run as abandoned (R-028)");
+            Assert.IsTrue(Find(app, "btn-starter-1").Enabled);
+            Assert.IsTrue(store.HasRun, "cancel keeps the save");
+            Assert.AreEqual(0, fake.Abandons);
+
+            Click(app, "btn-starter-1");
+            fake.SaveNewRuns = false;   // so the deletion is visible: the new run's own arrival save is not written
+            Assert.IsTrue(Click(app, "btn-new-run-ok"));
+            Assert.IsFalse(store.HasRun, "confirm deletes the save (확인 시 저장 삭제)");
+            Assert.AreEqual(1, fake.Abandons, "and records the old run as 포기 (R-028)");
             Assert.IsNotNull(Find(app, "screen-game"));
-            Assert.AreEqual("sparknut", app.Services.Host.Session.World.Run.StarterId);
+            Assert.AreEqual("puddlit", app.Services.Host.Session.World.Run.StarterId, "the starter picked before the confirm");
         }
 
         [Test]
-        public void F019_AC07_AnIncompatibleSaveOffersDeleteInsteadOfContinue()
+        public void F001_WithoutASaveAStarterStartsAtOnce()
+        {
+            GameApp app = AppRig.Boot();
+            Click(app, "btn-new-run");
+            Click(app, "btn-starter-2");
+            Assert.IsNull(Find(app, "modal-new-run"));
+            Assert.AreEqual("frostbun", app.Services.Host.Session.World.Run.StarterId);
+        }
+
+        /// <summary>_Part: P14's title side of F-019 AC-07 (notice + delete instead of continue). Missing here, owned by P15: an
+        /// incompatible run.json pre-filled in a MemorySaveStore + Boot with real persistence (P10).</summary>
+        [Test]
+        public void F019_AC07_Part_AnIncompatibleSaveOffersDeleteInsteadOfContinue()
         {
             GameApp app = AppRig.Boot();
             var fake = new FakePersistence { ProbeResult = SaveSlotStatus.Incompatible };
             var store = new MemorySaveStore();
-            GameHost host = SavedRunThenTitle(app, fake, store, out _, out _);
+            GameHost host = SavedRunThenTitle(app, fake, store, out _);
             Assert.AreEqual(SaveSlotStatus.Incompatible, host.SaveStatus);
             Assert.IsNull(Find(app, "btn-continue"));
             UiItem msg = Find(app, "title-message");
@@ -341,7 +403,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             GameApp app = AppRig.Boot();
             var fake = new FakePersistence();
             var store = new MemorySaveStore();
-            GameHost host = SavedRunThenTitle(app, fake, store, out _, out _);
+            GameHost host = SavedRunThenTitle(app, fake, store, out _);
             fake.DecodeOk = false;
             Assert.IsTrue(Click(app, "btn-continue"));
             Assert.IsNull(host.Session);
@@ -380,15 +442,21 @@ namespace SpiritDepths.Tests.PlayMode.Screens
         {
             public SaveSlotStatus ProbeResult = SaveSlotStatus.Resumable;
             public bool DecodeOk = true;
+            /// <summary>false → EncodeRun returns null (GameHost then writes nothing).</summary>
+            public bool SaveNewRuns = true;
             public int Encodes, Abandons;
+            /// <summary>WorldJson of the last saved world, taken when it was saved.</summary>
+            public string SavedFingerprint;
             private World _saved;
 
             public SaveSlotStatus Probe(string runJson) => runJson == null ? SaveSlotStatus.None : ProbeResult;
 
             public string EncodeRun(World w)
             {
+                if (!SaveNewRuns) return null;
                 Encodes++;
                 _saved = w;
+                SavedFingerprint = WorldJson.Encode(w);
                 return "fake-run";
             }
 

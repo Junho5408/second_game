@@ -152,6 +152,13 @@ namespace SpiritDepths.Runtime.UI
                     s.wordWrap = true;
                     return s;
                 }
+                case UiStyles.LogBody:
+                {
+                    GUIStyle s = Base(fs, UiPalette.Text, TextAnchor.LowerLeft, null);
+                    s.padding = new RectOffset(4, 4, UiLayout.LogBodyPadding, UiLayout.LogBodyPadding);
+                    s.wordWrap = false;
+                    return s;
+                }
                 case UiStyles.Small:
                 {
                     GUIStyle s = Base(Scaled(fs, 0.78f), UiPalette.TextSubtle, TextAnchor.MiddleLeft, null);

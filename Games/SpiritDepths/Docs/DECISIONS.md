@@ -62,3 +62,4 @@
 | 2026-12-05 | 런이 끝난 뒤 Runtime은 게임·창 입력을 Core에 보내지 않는다(InputMapper.AcceptsGameInput). Core는 여전히 RunEnded로 거부 | 리뷰 014 contract-03, 결과 화면에서 거부음·창 방지 | developer + Orchestrator |
 | 2026-12-06 | P05 계약 편차 승인(구현이 정답): D-1 AttackResolved는 그 피해의 HpChanged 직전에 내고 HpAfter=피해 후 HP(CONV §1.8 예외, 자기·동료·소환 모양은 AttackResolved 없음, 위력 0 적대 기술은 Effectiveness 100·Damage 0), D-2 ValidateMove의 NotSupported(미등록 효과)·NoTarget(CanUse 거짓), D-3 IStatusBehaviour 시그니처에 World 인자, D-4 쓰러짐 세부(야생 제거 후 보상, 초점 해제, 주인공은 World에 남음), D-5 리뷰 007 보고 항목. 문서 반영은 SPIRITDEPTHS-026 | 리뷰 007 W-6: 로그·재생 순서상 더 나음, 026이 007에 의존하므로 결정 먼저 기록 | Orchestrator |
 | 2026-12-06 | 입구·출구 방의 RoomInfo.RoomTypeId는 "room_empty"(null 아님) — 계약 IC-07은 026에서 갱신 | 리뷰 009 W1 | Orchestrator |
+| 2026-12-06 | AD-42: ITimePhase.Run(t)은 소수 시각에도 호출되므로 정수 턴 작업은 t.IsWhole을 먼저 확인 | QA 006 OBS-2, 계약 동기화 4 | architect + Orchestrator |

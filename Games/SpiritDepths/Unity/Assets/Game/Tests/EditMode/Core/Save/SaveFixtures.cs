@@ -69,7 +69,8 @@ namespace SpiritDepths.Tests.Save
         /// <summary>
         /// A world where every DS-20 field holds a non-default value (the WorldJsonTests world, on real content ids so that the
         /// decoder accepts it). Hero #1 sparknut (1,1), ally #2 clodpup (2,1) with an override, wild #3 frostcap (4,3) with a
-        /// cooldown, a status and AI memory, ally #4 puddlit (5,2).
+        /// cooldown, a status and AI memory, ally #4 puddlit (5,2). Pending tempering charm over #1 and #2. (floor.respawnsDone is 0:
+        /// no respawn check has passed at turn 3 — the field's non-default value needs a later clock, WorldDecoderTests.)
         /// </summary>
         internal static World Rich()
         {
@@ -91,7 +92,7 @@ namespace SpiritDepths.Tests.Save
             f.InitialWildCount = 3;
             f.ArrivalTime = GameTime.FromDouble(1.5);
             f.RespawnEnabled = true;
-            f.RespawnsDone = 1;
+            f.RespawnsDone = 0; // no respawn check has passed by turn 3 (DS-20 값 범위); WorldDecoderTests moves the clock for 1
             f.AddTrap(new Pos(4, 4), "trap_spike", true);
             f.PutItem(new Pos(2, 3), "glow_fruit", 2);
             f.SetRemembered(new Pos(2, 3), true);
@@ -131,7 +132,8 @@ namespace SpiritDepths.Tests.Save
             w.DropDecks.SetKind(ItemCategory.Charm, MakeDeck("charm_map"));
 
             w.Pending.EnqueueLearn(new LearnRequest(hero.Id, "cinder_nip"));
-            w.Pending.Item = new ItemChoice("charm_temper", new[] { ChoiceRef.Creature(1), ChoiceRef.ItemKind("dew_heal") }, GameTime.FromTurns(3));
+            // A choice tempering can take (review 012 W-7): two party members. Item-kind candidates: WorldDecoderTests.
+            w.Pending.Item = new ItemChoice("charm_temper", new[] { ChoiceRef.Creature(1), ChoiceRef.Creature(2) }, GameTime.FromTurns(3));
             w.Log.Add(new LogLine(GameTime.FromTurns(1), "첫 줄", LogCategory.System));
             return w;
         }

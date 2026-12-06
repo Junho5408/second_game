@@ -158,6 +158,44 @@ namespace SpiritDepths.Tests.Save
             Assert.IsNull(h.Session.World.Party.FocusId, "released at the next whole time");
         }
 
+        /// <summary>Review 012 W-5: the ally-faint variant of R-6 — the focused wild is recruited, then the new ally faints before
+        /// the next whole time (an ally fainting does not clear the focus either); the save loads and plays on in lock step.</summary>
+        [Test]
+        public void W5_FocusedRecruitFaintingBetweenWholeTimesSavesAndContinues()
+        {
+            ScenarioBuilder b = Builder().Room(5, 5).Bag("bond_ribbon", 2);
+            b.Hero("sparknut", 1, 1, 1).Status("hasted", 9);
+            PutSpec wild = b.Put("clodpup", 1, Side.Wild, 2, 1).Hp(2).Ai(WildAiState.Sleeping);
+            GameSession s = b.Build();
+            Assert.IsTrue(s.Submit(Command.Focus(wild.Id)).Accepted, "focus");
+            s.Testing.Roll(1);
+            Assert.IsTrue(s.Submit(Command.UseItem(0, TargetRef.Creature(wild.Id))).Accepted, "ribbon");
+            World w = s.World;
+            Creature ally = w.Get(wild.Id);
+            Assert.AreEqual(Side.Ally, ally.Side, "premise: recruited");
+            // A hit between whole times (as a trap or a wild's blow would deal it) faints the new ally.
+            w.Rules.Combat.ApplyDamage(w, ally, ally.Hp, HpCause.Trap, null, null, false);
+            w.TakeEvents(); // outside a step: drop its events, which no save carries, so both runs log the same from here
+            Assert.IsNull(w.Get(wild.Id), "premise: the ally fainted and is gone");
+            Assert.AreEqual(wild.Id, w.Party.FocusId, "premise: the focus still names it");
+            Assert.IsFalse(w.Now.IsWhole, "premise: between whole times (" + w.Now + ")");
+
+            var store = new MemorySaveStore();
+            GameHost.Attach(s, store).SaveNow();
+            var h = new GameHost(Db, store, DefaultRules);
+            LoadResult r = h.ContinueRun();
+            Assert.IsTrue(r.Ok, r.Message);
+            Assert.AreEqual(s.Fingerprint(), h.Session.Fingerprint());
+
+            for (int i = 0; i < 4 && h.Session.World.Now < GameTime.FromTurns(2); i++)
+            {
+                s.Submit(Command.Wait());
+                h.Submit(Command.Wait());
+                Assert.AreEqual(s.Fingerprint(), h.Session.Fingerprint(), "wait " + i);
+            }
+            Assert.IsNull(h.Session.World.Party.FocusId, "released at the next whole time");
+        }
+
         // ---- F-001 AC-01, F-019 ----
 
         [Test]

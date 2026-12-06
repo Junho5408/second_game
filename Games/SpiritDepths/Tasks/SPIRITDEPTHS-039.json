@@ -16,14 +16,15 @@
   "notes": [
     "contract sync 7 committed; AD-53..56 proposed for DECISIONS; W-1 (AD-55) needs ScreenFlow.cs in P15 scope",
     "review: CHANGES_REQUESTED — Probe parses full JSON (not header-only) in ~9 places + AD-55 test input; winsByStarter 0-entries; AutoRules.Plan private; FoundVersion comment; ARCH:256 abandon wording",
-    "orchestrator: fix pass 1 for review F-1..F-5"
+    "orchestrator: fix pass 1 for review F-1..F-5",
+    "fix pass 1: review 039 F-1..F-6 wording fixed"
   ],
   "priority": "medium",
   "result": {
     "review": "fail"
   },
   "retry_count": 1,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-039",
   "title": "계약 동기화 7: 037·P10(보스·저장·기록)·038 후속을 계약에 반영",
   "verification": [

@@ -16,11 +16,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Core/Bot/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Query/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Guides/",
-    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Bot/"
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Bot/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Qa/Qa012SaveFuzzTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Qa/Qa012SaveFuzzSimTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Save/PersistenceTests.cs"
   ],
   "notes": [
     "orchestrator: contract sync 7 (039) merged; P10 merged (AD-53..56). Bot spring rule per design 035.",
-    "developer: P11 implemented (65b2fee, d221877, 539c653, f641182). verify_core FAILS on 5 out-of-scope tests that assume no host observers (Qa/Qa012SaveFuzzTests x4, Save/PersistenceTests.F019_AC02 seed 8) + Sim Qa012SaveFuzzSimTests x3: a host with a fresh profile now appends GuideTriggered events (F-021). Needs a test-side fix outside file_scope (skip GuideTriggered in EventKinds / copy the profile store). Left IN_PROGRESS for the Orchestrator."
+    "developer: P11 implemented (65b2fee, d221877, 539c653, f641182). verify_core FAILS on 5 out-of-scope tests that assume no host observers (Qa/Qa012SaveFuzzTests x4, Save/PersistenceTests.F019_AC02 seed 8) + Sim Qa012SaveFuzzSimTests x3: a host with a fresh profile now appends GuideTriggered events (F-021). Needs a test-side fix outside file_scope (skip GuideTriggered in EventKinds / copy the profile store). Left IN_PROGRESS for the Orchestrator.",
+    "orchestrator: scope + Qa012SaveFuzzTests/SimTests + PersistenceTests to adapt host-vs-session event comparisons to the guides observer (GuideTriggered is host observer output, not simulation). Do after 040 merges (PersistenceTests overlap)."
   ],
   "priority": "high",
   "result": {

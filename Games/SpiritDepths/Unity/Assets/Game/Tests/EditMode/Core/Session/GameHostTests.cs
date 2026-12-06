@@ -286,6 +286,119 @@ namespace SpiritDepths.Tests.Session
             Assert.Throws<ArgumentException>(() => LoadResult.Failure(LoadError.None, 1, null));
         }
 
+        // ---- review 012 W-3: a bad save never makes ContinueRun / NewRun throw ----
+
+        /// <summary>A codec that throws from DecodeRun (fault injection through the public Persistence seam) or returns a
+        /// world chosen by the test; RecordAbandon may throw to show that only the load path is guarded.</summary>
+        private sealed class FaultyPersistence : IRunPersistence
+        {
+            internal Exception DecodeThrows { get; set; }
+            internal World Decoded { get; set; }
+            internal bool AbandonThrows { get; set; }
+            internal int Abandons { get; private set; }
+
+            public SaveSlotStatus Probe(string runJson) => string.IsNullOrEmpty(runJson) ? SaveSlotStatus.None : SaveSlotStatus.Resumable;
+
+            public string EncodeRun(World w) => "run@" + w.Now;
+
+            public LoadResult DecodeRun(string runJson, SpiritDepths.Core.Content.ContentDb db, RuleSet rules)
+            {
+                if (DecodeThrows != null) throw DecodeThrows;
+                return LoadResult.Success(Decoded, 1);
+            }
+
+            public Profile DecodeProfile(string json) => new Profile();
+
+            public string EncodeProfile(Profile p) => "profile:" + p.TotalRuns;
+
+            public void RecordRunEnd(Profile p, World w)
+            {
+            }
+
+            public void RecordAbandon(Profile p, World savedWorld)
+            {
+                if (AbandonThrows) throw new InvalidOperationException("record bug");
+                Abandons++;
+            }
+        }
+
+        private static GameHost FaultyHost(MemorySaveStore store, FaultyPersistence fake)
+        {
+            store.WriteRun("saved");
+            var h = new GameHost(SessionFixtures.Db, store, SessionFixtures.Rules());
+            h.Persistence = fake;
+            h.RefreshSaveStatus(); // internal (AD-21): re-probe with the fake codec
+            return h;
+        }
+
+        /// <summary>A world the decoder would reject but a buggy codec could hand over: the hero acts before now, so
+        /// <see cref="GameSession.Start"/> throws.</summary>
+        private static World FailsAtStart()
+        {
+            ScenarioBuilder b = SessionFixtures.SessionOnly().Room(3, 3).Time(5);
+            b.Hero("sparknut", 1, 2, 2);
+            World w = b.BuildWithoutStart().World;
+            w.Hero.NextTime = GameTime.Zero;
+            Assert.Throws<InvalidOperationException>(() => GameSession.FromWorld(w).Start(), "premise: Start throws");
+            return w;
+        }
+
+        [Test]
+        public void W3_ContinueRunTurnsADecodeExceptionIntoCorrupt()
+        {
+            foreach (Exception e in new Exception[] { new OutOfMemoryException("huge grid"), new NullReferenceException("codec bug"), new InvalidOperationException("x") })
+            {
+                var store = new MemorySaveStore();
+                GameHost h = FaultyHost(store, new FaultyPersistence { DecodeThrows = e });
+
+                LoadResult r = h.ContinueRun();
+
+                Assert.AreEqual(LoadError.Corrupt, r.Error, e.GetType().Name);
+                StringAssert.Contains(e.Message, r.Message);
+                Assert.IsNull(h.Session);
+                Assert.IsTrue(store.HasRun, "the save stays for DeleteSave");
+            }
+        }
+
+        [Test]
+        public void W3_ContinueRunTurnsAStartFailureIntoCorrupt()
+        {
+            var store = new MemorySaveStore();
+            GameHost h = FaultyHost(store, new FaultyPersistence { Decoded = FailsAtStart() });
+
+            LoadResult r = h.ContinueRun();
+
+            Assert.AreEqual(LoadError.Corrupt, r.Error);
+            Assert.IsNull(r.World);
+            Assert.IsNull(h.Session, "no half-started session");
+            Assert.IsTrue(store.HasRun);
+        }
+
+        [Test]
+        public void W3_NewRunDropsASaveThatCannotBeDecoded()
+        {
+            var store = new MemorySaveStore();
+            var fake = new FaultyPersistence { DecodeThrows = new OutOfMemoryException("huge grid") };
+            GameHost h = FaultyHost(store, fake);
+
+            h.NewRun(1, "sparknut");
+
+            Assert.AreEqual(0, fake.Abandons, "an unreadable save is not recorded (R-028)");
+            Assert.AreEqual(0, h.Profile.TotalRuns);
+            Assert.IsNotNull(h.Session);
+            Assert.AreEqual("run@0", store.ReadRun(), "the new run replaced it");
+        }
+
+        [Test]
+        public void W3_OnlyTheLoadPathIsGuarded()
+        {
+            var store = new MemorySaveStore();
+            var fake = new FaultyPersistence { Decoded = GameSession.NewRun(SessionFixtures.Db, 9, "frostbun", SessionFixtures.Rules()).World, AbandonThrows = true };
+            GameHost h = FaultyHost(store, fake);
+
+            Assert.Throws<InvalidOperationException>(() => h.NewRun(1, "sparknut"), "a failing record is a bug, not a bad save");
+        }
+
         [Test]
         public void IC14a_NullPersistenceSavesNothing()
         {

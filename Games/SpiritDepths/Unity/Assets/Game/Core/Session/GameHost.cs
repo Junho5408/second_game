@@ -94,7 +94,7 @@ namespace SpiritDepths.Core.Session
         {
             if (SaveStatus == SaveSlotStatus.Resumable)
             {
-                LoadResult saved = Persistence.DecodeRun(Store.ReadRun(), Content, Rules);
+                LoadResult saved = DecodeSafely(Store.ReadRun());
                 if (saved.Ok)
                 {
                     Persistence.RecordAbandon(Profile, saved.World);
@@ -107,15 +107,43 @@ namespace SpiritDepths.Core.Session
             return AfterStep(Session.LastResult);
         }
 
-        /// <summary>Loads the save (it is not deleted, R-028) and starts the session. No save → Failure(Corrupt).</summary>
+        /// <summary>
+        /// Loads the save (it is not deleted, R-028) and starts the session. No save → Failure(Corrupt). A save that cannot be
+        /// decoded or whose world fails to start is Failure(Corrupt) and leaves <see cref="Session"/> unchanged (review 012
+        /// W-3: a bad file must never make the title throw — the player can still delete it).
+        /// </summary>
         public LoadResult ContinueRun()
         {
             if (!Store.HasRun) return LoadResult.Failure(LoadError.Corrupt, 0, "no saved run");
-            LoadResult r = Persistence.DecodeRun(Store.ReadRun(), Content, Rules);
+            LoadResult r = DecodeSafely(Store.ReadRun());
             if (!r.Ok) return r;
-            Session = GameSession.FromWorld(r.World);
-            Session.Start();
+            GameSession loaded;
+            try
+            {
+                loaded = GameSession.FromWorld(r.World);
+                loaded.Start();
+            }
+            catch (Exception e)
+            {
+                return LoadResult.Failure(LoadError.Corrupt, r.FoundVersion, "saved world cannot start: " + e.Message);
+            }
+            Session = loaded;
             return r;
+        }
+
+        /// <summary>The load path only (W-3): any exception of the codec on an untrusted file — including
+        /// OutOfMemoryException from a huge declared size — becomes Failure(Corrupt).</summary>
+        private LoadResult DecodeSafely(string json)
+        {
+            try
+            {
+                return Persistence.DecodeRun(json, Content, Rules)
+                       ?? LoadResult.Failure(LoadError.Corrupt, 0, "the codec returned no result");
+            }
+            catch (Exception e)
+            {
+                return LoadResult.Failure(LoadError.Corrupt, 0, "save cannot be read: " + e.GetType().Name + ": " + e.Message);
+            }
         }
 
         /// <summary>Deletes a save that cannot be continued (no record, F-019 AC-07).</summary>

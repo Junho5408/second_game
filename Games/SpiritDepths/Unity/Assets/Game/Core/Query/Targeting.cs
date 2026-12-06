@@ -17,8 +17,12 @@ namespace SpiritDepths.Core.Query
     /// A move's default target is the hero's last aimed wild (<see cref="World.LastHeroTargetId"/>, AD-27) when it is a
     /// candidate now (F-022 AC-02), moved to the front; otherwise the first of that order (AC-01).</item>
     /// <item>Move candidates (melee, bolt, beam) = wilds in party vision that the move hits from the hero's cell when aimed at
-    /// the wild's cell (<see cref="MoveUse.Targets"/>: a bolt hits only the first hostile on its line — AC-03). Cooldown is
-    /// ignored (the key is rejected OnCooldown by the rules and the UI shows the turns left).</item>
+    /// the wild's cell, <b>as the party knows the line</b> (QA 013 BUG-1, same principle as the throw preview, DECISIONS
+    /// 2026-12-06): the R-008 line stops before a wall, a hidden secret door or a closed door, where a door counts as open only
+    /// when a creature the party can see stands on it, and a bolt stops at the first hostile the party can see (AC-03).
+    /// Creatures outside party vision never change the list; the real move still hits true positions (<c>MoveUse</c>), so an
+    /// unseen wild on the line can take the hit. Cooldown is ignored (the key is rejected OnCooldown by the rules and the UI
+    /// shows the turns left).</item>
     /// <item>Ally move (spring_mend): party members the move can target (<c>MoveShapes.AllyTarget</c> — within range and in the
     /// hero's sight, the hero itself included), hp% ascending → party order (AC-05).</item>
     /// <item>Burst: <see cref="TargetList.AreaOnly"/>, no candidates. Self / summon / empty slot: no candidates.</item>
@@ -52,7 +56,7 @@ namespace SpiritDepths.Core.Query
                     {
                         Creature c = wilds[i];
                         if (!MoveShapes.InRange(w, hero, move, c.Pos)) continue;
-                        if (Contains(MoveUse.Targets(w, hero, move, c.Pos), c)) hits.Add(c);
+                        if (KnownHit(w, hero, move, c)) hits.Add(c);
                     }
                     if (hits.Count == 0) return Empty(NearestWildOrHero(w, wilds, hero));
                     SortWilds(hero, hits);
@@ -130,9 +134,11 @@ namespace SpiritDepths.Core.Query
         /// <b>the party can see</b>, or before a wall / hidden secret door / closed door (a door with no creature the party can
         /// see on it); <paramref name="landing"/> = the last cell flown over, the hero's cell when the first cell already blocks.
         /// The hero's own cell → empty path, landing = the hero's cell. No hero or floor → <see cref="InvalidOperationException"/>.
-        /// <para>No information leak (R-023, CONTENT §14, review 013 R-1): a creature outside party vision never shortens the
-        /// preview, so the preview is the real flight whenever every creature on the line is visible, and may be longer than
-        /// the real flight when an unseen creature stands on it (the throw then stops there — the player learns it by throwing).</para>
+        /// <para>No information leak (R-023, CONTENT §14, review 013 R-1, QA 013 BUG-2): a creature outside party vision never
+        /// shortens the preview, and a cell the party has never seen (neither visible nor remembered) counts as open whatever
+        /// its terrain. So the preview is the real flight whenever every cell on the line is known and every creature on it
+        /// visible; otherwise it may be longer than the real flight (the throw stops there — the player learns it by throwing).
+        /// A remembered cell uses its current terrain (DECISIONS 2026-12-06, review 013 W-3).</para>
         /// </summary>
         public static IReadOnlyList<Pos> ThrowPath(World w, Pos cell, out Pos landing)
         {
@@ -146,7 +152,7 @@ namespace SpiritDepths.Core.Query
             for (int i = 0; i < line.Count; i++)
             {
                 Pos p = line[i];
-                if (!g.InBounds(p) || BlocksFlight(w, g, p)) break;
+                if (!g.InBounds(p) || (Known(w, p) && BlocksKnownLine(w, g, p))) break;
                 path.Add(p);
                 landing = p;
                 if (SeenCreatureAt(w, p)) break;
@@ -209,15 +215,6 @@ namespace SpiritDepths.Core.Query
             return copy[0].Pos;
         }
 
-        private static bool Contains(IReadOnlyList<Creature> list, Creature c)
-        {
-            for (int i = 0; i < list.Count; i++)
-            {
-                if (list[i] == c) return true;
-            }
-            return false;
-        }
-
         private static TargetList List(Creature hero, List<Creature> ordered)
         {
             var list = new List<TargetCandidate>(ordered.Count);
@@ -233,11 +230,39 @@ namespace SpiritDepths.Core.Query
 
         /// <summary>The throw-flight blockers (R-022) as the party knows them: wall, hidden secret door, a door with no creature
         /// the party can see on it.</summary>
-        private static bool BlocksFlight(World w, TileGrid g, Pos p)
+        private static bool BlocksKnownLine(World w, TileGrid g, Pos p)
         {
             Tile t = g[p];
             if (!Tiles.BlocksLineBase(t)) return false;
             return t != Tile.Door || !SeenCreatureAt(w, p);
+        }
+
+        /// <summary>The party has seen <paramref name="p"/> (now or remembered).</summary>
+        private static bool Known(World w, Pos p) => w.IsPartyVisible(p) || w.IsRemembered(p);
+
+        /// <summary>
+        /// The hero's melee/bolt/beam <paramref name="move"/> aimed at <paramref name="wild"/>'s cell hits it as the party knows
+        /// the line (class summary): melee → adjacent; bolt → the first hostile the party can see on the line up to the target
+        /// cell is the wild; beam → the wild's cell is reached before a blocker within the range. Terrain is the real terrain
+        /// (as <c>MoveShapes</c> walks it, a door being open only under a seen creature); unseen creatures are ignored.
+        /// </summary>
+        private static bool KnownHit(World w, Creature hero, MoveDef move, Creature wild)
+        {
+            if (!MoveShapes.InRange(w, hero, move, wild.Pos)) return false;
+            if (move.Shape == MoveShape.Melee) return true;
+            TileGrid g = w.Floor.Grid;
+            bool bolt = move.Shape == MoveShape.Bolt;
+            int length = bolt ? Pos.Chebyshev(hero.Pos, wild.Pos) : move.Range;
+            IReadOnlyList<Pos> line = StraightLine.Cells(hero.Pos, wild.Pos, length);
+            for (int k = 0; k < line.Count; k++)
+            {
+                Pos p = line[k];
+                if (!g.InBounds(p) || BlocksKnownLine(w, g, p)) return false;
+                if (p == wild.Pos) return true;
+                if (!bolt || !SeenCreatureAt(w, p)) continue;
+                if (MoveShapes.Hostile(hero, w.CreatureAt(p))) return false; // a visible hostile takes the bolt first
+            }
+            return false;
         }
 
         /// <summary>A creature stands on <paramref name="p"/> and the cell is in party vision.</summary>

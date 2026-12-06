@@ -20,14 +20,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Session/GameHostTests.cs"
   ],
   "notes": [
-    "W-6/W-7/W-8(respawnsDone)/W-9/W-10/R-8c fixed; nextCreatureId+deck counters (W-8) and TurnEngine step budget need out-of-scope engine changes (see report)"
+    "W-6/W-7/W-8(respawnsDone)/W-9/W-10/R-8c fixed; nextCreatureId+deck counters (W-8) and TurnEngine step budget need out-of-scope engine changes (see report)",
+    "review: CHANGES_REQUESTED — R-1 quadratic pending.item trial (W-6 regression); R-2 W-8 AC needs Orchestrator decision; W-1..W-6 (Reports/review/SPIRITDEPTHS-040.md)"
   ],
   "priority": "medium",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "fail"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-040",
   "title": "편집된 저장 강화: 이어하기 멈춤·대기 아이템 검증·카운터 여유·끝난 런 처리 (리뷰 012 W-6~W-9)",
   "verification": [

@@ -408,6 +408,37 @@ namespace SpiritDepths.Tests.Rules.Recruit
             Assert.IsNull(s.World.Party.FocusId);
         }
 
+        /// <summary>BUG-SPIRITDEPTHS-010-1 (review W-5): a recruit's wild-only AI fields equal those of an ally created as an
+        /// ally — the trait-flee flag included.</summary>
+        [Test]
+        public void R015_ARecruitHasTheWildAiFieldsOfAPutAlly()
+        {
+            ScenarioBuilder b = Base(out _);
+            PutSpec wild = b.Put("foxfire", 1, Side.Wild, 2, 1).Hunting(3, 3);
+            PutSpec put = b.Put("foxfire", 1, Side.Ally, 1, 2);
+            b.Roll(1);
+            GameSession s = b.Build();
+            Creature c = s.World.Get(wild.Id);
+            // internal setters (AD-21): ScenarioBuilder has no notation for these wild-only fields
+            c.TraitFleeUsed = true;
+            c.FleeUntil = GameTime.FromTurns(9);
+            c.AiGoal = new Pos(4, 4);
+            c.InvestigateWaits = 2;
+
+            s.Submit(Ribbon(wild));
+
+            Creature a = s.World.Get(put.Id);
+            Assert.AreEqual(Side.Ally, c.Side);
+            Assert.IsFalse(c.TraitFleeUsed);
+            Assert.AreEqual(a.TraitFleeUsed, c.TraitFleeUsed);
+            Assert.AreEqual(a.Ai, c.Ai);
+            Assert.AreEqual(a.AiGoal, c.AiGoal);
+            Assert.AreEqual(a.LastSeen, c.LastSeen);
+            Assert.AreEqual(a.InvestigateWaits, c.InvestigateWaits);
+            Assert.AreEqual(a.FleeUntil, c.FleeUntil);
+            Assert.AreEqual(a.BrainId, c.BrainId);
+        }
+
         [Test]
         public void R001_TheSameRecruitGivesTheSameState()
         {

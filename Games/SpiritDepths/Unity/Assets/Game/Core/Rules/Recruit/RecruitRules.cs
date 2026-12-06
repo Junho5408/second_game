@@ -171,7 +171,8 @@ namespace SpiritDepths.Core.Rules.Recruit
             Perception.BecomeHunting(w, c, w.Hero);
         }
 
-        /// <summary>The wild-only AI fields go back to their defaults (a recruited ally equals one created as an ally; the
+        /// <summary>The wild-only AI fields (state, goal, last seen, investigate waits, flee end, trait-flee flag) go back to
+        /// their defaults (a recruited ally equals one created as an ally; the
         /// state field is not used for allies). No event: AiStateChanged is a wild-AI event.</summary>
         private static void ResetWildAi(Creature c)
         {
@@ -180,6 +181,7 @@ namespace SpiritDepths.Core.Rules.Recruit
             c.LastSeen = null;
             c.InvestigateWaits = 0;
             c.FleeUntil = null;
+            c.TraitFleeUsed = false; // review W-5 / BUG-SPIRITDEPTHS-010-1
         }
     }
 }

@@ -121,6 +121,42 @@ namespace SpiritDepths.Tests.Ai
             Assert.AreEqual(StepOutcome.Frozen, AiActions.StepToward(w2, ic, new Pos(3, 1)));
         }
 
+#if !UNITY_5_3_OR_NEWER
+        /// <summary>CODING_CONVENTION / ARCHITECTURE §11: the wild step decision and the wander candidate lookup allocate
+        /// nothing per call once the buffers exist (dotnet only — the allocation counter is a .NET runtime API).</summary>
+        [Test]
+        public void ApproachWild_AndWalkCandidates_AllocateNothingPerCall()
+        {
+            var b = AiFixtures.Builder();
+            b.Room(20, 12);
+            b.Wall((10, 1), (10, 2), (10, 3), (10, 4), (10, 5), (10, 6), (10, 7), (10, 8), (10, 9), (10, 10));
+            b.Hero("sparknut", 1, 1, 1);
+            PutSpec wild = b.Put("clodpup", 1, Side.Wild, 3, 5);
+            b.Put("clodpup", 1, Side.Wild, 15, 6);
+            b.Put("clodpup", 1, Side.Ally, 2, 1);
+            World w = b.Build().World;
+            Creature c = w.Get(wild.Id);
+            TileGrid g = w.Floor.Grid;
+            DistanceField buffer = w.PathBuffer;
+            var goals = new[] { new Pos(18, 10), new Pos(4, 6), c.Pos, new Pos(0, 0), new Pos(15, 6) };
+            int sink = 0;
+            for (int i = 0; i < 3; i++) // warm-up: JIT, buffers, terrain snapshot, the snapshot function
+            {
+                foreach (Pos goal in goals) sink += (int)AiActions.ApproachWild(w, c, goal).Kind;
+                sink += buffer.WalkCandidateCount(g, c.Pos) + buffer.WalkCandidateAt(g, c.Pos, 0).X;
+            }
+            long before = System.GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 200; i++)
+            {
+                foreach (Pos goal in goals) sink += (int)AiActions.ApproachWild(w, c, goal).Kind;
+                sink += buffer.WalkCandidateCount(g, c.Pos) + buffer.WalkCandidateAt(g, c.Pos, i % 50).X;
+            }
+            long allocated = System.GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.AreEqual(0, allocated, "bytes allocated by 1000 decisions + 200 lookups");
+            Assert.AreNotEqual(int.MinValue, sink);
+        }
+#endif
+
         // =====================================================================================
 
         private static GameSession RandomWorld(Pcg32 rng, out int rw, out int rh)

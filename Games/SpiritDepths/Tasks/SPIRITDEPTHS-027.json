@@ -6,7 +6,7 @@
     "주석 정리: ITimePhase.cs의 '(hero fainted)' → 'w.Run.Ended — 패배·승리(AD-35)', IStatusBehaviour.cs의 'Deviation from IC-10b (reported)' 문장 삭제"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "76db9aa44e10318150192eea70d971b6065da42d",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-008"
@@ -23,11 +23,17 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/State/CreatureIndexTests.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Movement/"
   ],
-  "notes": [],
+  "notes": [
+    "World per-cell creature index (O(1) CreatureAt) + stamped DistanceField BFS (each cell evaluated once, no full clear) + leaner MovePolicy.ForWild; no distance-field cache. Behaviour unchanged: Qa008 300x300 per-step signature+fingerprint digest 0B582D6654B2E547 identical before/after (Debug & Release); Sim 24/24 pass before and after. Release 40x30 all awake: 0.078-0.154 ms/step (AiPerf) / 0.05-0.15 (scratch bench) <= 0.2. Debug 40x30 all awake 0.185-0.354 (was 0.240-0.598); open 78x38 Debug 0.53 (was 1.17), Release 0.25-0.29 (was 0.30). Remaining Debug cost mostly outside scope: WildBrain.PickWanderGoal two full-grid scans (~0.08 ms/pick Debug) + perception/scoring.",
+    "review APPROVED_WITH_WARNINGS: bit-identical digest FD0D32AA730FBA99 (62,420 steps, base=head, Debug+Release); follow-ups W-01 index-active guard (medium), W-02..W-05 low, W-06 contract docs (Reports/review/SPIRITDEPTHS-027.md)"
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass",
+    "review": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-027",
   "title": "성능: 칸별 생물 색인(O(1) CreatureAt)과 이동 경로 비용 절감",
   "verification": [

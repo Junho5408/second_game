@@ -10,7 +10,7 @@ namespace SpiritDepths.Core.State
         /// <summary>Next non-integer event time after <paramref name="after"/> (status ticks); none → null.</summary>
         GameTime? NextTime(World w, GameTime after);
 
-        /// <summary>Process the events at <paramref name="t"/>. Returns at once if the run ended (hero fainted).</summary>
+        /// <summary>Process the events at <paramref name="t"/>. Returns at once if the run ended (w.Run.Ended — 패배·승리(AD-35)).</summary>
         void Run(World w, GameTime t);
     }
 }

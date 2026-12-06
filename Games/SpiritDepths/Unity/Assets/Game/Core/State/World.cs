@@ -35,6 +35,13 @@ namespace SpiritDepths.Core.State
         private DistanceField _pathBuffer;
         private readonly List<PendingFaint> _pendingFaints = new List<PendingFaint>();
         private readonly IReadOnlyList<PendingFaint> _pendingFaintsView;
+        // Per-cell creature index (SPIRITDEPTHS-027, ARCHITECTURE §11): derived from _creatures, never saved, not in the
+        // fingerprint. _cellFirst[i] = the lowest-Id creature on cell i, _cellCount[i] = how many stand there (2 only
+        // mid-swap). Built for _indexFloor's grid; creatures outside that grid (e.g. allies still holding the previous
+        // floor's coordinates before R-019 placement) are not indexed and CreatureAt falls back to the linear scan there.
+        private Creature[] _cellFirst;
+        private int[] _cellCount;
+        private FloorState _indexFloor;
 
         /// <summary>Creature Ids start at 1 (0 = "no creature", e.g. <see cref="Party.HeroId"/>).</summary>
         internal const int FirstCreatureId = 1;
@@ -107,14 +114,17 @@ namespace SpiritDepths.Core.State
         /// <summary>None → null.</summary>
         public Creature Get(int id) => _byId.TryGetValue(id, out Creature c) ? c : null;
 
-        /// <summary>Creature standing on <paramref name="p"/>; none → null (lowest Id if two share a cell mid-swap).</summary>
+        /// <summary>Creature standing on <paramref name="p"/>; none → null (lowest Id if two share a cell mid-swap).
+        /// O(1) for cells of the current floor (per-cell index, SPIRITDEPTHS-027); other positions scan the creature list.</summary>
         public Creature CreatureAt(Pos p)
         {
-            for (int i = 0; i < _creatures.Count; i++)
+            FloorState f = Floor;
+            if (f != null && f == _indexFloor)
             {
-                if (_creatures[i].Pos == p) return _creatures[i];
+                TileGrid g = f.Grid;
+                if (p.X >= 0 && p.Y >= 0 && p.X < g.Width && p.Y < g.Height) return _cellFirst[p.Y * g.Width + p.X];
             }
-            return null;
+            return CreatureAtLinear(p, null);
         }
 
         /// <summary>Recruit order (rebuilt from <see cref="Party.AllyIds"/> whenever the party changed).</summary>
@@ -183,6 +193,7 @@ namespace SpiritDepths.Core.State
             Floor = floor;
             _fov.Clear();
             _visionVersion++;
+            RebuildCreatureIndex();
         }
 
         /// <summary>Appends to the current step's event buffer.</summary>
@@ -211,6 +222,7 @@ namespace SpiritDepths.Core.State
             _nextCreatureId++;
             _creatures.Add(c);
             _byId.Add(c.Id, c);
+            IndexAdd(c, c.Pos);
             c.Hp = init.Hp ?? c.MaxHp;
             if (c.Side == Side.Hero) Party.HeroId = c.Id;
             else if (c.Side == Side.Ally) Party.AddAlly(c.Id);
@@ -225,6 +237,7 @@ namespace SpiritDepths.Core.State
             if (c == null) throw new ArgumentNullException(nameof(c));
             if (!_byId.Remove(c.Id)) return;
             _creatures.Remove(c);
+            IndexRemove(c, c.Pos);
             _fov.Remove(c.Id);
             if (Party.HeroId == c.Id) Party.HeroId = 0;
             Party.RemoveAlly(c.Id);
@@ -373,6 +386,8 @@ namespace SpiritDepths.Core.State
         internal void OnCreatureMoved(Creature c, Pos from, Pos to)
         {
             if (!_byId.ContainsKey(c.Id)) return;
+            IndexRemove(c, from);
+            IndexAdd(c, to);
             if (IsPartySide(c) || IsDoor(from) || IsDoor(to)) _visionVersion++;
         }
 
@@ -400,6 +415,75 @@ namespace SpiritDepths.Core.State
                 }
                 return _pathBuffer;
             }
+        }
+
+        // ---- per-cell creature index (SPIRITDEPTHS-027) ----
+
+        /// <summary>Linear reference for <see cref="CreatureAt"/>: lowest-Id creature on <paramref name="p"/> other than
+        /// <paramref name="except"/> (the list is in Id order).</summary>
+        private Creature CreatureAtLinear(Pos p, Creature except)
+        {
+            for (int i = 0; i < _creatures.Count; i++)
+            {
+                Creature c = _creatures[i];
+                if (c.Pos == p && c != except) return c;
+            }
+            return null;
+        }
+
+        /// <summary>Rebuilds the index for the current floor's grid from the creature list (SetFloor). No floor → no index.</summary>
+        private void RebuildCreatureIndex()
+        {
+            _indexFloor = Floor;
+            if (Floor == null)
+            {
+                _cellFirst = null;
+                _cellCount = null;
+                return;
+            }
+            TileGrid g = Floor.Grid;
+            int cells = g.Width * g.Height;
+            if (_cellFirst == null || _cellFirst.Length != cells)
+            {
+                _cellFirst = new Creature[cells];
+                _cellCount = new int[cells];
+            }
+            else
+            {
+                Array.Clear(_cellFirst, 0, cells);
+                Array.Clear(_cellCount, 0, cells);
+            }
+            for (int i = 0; i < _creatures.Count; i++) IndexAdd(_creatures[i], _creatures[i].Pos);
+        }
+
+        /// <summary>Index cell of <paramref name="p"/>; −1 when there is no index or <paramref name="p"/> is outside its grid.</summary>
+        private int IndexCell(Pos p)
+        {
+            if (_indexFloor == null) return -1;
+            TileGrid g = _indexFloor.Grid;
+            if (p.X < 0 || p.Y < 0 || p.X >= g.Width || p.Y >= g.Height) return -1;
+            return p.Y * g.Width + p.X;
+        }
+
+        /// <summary><paramref name="c"/> (a listed creature) now stands on <paramref name="p"/>.</summary>
+        private void IndexAdd(Creature c, Pos p)
+        {
+            int i = IndexCell(p);
+            if (i < 0) return;
+            _cellCount[i]++;
+            Creature first = _cellFirst[i];
+            if (first == null || c.Id < first.Id) _cellFirst[i] = c;
+        }
+
+        /// <summary><paramref name="c"/> no longer stands on <paramref name="p"/> (moved away or removed from the list).</summary>
+        private void IndexRemove(Creature c, Pos p)
+        {
+            int i = IndexCell(p);
+            if (i < 0) return;
+            _cellCount[i]--;
+            if (_cellFirst[i] != c) return;
+            // Only a shared cell (mid-swap) needs the scan for the next-lowest Id.
+            _cellFirst[i] = _cellCount[i] == 0 ? null : CreatureAtLinear(p, c);
         }
 
         // ---- private ----

@@ -19,7 +19,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-026",
   "title": "계약 동기화 4: P05·P07·P12·PathBuffer·AD-35 후속을 계약에 반영",
   "verification": [

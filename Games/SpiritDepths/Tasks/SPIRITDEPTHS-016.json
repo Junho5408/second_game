@@ -20,7 +20,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-016",
   "title": "P14 IMGUI 화면: 스킨·배치·타이틀·스타터 선택·결과·HUD·로그",
   "verification": [

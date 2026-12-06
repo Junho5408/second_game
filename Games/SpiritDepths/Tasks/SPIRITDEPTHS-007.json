@@ -25,18 +25,19 @@
     "fix pass 1: B-1 + T-1..T-7 (+ warnings)",
     "Fix pass 1: B-1 fixed (HitRules.IsAlwaysHit — 자는 중 only for Side.Wild) + R006_SleepingAiIsAlwaysHitOnlyForWilds; T-1..T-7 tests added (RollRuleTests, StatusOrderTests, LastTargetTests); mutations for B-1, T-1..T-5 each fail the new test; W-1 flags documented descriptive, W-2 HitRules constants internal, W-4 StatusTickPhase allocates only when something is due; W-3 is the Orchestrator's. D-1..D-4 unchanged (architect). verify_core PASS 1383/1383, check_meta OK, check_scope OK.",
     "re-review APPROVED_WITH_WARNINGS: B-1, T-1..T-7, W-1/W-2/W-4 resolved; W-5 stale _Part owner comment (P08 owns it per 3ee80b6); W-6 D-1..D-5 ratification tracked by SPIRITDEPTHS-026 (026 depends on 007 — record decision in DECISIONS.md). verify_core PASS 1383/1383, check_meta OK, check_scope OK",
-    "QA PASS (cloud): 197 QA tests (damage/hit matrix 33,792 hits, all 31 moves, 11 statuses, faint order, death cause, AD-27, determinism 200 steps) + Sim 500 fights; verify_core 1580/1580; no bugs; observations O-1..O-3. See Reports/qa/SPIRITDEPTHS-007.md"
+    "QA PASS (cloud): 197 QA tests (damage/hit matrix 33,792 hits, all 31 moves, 11 statuses, faint order, death cause, AD-27, determinism 200 steps) + Sim 500 fights; verify_core 1580/1580; no bugs; observations O-1..O-3. See Reports/qa/SPIRITDEPTHS-007.md",
+    "unity run https://github.com/Junho5408/second_game/actions/runs/47588220479 — EditMode 1812/1813 (1 skipped), PlayMode 86/86 (P12 run-end input test now runs), build+screenshots ok"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
     "qa": "pass",
     "review": "pass",
-    "unity-compile": "pending",
-    "unity-editmode": "pending"
+    "unity-compile": "pass",
+    "unity-editmode": "pass"
   },
   "retry_count": 1,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-007",
   "title": "P05 전투·상태·기술",
   "verification": [

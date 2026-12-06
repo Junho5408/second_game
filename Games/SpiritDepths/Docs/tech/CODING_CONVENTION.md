@@ -6,6 +6,7 @@
 > **계약 동기화 6(SPIRITDEPTHS-036)**: §1.4 알려진 위반 삭제(SPIRITDEPTHS-033이 고침)·033 시험 훅·지형 변경 규칙(AD-50), §1.9 막힌 칸 스냅숏 예외(AD-50), §2 W-03에 `Assert.GreaterOrEqual`·`LessOrEqual`(AD-51).
 > **계약 동기화 7(SPIRITDEPTHS-039)**: §1.4 믿을 수 없는 입력(저장 파일) 처리 규칙(P10, AD-54), §2 W-03 "목록에 없는 것은 금지"와 `Assert.IsInstanceOf` 대체(리뷰 037 W-5 — SPIRITDEPTHS-038이 고침).
 > **계약 동기화 8(SPIRITDEPTHS-042)**: §1.4 믿을 수 없는 입력 규칙에 "디코드된 저장도 바로 시작하지 않는다"(AD-57)와 "복원 중 규칙 실행 금지의 유일한 예외"를, §2에 Sim 시험의 분류별 시간 예산(AD-59)을 더했다.
+> **계약 동기화 9(SPIRITDEPTHS-046)**: §3 이미 있는 Runtime 이름이 `UnityEngine` 이름과 부딪힐 때의 별칭 규칙(`CursorMode`, 빌드 보고 017 BUG-1, CI 47705269419)과 금지 이름 목록 확장, UI 관례에 화면 버튼의 모달 게이팅(AD-65)·아이콘 그림(`UiItem.Sprite`, AD-62), §4 PlayMode 시험의 선제 별칭(리뷰 017 W4-2).
 
 ## 1. Core (`Assets/Game/Core/`)
 
@@ -108,11 +109,13 @@
 - 연출 시간·트윈·애니메이션 콜백에서 Core를 부르지 않는다(자동 행동의 `Continue`는 `GameApp`이 재생이 끝난 뒤 다음 프레임에 부름). 연출이 어떻게 되든 규칙 결과는 같다.
 - **`Update`는 `GameApp` 하나.** 다른 컴포넌트는 `Tick(float dt)`/`Refresh()`를 공개하고 `GameApp`이 정한 순서로 부른다. `Time.deltaTime`을 읽는 곳은 `GameApp.Update` 한 곳.
 - 정적 상태: `GameApp.Current`(시험 접근점)만 허용. 그 밖 static 가변 필드 금지(글꼴도 정적 캐시 없이 `UiRoot`가 가짐).
-- **`UnityEngine`·`System`과 겹치는 타입 이름 금지(AD-20)**: Runtime 파일은 보통 `using System; using UnityEngine;`와 Core 네임스페이스를 함께 쓰므로 `Grid`·`AppContext`·`Event`·`Light`·`Time`·`Random`·`Object`·`Cursor`·`Debug` 같은 이름의 타입을 Core·Runtime에 만들지 않는다(CS0104). 이미 있는 Core 이름과 Unity 이름이 부딪히면 그 파일에서 별칭을 쓴다. 파괴는 `MonoBehaviour` 안에서 상속된 `Destroy(…)`, 그 밖(시험·정적 메서드·일반 클래스)에서는 `UnityEngine.Object.Destroy(…)`로 쓴다(맨 `Object`는 `System.Object`와 CS0104, W2-03).
+- **`UnityEngine`·`System`과 겹치는 타입 이름 금지(AD-20)**: Runtime 파일은 보통 `using System; using UnityEngine;`와 Core 네임스페이스를 함께 쓰므로 `Grid`·`AppContext`·`Event`·`Light`·`Time`·`Random`·`Object`·`Cursor`·`Debug` 같은 이름의 타입을 Core·Runtime에 만들지 않는다(CS0104). 이미 있는 Core 이름과 Unity 이름이 부딪히면 그 파일에서 별칭을 쓴다. 새 타입은 그 밖의 흔한 `UnityEngine` 이름(`CursorMode`·`Screen`·`Input`·`Camera`·`Sprite`·`Texture`·`Color`·`Rect`·`Vector2`·`GUI`·`GUIStyle`·`Font`·`Application`·`Resources`·`Mathf`·`AudioClip`·`Material`·`Gradient`·`Animation` 등)도 피한다 — 이름을 짓기 전에 `UnityEngine.<이름>`이 있는지 확인한다.
+  - **이미 있는 Runtime 이름이 `UnityEngine` 이름과 겹칠 때(빌드 보고 017 BUG-1, CI 47705269419)**: 지금 하나 — P15 `SpiritDepths.Runtime.UI.CursorMode`(↔ `UnityEngine.CursorMode`). `SpiritDepths.Runtime.UI` 네임스페이스 **밖**에서 `using UnityEngine;`과 `using SpiritDepths.Runtime.UI;`를 함께 쓰는 파일(시험·다른 Runtime 폴더)은 맨 `CursorMode`를 쓰기 전에 파일 머리에 `using CursorMode = SpiritDepths.Runtime.UI.CursorMode;`를 둔다(선례 `Tests/PlayMode/Windows/InfoTests.cs`). 별칭이 없으면 dotnet에서는 보이지 않고 Unity 컴파일만 CS0104로 실패한다. `SpiritDepths.Runtime.UI` 안의 파일은 둘러싼 네임스페이스가 먼저 찾아지므로 별칭이 필요 없다. 이름 자체는 바꾸지 않는다(공개 표면 IC-18 P15 — 바꾸려면 계약 작업). 같은 종류의 충돌을 새로 만들지 않는다(위 목록).
+- 파괴는 `MonoBehaviour` 안에서 상속된 `Destroy(…)`, 그 밖(시험·정적 메서드·일반 클래스)에서는 `UnityEngine.Object.Destroy(…)`로 쓴다(맨 `Object`는 `System.Object`와 CS0104, W2-03).
 - 씬·프리팹 YAML 금지. 오브젝트는 코드로 만든다. `Bootstrap.cs`는 템플릿에 `GameApp.Boot(AppOptions.Default())` 한 줄만 추가(P12). 앱을 만드는 길은 `GameApp.Boot` 하나(IC-18).
 - 입력: 레거시 Input Manager만, 읽는 곳은 `InputReader` 하나(`InputFrame`으로 넘김). `com.unity.inputsystem` 쓰지 않음. 런이 끝나면(`SessionState.RunEnded`) 게임 키·클릭·창 키를 Core에 보내지 않는다(`InputMapper.AcceptsGameInput`, AD-41).
 - UI: **IMGUI, 코드로 구성**(AD-11 개정). `OnGUI`는 `UiRoot` 하나뿐이고 `UiItem` 목록을 그리기만 한다. 화면·HUD·창은 `IUiLayer.Build`에서(= `OnGUI` 밖, `UiRoot.Refresh` 때) 항목을 만든다. `GUILayout` 금지 — 사각형은 `UiLayout`(P14) 순수 함수에서. 버튼 동작은 `UiItem.OnClick` 하나다. OnGUI의 `GUI.Button`은 눌린 **항목을 기억만** 하고(`UiRoot.Press`) 다음 `ProcessFrame` 처음에 `UiRoot.RunPendingPress()`가 실행한다(W3-08 — 항목이 다시 만들어졌으면 이름·종류·사각형·글자가 같은 항목, 그래서 이름 없는 버튼도 동작). 시험은 `UiRoot.Click(name)`(이름 있는 버튼)이나 `Press` + 프레임으로 같은 길을 쓴다. `OnGUI` 안에서 항목 목록을 바꾸지 않는다(IC-18). 스타일은 `UiItem.Style` 번호 + `UiRoot.Skin`(`IUiSkin`, AD-32). 항목 `Name`은 IC-18 표(시험이 찾음, P14 상수 `UiNames`). 문자열은 상태가 바뀔 때만 다시 만든다. UI Toolkit(`UIDocument`·`PanelSettings`·UXML·USS)은 쓰지 않는다.
-- UI 관례(AD-45): **게이지**는 `UiItems.AddMeter`(Bar + `FillRect` 채움 Panel + 그림자·글자 Label — `Bar.Text`를 쓰지 않음). **모달 창이 열려 있으면 그 아래 레이어의 버튼은 `Enabled = false`**(IMGUI는 먼저 그린 버튼에 클릭을 줌). 모달 창은 열려 있는 동안 모든 입력을 먹는다(`IWindow.IsModal`). 창 Id는 한 작업만 등록한다(`WindowId.Log` = P14, 나머지 = P15, `Records` = 예약 — IC-18). 하위 사각형은 이름 있는 부모 사각형 안에서 `UiLayout.Px`로 계산한다.
+- UI 관례(AD-45): **게이지**는 `UiItems.AddMeter`(Bar + `FillRect` 채움 Panel + 그림자·글자 Label — `Bar.Text`를 쓰지 않음). **모달 창이 열려 있으면 그 아래 레이어의 버튼은 `Enabled = false`**(IMGUI는 먼저 그린 버튼에 클릭을 줌) — HUD뿐 아니라 화면(타이틀·스타터)도(AD-65, 게이트 = `WindowHost.AnyModalOpen`, 항목 캐시 키에 모달 여부를 넣음). 게이트는 `AnyOpen`이 아니라 `AnyModalOpen`이다(조준 커서는 플레이 중 늘 열린 비모달 창, AD-60). 아이콘 항목의 그림은 `UiItem.SpriteKey`(`UiRoot.IconSource` 키) 또는 이미 만들어진 그림 `UiItem.Sprite`(AD-62 — 보드와 같은 아이템 그림 `BoardView.ItemSprite`; 그림은 `SpriteBank`가 소유하고 UI는 빌려 쓸 뿐 `Destroy`하지 않음). 모달 창은 열려 있는 동안 모든 입력을 먹는다(`IWindow.IsModal`). 창 Id는 한 작업만 등록한다(`WindowId.Log` = P14, 나머지 = P15, `Records` = 예약 — IC-18). 하위 사각형은 이름 있는 부모 사각형 안에서 `UiLayout.Px`로 계산한다.
 - `Physics`·`Physics2D`·Collider·Rigidbody 금지. 칸 ↔ 화면 변환은 `BoardView` 한 곳.
 - `Resources.Load`는 `ContentBoot`·`SpriteBank`·`SoundBoard`에서만. 만든 `Texture2D`·`Sprite`·`AudioClip`·`Font`(KoreanFont)는 만든 컴포넌트가 `OnDestroy`에서 `Destroy`. 스킨 텍스처·`GUIStyle`은 `IUiSkin` 구현이 `OnGUI` 안에서 처음 만들고 `Release()`에서 놓는다 — `Release()`는 `UiRoot`가 `OnDestroy`와 스킨 교체 때 부른다(AD-32).
 - 소리: `AudioSource`는 `SoundBoard`만 만든다. 소리 실패(장치 없음·합성 예외)는 조용히 무음으로(경고 한 번).
@@ -127,6 +130,7 @@
 - 화면 상태는 `Services.Ui.Find(name)`·`Click(name)`·`UiItem.Text`로 단언한다. 배치 모드 에디터는 `OnGUI`를 부르지 않으므로 `OnGuiPasses`나 화면 픽셀에 기대지 않는다.
 - 화면 배치 시험(F-024 AC-02)은 `UiLayout.Hud(w, h)`를 1920×1080·1280×720·1024×720·1280×800·1024×768에서 불러 화면 안·최상위 겹침 없음·자식 ⊂ 부모를 검사한다(`Screen.SetResolution`은 배치 모드에서 효과가 없으므로 쓰지 않음, AD-25).
 - 게임 상태 단언은 Core `World`에서 읽는다(화면 픽셀로 규칙을 확인하지 않음). 실제 그림·한글 확인은 ShotTour 캡처를 리뷰어가 본다.
+- **`CursorMode`를 쓰는 시험(리뷰 017 W4-2)**: §3 별칭 규칙을 따른다. 지금 `using UnityEngine;` 없이 `CursorMode`를 쓰는 `Windows/CursorTests.cs`·`KeyTests.cs`·`BagWindowTests.cs`·`PartyWindowTests.cs`는 그대로 컴파일되지만, `using UnityEngine;`을 더하는 작업은 같은 커밋에 `using CursorMode = SpiritDepths.Runtime.UI.CursorMode;`를 더한다(미리 더해 두어도 된다). dotnet은 PlayMode 시험을 컴파일하지 않으므로 이 실수는 Unity CI에서만 드러난다.
 
 ## 5. 콘텐츠 자료 (content-designer)
 

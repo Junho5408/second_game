@@ -7,9 +7,6 @@ namespace SpiritDepths.Core.Rules.Status
     /// Behaviour of one status ID (IC-10b, R-009), registered in <see cref="StatusRules"/> (reported to the content validator
     /// through <see cref="RuleSet.SubCatalogs"/> as <see cref="BehaviourKind.StatusBehaviour"/>). Stateless: every value comes
     /// from the World (statuses.json params) or the instance.
-    /// <para>Deviation from IC-10b (reported): <see cref="AddModifier"/>, <see cref="PercentModifier"/> and
-    /// <see cref="CostPercent"/> take the World and the creature, because their numbers are statuses.json params
-    /// (agiDelta, atkPct, defPct, costPct — CODING_CONVENTION §1.6: no rule literals) and a behaviour has no content of its own.</para>
     /// </summary>
     public interface IStatusBehaviour
     {

@@ -7,6 +7,7 @@
 > **AD-35 계약 변경(SPIRITDEPTHS-023)은 코드에 적용됐다**(SPIRITDEPTHS-025 "AD-35 적용", P05 SPIRITDEPTHS-007이 사인 기록을 사용) — 사인 경로: IC-05 `CreatureFaintedEvent.Cause` 타입·`RunEndedEvent` 발행자, IC-07 `World.EndInDefeat`/`EndInVictory`·`RunInfo` 런 종료 인계·`DeathRecord`·미룬 쓰러짐 목록(`World.AddPendingFaint`/`TakePendingFaints`·`PendingFaint`), IC-08 `ITimePhase.Run` 주석, IC-09c `Texts.DeathCause` 출처 인자·"런 종료 알림", IC-10a `ApplyDamage`의 `detailId`·사인 기록, IC-10g·IC-10h 호출 규칙(P09·P10이 따름), IC-14b 복원(`EndPending` false). 리뷰 025 W-1의 `Core/State/ITimePhase.cs` 주석("(hero fainted)")은 SPIRITDEPTHS-027이 IC-08 문구(패배·승리, AD-35)로 고쳤다 — 남은 것 없음.
 > **계약 동기화 4(SPIRITDEPTHS-026)**: P05(리뷰 007 D-1~D-5, AD-36·AD-37), P07(리뷰 009, AD-39·AD-40), P12(리뷰 014 1·2회차, AD-41), `World.PathBuffer`(리뷰 024, AD-38), QA 006 OBS-2(AD-42), 리뷰 021 W-01·W-02를 승인된 코드에서 옮겼다.
 > **계약 동기화 5(SPIRITDEPTHS-032)**: P14(리뷰 016 "계약 갱신 필요" 1~8 + fix 1 추가분, AD-45), SPIRITDEPTHS-028(`CameraRig.SafeArea`·`UiLayout.BoardSafeArea` 등), P08(리뷰 010·QA 010, AD-46), 성능 SPIRITDEPTHS-027·031(리뷰 027 W-06·리뷰 031, AD-43), `PickWanderGoal` 결정(AD-44)을 승인된 코드에서 옮겼다. 바뀐 곳: IC-05 `ExpGainedEvent`, IC-06 `DistanceField`, IC-07 `CreatureAt`·`OnCreatureMoved`·`Creature.Pos`·internal 표, IC-10d·IC-10e·IC-10f·IC-10g, IC-17(`MediaException.SpriteId` 이름 유지 — 미결 문구 정리), IC-18(앱 `AttachHost` 문구, `IScreenFlow` 의미, `WindowId` 소유, 게이지 관례, `CameraRig`, P14 UI 표면·이름 표). fix 1(리뷰 032 M-1): IC-10f 주인공·층 없음 문장 정정.
+> **계약 동기화 6(SPIRITDEPTHS-036)**: 병합된 P09(SPIRITDEPTHS-011, 리뷰·QA 011)와 성능 SPIRITDEPTHS-033(리뷰 033), 기획 보완 034(리뷰 034 F-1)를 코드에서 옮겼다. 바뀐 곳: IC-05 `LightChangedEvent` 발행 시점(AD-47), IC-06 `TileGrid.Version` 불변식·`DistanceField` 스냅숏 internal 멤버·시험 훅(AD-50), IC-07 `PathBuffer` 사용자, IC-10g 코드 대조(공개 표면 일치 — 빛열매 효과·`AddLight` 의미·비밀 문 드러냄 순서·internal 목록 보충, AD-48·AD-49), IC-11 `AiActions.ApproachWild`, IC-13 `Door`·`SecretDoor`·`Spring`(037 예정)·`Light=n` 표기와 F-024 AC-08 구성(AD-52).
 > 이름 규칙(AD-20): 타입 이름은 네임스페이스 마디와 같으면 안 되고(ARCHITECTURE §2.1 목록), Runtime에서 `UnityEngine`·`System` 타입과 겹치면 안 된다. 위험한 모양은 scratch 컴파일(netstandard2.1, C# 9)로 확인했다: `State` 네임스페이스 + `World` 타입, `…Rules` 클래스, `InternalsVisibleTo`(dotnet `Core.Tests`), `MarkInstalled` + 구현 없는 partial, `using` 별칭으로 가려진 타입 쓰기, `[Explicit]` Sim 필터.
 
 ## 목차
@@ -580,7 +581,7 @@ public enum EventKind { /* 아래 표의 클래스 이름에서 "Event" 접미�
 | `ItemIdentifiedEvent` | `string ItemId, bool ByElimination` | |
 | `ItemChoiceRequiredEvent` | `string ItemId, IReadOnlyList<ChoiceRef> Candidates` | |
 | `KnotChangedEvent` | `int MemberId, string NewKnotId, string OldKnotId` | Equip·Unequip |
-| `LightChangedEvent` | `int Value, LightBand Band, bool Crossed` | 정수 시각마다·열매. Band = `Normal`/`Dim`(≤100)/`Out`(0), Crossed = 이번에 경계를 넘음 |
+| `LightChangedEvent` | `int Value, LightBand Band, bool Crossed` | **값이 바뀐 정수 시각**(`LightPhase`의 −1 — 빛 > 0일 때만, **빛 0에서는 내지 않음**, 주인공이 없거나 HP 0이면 감소도 없음)과 **열매**(`SurvivalRules.AddLight` — 값이 같아도 언제나, 예 500에서 먹음). Value = 바뀐 뒤 값, Band = 그 값의 단계 `Normal`/`Dim`(1~`lightDim` 100)/`Out`(0), Crossed = 바뀌기 전 값의 단계와 다름(AD-47) |
 | `TrapTriggeredEvent` | `Pos Cell, string TrapId, int CreatureId` | |
 | `TrapRevealedEvent` | `Pos Cell, string TrapId, RevealReason Reason` | `Manual`/`Search`/`Trigger` |
 | `SecretDoorRevealedEvent` | `Pos Cell` | |
@@ -632,7 +633,10 @@ public sealed class TileGrid
     public TileGrid(int width, int height, Tile fill);
     public int Width { get; }
     public int Height { get; }
-    public int Version { get; private set; }      // SetTile마다 +1 (시야 캐시 무효화)
+    public int Version { get; private set; }      // SetTile마다 +1 (값이 같아도). Clone은 같은 Version의 새 객체
+    //   **불변식(AD-50, SPIRITDEPTHS-033)**: 모든 지형 변경은 SetTile을 거치고 Version을 올린다. 시야 캐시와 DistanceField 지형 스냅숏
+    //   (돌아다님 후보 WalkCandidate*, 야생 걸음 BFS의 스냅숏 길)이 (격자 객체, Version)으로 무효화를 판단한다 — TileGrid에 새 변경 멤버를 만들면
+    //   반드시 Version을 올린다. 새 격자 객체(층 생성·Clone·복원)는 참조가 달라 따로 무효화된다. Version 넘침(2^32번 SetTile)은 고려하지 않는다
     public bool InBounds(Pos p);
     public int Index(Pos p);                      // y * Width + x. 격자 밖 → ArgumentOutOfRangeException (인덱서·SetTile도 같음)
     public Pos PosOf(int index);
@@ -653,6 +657,9 @@ public static class Fov
 /// 세대 표식(SPIRITDEPTHS-027·031, ARCHITECTURE §11): 계산은 버퍼 전체를 지우지 않고 본 칸에만 그 계산의 세대를 찍는다. 표식이 지금 세대가 아닌 칸은
 /// Unreachable로 읽힌다 — 그래서 생성 직후와 모든 계산 뒤에 그 계산이 닿지 않은 칸은 Unreachable이다. 세대가 int.MaxValue를 넘으면 표식을 모두
 /// 지우고 1로 돌아간다. 방향 오프셋 표는 인스턴스 필드(정적 배열 아님, CODING_CONVENTION §1.4). 호출마다 할당 없음.
+/// 스냅숏 작업 공간 둘(SPIRITDEPTHS-033, AD-44 ①②·AD-50): 지형 스냅숏(격자 객체·Version별 걸음 연결 성분과 성분별 바닥류 칸 (y, x) 목록 — 처음 쓸 때·
+/// 격자나 Version이 바뀔 때만 다시 만듦)과 막힌 칸 스냅숏(BeginBlockedSnapshot). 둘 다 보통 계산과 **같은 답**을 더 싸게 낼 뿐이고 상태가 아니다
+/// (저장·WorldJson·지문 밖). 배열·대리자는 버퍼마다 처음 한 번 할당, 그 뒤 호출마다 할당 없음.
 public sealed class DistanceField
 {
     public const int Unreachable = int.MaxValue;
@@ -665,11 +672,27 @@ public sealed class DistanceField
     public int this[Pos p] { get; }                              // 닿지 못한 칸·격자 밖 → Unreachable
     // ---- internal (Core 안 사용자) ----
     internal void ComputeForStep(TileGrid grid, Pos goal, Func<Pos, bool> blocked, Pos mover);   // StepPlanner 형태(클로저 할당 없음): passable(p) = p == mover || (지형 통과 && !blocked(p)), d(mover) + 1 층에서 멈춤
-    internal void ComputeWalk(TileGrid grid, Pos goal, Pos? stopWhenReached);   // "걸음 거리": Wall·SecretDoor만 막음 (WalkDistance·PlaceArrivals·WildBrain·AllyBrain·Gen)
-    //   두 형태 모두 grid 크기가 버퍼와 다르면 ArgumentException, grid·blocked null → ArgumentNullException. blocked도 순수 함수(위와 같음)
+    //   **같은 객체 빠른 길(SPIRITDEPTHS-033)**: blocked가 이 버퍼의 BeginBlockedSnapshot이 돌려준 함수(ReferenceEquals)이고 grid가 그 Begin의 격자와 같은 객체면
+    //   blocked를 부르지 않고 지형 스냅숏(먼저 현재 Version으로 맞춤)과 표시 배열에서 **같은 답**을 읽는다 — 거리 값은 함수를 칸마다 부른 것과 같다.
+    //   다른 함수·다른 격자 → 보통 길(함수를 부름)
+    internal void ComputeWalk(TileGrid grid, Pos goal, Pos? stopWhenReached);   // "걸음 거리": Wall·SecretDoor만 막음 (WalkDistance·PlaceArrivals·AllyBrain·Gen·ItemRules.BlinkDestination·WildBrain 대체 경로)
+    //   두 형태 모두 grid 크기가 버퍼와 다르면 ArgumentException, grid·blocked null → ArgumentNullException. blocked도 순수 함수(위와 같음 —
+    //   유일한 예외는 아래 막힌 칸 스냅숏 함수, AD-50)
+    internal Func<Pos, bool> BeginBlockedSnapshot(TileGrid grid);   // "한 칸 다가가기"용 막힌 칸 스냅숏을 새로 시작하고 그 함수를 돌려준다(AD-44 ①, 사용처 AiActions.ApproachWild):
+    //   blocked(p) = p가 격자 밖 || !Tiles.Passable(grid[p])(지형은 그때그때 읽음) || 이 Begin 뒤 MarkBlocked(p)됨. 함수 객체는 버퍼마다 하나(호출마다 할당 없음).
+    //   **수명**: 표시는 다음 BeginBlockedSnapshot까지 유효하고, 그 사이 아무것도 움직이면 안 된다(표시 → 곧바로 StepPlanner.Next). grid null → ArgumentNullException,
+    //   크기 다름 → ArgumentException. 표시 세대가 int.MaxValue를 넘으면 표시를 모두 지우고 1로
+    internal void MarkBlocked(Pos p);                            // 지금 스냅숏에 p를 막힘으로 표시. 격자 밖은 무시(어차피 막힘). 이 버퍼에서 Begin을 한 번도 부르지 않았으면 InvalidOperationException
+    internal int WalkCandidateCount(TileGrid grid, Pos from);    // R-017 돌아다님 후보 수(AD-44 ②): ComputeWalk(grid, from, null)이 닿는 칸 중 Tiles.IsFloorLike이고 ≠ from인 칸의 수.
+    //   격자 밖 from → 0. **지나갈 수 없는 칸(벽·숨은 비밀 문)의 from → −1**(여기서 답하지 않음 — 호출자가 BFS + 훑기로 대체, WildBrain.PickWanderGoalByScan).
+    //   지형 스냅숏을 쓴다. grid null → ArgumentNullException, 크기 다름 → ArgumentException
+    internal Pos WalkCandidateAt(TileGrid grid, Pos from, int k); // 그 후보의 k번째(0부터, (y, x) 순). k < 0 또는 k ≥ WalkCandidateCount(grid, from) → ArgumentOutOfRangeException
+    //   (count가 0·−1이면 언제나 예외). 같은 count·같은 Progress.Below(count)·같은 k번째 칸 = BFS + 훑기 두 번과 바이트 동일
     // ---- 시험 전용 internal 훅(저장·지문과 무관 — 버퍼는 상태가 아님) ----
     internal int GenerationForTests { get; set; }                // 지금 세대. set은 표식을 모두 지운다. 1 미만 → ArgumentOutOfRangeException
     internal void JumpGenerationKeepingMarksForTests(int value); // 표식을 남긴 채 세대만 뛰기(넘침 시험). 지금 세대보다 작은 값 → ArgumentOutOfRangeException
+    internal bool TerrainSnapshotCurrentForTests(TileGrid grid); // 지형 스냅숏이 이 격자 객체·지금 Version으로 만들어져 있음(grid null → false)
+    internal int BlockedSnapshotGenerationForTests { get; set; } // 막힌 칸 스냅숏의 표시 세대(넘침 시험). set은 표시를 모두 지운다(배열이 없으면 만듦). 1 미만 → ArgumentOutOfRangeException
 }
 
 public static class WalkDistance
@@ -788,6 +811,8 @@ public sealed class World
     //   **재진입 불가**: 쓰는 쪽은 계산한 뒤 결과를 다 읽고 나서 다른 사용자를 부른다(MovementRules.Approach·PlaceArrivals).
     //   계산 도중 불리는 정책·막힘 콜백은 이 버퍼를 쓰면 안 된다(Approach를 부르는 정책 금지). 뜨거운 경로(행동·턴마다)의 BFS는 new DistanceField 대신
     //   이것을 쓴다(P06 AI 포함). RespawnPhase 후보 계산(재출현 간격마다 한 번)은 자체 DistanceField를 할당한다(허용)
+    //   SPIRITDEPTHS-033(AD-44 ①②·AD-50): 이 버퍼의 스냅숏도 같은 규칙이다 — AiActions.ApproachWild가 BeginBlockedSnapshot → MarkBlocked → StepPlanner.Next를
+    //   끊김 없이 부르고(그 사이 다른 사용자·이동 없음), WildBrain.PickWanderGoal이 WalkCandidateCount/At을 쓴다. 지형 스냅숏은 층이 바뀌어도(새 격자 객체) 맞다
     // ---- 시험 전용 internal 훅 (리뷰 027 W-01 → SPIRITDEPTHS-031). 상태가 아님: 저장·WorldJson·지문에 없고 규칙 코드는 읽지 않는다 ----
     internal bool CreatureIndexActiveForTests { get; }           // Floor != null이고 칸별 색인이 현재 층용으로 만들어져 있음
     internal int CreatureIndexHitsForTests { get; }              // CreatureAt이 색인으로 답한 횟수(격자 안 질의만, unchecked로 넘침 — 시험은 증분만 비교)
@@ -1136,7 +1161,7 @@ public static class WorldJson
 | `World`(AD-35) | `EndInDefeat(cause, sourceSpeciesId, detailId)`, `EndInVictory()` | P05(패배 — 유일), P10(승리 — 유일) |
 | `DeathRecord` | 생성자·세 속성 (internal) | World, P04 Session |
 | `World`·`PendingFaint`(AD-35) | `PendingFaints`, `AddPendingFaint`, `TakePendingFaints`, `PendingFaint` 생성자·네 속성 (internal) | P05(유일 — `ApplyDamage(deferFaint)`가 넣고 `ResolvePendingFaints`가 꺼냄). World `EndIn…`이 비움 |
-| `World`(AD-38) | `PathBuffer` — 재사용 BFS 작업 공간(저장 안 함, 재진입 불가) | P04 `MovementRules.Approach`·`PlaceArrivals`(SPIRITDEPTHS-024), P06 AI·P11 이후 BFS 사용자 |
+| `World`(AD-38) | `PathBuffer` — 재사용 BFS 작업 공간(저장 안 함, 재진입 불가) | P04 `MovementRules.Approach`·`PlaceArrivals`(SPIRITDEPTHS-024), P06 AI(033: `AiActions.ApproachWild` 막힌 칸 스냅숏·`WildBrain.PickWanderGoal` 지형 스냅숏, AD-50), P09 `ItemRules.BlinkDestination`, P11 이후 BFS 사용자 |
 | `World`(AD-43) | 칸별 생물 색인(private 필드 — 멤버는 `CreatureAt`·`SetFloor`·`AddCreature`·`RemoveCreature`·`OnCreatureMoved`가 유지), 시험 훅 `CreatureIndexActiveForTests`·`CreatureIndexHitsForTests` | SPIRITDEPTHS-027·031. 위치를 바꾸는 모든 작업(P04 이동·P07·P08·P09 순간이동·P10 복원)은 `Creature.Pos` setter만 쓴다 |
 | `MessageLog` | `Add`, `Clear` | P04, P10 |
 | `FloorDiagnostics` | `AddRoom`, `SetDeckDraws`, `AddPlacement` | P07, P10 |
@@ -1737,6 +1762,11 @@ public static class InventoryRules
 
 ### IC-10g 아이템·생존·함정 (`Rules.Items`, `Rules.Survival`, `Rules.Traps`, P09)
 
+**코드 대조(SPIRITDEPTHS-036, 병합된 P09 = SPIRITDEPTHS-011)**: 아래 공개 표면은 코드와 같다(리뷰 011 "계약 준수" — 계약 밖 공개 추가 없음). 그 밖은 모두 internal이다:
+`ItemRules.ValidateUnequip`·`PartyMember`·`Drinker`·`CategoryOf`, `TrapRules.ValidateSearch`·`HasHidden`, 효과 클래스(이슬 `DewEffect` 계열·부적 `CharmEffect` 계열·`FruitEffect`·함정 `ITrapEffect`/`TrapEffectCatalog`),
+리스너·시각 단계(`RegenPhase`·`LightPhase`·`ShrineListener`·`TrapTriggerListener`·`ManualDiscoveryListener`), 처리기(`ThrowHandler`·`EquipHandler`·`UnequipHandler`·`SearchHandler`), `DropReward`.
+설치(`*Install.cs`): **items** = `KnotStatSource`·`Reviver = LampReviver`·`KillRewards` `DropReward`(200)·처리기 Throw/Equip/Unequip·이슬 7·부적 6; **survival** = `RegenPhase`(200)·`LightPhase`(300)·`ShrineListener`(200)·**빛열매 효과 `glow_fruit`·`small_glow_fruit`(`FruitEffect`, Survival 소유 — AD-48)**; **traps** = `TrapEffectCatalog`(SubCatalog)·`TrapTriggerListener`(100)·`ManualDiscoveryListener`(300)·처리기 Search. 리본은 Inventory(IC-10f).
+
 ```csharp
 public static class ItemRules        // Rules.Items
 {
@@ -1753,18 +1783,29 @@ public sealed class LampReviver : IReviver { }                  // HP = max(1, �
 
 public static class SurvivalRules    // Rules.Survival
 {
-    public static void AddLight(World w, int amount);            // 500에서 자름, LightChanged
+    public static void AddLight(World w, int amount);            // light += amount를 0..balance.lightMax(500)로 자름 → LightChanged를 **언제나**(값이 같아도) 냄(AD-47). w null → ArgumentNullException
 }
 // TimePhases: RegenPhase(200), LightPhase(300). MovementListener: ShrineListener(200).
+//   LightPhase(정수 시각만, AD-42): 주인공이 없거나 HP 0 → 아무것도 안 함. 빛 > 0이면 −1 + LightChanged(빛 0에서는 사건 없음, AD-47). 그 뒤 빛이 0이고
+//     시각이 balance.lightOutHpInterval(5)의 배수면 빛 꺼짐 피해 — 빛이 방금 0이 된 그 시각도 포함(R-011 "판정 시점", F-016 AC-12).
+//   RegenPhase(정수 시각, regenInterval(10)의 배수만): 파티 순서로 살아 있고 최대 HP 미만인 파티원마다 max(1, floor(최대 × regenPct / 100)) 회복(HpCause.NaturalRegen).
+//     빛 0이면 주인공만 건너뜀. 야생은 회복하지 않음. 같은 시각에 RegenPhase(200)가 LightPhase(300)보다 먼저(R-002 ① (b) → (c)).
+//   ShrineListener: **주인공만**, Tile.Spring 칸에 들어서면 SetTile(SpringDry) → TileChanged(SpringDry) → 파티 순서로 파티원마다(어디 있든) 최대 HP까지 회복
+//     (HpCause.Shrine, 이미 최대면 회복 사건 없음) → 나쁜 상태 모두 해제(RemoveReason.Shrine). 시각을 쓰지 않음(R-010 "샘터 빛샘", CONTENT §8).
+//   FruitEffect(ItemEffects "glow_fruit"·"small_glow_fruit"): 대상 없음 또는 주인공(Id·칸)만, 그 밖 → InvalidItemTarget. Apply = AddLight(item.params.light).
 // AD-35: 빛이 꺼진 피해 = w.Rules.Combat.ApplyDamage(w, hero, 1, HpCause.Light, null, null, false).
 //        가시 함정 피해 = ApplyDamage(w, c, dmg, HpCause.Trap, null, trapId, false). 쓰러짐·패배·사인은 Combat과 Session이 한다 —
 //        Survival·Traps는 EndInDefeat·RunEndedEvent·Run.Result를 직접 쓰지 않는다. 런이 끝나면(w.Run.Ended) LightPhase·리스너는 즉시 return.
 
 public static class TrapRules        // Rules.Traps
 {
-    public static void Search(World w);                          // 거리 3, 굴림 없음, 시각 2.0
-    public static void Reveal(World w, Pos cell, RevealReason r);
+    public static void Search(World w);                          // 거리 ≤ balance.searchRadius(3)의 숨은 함정·비밀 문을 (y, x) 순으로 Reveal(Search), 굴림 없음, 그 뒤 시각 2.0(RuleCosts.Search).
+                                                                 // 주인공·층 없음 → InvalidOperationException (명령 거부는 SearchHandler의 ValidateSearch → NotSupported)
+    public static void Reveal(World w, Pos cell, RevealReason r); // 그 칸의 숨은 함정 → 보이게 + TrapRevealed(r); 그 칸이 비밀 문 → **비밀 문 드러냄 순서**(아래). 숨긴 것 없음·격자 밖·층 없음 → 아무것도 안 함
 }
+// **비밀 문 드러냄 순서(AD-49)** — 비밀 문을 여는 모든 곳이 따른다(지금 TrapRules.Reveal과 지도 부적 둘):
+//   grid.SetTile(cell, Tile.Door) → TileChangedEvent(cell, Door) → SecretDoorRevealedEvent(cell). 지도 부적은 층의 모든 비밀 문을 (y, x) 순으로 이렇게 열고
+//   숨은 함정은 드러내지 않는다(Reveal을 쓸 수 없는 이유). 세 번째 사용처가 생기면 Rules/Movement의 internal 도우미로 합친다(AD-49).
 // MovementListeners: TrapTriggerListener(100, 파티원만), ManualDiscoveryListener(300, 주인공만, c.Pos 기준 (y,x) 순 d100 ≤ 25)
 // 순간이동 함정: TrapTriggerListener가 MovementRules.Teleport를 부른다 → 도착 칸에서 리스너 전체가 중첩으로 돌고 바깥 루프는 멈춘다(IC-09b 중단 규칙, AD-26)
 ```
@@ -1818,6 +1859,7 @@ public static class AlarmRules
 
 - `AiOnDamageListener`(Order 200): 자는 중·돌아다님·살핌 야생이 피해 → 즉시 쫓음(`BecomeHunting`, 다음 행동 시각 불변). 특성 도망 임계 첫 도달 → 도망 8턴.
 - 집중 해제 카운트(정수 시각 5번 연속 파티 시야 밖)는 동료 차례가 아니라 **정수 시각**마다 세야 하므로 `FocusPhase : ITimePhase`(Order 450 `FocusCount`, P06)로 등록한다.
+- **야생 걸음·돌아다님 목표의 성능 길(SPIRITDEPTHS-033, AD-44 ①②, internal — 구현 재량이지만 동작 동일이 계약)**: `AiActions.StepToward`는 야생이면 `AiActions.ApproachWild(w, c, goal)`을 쓴다 = `MovementRules.Approach(w, c, goal, MovePolicy.ForWild(w, c))`와 **같은 `StepDecision`**(층 없음 → 같은 `InvalidOperationException`). 막힌 칸 = `PathBuffer.BeginBlockedSnapshot` + 이동자 아닌 `w.Creatures` 모두의 칸 `MarkBlocked`(IC-06, AD-50). 얼음(icebound) 야생의 도착 확인은 그대로 `MovePolicy.ForWild`. `WildBrain.PickWanderGoal`(R-017 돌아다님 목표)은 `PathBuffer.WalkCandidateCount`/`WalkCandidateAt`으로 후보 수·k번째를 얻고(진행 흐름 `Below(count)` 한 번, 후보 0 → null·굴림 없음), −1(지나갈 수 없는 칸에 선 야생)이면 옛 BFS + 훑기(`PickWanderGoalByScan`). 행동 동일 시험: `AiStepEquivalenceTests`·`ApproachWildEquivalenceTests`.
 
 ## IC-12 생성 (`SpiritDepths.Core.Gen`, P07)
 
@@ -1938,8 +1980,10 @@ public sealed class ScenarioBuilder
     public ScenarioBuilder Wall(params (int x, int y)[] cells);
     public ScenarioBuilder Grass(params (int x, int y)[] cells); // 키 큰 풀
     public ScenarioBuilder Water(params (int x, int y)[] cells);
-    public ScenarioBuilder Door(params (int x, int y)[] cells);
-    public ScenarioBuilder SecretDoor(params (int x, int y)[] cells);
+    public ScenarioBuilder Door(params (int x, int y)[] cells);   // 문(아무도 없으면 닫힘, R-003)
+    public ScenarioBuilder SecretDoor(params (int x, int y)[] cells);   // 숨은 비밀 문
+    // public ScenarioBuilder Spring(params (int x, int y)[] cells);   // **아직 코드에 없음 — SPIRITDEPTHS-037이 추가 예정(AD-52)**: 마르지 않은 빛샘(Tile.Spring, CONTENT §8).
+    //   다른 지형 표기와 같은 검증(Build 때 격자 밖 → InvalidOperationException). 그 전까지 시험은 Build 뒤 internal SetTile로 놓는다(ShrineTests)
     public ScenarioBuilder Stairs(int x, int y);                 // 내려가는 계단
     public ScenarioBuilder Trap(string trapId, int x, int y, bool hidden);   // Trap(종류, (x,y), 숨김|드러남)
     public ScenarioBuilder Item(int x, int y, string itemId, int count = 1);  // 바닥 더미 맨 위에 쌓음
@@ -1949,7 +1993,7 @@ public sealed class ScenarioBuilder
     public ScenarioBuilder Starter(string speciesId);            // 런의 스타터(출현 덱 @unchosen 해석). 기본 = 주인공 종이 스타터면 그 종, 아니면 sparknut
     public ScenarioBuilder Floor(int number);                    // 기본 1 (지역·다음 층 생성 번호). number < 1 또는 floors.json 최대 층 초과 → ArgumentOutOfRangeException
     public ScenarioBuilder Time(double t);                       // 시작 시각, 기본 0
-    public ScenarioBuilder Light(int value);                     // 기본 500
+    public ScenarioBuilder Light(int value);                     // 시작 빛. 기본 balance.lightStart(500). n < 0 → 즉시 ArgumentOutOfRangeException. FromNewRun 기반에도 쓸 수 있다
     public ScenarioBuilder Bag(string itemId, int count);        // 가방 칸 순서 = 호출 순서
     public ScenarioBuilder FillBag(string fillerItemId = "dew_heal"); // 남은 빈 칸마다 fillerItemId를 stackMax(20)개씩 채움 → 16칸 가득
     public ScenarioBuilder Identified(params string[] itemIds);
@@ -2040,6 +2084,9 @@ public sealed class SessionTestHooks                             // session.Test
 |---|---|
 | `Room(w, h)` / `Room*(w, h)` | `b.Room(w, h)` / `b.RoomKnown(w, h)` |
 | `Wall((x,y), …)`, `Grass(…)` | `b.Wall((x,y), …)`, `b.Grass(…)` |
+| `Door((x,y), …)`, `SecretDoor((x,y), …)` (기획 034) | `b.Door((x,y), …)`, `b.SecretDoor((x,y), …)` — 있음 |
+| `Spring((x,y))` (기획 034) | `b.Spring((x,y))` — **SPIRITDEPTHS-037에서 추가 예정**(AD-52). 그 전: Build 뒤 `s.World.Floor.Grid.SetTile(new Pos(x, y), Tile.Spring)`(internal, dotnet·EditMode 시험만) |
+| `Light=n` (기획 034) | `b.Light(n)` — 있음 |
 | `Trap(종류, (x,y), 숨김|드러남)` | `b.Trap("trap_spike", x, y, hidden: true)` |
 | `Put(종, Lv, 편, (x,y))` | `b.Put("clodpup", 1, Side.Wild, x, y)` (편: 주인공 `Hero`, 동료 `Ally`, 야생 `Wild`) |
 | `HP=n`, `Moves[...]`, `Moves[]` | `.Hp(n)`, `.Moves("spark_flick", …)`, `.Moves()` |
@@ -2057,6 +2104,7 @@ public sealed class SessionTestHooks                             // session.Test
 | "야생 하나가 이미 쓰러져 없음" | `s.Testing.Remove(id)` |
 | "10층에서 벼락종게…" | `ScenarioBuilder.FromNewRun(db, 1, "sparknut", floor: 10).FindFirst("bellcrab").Hp(1).Phase(2)` |
 | "거부(사유)" | `Assert.AreEqual(RejectReason.X, r.Reject)` + 명령 전후 `Fingerprint()` 같음 |
+| [Unity] "`Light=1`인 런에서 …" (F-024 AC-08, AD-52) | PlayMode: `new ScenarioBuilder(db).RoomKnown(w, h).Light(1)` + `Hero(…)` → `AppRig.Attach(app, b)`(= `Build` → `GameHost.Attach(s, new MemorySaveStore())` → `GameApp.AttachHost`) → 기다리기마다 `app.ProcessFrame(InputFrame.Key(GameKey.Space), dt)` + `app.Services.Player.FinishAll()`. 새 API·훅 없음 |
 
 ## IC-14 호스트·세이브·기록
 

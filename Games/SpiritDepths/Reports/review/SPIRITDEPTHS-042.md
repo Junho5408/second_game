@@ -1,9 +1,9 @@
-# Review: SPIRITDEPTHS-042 (contract sync 8, docs only) — round 1
+# Review: SPIRITDEPTHS-042 (contract sync 8, docs only) — round 2 (re-review)
 
-**Result: CHANGES_REQUESTED**
+**Result: APPROVED**
 
-- Base: a8dfdbf · Commits reviewed: e6e92ec (docs), b3b706d (status)
-- Files: Docs/tech/ARCHITECTURE.md, CODING_CONVENTION.md, DATA_STRUCTURE.md, INTERFACE_CONTRACTS.md, Tasks/SPIRITDEPTHS-042.json
+- Base: a8dfdbf · Commits reviewed this round: 70d1331 (docs fix pass 1), a1791d2 (status)
+- Files: Docs/tech/ARCHITECTURE.md, DATA_STRUCTURE.md, INTERFACE_CONTRACTS.md, Tasks/SPIRITDEPTHS-042.json
 
 ## Verification
 | Command | Result |
@@ -11,62 +11,43 @@
 | `check_scope.py SpiritDepths SPIRITDEPTHS-042` | OK |
 | `verify_core.sh SpiritDepths` | PASS (3195/3195, 0 skipped) |
 | `check_meta.py Games/SpiritDepths/Unity` | OK |
-| Name grep (`ResumeProblem`, `TryResume`, `MaxResumeDelayTurns`/`MaxResumeForcedWaits` = 64, `MaxStatBoost` = 1<<20, `MaxNextCreatureId` = 1<<30, `Texts.ItemName`, `BotRunner.Replay`/`Digest`, `Targeting.VisibleWilds`, the 040 test names cited in IC-14a/DS-20) | all present in code |
+| `dotnet test … --filter "TestCategory=Sim&(FullyQualifiedName~AiPerfSimTests\|FullyQualifiedName~DropSimTests)"` (the ARCH §11 example) | 8/8 passed — the "042에서 확인" claim is now reproducible |
+| Stale-wording grep in Docs/tech (`디코드할 수 없는`, `디코드 오류로`, `디코드 성공 시`, unconditional `옛 런을 포기로 기록`) | Only the true AD-54 ④ statement in §8 remains (decode failure → no record). It is immediately extended by ⑤ ("NewRun은 이 검사를 통과하는 저장만 포기로 기록"), so there is no contradiction |
+| Name grep: `CheckCandidateSet` (private, WorldDecoder.cs:305), the 7 QA Sim classes in §11, `AiPerfSimTests`, `DropSimTests` | all present. The documented check order matches WorldDecoder.cs:316-335 |
 
-## Summary
-Most of the sync is accurate and well-grounded: IC-14a (NewRun/ContinueRun via TryResume, refusal rules), IC-14b (pending.item rules, the ApplyChoice exception), DS-20 range rows (perm, override, investigateWaits, respawnsDone), the "known limits" table for 041, AD-57..59, CONV §1.4/§2 and §14.4 match the code.
-However, the exact stale rule that review 040 W-A asked this task to remove ("NewRun records every decodable save") is still in IC-18 and in three ARCHITECTURE passages. The documents now contradict each other on when an abandon is recorded. That is a checklist item 9 defect (contradiction between documents) and misses the acceptance criterion "every 040 contract change reflected".
+## Round 1 items
+| ID | Round 1 finding | Status | Evidence |
+|---|---|---|---|
+| R-1 | Stale NewRun/ContinueFailed rule in IC-18 + ARCH §9/AD-45/AD-55 | Resolved | IC-18 `StartRun`/`ConfirmNewRun` now say "ContinueRun이 재개할 저장 — 디코드 Ok + TryResume 통과, AD-57 — 일 때만" and "이어할 수 없는 저장 — 디코드 실패 또는 TryResume 거부". ARCH §9 (abandon is conditional, the ContinueFailed case includes TryResume refusal), AD-45 ① and the AD-55 body and rationale are aligned. An optional second AD-55 test input (edited finished-run save) was added. IC-14a SaveStatus note extended |
+| W-1 | DS-20 principle 3 vs `perm` row | Resolved | DS-20 adds a `perm` exception bullet. IC-14b principle (3) adds the same exception with the same reason (R-8c) |
+| W-2 | §2.1 Query lists `Ai` | Resolved | `Ai` removed. `Events(WildAiState)` is made explicit, consistent with IC-15 |
+| W-3 | `CharmEffect.Choose` / `Recorder` / `VisibleWilds` precision | Resolved | "추상 클래스 CharmEffect의 protected static Choose", "private sealed class Recorder", "HP > 0 야생" |
+| W-4 | ReferenceBot.Decide validity claim | Resolved | Narrowed to rules 2–9. Exceptions listed: rules 0/1 answer the pending choice without Validate, no floor → Wait, Search rejected → Wait (matches ReferenceBot.cs:100-140) |
+| W-5 | `BalanceMetric.Samples` meaning | Resolved | "런·층·사망 수(death_share:* = 사망 수), floor1_death_gap = 스타터 수" |
+| W-6 | Matchup comment order | Resolved | "배율 > 보통 / 같음 / < 보통" |
+| W-7 | §11 QA Sim row class names | Resolved | All seven classes are listed (the first three Sim-category only), with a warning against the loose `~Qa0` filter. The filter-syntax claim was reproduced (8/8) |
+| acc-save-3 (nit) | pending.item check order | Done (optional) | IC-14b step 3 and DS-20:413 now follow the code order (kind count, then per-candidate duplicate → party → bag) |
 
-## Required changes
+Independent checker findings for this round: none submitted.
 
-### R-1 (medium) — Stale NewRun/ContinueFailed rule in IC-18 and ARCHITECTURE contradicts IC-14a/AD-57 (checkers acc-save-1, acc-save-2, complete-01, complete-02: all accepted)
-- Locations:
-  - `INTERFACE_CONTRACTS.md:3176` (IC-18 `ConfirmNewRun`): "GameHost.NewRun(디코드 성공 시 옛 런 포기 기록, …)".
-  - `INTERFACE_CONTRACTS.md:3174-3175` (IC-18 `StartRun` AD-55 note): "GameHost.NewRun이 디코드할 수 없는 저장을 포기 기록 없이 지움".
-  - `ARCHITECTURE.md:266` (§9 screen flow): "확인 → GameHost.NewRun이 옛 런을 포기로 기록" (no condition), and "디코드 오류로 Corrupt가 되어도 Resumable로 남는다" as the only ContinueFailed case.
-  - `ARCHITECTURE.md:424` (AD-45 ①): "확인 → GameHost.NewRun(포기 기록·저장 삭제)" (no condition).
-  - `ARCHITECTURE.md:434` (AD-55 rationale): "코어는 디코드할 수 없는 저장을 기록하지 않는다".
-- Problem: since 040, `GameHost.NewRun` records an abandon only when the save decodes **and** passes `TryResume` (GameHost.cs:121). `ContinueRun` also returns `Failure(Corrupt)` for decodable saves that `TryResume` refuses (GameHost.cs:145-146). IC-14a:2267-2269/2312 and AD-57 already say this. The passages above still describe the pre-040 rule.
-- Impact: P15 (SPIRITDEPTHS-017, owner of AD-55) and any ScreenFlow test author read IC-18/AD-45/AD-55. They would expect `TotalRuns + 1` after confirming a new run over a decodable but refused save (for example an edited finished-run save, `W9_AFinishedRunInASaveIsCorruptAndNotRecorded`). That test would fail, or someone would "fix" GameHost back to the old rule, which is the regression review 040 W-A warned about.
-- Fix: in IC-18 `ConfirmNewRun`, write "GameHost.NewRun(ContinueRun이 재개할 저장 — 디코드 Ok + TryResume 통과, AD-57 — 일 때만 옛 런 포기 기록, 그다음 저장 삭제 — R-028, IC-14a)". In IC-18 `StartRun`, ARCH §9 and AD-55, replace "디코드할 수 없는 저장 / 디코드 오류로" with "이어할 수 없는 저장(디코드 실패 또는 TryResume 거부, AD-57)". Qualify ARCH §9 and AD-45 ① "확인 → 포기 기록" with "(ContinueRun이 재개할 저장일 때만, AD-57)". Optionally add an edited finished-run save as a second AD-55 test input.
+## Warnings
+None.
 
-## Warnings (fix in the same pass; none would block on its own)
-
-### W-1 (low) — DS-20 principle 3 contradicts the new `perm` row (acc-save-4: accepted)
-- `DATA_STRUCTURE.md:424-426` and `INTERFACE_CONTRACTS.md:2376` principle (3): only the named test-hook fields get engine-limit bounds, and "그 밖의 필드는 규칙 범위로 검사한다". The new `perm` row (DS-20:461, IC-14b:2379) says perm's bound 2^20 is an engine limit, not the rule range (≤ HP 30 / ATK 6 / DEF 6).
-- Fix: add perm to principle 3 as an explicit exception. It is not a test-hook field, but the decoder does not know item-effect registration, so it checks only the engine limit `MaxStatBoost` (040, R-8c).
-
-### W-2 (low) — §2.1 Query dependency column lists `Ai` (acc-p11-1, complete-04: accepted, merged)
-- `ARCHITECTURE.md:69`. Query has no `Core.Ai` reference. Its usings are Content, Events, Map, Rules.Combat, Rules.Recruit, Session, State and Util, and `WildAiState` lives in Events. IC-15:2410 correctly leaves Ai out, so the two dependency lists disagree.
-- Fix: remove `Ai` from the row.
-
-### W-3 (low) — Code-name precision in the "grep-checked" text (acc-save-5, acc-p11-4, complete-05: accepted, merged)
-- `INTERFACE_CONTRACTS.md:2369`: "internal `CharmEffect.Choose`". It is `protected static` in the internal abstract class `CharmEffect` (CharmEffects.cs:21, 43).
-- `INTERFACE_CONTRACTS.md:2547`: `Recorder` is listed under BotRunner "internal:". It is `private sealed class` (BotRunner.cs:118).
-- `INTERFACE_CONTRACTS.md:2484`: the `VisibleWilds` description leaves out the `Hp > 0` filter (Targeting.cs:179).
-- Fix: as stated in the three items above.
-
-### W-4 (low) — ReferenceBot.Decide validity claim is broader than the code (acc-p11-2: accepted)
-- `INTERFACE_CONTRACTS.md:2519, 2580`. Rules 0 and 1 return `ChooseItemTarget(candidates[0])` and `LearnDecision(...)` without `Valid()` (ReferenceBot.cs:101, 104). "No floor" returns a bare `Wait` (line ~132). If `Search` is rejected, rule 9 falls back to `Wait` (line ~140).
-- Fix: narrow the claim to rules 2–9 (rules 0 and 1 answer the pending choice directly), and add "floor 없음 → Wait" and "Search 거부 → Wait".
-
-### W-5 (low) — `BalanceMetric.Samples` meaning (acc-p11-3: accepted)
-- `INTERFACE_CONTRACTS.md:2567`: "런(또는 층) 수". The code uses the defeat count for `death_share:*` and the starter count for `floor1_death_gap` (BalanceReport.cs:124, 137, 143-144).
-- Fix: "표본 수 — 런·층·사망 수, floor1_death_gap은 스타터 수".
-
-### W-6 (low) — Matchup comment order (complete-03: accepted)
-- `INTERFACE_CONTRACTS.md:2415`: "(R-007 배율 > 보통 / < 보통 / 같음)" does not follow the order Strong/Normal/Weak. Read left to right, it maps Normal to "<" and Weak to "같음". The code is `mult > Normal ? Strong : mult < Normal ? Weak : Normal`.
-- Fix: "(배율 > 보통 / 같음 / < 보통)".
-
-### W-7 (low) — §11 QA Sim row does not name its classes (complete-06: accepted)
-- `ARCHITECTURE.md` §11 "Sim 분류별 예산", QA row. "그 밖의 Qa/Qa0xx… Sim" does not let a reader build the per-category filter the section documents. A loose `~Qa0` filter would also pull in the save-fuzz row.
-- Fix: list `Qa007FightFuzzTests`, `Qa008AiFuzzTests`, `Qa010FuzzTests`, `Qa011FuzzSimTests`, `Qa013LeakFuzzSimTests`, `Qa013BotPolicySimTests` and `Qa013GuideSimTests` (only the Sim-category tests in the first three). The note "(042에서 확인)" on the filter syntax could not be reproduced with `--list-tests`. That is not a doc defect.
-
-## Dropped or downgraded
-- **acc-save-3 (pending.item check order) → nit, optional.** "디코더는 이 순서로 본다" orders the numbered steps 1–4. Inside step 3 the comma-separated list does not claim an order. Every branch throws `FormatException` → `Corrupt`, so no caller-visible result differs and no implementer has to guess. Reordering step 3 (and DS-20:413) to match WorldDecoder.cs:316-335 (kind count first, then per-candidate duplicate → party → bag) is welcome but not required.
+## 계약 갱신 필요 (follow-ups outside this task's scope — for the Orchestrator)
+- `Docs/design/GAME_RULES.md:482` ("확인 → 포기 기록·저장 삭제") still states the design-level rule without the AD-57 condition. In context ("이어할 수 있는 저장이 있을 때") it is acceptable for a design doc. Tech docs (IC-14a/IC-18/AD-45/AD-55/AD-57) are now the single precise source. Optionally add "(코어가 재개할 수 있는 저장일 때만, AD-57)" in the next game-designer sync. Not blocking.
+- AD-55 (`ScreenFlow.ContinueFailed` → no modal) is still marked "아직 구현 안 됨", owner P15 = SPIRITDEPTHS-017. The new optional second test input (edited finished-run save) should be picked up there.
+- Known limits listed for 041 (nextCreatureId / deck counters / perm / hp) remain open, owner SPIRITDEPTHS-041.
 
 ## Checklist
-1. Spec/AC: mostly met. The NewRun narrowing is reflected in IC-14a/AD-57 but not in IC-18/ARCH §9/AD-45/AD-55 (R-1). The P11 surface and §11/§14 rows are present.
-2–3. Conventions/boundaries: docs only, in scope. Query→Session is recorded as an accepted deviation.
-4–8. N/A for code. No production code changed (verify_core still passes).
-9. Doc completeness: R-1 is a contradiction between documents on a 040 rule → CHANGES_REQUESTED.
+1. Spec/AC: met. Every 040 contract change and the P11 surface are reflected, and the §11/§14 rows are present. Names were grep-checked.
+2–3. Conventions/boundaries: docs only, in scope (check_scope OK).
+4–8. N/A (no code). verify_core still passes.
+9. Doc completeness: no remaining contradiction between IC-14a/IC-18/ARCH §8/§9/AD-45/AD-55/AD-57 on the abandon rule. The next tasks (017, 041) can implement without guessing.
+
+---
+
+## History
+### Round 1 — CHANGES_REQUESTED (commit e2ebf3a)
+- R-1 (medium): IC-18 `ConfirmNewRun`/`StartRun`, ARCH §9, AD-45 ① and AD-55 still described the pre-040 rule ("NewRun records every decodable save" / "디코드할 수 없는 저장만 기록 없이"). This contradicted IC-14a/AD-57 (the abandon is recorded only when the save decodes **and** passes `TryResume`).
+- W-1..W-7 (low): perm vs DS-20 principle 3; Query→Ai in §2.1; CharmEffect.Choose/Recorder/VisibleWilds precision; ReferenceBot validity claim; BalanceMetric.Samples meaning; Matchup comment order; §11 QA Sim class names.
+- Dropped to nit: acc-save-3 (pending.item check order within step 3).

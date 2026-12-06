@@ -6,7 +6,7 @@
     "No hard-coded dim threshold 100 remains in Core/Runtime (grep), label reads the lightDim value"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "9ed1e23edbc6cd186834d2686fcb088b2db3e6d2",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-044"
@@ -22,11 +22,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/"
   ],
-  "notes": [],
+  "notes": [
+    "verify_core PASS 3238/3238. BalanceReport 900: 900/900 ended, all §13.1 lines OK, equal to CONTENT §13.4 (300 and 900-seed). Full Sim 47/50 first run; AiStepEquivalence (re-baseline) and Qa011FuzzSim (bag cap) fixed and re-run PASS; OPEN: Qa013BotPolicySimTests.EveryDecisionOf900Runs fails 'no Search loop' (max 508) - 14/900 runs teleported (unidentified charm / trap) into a sealed secret room, §13.2 rule 9 searches in place (Search radius 3) until light 0: §13.2 gap for game-designer. Sim 18m25s > 15 min (QA fuzz/policy 652 s > 360 s)."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-045",
   "title": "밸런스 1차: 봇 '희미할 때 쉬지 않음' + lightDim 파급 + 시험 갱신 + 재측정",
   "verification": [

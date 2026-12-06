@@ -48,8 +48,9 @@ namespace SpiritDepths.Tests.Save
             return new FloorState(1, "moss", FloorKind.Normal, g);
         }
 
+        /// <summary>A creature whose next action is now (a saved world never has a creature acting in the past, R-2).</summary>
         internal static Creature Put(World w, string speciesId, int level, Side side, int x, int y) =>
-            w.AddCreature(new CreatureInit(speciesId, level, side, new Pos(x, y), GameTime.Zero));
+            w.AddCreature(new CreatureInit(speciesId, level, side, new Pos(x, y), w.Now));
 
         internal static World Blank(uint seed = 1) => World.CreateBlank(Db, DefaultRules, seed, "sparknut");
 

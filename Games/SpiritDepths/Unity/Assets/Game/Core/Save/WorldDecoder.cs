@@ -22,6 +22,11 @@ namespace SpiritDepths.Core.Save
     /// API would accept silently — items, moves, statuses, traps, regions, room types, elements, species, name ids — is checked
     /// here against the <see cref="ContentDb"/> (review 021 W-02). Exceptions of the internal API (ArgumentException and
     /// derived, KeyNotFoundException, InvalidOperationException, JsonException, OverflowException) are wrapped as well.</para>
+    /// <para>World invariants (review 012 R-1/R-2) are FormatExceptions too: the floor is at most the largest content floor
+    /// and every row is checked before the grid is allocated; 1 ≤ floor.number ≤ floors.json count and maxFloor ≥
+    /// floor.number; creatures only with a floor, each on its own passable in-grid cell, next ≥ now, aiGoal/lastSeen on the
+    /// grid; a run in progress on a floor has a hero; focus and creature candidates exist; a waiting learn choice belongs
+    /// to an existing party member; queued learn members and lastHeroTarget are ids that were handed out.</para>
     /// <para>Not restored (DS-20 "저장하지 않는 것"): Travel/Rest, test hooks, vision caches, scratch buffers, the deferred-faint
     /// list and the run-end hand-over (always empty between steps). Cooldowns already over at save time were not written.</para>
     /// </summary>
@@ -148,7 +153,12 @@ namespace SpiritDepths.Core.Save
 
                 // 6. floor
                 JsonValue floor = ObjOrNull(root, "floor");
-                if (floor != null) w.SetFloor(ReadFloor(floor));
+                if (floor != null)
+                {
+                    w.SetFloor(ReadFloor(floor));
+                    if (w.Run.MaxFloorReached < w.Floor.Number)
+                        throw Bad(run, "maxFloor", w.Run.MaxFloorReached + " is below the current floor " + w.Floor.Number);
+                }
 
                 // 7. creatures (Id ascending)
                 IReadOnlyList<JsonValue> creatures = Arr(root, "creatures");
@@ -171,6 +181,7 @@ namespace SpiritDepths.Core.Save
                 w.Party.Mode = EnumOf<PartyMode>(party, "mode");
                 w.Party.FocusId = IntOrNull(party, "focus");
                 w.Party.FocusUnseenTurns = IntAtLeast(party, "focusUnseen", 0);
+                CheckReferences(w, root, party, Int(root, "nextCreatureId"));
 
                 // 9. log
                 foreach (JsonValue l in Arr(root, "log"))
@@ -182,6 +193,45 @@ namespace SpiritDepths.Core.Save
                 // 10. next creature id last (step 7 moved it to the last Id + 1)
                 w.SetNextCreatureId(Int(root, "nextCreatureId"));
                 return w;
+            }
+
+            /// <summary>
+            /// Review 012 R-2: creature references the rules follow without a null check. A run in progress on a floor has a
+            /// hero; the focus and the pending item's creature candidates exist; a waiting learn choice belongs to an existing
+            /// party member. Ids that may legitimately outlive their creature (lastHeroTarget is never cleared, MoveUse;
+            /// queued learn requests of a member that fainted are skipped by GrowthRules) only have to be ids that were
+            /// handed out (1 ≤ id &lt; nextCreatureId).
+            /// </summary>
+            private static void CheckReferences(World w, JsonValue root, JsonValue party, int nextId)
+            {
+                if (w.Floor != null && w.Run.Result == RunResult.None && w.Party.HeroId == 0)
+                    throw Bad(party, "hero", "a run in progress on a floor needs a hero");
+                if (w.Party.FocusId.HasValue && w.Get(w.Party.FocusId.Value) == null)
+                    throw Bad(party, "focus", "no creature #" + w.Party.FocusId.Value);
+                if (w.LastHeroTargetId.HasValue && (w.LastHeroTargetId.Value < 1 || w.LastHeroTargetId.Value >= nextId))
+                    throw Bad(root, "lastHeroTarget", "#" + w.LastHeroTargetId.Value + " was never a creature id");
+                JsonValue pending = root["pending"];
+                ItemChoice item = w.Pending.Item;
+                if (item != null)
+                {
+                    foreach (ChoiceRef r in item.Candidates)
+                    {
+                        if (r.Kind == ChoiceKind.Creature && w.Get(r.CreatureId) == null)
+                            throw Bad(pending, "item", "candidate creature #" + r.CreatureId + " does not exist");
+                    }
+                }
+                IReadOnlyList<LearnRequest> queue = w.Pending.LearnQueue;
+                foreach (LearnRequest r in queue)
+                {
+                    if (r.MemberId < 1 || r.MemberId >= nextId) throw Bad(pending, "learnQueue", "#" + r.MemberId + " was never a creature id");
+                }
+                if (w.Pending.LearnWaiting)
+                {
+                    if (queue.Count == 0) throw Bad(pending, "learnWaiting", "waiting without a learn request");
+                    Creature m = w.Get(queue[0].MemberId);
+                    if (m == null || m.Side == Side.Wild)
+                        throw Bad(pending, "learnQueue", "the waiting choice of #" + queue[0].MemberId + " has no party member");
+                }
             }
 
             // ---- parts ----
@@ -336,7 +386,9 @@ namespace SpiritDepths.Core.Save
                     string row = tiles[y].AsString;
                     for (int x = 0; x < width; x++) grid.SetTile(new Pos(x, y), TileOf(row[x], f, "tiles"));
                 }
-                var floor = new FloorState(IntAtLeast(f, "number", 0), Region(f, "region"), EnumOf<FloorKind>(f, "kind"), grid)
+                int number = IntAtLeast(f, "number", 1);
+                if (number > _db.Floors.Count) throw Bad(f, "number", "floor " + number + " does not exist (" + _db.Floors.Count + " floors)");
+                var floor = new FloorState(number, Region(f, "region"), EnumOf<FloorKind>(f, "kind"), grid)
                 {
                     IsTestRoom = Bool(f, "testRoom"),
                 };
@@ -433,7 +485,16 @@ namespace SpiritDepths.Core.Save
                 if (!_db.TryGetElement(element, out _)) throw Bad(c, "element", "unknown element '" + element + "'");
                 int hp = IntAtLeast(c, "hp", 0);
                 int bossPhase = IntAtLeast(c, "bossPhase", 0);
-                var init = new CreatureInit(species, Int(c, "level"), side, pos, new GameTime(Int(c, "next")))
+                var next = new GameTime(Int(c, "next"));
+                // Review 012 R-2: world invariants the engine relies on (TurnEngine: nobody acts in the past; one creature per
+                // passable cell of the current floor; no creatures without a floor).
+                if (next < w.Now) throw Bad(c, "next", "acts at " + next + " before now " + w.Now);
+                TileGrid grid = w.Floor?.Grid;
+                if (grid == null) throw Bad(c, "x", "a creature without a floor");
+                InGrid(grid, pos, c, "x");
+                if (!Tiles.Passable(grid[pos])) throw Bad(c, "x", pos + " is not passable (" + grid[pos] + ")");
+                if (w.CreatureAt(pos) != null) throw Bad(c, "x", "#" + w.CreatureAt(pos).Id + " already stands on " + pos);
+                var init = new CreatureInit(species, Int(c, "level"), side, pos, next)
                 {
                     Hp = hp,
                     MoveSlots = moves,
@@ -456,8 +517,8 @@ namespace SpiritDepths.Core.Save
                 string forced = StrOrNull(c, "forcedMove");
                 if (forced != null) MoveId(forced, c, "forcedMove");
                 cr.ForcedMoveId = forced;
-                cr.AiGoal = PosOrNull(null, c, "aiGoal");
-                cr.LastSeen = PosOrNull(null, c, "lastSeen");
+                cr.AiGoal = PosOrNull(grid, c, "aiGoal");
+                cr.LastSeen = PosOrNull(grid, c, "lastSeen");
                 cr.InvestigateWaits = IntAtLeast(c, "investigateWaits", 0);
                 cr.FleeUntil = TimeOrNull(c, "fleeUntil");
                 cr.TraitFleeUsed = Bool(c, "traitFleeUsed");

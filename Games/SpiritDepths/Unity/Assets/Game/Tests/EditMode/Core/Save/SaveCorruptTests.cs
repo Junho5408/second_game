@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using SpiritDepths.Core.Events;
 using SpiritDepths.Core.Json;
 using SpiritDepths.Core.Save;
 using SpiritDepths.Core.Session;
@@ -202,6 +203,125 @@ namespace SpiritDepths.Tests.Save
             AssertCorrupt(EditedSave(Rich(), path, raw), path + " = " + raw);
         }
 
+        // ---- review 012 R-2: world invariants (each would throw later or soft-lock the run) ----
+        // Rich(): now 12 (3.0 turns), creatures next 12; hero #1 (1,1), ally #2 (2,1), wild #3 (4,3), ally #4 (5,2) on a 7×6
+        // Room(5,4) floor 1 with maxFloor 2 and nextCreatureId 5; focus #3, lastHeroTarget #3, learnQueue [#1], candidates [#1, dew_heal].
+
+        [Test]
+        public void R2_CreatureActingBeforeNowIsCorrupt()
+        {
+            AssertCorrupt(EditedSave(Rich(), "creatures[2].next", "11"), "next 11 < now 12");
+            Assert.IsTrue(Load(EditedSave(Rich(), "creatures[2].next", "12")).Ok, "next == now loads");
+        }
+
+        [TestCase(-3, 1, TestName = "R2_CreatureLeftOfTheGridIsCorrupt")]
+        [TestCase(7, 1, TestName = "R2_CreatureRightOfTheGridIsCorrupt")]
+        [TestCase(1, 6, TestName = "R2_CreatureBelowTheGridIsCorrupt")]
+        public void R2_CreatureOffTheGridIsCorrupt(int x, int y)
+        {
+            string json = EditedSave(Rich(), "creatures[0].x", x.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            AssertCorrupt(JsonEdit.Set(json, "world.creatures[0].y", y.ToString(System.Globalization.CultureInfo.InvariantCulture)), "hero at " + x + "," + y);
+        }
+
+        [Test]
+        public void R2_CreatureOnAWallIsCorrupt()
+        {
+            AssertCorrupt(EditedSave(Rich(), "creatures[0].y", "0"), "hero on the wall (1,0)");
+            AssertCorrupt(EditedSave(Rich(), "floor.tiles[1]", "'#S.+..#'"), "hero on a secret door (1,1)");
+        }
+
+        [Test]
+        public void R2_TwoCreaturesOnOneCellIsCorrupt()
+        {
+            AssertCorrupt(EditedSave(Rich(), "creatures[1].x", "1"), "ally #2 on the hero's cell (1,1)");
+        }
+
+        [TestCase("aiGoal")]
+        [TestCase("lastSeen")]
+        public void R2_AiCellOffTheGridIsCorrupt(string key)
+        {
+            AssertCorrupt(EditedSave(Rich(), "creatures[2]." + key, "[50,2]"), key + " off the grid");
+        }
+
+        [Test]
+        public void R2_CreaturesWithoutAFloorAreCorrupt()
+        {
+            AssertCorrupt(EditedSave(Rich(), "floor", "null"), "creatures but no floor");
+            // Only the floor rule applies here: one wild, no party, nothing pending.
+            World w = Blank();
+            Put(w, "clodpup", 1, Side.Wild, 1, 1);
+            AssertCorrupt(SaveCodec.Encode(w), "a wild without a floor");
+        }
+
+        [Test]
+        public void R2_RunInProgressWithoutAHeroIsCorrupt()
+        {
+            // #1 becomes a wild, the party has no hero.
+            string noHero = JsonEdit.Set(EditedSave(Rich(), "creatures[0].side", "'wild'"), "world.party.hero", "null");
+            AssertCorrupt(noHero, "no hero, run in progress");
+            LoadResult ended = Load(JsonEdit.Set(noHero, "world.run.result", "'defeat'"));
+            Assert.IsTrue(ended.Ok, "an ended run may have no hero: " + ended.Message);
+        }
+
+        [Test]
+        public void R2_CandidateCreatureMustExist()
+        {
+            Assert.IsTrue(Load(EditedSave(Rich(), "pending.item.candidates[0].creature", "4")).Ok, "ally #4 is a valid candidate");
+            string gone = JsonEdit.Set(EditedSave(Rich(), "pending.item.candidates[0].creature", "99"), "world.nextCreatureId", "100");
+            AssertCorrupt(gone, "candidate #99");
+        }
+
+        [Test]
+        public void R2_LearnQueueMembers()
+        {
+            AssertCorrupt(EditedSave(Rich(), "pending.learnQueue[0].member", "5"), "member id not yet handed out");
+            AssertCorrupt(EditedSave(Rich(), "pending.learnQueue[0].member", "0"), "member id 0");
+            // A queued request of a gone member is legal (GrowthRules skips it) unless it is the waiting choice.
+            string waiting = EditedSave(Rich(), "pending.learnWaiting", "true");
+            Assert.IsTrue(Load(waiting).Ok, "waiting choice of the hero");
+            AssertCorrupt(JsonEdit.Set(waiting, "world.pending.learnQueue[0].member", "3"), "waiting choice of a wild");
+            AssertCorrupt(JsonEdit.Set(waiting, "world.pending.learnQueue", "[]"), "waiting without a request");
+        }
+
+        [Test]
+        public void R2_FocusMustExist()
+        {
+            string json = JsonEdit.Set(EditedSave(Rich(), "party.focus", "9"), "world.nextCreatureId", "10");
+            AssertCorrupt(json, "focus #9");
+            Assert.IsTrue(Load(EditedSave(Rich(), "party.focus", "2")).Ok, "an existing (just recruited) creature until FocusPhase releases it");
+        }
+
+        [Test]
+        public void R2_LastHeroTargetMustBeAHandedOutId()
+        {
+            AssertCorrupt(EditedSave(Rich(), "lastHeroTarget", "5"), "id not yet handed out");
+            AssertCorrupt(EditedSave(Rich(), "lastHeroTarget", "0"), "id 0");
+            // The target fainted: MoveUse never clears lastHeroTarget, so a gone id loads.
+            World w = Rich();
+            w.RemoveCreature(w.Get(3), RemovalReason.Fainted);
+            w.Party.FocusId = null;
+            Assert.AreEqual(3, Reload(w).LastHeroTargetId);
+        }
+
+        [Test]
+        public void R2_FloorNumberMustBeAContentFloor()
+        {
+            AssertCorrupt(EditedSave(Rich(), "floor.number", "0"), "floor 0");
+            string past = JsonEdit.Set(EditedSave(Rich(), "floor.number", (Db.Floors.Count + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                "world.run.maxFloor", "99");
+            AssertCorrupt(past, "floor past the last");
+            string last = JsonEdit.Set(EditedSave(Rich(), "floor.number", Db.Floors.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                "world.run.maxFloor", "99");
+            Assert.IsTrue(Load(last).Ok, "the last floor loads");
+        }
+
+        [Test]
+        public void R2_MaxFloorBelowTheCurrentFloorIsCorrupt()
+        {
+            AssertCorrupt(EditedSave(Rich(), "run.maxFloor", "0"), "maxFloor 0 on floor 1");
+            Assert.IsTrue(Load(EditedSave(Rich(), "run.maxFloor", "1")).Ok, "maxFloor == floor");
+        }
+
         // ---- review 012 R-1: the floor size is checked before anything is allocated ----
 
         private static string FloorShaped(int width, int height, string row, int rows)
@@ -268,8 +388,7 @@ namespace SpiritDepths.Tests.Save
             foreach (string p in new[] { "run.cause", "gen.specialDeck", "gen.genDecks.category", "dropDecks.category",
                          "floor.diagnostics.rooms[0].type", "floor.stairsDown", "floor.bossStairs", "floor.spawnDeck", "lastHeroTarget",
                          "party.focus", "pending.item", "creatures[0].knot", "creatures[0].override", "creatures[2].aiGoal",
-                         "creatures[2].forcedMove", "creatures[0].dazeImmuneFrom", "creatures[2].fleeUntil", "creatures[0].moves[2]", "bag[0]",
-                         "floor" })
+                         "creatures[2].forcedMove", "creatures[0].dazeImmuneFrom", "creatures[2].fleeUntil", "creatures[0].moves[2]", "bag[0]" })
             {
                 LoadResult r = Load(EditedSave(w, p, "null"));
                 Assert.IsTrue(r.Ok, p + " = null should load: " + r.Message);

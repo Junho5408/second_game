@@ -98,6 +98,25 @@ namespace SpiritDepths.Tests.Save
             Assert.AreEqual(1, h.Session.World.Floor.Number);
         }
 
+        /// <summary>Review 012 R-2: the reviewer's probes on a real save — each returns Corrupt from ContinueRun (no throw, no
+        /// session) so the title can offer "삭제" (F-019 AC-07).</summary>
+        [TestCase("creatures[0].next", "-100")]
+        [TestCase("creatures[0].x", "-3")]
+        [TestCase("floor.number", "99")]
+        public void R2_InvariantBreakingSaveIsCorruptThroughTheHost(string path, string raw)
+        {
+            var store = new MemorySaveStore();
+            new GameHost(Db, store, DefaultRules).NewRun(11, "puddlit");
+            store.WriteRun(SpiritDepths.Tests.Support.JsonEdit.Set(store.ReadRun(), "world." + path, raw));
+            var h = new GameHost(Db, store, DefaultRules);
+
+            LoadResult r = h.ContinueRun();
+
+            Assert.AreEqual(LoadError.Corrupt, r.Error, r.Message);
+            Assert.IsNull(h.Session);
+            Assert.IsTrue(store.HasRun, "kept until the player deletes it");
+        }
+
         // ---- F-001 AC-01, F-019 ----
 
         [Test]

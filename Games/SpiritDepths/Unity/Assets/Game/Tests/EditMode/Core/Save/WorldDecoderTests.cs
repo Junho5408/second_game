@@ -261,7 +261,7 @@ namespace SpiritDepths.Tests.Save
             { "run.cause", w => w.Run.DeathCause = "그을음" },
             { "run.maxFloor", w => w.Run.MaxFloorReached = 3 },
             { "run.finalAllies", w => w.Run.SetFinalAllies(new[] { "clodpup", "puddlit" }) },
-            { "now", w => w.SetNow(GameTime.FromDouble(3.25)) },
+            { "now", w => w.SetNow(GameTime.FromDouble(2.75)) }, // not later than the creatures' next action (R-2)
             { "timeEventsDoneAt", w => w.SetTimeEventsDoneAt(GameTime.FromTurns(2)) },
             { "nextCreatureId", w => w.SetNextCreatureId(10) },
             { "progress", w => w.Progress.Below(10) },
@@ -374,7 +374,12 @@ namespace SpiritDepths.Tests.Save
             { "floor.diagnostics.placements.y", w => w.Floor.Diagnostics = Diagnostics(new RoomInfo(1, 1, 5, 4, "room_empty", RoomRole.Entrance),
                 new ItemPlacement(new Pos(2, 4), "glow_fruit", PlacementSource.Fruit)) },
             { "creature.add", w => Put(w, "diverbug", 1, Side.Wild, 5, 4) },
-            { "creature.remove", w => w.RemoveCreature(w.Get(3), RemovalReason.Fainted) },
+            { "creature.remove", w =>
+            {
+                // As CombatRules does: the focus is released, lastHeroTarget keeps the gone id (MoveUse never clears it).
+                w.RemoveCreature(w.Get(3), RemovalReason.Fainted);
+                w.Party.FocusId = null;
+            } },
             { "creature.species", w => w.Get(3).SpeciesId = "diverbug" },
             { "creature.boss", w => w.Get(3).IsBoss = true },
             { "creature.summon", w => w.Get(3).IsSummon = true },

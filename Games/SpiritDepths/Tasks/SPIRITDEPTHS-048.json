@@ -3,18 +3,20 @@
     "Items (1)-(3) applied; (4) searched with a list of hits and actions in the report; no number or rule changed beyond these"
   ],
   "agent": "game-designer",
-  "base_commit": null,
+  "base_commit": "69d320994b752bf47c28e84103dd01e4cd5498a6",
   "deliverables": [],
   "dependencies": [],
   "description": "Docs/design only. (1) GAME_RULES.md ~482: abandon record only when the save would resume (AD-57: decodes and passes TryResume). (2) F-021 '화면 위 알림': P15 placed the guide toast and cursor hint in the left side column outside the board (review 017 R-8) — confirm or change the spec wording. (3) GAME_DESIGN.md:59 move the (SPIRITDEPTHS-043) tag to the start-bag clause (review 043 W-A). (4) Check Docs/design for any other text contradicting AD-55/AD-57/AD-58.",
   "file_scope": [
     "Games/SpiritDepths/Docs/design/"
   ],
-  "notes": [],
+  "notes": [
+    "Design docs updated (a966396): R-028 abandon condition (AD-55/57), F-021 toast placement accepted (left HUD column) + AC-07, F-019 AC-11/12, R-004 AD-58 note, GAME_DESIGN tag/save text"
+  ],
   "priority": "low",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-048",
   "title": "기획 정리: 포기 기록 조건(AD-57)·가이드 알림 위치·GAME_DESIGN 표기",
   "verification": [

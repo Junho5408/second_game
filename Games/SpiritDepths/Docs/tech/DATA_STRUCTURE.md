@@ -6,6 +6,8 @@
 > **계약 동기화 5(SPIRITDEPTHS-032)**: DS-20 "저장하지 않는 것"에 `World.PathBuffer`(AD-38)·칸별 생물 색인과 시험 훅(AD-43)을, `CREATURE`의 야생 AI 필드가 동료에서는 기본값임(영입 초기화, AD-46·IC-10e)을 적었다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
 > **계약 동기화 6(SPIRITDEPTHS-036)**: DS-20 "저장하지 않는 것"에 `World.PathBuffer`의 지형·막힌 칸 스냅숏과 그 시험 훅(SPIRITDEPTHS-033, AD-50)을 적었다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
 > **계약 동기화 7(SPIRITDEPTHS-039)**: 승인된 P10(SPIRITDEPTHS-012, 리뷰 012)에서 DS-20 `floor` null 조건(W-4)과 디코더가 거부하는 값 목록(R-1·R-2·R-6), DS-21 `winsByStarter` 뒤쪽 Id·읽기 실패 목록·`recent` 자르기를 옮겼다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
+> **SPIRITDEPTHS-012 QA 수정(BUG-1~3)**: DS-20에 숫자 필드마다 허용 범위·근거·검사 여부를 적은 "값 범위" 표를 더했다(디코더가 그대로 검사). 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
+> **SPIRITDEPTHS-012 리뷰 4회차 수정(R-7·R-8)**: DS-20 값 범위에서 `investigateWaits`를 하한만 검사로 바꿨고(R-7), 원칙 3을 이름 붙인 필드로 좁혔고(R-8b), perm 넘침 한계 설명을 고쳤다(R-8c). 플레이 왕복 퍼즈를 원칙 1의 확인 방법으로 적었다.
 
 ## DS-0 공통 규칙 (모든 콘텐츠 파일)
 
@@ -408,7 +410,78 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
   - 층이 있고 `run.result` = `"none"`인데 `party.hero`가 null.
   - `pending.item`의 `{"creature": id}` 후보가 `creatures`에 없음, `learnWaiting` true인데 큐가 비었거나 큐 맨 앞이 `creatures`의 주인공·동료가 아님.
   - `learnQueue[].member`·`lastHeroTarget`·`party.focus`가 1..`nextCreatureId`−1 밖. 이 셋은 **지금 없는 생물의 Id여도 된다**(나눠 준 Id면 됨 — `focus`는 다음 정수 시각에 해제되기 전 저장일 수 있음, R-6).
+  - 아래 "값 범위" 표의 범위 밖 값(QA 012 BUG-1~3).
 - `pending.learnWaiting` = `PendingState.LearnWaiting`(배우기 선택 대기). `CurrentLearn`은 이것이 true이고 큐가 비지 않을 때만 `learnQueue[0]`.
+
+### 값 범위 (디코더 검사, SPIRITDEPTHS-012 QA BUG-1~3)
+
+숫자 필드마다 **규칙이 만들 수 있는 범위**와 그 근거다. `WorldDecoder`는 "검사" 열의 범위 밖 값을 `FormatException`(→ `LoadError.Corrupt`)으로 거부한다.
+- **원칙 1 — 엔진이 만들 수 있는 상태는 절대 거부하지 않는다.** 범위는 그 값을 쓰는 코드에서 끌어낸다. 리뷰 012 R-6(사라진 집중 대상 Id를 거부한 실수)과 같은 일을 막기 위해서다.
+- **원칙 2 — 증명할 수 없는 상한은 검사하지 않는다.** "검사 안 함"에는 이유를 적는다.
+- **원칙 3 — 시험 도구 값은 이름을 붙인 필드에서만 봐준다(리뷰 012 R-8b).**
+  - 봐주는 필드: `override`, 재사용 대기 길이(readyAt 상한), 상태 `dur`·`actions`, `initialWilds`. 시험 도구(`ScenarioBuilder`·`PutSpec`·`SessionTestHooks`)는 이 필드에 기존 시험과 QA 기준 저장이 쓰는 임의 값을 넣는다. 그래서 이 필드에는 콘텐츠 상한을 두지 않고, 엔진 산술이 넘치지 않는 범위(엔진 한계)만 본다. 엔진 한계를 넘는 값은 엔진 자신도 계산하다 던지므로 합법 상태에 없다.
+  - 그 밖의 필드는 규칙 범위로 검사한다. 시험 도구로도 임의 값을 넣을 수는 있다(`PutSpec.Exp`·`Perm`·`DazeImmuneFrom`, `ScenarioBuilder.Light`, 레벨). **저장·불러오기를 거치는 시험 월드는 `level`·`exp`·`perm`·`dazeImmuneFrom`·`light`를 이 표의 범위 안에 두어야 한다.** 범위 밖 값으로 만든 시험 월드의 저장은 `Corrupt`가 맞다(실행 경로는 그런 월드를 저장하지 않는다). 시험 도구가 이 범위를 강제하게 하는 일은 별도 작업(P04 범위)이다.
+- **원칙 1의 확인 방법 — 코드 읽기가 아니라 플레이로 본다(리뷰 012 R-7).** `Tests/EditMode/Core/Save/SaveRangeFuzzTests.cs`(가벼운 판)와 `SaveRangeFuzzSimTests.cs`([Sim], 20시드 × 1~10층 × 300걸음 × 드라이버 2종)가 실제 생성 층에서 AI 야생·동료·상태·함정·아이템을 무작위로 몰고, 걸음마다 `Decode(Encode(w))`가 Ok이고 같은 월드로 다시 인코딩되는지 본다. 범위 검사를 새로 넣거나 좁힐 때는 이 시험이 통과해야 한다.
+- 시각은 모두 Quarters(0.25턴 정수)다. `now`는 저장된 `now`다.
+
+| 필드 | 허용 범위 | 근거 (규칙·코드) | 검사 |
+|---|---|---|---|
+| `run.seed` | 0..4294967295 | 부호 없는 32비트 시드 | 검사 |
+| `run.maxFloor` | 0..floors.json 층 수, 층이 있으면 ≥ `floor.number` | 층에 들어갈 때 도착 층으로 올린다. 층은 1..10. 빈 월드는 0 | 검사 |
+| `now` | ≥ 0 | 시각은 0에서 시작하고 TurnEngine은 앞으로만 간다(R-002, `CreateBlank` Now = 0) | 하한만 검사. **상한 검사 안 함**: 시간으로 런을 끝내는 규칙이 없다(재출현 야생의 드롭으로 열매·회복을 계속 얻을 수 있어 런 길이에 증명된 상한이 없음). int 끝은 `GameTime`의 checked 덧셈이 던지는 엔진 한계다. 실제 플레이도 같은 곳에서 멈춘다 |
+| `timeEventsDoneAt` | 0..`now`. 진행 중 런(층·주인공 있음, result none)이면 그 뒤 첫 시간 사건(다음 정수 턴과 `ITimePhase.NextTime` 중 이른 것) ≥ `now` | TurnEngine은 시간 사건을 같거나 늦은 시각의 행동보다 먼저 처리한다. 어기면 불러온 뒤 첫 Advance가 "time event before now"를 던진다 | 검사(`RuleSet.TimePhases`의 `NextTime`을 물어봄 — 조회만, 규칙 실행 없음) |
+| `nextCreatureId` | 1..2^30(1073741824), 모든 생물 Id보다 큼 | 계수기는 1에서 시작해 늘기만 한다. 상한 근거는 아래 "nextCreatureId 상한" | 검사 |
+| `light` | 0..max(`lightMax`, `lightStart`) | `SurvivalRules.AddLight`가 0..lightMax로 자르고, 감소는 0에서 멈춘다. 시작값은 lightStart다(R-011) | 검사 |
+| `lastHeroTarget`·`party.focus`·`learnQueue[].member` | 1..`nextCreatureId`−1 | 위 "디코더가 거부하는 값"(R-6) | 검사 |
+| `party.hero`·`party.allies[]` | `creatures`의 주인공·동료 Id | `RestoreParty` | 검사 |
+| `party.focusUnseen` | 0..max(0, `focusUnseenTurns`−1) | FocusPhase는 안 보이는 정수 시각마다 +1하고, `focusUnseenTurns`에 닿으면 집중을 풀고 0으로 둔다 | 검사 |
+| `bag[].count` | 1..그 아이템의 `stackMax` | `Bag.Add`는 stackMax를 넘기지 않는다(R-023). 시작 가방도 `Add`를 쓴다 | 검사 |
+| DECK `cards[][1]` weight | ≥ 1 | 콘텐츠 덱 가중치(덱은 저장된 카드 목록으로 다시 만든다) | 하한만 검사. **상한 검사 안 함**: 저장값을 콘텐츠 덱과 대조하지 않는다(시험 덱 `MakeDeck`은 콘텐츠와 다른 무게를 쓴다). 무게 합의 넘침은 `Deck` 생성자의 checked 덧셈이 잡는다 |
+| DECK `cards[][2]` remaining | 0..weight, 합 ≥ 1 | `Deck.Draw`는 비면 바로 다시 채운다(AD-04) | 검사(`Deck.Restore`) |
+| DECK `draws`·`refills` | ≥ 0, **draws = refills × 크기 + (크기 − 남은 카드 합)** | `Deck.Draw`: 한 번에 한 장씩, 비면 채우고 refills + 1. 다른 코드는 계수를 바꾸지 않는다(`Clone`은 복사) | 검사. 상한 검사 안 함: 재출현 덱은 시간이 흐르는 만큼 뽑는다 |
+| `gen.guarantees[].bundle` | 0..묶음 수−1 | item_decks.json bundles 인덱스 | 검사 |
+| `gen.guarantees[].remaining` | 0..그 묶음에서 그 아이템 count의 합 | `RunSetup`이 합으로 시작하고 `FloorAttempt`는 줄이기만 한다 | 검사 |
+| `gen.lampFloor` | 0 또는 `lamp.floors` 중 하나 | `RunSetup`이 lamp.floors에서 고른다. 0 = 고르지 않은 월드(빈 월드) | 검사 |
+| `pending.item.readAt` | 0..`now` | `CharmEffects`가 `w.Now`로 만든다. 선택 대기 중에는 시간이 흐르지 않는다 | 검사(언제나 = now이지만 ≤ now만 본다) |
+| `floor.number`·`width`·`height`, 모든 좌표 | 위 "디코더가 거부하는 값" | 리뷰 012 R-1·R-2 | 검사 |
+| `floor.piles[].stacks[].count` | ≥ 1 | `PutItem` | 하한만 검사. **상한 검사 안 함**: 바닥 더미는 같은 종류를 위에 상한 없이 합친다(`ItemPile.Push`). 그래서 stackMax를 넘을 수 있다 |
+| `floor.initialWilds` | ≥ 0 | 생성기는 floors.json `initialWilds`, 보스층은 0 | 하한만 검사. **상한 검사 안 함**: 재출현에서 살아 있는 야생 수와 비교만 하고, 어떤 값이든 놀 수 있다. 시험 방(`ScenarioBuilder.Respawn`)은 임의 값을 쓴다 |
+| `floor.arrivalTime` | 0..`now` | 층을 만들 때 `w.Now`(FloorAttempt·BossFloors·FallbackFloorBuilder) | 검사 |
+| `floor.respawnsDone` | ≥ 0 | 재출현마다 +1 | 하한만 검사. **상한 검사 안 함**: 시간이 흐르는 만큼 는다 |
+| `floor.diagnostics.attempts`·`secretExtraKnots` | ≥ 0 | 생성기 진단값 | 하한만 검사 |
+| `floor.diagnostics` 나머지(`rooms[]` x·y·w·h, `deckDraws[][1]`, `placements[]` x·y) | — | 생성기 진단값이다. 규칙은 읽지 않고 Sim 보고만 읽는다 | **검사 안 함**(어떤 값이든 플레이에 영향 없음) |
+| `creatures[].id` | 1.., 오름차순, < `nextCreatureId` | `AddCreature` | 검사 |
+| `creatures[].level` | 1..**레벨 상한** = max(`maxLevel`, floors.json 가장 큰 `levelMax` + 가장 큰 방 `levelBonus`, 보스 `displayLevel`, 소환 효과 `level`). 지금 콘텐츠로 20 | 파티원: `GrowthRules`는 maxLevel에서 멈추고, 영입은 min(Lv, 주인공 Lv). 야생: `SpawnRules.CreateWild` 호출자(층 범위·둥지·보물방·보스·소환) | 검사(BUG-1) |
+| `creatures[].exp` | 0..need(level)−1 (need(L) = mul × (L + add)) | `GrowthRules.GiveExp`는 need에 닿으면 레벨을 올린다. 동료 상한은 need − 1, maxLevel이면 0. 영입·야생은 0 | 검사 |
+| `creatures[].hp` | ≥ 0 | 피해는 0에서 멈춘다 | 하한만 검사. **상한 검사 안 함**: 최대 HP가 줄어도 코드는 HP를 깎지 않는다. 예: R-005 4~6단계의 매듭 해제(`ItemRules.Unequip`)·지형·상태 끝. 그래서 HP > 최대 HP가 생길 수 있다. 시험 훅 `override`도 HP를 자유롭게 둔다 |
+| `creatures[].next` | ≥ `now` | 위 R-2 | 하한만 검사. **상한 검사 안 함**: 행동 비용과 상태 배율의 곱에 상한을 증명할 수 없다. 시각 비교에만 쓴다 |
+| `creatures[].perm[]` | ≥ 0 | 더하기만 한다(`dew_sturdy` maxHp, `charm_temper` atk·def — R-014) | 하한만 검사. **상한 검사 안 함**: 그 아이템들은 덱에 없어 공급이 유한하다. 하지만 어느 아이템 동작이 perm을 올리는지는 Rules가 아는 일이고, 디코더는 동작 등록에 기대지 않는다. 남은 위험은 아래 "알려진 한계" |
+| `creatures[].cooldowns[][1]` readyAt | > `now` | `WorldJson`은 아직 돌고 있는(> now) 재사용 대기만 쓴다 | 하한 검사. **상한 검사 안 함**: 시험 훅(`ScenarioBuilder.Cooldown`)은 기술의 cooldown보다 긴 값을 쓴다(QA 012 기준 저장의 mound_quake 20턴 > 5턴). 시각 비교에만 쓴다 |
+| `creatures[].statuses[].at` | 0..`now` | `StatusRules.Apply`가 `w.Now`로 적용·재시작한다 | 검사 |
+| `creatures[].statuses[].dur` | 0..(int.MaxValue − at) / 4 | 엔진은 시간 단계마다 `EndsAt = at + dur턴`을 checked로 계산한다. 넘치면 엔진이 던진다(엔진 한계) | 검사. 콘텐츠의 가장 긴 지속은 상한으로 쓰지 않는다(시험 훅이 임의 턴을 씀) |
+| `creatures[].statuses[].actions` | ≥ 0 | 줄기만 한다 | 하한만 검사. **상한 검사 안 함**: 시험 훅이 임의 값을 쓰고, 빼기만 하므로 넘치지 않는다 |
+| `creatures[].dazeImmuneFrom` | null 또는 0..`now` | 현혹이 사라지는 순간 `w.Now`(`StatusRules.Remove`) | 검사 |
+| `creatures[].override[]` | — | 시험 훅(`ScenarioBuilder`·`SessionTestHooks`)이다. 실제 플레이에서는 언제나 null이다 | **검사 안 함**(규칙 범위가 없음 — 시험 월드 저장이 깨지지 않게) |
+| `creatures[].bossPhase` | 보스: 1..max(1, 종의 `boss.phases` 수). 그 밖: 0 | 보스는 생성 시 1이고, `BossPhaseListener`가 2로 바꾼다(R-026). 보스가 아니면 `CreatureInit` 기본 0 | 검사(BUG-3) |
+| `creatures[].investigateWaits` | ≥ 0 | `WildBrain`은 살핌 중 기다림을 세고, 살핌 차례를 시작할 때만 `>= balance.investigateWaits`를 본다 | 하한만 검사. **상한 검사 안 함(리뷰 012 R-7)**: 목표 칸에 선 살핌 야생이 출처 없는 피해(그을음 틱·함정)를 받으면 `Perception.BecomeHunting`이 목표와 수를 그대로 둔 채 쫓음으로 바꾼다(F-010 AC-16). 다음 차례의 쫓음 분기는 같은 목표로 살핌을 시작하고, `InvestigateTurn`이 상한을 보지 않고 1을 더한다(`WildBrain.cs:142`). 그래서 그을음이 이어지는 동안 수가 4, 5, 6…으로 오른다(Qa008 AI 퍼즈 시드 8·8층·30걸음). 비교에만 쓰므로 어떤 값이든 놀 수 있다 |
+| `creatures[].fleeUntil` | null 또는 0..`now` + `traitFleeTurns` × 4 | `AiOnDamageListener`가 `w.Now + traitFleeTurns`로 정한다. 시간이 지난 뒤에도 두뇌가 지울 때까지 남는다 | 검사 |
+| `log[].t` | 0..`now` | 줄은 그 사건의 시각이다. 사건은 언제나 `w.Now`나 그 시각의 시간 사건에서 나온다 | 검사 |
+
+- **`nextCreatureId` 상한 2^30(QA 012 BUG-2)**:
+  - 생물 생성은 게임 시각으로 제한된다. 재출현은 respawnInterval(60턴)마다 하나, 소환은 cooldown이 있는 기술 사용마다 effect.max(burrow_call: 15턴마다 2)이고, 생성되는 층은 최대 10개다.
+  - 게임 시각은 int.MaxValue Quarters(약 5.4억 턴)에서 끝난다.
+  - 그래서 지금 콘텐츠의 런이 나눠 주는 Id는 1억 개에 못 미친다.
+  - int 범위의 나머지 절반은 여유다. 어느 한 단계도 이 여유를 다 쓰지 못한다(`World.AddCreature`의 계수기에는 넘침 보호가 없다 — 넘치면 음수 Id가 생기고 다음 저장이 `Corrupt`가 된다).
+  - 콘텐츠의 생성 속도가 크게 바뀌면(cooldown 0인 소환 등) 이 근거를 다시 봐야 한다.
+- **알려진 한계(검사 안 함의 남은 위험)**:
+  - `perm`·`override`·`hp`에 int 끝 가까운 값을 넣은 편집 파일은 불러와진다.
+  - `perm`이 int 끝 가까이면(능력치 1단계 값 + perm이 int를 넘지 않을 만큼) 그 뒤 계산이 checked로 던질 수 있다(리뷰 012 R-8c):
+    - R-005 4~6단계(매듭·지형·상태 더하기)는 long으로 더하지만 결과를 `StatPipeline.cs:86`의 `checked((int)…)`로 바꾼다. 배율이 없어도(분모 1) 매듭 하나로 int를 넘으면 `OverflowException`이다. 예: 동료 perm def 2147483637 + sturdy_knot → 첫 공격에서 예외.
+    - 7단계 배율 상태도 같은 곳에서 던진다.
+    - `HitRules`의 `checked((long)(power + atk) …)`도 power + atk가 int를 넘으면 던진다.
+    - `override` 값도 같은 경로를 탄다.
+  - 1단계 값 + perm 자체가 int를 넘는 값(예: int.MaxValue)은 int 더하기에서 음수로 넘어가 능력치가 0이 될 뿐 던지지 않는다(QA 012 `EveryLeaf`).
+  - 막으려면 엔진 한계 상한(예: perm ≤ 2^30 — 7단계 배율의 곱이 200%를 넘지 않는다는 증명도 함께 필요)이나, Rules가 "perm을 올리는 아이템"의 공급 상한을 알려 주는 계약이 필요하다. 편집 파일 강화 작업(리뷰 012 W-6~W-9와 같은 후속 작업)으로 넘긴다.
 
 타일 글자: `#` Wall · `.` Floor · `+` Door · `"` TallGrass · `,` ShortGrass · `~` Water · `<` StairsUp · `>` StairsDown · `S` SecretDoor(숨김) · `*` Spring · `o` SpringDry · `:` Ash.
 

@@ -75,8 +75,10 @@ namespace SpiritDepths.Core.Session
             return false;
         }
 
-        /// <summary>R-019: destination outside / impassable / not remembered / the hero's own cell / no first step → NoPath;
-        /// the first step's Move check (Icebound, icebound ally → Blocked) otherwise.</summary>
+        /// <summary>R-019: destination outside / impassable / not remembered / the hero's own cell / no first step → NoPath
+        /// (the path avoids revealed traps and unused springs other than the destination — <see cref="MovePolicy.ForTravel"/>,
+        /// so a destination reachable only over a spring is NoPath); the first step's Move check (Icebound, icebound ally →
+        /// Blocked) otherwise.</summary>
         internal static RejectReason ValidateTravel(World w, Pos dest)
         {
             if (w.Floor == null) return RejectReason.NoPath;
@@ -88,7 +90,8 @@ namespace SpiritDepths.Core.Session
             return MovementRules.ValidateHeroMove(w, d.Dir);
         }
 
-        /// <summary>A next Travel step exists and passes the Move check.</summary>
+        /// <summary>A next Travel step exists and passes the Move check (false → F-023 stop condition 7, e.g. the rest of the
+        /// way runs only over a visible wild or an unused spring that is not the destination).</summary>
         internal static bool CanTravelStep(World w, Pos dest)
         {
             StepDecision d = Plan(w, dest);
@@ -104,6 +107,6 @@ namespace SpiritDepths.Core.Session
         }
 
         private static StepDecision Plan(World w, Pos dest) =>
-            MovementRules.Approach(w, w.Hero, dest, MovePolicy.ForTravel(w));
+            MovementRules.Approach(w, w.Hero, dest, MovePolicy.ForTravel(w, dest));
     }
 }

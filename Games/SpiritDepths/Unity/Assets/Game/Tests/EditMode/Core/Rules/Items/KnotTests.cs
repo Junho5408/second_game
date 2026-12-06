@@ -53,6 +53,81 @@ namespace SpiritDepths.Tests.Rules.Items
             AssertRejected(f, Command.Unequip(hero2.Id), RejectReason.BagFull);
         }
 
+        /// <summary>F-013 AC-29 (R-022 "같은 종류 매듭", SPIRITDEPTHS-035): the hero wears a sturdy knot (DEF 7), bag sturdy 1 →
+        /// Equip(sturdy, hero) is rejected (InvalidItemTarget): bag sturdy 1, the hero's knot still sturdy, DEF 7, time 0, no
+        /// KnotChanged. Same rejection with a full bag (16 slots) holding a sturdy stack of 3.</summary>
+        [Test]
+        public void F013_AC29_EquippingTheSameKindAsTheWornKnotIsRejected()
+        {
+            var b = Builder().Room(9, 9).Bag("sturdy_knot", 1);
+            PutSpec hero = b.Hero("sparknut", 1, 1, 1).Knot("sturdy_knot");
+            GameSession s = b.Build();
+            Creature h = s.World.Hero;
+            Assert.AreEqual(7, Stat(s, h, StatKind.Def), "precondition: DEF 4 + 3");
+
+            AssertRejected(s, Command.Equip(0, hero.Id), RejectReason.InvalidItemTarget);
+
+            Assert.AreEqual(1, s.World.Bag.Count("sturdy_knot"));
+            Assert.AreEqual("sturdy_knot", h.KnotId);
+            Assert.AreEqual(7, Stat(s, h, StatKind.Def));
+            Assert.AreEqual(GameTime.Zero, s.World.Now);
+
+            var full = Builder().Room(9, 9).Bag("sturdy_knot", 3).FillBag();
+            PutSpec hero2 = full.Hero("sparknut", 1, 1, 1).Knot("sturdy_knot");
+            GameSession f = full.Build();
+            Assert.AreEqual(0, f.World.Bag.FreeSlots, "precondition: 16 slots full");
+
+            AssertRejected(f, Command.Equip(0, hero2.Id), RejectReason.InvalidItemTarget);
+            Assert.AreEqual(3, f.World.Bag.Count("sturdy_knot"));
+            Assert.AreEqual("sturdy_knot", f.World.Hero.KnotId);
+            Assert.AreEqual(GameTime.Zero, f.World.Now);
+        }
+
+        /// <summary>F-013 AC-29: with a nimble knot added to the bag (free slots left) the hero wearing sturdy swaps as in AC-10 —
+        /// nimble on the hero, sturdy back to the bag (sturdy 2), AGI 9, DEF 4, time +1.</summary>
+        [Test]
+        public void F013_AC29_ADifferentKindStillSwaps()
+        {
+            var b = Builder().Room(9, 9).Bag("sturdy_knot", 1).Bag("nimble_knot", 1);
+            PutSpec hero = b.Hero("sparknut", 1, 1, 1).Knot("sturdy_knot");
+            GameSession s = b.Build();
+            Creature h = s.World.Hero;
+
+            StepResult r = s.Submit(Command.Equip(1, hero.Id));
+
+            Assert.IsTrue(r.Accepted);
+            Assert.AreEqual("nimble_knot", h.KnotId);
+            Assert.AreEqual(2, s.World.Bag.Count("sturdy_knot"));
+            Assert.AreEqual(0, s.World.Bag.Count("nimble_knot"));
+            Assert.AreEqual(9, Stat(s, h, StatKind.Agi));
+            Assert.AreEqual(4, Stat(s, h, StatKind.Def));
+            Assert.AreEqual(GameTime.FromTurns(1), s.World.Now);
+            List<KnotChangedEvent> e = Of<KnotChangedEvent>(r.Events);
+            Assert.AreEqual(1, e.Count);
+            Assert.AreEqual("nimble_knot", e[0].NewKnotId);
+            Assert.AreEqual("sturdy_knot", e[0].OldKnotId);
+        }
+
+        /// <summary>F-013 AC-29: the same-kind check looks only at the target member's knot — an ally clodpup at (2,1) wears a
+        /// sturdy knot, the knotless hero equips a sturdy knot from the bag → accepted (DEF 7, time +1).</summary>
+        [Test]
+        public void F013_AC29_TheSameKindCheckLooksOnlyAtTheTarget()
+        {
+            var b = Builder().Room(9, 9).Bag("sturdy_knot", 1);
+            PutSpec hero = b.Hero("sparknut", 1, 1, 1);
+            PutSpec ally = b.Put("clodpup", 1, Side.Ally, 2, 1).Knot("sturdy_knot").Next(1000);
+            GameSession s = b.Build();
+
+            StepResult r = s.Submit(Command.Equip(0, hero.Id));
+
+            Assert.IsTrue(r.Accepted);
+            Assert.AreEqual("sturdy_knot", s.World.Hero.KnotId);
+            Assert.AreEqual("sturdy_knot", s.World.Get(ally.Id).KnotId);
+            Assert.AreEqual(0, s.World.Bag.Count("sturdy_knot"));
+            Assert.AreEqual(7, Stat(s, s.World.Hero, StatKind.Def));
+            Assert.AreEqual(GameTime.FromTurns(1), s.World.Now);
+        }
+
         [Test]
         public void UnequipPutsTheKnotBackAndCostsOneTurn()
         {

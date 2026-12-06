@@ -161,7 +161,7 @@ namespace SpiritDepths.Tests.Rules.Movement
 
             Func<Pos, bool> forWild = MovePolicy.ForWild(w, x);
             Func<Pos, bool> forParty = MovePolicy.ForPartyMember(w, hero);
-            Func<Pos, bool> forTravel = MovePolicy.ForTravel(w);
+            Func<Pos, bool> forTravel = MovePolicy.ForTravel(w, new Pos(5, 3));
 
             Assert.IsTrue(forWild(heroCell), "wild: every creature blocks");
             Assert.IsFalse(forWild(trap), "wild: traps do not block");
@@ -182,13 +182,42 @@ namespace SpiritDepths.Tests.Rules.Movement
             GameSession s = b.Build();
             World w = s.World;
 
-            StepDecision travel = MovementRules.Approach(w, w.Hero, new Pos(5, 2), MovePolicy.ForTravel(w));
+            StepDecision travel = MovementRules.Approach(w, w.Hero, new Pos(5, 2), MovePolicy.ForTravel(w, new Pos(5, 2)));
             StepDecision party = MovementRules.Approach(w, w.Hero, new Pos(5, 2), MovePolicy.ForPartyMember(w, w.Hero));
 
             Assert.AreEqual(StepKind.Step, travel.Kind);
             Assert.AreEqual(Dir.E, travel.Dir, "travel passes through the ally (swap)");
             Assert.AreEqual(StepKind.Step, party.Kind);
             Assert.AreNotEqual(Dir.E, party.Dir, "a visible ally blocks a party member's path");
+        }
+
+        /// <summary>R-019 "샘터 피해 가기" (SPIRITDEPTHS-035): the Travel policy blocks an unused spring unless it is the
+        /// destination; a dried spring never blocks. Wild and party policies ignore springs.</summary>
+        [Test]
+        public void R019_TravelPolicyBlocksAnUnusedSpringExceptTheDestination()
+        {
+            var b = MovementFixtures.SessionOnly();
+            b.RoomKnown(5, 3);
+            b.Hero("sparknut", 1, 2, 2);
+            GameSession s = b.Build();
+            World w = s.World;
+            var spring = new Pos(3, 2);
+            var dry = new Pos(4, 1);
+            w.Floor.Grid.SetTile(spring, Tile.Spring);
+            w.Floor.Grid.SetTile(dry, Tile.SpringDry);
+
+            Assert.IsTrue(MovePolicy.ForTravel(w, new Pos(5, 2))(spring), "an unused spring on the way blocks");
+            Assert.IsFalse(MovePolicy.ForTravel(w, spring)(spring), "the destination spring does not block");
+            Assert.IsFalse(MovePolicy.ForTravel(w, new Pos(5, 2))(dry), "a dried spring is floor");
+            Assert.IsFalse(MovePolicy.ForPartyMember(w, w.Hero)(spring));
+            Assert.IsFalse(MovePolicy.ForWild(w, w.Hero)(spring));
+
+            StepDecision around = MovementRules.Approach(w, w.Hero, new Pos(5, 2), MovePolicy.ForTravel(w, new Pos(5, 2)));
+            StepDecision into = MovementRules.Approach(w, w.Hero, spring, MovePolicy.ForTravel(w, spring));
+            Assert.AreEqual(StepKind.Step, around.Kind);
+            Assert.AreEqual(new Pos(3, 1), around.To, "around the spring: (3,1) and (3,3) tie on d² 5 → NE before SE");
+            Assert.AreEqual(StepKind.Step, into.Kind);
+            Assert.AreEqual(spring, into.To, "straight into the destination spring");
         }
     }
 }

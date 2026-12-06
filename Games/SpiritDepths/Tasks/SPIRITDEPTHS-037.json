@@ -6,7 +6,7 @@
     "verify_core·Sim 전체 통과, AI 행동 동일성 시험 통과"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "947a8ea7932c71c342e74dba17fcd1d314192fec",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-035",
@@ -34,7 +34,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-037",
   "title": "기획 034·035 변경 구현(같은 종류 매듭 거부·Travel 샘터 회피) + 새 AC 시험 + 정리",
   "verification": [

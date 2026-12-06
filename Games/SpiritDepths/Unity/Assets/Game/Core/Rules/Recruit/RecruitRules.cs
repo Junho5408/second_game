@@ -34,13 +34,14 @@ namespace SpiritDepths.Core.Rules.Recruit
             if (w == null) throw new ArgumentNullException(nameof(w));
             if (wild == null) throw new ArgumentNullException(nameof(wild));
             BalanceDef b = w.Content.Balance;
-            int hpPct = HpPercent(wild);
+            long hpPct = HpPercent(wild);
             int bonus = HasSleepLikeState(wild) ? b.Get("recruitStatusBonus") : 0;
             Creature hero = w.Hero;
             int above = hero != null ? Math.Max(0, wild.Level - hero.Level) : 0;
-            int raw = b.Get("recruitBase") + (PercentBase - hpPct) * b.Get("recruitHpFactorTenths") / TenthsPerUnit + bonus
-                      - b.Get("recruitLevelPenalty") * above;
-            return IntMath.Clamp(raw, b.Get("recruitMin"), b.Get("recruitMax"));
+            // long (review 041 W-5): an edited HP far above max HP makes hp% huge; every legal value gives the int result.
+            long raw = b.Get("recruitBase") + (PercentBase - hpPct) * b.Get("recruitHpFactorTenths") / TenthsPerUnit + bonus
+                       - (long)b.Get("recruitLevelPenalty") * above;
+            return (int)Math.Max(b.Get("recruitMin"), Math.Min(b.Get("recruitMax"), raw));
         }
 
         /// <summary>False for bosses, summons and species with recruitable = false (null → false).</summary>
@@ -135,10 +136,11 @@ namespace SpiritDepths.Core.Rules.Recruit
         // private
         // =====================================================================================
 
-        private static int HpPercent(Creature c)
+        /// <summary>floor(HP × 100 / max HP) in long (review 041 W-5: HP up to World.HpLimit cannot overflow); max HP ≤ 0 → 100.</summary>
+        private static long HpPercent(Creature c)
         {
             int max = c.MaxHp;
-            return max > 0 ? c.Hp * PercentBase / max : PercentBase;
+            return max > 0 ? (long)c.Hp * PercentBase / max : PercentBase;
         }
 
         /// <summary>R-015 status bonus: asleep, dazed or icebound, or the AI state 자는 중.</summary>
@@ -147,7 +149,7 @@ namespace SpiritDepths.Core.Rules.Recruit
 
         private static void Succeed(World w, Creature c, int chance)
         {
-            int hpPct = HpPercent(c); // R-015 step 3: hp% right before recruiting (wild values)
+            long hpPct = HpPercent(c); // R-015 step 3: hp% right before recruiting (wild values)
             int oldHp = c.Hp;
             Creature hero = w.Hero;
             int level = hero != null ? Math.Min(c.Level, hero.Level) : c.Level;
@@ -157,7 +159,8 @@ namespace SpiritDepths.Core.Rules.Recruit
             ResetWildAi(c);
             w.Emit(new RecruitAttemptedEvent(w.Now, c.Id, chance, true, level));
             int max = c.MaxHp;
-            c.Hp = Math.Max(1, max * hpPct / PercentBase);
+            // At most World.HpLimit (SPIRITDEPTHS-041: an edited HP far above max HP keeps its ratio up to the engine limit).
+            c.Hp = (int)Math.Max(1, Math.Min(World.HpLimit, max * hpPct / PercentBase));
             w.Emit(new HpChangedEvent(w.Now, c.Id, c.Hp - oldHp, c.Hp, max, HpCause.Recruit));
             w.Rules.Status.RemoveAll(w, c, RemoveReason.Recruit);
             w.UpdateMemory();

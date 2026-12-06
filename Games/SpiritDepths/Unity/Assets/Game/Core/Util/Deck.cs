@@ -67,7 +67,7 @@ namespace SpiritDepths.Core.Util
         /// by game time like the creature ids (DS-20 "nextCreatureId 상한"). Only an edited save starts a deck at the limit.
         /// <see cref="CountersMatch"/> is the save rule.
         /// </summary>
-        public const int MaxDrawCount = int.MaxValue;
+        internal const int MaxDrawCount = int.MaxValue;
 
         /// <summary>r = rng.Below(Remaining) → walk the cards in definition order by Remaining → take one →
         /// refill immediately when the deck became empty (AD-04).</summary>
@@ -105,7 +105,7 @@ namespace SpiritDepths.Core.Util
         /// (Size − <see cref="Remaining"/>) — or, once the draw counter has stopped at <see cref="MaxDrawCount"/>, draws =
         /// MaxDrawCount with refills = MaxDrawCount / Size and any remaining count.
         /// </summary>
-        public bool CountersMatch(int drawCount, int refillCount)
+        internal bool CountersMatch(int drawCount, int refillCount)
         {
             if (drawCount == MaxDrawCount) return refillCount == MaxDrawCount / Size;
             return (long)refillCount * Size + (Size - Remaining) == drawCount;

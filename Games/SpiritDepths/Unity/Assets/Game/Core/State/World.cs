@@ -251,7 +251,10 @@ namespace SpiritDepths.Core.State
         /// Adds a creature with Id = NextCreatureId++ (party lists updated for Hero/Ally). HP defaults to the maximum.
         /// A second hero → <see cref="InvalidOperationException"/>. When the counter is at <see cref="MaxNextCreatureId"/>
         /// (only an edited save gets there) nothing is added and the result is <b>null</b> — callers that use the creature
-        /// skip it (SPIRITDEPTHS-041: RespawnPhase, SummonMoveEffect; the floor builders ignore the result).
+        /// skip it (SPIRITDEPTHS-041: RespawnPhase skips the wild, SummonMoveEffect stops summoning, SessionTestHooks.Spawn
+        /// throws InvalidOperationException, the save decoder refuses an id ≥ nextCreatureId before it gets here and treats
+        /// null as Corrupt; DungeonGenerator, BossFloors and FloorTransition ignore the result, ScenarioBuilder only builds
+        /// fresh worlds).
         /// </summary>
         internal Creature AddCreature(CreatureInit init)
         {

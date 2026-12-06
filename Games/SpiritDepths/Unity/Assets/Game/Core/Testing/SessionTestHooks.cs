@@ -82,8 +82,8 @@ namespace SpiritDepths.Core.Testing
 
         /// <summary>
         /// Adds a creature now (silently — no event), next time = now + 1.0 (R-002 "생긴 시각 + 1") unless <c>.Next</c>.
-        /// The returned spec applies every further call at once. The cell must be inside, passable and free; a second hero →
-        /// <see cref="InvalidOperationException"/>.
+        /// The returned spec applies every further call at once. The cell must be inside, passable and free; a second hero or
+        /// a world whose creature Id counter is at <see cref="World.MaxNextCreatureId"/> → <see cref="InvalidOperationException"/>.
         /// </summary>
         public PutSpec Spawn(string speciesId, int level, Side side, int x, int y)
         {
@@ -91,7 +91,8 @@ namespace SpiritDepths.Core.Testing
             var p = new Pos(x, y);
             if (w.Floor == null || !w.Floor.Grid.InBounds(p) || !Tiles.Passable(w.Floor.Grid[p]) || w.CreatureAt(p) != null)
                 throw new InvalidOperationException("Spawn: " + p + " is not a free passable cell");
-            Creature c = w.AddCreature(new CreatureInit(speciesId, level, side, p, w.Now + GameTime.FromTurns(1)));
+            Creature c = w.AddCreature(new CreatureInit(speciesId, level, side, p, w.Now + GameTime.FromTurns(1)))
+                         ?? throw new InvalidOperationException("Spawn: creature Id limit reached (" + World.MaxNextCreatureId + ")");
             if (side != Side.Wild) w.UpdateMemory();
             return new PutSpec(c.Id, w);
         }

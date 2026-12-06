@@ -55,7 +55,7 @@ namespace SpiritDepths.Core.Save
         /// largest in the tests is 100000). With stage 1 ≤ ~10^3, the stage 4–6 adds small and the stage-7 product ≤ 156 %
         /// (empowered 130 × boss phase 120), a stat stays below 1.7·10^6 — the stage-7 <c>checked((int)…)</c>, HitRules'
         /// <c>checked(power + atk)</c> and its long numerator (≤ 10^14) and GrowthRules.SetLevel's <c>newMax × pct</c> stay
-        /// inside int / long with ≥ 10× headroom. The current <c>hp</c> has its own limit, <see cref="MaxHp"/>.
+        /// inside int / long with ≥ 10× headroom. The current <c>hp</c> has its own limit, <see cref="MaxSavedHp"/>.
         /// </summary>
         internal const int MaxStatBoost = World.MaxStatBoost;
 
@@ -64,7 +64,7 @@ namespace SpiritDepths.Core.Save
         /// exceed max HP (R-005 stages 4–6 drop max HP without cutting HP), so the bound is the engine's, not max HP. Every rule
         /// that raises HP saturates there, so a save at the limit is saved again after play.
         /// </summary>
-        internal const int MaxHp = World.HpLimit;
+        internal const int MaxSavedHp = World.HpLimit;
 
         /// <summary>db / rules null → <see cref="ArgumentNullException"/>; any problem with <paramref name="world"/> →
         /// <see cref="FormatException"/>.</summary>
@@ -233,6 +233,9 @@ namespace SpiritDepths.Core.Save
                     ExpectObject(c, root, "creatures");
                     int id = Int(c, "id");
                     if (id <= lastId) throw Bad(c, "id", "creature ids must be ascending and >= 1");
+                    // Review 041 R-1: below nextCreatureId (≤ MaxNextCreatureId) before the creature is built, so AddCreature
+                    // always has an Id to give.
+                    if (id >= nextId) throw Bad(c, "id", id + " is not below nextCreatureId " + nextId);
                     lastId = id;
                     ReadCreature(w, c, id);
                 }
@@ -700,7 +703,7 @@ namespace SpiritDepths.Core.Save
                 string element = Str(c, "element");
                 if (!_db.TryGetElement(element, out _)) throw Bad(c, "element", "unknown element '" + element + "'");
                 // Not max HP: max HP can drop without cutting HP (R-005 stages 4–6, e.g. Unequip — DS-20); the engine limit instead.
-                int hp = IntIn(c, "hp", 0, MaxHp);
+                int hp = IntIn(c, "hp", 0, MaxSavedHp);
                 // DS-20 값 범위 (QA 012 BUG-1/BUG-3): level 1..the highest level the content creates, experience below the
                 // next level's need (GrowthRules levels up or caps at need − 1; recruits and wilds have 0), a boss in one of
                 // its phases (1 at creation, BossPhaseListener sets 2), 0 for everyone else.
@@ -738,7 +741,7 @@ namespace SpiritDepths.Core.Save
                     Override = ReadOverride(c),
                 };
                 w.SetNextCreatureId(id);
-                Creature cr = w.AddCreature(init);
+                Creature cr = w.AddCreature(init) ?? throw Bad(c, "id", id + " is at the creature Id limit " + MaxNextCreatureId);
                 cr.BossPhase = bossPhase; // exact value (CreatureInit treats 0 as "default")
                 cr.DazeImmuneFrom = TimeOrNull(c, "dazeImmuneFrom", 0, w.Now.Quarters); // set to w.Now when daze ends (StatusRules)
                 string forced = StrOrNull(c, "forcedMove");

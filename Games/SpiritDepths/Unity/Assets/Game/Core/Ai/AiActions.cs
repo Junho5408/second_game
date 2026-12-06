@@ -6,6 +6,7 @@ using SpiritDepths.Core.Events;
 using SpiritDepths.Core.Map;
 using SpiritDepths.Core.Rules.Combat;
 using SpiritDepths.Core.Rules.Movement;
+using SpiritDepths.Core.Rules.Status;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Util;
 
@@ -20,8 +21,13 @@ namespace SpiritDepths.Core.Ai
         /// <summary>Already at the goal (공통 약속 "도착") — nothing spent.</summary>
         Arrived,
 
-        /// <summary>No candidate (or the step failed, e.g. icebound) — nothing spent.</summary>
+        /// <summary>No candidate (or the step was refused because a creature the party policy could not see stands there) —
+        /// nothing spent.</summary>
         NoCandidate,
+
+        /// <summary>Icebound (R-009 "이동 없이 행동"), not arrived — nothing spent. Not "후보 없음": AD-08 does not apply, so
+        /// 살핌 does not count it and 돌아다님 keeps its goal (review 008 B-1). No BFS is run.</summary>
+        Frozen,
     }
 
     /// <summary>Building blocks shared by the brains (stateless). Every brain turn ends with exactly one time-spending call.</summary>
@@ -40,12 +46,22 @@ namespace SpiritDepths.Core.Ai
         internal static StepOutcome StepToward(World w, Creature c, Pos goal)
         {
             Func<Pos, bool> policy = c.Side == Side.Wild ? MovePolicy.ForWild(w, c) : MovePolicy.ForPartyMember(w, c);
+            if (c.HasStatus(StatusIds.Icebound)) return IsArrived(w, c, goal, policy) ? StepOutcome.Arrived : StepOutcome.Frozen;
             StepDecision d = MovementRules.Approach(w, c, goal, policy);
             if (d.Kind == StepKind.Arrived) return StepOutcome.Arrived;
             if (d.Kind != StepKind.Step) return StepOutcome.NoCandidate;
-            if (!MovementRules.Step(w, c, d.Dir)) return StepOutcome.NoCandidate; // icebound, or a creature the policy could not see
+            if (!MovementRules.Step(w, c, d.Dir)) return StepOutcome.NoCandidate; // a creature the party policy could not see
             ActionClock.Spend(w, c, RuleCosts.Move, ActionKind.Move);
             return StepOutcome.Stepped;
+        }
+
+        /// <summary>공통 약속 "도착": on the goal, or next to it while a creature that blocks under the policy stands on it.</summary>
+        private static bool IsArrived(World w, Creature c, Pos goal, Func<Pos, bool> policy)
+        {
+            if (c.Pos == goal) return true;
+            if (Pos.Chebyshev(c.Pos, goal) != 1 || !w.Floor.Grid.InBounds(goal)) return false;
+            Creature onGoal = w.CreatureAt(goal);
+            return onGoal != null && onGoal != c && policy(goal);
         }
 
         /// <summary>StepToward, waiting 1.0 when no step was taken. True if a step was taken.</summary>

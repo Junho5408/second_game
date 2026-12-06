@@ -138,7 +138,8 @@ namespace SpiritDepths.Core.Ai
             StepOutcome o = AiActions.StepToward(w, self, goal);
             if (o == StepOutcome.Stepped) return;
             AiActions.Wait(w, self);
-            if (o == StepOutcome.Arrived || o == StepOutcome.NoCandidate) self.InvestigateWaits++; // AD-08: no-candidate waits count
+            // R-017 arrived waits + AD-08 no-candidate waits count; an icebound wait (Frozen) does not (review 008 B-1).
+            if (o == StepOutcome.Arrived || o == StepOutcome.NoCandidate) self.InvestigateWaits++;
         }
 
         private static void WanderTurn(World w, Creature self)
@@ -147,6 +148,11 @@ namespace SpiritDepths.Core.Ai
             {
                 StepOutcome o = AiActions.StepToward(w, self, self.AiGoal.Value);
                 if (o == StepOutcome.Stepped) return;
+                if (o == StepOutcome.Frozen)
+                {
+                    AiActions.Wait(w, self); // icebound: keep the goal, no new draw (review 008 B-1)
+                    return;
+                }
                 if (o == StepOutcome.NoCandidate)
                 {
                     // AD-08: wait and drop the goal; the next turn picks a new one.
@@ -162,8 +168,9 @@ namespace SpiritDepths.Core.Ai
                 AiActions.Wait(w, self);
                 return;
             }
-            if (AiActions.StepToward(w, self, goal.Value) == StepOutcome.Stepped) return;
-            self.AiGoal = null; // AD-08
+            StepOutcome first = AiActions.StepToward(w, self, goal.Value);
+            if (first == StepOutcome.Stepped) return;
+            if (first != StepOutcome.Frozen) self.AiGoal = null; // AD-08 (an icebound wild keeps the new goal)
             AiActions.Wait(w, self);
         }
 
@@ -176,13 +183,13 @@ namespace SpiritDepths.Core.Ai
                 return;
             }
             if (TryFleeStep(w, self, from)) return;
-            Creature adjacent = AdjacentPartyMember(w, self, from);
-            if (adjacent != null)
+            // "인접 파티원 공격": `from` is the nearest member (ties: party order), so if any member is adjacent, `from` is.
+            if (Pos.Chebyshev(self.Pos, from.Pos) == 1)
             {
-                ActionChoice choice = ActionScoring.Choose(w, self, adjacent);
+                ActionChoice choice = ActionScoring.Choose(w, self, from);
                 if (choice.HasAction)
                 {
-                    ActionScoring.Perform(w, self, adjacent, choice);
+                    ActionScoring.Perform(w, self, from, choice);
                     return;
                 }
             }
@@ -256,7 +263,8 @@ namespace SpiritDepths.Core.Ai
             p != self.Pos && Tiles.IsFloorLike(g[p]) && walk[p] != DistanceField.Unreachable;
 
         /// <summary>도망 step: an adjacent cell the wild may enter (AD-09 wild policy) whose distance to <paramref name="from"/>
-        /// is larger than now; best = largest distance → largest d² → direction order. True if it stepped.</summary>
+        /// is larger than now; best = largest distance → largest d² → direction order. True if it stepped. An icebound wild
+        /// cannot step (R-009 "이동 없이 행동"): it falls through to attacking an adjacent party member, else it waits.</summary>
         private static bool TryFleeStep(World w, Creature self, Creature from)
         {
             Func<Pos, bool> blocked = MovePolicy.ForWild(w, self);
@@ -281,22 +289,10 @@ namespace SpiritDepths.Core.Ai
                     bestD2 = d2;
                 }
             }
-            if (!found) return false;
-            if (!MovementRules.Step(w, self, bestDir)) return false; // icebound
+            if (!found || self.HasStatus(StatusIds.Icebound)) return false;
+            if (!MovementRules.Step(w, self, bestDir)) return false;
             ActionClock.Spend(w, self, RuleCosts.Move, ActionKind.Move);
             return true;
-        }
-
-        /// <summary><paramref name="nearest"/> if adjacent, else the first adjacent party member in party order; none → null.</summary>
-        private static Creature AdjacentPartyMember(World w, Creature self, Creature nearest)
-        {
-            if (Pos.Chebyshev(self.Pos, nearest.Pos) == 1) return nearest;
-            var party = w.PartyOrder;
-            for (int i = 0; i < party.Count; i++)
-            {
-                if (Pos.Chebyshev(self.Pos, party[i].Pos) == 1) return party[i];
-            }
-            return null;
         }
     }
 }

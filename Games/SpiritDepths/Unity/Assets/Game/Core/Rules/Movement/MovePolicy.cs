@@ -1,5 +1,6 @@
 using System;
 using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Map;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Util;
 
@@ -16,7 +17,16 @@ namespace SpiritDepths.Core.Rules.Movement
         {
             if (w == null) throw new ArgumentNullException(nameof(w));
             if (mover == null) throw new ArgumentNullException(nameof(mover));
-            return p => TerrainBlocked(w, p) || OtherCreatureAt(w, p, mover) != null;
+            // Hot path (every BFS cell of a wild's "한 칸 다가가기" — SPIRITDEPTHS-027): one terrain lookup, one O(1) index read.
+            return p =>
+            {
+                FloorState f = w.Floor;
+                if (f == null) return true;
+                TileGrid g = f.Grid;
+                if (!g.InBounds(p) || !Tiles.Passable(g[p])) return true;
+                Creature c = w.CreatureAt(p);
+                return c != null && c != mover;
+            };
         }
 
         /// <summary>Party member: walls, hidden secret doors, other creatures visible to the party, revealed traps.</summary>

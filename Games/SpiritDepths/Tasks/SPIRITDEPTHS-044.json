@@ -1,0 +1,32 @@
+{
+  "acceptance_criteria": [
+    "Every row of the 043 change list is applied with exactly the stated old→new value (old value verified before change); nothing else in the JSON changes (git diff shows only these fields)",
+    "startBag order: bond_ribbon 1, small_glow_fruit 1, dew_sturdy 2, charm_temper 3; guarantees[0] contains only bond_ribbon 2; bosses.json unchanged",
+    "ContentValidator reports no error on the new data (run the content-validator tests; list any other failing tests as the expected ripple for 045)"
+  ],
+  "agent": "content-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-043"
+  ],
+  "description": "Apply exactly the data change list in Reports/review/SPIRITDEPTHS-043.md '후속 작업 1' (= CONTENT_SPECS §13.4 '바꾼 값'). Data only. Core tests that hard-code old values WILL fail; that ripple is fixed by SPIRITDEPTHS-045 on the same branch, and the two are merged together. Do not touch tests or code.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Data/Resources/Content/balance.json",
+    "Games/SpiritDepths/Unity/Assets/Game/Data/Resources/Content/rooms.json",
+    "Games/SpiritDepths/Unity/Assets/Game/Data/Resources/Content/floors.json",
+    "Games/SpiritDepths/Unity/Assets/Game/Data/Resources/Content/item_decks.json",
+    "Games/SpiritDepths/Unity/Assets/Game/Data/Resources/Content/items.json",
+    "Games/SpiritDepths/Unity/Assets/Game/Data/Resources/Content/species.json"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-044",
+  "title": "밸런스 1차 데이터 반영 (043 변경 목록)",
+  "verification": [
+    "review"
+  ]
+}

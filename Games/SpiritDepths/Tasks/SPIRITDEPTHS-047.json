@@ -1,0 +1,38 @@
+{
+  "acceptance_criteria": [
+    "Each of items (1)-(8) done per the 046 contract, each behaviour item with a test that fails without it",
+    "Legal play unchanged: BalanceReport tables identical before/after (no Core rule change except the edited-save clamp)"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-046",
+    "SPIRITDEPTHS-045"
+  ],
+  "description": "Implement the decisions recorded by SPIRITDEPTHS-046: (1) review 017 W-6: TitleScreen/StarterScreen buttons disabled while Windows.AnyModalOpen (incl. 저장 삭제) + test; (2) review 017 W-7: HUD move button calls Cursor.BeginAim(n) when NeedsAim (mouse = keyboard, F-024) + test; (3) run-item icon hook: bag shows assigned dew colour and charm paper like BoardView.ItemSprite (CONTENT §14, F-026) + test; (4) public Core party-known line helper replacing CursorWindow.KnownLine duplication (behaviour byte-identical, existing CursorTests stay green); (5) Ai/AiActions.cs HpPct clamp Math.Min(int.MaxValue, …) (review 041 open issue) + test; (6) ContentValidator: recruitMin ≤ recruitMax check (review 041 W-7) + test; (7) Scripts/UI/README.md says code-built IMGUI, not UI Toolkit; (8) DistanceField.cs:213 stale comment. Exact file list is fixed by 046; Orchestrator will adjust scope after 046.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Query/",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Ai/AiActions.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Content/ContentValidator.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Map/DistanceField.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-047",
+  "title": "P14·P15 후속: 모달 아래 타이틀 클릭·HUD 기술 버튼 조준·가방 아이콘 색·코어 직선 도우미",
+  "verification": [
+    "core-tests",
+    "review",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build"
+  ]
+}

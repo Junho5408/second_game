@@ -1,0 +1,39 @@
+{
+  "acceptance_criteria": [
+    "F-025 AC-05 cases (a)-(f) are Core tests and pass; each fails without the new rule",
+    "F-025 AC-06: BalanceReport Sim (900 runs) — all runs end within 15000 time, every §13.1 line OK; the table is pasted into the completion report and compared with CONTENT_SPECS §13.4 (headline metrics within ±3pp; frostbun floor-3 death share reported)",
+    "F-010 AC-10 Sim split per floor group (1층 67~73, 2~4층 57~63, 6~9층 27~33) passes; every test changed follows a written AC value (list old→new per test in the report); verify_core passes and the full Sim filter passes",
+    "No hard-coded dim threshold 100 remains in Core/Runtime (grep), label reads the lightDim value"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-044"
+  ],
+  "description": "Works on the SPIRITDEPTHS-044 branch (data already applied). See Reports/review/SPIRITDEPTHS-043.md 후속 작업 2·3·4 and CONTENT_SPECS §13.2/§13.4, F-025 AC-05/06, F-010 AC-10. (1) ReferenceBot.RestOrSpring: when no spring is reachable and light <= balance.lightDim and the bag has no small_glow_fruit/glow_fruit, return null (next rule) instead of Rest. (2) lightDim ripple: BalanceReport metric label, BotRunner/GuideConditions/LightBand comments, HudTexts.DefaultLightDim 150, UiPalette/HudLayer comments. (3) Update every test that hard-codes the old values to the new AC values (never weaken a test; follow the updated ACs). (4) Re-run BalanceReport 900 runs and report the §13.1 table.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Bot/",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Guides/GuideConditions.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Events/LightBand.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Hud/HudTexts.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Hud/HudLayer.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Kit/UiPalette.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-045",
+  "title": "밸런스 1차: 봇 '희미할 때 쉬지 않음' + lightDim 파급 + 시험 갱신 + 재측정",
+  "verification": [
+    "core-tests",
+    "review",
+    "qa",
+    "unity-editmode",
+    "unity-playmode"
+  ]
+}

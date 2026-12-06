@@ -1,0 +1,24 @@
+{
+  "acceptance_criteria": [
+    "Every item of the three source sections is applied or explicitly deferred with a reason (per-item list in the report); every signature/name grep-checked against code",
+    "Design decisions (a)-(e) recorded in IC-18/AD rows with exact signatures and test expectations so SPIRITDEPTHS-047 needs no guessing"
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [],
+  "description": "Docs/tech only. Sources: Reports/review/SPIRITDEPTHS-017.md '계약 갱신 필요' 1-9 (+ fix-pass additions: WindowLayout.SideColumn/Toast/CursorHint, CursorWindow.BurstArea/KnownLine, SettingsWindow.ApplySavedFullscreen, InfoPanel.CountUnknown, WindowContext.Clock, InfoTooltipLayer.HoverSource, CloseAll cancels cursor, WindowPoses.Register; IC-2313 AD-55 implemented; ShowTitle keeps ContinueFailed; UI names; layer orders 210/320/350/450; Panel vs Label click trade-off; aim previews follow Core geometry), Reports/review/SPIRITDEPTHS-041.md '계약 갱신 필요' (IC-01/03, IC-14b, DS-20 id/nextCreatureId/hp/perm/deck rows, known-limits table, GrowthRules/Recruit/Targeting saturation, §14 row), Reports/review/SPIRITDEPTHS-043.md W-6 (DS-8 deck rule + room_nest example + sleepPct note, balance example lightDim 150/regen 6/wake 10, IC Dim(1~lightDim) wording, ContentValidator.NestAndVaultWilds rationale). DESIGN decisions to record for the follow-up developer task SPIRITDEPTHS-047: (a) run-item icon hook so the bag can show the assigned dew colour and charm paper (UiItem.Sprite vs IconResolver via BoardView.ItemSprite — pick one, give the exact signature); (b) whether to add a Label background style to the UI skin; (c) a public Core helper for the party-known move line (to replace CursorWindow.KnownLine duplicating Targeting.KnownHit) — signature; (d) HUD move button aim (AD-45 + F-024 mouse column); (e) TitleScreen/StarterScreen modal gating. Put proposed DECISIONS rows in the report.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/tech/"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-046",
+  "title": "계약 동기화 9: P15 표면·041 포화·043 기술 파급",
+  "verification": [
+    "review"
+  ]
+}

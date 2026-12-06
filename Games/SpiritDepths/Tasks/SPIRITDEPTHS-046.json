@@ -19,8 +19,8 @@
   "result": {
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-046",
   "title": "계약 동기화 9: P15 표면·041 포화·043 기술 파급",
   "verification": [

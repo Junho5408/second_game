@@ -33,7 +33,8 @@
     "Round 2 fixes (0257c44): R2-1 KnownLine mirrors Targeting.KnownHit/MoveShapes.LineCells (bolt length min(Chebyshev, range), stops only on a visible hostile); W2-1 BurstArea = MoveShapes.Area. 3 new CursorTests fail on the old code. Stand-in runner (NUnit mode, forced rebuild) 224/0/4; verify_core PASS 3195; check_meta OK; check_scope OK.",
     "re-review 3: APPROVED_WITH_WARNINGS — R2-1/W2-1 resolved (stand-in 224/0/4, mutation 3 fail on old code); warnings W2-2, W3-1, W-6..8; contract sync items 1-9 in Reports/review/SPIRITDEPTHS-017.md",
     "Unity CI 47705269419 (b92dcbf): compile error CS0104 'CursorMode' ambiguous (SpiritDepths.Runtime.UI vs UnityEngine) in Tests/PlayMode/Windows/InfoTests.cs x7; PlayMode/EditMode did not run; screenshots job failed. Code failure, not environment. Dispatching qa-engineer for bug report.",
-    "qa: Unity CI https://github.com/Junho5408/second_game/actions/runs/47705269419 (b92dcbf) FAIL: CS0104 CursorMode ambiguous (SpiritDepths.Runtime.UI vs UnityEngine) InfoTests.cs x7; tests not run; screenshots failed only because no windows-build artifact. See Reports/build/SPIRITDEPTHS-017.md"
+    "qa: Unity CI https://github.com/Junho5408/second_game/actions/runs/47705269419 (b92dcbf) FAIL: CS0104 CursorMode ambiguous (SpiritDepths.Runtime.UI vs UnityEngine) InfoTests.cs x7; tests not run; screenshots failed only because no windows-build artifact. See Reports/build/SPIRITDEPTHS-017.md",
+    "qa-engineer fix (003fe98): InfoTests.cs using CursorMode = SpiritDepths.Runtime.UI.CursorMode; CS0104 sweep of 649 files (Unity 2021.3 ref + netstandard2.1 + NUnit 3.5 type lists, C# lookup rules) -> 0 remaining; verify_core PASS 3195; check_meta OK; check_scope OK (qa + implementer). Needs a new unity run with unity (SpiritDepths)."
   ],
   "priority": "high",
   "result": {
@@ -42,7 +43,7 @@
     "unity-compile": "fail"
   },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-017",
   "title": "P15 창·모달·커서·정보 패널·메뉴·설정·가이드 알림·보스 막대",
   "verification": [

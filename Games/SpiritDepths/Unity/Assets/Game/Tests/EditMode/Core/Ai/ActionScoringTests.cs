@@ -32,10 +32,10 @@ namespace SpiritDepths.Tests.Ai
             return b.Build();
         }
 
-        [TestCase("spark_flick", "frostcap", 1125, TestName = "R018_Score_SparkFlickOnIce_6x150x125")]
-        [TestCase("spark_flick", "diverbug", 502, TestName = "R018_Score_SparkFlickOnWater_6x67x125_Floored")]
-        [TestCase("bump", "frostcap", 400, TestName = "R018_Score_BasicAttack_4x100x100")]
-        [TestCase("hearth_glow", "frostcap", 0, TestName = "R018_Score_SelfMoveIsZero")]
+        [TestCase("spark_flick", "frostcap", 1125)]
+        [TestCase("spark_flick", "diverbug", 502)]
+        [TestCase("bump", "frostcap", 400)]
+        [TestCase("hearth_glow", "frostcap", 0)]
         public void R018_DamageScores(string moveId, string targetSpecies, int expected)
         {
             GameSession s = Duel("sparknut", 5, Side.Ally, (2, 2), targetSpecies, (3, 2), out PutSpec u, out PutSpec t);

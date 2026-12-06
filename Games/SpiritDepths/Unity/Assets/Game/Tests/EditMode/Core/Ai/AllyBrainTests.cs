@@ -92,8 +92,8 @@ namespace SpiritDepths.Tests.Ai
             Assert.AreEqual(0, AiFixtures.MovesBy(r, ally.Id).Count);
         }
 
-        [TestCase(3, 5, "spark_flick", TestName = "F009_AC04_HoldAttacksAnAdjacentWild")]
-        [TestCase(5, 5, "spark_flick", TestName = "F009_AC04_HoldUsesTheBoltOnAWildInRange")]
+        [TestCase(3, 5, "spark_flick")]
+        [TestCase(5, 5, "spark_flick")]
         public void F009_AC04_HoldAttacksWithoutMoving(int wildX, int wildY, string expectedMove)
         {
             ScenarioBuilder b = Room();
@@ -169,9 +169,9 @@ namespace SpiritDepths.Tests.Ai
             Assert.IsNotNull(AiFixtures.C(s, a));
         }
 
-        [TestCase(16, 5, 9, TestName = "R016_AllyTargetTie_LowerHpPercentFirst_East")]
-        [TestCase(5, 16, 7, TestName = "R016_AllyTargetTie_LowerHpPercentFirst_West")]
-        [TestCase(16, 16, 7, TestName = "R016_AllyTargetTie_SameHp_CreationOrder")]
+        [TestCase(16, 5, 9)]
+        [TestCase(5, 16, 7)]
+        [TestCase(16, 16, 7)]
         public void R016_AllyTargetTieBreaks(int westHp, int eastHp, int expectedX)
         {
             ScenarioBuilder b = Room();

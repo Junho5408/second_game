@@ -53,8 +53,8 @@ namespace SpiritDepths.Tests.Ai
             CollectionAssert.AreEqual(new[] { new Pos(8, 1), new Pos(7, 1) }, AiFixtures.StepsOf(r, fluff.Id), "0.5 per step");
         }
 
-        [TestCase(84, 15, TestName = "F004_AC09_WildBasicAttackHitChance84_Roll84Hits")]
-        [TestCase(85, 20, TestName = "F004_AC09_WildBasicAttackHitChance84_Roll85Misses")]
+        [TestCase(84, 15)]
+        [TestCase(85, 20)]
         public void F004_AC09_WildBasicAttackHitChance84(int hitRoll, int heroHpAfter)
         {
             var b = AiFixtures.Builder();

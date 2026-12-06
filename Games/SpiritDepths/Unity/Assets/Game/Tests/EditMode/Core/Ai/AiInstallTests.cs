@@ -70,6 +70,32 @@ namespace SpiritDepths.Tests.Ai
             Assert.AreEqual(WildAiState.Wandering, changes[0].From);
         }
 
+        [TestCase(2u)]
+        [TestCase(3u)]
+        [TestCase(5u)]
+        public void R001_SameSeedSameCommands_SameStateWithTheAiActing(uint seed)
+        {
+            GameSession a = GameSession.NewRun(AiFixtures.Db, seed, "frostbun");
+            GameSession b = GameSession.NewRun(AiFixtures.Db, seed, "frostbun");
+            Dir[] walk = { Dir.E, Dir.E, Dir.S, Dir.W, Dir.N, Dir.SE, Dir.NE, Dir.SW };
+            int wildMoves = 0;
+            for (int i = 0; i < 300 && a.State == SessionState.AwaitingCommand; i++)
+            {
+                Command c = i % 3 == 2 ? Command.Wait() : Command.Move(walk[i % walk.Length]);
+                StepResult ra = a.Submit(c);
+                b.Submit(c);
+                foreach (CreatureMovedEvent e in AiFixtures.Events<CreatureMovedEvent>(ra.Events))
+                {
+                    Creature mover = a.World.Get(e.Id);
+                    if (mover != null && mover.Side == Side.Wild) wildMoves++;
+                }
+                if (i % 50 == 0) Assert.AreEqual(a.Fingerprint(), b.Fingerprint(), "step " + i);
+            }
+            Assert.AreEqual(a.Fingerprint(), b.Fingerprint());
+            Assert.AreEqual(a.World.Now, b.World.Now);
+            Assert.Greater(wildMoves, 0, "the wilds acted (the comparison covers AI decisions and wander-goal picks)");
+        }
+
         [Test]
         public void R029_PartyCommandsAreRejectedAfterTheRunEnded_FocusOnlyWithATarget()
         {

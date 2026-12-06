@@ -1,0 +1,33 @@
+{
+  "acceptance_criteria": [
+    "빛·경험치 게이지 글자가 막대 색과 대비(명도 대비 ≥ 4.5:1 수준, 그림자/외곽선 또는 어두운 글자)로 읽힘 — 시험은 글자 스타일 색과 막대 색의 대비 계산",
+    "카메라: 주인공 칸이 HUD 패널(파티·우상단·로그·하단 바) 사각형과 겹치지 않는 보이는 영역 안에 오도록 조정 — 맵 모서리(0,0)·(w-1,h-1) 근처 주인공 포함 5개 해상도 PlayMode 시험",
+    "하단 바 버튼 글자가 1024×720을 포함한 5개 해상도에서 한 줄에 들어감(글자 폭 측정 또는 짧은 표기) — 시험"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-016"
+  ],
+  "description": "CI 스크린숏(run 47594091454, player/game.png) 확인 결과: (1) 빛 게이지 글자 '빛 500/500'이 밝은 하늘색 막대 위 흰 글자라 읽기 어려움 (2) 주인공이 지도 왼쪽 위에 있을 때 파티 패널(왼쪽 위)이 방을 가림 — 카메라가 HUD 영역을 피해 주인공을 보이는 영역 중앙 쪽에 두어야 함 (3) 하단 '기다리기' 버튼 글자가 두 줄로 줄바꿈. HUD 레이아웃 시험(F-024 AC-02)을 깨지 말 것.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Hud/",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Kit/",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/CameraRig.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Screens/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/CameraRigTests.cs"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-028",
+  "title": "화면 다듬기: 빛 게이지 대비·카메라와 HUD 겹침·버튼 글자 줄바꿈",
+  "verification": [
+    "review",
+    "unity-compile",
+    "unity-playmode"
+  ]
+}

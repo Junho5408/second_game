@@ -9,7 +9,7 @@ namespace SpiritDepths.Runtime.Systems
         /// P15 windows install (IC-18, AD-32): marker "windows"; the shared <see cref="WindowContext"/>; the windows bag, item
         /// menu, party, release confirm, item choice, learn choice, Esc menu, settings, info panel and cursor (registered with
         /// <see cref="AppServices.Windows"/> — the full log <see cref="WindowId.Log"/> is P14's); the layers hover tooltip, guide
-        /// notices and boss bar; run item icons (<see cref="ItemIcons"/>); every screen change closes the windows and drops the
+        /// notices and boss bar; every screen change closes the windows and drops the
         /// queued guides; ShotTour scenes "bag" and "info".
         /// </summary>
         static partial void InstallWindows(AppServices s)
@@ -32,7 +32,6 @@ namespace SpiritDepths.Runtime.Systems
             s.Ui.Register(ctx.Tooltip);
             s.Ui.Register(ctx.Toast);
             s.Ui.Register(ctx.BossBar);
-            ItemIcons.Install(s);
             ScreenFlow flow = ctx.Flow;
             if (flow != null)
             {

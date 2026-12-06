@@ -8,7 +8,7 @@ namespace SpiritDepths.Runtime.UI
 {
     /// <summary>
     /// The bag (F-026 가방, <see cref="WindowId.Bag"/>, IC-18 <c>win-bag</c>, <c>bag-slot-0..15</c>): 16 slots in a 4×4 grid
-    /// with the item icon (unidentified kinds in the run's assigned colour/glyph — <see cref="ItemIcons"/>), the shown name
+    /// with the item icon (unidentified kinds: template / assigned glyph only — <see cref="ItemIcons"/>), the shown name
     /// (R-023 — never an unidentified kind's id) and the count. Opened by I or the HUD "가방" button.
     /// Arrows/WASD move the selection, Enter or a click opens the slot's action menu (<see cref="ItemMenuWindow"/>), Esc or I
     /// closes. Modal, order 300: no command while it is open, the time does not pass (AC-01).
@@ -93,7 +93,7 @@ namespace SpiritDepths.Runtime.UI
                 items.Add(UiItems.Button(SlotName(i), cell, text, i == Selected ? UiStyles.Primary : UiStyles.Default,
                     () => OpenMenu(slot), enabled));
                 if (s != null)
-                    items.Add(UiItems.Icon(null, new Rect(cell.x + inset, cell.y + inset, icon, icon), ItemIcons.Key(s.ItemId)));
+                    items.Add(UiItems.Icon(null, new Rect(cell.x + inset, cell.y + inset, icon, icon), ItemIcons.Key(world, s.ItemId)));
             }
             ItemStack sel = bag[Selected];
             string detail = sel == null

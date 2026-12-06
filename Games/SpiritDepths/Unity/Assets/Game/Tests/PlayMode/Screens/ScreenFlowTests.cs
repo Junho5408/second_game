@@ -415,6 +415,61 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.IsNull(Find(app, "title-message"));
         }
 
+        /// <summary>
+        /// AD-55 (review 012 W-1) with real persistence: a v1 save that is valid JSON but fails WorldDecoder (an unknown species
+        /// id) probes Resumable, so the title shows 이어하기; continuing fails; picking a starter then starts the run at once —
+        /// no abandon confirm (there is no run to abandon), game screen, <c>Profile.TotalRuns</c> unchanged.
+        /// </summary>
+        [Test]
+        public void AD55_AfterAFailedContinueAStarterStartsWithoutTheAbandonConfirm()
+        {
+            GameApp probe = AppRig.Boot();
+            ContentDb db = AppRig.Db(probe);
+            var store = new MemorySaveStore();
+            new GameHost(db, store).NewRun(7, "sparknut");
+            string json = store.ReadRun();
+            Assert.IsNotNull(json, "premise: the new run saved itself");
+            Assert.IsTrue(json.Contains("\"sparknut\""));
+            store.WriteRun(json.Replace("\"sparknut\"", "\"no_such_species\""));
+            GameApp.Shutdown();
+
+            GameApp app = AppRig.Boot(store);
+            GameHost host = app.Services.Host;
+            Assert.AreEqual(SaveSlotStatus.Resumable, host.SaveStatus, "premise: Probe does not decode (AD-54 ④)");
+            int runs = host.Profile.TotalRuns;
+            Assert.IsNotNull(Find(app, "btn-continue"));
+            Assert.IsTrue(Click(app, "btn-continue"));
+            Assert.IsNull(host.Session, "the continue failed");
+            Assert.IsTrue(((ScreenFlow)app.Services.Screens).ContinueFailed);
+            Assert.IsNotNull(Find(app, "screen-title"));
+
+            Assert.IsTrue(Click(app, "btn-new-run"));
+            Assert.IsNotNull(Find(app, "screen-starter"));
+            Assert.IsTrue(Click(app, "btn-starter-0"));
+            Assert.IsNull(Find(app, "modal-new-run"), "no abandon confirm after a failed continue");
+            Assert.IsNotNull(Find(app, "screen-game"));
+            Assert.IsNotNull(host.Session);
+            Assert.AreEqual("sparknut", host.Session.World.Run.StarterId);
+            Assert.AreEqual(runs, host.Profile.TotalRuns, "nothing recorded");
+        }
+
+        [Test]
+        public void AD55_WithoutAFailedContinueTheConfirmStillOpens()
+        {
+            var store = new MemorySaveStore();
+            GameApp app = AppRig.Boot(store);
+            Click(app, "btn-new-run");
+            Click(app, "btn-starter-0");
+            app.Services.Screens.ShowTitle();
+            app.Services.Ui.Refresh();
+            Assert.AreEqual(SaveSlotStatus.Resumable, app.Services.Host.SaveStatus);
+            Assert.IsFalse(((ScreenFlow)app.Services.Screens).ContinueFailed);
+            Assert.IsTrue(Click(app, "btn-new-run"));
+            Assert.IsTrue(Click(app, "btn-starter-2"));
+            Assert.IsNotNull(Find(app, "modal-new-run"), "the confirm first (AD-45 ①)");
+            Assert.IsNull(app.Services.Host.Session);
+        }
+
         // ------------------------------------------------------------------ ShotTour scenes
 
         [Test]

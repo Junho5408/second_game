@@ -1,0 +1,130 @@
+using NUnit.Framework;
+using SpiritDepths.Core.Commands;
+using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Session;
+using SpiritDepths.Core.State;
+using SpiritDepths.Core.Testing;
+using SpiritDepths.Core.Util;
+using SpiritDepths.Runtime.Systems;
+using SpiritDepths.Runtime.UI;
+using SpiritDepths.Tests.PlayMode.Systems;
+
+namespace SpiritDepths.Tests.PlayMode.Windows
+{
+    /// <summary>F-022 AC-06: move keys through the aiming cursor (1 twice → use, 1 → Esc → nothing, a self move at once).</summary>
+    public class CursorTests
+    {
+        [TearDown]
+        public void TearDown() => GameApp.Shutdown();
+
+        private static UiItem Find(GameApp app, string name) => WinRig.Find(app, name);
+
+        /// <summary>9×5 known room: 불씨톨 Lv 5 (spark_flick, cinder_nip, hearth_glow) at (2,2), wild 서리갓 HP 200 (5,2) idle.</summary>
+        private static GameSession Room(GameApp app, out PutSpec wild)
+        {
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(9, 5);
+            b.Hero("sparknut", 5, 2, 2).Moves("spark_flick", "cinder_nip", "hearth_glow");
+            wild = b.Put("frostcap", 1, Side.Wild, 5, 2).Stats(200, null, null, null).Ai(WildAiState.Hunting).Next(100);
+            b.Roll(1, 100);
+            return AppRig.Attach(app, b);
+        }
+
+        [Test]
+        public void F022_AC06_OneTwiceUsesTheMoveOnTheDefaultTarget()
+        {
+            GameApp app = AppRig.Boot();
+            GameSession s = Room(app, out PutSpec wild);
+            World w = s.World;
+            CursorWindow cursor = WinRig.Ctx(app).Cursor;
+            WinRig.Key(app, GameKey.Alpha1);
+            Assert.AreEqual(CursorMode.Aim, cursor.Mode, "1 → aim");
+            Assert.AreEqual(new Pos(5, 2), cursor.Cell, "the default target");
+            Assert.IsTrue(cursor.Valid);
+            Assert.AreEqual(GameTime.Zero, w.Now);
+            StringAssert.Contains(AppRig.Db(app).Move("spark_flick").Name, Find(app, CursorWindow.HintName).Text);
+            StringAssert.Contains("서리갓", Find(app, CursorWindow.HintName).Text);
+            Assert.IsFalse(Find(app, "hud-btn-wait").Enabled, "aiming is modal");
+
+            WinRig.Key(app, GameKey.Alpha1);
+            Assert.AreEqual(WinRig.T(1), w.Now, "1 again → used, time +1");
+            Assert.AreEqual(CursorMode.None, cursor.Mode);
+            Assert.AreEqual(1, WinRig.Count(s, EventKind.MoveUsed));
+            Assert.Less(w.Get(wild.Id).Hp, 200, "hit (Roll 1)");
+            Assert.AreEqual(wild.Id, w.LastHeroTargetId);
+        }
+
+        [Test]
+        public void F022_AC06_OneThenEscKeepsTheTime()
+        {
+            GameApp app = AppRig.Boot();
+            GameSession s = Room(app, out _);
+            string before = s.Fingerprint();
+            CursorWindow cursor = WinRig.Ctx(app).Cursor;
+            WinRig.Key(app, GameKey.Alpha1);
+            Assert.AreEqual(CursorMode.Aim, cursor.Mode);
+            WinRig.Key(app, GameKey.Escape);
+            Assert.AreEqual(CursorMode.None, cursor.Mode);
+            Assert.AreEqual(GameTime.Zero, s.World.Now);
+            Assert.AreEqual(before, s.Fingerprint(), "nothing was sent");
+            Assert.IsNull(Find(app, EscMenuWindow.PanelName), "that Esc only cancelled");
+            Assert.IsNull(Find(app, CursorWindow.HintName));
+        }
+
+        [Test]
+        public void F022_AC06_SelfMoveKeyUsesItAtOnce()
+        {
+            GameApp app = AppRig.Boot();
+            GameSession s = Room(app, out _);
+            WinRig.Key(app, GameKey.Alpha3);
+            Assert.AreEqual(CursorMode.None, WinRig.Ctx(app).Cursor.Mode, "no cursor for a self move");
+            Assert.AreEqual(WinRig.T(1), s.World.Now);
+            Assert.AreEqual(1, WinRig.Count(s, EventKind.MoveUsed));
+        }
+
+        [Test]
+        public void F022_CursorKeysTabSwitchAndCooldown()
+        {
+            GameApp app = AppRig.Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(9, 5);
+            b.Hero("sparknut", 5, 2, 2).Moves("spark_flick", "cinder_nip", "hearth_glow");
+            PutSpec near = b.Put("frostcap", 1, Side.Wild, 3, 2).Stats(200, null, null, null).Ai(WildAiState.Hunting).Next(100);
+            PutSpec far = b.Put("frostcap", 1, Side.Wild, 2, 4).Stats(200, null, null, null).Ai(WildAiState.Hunting).Next(100);
+            b.Roll(1, 100);
+            GameSession s = AppRig.Attach(app, b);
+            World w = s.World;
+            CursorWindow cursor = WinRig.Ctx(app).Cursor;
+
+            WinRig.Key(app, GameKey.Alpha1);
+            Assert.AreEqual(new Pos(3, 2), cursor.Cell, "nearest first");
+            Assert.AreEqual(2, cursor.Candidates.Count);
+            WinRig.Key(app, GameKey.Tab);
+            Assert.AreEqual(new Pos(2, 4), cursor.Cell, "Tab → next");
+            WinRig.Key(app, GameKey.Tab);
+            Assert.AreEqual(new Pos(3, 2), cursor.Cell, "wraps");
+            WinRig.Key(app, GameKey.Down);
+            Assert.AreEqual(new Pos(3, 3), cursor.Cell, "arrows move the cursor");
+            Assert.IsFalse(cursor.Valid, "not a candidate → red");
+            WinRig.Key(app, GameKey.Enter);
+            Assert.AreEqual(GameTime.Zero, w.Now, "rejected (no target there)");
+            Assert.AreEqual(CursorMode.Aim, cursor.Mode, "the cursor stays");
+            Assert.IsNotNull(cursor.Message);
+
+            WinRig.Key(app, GameKey.Alpha2);
+            Assert.AreEqual(CursorMode.Aim, cursor.Mode);
+            Assert.AreEqual(2, cursor.Slot, "another move key switches the move");
+            Assert.AreEqual(new Pos(3, 2), cursor.Cell, "cinder_nip (melee) → the neighbour");
+            WinRig.Frame(app, InputFrame.Click(new Pos(3, 2)));
+            Assert.AreEqual(WinRig.T(1), w.Now, "a click on the target uses it");
+            Assert.AreEqual(CursorMode.None, cursor.Mode);
+            Assert.Less(w.Get(near.Id).Hp, 200);
+
+            WinRig.Key(app, GameKey.Alpha2);
+            Assert.AreEqual(CursorMode.None, cursor.Mode, "on cooldown → no cursor");
+            Assert.AreEqual(CommandKind.UseMove, WinRig.RejectedKind(s), "the mapper's UseMove is rejected with the reason");
+            Assert.AreEqual(WinRig.T(1), w.Now);
+            Assert.IsNotNull(w.Get(far.Id));
+        }
+    }
+}

@@ -1,7 +1,8 @@
 {
   "acceptance_criteria": [
     "Each of items (1)-(8) done per the 046 contract, each behaviour item with a test that fails without it",
-    "Legal play unchanged: BalanceReport tables identical before/after (no Core rule change except the edited-save clamp)"
+    "Legal play unchanged: BalanceReport tables identical before/after (no Core rule change except the edited-save clamp)",
+    "Tests for new design ACs (review 048 W-2): F-021 AC-07 [Unity] guide toast fully visible (no clipping) at 1920x1080 and 1280x720, no overlap with board area or other HUD, board left-click Travel and right-click info unaffected while shown; F-019 AC-11 [Core] full assertion set (floor 3 run edited to victory: continue fails, TotalRuns/Wins/Recent unchanged, save kept; NewRun: records unchanged, save replaced, new run on floor 1)"
   ],
   "agent": "developer",
   "base_commit": null,

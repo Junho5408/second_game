@@ -12,8 +12,9 @@ using static SpiritDepths.Tests.Rules.Survival.P09Fixtures;
 
 namespace SpiritDepths.Tests.Rules.Survival
 {
-    /// <summary>Shrine spring (CONTENT §8 room_shrine, IC-10g ShrineListener 200). ScenarioBuilder has no spring setter: the
-    /// tile is set through the grid (AD-21) after Build.</summary>
+    /// <summary>Shrine spring (CONTENT §8 room_shrine, IC-10g ShrineListener 200). The F-016 AC-11 tests use the
+    /// <c>ScenarioBuilder.Spring</c> notation (AD-52, SPIRITDEPTHS-037); the older tests set the tile through the grid (AD-21)
+    /// after Build, which is equivalent.</summary>
     public class ShrineTests
     {
         private static IMovementListener Shrine(GameSession s) =>

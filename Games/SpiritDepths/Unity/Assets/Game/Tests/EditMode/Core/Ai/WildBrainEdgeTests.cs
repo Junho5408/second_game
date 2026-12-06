@@ -197,5 +197,72 @@ namespace SpiritDepths.Tests.Ai
             Assert.AreEqual(WildAiState.Investigating, c.Ai, "three fresh waits are needed");
             Assert.AreEqual(3, c.InvestigateWaits);
         }
+
+        // ---- review 033 W-2: the wander-goal fallback for a wild on an impassable cell (PickWanderGoalByScan) ----
+
+        /// <summary>
+        /// A wandering wild without a goal standing on a wall or a hidden secret door (only a broken save could do that; the
+        /// terrain is set after Build): the walking-component snapshot has no answer for an impassable cell, so the goal comes
+        /// from the plain BFS + (y, x) scan — the k-th floor-like cell (not its own) with a finite walking distance from its cell,
+        /// k = one Progress <c>Below(count)</c>. Expected values are computed here independently (own BFS, cloned Pcg32).
+        /// Room(15,5) split by a full wall column x = 7; hero (1,1) on the far side (unseen); wild clodpup (11,3).
+        /// </summary>
+        [TestCase(Tile.Wall)]
+        [TestCase(Tile.SecretDoor)]
+        public void W2_AWildOnAnImpassableCellPicksItsWanderGoalByTheScan(Tile under)
+        {
+            var b = AiFixtures.Builder();
+            b.Room(15, 5).Wall((7, 1), (7, 2), (7, 3), (7, 4), (7, 5));
+            b.Hero("sparknut", 1, 1, 1);
+            PutSpec wan = b.Put("clodpup", 1, Side.Wild, 11, 3).Ai(WildAiState.Wandering);
+            GameSession s = b.Build();
+            World w = s.World;
+            Creature c = AiFixtures.C(s, wan);
+            var start = new Pos(11, 3);
+            w.Floor.Grid.SetTile(start, under);
+            Assert.IsNull(c.AiGoal, "precondition: no goal yet");
+
+            List<Pos> candidates = WanderCandidates(w.Floor.Grid, start);
+            Assert.AreEqual(8 * 5 - 1, candidates.Count, "x = 8..15, y = 1..5 without its own cell");
+            Pcg32 rng = w.Progress.Core.Clone();
+            Pos expected = candidates[rng.NextBelow(candidates.Count)];
+
+            s.Submit(Command.Wait()); // the wild's time-0 turn: pick a goal, step toward it
+
+            Assert.AreEqual(expected, c.AiGoal);
+            Assert.AreEqual(rng.State, w.Progress.Core.State, "exactly one Below(count) draw");
+            Assert.AreNotEqual(start, c.Pos, "it stepped off toward the goal");
+        }
+
+        /// <summary>R-017 돌아다님 candidates computed by the test: 8-direction walk from <paramref name="from"/> (the start may be
+        /// impassable), impassable cells block; floor-like cells other than the start, (y, x) order.</summary>
+        private static List<Pos> WanderCandidates(SpiritDepths.Core.Map.TileGrid g, Pos from)
+        {
+            var seen = new bool[g.Width, g.Height];
+            var queue = new Queue<Pos>();
+            seen[from.X, from.Y] = true;
+            queue.Enqueue(from);
+            while (queue.Count > 0)
+            {
+                Pos p = queue.Dequeue();
+                foreach (Dir d in Dirs.All)
+                {
+                    Pos n = p.Step(d);
+                    if (!g.InBounds(n) || seen[n.X, n.Y] || !Tiles.Passable(g[n])) continue;
+                    seen[n.X, n.Y] = true;
+                    queue.Enqueue(n);
+                }
+            }
+            var list = new List<Pos>();
+            for (int y = 0; y < g.Height; y++)
+            {
+                for (int x = 0; x < g.Width; x++)
+                {
+                    var p = new Pos(x, y);
+                    if (p != from && seen[x, y] && Tiles.IsFloorLike(g[p])) list.Add(p);
+                }
+            }
+            return list;
+        }
     }
 }

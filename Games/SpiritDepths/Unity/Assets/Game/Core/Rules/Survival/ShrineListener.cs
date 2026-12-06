@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Map;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Util;
 
@@ -22,7 +23,7 @@ namespace SpiritDepths.Core.Rules.Survival
             if (w == null) throw new ArgumentNullException(nameof(w));
             if (c == null) throw new ArgumentNullException(nameof(c));
             if (w.Run.Ended || c.Side != Side.Hero || w.Floor == null) return;
-            var g = w.Floor.Grid; // Map is not a Survival dependency (ARCHITECTURE §2.1): the grid is only read and set here
+            TileGrid g = w.Floor.Grid; // Survival → Map (ARCHITECTURE §2.1, AD-48): read the spring, SetTile it dry (Version++)
             Pos cell = c.Pos;
             if (!g.InBounds(cell) || g[cell] != Tile.Spring) return;
             g.SetTile(cell, Tile.SpringDry);

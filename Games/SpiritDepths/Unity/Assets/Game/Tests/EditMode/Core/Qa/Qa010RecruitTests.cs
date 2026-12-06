@@ -446,9 +446,26 @@ namespace SpiritDepths.Tests.Qa
 
         // ----------------------------------------------------------------
 
-        /// <summary>Rule event kinds of the step (no log lines). With no brains and no time-phase effects in these set-ups the
-        /// step holds only the hero's action.</summary>
-        private static List<EventKind> KindsUntilTurnEnd(IReadOnlyList<GameEvent> events) => Qa010.Kinds(events);
+        /// <summary>
+        /// Rule event kinds (no log lines) of the hero's action: every event emitted at the time of the step's first event
+        /// (the action itself). The list is cut at the first event of a later time — the time phases that run after the hero
+        /// spent its 1.0 (e.g. IC-05 LightChanged at every whole time, P09) are not part of the action. The cut prefix is then
+        /// compared exactly, so an extra recruit / release event still fails the test.
+        /// </summary>
+        private static List<EventKind> KindsUntilTurnEnd(IReadOnlyList<GameEvent> events)
+        {
+            var kinds = new List<EventKind>();
+            GameTime? at = null;
+            for (int i = 0; i < events.Count; i++)
+            {
+                GameEvent e = events[i];
+                if (e.Kind == EventKind.LogLine) continue;
+                if (!at.HasValue) at = e.Time;
+                else if (e.Time != at.Value) break;
+                kinds.Add(e.Kind);
+            }
+            return kinds;
+        }
 
         private static string BagText(GameSession s)
         {

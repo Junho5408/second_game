@@ -24,14 +24,15 @@
   "notes": [
     "orchestrator: contract sync 7 (039) merged; P10 merged (AD-53..56). Bot spring rule per design 035.",
     "developer: P11 implemented (65b2fee, d221877, 539c653, f641182). verify_core FAILS on 5 out-of-scope tests that assume no host observers (Qa/Qa012SaveFuzzTests x4, Save/PersistenceTests.F019_AC02 seed 8) + Sim Qa012SaveFuzzSimTests x3: a host with a fresh profile now appends GuideTriggered events (F-021). Needs a test-side fix outside file_scope (skip GuideTriggered in EventKinds / copy the profile store). Left IN_PROGRESS for the Orchestrator.",
-    "orchestrator: scope + Qa012SaveFuzzTests/SimTests + PersistenceTests to adapt host-vs-session event comparisons to the guides observer (GuideTriggered is host observer output, not simulation). Do after 040 merges (PersistenceTests overlap)."
+    "orchestrator: scope + Qa012SaveFuzzTests/SimTests + PersistenceTests to adapt host-vs-session event comparisons to the guides observer (GuideTriggered is host observer output, not simulation). Do after 040 merges (PersistenceTests overlap).",
+    "developer: guides-observer test adaptation done; verify_core PASS 3140/3140; Sim 38/38 (7m02s)."
   ],
   "priority": "high",
   "result": {
-    "core-tests": "fail"
+    "core-tests": "pass"
   },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-013",
   "title": "P11 정보 조회·자동 조준·상황 가이드·기준 봇·밸런스 시뮬",
   "verification": [

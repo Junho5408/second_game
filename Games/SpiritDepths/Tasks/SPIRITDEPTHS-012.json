@@ -24,15 +24,16 @@
     "fix pass 1: R-1 size cap + rows before alloc, R-2 decoder invariants (one test per rule, host ContinueRun Corrupt), W-3 GameHost load path guarded, R-3/R-4 tests, R-5 conventions, BossRules.Find/ScriptOf internal. verify_core 2801/2801, Sim 28/28, check_meta OK, check_scope OK.",
     "re-review CHANGES_REQUESTED: R-1..R-5, W-3 resolved; R-6 decoder rejects a legal dangling focus (hasted recruit+release → Corrupt, run lost). See Reports/review/SPIRITDEPTHS-012.md",
     "orchestrator: fix pass 2 for re-review R-6 (focus may dangle)",
-    "fix pass 2: R-6 focus = handed-out id (1 <= id < nextCreatureId), regression test from probe X-1; candidates and waiting learn member keep the exists rule (TurnEngine stops at a pending choice before anything else runs and GameSession rejects every other command). verify_core 2802/2802, Sim 28/28, check_meta OK, check_scope OK."
+    "fix pass 2: R-6 focus = handed-out id (1 <= id < nextCreatureId), regression test from probe X-1; candidates and waiting learn member keep the exists rule (TurnEngine stops at a pending choice before anything else runs and GameSession rejects every other command). verify_core 2802/2802, Sim 28/28, check_meta OK, check_scope OK.",
+    "re-review 3 APPROVED_WITH_WARNINGS: R-6 resolved (focus = handed-out id, regression test). verify_core 2802/2802, Sim 28/28, check_meta OK, check_scope OK. Warnings W-1/W-2/W-4/W-5 + contract sync list in Reports/review/SPIRITDEPTHS-012.md"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 2,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "SPIRITDEPTHS-012",
   "title": "P10 보스·저장·기록",
   "verification": [

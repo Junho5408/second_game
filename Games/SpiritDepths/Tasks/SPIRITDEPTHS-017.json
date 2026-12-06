@@ -1,6 +1,9 @@
 {
   "acceptance_criteria": [
-    "`WindowsInstall`이 창 등록 + `MarkInstalled(\"windows\")` + 장면 `bag`·`info` 등록, 시험: `InstalledModules`에 `screens`·`windows` 둘 다(AD-23). F-026 AC-01~08; F-009 AC-15; F-018 AC-14; F-019 AC-06·07(`MemorySaveStore`에 다른 버전·깨진 run.json을 넣고 `Boot`); F-020 AC-05; F-021 AC-06; F-022 AC-06; F-024 AC-01·07"
+    "`WindowsInstall`이 창 등록 + `MarkInstalled(\"windows\")` + 장면 `bag`·`info` 등록, 시험: `InstalledModules`에 `screens`·`windows` 둘 다(AD-23). F-026 AC-01~08; F-009 AC-15; F-018 AC-14; F-019 AC-06·07(`MemorySaveStore`에 다른 버전·깨진 run.json을 넣고 `Boot`); F-020 AC-05; F-021 AC-06; F-022 AC-06; F-024 AC-01·07",
+    "AD-55: after ContinueFailed, ScreenFlow.StartRun skips the abandon-confirm modal, starts the run and returns true; PlayMode test: broken save -> continue fails -> pick starter -> no modal, game screen, Profile.TotalRuns unchanged",
+    "F-024 AC-08 [Unity]: HudLightOutTests (setup per AD-52: ScenarioBuilder.Light(1) + AppRig.Attach)",
+    "F-026 AC-09: knot entry greyed when equip is invalid (same kind)"
   ],
   "agent": "developer",
   "base_commit": null,
@@ -16,9 +19,14 @@
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Cursor/",
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Info/",
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Menus/",
-    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Windows/"
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Windows/",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Screens/ScreenFlow.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Screens/ScreenFlowTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Screens/HudLightOutTests.cs"
   ],
-  "notes": [],
+  "notes": [
+    "orchestrator: scope + ScreenFlow.cs/ScreenFlowTests.cs/HudLightOutTests.cs for AD-55 and F-024 AC-08 (contract sync 7)"
+  ],
   "priority": "high",
   "result": {},
   "retry_count": 0,

@@ -19,18 +19,27 @@ namespace SpiritDepths.Core.Save
         public const int Version = 1;
 
         /// <summary>DS-21 starter order of <c>winsByStarter</c> (the codec has no ContentDb; matches species.json starterOrder).</summary>
-        private static readonly string[] StarterOrder = { "sparknut", "puddlit", "frostbun" };
+        private static readonly IReadOnlyList<string> StarterOrder = Array.AsReadOnly(new[] { "sparknut", "puddlit", "frostbun" });
+
+        private static bool IsListedStarter(string id)
+        {
+            for (int i = 0; i < StarterOrder.Count; i++)
+            {
+                if (string.Equals(StarterOrder[i], id, StringComparison.Ordinal)) return true;
+            }
+            return false;
+        }
 
         /// <summary>Canonical compact JSON of <paramref name="p"/> (null → ArgumentNullException).</summary>
         public static string Encode(Profile p)
         {
             if (p == null) throw new ArgumentNullException(nameof(p));
             var wins = new List<JsonValue>();
-            for (int i = 0; i < StarterOrder.Length; i++) wins.Add(WinPair(StarterOrder[i], p.WinsOf(StarterOrder[i])));
+            for (int i = 0; i < StarterOrder.Count; i++) wins.Add(WinPair(StarterOrder[i], p.WinsOf(StarterOrder[i])));
             var others = new List<string>();
             foreach (KeyValuePair<string, int> kv in p.WinsByStarter)
             {
-                if (Array.IndexOf(StarterOrder, kv.Key) < 0) others.Add(kv.Key);
+                if (!IsListedStarter(kv.Key)) others.Add(kv.Key);
             }
             others.Sort(StringComparer.Ordinal);
             for (int i = 0; i < others.Count; i++) wins.Add(WinPair(others[i], p.WinsOf(others[i])));
@@ -121,7 +130,7 @@ namespace SpiritDepths.Core.Save
                 int n = SaveJson.AsInt(pair[1], wins[i], "1");
                 if (n < 0) throw SaveJson.Bad(wins[i], "1", "negative wins");
                 if (!seen.Add(starter)) throw SaveJson.Bad(root, "winsByStarter", "duplicate starter '" + starter + "'");
-                if (n > 0 || Array.IndexOf(StarterOrder, starter) < 0) p.SetWins(starter, n);
+                if (n > 0 || !IsListedStarter(starter)) p.SetWins(starter, n);
             }
             p.BestFloor = SaveJson.IntAtLeast(root, "bestFloor", 0);
 

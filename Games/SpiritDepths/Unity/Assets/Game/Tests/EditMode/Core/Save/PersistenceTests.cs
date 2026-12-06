@@ -42,7 +42,7 @@ namespace SpiritDepths.Tests.Save
         {
             var h = new GameHost(Db, new MemorySaveStore(), DefaultRules);
             CollectionAssert.Contains(h.InstalledModules, "persistence");
-            Assert.IsInstanceOf<RunPersistence>(h.Persistence);
+            Assert.IsTrue(h.Persistence is RunPersistence, "installed persistence: " + h.Persistence.GetType().Name);
         }
 
         [Test]
@@ -120,7 +120,10 @@ namespace SpiritDepths.Tests.Save
         // ---- F-001 AC-01, F-019 ----
 
         [Test]
-        public void F001_AC01_NewRunIsSavedOnArrival()
+        /// <remarks>Only the "중단 저장 있음" clause of F-001 AC-01 (needs the P10 persistence). Floor, time, hero stats/moves,
+        /// allies, arrival cell and "not ended" are DungeonGeneratorTests.F001_AC01_Part_NewRunStartsOnFloorOneAtTheEntrance;
+        /// light 500 and the start bag are LightGaugeTests.F001_AC01_Part_NewRunStartsWithLight500AndRibbonPlusSmallGlowFruit.</remarks>
+        public void F001_AC01_Part_NewRunIsSavedOnArrival()
         {
             var store = new MemorySaveStore();
             var h = new GameHost(Db, store, DefaultRules);
@@ -211,7 +214,9 @@ namespace SpiritDepths.Tests.Save
 
         /// <summary>F-019 AC-03 (second half): loading does not delete the save.</summary>
         [Test]
-        public void F019_AC03_LoadingKeepsTheSave()
+        /// <remarks>The first clause of F-019 AC-03 (no save after defeat / victory) is tested in RunEndRecordTests
+        /// (F001_AC05_DefeatDeletesTheSaveAndCountsTheRun, F001_AC07_VictoryCountsTheWinAndDeletesTheSave).</remarks>
+        public void F019_AC03_Part_LoadingKeepsTheSave()
         {
             var store = new MemorySaveStore();
             new GameHost(Db, store, DefaultRules).NewRun(5, "puddlit");

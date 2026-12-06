@@ -4,7 +4,7 @@
     "문서 간 모순 없음(관련 R-xxx/F-xxx/대응 표 갱신)"
   ],
   "agent": "game-designer",
-  "base_commit": null,
+  "base_commit": "76db9aa44e10318150192eea70d971b6065da42d",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-001"
@@ -13,11 +13,20 @@
   "file_scope": [
     "Games/SpiritDepths/Docs/design/"
   ],
-  "notes": [],
+  "notes": [
+    "9건 모두 코드 동작대로 명시(동작 변경 없음). 새 AC: F-001 AC-12, F-002 AC-09, F-010 AC-19~21, F-012 AC-08, F-017 AC-09, F-023 AC-11~12; F-019 AC-06 문구 갱신. 시험 보강 필요(동작 변경 아님): F-001 AC-12(a) 마지막 동료 단언, F-010 AC-19 그을음 연속 시 센 수 4·시각 4 돌아다님, F-010 AC-20(c), F-023 AC-11 AutoStopped 0개 단언, F-023 AC-12. P08(010)·P09는 R-002 '배율은 처리 뒤' 규칙을 따라야 함(F-017 AC-09).",
+    "review: CHANGES_REQUESTED — F-023 'no AutoStopped on run end' contradicts GameSession.EvaluateAutomation/IC-09c for Travel auto-pickup path (AutoStopped(Arrived)+RunEnded); add exception or record behaviour change for 010. See Reports/review/SPIRITDEPTHS-029.md",
+    "fix pass 1: F1 keep code behaviour — document auto-pickup exception",
+    "fix pass 1 (리뷰 F1, 결정: 코드 유지): F-023 '런 종료 시 자동 중단 사건 없음'에 자동 줍기 뒤 런 종료 예외(AutoStopped(Arrived) → RunEnded, AutoStop=Arrived, IC-09c와 일치) 추가, R-019에 반영, F-023 AC-13 추가(P08 PickUp 설치 후 시험 가능). 코드 변경 없음.",
+    "re-review: APPROVED_WITH_WARNINGS — F1 resolved (matches GameSession.EvaluateAutomation and IC-09c). W1: F-023 AC-13 also needs the P09b light phase, not only P08; list it under P09b with AC-05. W2: new ACs not yet in the ARCHITECTURE phase M-lists. See Reports/review/SPIRITDEPTHS-029.md"
+  ],
   "priority": "medium",
-  "result": {},
-  "retry_count": 0,
-  "status": "ASSIGNED",
+  "result": {
+    "docs": "GAME_RULES.md,FEATURE_SPECS.md",
+    "review": "pass"
+  },
+  "retry_count": 1,
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-029",
   "title": "기획 보완 1: 구현·QA에서 나온 규칙 해석 질문 정리",
   "verification": [

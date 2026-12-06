@@ -3,7 +3,7 @@
     "IC-12 표면(`GenPreview`는 생성 야생 포함). 방 페인터 9종 등록, 다시 생성(AD-03) 진단(시도 수). 설치 표시 `gen`. **M1**: F-001 AC-01(층 1·시각 0·주인공 Lv1·HP 20/20·ATK 7·DEF 4·AGI 6·경험치 0·기술·동료 0·입구·종료 아님 — 빛·가방·저장 제외), AC-02, AC-04; F-002 AC-05; F-010 AC-10; F-011 AC-01, AC-02(`_Part`: 두 번 생성 같음 + 1·2층을 서로 다른 이동·기다리기·걸린 시각으로 지나도 3층 같음 — 처치·드롭·아이템 사용 차이는 P09), AC-03~09(AC-09는 C-02의 세 식). **M3**: F-012 AC-01~07(AC-04·05는 `ScenarioBuilder.Spawning`); F-014 AC-01·02; F-015 AC-01~06. 생성 Sim 시간(§11)과 Sim 명령 결과 보고(AD-22)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "93df9cae531b902dac32bf520a213495b22a5c17",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-006"
@@ -13,11 +13,25 @@
     "Games/SpiritDepths/Unity/Assets/Game/Core/Gen/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Gen/"
   ],
-  "notes": [],
+  "notes": [
+    "Implementation committed (d408682). Gen tests 61/61 + Sim 13/13 pass. verify_core: 1253/1254 — only Qa/QaRejectAndDeterminismTests.R001_SameSeedSameStarterSameCommands_SameFingerprintAndEventsAtEveryStep fails: it builds NewRun with RuleSetFactory.CreateDefault() and Travels to the FallbackFloorBuilder stairs (9,9), i.e. it asserts the install result (IC-08 forbids). Fix (QA scope, not mine): use QaFixtures.Rules() (CreateSessionOnly → FallbackFloorBuilder) in PlayNewRun. Left IN_PROGRESS pending that fix; ready for REVIEW once it lands.",
+    "QA-owned test decoupled (aa70a6a); verify_core PASS 1254/1254; Sim 13/13 pass",
+    "review: CHANGES_REQUESTED — R1 respawn unreachable cells (R-021), R2 FloorConstraints negative tests/independent R-020 checks, R3 late-failure rollback test, R4 respawn filter tests; see Reports/review/SPIRITDEPTHS-009.md",
+    "fix pass 1: R1 (follow R-021 letter: unreachable cells are candidates) + R2..R4 + W1..W4",
+    "Fix pass 1: R1–R4, W2–W4 fixed (W1 kept per Orchestrator). verify_core PASS 1294/1294, Sim 13/13. New: corner-door fix found by the independent R-020 checker.",
+    "re-review: APPROVED_WITH_WARNINGS — R1–R4, W2–W4 resolved (11 mutations all caught); W1/X-01 IC-07 RoomTypeId contract update + DECISIONS entry needed before P10; see Reports/review/SPIRITDEPTHS-009.md",
+    "qa: PASS (cloud) — 40 new QA tests + 2 Sim (seeds 1..2000 × floors 1..10, 0 exceptions, 0 R-020 violations by QA's independent checker); verify_core 1339/1339, Sim 15/15; no defects; see Reports/qa/SPIRITDEPTHS-009.md"
+  ],
   "priority": "high",
-  "result": {},
-  "retry_count": 0,
-  "status": "ASSIGNED",
+  "result": {
+    "core-tests": "pass",
+    "qa": "pass",
+    "review": "pass",
+    "unity-compile": "pending",
+    "unity-editmode": "pending"
+  },
+  "retry_count": 1,
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-009",
   "title": "P07 던전 생성·런 준비·출현 덱·재출현",
   "verification": [

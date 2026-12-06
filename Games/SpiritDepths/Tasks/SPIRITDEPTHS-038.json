@@ -23,15 +23,17 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Gen/SecretRoomEscapeCheck.cs"
   ],
   "notes": [
-    "W-1..W-6 + StatusEffectTests comment, test-only. verify_core PASS 2502/2502 (was 2493); Sim 29/29 (F-011 AC-10 1600 floors, 496 secret, 0 violations); check_meta OK; check_scope OK. Mutations (not committed): BagFull above same-kind -> F013_AC29_SameKindIsCheckedBeforeBagFull fails (Expected InvalidItemTarget, was BagFull); silent trap reveal in FloorTransition.EnterFloor -> F017_AC12 fails on the generation reference; splitWithSideOpening failed before the condition-2 walk was confined. No production file changed."
+    "W-1..W-6 + StatusEffectTests comment, test-only. verify_core PASS 2502/2502 (was 2493); Sim 29/29 (F-011 AC-10 1600 floors, 496 secret, 0 violations); check_meta OK; check_scope OK. Mutations (not committed): BagFull above same-kind -> F013_AC29_SameKindIsCheckedBeforeBagFull fails (Expected InvalidItemTarget, was BagFull); silent trap reveal in FloorTransition.EnterFloor -> F017_AC12 fails on the generation reference; splitWithSideOpening failed before the condition-2 walk was confined. No production file changed.",
+    "Unity CI https://github.com/junho5408/second_game/actions/runs/47651348966 success"
   ],
   "priority": "low",
   "result": {
     "core-tests": "pass",
-    "review": "pass"
+    "review": "pass",
+    "unity-editmode": "pass"
   },
   "retry_count": 0,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-038",
   "title": "시험 후속: 리뷰 037 W-1~W-6 (매듭 검사 순서·LastSeen·함정 기준·비밀방 검사기)",
   "verification": [

@@ -92,3 +92,18 @@
 
 ## 수정 필요 (차단 아님)
 QA 단계 또는 후속 작업에서: W-2·W-6 시험 추가, W-5 한 줄 수정, W-7 시험 정리. Orchestrator: "계약 갱신 필요" 4건을 architect 작업으로.
+
+---
+
+# 재리뷰 (QA 수정 패스, BUG-SPIRITDEPTHS-010-1) — 결과: APPROVED
+
+- 범위: `git diff bba1362 HEAD` (d2a4430, 5af199e) — `RecruitRules.cs`, `RecruitTests.cs`, 작업 파일만.
+- 수정: `RecruitRules.ResetWildAi`(RecruitRules.cs:184)에 `c.TraitFleeUsed = false;` 추가, 주석 갱신. 리뷰 W-5 / QA BUG-1 해소.
+- 누락 필드 확인: `Ai/WildBrain.cs:13`이 정의한 야생 AI 필드 6개(Ai, AiGoal, LastSeen, InvestigateWaits, FleeUntil, TraitFleeUsed)를 모두 초기화. BossPhase·ForcedMoveId는 보스 전용(영입 불가), BrainId는 Side에서 파생, Cooldowns·NextTime은 R-015 5단계·R-002에 따라 유지. DazeImmuneFrom 유지는 R-015 5단계("멍함이 있었으면 R-009 멍함 면역 시작")와 일치(`Status.RemoveAll` 경유).
+- 시험: QA 시험 `Qa010RecruitTests.W5_RecruitedTraitFleer_HasNoWildFleeFlag` 변경 없이 통과. 신규 회귀 `R015_ARecruitHasTheWildAiFieldsOfAPutAlly`가 영입 동료의 야생 AI 필드·BrainId를 처음부터 동료로 만든 개체와 비교. 독립 점검(수정 줄 제거한 임시 사본)에서 두 시험만 실패 → 버그를 실제로 잡음.
+- 검증:
+  - `bash studio/scripts/verify_core.sh SpiritDepths` → PASS 2200/2200
+  - `python3 studio/scripts/check_meta.py Games/SpiritDepths/Unity` → OK
+  - `python3 studio/scripts/check_scope.py SpiritDepths SPIRITDEPTHS-010` → OK
+- 새 발견: 없음. 남은 경고 W-1·W-3·W-4·W-8(문서/계약 갱신)은 1차 리뷰대로 Orchestrator → architect 몫이며 이 수정과 무관.
+- 다음 단계: verification에 `qa` 있음 → QA. `result.qa`(fail)는 QA 재검에서 갱신.

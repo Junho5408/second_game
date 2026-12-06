@@ -6,7 +6,7 @@
 > **계약 동기화 6(SPIRITDEPTHS-036)**: §1.4 알려진 위반 삭제(SPIRITDEPTHS-033이 고침)·033 시험 훅·지형 변경 규칙(AD-50), §1.9 막힌 칸 스냅숏 예외(AD-50), §2 W-03에 `Assert.GreaterOrEqual`·`LessOrEqual`(AD-51).
 > **계약 동기화 7(SPIRITDEPTHS-039)**: §1.4 믿을 수 없는 입력(저장 파일) 처리 규칙(P10, AD-54), §2 W-03 "목록에 없는 것은 금지"와 `Assert.IsInstanceOf` 대체(리뷰 037 W-5 — SPIRITDEPTHS-038이 고침).
 > **계약 동기화 8(SPIRITDEPTHS-042)**: §1.4 믿을 수 없는 입력 규칙에 "디코드된 저장도 바로 시작하지 않는다"(AD-57)와 "복원 중 규칙 실행 금지의 유일한 예외"를, §2에 Sim 시험의 분류별 시간 예산(AD-59)을 더했다.
-> **계약 동기화 9(SPIRITDEPTHS-046)**: §3 이미 있는 Runtime 이름이 `UnityEngine` 이름과 부딪힐 때의 별칭 규칙(`CursorMode`, 빌드 보고 017 BUG-1, CI 47705269419)과 금지 이름 목록 확장, UI 관례에 화면 버튼의 모달 게이팅(AD-65)·아이콘 그림(`UiItem.Sprite`, AD-62), §4 PlayMode 시험의 선제 별칭(리뷰 017 W4-2).
+> **계약 동기화 9(SPIRITDEPTHS-046)**: §3 이미 있는 Runtime 이름이 `UnityEngine` 이름과 부딪힐 때의 별칭 규칙(`CursorMode`, 빌드 보고 017 BUG-1, CI 47705269419)과 금지 이름 목록 확장, UI 관례에 화면 버튼의 모달 게이팅(AD-65)·아이콘 그림(`UiItem.Sprite`, AD-62), Unity 객체에 `??`·`?.` 금지(리뷰 046 W-6), §4 PlayMode 시험의 선제 별칭(리뷰 017 W4-2).
 
 ## 1. Core (`Assets/Game/Core/`)
 
@@ -121,7 +121,7 @@
 - 소리: `AudioSource`는 `SoundBoard`만 만든다. 소리 실패(장치 없음·합성 예외)는 조용히 무음으로(경고 한 번).
 - 로그: 정상 경로에서 `Debug.LogError`/`LogException` 금지(PlayMode 시험이 실패함). 대체 경로(글꼴·그림 없음, 화면 미설치 임시 진입)는 경고 한 번. `ShotTour`는 `[ShotTour]` 접두 로그 한 줄씩(디버그 도구 예외).
 - 저장: `FileSaveStore`만 파일을 쓴다(쓰기 순서·`.bak` 복구 ARCHITECTURE §8, AD-34). 입출력 예외는 `FileSaveStore` 안에서 경고 한 번으로 끝내고 위로 던지지 않는다. 에디터 기본 루트는 `temporaryCachePath/EditorSave`(AD-24).
-- Unity 객체 null 검사는 `!= null`(가짜 null). public 프로퍼티는 진짜 null로 정규화.
+- Unity 객체 null 검사는 `!= null`(가짜 null). public 프로퍼티는 진짜 null로 정규화. 새 코드는 `UnityEngine.Object`(Sprite·Texture2D·GameObject·컴포넌트 등)에 `??`·`?.`·`is null`을 쓰지 않는다(리뷰 046 W-6) — 이 연산자는 Unity의 `==` 재정의를 거치지 않아 파괴된 객체를 살아 있는 것으로 본다. `a != null ? a : b`로 쓴다(예: `UiRoot.IconOf`, AD-62).
 
 ## 4. PlayMode 시험 (`Assets/Game/Tests/PlayMode/`)
 

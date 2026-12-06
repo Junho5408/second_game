@@ -71,3 +71,4 @@
 | 2026-12-06 | AD-44: PickWanderGoal 규칙(닿는 바닥 전체 중 균등) 유지 — 탐색 한도·A* 없음. §11 예산(Debug, 야생 10·동료 2, ≤0.2 ms/걸음)은 **재정의하지 않음**: 모두 깬 Debug가 지금 0.2~0.39 ms로 초과함을 기록하고, 행동 동일(바이트 단위)한 성능 후속 SPIRITDEPTHS-033을 연다(먼 목표 BFS → 재선택 비용 순). 부족하면 배회 재선택 빈도(AD-08/R-017)는 game-designer 검토 | 리뷰 032 F-1·F-2: 기준 조건을 바꿔 통과시키는 것은 목표 이동 | Orchestrator |
 | 2026-12-06 | ExpGainedEvent.ExpAfter = 레벨업·동료 상한 적용 전 값(최대 레벨이면 0)을 계약으로 확정(AD-46 ③) | 리뷰 010 W-8, QA 010 관찰 | architect + Orchestrator |
 | 2026-12-06 | IC-17 MediaException.SpriteId 이름 유지(그림이 아닌 소리 ID에도 쓰이나 이름 변경 비용 > 이득) | 계약 동기화 5(032) | architect |
+| 2026-12-06 | AD-44 후속 ①②(SPIRITDEPTHS-033) 완료: 야생 StepToward 막힘 칸 스냅숏 + 배회 후보 걷기 성분 캐시(grid 객체·TileGrid.Version 키). 모두 깬 Debug 걸음당 ≤0.2 ms(부하 시 0.21 1회), 행동 바이트 동일(c59a1cd 기준값 20시드×2000걸음). 규칙·재선택 빈도(③)는 바꾸지 않음. 불변식: 지형 변경은 반드시 TileGrid.SetTile(Version 증가) | 리뷰 033 APPROVED_WITH_WARNINGS | Orchestrator |

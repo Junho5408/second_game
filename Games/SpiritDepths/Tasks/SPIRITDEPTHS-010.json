@@ -19,14 +19,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Inventory/"
   ],
   "notes": [
-    "P08 implemented: verify_core PASS 2081/2081, check_meta OK, check_scope OK. Open: StatusEffectTests.cs _Part comment (review 007 W-5) is outside scope; Recruit uses Ai.Perception (earlier module); Identification category word derived from item names (no Korean literals)."
+    "P08 implemented: verify_core PASS 2081/2081, check_meta OK, check_scope OK. Open: StatusEffectTests.cs _Part comment (review 007 W-5) is outside scope; Recruit uses Ai.Perception (earlier module); Identification category word derived from item names (no Korean literals).",
+    "review APPROVED_WITH_WARNINGS: Reports/review/SPIRITDEPTHS-010.md (W-1 deps doc, W-2 dazed/icebound chance tests, W-5 TraitFleeUsed, contract updates x4)"
   ],
   "priority": "high",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "QA",
   "task_id": "SPIRITDEPTHS-010",
   "title": "P08 성장·영입·가방 명령·식별",
   "verification": [

@@ -19,15 +19,19 @@
     "review: CHANGES_REQUESTED — R1 respawn unreachable cells (R-021), R2 FloorConstraints negative tests/independent R-020 checks, R3 late-failure rollback test, R4 respawn filter tests; see Reports/review/SPIRITDEPTHS-009.md",
     "fix pass 1: R1 (follow R-021 letter: unreachable cells are candidates) + R2..R4 + W1..W4",
     "Fix pass 1: R1–R4, W2–W4 fixed (W1 kept per Orchestrator). verify_core PASS 1294/1294, Sim 13/13. New: corner-door fix found by the independent R-020 checker.",
-    "re-review: APPROVED_WITH_WARNINGS — R1–R4, W2–W4 resolved (11 mutations all caught); W1/X-01 IC-07 RoomTypeId contract update + DECISIONS entry needed before P10; see Reports/review/SPIRITDEPTHS-009.md"
+    "re-review: APPROVED_WITH_WARNINGS — R1–R4, W2–W4 resolved (11 mutations all caught); W1/X-01 IC-07 RoomTypeId contract update + DECISIONS entry needed before P10; see Reports/review/SPIRITDEPTHS-009.md",
+    "qa: PASS (cloud) — 40 new QA tests + 2 Sim (seeds 1..2000 × floors 1..10, 0 exceptions, 0 R-020 violations by QA's independent checker); verify_core 1339/1339, Sim 15/15; no defects; see Reports/qa/SPIRITDEPTHS-009.md"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
-    "review": "pass"
+    "qa": "pass",
+    "review": "pass",
+    "unity-compile": "pending",
+    "unity-editmode": "pending"
   },
   "retry_count": 1,
-  "status": "QA",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-009",
   "title": "P07 던전 생성·런 준비·출현 덱·재출현",
   "verification": [

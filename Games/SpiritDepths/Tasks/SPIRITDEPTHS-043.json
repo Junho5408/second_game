@@ -1,0 +1,27 @@
+{
+  "acceptance_criteria": [
+    "Concrete tuning values with rationale recorded in CONTENT §13.3 (or a new §13.4 balance log) and a data change list for content-designer",
+    "§13.2 updated with rule 9 and the knot preference rule, matching the implemented bot",
+    "Estimated BalanceReport from a scratch experiment included in the report (not binding)"
+  ],
+  "agent": "game-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-013"
+  ],
+  "description": "Input: P11 BalanceReport (Reports/review/SPIRITDEPTHS-013.md and task notes; run it yourself: dotnet test Games/SpiritDepths/Core.Tests --filter 'TestCategory=Sim&FullyQualifiedName~Bot' prints the report). Out of target: win rate 4.4% (20-40%), floor-5 reach 6.7% (>=75%), floor-1 death share 83.9% (<=25%), dim-without-fruit 4.4% (25-60%). In target: boss1 win 93%, times, entry levels, allies, light. Cause traced by reviewer: a lone Lv1 starter (20-25 HP) takes 7-14 per wild hit; several wilds wake. Decide the tuning (CONTENT §13.3 knobs: wild level/stat correction per floor, initial wild count/awake ratio, starter HP/def, early dews, etc.) as concrete values in Docs/design (CONTENT_SPECS / GAME_RULES), keeping the 5-element ring, 10 floors, ~30 min runs. Prefer few knobs, floor-1/2 focused, so later floors that are in target stay in target. Also codify DECISIONS 2026-12-06 bot items into §13.2: rule 9 fallback (one Move along walking path that may cross revealed traps/unused springs, else Search) and the knot preference order rule. Output a precise data change list for content-designer (file, id, field, old->new). You may experiment on a scratch copy of the repo to estimate effects, but commit only Docs/design.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/design/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-043",
+  "title": "밸런스 1차: 기준 봇 측정(승률 4.4%·1층 사망 84%)으로 §13.3 조정값 결정 + §13.2 봇 문구 갱신",
+  "verification": [
+    "review"
+  ]
+}

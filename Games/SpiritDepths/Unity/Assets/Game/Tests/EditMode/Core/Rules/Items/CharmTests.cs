@@ -258,8 +258,9 @@ namespace SpiritDepths.Tests.Rules.Items
             Assert.GreaterOrEqual(changed, 0, "TileChanged for the secret door");
             Assert.AreEqual(Tile.Door, ((TileChangedEvent)rule[changed]).NewTile);
             Assert.Less(changed + 1, rule.Count);
-            Assert.IsInstanceOf<SecretDoorRevealedEvent>(rule[changed + 1], "SecretDoorRevealed right after its TileChanged");
-            Assert.AreEqual(new Pos(16, 5), ((SecretDoorRevealedEvent)rule[changed + 1]).Cell);
+            var revealed = rule[changed + 1] as SecretDoorRevealedEvent;
+            Assert.IsNotNull(revealed, "SecretDoorRevealed right after its TileChanged");
+            Assert.AreEqual(new Pos(16, 5), revealed.Cell);
             Assert.IsTrue(w.Floor.TrapAt(new Pos(12, 7)).Hidden);
             Assert.AreEqual("glow_fruit", w.Floor.RememberedTopItem[g.Index(new Pos(14, 8))]);
             Assert.AreEqual(1, Of<MapRevealedEvent>(r.Events).Count);

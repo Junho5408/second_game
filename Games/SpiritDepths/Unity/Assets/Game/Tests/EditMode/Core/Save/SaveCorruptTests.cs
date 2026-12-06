@@ -202,6 +202,54 @@ namespace SpiritDepths.Tests.Save
             AssertCorrupt(EditedSave(Rich(), path, raw), path + " = " + raw);
         }
 
+        // ---- review 012 R-1: the floor size is checked before anything is allocated ----
+
+        private static string FloorShaped(int width, int height, string row, int rows)
+        {
+            var r = new System.Text.StringBuilder("[");
+            var m = new System.Text.StringBuilder("[");
+            for (int i = 0; i < rows; i++)
+            {
+                r.Append(i == 0 ? "'" : ",'").Append(row).Append('\'');
+                m.Append(i == 0 ? "'" : ",'").Append(new string('0', row.Length)).Append('\'');
+            }
+            r.Append(']');
+            m.Append(']');
+            string json = EditedSave(Rich(), "floor.width", width.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            json = JsonEdit.Set(json, "world.floor.height", height.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            json = JsonEdit.Set(json, "world.floor.tiles", r.ToString());
+            return JsonEdit.Set(json, "world.floor.remembered", m.ToString());
+        }
+
+        [Test]
+        public void R1_HugeWidthWithAShortRowIsCorruptWithoutAllocating()
+        {
+            AssertCorrupt(FloorShaped(int.MaxValue, 1, "#", 1), "width int.MaxValue");
+            AssertCorrupt(FloorShaped(1000000000, 2, "##", 2), "width 1e9");
+        }
+
+        [Test]
+        public void R1_FloorLargerThanAnyContentFloorIsCorrupt()
+        {
+            int maxW = Db.Layout.MapWidth, maxH = Db.Layout.MapHeight;
+            foreach (var boss in Db.Bosses)
+            {
+                maxH = System.Math.Max(maxH, boss.MapRows.Count);
+                foreach (string row in boss.MapRows) maxW = System.Math.Max(maxW, row.Length);
+            }
+            LoadResult largest = Load(FloorShaped(maxW, maxH, new string('.', maxW), maxH));
+            Assert.IsTrue(largest.Ok, "the largest content floor loads: " + largest.Message);
+            AssertCorrupt(FloorShaped(maxW + 1, maxH, new string('.', maxW + 1), maxH), "one column too wide");
+            AssertCorrupt(FloorShaped(maxW, maxH + 1, new string('.', maxW), maxH + 1), "one row too high");
+        }
+
+        [Test]
+        public void R1_RememberedRowsAreCheckedLikeTheTiles()
+        {
+            AssertCorrupt(EditedSave(Rich(), "floor.remembered[5]", "'000000'"), "short remembered row");
+            AssertCorrupt(RemovedSave(Rich(), "floor.remembered[5]"), "missing remembered row");
+        }
+
         [Test]
         public void W02_NullWhereDs20AllowsNoneIsCorrupt()
         {

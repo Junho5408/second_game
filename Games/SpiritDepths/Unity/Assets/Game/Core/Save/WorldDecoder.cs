@@ -89,10 +89,20 @@ namespace SpiritDepths.Core.Save
         private sealed class Reader
         {
             private readonly ContentDb _db;
+            private readonly int _maxWidth;
+            private readonly int _maxHeight;
 
             internal Reader(ContentDb db)
             {
                 _db = db;
+                // The largest floor the game makes: the generator's layout size or a boss map (review 012 R-1).
+                _maxWidth = db.Layout.MapWidth;
+                _maxHeight = db.Layout.MapHeight;
+                foreach (BossDef boss in db.Bosses)
+                {
+                    _maxHeight = Math.Max(_maxHeight, boss.MapRows.Count);
+                    foreach (string row in boss.MapRows) _maxWidth = Math.Max(_maxWidth, row.Length);
+                }
             }
 
             internal World Read(JsonValue root, RuleSet rules)
@@ -304,17 +314,26 @@ namespace SpiritDepths.Core.Save
 
             private FloorState ReadFloor(JsonValue f)
             {
+                // Review 012 R-1: the size and every row are checked before anything width × height is allocated.
                 int width = IntAtLeast(f, "width", 1);
                 int height = IntAtLeast(f, "height", 1);
+                if (width > _maxWidth) throw Bad(f, "width", width + " is wider than any floor (" + _maxWidth + ")");
+                if (height > _maxHeight) throw Bad(f, "height", height + " is higher than any floor (" + _maxHeight + ")");
                 IReadOnlyList<JsonValue> tiles = Arr(f, "tiles");
                 IReadOnlyList<JsonValue> remembered = Arr(f, "remembered");
                 if (tiles.Count != height) throw Bad(f, "tiles", "expected " + height + " rows");
                 if (remembered.Count != height) throw Bad(f, "remembered", "expected " + height + " rows");
-                var grid = new TileGrid(width, height, Tile.Wall);
                 for (int y = 0; y < height; y++)
                 {
                     string row = AsStr(tiles[y], f, "tiles");
                     if (row.Length != width) throw Bad(f, "tiles", "row " + y + " has " + row.Length + " letters, expected " + width);
+                    string mem = AsStr(remembered[y], f, "remembered");
+                    if (mem.Length != width) throw Bad(f, "remembered", "row " + y + " has " + mem.Length + " letters, expected " + width);
+                }
+                var grid = new TileGrid(width, height, Tile.Wall);
+                for (int y = 0; y < height; y++)
+                {
+                    string row = tiles[y].AsString;
                     for (int x = 0; x < width; x++) grid.SetTile(new Pos(x, y), TileOf(row[x], f, "tiles"));
                 }
                 var floor = new FloorState(IntAtLeast(f, "number", 0), Region(f, "region"), EnumOf<FloorKind>(f, "kind"), grid)
@@ -323,8 +342,7 @@ namespace SpiritDepths.Core.Save
                 };
                 for (int y = 0; y < height; y++)
                 {
-                    string row = AsStr(remembered[y], f, "remembered");
-                    if (row.Length != width) throw Bad(f, "remembered", "row " + y + " has " + row.Length + " letters, expected " + width);
+                    string row = remembered[y].AsString;
                     for (int x = 0; x < width; x++)
                     {
                         if (row[x] == '1') floor.SetRemembered(new Pos(x, y), true);

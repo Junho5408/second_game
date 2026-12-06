@@ -24,8 +24,8 @@
   "result": {
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-032",
   "title": "계약 동기화 5: P14·P08·성능 인덱스·028 후속을 계약에 반영 + PickWanderGoal 탐색 한도 결정",
   "verification": [

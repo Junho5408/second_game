@@ -22,7 +22,7 @@
   "priority": "low",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-041",
   "title": "엔진 포화: 편집된 저장의 카운터·능력치 넘침 방지 (040 후속)",
   "verification": [

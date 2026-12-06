@@ -30,7 +30,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-017",
   "title": "P15 창·모달·커서·정보 패널·메뉴·설정·가이드 알림·보스 막대",
   "verification": [

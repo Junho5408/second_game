@@ -24,12 +24,10 @@ namespace SpiritDepths.Tests.Session
         private static ScenarioBuilder Base(int hp)
         {
             var b = new ScenarioBuilder(TestContent.Db);
-            b.RoomKnown(5, 3);
+            b.RoomKnown(5, 3).Spring((3, 2));
             b.Hero("sparknut", 1, 1, 2).Hp(hp);
             return b;
         }
-
-        private static void Spring(GameSession s, Pos cell) => s.World.Floor.Grid.SetTile(cell, Tile.Spring);
 
         /// <summary>Runs a Travel to the end. Returns the hero's step cells; <paramref name="last"/> = the final result.</summary>
         private static List<Pos> Travel(GameSession s, Pos dest, out StepResult last)
@@ -68,7 +66,6 @@ namespace SpiritDepths.Tests.Session
         public void F023_AC14_ad_TravelGoesAroundTheSpringWhateverTheHp(int hp)
         {
             GameSession s = Base(hp).Build();
-            Spring(s, SpringCell);
 
             List<Pos> steps = Travel(s, new Pos(5, 2), out StepResult last);
 
@@ -85,7 +82,6 @@ namespace SpiritDepths.Tests.Session
         public void F023_AC14_b_TheSpringAsTheDestinationIsEnteredAndUsed()
         {
             GameSession s = Base(10).Build();
-            Spring(s, SpringCell);
 
             List<Pos> steps = Travel(s, SpringCell, out StepResult last);
 
@@ -104,7 +100,6 @@ namespace SpiritDepths.Tests.Session
         {
             ScenarioBuilder b = Base(10).Wall((3, 1), (3, 3));
             GameSession s = b.Build();
-            Spring(s, SpringCell);
             string before = s.Fingerprint();
 
             StepResult r = s.Submit(Command.Travel(new Pos(5, 2)));
@@ -121,8 +116,11 @@ namespace SpiritDepths.Tests.Session
         [Test]
         public void F023_AC14_e_ADriedSpringIsOrdinaryFloor()
         {
-            GameSession s = Base(10).Build();
-            s.World.Floor.Grid.SetTile(SpringCell, Tile.SpringDry);
+            var b = new ScenarioBuilder(TestContent.Db);
+            b.RoomKnown(5, 3);
+            b.Hero("sparknut", 1, 1, 2).Hp(10);
+            GameSession s = b.Build();
+            s.World.Floor.Grid.SetTile(SpringCell, Tile.SpringDry); // no builder notation for a dried spring
 
             List<Pos> steps = Travel(s, new Pos(5, 2), out StepResult last);
 
@@ -140,11 +138,10 @@ namespace SpiritDepths.Tests.Session
         public void F023_AC14_Cond7_TheSpringAsTheOnlyWayLeftStopsTheTravel()
         {
             var b = new ScenarioBuilder(TestContent.Db);
-            b.RoomKnown(7, 3).Wall((4, 3));
+            b.RoomKnown(7, 3).Wall((4, 3)).Spring((4, 2));
             b.Hero("sparknut", 1, 1, 2).Hp(10);
             GameSession s = b.Build();
             var spring = new Pos(4, 2);
-            Spring(s, spring);
 
             StepResult first = s.Submit(Command.Travel(new Pos(7, 2)));
             Assert.IsTrue(first.Accepted);

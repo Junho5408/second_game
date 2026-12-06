@@ -311,11 +311,11 @@ namespace SpiritDepths.Tests.Save
         public void R2_FloorNumberMustBeAContentFloor()
         {
             AssertCorrupt(EditedSave(Rich(), "floor.number", "0"), "floor 0");
+            string count = Db.Floors.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
             string past = JsonEdit.Set(EditedSave(Rich(), "floor.number", (Db.Floors.Count + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)),
-                "world.run.maxFloor", "99");
+                "world.run.maxFloor", count);
             AssertCorrupt(past, "floor past the last");
-            string last = JsonEdit.Set(EditedSave(Rich(), "floor.number", Db.Floors.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-                "world.run.maxFloor", "99");
+            string last = JsonEdit.Set(EditedSave(Rich(), "floor.number", count), "world.run.maxFloor", count);
             Assert.IsTrue(Load(last).Ok, "the last floor loads");
         }
 
@@ -324,6 +324,139 @@ namespace SpiritDepths.Tests.Save
         {
             AssertCorrupt(EditedSave(Rich(), "run.maxFloor", "0"), "maxFloor 0 on floor 1");
             Assert.IsTrue(Load(EditedSave(Rich(), "run.maxFloor", "1")).Ok, "maxFloor == floor");
+        }
+
+        // ---- DS-20 값 범위 (QA 012 BUG-1..3): rules not covered by Qa012BugReproTests. Rich(): now 12 quarters (3.0 turns). ----
+
+        private static string N(long v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        [TestCase("timeEventsDoneAt", "13", TestName = "Range_TimeEventsDoneAtAfterNow")]
+        [TestCase("nextCreatureId", "0", TestName = "Range_NextCreatureIdZero")]
+        [TestCase("nextCreatureId", "1073741825", TestName = "Range_NextCreatureIdAboveTheCeiling")]
+        [TestCase("log[0].t", "13", TestName = "Range_LogLineAfterNow")]
+        [TestCase("floor.arrivalTime", "13", TestName = "Range_ArrivalAfterNow")]
+        [TestCase("pending.item.readAt", "13", TestName = "Range_ReadAtAfterNow")]
+        [TestCase("pending.item.readAt", "-1", TestName = "Range_ReadAtNegative")]
+        [TestCase("creatures[0].exp", "20", TestName = "Range_ExpReachingTheNextLevel")] // hero Lv 3: need(3) = 5 × (3 + 1)
+        [TestCase("creatures[0].dazeImmuneFrom", "13", TestName = "Range_DazeImmunityAfterNow")]
+        [TestCase("creatures[0].bossPhase", "1", TestName = "Range_PhaseOfANonBoss")]
+        [TestCase("creatures[0].perm[1]", "-1", TestName = "Range_NegativePermAtk")]
+        [TestCase("creatures[0].perm[2]", "-1", TestName = "Range_NegativePermDef")]
+        [TestCase("creatures[0].level", "0", TestName = "Range_LevelZero")]
+        [TestCase("creatures[2].cooldowns[0][1]", "12", TestName = "Range_CooldownAlreadyOver")]
+        [TestCase("creatures[2].statuses[0].at", "13", TestName = "Range_StatusAppliedAfterNow")]
+        [TestCase("creatures[2].statuses[0].at", "-1", TestName = "Range_StatusAppliedBeforeTimeZero")]
+        [TestCase("creatures[2].statuses[0].dur", "2147483647", TestName = "Range_StatusEndOverflows")]
+        [TestCase("gen.guarantees[0].remaining", "3", TestName = "Range_GuaranteeAboveTheBundle")] // bundle 0 has 2 dew_sturdy
+        [TestCase("gen.lampFloor", "5", TestName = "Range_LampOnABossFloor")]
+        [TestCase("floor.spawnDeck.draws", "1", TestName = "Range_DeckDrawsWithoutTakenCards")]
+        [TestCase("floor.spawnDeck.refills", "1", TestName = "Range_DeckRefillsWithoutDraws")]
+        public void Range_ValueOutsideItsRuleRangeIsCorrupt(string path, string raw)
+        {
+            AssertCorrupt(EditedSave(Rich(), path, raw), path + " = " + raw);
+        }
+
+        [Test]
+        public void Range_ContentDerivedLimits()
+        {
+            int stackMax = Db.Item("dew_heal").StackMax;
+            Assert.IsTrue(Load(EditedSave(Rich(), "bag[0].count", N(stackMax))).Ok, "a full stack loads");
+            AssertCorrupt(EditedSave(Rich(), "bag[0].count", N(stackMax + 1)), "bag stack above stackMax");
+
+            int light = System.Math.Max(Db.Balance.Get("lightMax"), Db.Balance.Get("lightStart"));
+            Assert.IsTrue(Load(EditedSave(Rich(), "light", N(light))).Ok, "full light loads");
+            Assert.IsTrue(Load(EditedSave(Rich(), "light", "0")).Ok, "light out loads");
+
+            int unseen = Db.Balance.Get("focusUnseenTurns");
+            Assert.IsTrue(Load(EditedSave(Rich(), "party.focusUnseen", N(unseen - 1))).Ok, "one unseen turn before the release loads");
+            AssertCorrupt(EditedSave(Rich(), "party.focusUnseen", N(unseen)), "FocusPhase would have released the focus");
+
+            int waits = Db.Balance.Get("investigateWaits");
+            Assert.IsTrue(Load(EditedSave(Rich(), "creatures[2].investigateWaits", N(waits))).Ok, "waits counted up to the limit load");
+            AssertCorrupt(EditedSave(Rich(), "creatures[2].investigateWaits", N(waits + 1)), "waits past the limit");
+
+            long flee = 12 + 4L * Db.Balance.Get("traitFleeTurns");
+            Assert.IsTrue(Load(EditedSave(Rich(), "creatures[2].fleeUntil", N(flee))).Ok, "a flee started now loads");
+            Assert.IsTrue(Load(EditedSave(Rich(), "creatures[2].fleeUntil", "0")).Ok, "a flee that is over loads (the brain clears it)");
+            AssertCorrupt(EditedSave(Rich(), "creatures[2].fleeUntil", N(flee + 1)), "a flee longer than traitFleeTurns");
+
+            int maxLevel = Db.Progression.MaxLevel;
+            string top = JsonEdit.Set(EditedSave(Rich(), "creatures[0].level", N(maxLevel)), "world.creatures[0].exp", "0");
+            Assert.IsTrue(Load(top).Ok, "the hero at the maximum level loads");
+            Assert.IsTrue(Load(EditedSave(Rich(), "creatures[0].exp", N(Db.NeedExp(3) - 1))).Ok, "need − 1 (the ally cap) loads");
+
+            Assert.IsTrue(Load(EditedSave(Rich(), "gen.lampFloor", "0")).Ok, "no lamp floor chosen loads");
+            Assert.IsTrue(Load(EditedSave(Rich(), "nextCreatureId", N(1 << 30))).Ok, "the id ceiling itself loads");
+        }
+
+        [Test]
+        public void Range_BossPhaseFollowsTheSpecies()
+        {
+            // The wild #3 as a moundmother boss (two phases): 1 and 2 load, 0 and 3 do not.
+            string boss = JsonEdit.Set(JsonEdit.Set(EditedSave(Rich(), "creatures[2].species", "'moundmother'"), "world.creatures[2].boss", "true"),
+                "world.creatures[2].bossPhase", "1");
+            Assert.IsTrue(Load(boss).Ok, "phase 1: " + Load(boss).Message);
+            Assert.IsTrue(Load(JsonEdit.Set(boss, "world.creatures[2].bossPhase", "2")).Ok, "phase 2");
+            AssertCorrupt(JsonEdit.Set(boss, "world.creatures[2].bossPhase", "0"), "a boss without a phase");
+            AssertCorrupt(JsonEdit.Set(boss, "world.creatures[2].bossPhase", "3"), "a third phase");
+        }
+
+        [Test]
+        public void Range_ConsistentDeckCountersLoad()
+        {
+            // spawnDeck = [clodpup ×1, frostcap ×2]: two cards taken = draws 2; one full cycle more = draws 5, refills 1.
+            string taken = JsonEdit.Set(JsonEdit.Set(EditedSave(Rich(), "floor.spawnDeck.cards[1][2]", "0"), "world.floor.spawnDeck.draws", "2"),
+                "world.floor.spawnDeck.refills", "0");
+            Assert.IsTrue(Load(taken).Ok, Load(taken).Message);
+            string cycled = JsonEdit.Set(JsonEdit.Set(taken, "world.floor.spawnDeck.draws", "5"), "world.floor.spawnDeck.refills", "1");
+            Assert.IsTrue(Load(cycled).Ok, Load(cycled).Message);
+            AssertCorrupt(JsonEdit.Set(taken, "world.floor.spawnDeck.draws", "3"), "one draw too many");
+        }
+
+        [Test]
+        public void Range_TheNextTimeEventIsNeverBeforeNow()
+        {
+            // TurnEngine runs every time event before an action at the same or a later time. now = 12.
+            Assert.IsTrue(Load(EditedSave(Rich(), "timeEventsDoneAt", "9")).Ok, "events done at 2.25: the next whole turn 3.0 is now");
+            AssertCorrupt(EditedSave(Rich(), "timeEventsDoneAt", "4"), "the whole turn 2.0 was never processed");
+            // A status ending at 2.5 (applied 0.5, 2 turns) lies between events done at 2.25 and now 3.0.
+            string status = JsonEdit.Set(JsonEdit.Set(EditedSave(Rich(), "timeEventsDoneAt", "9"), "world.creatures[2].statuses[0].at", "2"),
+                "world.creatures[2].statuses[0].dur", "2");
+            AssertCorrupt(status, "status end 2.5 before now");
+            Assert.IsTrue(Load(JsonEdit.Set(status, "world.creatures[2].statuses[0].dur", "3")).Ok, "status end 3.5 after now");
+            // An ended run is never advanced: only the plain ranges apply.
+            Assert.IsTrue(Load(JsonEdit.Set(EditedSave(Rich(), "timeEventsDoneAt", "4"), "world.run.result", "'defeat'")).Ok, "ended run");
+        }
+
+        [Test]
+        public void Range_StatesTheRulesProduceLoad()
+        {
+            // Fields left unchecked or checked loosely on purpose (DS-20 값 범위 "검사하지 않음"): each of these is a state the
+            // engine (or its test hooks) can make.
+            Assert.IsTrue(Load(EditedSave(Rich(), "creatures[1].hp", "999")).Ok, "HP above max HP (max HP can drop without cutting HP)");
+            Assert.IsTrue(Load(EditedSave(Rich(), "floor.piles[0].stacks[0].count", "99")).Ok, "a floor stack above stackMax (piles merge)");
+            Assert.IsTrue(Load(EditedSave(Rich(), "creatures[0].perm[0]", "60")).Ok, "large permanent boosts");
+            Assert.IsTrue(Load(EditedSave(Rich(), "creatures[2].next", "100000")).Ok, "a far next action");
+            Assert.IsTrue(Load(EditedSave(Rich(), "creatures[2].cooldowns[0][1]", "100000")).Ok, "a long cooldown (test hooks set any)");
+            Assert.IsTrue(Load(EditedSave(Rich(), "floor.initialWilds", "50")).Ok, "initialWilds is compared only");
+            Assert.IsTrue(Load(EditedSave(Rich(), "floor.respawnsDone", "100000")).Ok, "respawns are unbounded over time");
+        }
+
+        [Test]
+        public void Range_LevelAboveMaxAndHugeLevelAreCorruptThroughTheHost()
+        {
+            // QA 012 BUG-1 through GameHost on the Rich() save: Corrupt, nothing thrown, the save kept.
+            foreach (string level in new[] { N(Db.Progression.MaxLevel + 1), "2147483647" })
+            {
+                string json = EditedSave(Rich(), "creatures[2].level", level);
+                var store = new MemorySaveStore();
+                store.WriteRun(json);
+                var h = new GameHost(Db, store, DefaultRules);
+                LoadResult r = h.ContinueRun();
+                Assert.AreEqual(LoadError.Corrupt, r.Error, level);
+                Assert.IsNull(h.Session, level);
+                Assert.AreEqual(json, store.ReadRun(), level);
+            }
         }
 
         // ---- review 012 R-1: the floor size is checked before anything is allocated ----

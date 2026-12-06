@@ -101,6 +101,17 @@ namespace SpiritDepths.Core.Save
             return n;
         }
 
+        /// <summary>An integer in <paramref name="min"/>..<paramref name="max"/> (both inclusive).</summary>
+        internal static int IntIn(JsonValue obj, string key, int min, int max) => InRange(Int(obj, key), min, max, obj, key);
+
+        /// <summary><paramref name="n"/> itself when it lies in <paramref name="min"/>..<paramref name="max"/>; otherwise
+        /// <see cref="FormatException"/> at <paramref name="at"/>.<paramref name="key"/>.</summary>
+        internal static int InRange(int n, int min, int max, JsonValue at, string key)
+        {
+            if (n < min || n > max) throw Bad(at, key, "must be " + min + ".." + max + " (was " + n + ")");
+            return n;
+        }
+
         internal static bool Bool(JsonValue obj, string key)
         {
             JsonValue v = Member(obj, key);

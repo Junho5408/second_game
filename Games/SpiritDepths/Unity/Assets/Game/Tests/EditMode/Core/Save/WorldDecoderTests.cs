@@ -87,7 +87,7 @@ namespace SpiritDepths.Tests.Save
             w.Run.DeathCause = "그을음";
             w.Pending.Item = new ItemChoice("charm_temper", new[] { ChoiceRef.Creature(2), ChoiceRef.ItemKind("dew_heal") }, GameTime.FromTurns(3));
             w.Get(3).FleeUntil = GameTime.FromTurns(11);
-            w.Get(3).DazeImmuneFrom = GameTime.FromTurns(9);
+            w.Get(3).DazeImmuneFrom = GameTime.FromDouble(2.5); // set when a daze ends: never after now (DS-20 값 범위)
             w.Get(3).TraitFleeUsed = true;
             w.Get(3).ForcedMoveId = "snow_lull";
             w.Get(3).InvestigateWaits = 2;
@@ -143,7 +143,7 @@ namespace SpiritDepths.Tests.Save
             Assert.AreEqual(new Pos(2, 2), wild.AiGoal);
             Assert.AreEqual(new Pos(3, 2), wild.LastSeen);
             Assert.AreEqual(GameTime.FromTurns(11), wild.FleeUntil);
-            Assert.AreEqual(GameTime.FromTurns(9), wild.DazeImmuneFrom);
+            Assert.AreEqual(GameTime.FromDouble(2.5), wild.DazeImmuneFrom);
             Assert.IsTrue(wild.TraitFleeUsed);
             Assert.AreEqual("snow_lull", wild.ForcedMoveId);
             Assert.AreEqual(2, wild.InvestigateWaits);
@@ -261,7 +261,15 @@ namespace SpiritDepths.Tests.Save
             { "run.cause", w => w.Run.DeathCause = "그을음" },
             { "run.maxFloor", w => w.Run.MaxFloorReached = 3 },
             { "run.finalAllies", w => w.Run.SetFinalAllies(new[] { "clodpup", "puddlit" }) },
-            { "now", w => w.SetNow(GameTime.FromDouble(2.75)) }, // not later than the creatures' next action (R-2)
+            { "now", w =>
+            {
+                // Not later than the creatures' next action (R-2); the event clock and the pending charm's readAt are never
+                // after now (DS-20 값 범위), so they move with it.
+                GameTime t = GameTime.FromDouble(2.75);
+                w.SetNow(t);
+                w.SetTimeEventsDoneAt(t);
+                w.Pending.Item = new ItemChoice("charm_temper", new[] { ChoiceRef.Creature(1), ChoiceRef.ItemKind("dew_heal") }, t);
+            } },
             { "timeEventsDoneAt", w => w.SetTimeEventsDoneAt(GameTime.FromTurns(2)) },
             { "nextCreatureId", w => w.SetNextCreatureId(10) },
             { "progress", w => w.Progress.Below(10) },
@@ -278,24 +286,24 @@ namespace SpiritDepths.Tests.Save
             { "identify.assigned", w => w.Identify.Assign("dew_heal", "blue") },
             { "identify.identified", w => w.Identify.Identify("dew_heal") },
             { "gen.roomDecks", w => w.Gen.RoomDecks["moss"].Draw(OwnStream()) },
-            { "gen.roomDecks.remaining", w => Tweak(w.Gen.RoomDecks["moss"], -1, 0, 0) },
+            { "gen.roomDecks.remaining", w => Tweak(w.Gen.RoomDecks["moss"], -1, 1, 0) },
             { "gen.specialDeck", w => w.Gen.SpecialRoomDeck = null },
             { "gen.specialDeck.refills", w => w.Gen.SpecialRoomDeck.Draw(OwnStream()) },
             { "gen.trapDecks", w => w.Gen.SetTrapDeck("kiln", MakeDeck("trap_bog")) },
             { "gen.genDecks.category", w => w.Gen.GenDecks.Category.Draw(OwnStream()) },
             { "gen.genDecks.kinds", w => w.Gen.GenDecks.SetKind(ItemCategory.Charm, MakeDeck("charm_map")) },
-            { "gen.genDecks.kinds.draws", w => Tweak(w.Gen.GenDecks.Kinds[ItemCategory.Dew], 0, 1, 0) },
+            { "gen.genDecks.kinds.draws", w => w.Gen.GenDecks.Kinds[ItemCategory.Dew].Draw(OwnStream()) },
             { "gen.guarantees", w => w.Gen.SetGuarantee(0, "dew_sturdy", 1) },
             { "gen.lampFloor", w => w.Gen.LampFloor = 4 },
             { "gen.lampPlaced", w => w.Gen.LampPlaced = true },
             { "dropDecks.category", w => w.DropDecks.Category.Draw(OwnStream()) },
             { "dropDecks.kinds", w => w.DropDecks.SetKind(ItemCategory.Charm, null) },
-            { "dropDecks.kinds.refills", w => Tweak(w.DropDecks.Kinds[ItemCategory.Charm], 0, 0, 1) },
+            { "dropDecks.kinds.refills", w => Tweak(w.DropDecks.Kinds[ItemCategory.Charm], 0, 1, 1) },
             { "pending.learnQueue", w => w.Pending.EnqueueLearn(new LearnRequest(2, "mud_toss")) },
             { "pending.learnWaiting", w => w.Pending.LearnWaiting = true },
             { "pending.item", w => w.Pending.Item = null },
             { "pending.item.readAt", w => w.Pending.Item = new ItemChoice("charm_temper",
-                new[] { ChoiceRef.Creature(1), ChoiceRef.ItemKind("dew_heal") }, GameTime.FromTurns(4)) },
+                new[] { ChoiceRef.Creature(1), ChoiceRef.ItemKind("dew_heal") }, GameTime.FromDouble(2.5)) },
             { "pending.item.candidates", w => w.Pending.Item = new ItemChoice("charm_temper",
                 new[] { ChoiceRef.Creature(1), ChoiceRef.Creature(2) }, GameTime.FromTurns(3)) },
             { "pending.item.item", w => w.Pending.Item = new ItemChoice("charm_identify",
@@ -348,9 +356,9 @@ namespace SpiritDepths.Tests.Save
             { "floor.bossStairs", w => w.Floor.BossStairsCell = new Pos(3, 3) },
             { "floor.spawnDeck", w => w.Floor.SpawnDeck.Draw(OwnStream()) },
             { "floor.spawnDeck.null", w => w.Floor.SpawnDeck = null },
-            { "floor.spawnDeck.remaining", w => Tweak(w.Floor.SpawnDeck, -1, 0, 0) },
-            { "floor.spawnDeck.draws", w => Tweak(w.Floor.SpawnDeck, 0, 1, 0) },
-            { "floor.spawnDeck.refills", w => Tweak(w.Floor.SpawnDeck, 0, 0, 1) },
+            { "floor.spawnDeck.remaining", w => Tweak(w.Floor.SpawnDeck, -1, 1, 0) },
+            { "floor.spawnDeck.draws", w => Tweak(w.Floor.SpawnDeck, -2, 2, 0) },
+            { "floor.spawnDeck.refills", w => Tweak(w.Floor.SpawnDeck, 0, 3, 1) },
             { "floor.initialWilds", w => w.Floor.InitialWildCount = 4 },
             { "floor.arrivalTime", w => w.Floor.ArrivalTime = GameTime.FromTurns(2) },
             { "floor.respawn", w => w.Floor.RespawnEnabled = false },
@@ -381,7 +389,11 @@ namespace SpiritDepths.Tests.Save
                 w.Party.FocusId = null;
             } },
             { "creature.species", w => w.Get(3).SpeciesId = "diverbug" },
-            { "creature.boss", w => w.Get(3).IsBoss = true },
+            { "creature.boss", w =>
+            {
+                w.Get(3).IsBoss = true;
+                w.Get(3).BossPhase = 1; // a boss is always in a phase (DS-20 값 범위)
+            } },
             { "creature.summon", w => w.Get(3).IsSummon = true },
             { "creature.element", w => w.Get(3).ElementId = "fire" },
             { "creature.level", w => w.Get(3).Level = 3 },
@@ -406,7 +418,14 @@ namespace SpiritDepths.Tests.Save
             { "creature.dazeImmuneFrom", w => w.Get(1).DazeImmuneFrom = GameTime.FromTurns(2) },
             { "creature.override", w => w.Get(3).Override = new StatOverride(null, 20, null, null) },
             { "creature.override.slot3", w => w.Get(2).Override = new StatOverride(11, 22, 33, 45) },
-            { "creature.bossPhase", w => w.Get(3).BossPhase = 2 },
+            { "creature.bossPhase", w =>
+            {
+                // Only a boss has a phase, and phase 2 needs a species with two (DS-20 값 범위).
+                Creature c = w.Get(3);
+                c.SpeciesId = "moundmother";
+                c.IsBoss = true;
+                c.BossPhase = 2;
+            } },
             { "creature.forcedMove", w => w.Get(3).ForcedMoveId = "mound_quake" },
             { "creature.ai", w => w.Get(3).Ai = WildAiState.Hunting },
             { "creature.aiGoal", w => w.Get(3).AiGoal = null },

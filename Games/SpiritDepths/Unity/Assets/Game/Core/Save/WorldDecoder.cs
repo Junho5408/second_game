@@ -28,11 +28,22 @@ namespace SpiritDepths.Core.Save
     /// grid; a run in progress on a floor has a hero; the pending item's creature candidates exist; a waiting learn choice
     /// belongs to an existing party member; queued learn members, lastHeroTarget and party.focus are ids that were handed
     /// out (review 012 R-6: a focus may name a creature that is gone until FocusPhase releases it at the next whole time).</para>
+    /// <para>Value ranges (DS-20 "값 범위", QA 012 BUG-1..3): every numeric field is checked against the range the rules can
+    /// produce — never narrower (a legal state must load). Fields without a provable bound are not checked (DS-20 lists them
+    /// with the reason).</para>
     /// <para>Not restored (DS-20 "저장하지 않는 것"): Travel/Rest, test hooks, vision caches, scratch buffers, the deferred-faint
     /// list and the run-end hand-over (always empty between steps). Cooldowns already over at save time were not written.</para>
     /// </summary>
     public static class WorldDecoder
     {
+        /// <summary>
+        /// Largest saved <c>nextCreatureId</c> (DS-20 값 범위, QA 012 BUG-2): 2^30. Creature creation is rate-limited by game
+        /// time (respawns, summon cooldowns, ten generated floors) and game time ends at int.MaxValue quarters, so a run hands
+        /// out far fewer ids than this; the other half of the int range is headroom no step can use up (World.AddCreature
+        /// does not guard the counter).
+        /// </summary>
+        internal const int MaxNextCreatureId = 1 << 30;
+
         /// <summary>db / rules null → <see cref="ArgumentNullException"/>; any problem with <paramref name="world"/> →
         /// <see cref="FormatException"/>.</summary>
         public static World Decode(JsonValue world, ContentDb db, RuleSet rules)
@@ -97,6 +108,8 @@ namespace SpiritDepths.Core.Save
             private readonly ContentDb _db;
             private readonly int _maxWidth;
             private readonly int _maxHeight;
+            private readonly int _maxLevel;
+            private readonly int _maxLight;
 
             internal Reader(ContentDb db)
             {
@@ -109,6 +122,31 @@ namespace SpiritDepths.Core.Save
                     _maxHeight = Math.Max(_maxHeight, boss.MapRows.Count);
                     foreach (string row in boss.MapRows) _maxWidth = Math.Max(_maxWidth, row.Length);
                 }
+                _maxLevel = MaxCreatureLevel(db);
+                _maxLight = Math.Max(db.Balance.Get("lightMax"), db.Balance.Get("lightStart"));
+            }
+
+            /// <summary>
+            /// DS-20 값 범위 <c>level</c>: progression.maxLevel (party members never pass it — GrowthRules, recruit takes
+            /// min(level, hero level)) or the highest level content gives a wild, whichever is larger: floors.json levelMax +
+            /// the largest room levelBonus (nests, vaults), a boss display level, a summon effect level (SpawnRules.CreateWild
+            /// callers). The current content gives 20.
+            /// </summary>
+            private static int MaxCreatureLevel(ContentDb db)
+            {
+                int bonus = 0;
+                foreach (RoomTypeDef r in db.RoomTypes)
+                {
+                    if (r.Params.TryGetValue("levelBonus", out int b)) bonus = Math.Max(bonus, b);
+                }
+                long max = db.Progression.MaxLevel;
+                foreach (FloorDef f in db.Floors) max = Math.Max(max, (long)f.LevelMax + bonus);
+                foreach (SpeciesDef s in db.SpeciesList) max = Math.Max(max, s.BossDisplayLevel);
+                foreach (MoveDef m in db.MoveList)
+                {
+                    foreach (MoveEffectDef e in m.Effects) max = Math.Max(max, e.Level);
+                }
+                return (int)Math.Min(max, int.MaxValue);
             }
 
             internal World Read(JsonValue root, RuleSet rules)
@@ -125,20 +163,22 @@ namespace SpiritDepths.Core.Save
                 if (result == RunResult.Abandon) throw Bad(run, "result", "abandon is never written to a world");
                 w.Run.Result = result;
                 w.Run.DeathCause = StrOrNull(run, "cause");
-                w.Run.MaxFloorReached = IntAtLeast(run, "maxFloor", 0);
+                w.Run.MaxFloorReached = IntIn(run, "maxFloor", 0, _db.Floors.Count);
                 var finalAllies = new List<string>();
                 foreach (JsonValue v in Arr(run, "finalAllies")) finalAllies.Add(SpeciesId(AsStr(v, run, "finalAllies"), run, "finalAllies"));
                 w.Run.SetFinalAllies(finalAllies);
 
-                // 2. scalars
-                w.SetNow(new GameTime(Int(root, "now")));
-                w.SetTimeEventsDoneAt(new GameTime(Int(root, "timeEventsDoneAt")));
+                // 2. scalars (time starts at 0 and never goes back, R-002; light stays in 0..lightMax, R-011)
+                int now = IntAtLeast(root, "now", 0);
+                w.SetNow(new GameTime(now));
+                w.SetTimeEventsDoneAt(new GameTime(IntIn(root, "timeEventsDoneAt", 0, now)));
+                int nextId = IntIn(root, "nextCreatureId", 1, MaxNextCreatureId);
                 JsonValue progress = Obj(root, "progress");
                 ulong state = Hex16(progress, "state");
                 ulong inc = Hex16(progress, "inc");
                 if ((inc & 1UL) == 0) throw Bad(progress, "inc", "must be odd");
                 w.Progress = new RngStream(StreamKind.Progress, new Pcg32(state, inc));
-                w.SetLight(Int(root, "light"));
+                w.SetLight(IntIn(root, "light", 0, _maxLight));
                 w.LastHeroTargetId = IntOrNull(root, "lastHeroTarget");
 
                 // 3. bag, identify
@@ -156,7 +196,7 @@ namespace SpiritDepths.Core.Save
                 JsonValue floor = ObjOrNull(root, "floor");
                 if (floor != null)
                 {
-                    w.SetFloor(ReadFloor(floor));
+                    w.SetFloor(ReadFloor(floor, now));
                     if (w.Run.MaxFloorReached < w.Floor.Number)
                         throw Bad(run, "maxFloor", w.Run.MaxFloorReached + " is below the current floor " + w.Floor.Number);
                 }
@@ -181,19 +221,44 @@ namespace SpiritDepths.Core.Save
                 w.RestoreParty(hero ?? 0, allies);
                 w.Party.Mode = EnumOf<PartyMode>(party, "mode");
                 w.Party.FocusId = IntOrNull(party, "focus");
-                w.Party.FocusUnseenTurns = IntAtLeast(party, "focusUnseen", 0);
-                CheckReferences(w, root, party, Int(root, "nextCreatureId"));
+                // FocusPhase counts unseen whole times and releases the focus when the count reaches focusUnseenTurns.
+                w.Party.FocusUnseenTurns = IntIn(party, "focusUnseen", 0, Math.Max(0, _db.Balance.Get("focusUnseenTurns") - 1));
+                CheckReferences(w, root, party, nextId);
 
-                // 9. log
+                // 9. log (every line carries the time of the event it describes — never after now)
                 foreach (JsonValue l in Arr(root, "log"))
                 {
                     ExpectObject(l, root, "log");
-                    w.Log.Add(new LogLine(new GameTime(Int(l, "t")), Str(l, "text"), EnumOf<LogCategory>(l, "c")));
+                    w.Log.Add(new LogLine(new GameTime(IntIn(l, "t", 0, now)), Str(l, "text"), EnumOf<LogCategory>(l, "c")));
                 }
 
                 // 10. next creature id last (step 7 moved it to the last Id + 1)
-                w.SetNextCreatureId(Int(root, "nextCreatureId"));
+                w.SetNextCreatureId(nextId);
+                CheckClock(w, root, rules);
                 return w;
+            }
+
+            /// <summary>
+            /// DS-20 값 범위 <c>timeEventsDoneAt</c>: TurnEngine runs every time event before an action at the same or a later
+            /// time, so between steps the next event time after timeEventsDoneAt (the next whole turn or an earlier
+            /// <see cref="ITimePhase.NextTime"/>, e.g. a status tick) is never before now — otherwise the first Advance after
+            /// loading throws ("time event before now"). Checked for a run in progress with a hero (the only worlds TurnEngine
+            /// advances).
+            /// </summary>
+            private static void CheckClock(World w, JsonValue root, RuleSet rules)
+            {
+                if (w.Floor == null || w.Run.Result != RunResult.None || w.Hero == null) return;
+                GameTime done = w.TimeEventsDoneAt;
+                GameTime next = GameTime.FromTurns(done.FloorTurns + 1);
+                foreach (ITimePhase phase in rules.TimePhases)
+                {
+                    GameTime? n = phase.NextTime(w, done);
+                    if (!n.HasValue) continue;
+                    if (n.Value <= done) throw Bad(root, "timeEventsDoneAt", phase.GetType().Name + " has an event at " + n.Value + ", not after " + done);
+                    if (n.Value < next) next = n.Value;
+                }
+                if (next < w.Now)
+                    throw Bad(root, "timeEventsDoneAt", "the time event at " + next + " (after " + done + ") lies before now " + w.Now);
             }
 
             /// <summary>
@@ -249,7 +314,8 @@ namespace SpiritDepths.Core.Save
                     JsonValue s = slots[i];
                     if (IsNull(s)) continue;
                     ExpectObject(s, root, "bag");
-                    w.Bag.SetSlot(i, Item(s, "item"), IntAtLeast(s, "count", 1));
+                    string item = Item(s, "item");
+                    w.Bag.SetSlot(i, item, IntIn(s, "count", 1, _db.Item(item).StackMax)); // Bag.Add never passes stackMax (R-023)
                 }
             }
 
@@ -298,9 +364,12 @@ namespace SpiritDepths.Core.Save
                     if (bundle < 0 || bundle >= bundles) throw Bad(e, "bundle", "no bundle " + bundle);
                     string item = Item(e, "item");
                     if (!seen.Add(GenState.GuaranteeKey(bundle, item))) throw Bad(e, "item", "listed twice");
-                    g.SetGuarantee(bundle, item, IntAtLeast(e, "remaining", 0));
+                    // RunSetup starts at the bundle's count of the item, FloorAttempt only lowers it.
+                    g.SetGuarantee(bundle, item, IntIn(e, "remaining", 0, BundleCount(bundle, item)));
                 }
-                g.LampFloor = IntAtLeast(gen, "lampFloor", 0);
+                int lamp = IntAtLeast(gen, "lampFloor", 0); // 0 = not chosen yet, otherwise one of item_decks lamp.floors (RunSetup)
+                if (lamp != 0 && !Contains(_db.ItemDecks.LampFloors, lamp)) throw Bad(gen, "lampFloor", lamp + " is not a lamp floor");
+                g.LampFloor = lamp;
                 g.LampPlaced = Bool(gen, "lampPlaced");
                 w.Gen = g;
             }
@@ -340,8 +409,32 @@ namespace SpiritDepths.Core.Save
                     remaining.Add(AsInt(t[2], o, "cards"));
                 }
                 var d = new Deck(defs);
-                d.Restore(remaining, Int(o, "draws"), Int(o, "refills"));
+                int draws = Int(o, "draws");
+                int refills = Int(o, "refills");
+                d.Restore(remaining, draws, refills);
+                // Deck.Draw: every draw takes one card, emptying the deck refills it — so draws = refills × size + taken cards.
+                if ((long)refills * d.Size + (d.Size - d.Remaining) != draws)
+                    throw Bad(o, "draws", draws + " does not match " + refills + " refills of " + d.Size + " cards with " + d.Remaining + " left");
                 return d;
+            }
+
+            private int BundleCount(int bundle, string item)
+            {
+                int n = 0;
+                foreach (ItemCount ic in _db.ItemDecks.Bundles[bundle].Items)
+                {
+                    if (string.Equals(ic.ItemId, item, StringComparison.Ordinal)) n += ic.Count;
+                }
+                return n;
+            }
+
+            private static bool Contains(IReadOnlyList<int> list, int value)
+            {
+                foreach (int v in list)
+                {
+                    if (v == value) return true;
+                }
+                return false;
             }
 
             private void ReadPending(World w, JsonValue p)
@@ -363,10 +456,11 @@ namespace SpiritDepths.Core.Save
                     else if (c.Has("item")) candidates.Add(ChoiceRef.ItemKind(Item(c, "item")));
                     else throw Bad(item, "candidates", "expected \"creature\" or \"item\"");
                 }
-                w.Pending.Item = new ItemChoice(Item(item, "item"), candidates, new GameTime(Int(item, "readAt")));
+                // Read at the time the charm was used (CharmEffects: w.Now); no time passes while the choice waits.
+                w.Pending.Item = new ItemChoice(Item(item, "item"), candidates, new GameTime(IntIn(item, "readAt", 0, w.Now.Quarters)));
             }
 
-            private FloorState ReadFloor(JsonValue f)
+            private FloorState ReadFloor(JsonValue f, int now)
             {
                 // Review 012 R-1: the size and every row are checked before anything width × height is allocated.
                 int width = IntAtLeast(f, "width", 1);
@@ -438,7 +532,7 @@ namespace SpiritDepths.Core.Save
                 JsonValue spawn = ObjOrNull(f, "spawnDeck");
                 floor.SpawnDeck = spawn == null ? null : ReadDeck(spawn, IsSpecies);
                 floor.InitialWildCount = IntAtLeast(f, "initialWilds", 0);
-                floor.ArrivalTime = new GameTime(Int(f, "arrivalTime"));
+                floor.ArrivalTime = new GameTime(IntIn(f, "arrivalTime", 0, now)); // the time the floor was entered (w.Now)
                 floor.RespawnEnabled = Bool(f, "respawn");
                 floor.RespawnsDone = IntAtLeast(f, "respawnsDone", 0);
                 floor.Diagnostics = ReadDiagnostics(Obj(f, "diagnostics"));
@@ -487,8 +581,16 @@ namespace SpiritDepths.Core.Save
                 }
                 string element = Str(c, "element");
                 if (!_db.TryGetElement(element, out _)) throw Bad(c, "element", "unknown element '" + element + "'");
-                int hp = IntAtLeast(c, "hp", 0);
-                int bossPhase = IntAtLeast(c, "bossPhase", 0);
+                int hp = IntAtLeast(c, "hp", 0); // no upper bound: max HP can drop without cutting HP (R-005 stages 4–6, e.g. Unequip — DS-20)
+                // DS-20 값 범위 (QA 012 BUG-1/BUG-3): level 1..the highest level the content creates, experience below the
+                // next level's need (GrowthRules levels up or caps at need − 1; recruits and wilds have 0), a boss in one of
+                // its phases (1 at creation, BossPhaseListener sets 2), 0 for everyone else.
+                int level = IntIn(c, "level", 1, _maxLevel);
+                int exp = IntIn(c, "exp", 0, _db.NeedExp(level) - 1);
+                bool boss = Bool(c, "boss");
+                int bossPhase = boss
+                    ? IntIn(c, "bossPhase", 1, Math.Max(1, _db.Species(species).BossPhases.Count))
+                    : IntIn(c, "bossPhase", 0, 0);
                 var next = new GameTime(Int(c, "next"));
                 // Review 012 R-2: world invariants the engine relies on (TurnEngine: nobody acts in the past; one creature per
                 // passable cell of the current floor; no creatures without a floor).
@@ -498,45 +600,55 @@ namespace SpiritDepths.Core.Save
                 InGrid(grid, pos, c, "x");
                 if (!Tiles.Passable(grid[pos])) throw Bad(c, "x", pos + " is not passable (" + grid[pos] + ")");
                 if (w.CreatureAt(pos) != null) throw Bad(c, "x", "#" + w.CreatureAt(pos).Id + " already stands on " + pos);
-                var init = new CreatureInit(species, Int(c, "level"), side, pos, next)
+                var init = new CreatureInit(species, level, side, pos, next)
                 {
                     Hp = hp,
                     MoveSlots = moves,
                     Ai = EnumOf<WildAiState>(c, "ai"),
-                    IsBoss = Bool(c, "boss"),
+                    IsBoss = boss,
                     IsSummon = Bool(c, "summon"),
                     ElementId = element,
-                    Exp = IntAtLeast(c, "exp", 0),
+                    Exp = exp,
                     BossPhase = bossPhase,
                     KnotId = ItemOrNull(c, "knot"),
-                    PermHp = AsInt(perm[0], c, "perm"),
-                    PermAtk = AsInt(perm[1], c, "perm"),
-                    PermDef = AsInt(perm[2], c, "perm"),
+                    // Permanent boosts are only added (sturdy dew, tempering charm — R-014): never negative.
+                    PermHp = InRange(AsInt(perm[0], c, "perm"), 0, int.MaxValue, c, "perm"),
+                    PermAtk = InRange(AsInt(perm[1], c, "perm"), 0, int.MaxValue, c, "perm"),
+                    PermDef = InRange(AsInt(perm[2], c, "perm"), 0, int.MaxValue, c, "perm"),
                     Override = ReadOverride(c),
                 };
                 w.SetNextCreatureId(id);
                 Creature cr = w.AddCreature(init);
                 cr.BossPhase = bossPhase; // exact value (CreatureInit treats 0 as "default")
-                cr.DazeImmuneFrom = TimeOrNull(c, "dazeImmuneFrom");
+                cr.DazeImmuneFrom = TimeOrNull(c, "dazeImmuneFrom", 0, w.Now.Quarters); // set to w.Now when daze ends (StatusRules)
                 string forced = StrOrNull(c, "forcedMove");
                 if (forced != null) MoveId(forced, c, "forcedMove");
                 cr.ForcedMoveId = forced;
                 cr.AiGoal = PosOrNull(grid, c, "aiGoal");
                 cr.LastSeen = PosOrNull(grid, c, "lastSeen");
-                cr.InvestigateWaits = IntAtLeast(c, "investigateWaits", 0);
-                cr.FleeUntil = TimeOrNull(c, "fleeUntil");
+                // WildBrain counts waits up to balance.investigateWaits and leaves 살핌 at the next turn.
+                cr.InvestigateWaits = IntIn(c, "investigateWaits", 0, Math.Max(0, _db.Balance.Get("investigateWaits")));
+                // AiOnDamageListener: w.Now + traitFleeTurns, kept after it passed until the brain clears it.
+                long fleeMax = (long)w.Now.Quarters + (long)_db.Balance.Get("traitFleeTurns") * GameTime.QuartersPerTurn;
+                cr.FleeUntil = TimeOrNull(c, "fleeUntil", 0, (int)Math.Min(int.MaxValue, Math.Max(0L, fleeMax)));
                 cr.TraitFleeUsed = Bool(c, "traitFleeUsed");
                 foreach (JsonValue cd in Arr(c, "cooldowns"))
                 {
                     IReadOnlyList<JsonValue> t = Tuple(cd, c, "cooldowns", 2);
-                    cr.SetCooldown(MoveId(AsStr(t[0], c, "cooldowns"), c, "cooldowns"), new GameTime(AsInt(t[1], c, "cooldowns")));
+                    string move = MoveId(AsStr(t[0], c, "cooldowns"), c, "cooldowns");
+                    int readyAt = AsInt(t[1], c, "cooldowns");
+                    if (readyAt <= w.Now.Quarters) throw Bad(c, "cooldowns", move + " is ready at " + new GameTime(readyAt) + ", not after now " + w.Now + " (only running cooldowns are written)");
+                    cr.SetCooldown(move, new GameTime(readyAt));
                 }
                 foreach (JsonValue s in Arr(c, "statuses"))
                 {
                     ExpectObject(s, c, "statuses");
                     string status = Str(s, "id");
                     if (!_db.TryGetStatus(status, out _)) throw Bad(s, "id", "unknown status '" + status + "'");
-                    cr.AddStatus(new StatusInstance(status, new GameTime(Int(s, "at")), IntAtLeast(s, "dur", 0), IntAtLeast(s, "actions", 0)));
+                    // Applied at w.Now (StatusRules.Apply); the engine computes at + dur turns (EndsAt) on every time step.
+                    int at = IntIn(s, "at", 0, w.Now.Quarters);
+                    int dur = IntIn(s, "dur", 0, (int.MaxValue - at) / GameTime.QuartersPerTurn);
+                    cr.AddStatus(new StatusInstance(status, new GameTime(at), dur, IntAtLeast(s, "actions", 0)));
                 }
             }
 
@@ -574,10 +686,11 @@ namespace SpiritDepths.Core.Save
                 return p;
             }
 
-            private static GameTime? TimeOrNull(JsonValue obj, string key)
+            /// <summary>A time in quarters within <paramref name="min"/>..<paramref name="max"/>, or null.</summary>
+            private static GameTime? TimeOrNull(JsonValue obj, string key, int min, int max)
             {
                 int? q = IntOrNull(obj, key);
-                return q.HasValue ? new GameTime(q.Value) : (GameTime?)null;
+                return q.HasValue ? new GameTime(InRange(q.Value, min, max, obj, key)) : (GameTime?)null;
             }
 
             // ---- content id checks ----

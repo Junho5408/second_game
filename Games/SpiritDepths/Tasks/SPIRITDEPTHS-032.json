@@ -1,0 +1,29 @@
+{
+  "acceptance_criteria": [
+    "나열된 (1)~(6) 항목이 IC/DS/CONV/ARCH에 실제 코드와 같은 시그니처·의미로 반영",
+    "(7) PickWanderGoal 탐색 비용 결정이 근거 수치와 함께 AD로 기록",
+    "Docs/tech 밖 파일은 수정하지 않고 후속 목록으로 보고"
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-010",
+    "SPIRITDEPTHS-031",
+    "SPIRITDEPTHS-028"
+  ],
+  "description": "구현이 정답. 각 리뷰·QA 보고서와 실제 코드를 읽고 시그니처를 그대로 옮긴다. 대상: (1) 리뷰 016 '계약 갱신 필요' + P14 fix 1 추가분(IC-18: 아이템 이름 목록, UiLayout 추가분·ParentOf hud-btn-*, WindowId.Log는 P14 소유(P15 재등록 금지), title-records 패널, ScreenFlow 의미 — ShowTitle은 SaveNow+CloseRun, OnHostAttached 세션 없으면 타이틀, AttachHost 실사용, F-019 AC-06 확인 흐름(새 런 확인=시작 몬스터 선택 시), StartRun은 확인창이 열리면 false, RequestNewRun은 항상 시작 몬스터 창, UiStyles.LogBody, UiLayout.LogBodyPadding, ScreenFlow.PendingStarterId, UiLayout.Starter 모달 rect, 리뷰 016 W-4 게이지 관례, 막대 채움 우회) (2) Scripts/UI/README.md가 아직 UI Toolkit이라고 함 → IMGUI(AD-11 개정)에 맞게: 이 파일이 Docs/tech 밖이면 보고만 (3) 028: IC-18에 CameraRig.SafeArea, UiLayout.BoardSafeArea/BarButtonWidth/SafeAreaGap, UiStyles.BarTextShadow/BarButton; ARCH §9 카메라가 HUD를 피하려 맵 가장자리를 넘을 수 있음 (4) 리뷰 010 '계약 갱신': ARCH §2.1 의존(Recruit→Ai.Perception·Rules.Status.StatusIds, Inventory→Movement), IC-10f 빈 가방 칸 → InvalidItemTarget, SetLevel 도우미와 Recruit 중복, DisplayName vs Texts.ItemName 단일 출처, ExpGained.ExpAfter 의미(동료 상한 적용 전 값 — 리뷰 010 W-8, QA 010 관찰), 영입 이벤트 순서, ResetWildAi 초기화 필드 목록(WildBrain 야생 AI 6필드) (5) 리뷰 027 W-06 + 031: IC-06 통과 판정은 순수·칸당 한 번, IC-07 OnCreatureMoved가 칸별 인덱스 갱신(ReferenceEquals 확인), CreatureAt는 격자 안 O(1)·밖 선형, Pos는 setter로만 바뀜, World.PathBuffer·DistanceField 세대 표식 버퍼(인스턴스별 오프셋), 시험 전용 internal 훅은 저장·지문에 없음; 인덱스 AD 항목; §11 성능 목록 (6) 리뷰 026 W-1: ARCH §8 ~247행 .bak 대체 문구를 IC-18과 일치 (7) 결정: Ai/WildBrain.PickWanderGoal은 전체 BFS + 격자 2회 스캔(~0.14 ms/걸음 Debug, Release ≤0.2 ms 목표 충족). 탐색 한도/A* 도입이 필요한지 §11 목표 대비 판단해 AD로 기록(필요하면 후속 developer 작업을 제안, 코드는 고치지 않음) (8) 코드 주석 정리 목록은 고치지 말고 완료 보고에 'developer 후속' 목록으로: Core/State/ITimePhase.cs:13 '(hero fainted)', Core/Rules/Status/IStatusBehaviour.cs 'Deviation from IC-10b (reported)', StatusEffectTests.cs:70-71 _Part 주석, DistanceField.JumpGenerationKeepingMarksForTests 문서 문구. 남은 '미해결'·'아직 코드에 없음' 문구를 코드 상태와 맞춘다.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/tech/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-032",
+  "title": "계약 동기화 5: P14·P08·성능 인덱스·028 후속을 계약에 반영 + PickWanderGoal 탐색 한도 결정",
+  "verification": [
+    "review"
+  ]
+}

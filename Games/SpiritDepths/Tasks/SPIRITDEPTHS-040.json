@@ -7,7 +7,7 @@
     "Save Sim round-trip fuzz passes; verify_core passes; no legal state rejected"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "afb8537d535af382815cd5e65f752b211494220d",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-012"
@@ -19,11 +19,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Save/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Session/GameHostTests.cs"
   ],
-  "notes": [],
+  "notes": [
+    "W-6/W-7/W-8(respawnsDone)/W-9/W-10/R-8c fixed; nextCreatureId+deck counters (W-8) and TurnEngine step budget need out-of-scope engine changes (see report)"
+  ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-040",
   "title": "편집된 저장 강화: 이어하기 멈춤·대기 아이템 검증·카운터 여유·끝난 런 처리 (리뷰 012 W-6~W-9)",
   "verification": [

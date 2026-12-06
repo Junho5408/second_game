@@ -4,6 +4,7 @@ using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
 using SpiritDepths.Core.State;
+using SpiritDepths.Core.Util;
 
 namespace SpiritDepths.Core.Session
 {
@@ -16,6 +17,25 @@ namespace SpiritDepths.Core.Session
     /// </summary>
     public sealed partial class GameHost
     {
+        /// <summary>
+        /// Review 012 W-6: the latest the hero's next action may lie after the saved <c>now</c> for <see cref="ContinueRun"/>
+        /// (64 turns). <see cref="GameSession.Start"/> plays every creature and time event up to the hero's first free turn
+        /// and TurnEngine has no step budget, so an edited far <c>next</c> (with an HP that never runs out) would make the
+        /// title spin for minutes or hours. A save the engine writes has the hero due at <c>now</c> (it is made at the hero's
+        /// turn), or at most one action ahead (≤ 4 turns: search 2.0 × slowed 200 %) when a learn / item choice stopped the
+        /// step — so 64 turns is 16× the largest legal value.
+        /// </summary>
+        internal const int MaxResumeDelayTurns = 64;
+
+        /// <summary>
+        /// Review 012 W-6: the most forced waits (the remaining actions of an actions-timed status — dazed, asleep, R-009) the
+        /// hero may still have to sit out for <see cref="ContinueRun"/>. A save the engine writes has at most the largest
+        /// content amount (asleep 4; the save range fuzz sees exactly 4), so 64 is 16× the largest legal value.
+        /// Together with <see cref="MaxResumeDelayTurns"/> the catch-up of Start is at most 64 turns + 64 waits (each ≤ 2 turns
+        /// with slowed) of play, unless the catch-up itself applies new forced waits.
+        /// </summary>
+        internal const int MaxResumeForcedWaits = 64;
+
         private readonly List<IStepObserver> _observers = new List<IStepObserver>();
         private readonly List<string> _installed = new List<string>();
         private IRunPersistence _persistence = new NullRunPersistence();
@@ -87,15 +107,17 @@ namespace SpiritDepths.Core.Session
         }
 
         /// <summary>
-        /// R-028: a Resumable save is recorded as abandoned (decoded world → RecordAbandon, profile saved) and deleted; an
-        /// Incompatible one is only deleted. Then the new run starts and is saved after arrival.
+        /// R-028: a Resumable save that <see cref="ContinueRun"/> could resume (decodes and passes <see cref="ResumeProblem"/>)
+        /// is recorded as abandoned (RecordAbandon, profile saved) and deleted; any other save is only deleted (an Incompatible
+        /// one, one that cannot be decoded, a finished or otherwise unresumable run — no record, AD-54/AD-55). Then the new run
+        /// starts and is saved after arrival.
         /// </summary>
         public StepResult NewRun(uint seed, string starterId)
         {
             if (SaveStatus == SaveSlotStatus.Resumable)
             {
                 LoadResult saved = DecodeSafely(Store.ReadRun());
-                if (saved.Ok)
+                if (saved.Ok && ResumeProblemSafely(saved.World) == null)
                 {
                     Persistence.RecordAbandon(Profile, saved.World);
                     WriteProfile();
@@ -108,9 +130,11 @@ namespace SpiritDepths.Core.Session
         }
 
         /// <summary>
-        /// Loads the save (it is not deleted, R-028) and starts the session. No save → Failure(Corrupt). A save that cannot be
-        /// decoded or whose world fails to start is Failure(Corrupt) and leaves <see cref="Session"/> unchanged (review 012
-        /// W-3: a bad file must never make the title throw — the player can still delete it).
+        /// Loads the save (it is not deleted, R-028) and starts the session. No save → Failure(Corrupt). Failure(Corrupt) with
+        /// <see cref="Session"/> unchanged (review 012 W-3: a bad file must never make the title throw or spin — the player can
+        /// still delete it) when the save cannot be decoded, when <see cref="ResumeProblem"/> refuses the decoded world (a run
+        /// already over — W-9; a hero turn too far ahead — W-6), when its world fails to start, or when the run ends while it
+        /// is started (W-9: a save the engine writes never does — its Start returns at once; nothing is recorded).
         /// </summary>
         public LoadResult ContinueRun()
         {
@@ -120,6 +144,8 @@ namespace SpiritDepths.Core.Session
             GameSession loaded;
             try
             {
+                string refused = ResumeProblem(r.World);
+                if (refused != null) return LoadResult.Failure(LoadError.Corrupt, r.FoundVersion, "saved run cannot be resumed: " + refused);
                 loaded = GameSession.FromWorld(r.World);
                 loaded.Start();
             }
@@ -127,8 +153,57 @@ namespace SpiritDepths.Core.Session
             {
                 return LoadResult.Failure(LoadError.Corrupt, r.FoundVersion, "saved world cannot start: " + e.Message);
             }
+            if (loaded.World.Run.Ended)
+                return LoadResult.Failure(LoadError.Corrupt, r.FoundVersion, "saved run cannot be resumed: it ends (" + loaded.World.Run.Result + ") while it is resumed");
             Session = loaded;
             return r;
+        }
+
+        /// <summary>
+        /// Why a decoded save cannot be resumed, or null (SPIRITDEPTHS-040, review 012 W-6/W-9). Query only.
+        /// <list type="bullet">
+        /// <item>W-9: the run is already over (<c>run.result</c> victory/defeat). The engine never saves a finished run (R-028:
+        /// the save is deleted at the end), so such a file is edited — refusing it also keeps an edited "victory" out of the
+        /// records.</item>
+        /// <item>W-6: the hero's next action lies more than <see cref="MaxResumeDelayTurns"/> after now, or the hero has an
+        /// actions-timed status (dazed, asleep — the forced waits of R-009) with more than <see cref="MaxResumeForcedWaits"/>
+        /// actions left. Either would make Start play that long before the player gets a turn.</item>
+        /// </list>
+        /// A world without a hero is left to Start (it throws there → Corrupt). <paramref name="w"/> null →
+        /// <see cref="ArgumentNullException"/>.
+        /// </summary>
+        internal static string ResumeProblem(World w)
+        {
+            if (w == null) throw new ArgumentNullException(nameof(w));
+            if (w.Run.Result != RunResult.None) return "the run is already over (" + w.Run.Result + ")";
+            Creature hero = w.Hero;
+            if (hero == null) return null;
+            long delay = (long)hero.NextTime.Quarters - w.Now.Quarters;
+            if (delay > (long)MaxResumeDelayTurns * GameTime.QuartersPerTurn)
+                return "the hero acts at " + hero.NextTime + ", more than " + MaxResumeDelayTurns + " turns after now " + w.Now;
+            int forced = 0;
+            for (int i = 0; i < hero.Statuses.Count; i++)
+            {
+                StatusInstance s = hero.Statuses[i];
+                if (!w.Content.TryGetStatus(s.StatusId, out StatusDef def) || def.Timing != StatusTiming.Actions) continue;
+                forced = Math.Max(forced, Math.Max(1, s.ActionsLeft)); // ConsumeForcedWait: one action per wait, 0 → one wait
+            }
+            if (forced > MaxResumeForcedWaits)
+                return "the hero still has " + forced + " forced waits (more than " + MaxResumeForcedWaits + ")";
+            return null;
+        }
+
+        /// <summary><see cref="ResumeProblem"/> on the load path of NewRun: an exception on an untrusted world counts as a problem.</summary>
+        private static string ResumeProblemSafely(World w)
+        {
+            try
+            {
+                return ResumeProblem(w);
+            }
+            catch (Exception e)
+            {
+                return "saved world cannot be checked: " + e.Message;
+            }
         }
 
         /// <summary>The load path only (W-3): any exception of the codec on an untrusted file — including

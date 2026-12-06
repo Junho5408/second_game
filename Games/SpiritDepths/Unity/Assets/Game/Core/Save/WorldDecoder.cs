@@ -27,7 +27,9 @@ namespace SpiritDepths.Core.Save
     /// floor.number; creatures only with a floor, each on its own passable in-grid cell, next ≥ now, aiGoal/lastSeen on the
     /// grid; a run in progress on a floor has a hero; the pending item's creature candidates exist; a waiting learn choice
     /// belongs to an existing party member; queued learn members, lastHeroTarget and party.focus are ids that were handed
-    /// out (review 012 R-6: a focus may name a creature that is gone until FocusPhase releases it at the next whole time).</para>
+    /// out (review 012 R-6: a focus may name a creature that is gone until FocusPhase releases it at the next whole time).
+    /// A pending item choice has a registered effect, at least two candidates, and every candidate goes through the effect's
+    /// ApplyChoice on a scratch decode (review 012 W-7, SPIRITDEPTHS-040: ChooseItemTarget never throws after a load).</para>
     /// <para>Value ranges (DS-20 "값 범위", QA 012 BUG-1..3): every numeric field is checked against the range the rules can
     /// produce — never narrower (a legal state must load). Fields without a provable bound are not checked (DS-20 lists them
     /// with the reason).</para>
@@ -44,6 +46,18 @@ namespace SpiritDepths.Core.Save
         /// </summary>
         internal const int MaxNextCreatureId = 1 << 30;
 
+        /// <summary>
+        /// Largest saved <c>perm[]</c> and <c>override[]</c> value (engine limit, review 012 R-8c, SPIRITDEPTHS-040): 2^20.
+        /// Legal permanent boosts are tiny — only sturdy dew (+6 max HP) and the tempering charm (+1 ATK/DEF) raise them, and
+        /// neither is in a random deck (item_decks guarantees 2+2 dews and 3+3 charms, the moundmother reward 1 dew), so a run
+        /// has at most 30 HP / 6 ATK / 6 DEF of them; overrides are test hooks (DS-20 principle 3: engine limit only; the
+        /// largest in the tests is 100000). With stage 1 ≤ ~10^3, the stage 4–6 adds small and the stage-7 product ≤ 156 %
+        /// (empowered 130 × boss phase 120), a stat stays below 1.7·10^6 — the stage-7 <c>checked((int)…)</c>, HitRules'
+        /// <c>checked(power + atk)</c> and its long numerator (≤ 10^14), GrowthRules.SetLevel's int <c>hp × 100</c> and
+        /// <c>newMax × pct</c> all stay inside int / long with ≥ 10× headroom.
+        /// </summary>
+        internal const int MaxStatBoost = 1 << 20;
+
         /// <summary>db / rules null → <see cref="ArgumentNullException"/>; any problem with <paramref name="world"/> →
         /// <see cref="FormatException"/>.</summary>
         public static World Decode(JsonValue world, ContentDb db, RuleSet rules)
@@ -53,7 +67,7 @@ namespace SpiritDepths.Core.Save
             if (world == null) throw new FormatException("world: missing");
             try
             {
-                return new Reader(db).Read(world, rules);
+                return new Reader(db).Read(world, rules, trial: true);
             }
             catch (FormatException)
             {
@@ -149,7 +163,9 @@ namespace SpiritDepths.Core.Save
                 return (int)Math.Min(max, int.MaxValue);
             }
 
-            internal World Read(JsonValue root, RuleSet rules)
+            /// <param name="trial">Run the pending item choice trial (<see cref="CheckItemChoice"/>); false for its own
+            /// scratch decodes.</param>
+            internal World Read(JsonValue root, RuleSet rules, bool trial)
             {
                 ExpectObject(root, null, null);
 
@@ -196,7 +212,7 @@ namespace SpiritDepths.Core.Save
                 JsonValue floor = ObjOrNull(root, "floor");
                 if (floor != null)
                 {
-                    w.SetFloor(ReadFloor(floor, now));
+                    w.SetFloor(ReadFloor(floor, now, w.TimeEventsDoneAt));
                     if (w.Run.MaxFloorReached < w.Floor.Number)
                         throw Bad(run, "maxFloor", w.Run.MaxFloorReached + " is below the current floor " + w.Floor.Number);
                 }
@@ -235,7 +251,43 @@ namespace SpiritDepths.Core.Save
                 // 10. next creature id last (step 7 moved it to the last Id + 1)
                 w.SetNextCreatureId(nextId);
                 CheckClock(w, root, rules);
+                if (trial) CheckItemChoice(w, root, rules);
                 return w;
+            }
+
+            /// <summary>
+            /// Review 012 W-7 (SPIRITDEPTHS-040): the pending item choice is one ChooseItemTarget can resolve. Only
+            /// CharmEffect.Choose makes one, always with at least 2 candidates (0 → nothing, 1 → applied at once), and only
+            /// for an item whose effect overrides ApplyChoice (temper over creatures, identify over item kinds); the others
+            /// throw. So the item must have a registered effect, the choice at least 2 candidates, and every candidate must
+            /// go through the effect's ApplyChoice — tried on a scratch decode of the same JSON per candidate (the effects
+            /// are rules code the save layer does not reimplement; the choice stops the step, so the world it sees is this
+            /// one). Any exception of the trial → FormatException. A legal choice never fails here: ResolveItemChoice runs
+            /// exactly this ApplyChoice on this world.
+            /// </summary>
+            private void CheckItemChoice(World w, JsonValue root, RuleSet rules)
+            {
+                ItemChoice choice = w.Pending.Item;
+                if (choice == null) return;
+                JsonValue pending = root["pending"];
+                if (!rules.ItemEffects.TryGetValue(choice.ItemId, out IItemEffect effect) || effect == null)
+                    throw Bad(pending, "item", "'" + choice.ItemId + "' has no item effect");
+                if (choice.Candidates.Count < 2)
+                    throw Bad(pending, "item", "a choice has at least two candidates (one is applied at once, none does nothing)");
+                ItemDef def = _db.Item(choice.ItemId);
+                foreach (ChoiceRef candidate in choice.Candidates)
+                {
+                    World scratch = new Reader(_db).Read(root, rules, trial: false);
+                    scratch.Pending.Item = null; // as ResolveItemChoice
+                    try
+                    {
+                        effect.ApplyChoice(scratch, def, candidate);
+                    }
+                    catch (Exception e) when (!(e is OutOfMemoryException))
+                    {
+                        throw new FormatException("pending.item: '" + choice.ItemId + "' cannot take the candidate " + candidate + " (" + e.Message + ")", e);
+                    }
+                }
             }
 
             /// <summary>
@@ -460,7 +512,7 @@ namespace SpiritDepths.Core.Save
                 w.Pending.Item = new ItemChoice(Item(item, "item"), candidates, new GameTime(IntIn(item, "readAt", 0, w.Now.Quarters)));
             }
 
-            private FloorState ReadFloor(JsonValue f, int now)
+            private FloorState ReadFloor(JsonValue f, int now, GameTime done)
             {
                 // Review 012 R-1: the size and every row are checked before anything width × height is allocated.
                 int width = IntAtLeast(f, "width", 1);
@@ -534,9 +586,23 @@ namespace SpiritDepths.Core.Save
                 floor.InitialWildCount = IntAtLeast(f, "initialWilds", 0);
                 floor.ArrivalTime = new GameTime(IntIn(f, "arrivalTime", 0, now)); // the time the floor was entered (w.Now)
                 floor.RespawnEnabled = Bool(f, "respawn");
-                floor.RespawnsDone = IntAtLeast(f, "respawnsDone", 0);
+                floor.RespawnsDone = IntIn(f, "respawnsDone", 0, RespawnChecksBy(floor.ArrivalTime, done));
                 floor.Diagnostics = ReadDiagnostics(Obj(f, "diagnostics"));
                 return floor;
+            }
+
+            /// <summary>
+            /// DS-20 값 범위 <c>floor.respawnsDone</c> (review 012 W-8, SPIRITDEPTHS-040): RespawnPhase adds 1 at most once per
+            /// check time — the whole times a + k·respawnInterval (k ≥ 1, a = arrival rounded up) — and a check time counts only
+            /// once its time events ran (≤ timeEventsDoneAt). So the count is at most the check times in (a, done]; the limit
+            /// grows by one with every check the play passes, so a save at the limit stays loadable after play, and it stays
+            /// far below int (no wrap on the ++).
+            /// </summary>
+            private int RespawnChecksBy(GameTime arrival, GameTime done)
+            {
+                int interval = Math.Max(1, _db.Balance.Get("respawnInterval"));
+                int since = done.FloorTurns - arrival.CeilWhole().FloorTurns;
+                return since > 0 ? since / interval : 0;
             }
 
             private FloorDiagnostics ReadDiagnostics(JsonValue d)
@@ -611,10 +677,11 @@ namespace SpiritDepths.Core.Save
                     Exp = exp,
                     BossPhase = bossPhase,
                     KnotId = ItemOrNull(c, "knot"),
-                    // Permanent boosts are only added (sturdy dew, tempering charm — R-014): never negative.
-                    PermHp = InRange(AsInt(perm[0], c, "perm"), 0, int.MaxValue, c, "perm"),
-                    PermAtk = InRange(AsInt(perm[1], c, "perm"), 0, int.MaxValue, c, "perm"),
-                    PermDef = InRange(AsInt(perm[2], c, "perm"), 0, int.MaxValue, c, "perm"),
+                    // Permanent boosts are only added (sturdy dew, tempering charm — R-014): never negative; at most the engine
+                    // limit MaxStatBoost (R-8c: the stat arithmetic stays inside int).
+                    PermHp = InRange(AsInt(perm[0], c, "perm"), 0, MaxStatBoost, c, "perm"),
+                    PermAtk = InRange(AsInt(perm[1], c, "perm"), 0, MaxStatBoost, c, "perm"),
+                    PermDef = InRange(AsInt(perm[2], c, "perm"), 0, MaxStatBoost, c, "perm"),
                     Override = ReadOverride(c),
                 };
                 w.SetNextCreatureId(id);
@@ -626,11 +693,14 @@ namespace SpiritDepths.Core.Save
                 cr.ForcedMoveId = forced;
                 cr.AiGoal = PosOrNull(grid, c, "aiGoal");
                 cr.LastSeen = PosOrNull(grid, c, "lastSeen");
-                // Lower bound only (review 012 R-7): a sourceless hit (burn tick, trap) makes a wild at its 살핌 goal hunt with goal
-                // and count kept (Perception.BecomeHunting, F-010 AC-16); its next turn investigates the same goal and counts one
-                // more wait without the cap check (WildBrain), so the count passes balance.investigateWaits. The brain only
-                // compares it with >=.
-                cr.InvestigateWaits = IntAtLeast(c, "investigateWaits", 0);
+                // Not capped by balance.investigateWaits (review 012 R-7): a sourceless hit (burn tick, trap) makes a wild at its
+                // 살핌 goal hunt with goal and count kept (Perception.BecomeHunting, F-010 AC-16); its next turn investigates the
+                // same goal and counts one more wait without the cap check (WildBrain), so the count passes the cap.
+                // Upper bound = the creature's own next action in quarters (review 012 W-10, SPIRITDEPTHS-040): the count starts
+                // at 0 (creation, recruit, every reset) and grows by 1 only in WildBrain.InvestigateTurn, right after the wild's
+                // own Wait moved its next action on by ≥ 1 quarter — so count ≤ next always holds in play, and stays true after
+                // any further step (a save at this limit can be played and saved again), and the ++ never wraps.
+                cr.InvestigateWaits = IntIn(c, "investigateWaits", 0, next.Quarters);
                 // AiOnDamageListener: w.Now + traitFleeTurns, kept after it passed until the brain clears it.
                 long fleeMax = (long)w.Now.Quarters + (long)_db.Balance.Get("traitFleeTurns") * GameTime.QuartersPerTurn;
                 cr.FleeUntil = TimeOrNull(c, "fleeUntil", 0, (int)Math.Min(int.MaxValue, Math.Max(0L, fleeMax)));
@@ -655,13 +725,22 @@ namespace SpiritDepths.Core.Save
                 }
             }
 
+            /// <summary>Test-hook stat values (DS-20 principle 3): only the engine limit — at most <see cref="MaxStatBoost"/>
+            /// (review 012 R-8c); no lower limit (stage 6 clamps a negative value to 0).</summary>
             private static StatOverride ReadOverride(JsonValue c)
             {
                 JsonValue o = Member(c, "override");
                 if (IsNull(o)) return null;
                 IReadOnlyList<JsonValue> t = Tuple(o, c, "override", 4);
-                return new StatOverride(AsIntOrNull(t[0], c, "override"), AsIntOrNull(t[1], c, "override"),
-                    AsIntOrNull(t[2], c, "override"), AsIntOrNull(t[3], c, "override"));
+                return new StatOverride(OverrideValue(t[0], c), OverrideValue(t[1], c), OverrideValue(t[2], c), OverrideValue(t[3], c));
+            }
+
+            private static int? OverrideValue(JsonValue v, JsonValue c)
+            {
+                int? value = AsIntOrNull(v, c, "override");
+                if (value.HasValue && value.Value > MaxStatBoost)
+                    throw Bad(c, "override", value.Value + " is above the engine limit " + MaxStatBoost);
+                return value;
             }
 
             // ---- positions / times ----

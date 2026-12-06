@@ -399,6 +399,62 @@ namespace SpiritDepths.Tests.Session
             Assert.Throws<InvalidOperationException>(() => h.NewRun(1, "sparknut"), "a failing record is a bug, not a bad save");
         }
 
+        // ---- SPIRITDEPTHS-040 (review 012 W-6 / W-9): ContinueRun resumes only a run in progress with a near hero turn ----
+
+        [Test]
+        public void W9_ContinueRunRefusesAFinishedRunAndNewRunDoesNotRecordIt()
+        {
+            foreach (RunResult result in new[] { RunResult.Victory, RunResult.Defeat })
+            {
+                World ended = GameSession.NewRun(SessionFixtures.Db, 9, "frostbun", SessionFixtures.Rules()).World;
+                ended.Run.Result = result;
+                var store = new MemorySaveStore();
+                var fake = new FaultyPersistence { Decoded = ended };
+                GameHost h = FaultyHost(store, fake);
+
+                LoadResult r = h.ContinueRun();
+
+                Assert.AreEqual(LoadError.Corrupt, r.Error, result.ToString());
+                StringAssert.Contains("already over", r.Message);
+                Assert.IsNull(h.Session, result + ": no session");
+                Assert.IsTrue(store.HasRun, result + ": the save stays for DeleteSave");
+
+                h.NewRun(1, "sparknut");
+                Assert.AreEqual(0, fake.Abandons, result + ": a finished run is not an abandon");
+            }
+        }
+
+        [Test]
+        public void W6_ContinueRunRefusesAHeroDueTooFarAheadOrTooLongForcedToWait()
+        {
+            ScenarioBuilder b = SessionFixtures.SessionOnly().Room(3, 3);
+            b.Hero("sparknut", 1, 2, 2);
+            World late = b.BuildWithoutStart().World;
+            late.Hero.NextTime = late.Now + GameTime.FromTurns(GameHost.MaxResumeDelayTurns) + new GameTime(1);
+            StringAssert.Contains("turns after now", GameHost.ResumeProblem(late));
+
+            ScenarioBuilder d = SessionFixtures.SessionOnly().Room(3, 3);
+            d.Hero("sparknut", 1, 2, 2).Status("dazed", GameHost.MaxResumeForcedWaits + 1);
+            World dazed = d.BuildWithoutStart().World;
+            StringAssert.Contains("forced waits", GameHost.ResumeProblem(dazed));
+
+            foreach (World w in new[] { late, dazed })
+            {
+                var store = new MemorySaveStore();
+                GameHost h = FaultyHost(store, new FaultyPersistence { Decoded = w });
+                LoadResult r = h.ContinueRun();
+                Assert.AreEqual(LoadError.Corrupt, r.Error, r.Message);
+                Assert.IsNull(h.Session);
+                Assert.IsTrue(store.HasRun);
+            }
+
+            ScenarioBuilder ok = SessionFixtures.SessionOnly().Room(3, 3);
+            ok.Hero("sparknut", 1, 2, 2).Status("dazed", GameHost.MaxResumeForcedWaits);
+            World atLimit = ok.BuildWithoutStart().World;
+            atLimit.Hero.NextTime = atLimit.Now + GameTime.FromTurns(GameHost.MaxResumeDelayTurns);
+            Assert.IsNull(GameHost.ResumeProblem(atLimit), "both limits themselves are resumable");
+        }
+
         [Test]
         public void IC14a_NullPersistenceSavesNothing()
         {

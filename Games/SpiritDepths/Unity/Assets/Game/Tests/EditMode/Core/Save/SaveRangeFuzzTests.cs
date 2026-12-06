@@ -79,11 +79,12 @@ namespace SpiritDepths.Tests.Save
 
         internal sealed class Stats
         {
-            internal int Runs, Steps, RoundTrips, Choices, Descents, MaxInvestigateWaits, RunsEnded;
+            internal int Runs, Steps, RoundTrips, Choices, Descents, MaxInvestigateWaits, RunsEnded, MaxResumeDelayQuarters, MaxForcedWaits;
 
             internal string Report() =>
                 "runs " + Runs + ", steps " + Steps + ", round trips " + RoundTrips + ", choices " + Choices + ", descents " + Descents +
-                ", runs ended " + RunsEnded + ", max 살핌 count " + MaxInvestigateWaits;
+                ", runs ended " + RunsEnded + ", max 살핌 count " + MaxInvestigateWaits + ", max hero delay at a save " +
+                MaxResumeDelayQuarters + " q, max hero forced waits at a save " + MaxForcedWaits;
         }
 
         private static readonly string[] Plain =
@@ -158,7 +159,9 @@ namespace SpiritDepths.Tests.Save
             if (s.World.Run.Ended) stats.RunsEnded++;
         }
 
-        /// <summary>Decode(Encode(w)) is Ok and encodes back to the same world. A finished run is never saved (R-028): skipped.</summary>
+        /// <summary>Decode(Encode(w)) is Ok and encodes back to the same world, and GameHost would resume it (SPIRITDEPTHS-040:
+        /// the host's resume rules — W-6 delay / forced waits — never refuse a played state). A finished run is never saved
+        /// (R-028): skipped.</summary>
         private static bool RoundTrip(GameSession s, string at, List<string> fails, Stats stats)
         {
             if (s.World.Run.Ended) return true;
@@ -174,6 +177,18 @@ namespace SpiritDepths.Tests.Save
             {
                 fails.Add(at + ": the loaded world encodes differently");
                 return false;
+            }
+            string refused = GameHost.ResumeProblem(r.World);
+            if (refused != null)
+            {
+                fails.Add(at + " (" + s.State + "): the host would not resume it: " + refused);
+                return false;
+            }
+            Creature hero = r.World.Hero;
+            if (hero != null)
+            {
+                stats.MaxResumeDelayQuarters = Math.Max(stats.MaxResumeDelayQuarters, hero.NextTime.Quarters - r.World.Now.Quarters);
+                foreach (StatusInstance st in hero.Statuses) stats.MaxForcedWaits = Math.Max(stats.MaxForcedWaits, st.ActionsLeft);
             }
             return true;
         }

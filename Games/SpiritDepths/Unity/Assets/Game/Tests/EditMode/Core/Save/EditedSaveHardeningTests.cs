@@ -1,0 +1,399 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using NUnit.Framework;
+using SpiritDepths.Core.Commands;
+using SpiritDepths.Core.Content;
+using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Json;
+using SpiritDepths.Core.Save;
+using SpiritDepths.Core.Session;
+using SpiritDepths.Core.State;
+using SpiritDepths.Core.Testing;
+using SpiritDepths.Core.Util;
+using SpiritDepths.Tests.Support;
+using static SpiritDepths.Tests.Save.SaveFixtures;
+
+namespace SpiritDepths.Tests.Save
+{
+    /// <summary>
+    /// SPIRITDEPTHS-040 — edited-save hardening (review 012 W-6..W-10, R-8c): a hand-edited save never makes the title spin,
+    /// never loads a pending item choice that throws or deadlocks, never loads a finished run, keeps every counter it accepts
+    /// re-savable after play, and keeps the stat arithmetic inside int. Everything goes through the real codec and
+    /// <see cref="GameHost"/>, as the title does.
+    /// </summary>
+    public sealed class EditedSaveHardeningTests
+    {
+        private static string N(long v) => v.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>A title host over <paramref name="json"/>: ContinueRun with its wall-clock time.</summary>
+        private static GameHost ContinueFrom(string json, out LoadResult r, out long ms, MemorySaveStore store = null)
+        {
+            store = store ?? new MemorySaveStore();
+            store.WriteRun(json);
+            var h = new GameHost(Db, store, DefaultRules);
+            Stopwatch sw = Stopwatch.StartNew();
+            r = h.ContinueRun();
+            sw.Stop();
+            ms = sw.ElapsedMilliseconds;
+            return h;
+        }
+
+        private static void AssertRefused(string json, string tag)
+        {
+            var store = new MemorySaveStore();
+            GameHost h = ContinueFrom(json, out LoadResult r, out long ms, store);
+            Assert.IsFalse(r.Ok, tag + ": must not continue");
+            Assert.AreEqual(LoadError.Corrupt, r.Error, tag + ": " + r.Message);
+            Assert.IsNull(r.World, tag);
+            Assert.IsNotNull(r.Message, tag);
+            Assert.IsNull(h.Session, tag + ": no session");
+            Assert.AreEqual(json, store.ReadRun(), tag + ": the save stays for DeleteSave");
+            Assert.AreEqual(0, h.Profile.TotalRuns, tag + ": nothing recorded");
+        }
+
+        /// <summary>A 12×3 room at turn 10: hero sparknut (1,1), a wandering wild clodpup (10,3) — the shape of a mid-run save.</summary>
+        private static GameSession SmallRun()
+        {
+            ScenarioBuilder b = Builder().Room(12, 3).Time(10);
+            b.Hero("sparknut", 3, 1, 1);
+            b.Put("clodpup", 2, Side.Wild, 10, 3).Ai(WildAiState.Wandering);
+            return b.Build();
+        }
+
+        // =====================================================================================
+        // W-6: ContinueRun never spins on an edited save
+        // =====================================================================================
+
+        [Test]
+        public void W6_HeroDueFarAheadWithHugeHp_IsCorruptWithinABoundedTime()
+        {
+            // Review 012 W-6 probe: hp ≈ int.Max keeps the hero alive while TurnEngine plays every turn until its next action.
+            GameSession s = SmallRun();
+            string json = EditedSave(s.World, "creatures[0].next", N(s.World.Now.Quarters + 2000000L));
+            json = JsonEdit.Set(json, "world.creatures[0].hp", "2000000000");
+            Assert.IsTrue(Load(json).Ok, "premise: the decoder accepts it (next and hp have no upper bound, DS-20)");
+
+            ContinueFrom(json, out LoadResult r, out long ms);
+
+            Assert.AreEqual(LoadError.Corrupt, r.Error, r.Message);
+            Assert.Less(ms, 2000, "ContinueRun must answer at once, not play 500000 turns");
+            AssertRefused(json, "hero due 500000 turns ahead");
+        }
+
+        [Test]
+        public void W6_HeroWithHugeForcedWaits_IsCorruptWithinABoundedTime()
+        {
+            GameSession s = SmallRun();
+            int now = s.World.Now.Quarters;
+            string json = EditedSave(s.World, "creatures[0].statuses", "[{'id':'dazed','at':" + N(now) + ",'dur':0,'actions':1000000}]");
+            json = JsonEdit.Set(json, "world.creatures[0].hp", "2000000000");
+            Assert.IsTrue(Load(json).Ok, "premise: the decoder accepts it (status actions have no upper bound, DS-20)");
+
+            ContinueFrom(json, out LoadResult r, out long ms);
+
+            Assert.AreEqual(LoadError.Corrupt, r.Error, r.Message);
+            Assert.Less(ms, 2000, "ContinueRun must answer at once, not sit out a million dazed turns");
+            AssertRefused(json, "dazed for a million actions");
+        }
+
+        [Test]
+        public void W6_TheResumeLimitsThemselvesStillContinue()
+        {
+            // The legal values are far below (DS-20 / IC-14a: hero due at now, ≤ 4 turns with a pending choice; ≤ 4 forced
+            // waits from content); the limits themselves continue, one past them does not.
+            GameSession s = SmallRun();
+            int now = s.World.Now.Quarters;
+            int delay = GameHost.MaxResumeDelayTurns * GameTime.QuartersPerTurn;
+            // hp 100000: the hero must outlive the catch-up turns (the wild fights it meanwhile) so only the limit is judged.
+            string Tough(string json) => JsonEdit.Set(json, "world.creatures[0].hp", "100000");
+            string due = Tough(EditedSave(s.World, "creatures[0].next", N(now + delay)));
+            ContinueFrom(due, out LoadResult atLimit, out _);
+            Assert.IsTrue(atLimit.Ok, "hero due exactly MaxResumeDelayTurns ahead: " + atLimit.Message);
+            AssertRefused(Tough(EditedSave(s.World, "creatures[0].next", N(now + delay + 1))), "one quarter past the delay limit");
+
+            string Forced(int actions) => Tough(
+                EditedSave(s.World, "creatures[0].statuses", "[{'id':'asleep','at':" + N(now) + ",'dur':0,'actions':" + N(actions) + "}]"));
+            ContinueFrom(Forced(GameHost.MaxResumeForcedWaits), out LoadResult forcedOk, out _);
+            Assert.IsTrue(forcedOk.Ok, "exactly MaxResumeForcedWaits forced waits: " + forcedOk.Message);
+            AssertRefused(Forced(GameHost.MaxResumeForcedWaits + 1), "one forced wait past the limit");
+        }
+
+        [Test]
+        public void W6_NewRunDoesNotRecordAnAbandonOfASaveThatCannotBeResumed()
+        {
+            // AD-55: after a failed continue the new run starts without the abandon modal — so NewRun must not record it either.
+            GameSession s = SmallRun();
+            string json = EditedSave(s.World, "creatures[0].next", N(s.World.Now.Quarters + 2000000L));
+            var store = new MemorySaveStore();
+            store.WriteRun(json);
+            var h = new GameHost(Db, store, DefaultRules);
+            Assert.AreEqual(SaveSlotStatus.Resumable, h.SaveStatus, "premise: valid JSON v1");
+
+            h.NewRun(1, "sparknut");
+
+            Assert.AreEqual(0, h.Profile.TotalRuns, "no abandon record for a save ContinueRun refuses");
+            Assert.AreNotEqual(json, store.ReadRun(), "the new run replaced it");
+        }
+
+        // =====================================================================================
+        // W-7: a pending item choice is one its effect can take
+        // =====================================================================================
+
+        /// <summary>Hero sparknut (1,1), ally clodpup (2,1) (both tempering candidates), two unidentified dews in the bag.</summary>
+        private static GameSession ChoiceRun()
+        {
+            ScenarioBuilder b = Builder().Room(5, 3).Bag("dew_heal", 2).Bag("dew_haste", 1);
+            b.Hero("sparknut", 3, 1, 1);
+            b.Put("clodpup", 2, Side.Ally, 2, 1);
+            return b.Build();
+        }
+
+        private static string WithChoice(World w, string itemId, string candidates) =>
+            EditedSave(w, "pending.item", "{'item':'" + itemId + "','candidates':" + candidates + ",'readAt':" + N(w.Now.Quarters) + "}");
+
+        private const string TwoMembers = "[{'creature':1},{'creature':2}]";
+        private const string TwoKinds = "[{'item':'dew_heal'},{'item':'dew_haste'}]";
+
+        [TestCase("charm_temper", TwoMembers, TestName = "W7_TemperOverTwoMembersLoads")]
+        [TestCase("charm_identify", TwoKinds, TestName = "W7_IdentifyOverTwoKindsLoads")]
+        public void W7_ChoicesTheEngineMakesLoad(string item, string candidates)
+        {
+            LoadResult r = Load(WithChoice(ChoiceRun().World, item, candidates));
+            Assert.IsTrue(r.Ok, r.Message);
+            Assert.AreEqual(item, r.World.Pending.Item.ItemId);
+        }
+
+        [TestCase("charm_map", TwoMembers, TestName = "W7_ACharmWithoutAChoiceIsCorrupt")]
+        [TestCase("dew_heal", TwoMembers, TestName = "W7_ADewIsCorrupt")]
+        [TestCase("bond_ribbon", TwoMembers, TestName = "W7_ARibbonIsCorrupt")]
+        [TestCase("sturdy_knot", TwoMembers, TestName = "W7_AKnotIsCorrupt")]
+        [TestCase("revival_lamp", TwoMembers, TestName = "W7_TheLampIsCorrupt")]
+        [TestCase("charm_temper", TwoKinds, TestName = "W7_TemperOverItemKindsIsCorrupt")]
+        [TestCase("charm_identify", TwoMembers, TestName = "W7_IdentifyOverCreaturesIsCorrupt")]
+        [TestCase("charm_temper", "[{'creature':1},{'item':'dew_heal'}]", TestName = "W7_MixedCandidatesAreCorrupt")]
+        [TestCase("charm_temper", "[{'creature':1}]", TestName = "W7_OneCandidateIsCorrupt")]
+        [TestCase("charm_temper", "[]", TestName = "W7_NoCandidateIsCorrupt")]
+        public void W7_AChoiceTheEffectCannotTakeIsCorrupt(string item, string candidates)
+        {
+            AssertCorrupt(WithChoice(ChoiceRun().World, item, candidates), item + " " + candidates);
+        }
+
+        [Test]
+        public void W7_ChooseItemTargetNeverThrowsAfterAnyAcceptedLoad()
+        {
+            // Every item × candidate shape: whatever loads must accept every one of its candidates without throwing (no
+            // deadlock: some ChooseItemTarget is accepted, so the run goes on).
+            string[] shapes = { "[]", "[{'creature':1}]", TwoMembers, TwoKinds, "[{'creature':1},{'item':'dew_heal'}]", "[{'creature':2},{'creature':1}]" };
+            World w = ChoiceRun().World;
+            int loaded = 0;
+            var problems = new List<string>();
+            foreach (ItemDef item in Db.ItemList)
+            {
+                foreach (string shape in shapes)
+                {
+                    string json = WithChoice(w, item.Id, shape);
+                    string tag = item.Id + " " + shape;
+                    ContinueFrom(json, out LoadResult first, out _);
+                    if (!first.Ok) continue;
+                    loaded++;
+                    foreach (ChoiceRef c in first.World.Pending.Item.Candidates)
+                    {
+                        GameHost h = ContinueFrom(json, out LoadResult again, out _);
+                        Assert.IsTrue(again.Ok, tag);
+                        try
+                        {
+                            StepResult step = h.Submit(Command.ChooseItemTarget(c));
+                            if (!step.Accepted) problems.Add(tag + " → " + c + ": rejected " + step.Reject + " (the choice can never be answered)");
+                        }
+                        catch (Exception e)
+                        {
+                            problems.Add(tag + " → " + c + ": " + e.GetType().Name + " " + e.Message);
+                        }
+                    }
+                }
+            }
+            Assert.IsEmpty(problems, string.Join("\n", problems));
+            Assert.GreaterOrEqual(loaded, 3, "premise: the engine's own choices (temper over members, identify over kinds) load");
+        }
+
+        // =====================================================================================
+        // W-8 / W-10: a counter at its decoder limit can be played on and saved again
+        // =====================================================================================
+
+        /// <summary>The largest value in lo..hi (lo loads) that loads when written by <paramref name="saveWith"/> (the decoder
+        /// accepts a range starting at lo).</summary>
+        private static long DecoderLimit(Func<long, string> saveWith, long lo, long hi)
+        {
+            Assert.IsTrue(Load(saveWith(lo)).Ok, "premise: " + lo + " loads: " + Load(saveWith(lo)).Message);
+            while (lo < hi)
+            {
+                long mid = lo + (hi - lo + 1) / 2;
+                if (Load(saveWith(mid)).Ok) lo = mid;
+                else hi = mid - 1;
+            }
+            return lo;
+        }
+
+        /// <summary>SaveNow through a host attached to <paramref name="s"/>, then ContinueRun on a fresh title host.</summary>
+        private static GameHost SaveAndContinue(GameSession s, string tag)
+        {
+            var store = new MemorySaveStore();
+            GameHost.Attach(s, store).SaveNow();
+            Assert.IsTrue(store.HasRun, tag + ": saved");
+            var h = new GameHost(Db, store, DefaultRules);
+            LoadResult r = h.ContinueRun();
+            Assert.IsTrue(r.Ok, tag + ": the save after play must continue: " + r.Message);
+            Assert.AreEqual(s.Fingerprint(), h.Session.Fingerprint(), tag);
+            return h;
+        }
+
+        [Test]
+        public void W8_RespawnsDoneAtItsDecoderLimit_PlaysThroughARespawnAndIsSavedAgain()
+        {
+            // A real floor 2 whose wilds are always "too few" (initial count raised), so every respawn check spawns one.
+            GameSession s = ScenarioBuilder.FromNewRun(Db, 3, "sparknut", 2, DefaultRules).Build();
+            new PutSpec(s.World.Hero.Id, s.World).Stats(100000, null, 1000, null);
+            s.World.Floor.InitialWildCount = 99;
+            for (int i = 0; i < 200 && s.World.Floor.RespawnsDone == 0; i++) Assert.IsTrue(s.Submit(Command.Wait()).Accepted);
+            Assert.AreEqual(1, s.World.Floor.RespawnsDone, "premise: the first respawn check spawned a wild");
+
+            string Edited(long v) => EditedSave(s.World, "floor.respawnsDone", N(v));
+            long limit = DecoderLimit(Edited, 0, int.MaxValue);
+            Assert.Less(limit, int.MaxValue, "the limit keeps the ++ of RespawnPhase inside int");
+            Assert.GreaterOrEqual(limit, s.World.Floor.RespawnsDone, "the legal count loads");
+
+            GameHost h = ContinueFrom(Edited(limit), out LoadResult r, out _);
+            Assert.IsTrue(r.Ok, r.Message);
+            GameSession loaded = h.Session;
+            for (int i = 0; i < 200 && loaded.World.Floor.RespawnsDone == limit; i++)
+                Assert.IsTrue(loaded.Submit(Command.Wait()).Accepted, "wait " + i);
+            Assert.AreEqual(limit + 1, loaded.World.Floor.RespawnsDone, "premise: one more respawn after the limit");
+            SaveAndContinue(loaded, "respawnsDone " + (limit + 1));
+        }
+
+        [Test]
+        public void W10_InvestigateWaitsAtItsDecoderLimit_CountsOnAndIsSavedAgain()
+        {
+            // A hunting wild that lost sight and stands on its last-seen cell = its 살핌 goal: its next turn investigates the same
+            // goal (count kept, WildBrain) and adds a wait without the cap check (WildBrain.InvestigateTurn ++, review 012 W-10).
+            ScenarioBuilder b = Builder().Room(20, 1).Time(10);
+            b.Hero("sparknut", 1, 1, 1);
+            PutSpec wild = b.Put("clodpup", 1, Side.Wild, 16, 1).Moves().Stats(500, null, null, null).Hunting(16, 1);
+            GameSession s = b.Build();
+            int index = s.World.Creatures.Count - 1;
+            Assert.AreEqual(wild.Id, s.World.Creatures[index].Id);
+            string at = "creatures[" + index + "].";
+            string goal = EditedSave(s.World, at + "aiGoal", "[16,1]");
+
+            string Edited(long v) => JsonEdit.Set(goal, "world." + at + "investigateWaits", N(v));
+            long limit = DecoderLimit(Edited, 0, int.MaxValue);
+
+            GameHost h = ContinueFrom(Edited(limit), out LoadResult r, out _);
+            Assert.IsTrue(r.Ok, r.Message);
+            Creature c = h.Session.World.Get(wild.Id);
+            for (int i = 0; i < 4 && c.InvestigateWaits == limit; i++) Assert.IsTrue(h.Submit(Command.Wait()).Accepted);
+            Assert.AreEqual(unchecked((int)limit + 1), c.InvestigateWaits, "premise: the wild counted one more wait at its goal");
+            SaveAndContinue(h.Session, "investigateWaits " + c.InvestigateWaits);
+        }
+
+        // =====================================================================================
+        // W-9: a finished run is never resumed (nor recorded from an edited file)
+        // =====================================================================================
+
+        [TestCase("'victory'", "null", TestName = "W9_AVictoryInASaveIsCorrupt")]
+        [TestCase("'defeat'", "'흙강아지 · 기본 공격'", TestName = "W9_ADefeatInASaveIsCorrupt")]
+        public void W9_AFinishedRunInASaveIsCorruptAndNotRecorded(string result, string cause)
+        {
+            GameSession s = SmallRun();
+            string json = JsonEdit.Set(EditedSave(s.World, "run.result", result), "world.run.cause", cause);
+            Assert.IsTrue(Load(json).Ok, "premise: the decoder accepts an ended run (WorldJson round trips of finished worlds)");
+
+            AssertRefused(json, result);
+
+            var store = new MemorySaveStore();
+            store.WriteRun(json);
+            var h = new GameHost(Db, store, DefaultRules);
+            h.NewRun(1, "sparknut");
+            Assert.AreEqual(0, h.Profile.TotalRuns, "an edited finished run is not recorded as an abandon");
+            Assert.AreEqual(0, h.Profile.Wins);
+        }
+
+        [Test]
+        public void W9_ARunThatEndsWhileItIsResumedIsCorrupt()
+        {
+            // Light out at a whole time that is a multiple of lightOutHpInterval with the hero at 1 HP: the pending time event at
+            // now (events done a quarter before) defeats the hero inside Start. A legal save never does this (its Start
+            // returns at once — the save was made at the hero's turn or a pending choice).
+            int interval = Db.Balance.Get("lightOutHpInterval");
+            ScenarioBuilder b = Builder().Room(5, 3).Time(interval).Light(0);
+            b.Hero("sparknut", 1, 1, 1).Hp(1);
+            GameSession s = b.Build();
+            int now = s.World.Now.Quarters;
+            string json = EditedSave(s.World, "timeEventsDoneAt", N(now - 1));
+            Assert.IsTrue(Load(json).Ok, "premise: the next time event is at now, which the decoder allows");
+            GameSession probe = GameSession.FromWorld(Load(json).World);
+            probe.Start();
+            Assert.IsTrue(probe.World.Run.Ended, "premise: Start ends the run");
+
+            AssertRefused(json, "run ending inside ContinueRun");
+        }
+
+        // =====================================================================================
+        // R-8c: perm / override stay inside the engine arithmetic
+        // =====================================================================================
+
+        [Test]
+        public void R8c_PermAndOverrideAboveTheEngineLimitAreCorrupt()
+        {
+            World w = Rich();
+            int max = WorldDecoder.MaxStatBoost;
+            Assert.IsTrue(Load(EditedSave(w, "creatures[0].perm", "[" + N(max) + "," + N(max) + "," + N(max) + "]")).Ok, "perm at the limit");
+            AssertCorrupt(EditedSave(w, "creatures[0].perm[2]", N(max + 1L)), "perm one past the limit");
+            AssertCorrupt(EditedSave(w, "creatures[1].perm[2]", "2147483637"), "review 012 R-8c probe: ally def perm near int.Max");
+            Assert.IsTrue(Load(EditedSave(w, "creatures[1].override", "[" + N(max) + "," + N(max) + "," + N(max) + "," + N(max) + "]")).Ok,
+                "override at the limit");
+            AssertCorrupt(EditedSave(w, "creatures[1].override[1]", N(max + 1L)), "override one past the limit");
+            AssertCorrupt(EditedSave(w, "creatures[1].override[3]", "2147483647"), "override agi int.Max");
+            Assert.IsTrue(Load(EditedSave(w, "creatures[1].override[0]", "-5")).Ok, "a low override is clamped by stage 6, no lower limit");
+        }
+
+        [Test]
+        public void R8c_FightingAtThePermAndOverrideLimitNeverOverflows()
+        {
+            // Every stage-4..7 source at once: knots, empowered/guarded, a phase-2 boss (atk × 120 %), resonance; hero, ally and
+            // boss swap hits for 30 steps. Each step's save loads again.
+            int max = WorldDecoder.MaxStatBoost;
+            ScenarioBuilder b = Builder().Room(6, 3);
+            b.Hero("sparknut", 20, 2, 2).Perm(max, max, max).Knot("sturdy_knot").Status("empowered", 50).Status("guarded", 50);
+            b.Put("clodpup", 20, Side.Ally, 1, 2).Stats(max, max, max, max).Knot("resonance_knot").Status("empowered", 50);
+            b.Put("bellcrab", 20, Side.Wild, 3, 2).Stats(max, max, max, max).Phase(2).Status("empowered", 50).Status("guarded", 50)
+                .Ai(WildAiState.Hunting);
+            GameSession s = b.Build();
+            for (int i = 0; i < 30 && !s.World.Run.Ended; i++)
+            {
+                StepResult r = i % 2 == 0 ? s.Submit(Command.Move(Dir.E)) : s.Submit(Command.UseMove(1, new Pos(3, 2)));
+                if (s.World.Run.Ended) break;
+                LoadResult back = SaveCodec.Decode(SaveCodec.Encode(s.World), Db, DefaultRules);
+                Assert.IsTrue(back.Ok, "step " + i + ": " + back.Message);
+                Assert.AreEqual(s.Fingerprint(), WorldJson.Encode(back.World), "step " + i);
+            }
+        }
+
+        // =====================================================================================
+        // Round-3 leftovers
+        // =====================================================================================
+
+        [Test]
+        public void W2_ProfileCodecStarterOrderIsTheContentStarterOrder()
+        {
+            // The codec has no ContentDb, so DS-21's winsByStarter order is a constant there; it must equal species.json.
+            JsonValue p = JsonReader.Parse(ProfileCodec.Encode(new Profile()));
+            IReadOnlyList<JsonValue> wins = p["winsByStarter"].Items;
+            Assert.AreEqual(Db.Starters.Count, wins.Count, "a fresh profile writes the starters only");
+            for (int i = 0; i < Db.Starters.Count; i++)
+                Assert.AreEqual(Db.Starters[i].Id, wins[i].Items[0].AsString, "starter " + i);
+        }
+    }
+}

@@ -14,14 +14,16 @@
     "Games/SpiritDepths/Reports/qa/"
   ],
   "notes": [
-    "Qa029AcceptanceTests.cs: 13 tests, all listed ACs pass; verify_core 2031/2031; no bugs (Reports/qa/SPIRITDEPTHS-030.md)"
+    "Qa029AcceptanceTests.cs: 13 tests, all listed ACs pass; verify_core 2031/2031; no bugs (Reports/qa/SPIRITDEPTHS-030.md)",
+    "review APPROVED_WITH_WARNINGS: W-1 AC-12 no-pickup asserts vacuous until P08 PickUp handler; P09 (011) must cover (Reports/review/SPIRITDEPTHS-030.md)"
   ],
   "priority": "medium",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-030",
   "title": "기획 보완 029 새 AC 시험(지금 가능한 것)",
   "verification": [

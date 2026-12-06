@@ -3,7 +3,7 @@
     "나열한 각 AC에 시험이 있고 AC 문구의 조건·수치를 그대로 단언(실패 시 버그 리포트)"
   ],
   "agent": "qa-engineer",
-  "base_commit": null,
+  "base_commit": "a20085ed32339b8d011af88a6c5a0b16c3b0fea2",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-029"
@@ -13,11 +13,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Qa/",
     "Games/SpiritDepths/Reports/qa/"
   ],
-  "notes": [],
+  "notes": [
+    "Qa029AcceptanceTests.cs: 13 tests, all listed ACs pass; verify_core 2031/2031; no bugs (Reports/qa/SPIRITDEPTHS-030.md)"
+  ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-030",
   "title": "기획 보완 029 새 AC 시험(지금 가능한 것)",
   "verification": [

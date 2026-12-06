@@ -1,6 +1,60 @@
 # QA: SPIRITDEPTHS-013 (P11 정보 조회·자동 조준·상황 가이드·기준 봇·밸런스 시뮬)
 
-## 결과: FAIL → FIX_REQUIRED
+## 재시험 (2026-12-06, 수정 2차) — 결과: PASS → COMPLETED (`qa=pass`)
+
+- 대상:
+  - 커밋 `c86a05f`(리뷰 3차 APPROVED_WITH_WARNINGS).
+  - 수정은 `5e0471b` 한 커밋이고, `Core/Query/Targeting.cs`만 바꿨다.
+    - `ForMove`는 `KnownHit`으로 판정한다. 파티가 보는 생물만 막고, 문은 보이는 생물이 서 있을 때만 열린 것으로 본다.
+    - `ThrowPath`는 본 적 없는 칸을 열린 칸으로 본다.
+- 프로덕션 코드는 고치지 않았다. 1차 QA 시험 파일은 `1619258` 이후 개발자·리뷰어가 바꾸지 않았다(`git diff 1619258 HEAD -- …/Qa/` 비어 있음). 이번에 QA가 퍼즈를 확장했다.
+
+### 1. 결함 재현 시험 — 수정 없이 모두 통과
+
+| 결함 | 판정 | 근거 |
+|---|---|---|
+| BUG-SPIRITDEPTHS-013-1 (Medium) | 수정됨 | `BUG1_Bolt_…`, `BUG1_Beam_…`, `Qa013LeakFuzzTests.BUG1_ForMove_RevealsNoHiddenState`, Sim `Qa013LeakFuzzSimTests.BUG1_ForMove`(300런) 통과 |
+| BUG-SPIRITDEPTHS-013-2 (Low) | 수정됨 | `BUG2_ThePreviewDoesNotRevealTheTerrainOfUnexploredCells` 통과. `ThrowPath` 퍼즈(13,273시점)도 계속 깨끗하다 |
+
+### 2. 확장 퍼즈 — `ForMove`와 보이지 않는 생물(직선 위·문 위)
+
+새 `Qa013.AimFuzz`는 기존 누출 퍼즈의 모든 시점에서 실행된다. 세션 월드는 건드리지 않는다.
+- 저장 코덱 복사본의 주인공 1번 슬롯에 탄·광선 탐침 기술 5개를 차례로 넣는다. 모든 사거리를 덮는다: `spark_flick` 탄 4, `zap_shot` 탄 5, `bonfire_lance` 광선 5, `bolt_line` 광선 6, `molten_rain` 광선 7.
+- 그 결과 `ForMove`가 네 월드에서 같아야 한다.
+  - 기본 복사본
+  - 안 보이는 야생을 없앤 복사본
+  - 주인공 9칸 안의 안 보이는 빈 칸마다 야생을 둔 복사본(탄·광선 직선 위)
+  - 안 보이는 문 칸마다 야생을 세워 문을 연 복사본(광선이 열린 문을 지나는 경우)
+- 지형은 바꾸지 않는다(W-7은 Orchestrator가 수용).
+
+| 범위 | 결과 |
+|---|---|
+| 경량 `Aim_UnseenWildsOnLinesAndDoorsChangeNoCandidate` (puddlit#2, 모든 결정) | 차이 0. 전제: 후보 있음, 안 보이는 칸을 지나는 직선 있음 |
+| Sim `Aim_UnseenWildsOnLinesAndDoors` (300런, 결정 2번에 1번, 13,273시점) | 차이 0. 후보 29,421개, 사거리 안 보이는 야생으로 가는 직선 중 안 보이는 칸을 지나는 것 266개, 문 위에 둔 안 보이는 야생 197,283마리 |
+| 같은 Sim·경량 시험을 **수정 전 코드**(`1619258`의 `Targeting.cs`, 스크래치 복사본)로 | **실패**. 경량에서 puddlit#2 1층 t13·t14 `spark_flick`, Sim에서 "lines" 변형으로 여러 런. 확장 퍼즈가 BUG-1을 잡는다는 확인 |
+
+- 실제 층에서는 "문을 연 숨은 야생 너머의 광선 대상"이 수정 전 코드에서도 나오지 않았다. 드문 배치이기 때문이다. 이 경우는 구성 시험 `BUG1_Beam_…`이 맡는다.
+- 파티 시야가 달라 비교를 건너뛴 시점이 34개다(1차 17 + 문 위 야생 변형 17). 원인은 관찰 O-1(문 칸 시야, 범위 밖)이다.
+
+### 3. 회귀
+
+| 명령 | 결과 |
+|---|---|
+| `bash studio/scripts/verify_core.sh SpiritDepths` | **PASS 3195/3195** (1차 3194 + 새 경량 시험 1) |
+| `dotnet test … --filter "FullyQualifiedName~Qa013"` (경량) | **PASS 30/30** |
+| `dotnet test … --filter TestCategory=Sim` (전체) | **PASS 50/50**, 10분 58초. QA 013 Sim 전부 포함: 누출 퍼즈 9, 봇 정책 2, 가이드 1. 봇 정책·Recorder·가이드 수치는 1차와 같다. 결정 65,670개, 위반 0, Wait 연속 최대 11, Search 최대 1, 9번 규칙 최대 28걸음. 가이드 발동 수도 같다. 수정이 `ForMove`/`ThrowPath`만 바꾸고 봇은 이를 쓰지 않으므로 예상대로다 |
+| `python3 studio/scripts/check_meta.py Games/SpiritDepths/Unity` | OK |
+| `python3 studio/scripts/check_scope.py SpiritDepths SPIRITDEPTHS-013 --role qa` | OK |
+
+### 4. 남은 것
+
+- W-7(본 적 없는 칸의 실제 지형으로 `ForMove` 판정)은 Orchestrator가 수용했다. 이번 퍼즈는 지형을 바꾸지 않으므로 이 경우는 시험하지 않았다.
+- 관찰 O-1, O-2는 1차와 같다(범위 밖).
+
+---
+
+## 1차 QA (커밋 `d6d5365`) — 결과: FAIL → FIX_REQUIRED
+
 
 - 대상: 브랜치 `worktree-agent-a1659c68da032370f`, 커밋 `d6d5365`(리뷰 2차 APPROVED_WITH_WARNINGS). 프로덕션 코드는 고치지 않았다.
 - 판정 이유: QA 기준 4(R-004·R-023 정보 누출 금지)가 실패한다. `Targeting.ForMove`가 파티가 못 보는 야생에 따라 후보를 바꾼다(BUG-SPIRITDEPTHS-013-1, Medium). 실제 생성 층에서도 재현된다(300런 중 8런). 리뷰 013 R-1(던지기 미리보기 누출)과 같은 종류의 결함이며, R-1은 필수 수정이었다.

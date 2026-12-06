@@ -732,6 +732,7 @@ namespace SpiritDepths.Tests.Qa
         internal sealed class LeakReport
         {
             internal int Samples, WildsAdded, VisionChanged, UnidentifiedSeen, HiddenTrapsInView;
+            internal int AimLinesThroughUnseen, AimWildsOnDoors, AimCandidates;
             internal string FinalFingerprint;
             internal readonly Dictionary<string, List<string>> Diffs = new Dictionary<string, List<string>>();
             internal readonly List<string> ItemProblems = new List<string>();
@@ -775,9 +776,118 @@ namespace SpiritDepths.Tests.Qa
                 World padded = Copy(w);
                 rep.WildsAdded += AddHidden(padded, "clodpup");
                 Compare(rep, Where(w) + " padded", real, PartyView(padded, ev));
+                AimFuzz(rep, w);
             });
             rep.FinalFingerprint = t.FinalFingerprint;
             return rep;
+        }
+
+        /// <summary>Bolt and beam probe moves for <see cref="AimFuzz"/> (all ranges of the content: bolt 4 / 5, beam 5 / 6 / 7).</summary>
+        internal static readonly string[] AimMoves = { "spark_flick", "zap_shot", "bonfire_lance", "bolt_line", "molten_rain" };
+
+        /// <summary>
+        /// QA 013 re-test (BUG-1 fix): <c>ForMove</c> of every probe move in <see cref="AimMoves"/> (set into the hero's slot 1 of
+        /// save-codec copies — the session's world is never touched) must be the same in four worlds that differ only in
+        /// creatures the party cannot see: a plain copy; the unseen wilds removed; an unseen wild added on every unseen free
+        /// cell within 9 of the hero (bolt lines); an unseen wild added on every unseen door cell (doors held open, beam lines).
+        /// Terrain is never changed (review 013 W-7, accepted). Samples whose party vision differs are skipped (VisionChanged).
+        /// </summary>
+        internal static void AimFuzz(LeakReport rep, World w)
+        {
+            World plain = Copy(w), stripped = Copy(w), lines = Copy(w), doors = Copy(w);
+            var gone = new List<Creature>();
+            for (int i = 0; i < stripped.Creatures.Count; i++)
+            {
+                Creature c = stripped.Creatures[i];
+                if (c.Side == Side.Wild && !stripped.IsPartyVisible(c.Pos)) gone.Add(c);
+            }
+            for (int i = 0; i < gone.Count; i++) stripped.RemoveCreature(gone[i], RemovalReason.Fainted);
+            TileGrid g = w.Floor.Grid;
+            Pos h = w.Hero.Pos;
+            for (int y = 0; y < g.Height; y++)
+            {
+                for (int x = 0; x < g.Width; x++)
+                {
+                    var p = new Pos(x, y);
+                    Tile t = g[p];
+                    if (!Tiles.Passable(t) || w.IsPartyVisible(p) || w.CreatureAt(p) != null) continue;
+                    if (t == Tile.Door)
+                    {
+                        AddSleeping(doors, p);
+                        rep.AimWildsOnDoors++;
+                    }
+                    else if (Pos.Chebyshev(h, p) <= 9)
+                    {
+                        AddSleeping(lines, p);
+                    }
+                }
+            }
+            string a = Aim(plain, w, rep, true), vis = VisionOf(plain);
+            Check(rep, "stripped", w, a, vis, stripped);
+            Check(rep, "lines", w, a, vis, lines);
+            Check(rep, "doors", w, a, vis, doors);
+        }
+
+        private static void AddSleeping(World w, Pos p)
+        {
+            Creature c = w.AddCreature(new CreatureInit("clodpup", 1, Side.Wild, p, w.Now + GameTime.FromTurns(1)));
+            c.Ai = WildAiState.Sleeping;
+        }
+
+        private static void Check(LeakReport rep, string variant, World real, string aim, string vis, World other)
+        {
+            if (VisionOf(other) != vis)
+            {
+                rep.VisionChanged++;
+                return;
+            }
+            string b = Aim(other, real, null, false);
+            if (b != aim) rep.Add("Aim", Where(real) + " " + variant + ": " + FirstLineDiff(aim, b));
+        }
+
+        private static string VisionOf(World w)
+        {
+            TileGrid g = w.Floor.Grid;
+            var sb = new StringBuilder(g.Width * g.Height);
+            for (int y = 0; y < g.Height; y++)
+            {
+                for (int x = 0; x < g.Width; x++) sb.Append(w.IsPartyVisible(new Pos(x, y)) ? 'v' : '.');
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>ForMove of every probe move in <paramref name="w"/>'s hero slot 1. With <paramref name="count"/>, also counts
+        /// (in <paramref name="rep"/>) the candidates and the in-range visible wilds whose straight line crosses a cell outside
+        /// party vision (the BUG-1 geometry).</summary>
+        private static string Aim(World w, World real, LeakReport rep, bool count)
+        {
+            Creature hero = w.Hero;
+            var sb = new StringBuilder();
+            for (int m = 0; m < AimMoves.Length; m++)
+            {
+                hero.SetMoveSlot(0, AimMoves[m]);
+                TargetList t = Targeting.ForMove(w, 1);
+                sb.Append(AimMoves[m]).Append(": ").Append(Cand(t)).Append('\n');
+                if (!count) continue;
+                rep.AimCandidates += t.Ordered.Count;
+                MoveDef move = Db.Move(AimMoves[m]);
+                List<Creature> wilds = VisibleWilds(w);
+                for (int i = 0; i < wilds.Count; i++)
+                {
+                    int d = Pos.Chebyshev(hero.Pos, wilds[i].Pos);
+                    if (d < 2 || d > move.Range) continue;
+                    IReadOnlyList<Pos> line = StraightLine.Cells(hero.Pos, wilds[i].Pos, d);
+                    for (int k = 0; k < line.Count - 1; k++)
+                    {
+                        if (w.Floor.Grid.InBounds(line[k]) && !w.IsPartyVisible(line[k]))
+                        {
+                            rep.AimLinesThroughUnseen++;
+                            break;
+                        }
+                    }
+                }
+            }
+            return sb.ToString();
         }
 
         private static void Compare(LeakReport rep, string where, View a, View b)

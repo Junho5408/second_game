@@ -82,6 +82,24 @@ namespace SpiritDepths.Tests.Qa
         [Test]
         public void GuideConditions() => Clean("Guides");
 
+        /// <summary>Re-test of the BUG-1 fix: bolt/beam probe moves with unseen wilds removed, on lines, on doors.</summary>
+        [Test]
+        public void Aim_UnseenWildsOnLinesAndDoors()
+        {
+            int lines = 0, doors = 0, candidates = 0;
+            foreach (Qa013.LeakReport r in Reports())
+            {
+                lines += r.AimLinesThroughUnseen;
+                doors += r.AimWildsOnDoors;
+                candidates += r.AimCandidates;
+            }
+            TestContext.WriteLine("aim: candidates " + candidates + ", in-range lines through unseen cells " + lines
+                                  + ", unseen wilds put on doors " + doors);
+            Assert.Greater(lines, 0);
+            Assert.Greater(doors, 0);
+            Clean("Aim");
+        }
+
         /// <summary>BUG-SPIRITDEPTHS-013-1.</summary>
         [Test]
         public void BUG1_ForMove() => Clean("ForMove");

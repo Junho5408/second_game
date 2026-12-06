@@ -65,6 +65,17 @@ namespace SpiritDepths.Tests.Qa
         [Test]
         public void GuideConditions_RevealNoHiddenState() => Clean("Guides");
 
+        /// <summary>Re-test of the BUG-1 fix: ForMove of bolt and beam probe moves (ranges 4–7) is the same with unseen wilds
+        /// removed, added on every unseen cell near the hero, or added on every unseen door (held open).</summary>
+        [Test]
+        public void Aim_UnseenWildsOnLinesAndDoorsChangeNoCandidate()
+        {
+            Qa013.LeakReport r = Report.Value;
+            Assert.Greater(r.AimCandidates, 0, "premise: the probe moves had candidates");
+            Assert.Greater(r.AimLinesThroughUnseen, 0, "premise: lines to visible wilds crossed unseen cells");
+            Assert.AreEqual(0, r.Count("Aim"), "ForMove depends on unseen creatures:\n" + r.Examples("Aim"));
+        }
+
         /// <summary>BUG-SPIRITDEPTHS-013-1 on a real floor: fails until ForMove ignores creatures the party cannot see.</summary>
         [Test]
         public void BUG1_ForMove_RevealsNoHiddenState() => Clean("ForMove");

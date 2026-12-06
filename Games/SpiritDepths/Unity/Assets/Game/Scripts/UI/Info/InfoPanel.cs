@@ -1,0 +1,168 @@
+using System.Collections.Generic;
+using System.Text;
+using SpiritDepths.Core.Content;
+using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Query;
+using SpiritDepths.Core.State;
+using SpiritDepths.Core.Util;
+using SpiritDepths.Runtime.Systems;
+using UnityEngine;
+
+namespace SpiritDepths.Runtime.UI
+{
+    /// <summary>
+    /// The info panel (F-020, <see cref="WindowId.Info"/>, IC-18 <c>panel-info</c>). Opened by a right click on a cell
+    /// (InputMapper → <c>Info</c> with the cell, so it appears in the same frame — AC-05 "0.2초 안에"), by the X cursor + Enter, or
+    /// from the party window. Shows <c>InfoQuery.Inspect</c> (time and state unchanged, F-020 AC-01) — only what the party knows:
+    /// a creature only when visible, items as the party remembers them, unidentified kinds by their shown name (never an id).
+    /// <para>Not modal (order 300): Esc or a click elsewhere closes it and is used up; a right click elsewhere shows that cell;
+    /// any other key closes it and goes on to the game (the world changes, the panel would be stale).</para>
+    /// </summary>
+    public sealed class InfoPanel : WindowBase
+    {
+        public const string PanelName = "panel-info";
+
+        public InfoPanel(WindowContext ctx) : base(ctx)
+        {
+        }
+
+        public override WindowId Id => WindowId.Info;
+
+        public override int Order => 300;
+
+        public override bool IsModal => false;
+
+        public override bool Visible => base.Visible && Ctx.World != null;
+
+        /// <summary>The inspected cell.</summary>
+        public Pos Cell { get; private set; }
+
+        /// <summary>The last inspection (null when closed).</summary>
+        public CellInfo Shown { get; private set; }
+
+        /// <summary>The panel text (tests).</summary>
+        public string Text { get; private set; }
+
+        protected override bool CanOpen(object arg) => base.CanOpen(arg) && arg is Pos;
+
+        protected override void OnOpen(object arg)
+        {
+            Cell = (Pos)arg;
+            Refresh();
+        }
+
+        protected override void OnClose()
+        {
+            Shown = null;
+            Text = null;
+        }
+
+        private void Refresh()
+        {
+            World w = Ctx.World;
+            Shown = w != null ? InfoQuery.Inspect(w, Cell) : null;
+            Text = Shown != null ? Describe(w, Shown) : null;
+        }
+
+        public override bool HandleInput(InputFrame f)
+        {
+            if (!IsOpen) return false;
+            if (f.Pressed(GameKey.Escape))
+            {
+                Close();
+                return true;
+            }
+            if (f.ClickCell.HasValue)
+            {
+                if (f.RightClick && f.ClickCell.Value != Cell)
+                {
+                    Cell = f.ClickCell.Value;
+                    Refresh();
+                    Changed();
+                    return true;
+                }
+                Close();   // "다른 곳 클릭으로 닫힘": the click only closes the panel
+                return true;
+            }
+            Close();
+            return false;   // other keys: close and let the game handle the key
+        }
+
+        /// <summary>A remembered pile's count 0 means "not known", not "none" (IC-18).</summary>
+        public const string CountUnknown = "개수 모름";
+
+        /// <summary>
+        /// The F-020 lines of one inspection (pure). Only the Inspect result is drawn: an Unknown cell shows its
+        /// <c>TerrainName</c> alone (the query's "never visited" text — its Tile is a placeholder); a remembered cell's note comes
+        /// from the query's <c>TerrainEffect</c>.
+        /// </summary>
+        public static string Describe(World w, CellInfo info)
+        {
+            var sb = new StringBuilder();
+            if (info.Visibility == CellVisibility.Unknown) return info.TerrainName ?? string.Empty;
+            sb.Append(info.TerrainName);
+            if (!string.IsNullOrEmpty(info.TerrainEffect)) sb.Append(" — ").Append(info.TerrainEffect);
+            CreatureInfo c = info.Creature;
+            if (c != null)
+            {
+                sb.Append("\n\n").Append(c.Name);
+                string element = c.ElementId != null && w.Content.TryGetElement(c.ElementId, out ElementDef e) ? e.Name : c.ElementId;
+                sb.Append("  ").Append(element).Append("  Lv ").Append(WindowTexts.Num(c.DisplayLevel));
+                sb.Append("\nHP ").Append(WindowTexts.Num(c.Hp)).Append('/').Append(WindowTexts.Num(c.MaxHp));
+                if (c.Ai.HasValue) sb.Append("  · ").Append(AiName(c.Ai.Value));
+                for (int i = 0; i < c.Statuses.Count; i++)
+                {
+                    StatusInfo s = c.Statuses[i];
+                    sb.Append(i == 0 ? "\n상태: " : ", ").Append(s.Name).Append(' ').Append(WindowTexts.Num(s.Remaining))
+                      .Append(s.CountsActions ? "행동" : "턴");
+                }
+                for (int i = 0; i < c.Moves.Count; i++)
+                {
+                    MoveInfo m = c.Moves[i];
+                    string me = m.ElementId != null && w.Content.TryGetElement(m.ElementId, out ElementDef el) ? el.Name : m.ElementId;
+                    sb.Append(i == 0 ? "\n기술: " : ", ").Append(m.Name).Append('(').Append(me).Append(m.Ready ? ")" : " · " + WindowTexts.Num(m.CooldownTurnsLeft) + "턴)");
+                }
+                if (c.KnotId != null) sb.Append("\n매듭: ").Append(WindowTexts.ItemName(w, c.KnotId));
+                for (int i = 0; i < c.HeroMoveMatchups.Count; i++)
+                    sb.Append(i == 0 ? "\n상성: " : ", ").Append(MatchupName(c.HeroMoveMatchups[i]));
+                if (c.CanRecruit && c.RecruitChance.HasValue) sb.Append("\n영입 확률 ").Append(WindowTexts.Num(c.RecruitChance.Value)).Append('%');
+                else if (c.Ai.HasValue) sb.Append("\n영입 불가");
+                if (c.EvolveLevel.HasValue) sb.Append("\n진화: Lv ").Append(WindowTexts.Num(c.EvolveLevel.Value));
+            }
+            if (info.Trap != null) sb.Append("\n\n함정: ").Append(info.Trap.Name).Append(" — ").Append(info.Trap.Description);
+            IReadOnlyList<ItemInfo> items = info.Items;
+            if (items.Count > 0)
+            {
+                ItemInfo top = items[0];
+                // DisplayName only — never ItemInfo.ItemId (IC-18); a remembered cell's count 0 means "unknown", not none.
+                sb.Append("\n\n").Append(top.DisplayName).Append(top.Count > 0 ? " ×" + WindowTexts.Num(top.Count) : " (" + CountUnknown + ")");
+                if (items.Count > 1) sb.Append(" 외 ").Append(WindowTexts.Num(items.Count - 1)).Append("개");
+                if (!string.IsNullOrEmpty(top.Description)) sb.Append("\n").Append(top.Description);
+            }
+            return sb.ToString();
+        }
+
+        public static string AiName(WildAiState s)
+        {
+            switch (s)
+            {
+                case WildAiState.Sleeping: return "자는 중";
+                case WildAiState.Wandering: return "돌아다님";
+                case WildAiState.Hunting: return "쫓음";
+                case WildAiState.Investigating: return "살핌";
+                default: return "도망";
+            }
+        }
+
+        public static string MatchupName(Matchup m) => m == Matchup.Strong ? "유리" : m == Matchup.Weak ? "불리" : "보통";
+
+        protected override void Make(List<UiItem> items, int w, int h, bool enabled)
+        {
+            Refresh();   // review 017 W-2: Make runs again after every step (WindowBase cache key), so HP and AI stay current
+            Rect r = WindowLayout.Info(w, h);
+            int inset = WindowLayout.Px(12, w, h);
+            items.Add(UiItems.Panel(PanelName, r, null, UiStyles.Sheet));
+            items.Add(UiItems.Label(null, new Rect(r.x + inset, r.y + inset, r.width - 2 * inset, r.height - 2 * inset), Text ?? string.Empty, UiStyles.Body));
+        }
+    }
+}

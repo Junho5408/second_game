@@ -1,0 +1,142 @@
+using System.Collections.Generic;
+using SpiritDepths.Core.Session;
+using SpiritDepths.Core.State;
+using SpiritDepths.Runtime.Systems;
+
+namespace SpiritDepths.Runtime.UI
+{
+    /// <summary>
+    /// Common part of the P15 windows (IC-18 <see cref="IWindow"/>): open flag, item cache and the shared keys.
+    /// <para>Items are rebuilt only when what they show changed (IC-18 "문자열은 상태가 바뀔 때만"): the window's own
+    /// <see cref="Changed"/> counter, the screen size, the world, its last step and time, and whether a window above covers this
+    /// one (then every button is disabled — review 016 R-3).</para>
+    /// <para>Every P15 window is modal except the info panel and the idle cursor (IsModal): while one is open no game command
+    /// is sent and the time does not pass (F-026 "이 창들이 열려 있는 동안 … 시각은 흐르지 않는다").</para>
+    /// </summary>
+    public abstract class WindowBase : IWindow
+    {
+        private readonly List<UiItem> _items = new List<UiItem>();
+        private int _version, _builtVersion = -1, _bw, _bh, _bNow, _bLog;
+        private object _bWorld, _bStep;
+        private bool _bCovered;
+
+        protected WindowBase(WindowContext ctx)
+        {
+            Ctx = ctx;
+        }
+
+        protected WindowContext Ctx { get; }
+
+        /// <summary>The shared context (tests reach the other windows, the layers and the clock through it).</summary>
+        public WindowContext Context => Ctx;
+
+        public abstract WindowId Id { get; }
+
+        public abstract int Order { get; }
+
+        public virtual bool IsModal => true;
+
+        public virtual bool IsOpen => Opened;
+
+        /// <summary>The open flag set by <see cref="Open"/> / <see cref="Close"/>.</summary>
+        protected bool Opened { get; private set; }
+
+        public virtual bool Visible => IsOpen && Ctx.S.ContentErrors.Count == 0;
+
+        /// <summary>Times the item list was rebuilt (tests: unchanged state → no rebuild).</summary>
+        public int Rebuilds { get; private set; }
+
+        public void Open(object arg)
+        {
+            if (!CanOpen(arg)) return;
+            Opened = true;
+            OnOpen(arg);
+            Changed();
+        }
+
+        public void Close()
+        {
+            if (!Opened) return;
+            Opened = false;
+            OnClose();
+            Changed();
+        }
+
+        public abstract bool HandleInput(InputFrame f);
+
+        /// <summary>Marks the shown state as changed (next Build rebuilds).</summary>
+        protected void Changed() => _version++;
+
+        /// <summary>Whether <see cref="Open"/> may open the window now (default: a run is on the game screen).</summary>
+        protected virtual bool CanOpen(object arg) => Ctx.OnGameScreen;
+
+        protected virtual void OnOpen(object arg)
+        {
+        }
+
+        protected virtual void OnClose()
+        {
+        }
+
+        public void Build(int screenWidth, int screenHeight, IList<UiItem> into)
+        {
+            World w = Ctx.World;
+            GameSession s = Ctx.Session;
+            object step = s?.LastResult;
+            int now = w != null ? w.Now.Quarters : -1;
+            int log = w != null ? w.Log.Lines.Count : -1;
+            bool covered = Ctx.CoveredAbove(this);
+            if (_builtVersion != _version || _bw != screenWidth || _bh != screenHeight || !ReferenceEquals(_bWorld, w) ||
+                !ReferenceEquals(_bStep, step) || _bNow != now || _bLog != log || _bCovered != covered || AlwaysRebuild)
+            {
+                _builtVersion = _version;
+                _bw = screenWidth;
+                _bh = screenHeight;
+                _bWorld = w;
+                _bStep = step;
+                _bNow = now;
+                _bLog = log;
+                _bCovered = covered;
+                _items.Clear();
+                Make(_items, screenWidth, screenHeight, !covered);
+                Rebuilds++;
+            }
+            UiItems.AddAll(into, _items);
+        }
+
+        /// <summary>True when the items depend on something outside the cache key (rebuild every frame).</summary>
+        protected virtual bool AlwaysRebuild => false;
+
+        /// <summary>Builds the items. <paramref name="enabled"/> false → no window above may be clicked through: disable buttons.</summary>
+        protected abstract void Make(List<UiItem> items, int w, int h, bool enabled);
+
+        // ------------------------------------------------------------------ shared keys
+
+        /// <summary>1..9 from the number row, 0 when none.</summary>
+        protected static int NumberKey(InputFrame f)
+        {
+            for (int i = 0; i < 9; i++)
+            {
+                if (f.Pressed(GameKey.Alpha1 + i)) return i + 1;
+            }
+            return 0;
+        }
+
+        protected static bool Up(InputFrame f) => f.Pressed(GameKey.Up) || f.Pressed(GameKey.W) || f.Pressed(GameKey.Num8);
+
+        protected static bool Down(InputFrame f) => f.Pressed(GameKey.Down) || f.Pressed(GameKey.S) || f.Pressed(GameKey.Num2);
+
+        protected static bool Left(InputFrame f) => f.Pressed(GameKey.Left) || f.Pressed(GameKey.A) || f.Pressed(GameKey.Num4);
+
+        protected static bool Right(InputFrame f) => f.Pressed(GameKey.Right) || f.Pressed(GameKey.D) || f.Pressed(GameKey.Num6);
+
+        /// <summary>Moves a selection index by the frame's up/down keys inside 0..count−1 (wraps).</summary>
+        protected static int MoveSelection(InputFrame f, int index, int count)
+        {
+            if (count <= 0) return 0;
+            if (Up(f)) return (index - 1 + count) % count;
+            if (Down(f)) return (index + 1) % count;
+            return index;
+        }
+    }
+}

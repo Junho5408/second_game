@@ -72,13 +72,17 @@ namespace SpiritDepths.Runtime.UI
 
         // ------------------------------------------------------------------ IScreenFlow
 
-        /// <summary>Saves and closes a run in progress, clears the board, stops the music, shows the title.</summary>
+        /// <summary>
+        /// Saves and closes a run in progress, clears the board, stops the music, shows the title. <see cref="ContinueFailed"/>
+        /// is kept (AD-55, review 017 R-3): backing out of the starter screen after a failed continue must not bring back
+        /// 이어하기 or the abandon confirm. It is cleared by a run started or continued (<see cref="OnHostAttached"/>), a
+        /// successful <see cref="ContinueRun"/> and <see cref="DeleteSave"/>.
+        /// </summary>
         public void ShowTitle()
         {
             LeaveRun();
             _s.Sound?.PlayMusic(null);
             ClearConfirm();
-            ContinueFailed = false;
             Set(ScreenId.Title);
         }
 
@@ -128,11 +132,14 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>
         /// Starter picked: with a resumable save the confirm modal opens first (returns false, nothing changed yet); otherwise the
         /// run starts at once (<see cref="BeginRun"/>). Not a starter / no host → false, nothing changes.
+        /// <para>AD-55: after a failed continue (<see cref="ContinueFailed"/> — the save probed Resumable but did not load) there is
+        /// no run to abandon, so no confirm modal: the run starts at once and <c>GameHost.NewRun</c> replaces the broken save
+        /// without a 포기 record (<c>Profile.TotalRuns</c> unchanged).</para>
         /// </summary>
         public bool StartRun(string starterId)
         {
             if (!IsStarter(starterId)) return false;
-            if (_s.Host.SaveStatus == SaveSlotStatus.Resumable)
+            if (_s.Host.SaveStatus == SaveSlotStatus.Resumable && !ContinueFailed)
             {
                 PendingStarterId = starterId;
                 ConfirmingNewRun = true;

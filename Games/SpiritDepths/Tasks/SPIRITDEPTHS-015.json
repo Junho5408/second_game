@@ -3,7 +3,7 @@
     "DS-30~DS-32 형식. 종 16(2프레임, 보스 32×32), 지형(지역 2 × 바닥 변형 ≥ 2 등 DS-31 목록), 아이템 아이콘 20 + 미확인 템플릿 2·무늬 8, 속성 아이콘 6, 상태 아이콘 11, 커서·표시. 효과음 11종·배경음 3곡(DS-32). `MediaValidator` 오류 0, 모든 콘텐츠 ID에 그림 있음(시험). IP 원칙·§2.2 생김새. (Unity 쪽 로드는 P12 `board` 캡처와 P15 PlayMode가 확인)"
   ],
   "agent": "content-designer",
-  "base_commit": null,
+  "base_commit": "dfd0485aebdb5c4a9f9f6924fec2ad691038f595",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-014"
@@ -16,11 +16,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Audio/Resources/Audio/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/"
   ],
-  "notes": [],
+  "notes": [
+    "P13 art (creatures/tiles/items/ui.json) + audio (sfx/music.json) + GT/MediaData 21 tests; verify_core PASS 1359; check_meta OK; preview /tmp/claude-0/-home-user/cc7b3717-5b6d-5a7b-8a20-75785ad2e726/scratchpad/p13_preview.png"
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-015",
   "title": "P13 픽셀아트·소리 데이터 (CONTENT §14)",
   "verification": [

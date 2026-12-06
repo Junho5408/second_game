@@ -20,18 +20,19 @@
     "fix pass 1: R1 (follow R-021 letter: unreachable cells are candidates) + R2..R4 + W1..W4",
     "Fix pass 1: R1–R4, W2–W4 fixed (W1 kept per Orchestrator). verify_core PASS 1294/1294, Sim 13/13. New: corner-door fix found by the independent R-020 checker.",
     "re-review: APPROVED_WITH_WARNINGS — R1–R4, W2–W4 resolved (11 mutations all caught); W1/X-01 IC-07 RoomTypeId contract update + DECISIONS entry needed before P10; see Reports/review/SPIRITDEPTHS-009.md",
-    "qa: PASS (cloud) — 40 new QA tests + 2 Sim (seeds 1..2000 × floors 1..10, 0 exceptions, 0 R-020 violations by QA's independent checker); verify_core 1339/1339, Sim 15/15; no defects; see Reports/qa/SPIRITDEPTHS-009.md"
+    "qa: PASS (cloud) — 40 new QA tests + 2 Sim (seeds 1..2000 × floors 1..10, 0 exceptions, 0 R-020 violations by QA's independent checker); verify_core 1339/1339, Sim 15/15; no defects; see Reports/qa/SPIRITDEPTHS-009.md",
+    "unity run https://github.com/Junho5408/second_game/actions/runs/47587431517 — EditMode/PlayMode 1569/1570 (+1 expected Ignore), build + screenshots ok"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
     "qa": "pass",
     "review": "pass",
-    "unity-compile": "pending",
-    "unity-editmode": "pending"
+    "unity-compile": "pass",
+    "unity-editmode": "pass"
   },
   "retry_count": 1,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-009",
   "title": "P07 던전 생성·런 준비·출현 덱·재출현",
   "verification": [

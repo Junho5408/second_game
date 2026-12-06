@@ -67,3 +67,7 @@
 | 2026-12-06 | R-018 행동 점수: 상태만 거는 기술(위력 0)은 맞는 적 수와 무관하게 800점(배수는 피해 기술에만) | P06 C-2, 최소 규칙 유지 — 밸런스 시뮬에서 재검토 | Orchestrator |
 | 2026-12-06 | 의존 열 보강: Rules/Recruit → Ai(Perception.BecomeHunting, 영입 실패 시), Rules/Inventory → Rules/Movement(ActionClock·RuleCosts). 순환 없음 | 리뷰 010 W-1, 로직 중복 방지·CONV §1.6 | Orchestrator |
 | 2026-12-06 | 가방 칸 범위 밖·빈 칸을 가리키는 UseItem/Drop/Throw/Equip은 InvalidItemTarget으로 거부 | 리뷰 010 W-3, P09가 같은 규칙을 따름 | Orchestrator |
+| 2026-12-06 | AD-43: World 칸별 생물 색인(CreatureAt 격자 안 O(1), 격자 밖 선형, Pos setter로만 이동, OnCreatureMoved는 같은 객체 확인). 저장·지문에 없음 | 027·031 성능, 계약 동기화 5(032) | architect + Orchestrator |
+| 2026-12-06 | AD-44: PickWanderGoal 규칙(닿는 바닥 전체 중 균등) 유지 — 탐색 한도·A* 없음. §11 예산(Debug, 야생 10·동료 2, ≤0.2 ms/걸음)은 **재정의하지 않음**: 모두 깬 Debug가 지금 0.2~0.39 ms로 초과함을 기록하고, 행동 동일(바이트 단위)한 성능 후속 SPIRITDEPTHS-033을 연다(먼 목표 BFS → 재선택 비용 순). 부족하면 배회 재선택 빈도(AD-08/R-017)는 game-designer 검토 | 리뷰 032 F-1·F-2: 기준 조건을 바꿔 통과시키는 것은 목표 이동 | Orchestrator |
+| 2026-12-06 | ExpGainedEvent.ExpAfter = 레벨업·동료 상한 적용 전 값(최대 레벨이면 0)을 계약으로 확정(AD-46 ③) | 리뷰 010 W-8, QA 010 관찰 | architect + Orchestrator |
+| 2026-12-06 | IC-17 MediaException.SpriteId 이름 유지(그림이 아닌 소리 ID에도 쓰이나 이름 변경 비용 > 이득) | 계약 동기화 5(032) | architect |

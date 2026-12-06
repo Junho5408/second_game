@@ -21,11 +21,13 @@
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/README.md",
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Kit/UiNames.cs"
   ],
-  "notes": [],
+  "notes": [
+    "review 032 W-3: prove early NoCandidate check byte-identical incl. mover already at goal; compare Qa008AiFuzzTests + AiPerfSimTests before/after. AD-44 candidate order: ① StepToward far-goal BFS ② re-pick cost (walk components per TileGrid.Version / one-pass scan) ③ frequency = designer, don't change."
+  ],
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-033",
   "title": "AI 걸음 성능 예산 회복(배회 재선택·먼 목표 BFS) + 주석·README 정리",
   "verification": [

@@ -5,7 +5,7 @@
     "(a)~(d) 반영"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "c59a1cd2a38e6647e29c6c004b3a3b5e45e08809",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-032"
@@ -27,7 +27,7 @@
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-033",
   "title": "AI 걸음 성능 예산 회복(배회 재선택·먼 목표 BFS) + 주석·README 정리",
   "verification": [

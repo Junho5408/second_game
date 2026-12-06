@@ -20,7 +20,7 @@ namespace SpiritDepths.Runtime.UI
     /// <item><c>hud-light</c> (≤ 100 yellow, 0 red track), <c>hud-exp</c>, <c>hud-floor</c> (floor · region), <c>hud-time</c>.</item>
     /// <item><c>hud-bar</c>: <c>hud-moves</c> with <c>hud-move-1..3</c> (element icon, name, power/range or the cooldown turns;
     /// click = the 1/2/3 key → <c>UseMove</c>), <c>hud-mode</c>, buttons wait / rest / search (Core commands) and bag / menu
-    /// (open the P15 windows; disabled until they are registered).</item>
+    /// (open the P15 windows; disabled until they are registered) in the one-line <see cref="UiStyles.BarButton"/> style.</item>
     /// <item><c>hud-log</c>: the last 4 lines incl. the reason of a rejected command (F-024 AC-03); click → the full log
     /// window (<see cref="LogWindow"/>, L).</item>
     /// </list>
@@ -133,12 +133,12 @@ namespace SpiritDepths.Runtime.UI
                 }
             }
             _items.Add(UiItems.Panel(UiNames.HudMode, r[UiNames.HudMode], HudTexts.ModeText(world), UiStyles.Info));
-            _items.Add(UiItems.Button(UiNames.HudBtnWait, r[UiNames.HudBtnWait], WaitText, UiStyles.Default, () => Submit(Command.Wait()), free));
-            _items.Add(UiItems.Button(UiNames.HudBtnRest, r[UiNames.HudBtnRest], RestText, UiStyles.Default, () => Submit(Command.Rest()), free));
-            _items.Add(UiItems.Button(UiNames.HudBtnSearch, r[UiNames.HudBtnSearch], SearchText, UiStyles.Default, () => Submit(Command.Search()), free));
-            _items.Add(UiItems.Button(UiNames.HudBtnBag, r[UiNames.HudBtnBag], BagText, UiStyles.Default, () => Open(WindowId.Bag),
+            _items.Add(UiItems.Button(UiNames.HudBtnWait, r[UiNames.HudBtnWait], WaitText, UiStyles.BarButton, () => Submit(Command.Wait()), free));
+            _items.Add(UiItems.Button(UiNames.HudBtnRest, r[UiNames.HudBtnRest], RestText, UiStyles.BarButton, () => Submit(Command.Rest()), free));
+            _items.Add(UiItems.Button(UiNames.HudBtnSearch, r[UiNames.HudBtnSearch], SearchText, UiStyles.BarButton, () => Submit(Command.Search()), free));
+            _items.Add(UiItems.Button(UiNames.HudBtnBag, r[UiNames.HudBtnBag], BagText, UiStyles.BarButton, () => Open(WindowId.Bag),
                 free && Registered(WindowId.Bag)));
-            _items.Add(UiItems.Button(UiNames.HudBtnMenu, r[UiNames.HudBtnMenu], MenuText, UiStyles.Default, () => Open(WindowId.EscMenu),
+            _items.Add(UiItems.Button(UiNames.HudBtnMenu, r[UiNames.HudBtnMenu], MenuText, UiStyles.BarButton, () => Open(WindowId.EscMenu),
                 free && Registered(WindowId.EscMenu)));
 
             _items.Add(UiItems.Button(UiNames.HudLog, r[UiNames.HudLog], HudTexts.LogText(session, UiLayout.HudLogLines), UiStyles.Log,

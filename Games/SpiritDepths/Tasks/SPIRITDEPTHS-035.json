@@ -12,12 +12,15 @@
     "Games/SpiritDepths/Docs/design/"
   ],
   "notes": [
-    "결정 10건: 코드 유지 7, 변경 2(Equip 같은 종류 거부 F-013 AC-29 / Travel 샘 피해 가기 F-023 AC-14 + 봇 §13.2 F-025 AC-04), 문구 3(W-1~W-3). 변경 시 깨지는 기존 시험: Qa011RuleTests.Knots_FullBag_SameKindSwapAndUnequipIntoAStackWithRoom, Qa011RuleTests.Shrine_ATravelStepOverTheSpringUsesIt"
+    "결정 10건: 코드 유지 7, 변경 2(Equip 같은 종류 거부 F-013 AC-29 / Travel 샘 피해 가기 F-023 AC-14 + 봇 §13.2 F-025 AC-04), 문구 3(W-1~W-3). 변경 시 깨지는 기존 시험: Qa011RuleTests.Knots_FullBag_SameKindSwapAndUnequipIntoAStackWithRoom, Qa011RuleTests.Shrine_ATravelStepOverTheSpringUsesIt",
+    "review: CHANGES_REQUESTED — Reports/review/SPIRITDEPTHS-035.md (F1 notes miscount + missing code locations, F2 R-022 Throw rule sentence inside 근거 bullet, F3 AC-29 nimble knot missing from setup, F4 F-025 AC-04 HP=15 no stairs, F5 AC-12(b) notation)"
   ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "review": "fail"
+  },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-035",
   "title": "기획 보완 3: QA 011 미정 항목·034 문구·Travel 샘터",
   "verification": [

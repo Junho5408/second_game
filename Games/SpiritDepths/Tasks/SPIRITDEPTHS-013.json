@@ -19,10 +19,13 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Bot/"
   ],
   "notes": [
-    "orchestrator: contract sync 7 (039) merged; P10 merged (AD-53..56). Bot spring rule per design 035."
+    "orchestrator: contract sync 7 (039) merged; P10 merged (AD-53..56). Bot spring rule per design 035.",
+    "developer: P11 implemented (65b2fee, d221877, 539c653, f641182). verify_core FAILS on 5 out-of-scope tests that assume no host observers (Qa/Qa012SaveFuzzTests x4, Save/PersistenceTests.F019_AC02 seed 8) + Sim Qa012SaveFuzzSimTests x3: a host with a fresh profile now appends GuideTriggered events (F-021). Needs a test-side fix outside file_scope (skip GuideTriggered in EventKinds / copy the profile store). Left IN_PROGRESS for the Orchestrator."
   ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "fail"
+  },
   "retry_count": 0,
   "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-013",

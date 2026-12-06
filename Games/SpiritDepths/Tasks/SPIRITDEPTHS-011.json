@@ -4,7 +4,7 @@
     "기획 보완 029의 새 AC 시험: F-023 AC-13(Travel 도착·자동 줍기 후 빛 꺼짐으로 런 종료 → AutoStopped(Arrived) 뒤 RunEnded), F-017 AC-09(늪 함정 Move 비용 2.0/빠른 종 1.0), F-023 AC-12의 줍기 부분"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "a900a23ad286eb0d4105a7a10b4464114c1c61a1",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-009",
@@ -25,7 +25,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-011",
   "title": "P09 아이템 효과·던지기·매듭·빛·회복·샘터·함정·드롭·등잔",
   "verification": [

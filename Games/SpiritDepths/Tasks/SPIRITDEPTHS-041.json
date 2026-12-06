@@ -23,14 +23,16 @@
   "notes": [
     "297b879: deck/perm/hp saturation + W-B done (verify 3206/3206, Sim 50/50, bot report identical). BLOCKED PART: nextCreatureId needs World.AddCreature to return null at the limit, and its dereferencing callers Gen/RespawnPhase.cs and Rules/Boss/SummonMoveEffect.cs are outside file_scope; left IN_PROGRESS for an Orchestrator scope decision.",
     "Orchestrator: scope extended with Gen/RespawnPhase.cs and Rules/Boss/SummonMoveEffect.cs for nextCreatureId saturation (AddCreature returns null at the limit; callers skip). RespawnsDone keeps counting the check (decoder bound unchanged). Accepted: at the limit a boss floor has no boss (edited saves only).",
-    "nextCreatureId done (AddCreature null at 2^30, respawn/summon skip). verify 3213/3213, Sim 50/50, bot BalanceReport identical to pre-041 baseline."
+    "nextCreatureId done (AddCreature null at 2^30, respawn/summon skip). verify 3213/3213, Sim 50/50, bot BalanceReport identical to pre-041 baseline.",
+    "review: CHANGES_REQUESTED — R-1 decoder NRE for creature id >= 2^30 (AddCreature null), R-2 frozen-deck refill untested; see Reports/review/SPIRITDEPTHS-041.md"
   ],
   "priority": "low",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "fail"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-041",
   "title": "엔진 포화: 편집된 저장의 카운터·능력치 넘침 방지 (040 후속)",
   "verification": [

@@ -21,7 +21,7 @@
     "review": "fail"
   },
   "retry_count": 1,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-035",
   "title": "기획 보완 3: QA 011 미정 항목·034 문구·Travel 샘터",
   "verification": [

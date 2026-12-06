@@ -274,8 +274,12 @@ namespace SpiritDepths.Tests.Save
 
             var copy = new MemorySaveStore();
             copy.WriteRun(store.ReadRun());
+            // Same profile on both hosts: the guides observer (F-021) then adds the same GuideTriggered events to both.
+            string profile = store.ReadProfile();
+            if (profile != null) copy.WriteProfile(profile);
             var loaded = new GameHost(Db, copy, DefaultRules);
             Assert.IsTrue(loaded.ContinueRun().Ok);
+            CollectionAssert.AreEqual(h.Profile.GuidesSeen, loaded.Profile.GuidesSeen, "premise: same guide record");
 
             int accepted = 0;
             List<Command> commands = Commands(100, seed);

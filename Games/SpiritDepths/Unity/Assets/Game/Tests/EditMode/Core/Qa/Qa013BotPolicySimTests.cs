@@ -1,0 +1,106 @@
+#if !UNITY_5_3_OR_NEWER
+using System.Collections.Generic;
+using System.Text;
+using System.Threading.Tasks;
+using NUnit.Framework;
+using SpiritDepths.Core.Bot;
+using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Session;
+
+namespace SpiritDepths.Tests.Qa
+{
+    /// <summary>
+    /// QA 013 [Sim] (AD-22, dotnet only): <see cref="Qa013BotPolicyTests"/> on the 900 runs of F-025 (seeds 1–300 per
+    /// starter). Every decision follows §13.2 (+ DECISIONS), no stalls, and the runner's Recorder equals QA's measurement on
+    /// every run (W-5 at scale).
+    /// </summary>
+    [Category("Sim"), Explicit("Sim — dotnet test --filter TestCategory=Sim")]
+    public sealed class Qa013BotPolicySimTests
+    {
+        private const int SeedsPerStarter = 300;
+
+        private static Qa013.Trace[] _traces;
+
+        private static Qa013.Trace[] Traces()
+        {
+            if (_traces != null) return _traces;
+            int n = Qa013.Starters.Length * SeedsPerStarter;
+            var t = new Qa013.Trace[n];
+            Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = 4 },
+                i => t[i] = Qa013.Play((uint)(i % SeedsPerStarter + 1), Qa013.Starters[i / SeedsPerStarter]));
+            return _traces = t;
+        }
+
+        [Test]
+        public void EveryDecisionOf900RunsFollowsTheRuleOrder()
+        {
+            var bad = new StringBuilder();
+            var counts = new Dictionary<string, int>();
+            int decisions = 0, waits = 0, searches = 0, fallback = 0, maxWait = 0, maxSearch = 0, maxNoTime = 0, maxFallback = 0;
+            foreach (Qa013.Trace t in Traces())
+            {
+                decisions += t.Decisions;
+                waits += t.Waits;
+                searches += t.Searches;
+                fallback += t.FallbackMoves;
+                if (t.MaxWaitStreak > maxWait) maxWait = t.MaxWaitStreak;
+                if (t.MaxSearchStreak > maxSearch) maxSearch = t.MaxSearchStreak;
+                if (t.MaxNoTimeStreak > maxNoTime) maxNoTime = t.MaxNoTimeStreak;
+                if (t.MaxFallbackStreak > maxFallback) maxFallback = t.MaxFallbackStreak;
+                foreach (KeyValuePair<string, int> kv in t.ActualRuleCounts)
+                {
+                    counts.TryGetValue(kv.Key, out int c);
+                    counts[kv.Key] = c + kv.Value;
+                }
+                if (t.Violations.Count > 0 || t.LateFloorDecisionsNotHeadingDown > 0 || t.FallbackRevisits > 0 || t.Rejected > 0
+                    || t.Result == RunResult.None)
+                {
+                    bad.Append(t.Summary()).Append('\n');
+                    for (int i = 0; i < t.Violations.Count && i < 3; i++) bad.Append("  ").Append(t.Violations[i]).Append('\n');
+                    if (t.FirstLateExample.Length > 0) bad.Append("  late: ").Append(t.FirstLateExample).Append('\n');
+                }
+            }
+            TestContext.WriteLine("decisions " + decisions + " — " + Qa013.Counts(counts));
+            TestContext.WriteLine("waits " + waits + " (longest streak " + maxWait + "), searches " + searches + " (longest " + maxSearch
+                                  + "), rule-9 moves " + fallback + " (longest walk " + maxFallback + "), longest streak without time " + maxNoTime);
+            Assert.AreEqual(string.Empty, bad.ToString());
+            Assert.LessOrEqual(maxWait, 30, "no long Wait stall");
+            Assert.LessOrEqual(maxSearch, 2, "no Search loop");
+            Assert.LessOrEqual(maxNoTime, 10, "no loop without time passing");
+        }
+
+        [Test]
+        public void TheRecorderEqualsQasMeasurementOnAll900Runs()
+        {
+            Qa013.Trace[] traces = Traces();
+            var bad = new List<string>();
+            Parallel.For(0, traces.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
+            {
+                Qa013.Trace t = traces[i];
+                BotRunResult r = BotRunner.Run(Qa013.Db, RuleSetFactory.CreateDefault(), t.Seed, t.Starter);
+                string d = string.Empty;
+                if (r.Result != t.Result || r.EndTime != t.EndTime || r.Fingerprints[0] != BotRunner.Digest(t.FinalFingerprint)) d += " run";
+                if (r.LightHitZero != t.LightHitZero) d += " LightHitZero";
+                if (r.DimWithoutFruit != t.DimWithoutFruit) d += " DimWithoutFruit";
+                if (r.ReachedBoss1 != t.ReachedBoss1 || r.Boss1Won != t.Boss1Won) d += " boss1";
+                if (r.Boss1EntryLevel != t.Boss1Level || r.Boss1EntryAllies != t.Boss1Allies) d += " boss1 entry";
+                if (r.Boss2EntryLevel != t.Boss2Level || r.Boss2EntryAllies != t.Boss2Allies || r.Boss2EntryLight != t.Boss2Light) d += " boss2 entry";
+                if (r.DeathFloor != t.DeathFloor) d += " DeathFloor";
+                if (r.FloorDurations.Count != t.FloorDurations.Count) d += " FloorDurations";
+                else
+                {
+                    for (int k = 0; k < r.FloorDurations.Count; k++)
+                    {
+                        if (r.FloorDurations[k] != t.FloorDurations[k]) d += " FloorDurations[" + k + "]";
+                    }
+                }
+                if (d.Length > 0)
+                {
+                    lock (bad) bad.Add(t.Starter + "#" + t.Seed + d);
+                }
+            });
+            CollectionAssert.IsEmpty(bad);
+        }
+    }
+}
+#endif

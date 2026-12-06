@@ -5,6 +5,7 @@
 > **계약 동기화 5(SPIRITDEPTHS-032)**: §1.4 정적 배열·시험 전용 훅·위치 변경 규칙(리뷰 027 W-03·W-04·W-06, 리뷰 031), §1.9 칸별 색인, §3 `GameHost` 공개 메서드 목록·UI 관례(게이지·모달 아래 HUD·창 소유, AD-45)를 코드에 맞췄다. fix 1(리뷰 032 F-3·F-4): §3 가이드 메서드 추가, §1.4 훅 주석 알려진 위반 표시.
 > **계약 동기화 6(SPIRITDEPTHS-036)**: §1.4 알려진 위반 삭제(SPIRITDEPTHS-033이 고침)·033 시험 훅·지형 변경 규칙(AD-50), §1.9 막힌 칸 스냅숏 예외(AD-50), §2 W-03에 `Assert.GreaterOrEqual`·`LessOrEqual`(AD-51).
 > **계약 동기화 7(SPIRITDEPTHS-039)**: §1.4 믿을 수 없는 입력(저장 파일) 처리 규칙(P10, AD-54), §2 W-03 "목록에 없는 것은 금지"와 `Assert.IsInstanceOf` 대체(리뷰 037 W-5 — SPIRITDEPTHS-038이 고침).
+> **계약 동기화 8(SPIRITDEPTHS-042)**: §1.4 믿을 수 없는 입력 규칙에 "디코드된 저장도 바로 시작하지 않는다"(AD-57)와 "복원 중 규칙 실행 금지의 유일한 예외"를, §2에 Sim 시험의 분류별 시간 예산(AD-59)을 더했다.
 
 ## 1. Core (`Assets/Game/Core/`)
 
@@ -47,6 +48,8 @@
 - 명령: `Validate`는 상태를 바꾸지 않는다. 모든 검사를 통과한 뒤에만 `Execute`. 거부 시 지문(`Fingerprint`)·시각이 그대로여야 한다(R-029). 규칙 위반을 예외로 알리지 않는다.
 - 프로그래머 오류(잘못된 인자, 설치 안 된 모듈, 시험 굴림 범위 밖)는 `ArgumentException`/`ArgumentOutOfRangeException`/`InvalidOperationException`.
 - **믿을 수 없는 입력(저장 파일)은 예외가 아니라 결과로 끝낸다(AD-54, P10)**: 디코더는 모양·ID·월드 불변식 오류를 모두 `FormatException`으로 모아 `LoadResult.Failure(Corrupt)`로 돌리고, 프로필 디코더는 실패하지 않고 새 `Profile`을 돌린다. 크기를 선언하는 값은 **할당 전에** 상한·일관성을 확인한다(큰 선언으로 메모리를 다 쓰지 않게). 호스트(`GameHost`)는 불러오기 경로의 남은 예외를 모두 잡아 `Corrupt`로 바꾼다 — 이 `catch (Exception)`은 불러오기 경로에만 허용되고, 규칙·턴 코드에서 예외를 삼키지 않는다.
+  - **디코드된 저장도 곧바로 시작하지 않는다(AD-57, SPIRITDEPTHS-040)**: 형식상 합법이어도 엔진이 쓰지 않는 상태(끝난 런, 아주 먼 주인공 차례, 아주 많은 강제 대기)는 `GameHost`의 한 검사(`ResumeProblem` → `TryResume`)가 시작 전에 거부한다. 이어하기와 새 런의 포기 기록은 **같은 검사**를 쓴다 — 두 경로가 서로 다른 기준으로 "이어할 수 있는 저장"을 판단하면 안 된다.
+  - **복원 중에는 규칙을 돌리지 않는다 — 예외는 하나뿐**: 대기 아이템 선택의 `ApplyChoice` 시험(작업용 디코드 월드, IC-14b). 새 예외를 만들지 말고, 필요하면 계약 변경 요청을 한다. 규칙을 돌리는 검사는 반드시 비용을 묶는다(후보 수 ≤ 파티 크기·`Bag.Slots`를 먼저 선형으로 확인 — 리뷰 040 R-1).
 
 ### 1.5 결정성 (R-001, ARCHITECTURE §6)
 
@@ -93,6 +96,7 @@
 - 기대값은 명세의 숫자를 리터럴로 쓴다(코드로 다시 계산해 비교하지 않는다). 명세에 없는 세부값을 쓸 때는 계산 근거를 주석에.
 - C-03: 그을음 시험 대상은 불 속성이 아닌 종. C-07: F-007 AC-14 셋째 문장은 리뷰 구성 그대로.
 - **[Sim] 시험(AD-22)**: 파일 이름 `…SimTests.cs`, 파일 전체를 `#if !UNITY_5_3_OR_NEWER … #endif`로 감싸고 클래스에 `[Category("Sim"), Explicit("Sim — dotnet test --filter TestCategory=Sim")]`. `verify_core.sh`(필터 없음)는 이 시험을 실행하지 않고, `dotnet test Games/SpiritDepths/Core.Tests --filter TestCategory=Sim`이 실행한다(NUnit3TestAdapter 4.6 동작, scratch로 확인). Sim이 있는 작업은 REVIEW 전에 이 명령을 돌려 결과 줄을 완료 보고에 적는다(리뷰·QA도 다시 돌림). 같은 기능의 1~3 시드짜리 가벼운 시험은 감싸지도 `Explicit`도 붙이지 않은 파일에 둔다(평소 검증에 포함). 시드 범위는 AC 그대로. 병렬(`Parallel.For`)은 [Sim] 시험 코드에서만 허용하고 결과는 **시드 순서**로 모아 집계. 측정값은 `TestContext.WriteLine`으로 남긴다.
+  - **시간 예산(AD-59, ARCHITECTURE §11 "Sim 분류별 예산")**: 새 Sim 파일은 분류(봇·밸런스, 생성, AI, 저장 퍼즈, QA 퍼즈·정책, 그 밖) 하나에 든다. 완료 보고에 전체 Sim 시간과 함께 바뀐 분류의 시간을 적고, 예산을 넘으면 Orchestrator에 알린다. Sim 안에서 시간을 단언하지 않는다(공유 기계 편차). 개발 중 한 분류만 돌릴 때는 `--filter "TestCategory=Sim&(FullyQualifiedName~<클래스>|…)"`.
 - 실패하는 시험을 `[Ignore]`·조건 완화로 숨기지 않는다(AGENTS §11). 아직 없는 모듈에 기대는 AC는 그 모듈 작업이 쓴다(ARCHITECTURE §14 배정표).
 - 시험 도우미는 각 폴더 안의 `internal static` 클래스. `GT/Support/`의 공용 도우미는 P01 소유(다른 작업은 추가 요청).
 - 파일 입출력은 `TestContent`(디스크의 콘텐츠·아트·소리 JSON 읽기)에서만.

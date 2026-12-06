@@ -2,7 +2,7 @@
   "acceptance_criteria": [
     "W-6: an edited save that would make ContinueRun spin returns Corrupt within a bounded time (test with timing guard), normal saves unaffected",
     "W-7: invalid pending.item saves are Corrupt; ChooseItemTarget never throws after any accepted load (test)",
-    "W-8: a save loaded at each counter's decoder limit can be played a step and saved and loaded again (test)",
+    "W-8 (narrowed by Orchestrator, see DECISIONS): respawnsDone and investigateWaits saves at their decoder limit can be played a step and saved and loaded again (test). nextCreatureId, deck counters, perm and hp need engine saturation -> SPIRITDEPTHS-041",
     "W-9: an already-ended run in a save is handled as documented (test)",
     "Save Sim round-trip fuzz passes; verify_core passes; no legal state rejected"
   ],
@@ -21,15 +21,16 @@
   ],
   "notes": [
     "W-6/W-7/W-8(respawnsDone)/W-9/W-10/R-8c fixed; nextCreatureId+deck counters (W-8) and TurnEngine step budget need out-of-scope engine changes (see report)",
-    "review: CHANGES_REQUESTED — R-1 quadratic pending.item trial (W-6 regression); R-2 W-8 AC needs Orchestrator decision; W-1..W-6 (Reports/review/SPIRITDEPTHS-040.md)"
+    "review: CHANGES_REQUESTED — R-1 quadratic pending.item trial (W-6 regression); R-2 W-8 AC needs Orchestrator decision; W-1..W-6 (Reports/review/SPIRITDEPTHS-040.md)",
+    "orchestrator: fix pass 1 (review R-1, W-2..W-5); R-2 resolved by narrowing W-8 + follow-up 041"
   ],
   "priority": "medium",
   "result": {
     "core-tests": "pass",
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-040",
   "title": "편집된 저장 강화: 이어하기 멈춤·대기 아이템 검증·카운터 여유·끝난 런 처리 (리뷰 012 W-6~W-9)",
   "verification": [

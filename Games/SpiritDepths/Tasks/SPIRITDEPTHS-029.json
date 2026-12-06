@@ -4,7 +4,7 @@
     "문서 간 모순 없음(관련 R-xxx/F-xxx/대응 표 갱신)"
   ],
   "agent": "game-designer",
-  "base_commit": null,
+  "base_commit": "76db9aa44e10318150192eea70d971b6065da42d",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-001"
@@ -13,11 +13,15 @@
   "file_scope": [
     "Games/SpiritDepths/Docs/design/"
   ],
-  "notes": [],
+  "notes": [
+    "9건 모두 코드 동작대로 명시(동작 변경 없음). 새 AC: F-001 AC-12, F-002 AC-09, F-010 AC-19~21, F-012 AC-08, F-017 AC-09, F-023 AC-11~12; F-019 AC-06 문구 갱신. 시험 보강 필요(동작 변경 아님): F-001 AC-12(a) 마지막 동료 단언, F-010 AC-19 그을음 연속 시 센 수 4·시각 4 돌아다님, F-010 AC-20(c), F-023 AC-11 AutoStopped 0개 단언, F-023 AC-12. P08(010)·P09는 R-002 '배율은 처리 뒤' 규칙을 따라야 함(F-017 AC-09)."
+  ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "docs": "GAME_RULES.md,FEATURE_SPECS.md"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-029",
   "title": "기획 보완 1: 구현·QA에서 나온 규칙 해석 질문 정리",
   "verification": [

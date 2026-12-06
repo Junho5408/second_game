@@ -1,0 +1,35 @@
+{
+  "acceptance_criteria": [
+    "AiPerfSimTests 모두 깬 구성 Debug ≤ 0.2 ms/걸음(verify_core 환경, 3회 측정 최대값 보고), Release도 보고",
+    "행동 동일: 기존 결정성·지문 시험 및 Sim 전체 통과, 변경 전후 고정 시드 N개(≥20)·2000걸음 이벤트 체크섬 동일을 시험으로 고정",
+    "(a)~(d) 반영"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-032"
+  ],
+  "description": "ARCHITECTURE §11(Debug, 야생 10·동료 2 ≤ 0.2 ms/걸음)과 AD-44(032에서 갱신)가 기준. 리뷰 032: 모두 깬 Debug 0.2~0.39 ms로 초과. 원인: 걸음 실패 시 목표 삭제(AD-08)로 배회자가 거의 매 턴 PickWanderGoal 재호출(시드 2: 1.47회/걸음) + StepToward 먼 목표 BFS. 행동은 바이트 단위로 같아야 함(같은 시드·명령 → 같은 지문·이벤트·RNG 소비; 규칙 R-017 후보 집합 불변). 방법 예: PickWanderGoal 한 번 훑기(후보 버퍼), 같은 턴·같은 출발점의 거리장 재사용, StepToward 거리장 캐시(무효화 조건 명확히). 규칙 변경이 필요하면 하지 말고 보고. 덤: (a) Scripts/UI/README.md를 IMGUI(AD-11 개정)로 고침 (b) StatusEffectTests.cs:70-71 낡은 _Part 주석 → 'P08 InventoryTests.F006_AC03_*가 전체 시험' (c) DistanceField.JumpGenerationKeepingMarksForTests 문서 주석을 실제 거부 조건(현재 세대 미만)으로 (d) UiNames.cs ModalNewRun 주석 위치(시작 몬스터 화면).",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Ai/WildBrain.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Ai/AiActions.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Map/DistanceField.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Ai/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Map/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Status/StatusEffectTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/README.md",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Kit/UiNames.cs"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-033",
+  "title": "AI 걸음 성능 예산 회복(배회 재선택·먼 목표 BFS) + 주석·README 정리",
+  "verification": [
+    "core-tests",
+    "review"
+  ]
+}

@@ -25,14 +25,17 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>Seed of the fixed scenes.</summary>
         public const uint Seed = 1;
 
-        public static void Register(AppServices s)
+        public static void Register(AppServices s, WindowContext ctx)
         {
-            s.ShotPoses.Add(new ShotPose(Bag, PrepareBag));
-            s.ShotPoses.Add(new ShotPose(Info, PrepareInfo));
+            // Each scene closes the windows first: attaching a new host on the same game screen fires no ScreenFlow.Changed,
+            // so the bag of the previous scene would stay open in the next one (review 017 W-3).
+            s.ShotPoses.Add(new ShotPose(Bag, app => PrepareBag(app, ctx)));
+            s.ShotPoses.Add(new ShotPose(Info, app => PrepareInfo(app, ctx)));
         }
 
-        private static void PrepareBag(GameApp app)
+        private static void PrepareBag(GameApp app, WindowContext ctx)
         {
+            ctx.CloseAll();
             ContentDb db = app.Services.Content;
             if (db == null) return;
             var b = Room(db);
@@ -46,8 +49,9 @@ namespace SpiritDepths.Runtime.UI
             app.Services.Ui.Refresh();
         }
 
-        private static void PrepareInfo(GameApp app)
+        private static void PrepareInfo(GameApp app, WindowContext ctx)
         {
+            ctx.CloseAll();
             ContentDb db = app.Services.Content;
             if (db == null) return;
             var b = Room(db);

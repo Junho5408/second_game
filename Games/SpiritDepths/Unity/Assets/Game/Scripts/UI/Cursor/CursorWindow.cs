@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Map;
 using SpiritDepths.Core.Query;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
@@ -310,6 +311,8 @@ namespace SpiritDepths.Runtime.UI
                 {
                     MoveDef m = w.Content.Move(hero.MoveSlots[Slot - 1]);
                     Valid = m.Shape == MoveShape.Burst || _candidates.Contains(Cell);
+                    if (m.Shape == MoveShape.Burst) _area = BurstArea(w, hero.Pos, m.Range);
+                    else if (m.Shape == MoveShape.Bolt || m.Shape == MoveShape.Beam) _path = KnownLine(w, hero.Pos, Cell, m);
                     break;
                 }
                 case CursorMode.Throw:
@@ -342,6 +345,56 @@ namespace SpiritDepths.Runtime.UI
                     Valid = true;
                     break;
             }
+        }
+
+        /// <summary>
+        /// Burst preview (F-022 "범위 미리보기"): the cells within <paramref name="range"/> (Chebyshev) of the hero, inside the map,
+        /// without the hero's cell and without cells the party knows to block a line.
+        /// </summary>
+        public static List<Pos> BurstArea(World w, Pos hero, int range)
+        {
+            var area = new List<Pos>();
+            TileGrid g = w.Floor.Grid;
+            for (int dy = -range; dy <= range; dy++)
+            {
+                for (int dx = -range; dx <= range; dx++)
+                {
+                    var p = new Pos(hero.X + dx, hero.Y + dy);
+                    if (p == hero || !g.InBounds(p) || KnownBlocker(w, g, p)) continue;
+                    area.Add(p);
+                }
+            }
+            return area;
+        }
+
+        /// <summary>
+        /// Bolt / beam preview as the party knows the line (IC-15 / Targeting principle, QA 013 BUG-1): the R-008 straight line
+        /// (<c>StraightLine.Cells</c>) up to the move's range, cut before a cell the party knows to block it (a door counts as
+        /// open under a seen creature); a bolt also ends at the first creature the party sees on it. Unseen creatures and
+        /// unseen walls never shorten it — the real move may stop earlier.
+        /// </summary>
+        public static IReadOnlyList<Pos> KnownLine(World w, Pos hero, Pos cell, MoveDef move)
+        {
+            var path = new List<Pos>();
+            if (cell == hero) return path.AsReadOnly();
+            TileGrid g = w.Floor.Grid;
+            IReadOnlyList<Pos> line = StraightLine.Cells(hero, cell, move.Range);
+            for (int i = 0; i < line.Count; i++)
+            {
+                Pos p = line[i];
+                if (!g.InBounds(p) || KnownBlocker(w, g, p)) break;
+                path.Add(p);
+                if (move.Shape == MoveShape.Bolt && w.IsPartyVisible(p) && w.CreatureAt(p) != null) break;
+            }
+            return path.AsReadOnly();
+        }
+
+        private static bool KnownBlocker(World w, TileGrid g, Pos p)
+        {
+            if (!(w.IsPartyVisible(p) || w.IsRemembered(p))) return false;
+            Tile t = g[p];
+            if (!Tiles.BlocksLineBase(t)) return false;
+            return t != Tile.Door || !(w.IsPartyVisible(p) && w.CreatureAt(p) != null);
         }
 
         /// <summary>Enter / the same key / a click (see class remarks).</summary>

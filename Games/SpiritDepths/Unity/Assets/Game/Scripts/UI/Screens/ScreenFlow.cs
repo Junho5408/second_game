@@ -72,13 +72,17 @@ namespace SpiritDepths.Runtime.UI
 
         // ------------------------------------------------------------------ IScreenFlow
 
-        /// <summary>Saves and closes a run in progress, clears the board, stops the music, shows the title.</summary>
+        /// <summary>
+        /// Saves and closes a run in progress, clears the board, stops the music, shows the title. <see cref="ContinueFailed"/>
+        /// is kept (AD-55, review 017 R-3): backing out of the starter screen after a failed continue must not bring back
+        /// 이어하기 or the abandon confirm. It is cleared by a run started or continued (<see cref="OnHostAttached"/>), a
+        /// successful <see cref="ContinueRun"/> and <see cref="DeleteSave"/>.
+        /// </summary>
         public void ShowTitle()
         {
             LeaveRun();
             _s.Sound?.PlayMusic(null);
             ClearConfirm();
-            ContinueFailed = false;
             Set(ScreenId.Title);
         }
 

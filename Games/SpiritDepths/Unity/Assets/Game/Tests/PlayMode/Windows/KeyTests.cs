@@ -65,9 +65,12 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.IsTrue(w.Now > t, "F searches (takes time)");
             Assert.AreEqual(0, WinRig.Count(s, EventKind.CreatureMoved), "in place");
             Assert.IsNull(WinRig.RejectedKind(s));
+            // R reaches Rest: the frostcap is in party sight, so R-010 rejects it (the running rest is R6_RKeyRestsUntilAKeyStopsIt).
+            Assert.IsTrue(w.IsPartyVisible(w.Get(wild.Id).Pos), "scenario: the wild is in sight");
+            t = w.Now;
             WinRig.Key(app, GameKey.R);
-            Assert.IsTrue(w.Now > t + GameTime.FromDouble(1) || WinRig.RejectedKind(s) == CommandKind.Rest, "R rests (or says why not)");
-            for (int i = 0; i < 50 && s.State == SessionState.AutoActive; i++) WinRig.Key(app, GameKey.Space);   // a key stops the rest
+            Assert.AreEqual(CommandKind.Rest, WinRig.RejectedKind(s), "R submits Rest");
+            Assert.AreEqual(t, w.Now, "a refused rest takes no time");
             Assert.AreEqual(SessionState.AwaitingCommand, s.State);
 
             WinRig.Key(app, GameKey.F2);
@@ -115,6 +118,26 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.AreEqual(new Pos(5, 4), hero.Pos);
             WinRig.Key(app, GameKey.Enter);
             Assert.AreEqual(2, s.World.Floor.Number, "Enter on the stairs → Descend");
+        }
+
+        /// <summary>Review 017 R-6: with no wild in sight and a hurt hero, R starts a rest that takes time; a key stops it.</summary>
+        [Test]
+        public void R6_RKeyRestsUntilAKeyStopsIt()
+        {
+            GameApp app = AppRig.Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(9, 5);
+            PutSpec heroSpec = b.Hero("sparknut", 5, 2, 2).Hp(5);
+            GameSession s = AppRig.Attach(app, b);
+            World w = s.World;
+            GameTime t = w.Now;
+            WinRig.Key(app, GameKey.R);
+            Assert.IsNull(WinRig.RejectedKind(s), "nothing refuses the rest");
+            Assert.IsTrue(s.State == SessionState.AutoActive || w.Now > t, "R started the rest");
+            for (int i = 0; i < 50 && s.State == SessionState.AutoActive; i++) WinRig.Key(app, GameKey.Space);   // a key stops the rest
+            Assert.AreEqual(SessionState.AwaitingCommand, s.State);
+            Assert.IsTrue(w.Now > t, "the rest took time");
+            Assert.AreEqual(heroSpec.Id, w.Hero.Id);
         }
 
         [Test]

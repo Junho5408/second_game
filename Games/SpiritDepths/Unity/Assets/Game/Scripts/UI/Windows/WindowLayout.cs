@@ -119,20 +119,37 @@ namespace SpiritDepths.Runtime.UI
             return new Rect(width - m - pw, top, pw, Mathf.Max(Px(120, width, height), bottom - top));
         }
 
-        /// <summary>The guide toast (F-021): top centre, just under the boss bar slot.</summary>
-        public static Rect Toast(int width, int height)
+        /// <summary>
+        /// The free left column outside <see cref="UiLayout.BoardSafeArea"/> (review 017 R-8): under the experience bar, above
+        /// the HUD log, as wide as the party panel. Panels placed here never cover the board area the camera keeps the hero in,
+        /// so the guide toast and the cursor hint do not take board clicks or hover (F-021 "입력을 막지 않음").
+        /// </summary>
+        public static Rect SideColumn(int width, int height)
         {
-            Rect boss = UiLayout.Hud(width, height)[UiNames.HudBoss];
-            int tw = Px(640, width, height), th = Px(60, width, height), gap = Px(8, width, height);
-            return new Rect((width - tw) / 2, boss.yMax + gap, tw, th);
+            IReadOnlyDictionary<string, Rect> hud = UiLayout.Hud(width, height);
+            int gap = Px(UiLayout.SafeAreaGap, width, height);
+            Rect party = hud[UiNames.HudParty], exp = hud[UiNames.HudExp], log = hud[UiNames.HudLog];
+            float top = exp.yMax + gap, bottom = log.yMin - gap;
+            return new Rect(party.x, top, party.width, Mathf.Max(0f, bottom - top));
         }
 
-        /// <summary>The cursor hint line (F-022, F-026 throw): under the toast slot.</summary>
+        /// <summary>The guide toast (F-021): top of the side column (<see cref="SideColumn"/>).</summary>
+        public static Rect Toast(int width, int height)
+        {
+            Rect col = SideColumn(width, height);
+            float th = Mathf.Min(Px(150, width, height), col.height * 0.5f);
+            return new Rect(col.x, col.y, col.width, th);
+        }
+
+        /// <summary>The cursor hint (F-022, F-026 throw): in the side column under the toast slot.</summary>
         public static Rect CursorHint(int width, int height)
         {
+            Rect col = SideColumn(width, height);
             Rect toast = Toast(width, height);
-            int gap = Px(8, width, height), hh = Px(56, width, height);
-            return new Rect(toast.x, toast.yMax + gap, toast.width, hh);
+            float gap = Px(8, width, height);
+            float top = toast.yMax + gap;
+            float hh = Mathf.Min(Px(130, width, height), Mathf.Max(0f, col.yMax - top));
+            return new Rect(col.x, top, col.width, hh);
         }
 
         /// <summary>The boss phase flash line, under the boss bar slot (shown ≤ 1.5 s, F-018 AC-14).</summary>

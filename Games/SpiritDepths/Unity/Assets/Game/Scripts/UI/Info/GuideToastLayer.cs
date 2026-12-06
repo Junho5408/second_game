@@ -11,7 +11,7 @@ namespace SpiritDepths.Runtime.UI
     /// <summary>
     /// Situation guide notices (F-021, IC-18 <c>toast-guide</c>): every <c>GuideTriggered</c> event of a step (Core's
     /// <c>GuideTracker</c> already decided "first time on this profile, guides on") queues its guide; the queue is shown one at a
-    /// time at the top of the screen for <see cref="Seconds"/> seconds each, in guide id order (AC-06 — two guides of one step
+    /// time in the HUD side column (<see cref="WindowLayout.Toast"/> — outside the board area, so it blocks no board input, review 017 R-8) for <see cref="Seconds"/> seconds each, in guide id order (AC-06 — two guides of one step
     /// → G01 for 6 s, then G02 for 6 s). It never takes input (an <see cref="IUiLayer"/>, not a window; order 500) and is shown
     /// only on the game screen. Leaving the run clears the queue.
     /// <para>Events arrive through <c>AppServices.StepPlayed</c> (the step's playback started), so a guide shows when its step

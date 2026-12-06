@@ -88,17 +88,20 @@ namespace SpiritDepths.Runtime.UI
             return false;   // other keys: close and let the game handle the key
         }
 
-        /// <summary>The F-020 lines of one inspection (pure).</summary>
-        public const string UnknownCell = "아직 모르는 칸";
+        /// <summary>A remembered pile's count 0 means "not known", not "none" (IC-18).</summary>
         public const string CountUnknown = "개수 모름";
 
+        /// <summary>
+        /// The F-020 lines of one inspection (pure). Only the Inspect result is drawn: an Unknown cell shows its
+        /// <c>TerrainName</c> alone (the query's "never visited" text — its Tile is a placeholder); a remembered cell's note comes
+        /// from the query's <c>TerrainEffect</c>.
+        /// </summary>
         public static string Describe(World w, CellInfo info)
         {
             var sb = new StringBuilder();
-            if (info.Visibility == CellVisibility.Unknown) return UnknownCell;   // its Tile is a placeholder (IC-18)
+            if (info.Visibility == CellVisibility.Unknown) return info.TerrainName ?? string.Empty;
             sb.Append(info.TerrainName);
             if (!string.IsNullOrEmpty(info.TerrainEffect)) sb.Append(" — ").Append(info.TerrainEffect);
-            if (info.Visibility == CellVisibility.Remembered) sb.Append("\n지금은 보이지 않는다");
             CreatureInfo c = info.Creature;
             if (c != null)
             {
@@ -155,6 +158,7 @@ namespace SpiritDepths.Runtime.UI
 
         protected override void Make(List<UiItem> items, int w, int h, bool enabled)
         {
+            Refresh();   // review 017 W-2: Make runs again after every step (WindowBase cache key), so HP and AI stay current
             Rect r = WindowLayout.Info(w, h);
             int inset = WindowLayout.Px(12, w, h);
             items.Add(UiItems.Panel(PanelName, r, null, UiStyles.Sheet));

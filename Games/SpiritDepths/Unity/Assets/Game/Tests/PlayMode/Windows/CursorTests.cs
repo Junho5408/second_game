@@ -55,6 +55,52 @@ namespace SpiritDepths.Tests.PlayMode.Windows
         }
 
         [Test]
+        public void R9_AimShowsTheBoltLineTheBeamLineAndTheBurstArea()
+        {
+            GameApp app = AppRig.Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(12, 5);
+            b.Hero("hearthtail", 10, 2, 2).Moves("spark_flick", "bonfire_lance", "ash_wave");
+            b.Put("frostcap", 1, Side.Wild, 5, 2).Stats(200, null, null, null).Ai(WildAiState.Hunting).Next(100);
+            GameSession s = AppRig.Attach(app, b);
+            CursorWindow cursor = WinRig.Ctx(app).Cursor;
+
+            WinRig.Key(app, GameKey.Alpha1);   // bolt, range 4: stops at the first seen creature
+            CollectionAssert.AreEqual(new[] { new Pos(3, 2), new Pos(4, 2), new Pos(5, 2) }, cursor.Path);
+            Assert.AreEqual(0, cursor.Area.Count);
+            Assert.Greater(cursor.MarksShown, 2, "line marks on the board");
+            WinRig.Key(app, GameKey.Escape);
+
+            WinRig.Key(app, GameKey.Alpha2);   // beam, range 5: passes the creature, up to its length
+            CollectionAssert.AreEqual(new[] { new Pos(3, 2), new Pos(4, 2), new Pos(5, 2), new Pos(6, 2), new Pos(7, 2) }, cursor.Path);
+            WinRig.Key(app, GameKey.Escape);
+
+            WinRig.Key(app, GameKey.Alpha3);   // burst, range 1: the 8 cells around the hero
+            Assert.AreEqual(CursorMode.Aim, cursor.Mode);
+            Assert.AreEqual(8, cursor.Area.Count);
+            CollectionAssert.DoesNotContain(cursor.Area, new Pos(2, 2), "not the hero's cell");
+            Assert.AreEqual(0, cursor.Path.Count);
+            Assert.IsTrue(cursor.Valid);
+            Assert.AreEqual(GameTime.Zero, s.World.Now, "previews take no time");
+        }
+
+        [Test]
+        public void R9_TheBeamLineStopsBeforeAKnownWall()
+        {
+            GameApp app = AppRig.Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(12, 5);
+            b.Wall((5, 2));
+            b.Hero("hearthtail", 10, 2, 2).Moves("spark_flick", "bonfire_lance", "ash_wave");
+            AppRig.Attach(app, b);
+            CursorWindow cursor = WinRig.Ctx(app).Cursor;
+            WinRig.Key(app, GameKey.Alpha2);
+            for (int i = 0; i < 5; i++) WinRig.Key(app, GameKey.Right);
+            Assert.AreEqual(new Pos(7, 2), cursor.Cell);
+            CollectionAssert.AreEqual(new[] { new Pos(3, 2), new Pos(4, 2) }, cursor.Path, "cut before the wall the party sees");
+        }
+
+        [Test]
         public void F022_AC06_OneThenEscKeepsTheTime()
         {
             GameApp app = AppRig.Boot();

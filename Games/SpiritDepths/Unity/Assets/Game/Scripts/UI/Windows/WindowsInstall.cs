@@ -10,7 +10,7 @@ namespace SpiritDepths.Runtime.Systems
         /// menu, party, release confirm, item choice, learn choice, Esc menu, settings, info panel and cursor (registered with
         /// <see cref="AppServices.Windows"/> — the full log <see cref="WindowId.Log"/> is P14's); the layers hover tooltip, guide
         /// notices and boss bar; every screen change closes the windows and drops the
-        /// queued guides; ShotTour scenes "bag" and "info".
+        /// queued guides; ShotTour scenes "bag" and "info"; the saved fullscreen choice once (when the app updates by itself).
         /// </summary>
         static partial void InstallWindows(AppServices s)
         {
@@ -41,7 +41,8 @@ namespace SpiritDepths.Runtime.Systems
                     ctx.Toast.Clear();
                 };
             }
-            WindowPoses.Register(s);
+            WindowPoses.Register(s, ctx);
+            if (s.Options.AutoUpdate) ctx.Settings.ApplySavedFullscreen();   // the real app only (tests drive their own frames)
         }
 
         private static T AddWindow<T>(AppServices s, WindowContext ctx, T window) where T : class, IWindow

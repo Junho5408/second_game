@@ -66,9 +66,16 @@ namespace SpiritDepths.Tests.PlayMode.Windows
                 }
             }
             StringAssert.Contains("아직 무엇인지 모른다", Find(app, BagWindow.DetailName).Text, "slot 0 is selected");
-            Assert.AreEqual(SpriteKeys.DewTemplate, ItemIcons.Key(w, "dew_heal"), "an unidentified dew icon is the common template");
-            StringAssert.StartsWith("glyph_", ItemIcons.Key(w, "charm_map"), "an unidentified charm shows its assigned glyph");
-            Assert.AreEqual(SpriteKeys.Item("glow_fruit"), ItemIcons.Key(w, "glow_fruit"));
+            // Icon keys (CONTENT §14; the assigned dew colour / charm paper need the run-item icon hook — contract request).
+            Assert.AreEqual(SpriteKeys.DewTemplate, ItemIcons.Key(w, "dew_heal"), "a dew: the category template, never item_dew_heal");
+            string assigned;
+            Assert.IsTrue(w.Identify.AssignedName.TryGetValue("charm_map", out assigned), "premise: the run assigned a glyph");
+            Assert.AreEqual(SpriteKeys.Glyph(assigned), ItemIcons.Key(w, "charm_map"), "a charm: its assigned glyph");
+            Assert.AreEqual(SpriteKeys.Item("glow_fruit"), ItemIcons.Key(w, "glow_fruit"), "never-unidentified items: their own picture");
+            bool iconShown = false;
+            foreach (UiItem it in app.Services.Ui.Items)
+                iconShown |= it != null && it.Visible && it.Kind == UiItemKind.Icon && it.SpriteKey == SpriteKeys.DewTemplate;
+            Assert.IsTrue(iconShown, "the bag draws the dew icon");
             Assert.IsTrue(app.Services.Ui.IconSource.Target is IconResolver, "P14's resolver draws the bag icons too");
 
             WinRig.Keys(app, GameKey.Right, GameKey.Down, GameKey.Left, GameKey.Up);
@@ -116,6 +123,20 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.AreEqual(1, w.Bag.Count("dew_heal"));
             Assert.IsNull(Find(app, ItemMenuWindow.PanelName), "the menu and the bag close after a command");
             Assert.IsNull(Find(app, BagWindow.PanelName));
+        }
+
+        [Test]
+        public void R7_AnIdentifiedKindKeepsItsIcon()
+        {
+            GameApp app = AppRig.Boot();
+            GameSession s = DewRoom(app, false, out _);
+            World w = s.World;
+            string before = ItemIcons.Key(w, "dew_heal");
+            WinRig.OpenItemMenu(app, WinRig.SlotOf(w, "dew_heal"));
+            WinRig.Key(app, GameKey.Alpha1);   // 마시기 → identified (R-023)
+            Assert.IsTrue(w.Identify.IsIdentified("dew_heal"), "premise: drinking identified it");
+            Assert.AreEqual(before, ItemIcons.Key(w, "dew_heal"), "§14: the same icon after identification (not a grey placeholder)");
+            Assert.AreEqual(SpriteKeys.DewTemplate, ItemIcons.Key(w, "dew_heal"));
         }
 
         [Test]

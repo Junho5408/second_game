@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Query;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Testing;
@@ -7,6 +8,7 @@ using SpiritDepths.Core.Util;
 using SpiritDepths.Runtime.Systems;
 using SpiritDepths.Runtime.UI;
 using SpiritDepths.Tests.PlayMode.Systems;
+using UnityEngine;
 
 namespace SpiritDepths.Tests.PlayMode.Windows
 {
@@ -17,6 +19,10 @@ namespace SpiritDepths.Tests.PlayMode.Windows
     public class InfoTests
     {
         private float _now;
+
+        /// <summary>NUnit keeps one fixture instance for all tests of the class (review 017 R-1): the fake clock restarts at 0.</summary>
+        [SetUp]
+        public void SetUp() => _now = 0f;
 
         [TearDown]
         public void TearDown() => GameApp.Shutdown();
@@ -92,6 +98,161 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             StringAssert.Contains(Texts.ItemName(s.World, "dew_heal") + " ×2", text);
             Assert.IsFalse(text.Contains("dew_heal"), "never ItemInfo.ItemId (QA 013 O-2)");
             Assert.IsFalse(text.Contains("회복"), text);
+        }
+
+        [Test]
+        public void IC18_AnUnknownCellShowsOnlyTheQueryText()
+        {
+            GameApp app = AppRig.Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.Room(30, 3);
+            b.Hero("sparknut", 1, 1, 1);
+            GameSession s = AppRig.Attach(app, b);
+            Assert.IsFalse(s.World.IsPartyVisible(new Pos(27, 1)) || s.World.IsRemembered(new Pos(27, 1)), "premise: never seen");
+            WinRig.Frame(app, InputFrame.Click(new Pos(27, 1), true));
+            InfoPanel info = WinRig.Ctx(app).Info;
+            Assert.IsNotNull(Find(app, InfoPanel.PanelName));
+            Assert.AreEqual(CellVisibility.Unknown, info.Shown.Visibility);
+            Assert.AreEqual(info.Shown.TerrainName, info.Text, "exactly the query's text — no terrain of the placeholder tile");
+            StringAssert.Contains("가 보지 않은", info.Text);
+        }
+
+        [Test]
+        public void IC18_ARememberedPileShowsCountUnknownAndTheNoteOnce()
+        {
+            GameApp app = AppRig.Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.Room(30, 3);
+            b.Hero("sparknut", 1, 1, 1);
+            b.Item(2, 1, "glow_fruit", 2);
+            GameSession s = AppRig.Attach(app, b);
+            for (int i = 0; i < 14; i++) WinRig.Key(app, GameKey.D);   // walk away until the pile is out of sight
+            Assert.AreEqual(new Pos(15, 1), s.World.Hero.Pos);
+            Assert.IsFalse(s.World.IsPartyVisible(new Pos(2, 1)), "premise: out of sight");
+            Assert.IsTrue(s.World.IsRemembered(new Pos(2, 1)), "premise: remembered");
+            WinRig.Frame(app, InputFrame.Click(new Pos(2, 1), true));
+            InfoPanel info = WinRig.Ctx(app).Info;
+            Assert.AreEqual(CellVisibility.Remembered, info.Shown.Visibility);
+            StringAssert.Contains("빛열매 (" + InfoPanel.CountUnknown + ")", info.Text);
+            Assert.IsFalse(info.Text.Contains("×0"), info.Text);
+            string note = "지금은 보이지 않는다";
+            int first = info.Text.IndexOf(note, System.StringComparison.Ordinal);
+            Assert.IsTrue(first >= 0, info.Text);
+            Assert.AreEqual(-1, info.Text.IndexOf(note, first + 1, System.StringComparison.Ordinal), "the note once: " + info.Text);
+        }
+
+        [Test]
+        public void W2_TheOpenPanelFollowsTheWorld()
+        {
+            GameApp app = AppRig.Boot();
+            GameSession s = WildRoom(app, out PutSpec wild);
+            WinRig.Frame(app, InputFrame.Click(new Pos(5, 2), true));
+            InfoPanel info = WinRig.Ctx(app).Info;
+            Creature c = s.World.Get(wild.Id);
+            StringAssert.Contains("HP " + c.Hp + "/", info.Text);
+            s.Testing.SetHp(wild.Id, 3);
+            Assert.IsTrue(WinRig.Click(app, "hud-btn-wait"), "the HUD under the non-modal panel");
+            Assert.IsNotNull(Find(app, InfoPanel.PanelName));
+            StringAssert.Contains("HP 3/", info.Text, "recomputed after the step");
+        }
+
+        [Test]
+        public void R10_PreviewsUseOnlyWhatThePartySees()
+        {
+            GameApp app = AppRig.Boot();
+            FakeClock(app);
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.Room(12, 5);
+            b.Wall((3, 1), (3, 2), (3, 3));
+            b.Hero("sparknut", 1, 1, 2);
+            b.Bag("dew_heal", 1);
+            PutSpec hidden = b.Put("clodpup", 1, Side.Wild, 5, 2).Ai(WildAiState.Hunting).Next(100);
+            GameSession s = AppRig.Attach(app, b);
+            World w = s.World;
+            Assert.IsFalse(w.IsPartyVisible(new Pos(5, 2)), "premise: behind the wall");
+            WindowContext ctx = WinRig.Ctx(app);
+
+            // Hover: no tooltip for an unseen creature.
+            ctx.Tooltip.HoverSource = () => new Pos(5, 2);
+            WinRig.Idle(app);
+            _now = 2f;
+            WinRig.Idle(app);
+            Assert.IsNull(Find(app, InfoTooltipLayer.Name));
+            Assert.IsNull(ctx.Tooltip.Shown);
+            ctx.Tooltip.HoverSource = () => null;
+
+            // Throw cursor: an unseen cell in range is red and rejected.
+            WinRig.OpenItemMenu(app, WinRig.SlotOf(w, "dew_heal"));
+            WinRig.Key(app, GameKey.Alpha2);
+            CursorWindow cursor = ctx.Cursor;
+            Assert.AreEqual(CursorMode.Throw, cursor.Mode);
+            for (int i = 0; i < 4; i++) WinRig.Key(app, GameKey.Right);
+            Assert.AreEqual(new Pos(5, 2), cursor.Cell);
+            Assert.IsFalse(cursor.Valid, "distance 4 but not seen → red");
+            WinRig.Key(app, GameKey.Escape);
+
+            // Focus: clicking the unseen wild focuses nothing.
+            WinRig.Key(app, GameKey.P);
+            Assert.IsTrue(WinRig.Click(app, PartyWindow.BtnFocus));
+            Assert.AreEqual(CursorMode.Focus, cursor.Mode);
+            WinRig.Frame(app, InputFrame.Click(new Pos(5, 2)));
+            Assert.IsNull(w.Party.FocusId);
+            Assert.AreEqual(WindowTexts.CursorNoWild, cursor.Message);
+            Assert.AreEqual(CursorMode.Focus, cursor.Mode, "still choosing");
+            Assert.IsNotNull(w.Get(hidden.Id));
+            Assert.AreEqual(GameTime.Zero, w.Now);
+        }
+
+        /// <summary>No P15 overlay panel overlaps the board safe area, and nothing there takes the mouse (labels pass through).</summary>
+        private static void AssertBoardIsFree(GameApp app, string what)
+        {
+            Vector2Int size = app.Services.Ui.ScreenSize;
+            Rect board = UiLayout.BoardSafeArea(size.x, size.y);
+            foreach (UiItem it in app.Services.Ui.Items)
+            {
+                if (it == null || !it.Visible || it.Kind == UiItemKind.Label) continue;
+                bool p15Overlay = it.Name == GuideToastLayer.Name || it.Name == CursorWindow.HintName || it.Name == InfoTooltipLayer.Name;
+                if (p15Overlay) Assert.IsFalse(it.Rect.Overlaps(board), what + ": " + it.Name + " covers the board area " + it.Rect + " / " + board);
+            }
+            for (float x = board.xMin + 1; x < board.xMax; x += 16)
+            {
+                for (float y = board.yMin + 1; y < board.yMax; y += 16)
+                    Assert.IsFalse(app.Services.Ui.HitTest(new Vector2(x, y)), what + ": board point " + x + "," + y + " is free for the mouse");
+            }
+        }
+
+        [Test]
+        public void R8_TheToastCursorHintAndTooltipBlockNoBoardInput()
+        {
+            GameApp app = AppRig.Boot();
+            FakeClock(app);
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(9, 5);
+            b.Hero("sparknut", 1, 2, 2).Moves("spark_flick");
+            b.Put("clodpup", 1, Side.Wild, 5, 3).Ai(WildAiState.Hunting).Next(100);
+            b.Item(5, 1, "glow_fruit");
+            GameSession s = AppRig.Attach(app, b);
+            WindowContext ctx = WinRig.Ctx(app);
+            ctx.Tooltip.HoverSource = () => new Pos(5, 3);
+            WinRig.Key(app, GameKey.Space);   // G01 + G02 → the toast shows
+            _now = 1f;
+            WinRig.Idle(app);   // half a second over the wild → the tooltip shows (it hides while a modal such as the aim is open)
+            Assert.IsNotNull(Find(app, GuideToastLayer.Name));
+            Assert.IsNotNull(Find(app, InfoTooltipLayer.Name));
+            AssertBoardIsFree(app, "toast + tooltip");
+            WinRig.Key(app, GameKey.Alpha1);   // aiming → the cursor hint shows
+            Assert.AreEqual(CursorMode.Aim, ctx.Cursor.Mode);
+            Assert.IsNotNull(Find(app, GuideToastLayer.Name));
+            Assert.IsNotNull(Find(app, CursorWindow.HintName));
+            AssertBoardIsFree(app, "toast + cursor hint");
+
+            // A board click while the guide shows still reaches the cursor / the run.
+            WinRig.Frame(app, InputFrame.Click(new Pos(5, 3)));
+            Assert.AreEqual(CursorMode.None, ctx.Cursor.Mode, "the click confirmed the aimed move");
+            Assert.AreEqual(WinRig.T(2), s.World.Now, "Space (1) + the move (1)");
+            Assert.IsNotNull(Find(app, GuideToastLayer.Name), "the guide is still showing");
+            WinRig.Frame(app, InputFrame.Click(new Pos(3, 2)));
+            Assert.AreEqual(new Pos(3, 2), s.World.Hero.Pos, "a board click moves the hero under a showing guide");
         }
 
         [Test]

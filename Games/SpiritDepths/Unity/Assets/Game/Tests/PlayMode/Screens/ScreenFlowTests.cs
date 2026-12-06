@@ -416,12 +416,16 @@ namespace SpiritDepths.Tests.PlayMode.Screens
         }
 
         /// <summary>
-        /// AD-55 (review 012 W-1) with real persistence: a v1 save that is valid JSON but fails WorldDecoder (an unknown species
-        /// id) probes Resumable, so the title shows 이어하기; continuing fails; picking a starter then starts the run at once —
-        /// no abandon confirm (there is no run to abandon), game screen, <c>Profile.TotalRuns</c> unchanged.
+        /// AD-55 (review 012 W-1) with real persistence. Two saves that probe Resumable but do not continue: a v1 save that is
+        /// valid JSON but fails WorldDecoder (an unknown species id), and (AD-57) a save that decodes but is refused by
+        /// <c>GameHost.TryResume</c> (an edited finished run — the shape of EditedSaveHardeningTests.W9). The title shows
+        /// 이어하기; continuing fails. Backing out of the starter screen keeps the failure (review 017 R-3: no 이어하기 again, the
+        /// delete button stays); picking a starter then starts the run at once — <c>StartRun</c> returns true, no abandon
+        /// confirm (there is no run to abandon), game screen, <c>Profile.TotalRuns</c> unchanged.
         /// </summary>
-        [Test]
-        public void AD55_AfterAFailedContinueAStarterStartsWithoutTheAbandonConfirm()
+        [TestCase("decoder")]
+        [TestCase("finished")]
+        public void AD55_AfterAFailedContinueAStarterStartsWithoutTheAbandonConfirm(string broken)
         {
             GameApp probe = AppRig.Boot();
             ContentDb db = AppRig.Db(probe);
@@ -429,28 +433,51 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             new GameHost(db, store).NewRun(7, "sparknut");
             string json = store.ReadRun();
             Assert.IsNotNull(json, "premise: the new run saved itself");
-            Assert.IsTrue(json.Contains("\"sparknut\""));
-            store.WriteRun(json.Replace("\"sparknut\"", "\"no_such_species\""));
+            if (broken == "decoder")
+            {
+                Assert.IsTrue(json.Contains("\"sparknut\""));
+                json = json.Replace("\"sparknut\"", "\"no_such_species\"");
+            }
+            else
+            {
+                var result = new System.Text.RegularExpressions.Regex("\"result\"\\s*:\\s*\"none\"");
+                Assert.AreEqual(1, result.Matches(json).Count, "premise: one run result in the save");
+                json = result.Replace(json, "\"result\":\"victory\"");
+            }
+            store.WriteRun(json);
             GameApp.Shutdown();
 
             GameApp app = AppRig.Boot(store);
             GameHost host = app.Services.Host;
+            var flow = (ScreenFlow)app.Services.Screens;
             Assert.AreEqual(SaveSlotStatus.Resumable, host.SaveStatus, "premise: Probe does not decode (AD-54 ④)");
             int runs = host.Profile.TotalRuns;
             Assert.IsNotNull(Find(app, "btn-continue"));
             Assert.IsTrue(Click(app, "btn-continue"));
             Assert.IsNull(host.Session, "the continue failed");
-            Assert.IsTrue(((ScreenFlow)app.Services.Screens).ContinueFailed);
+            Assert.IsTrue(flow.ContinueFailed);
             Assert.IsNotNull(Find(app, "screen-title"));
+            Assert.IsNull(Find(app, "btn-continue"));
+
+            // Back path (R-3): 새 런 → 뒤로 → still failed, no 이어하기, the delete button stays.
+            Assert.IsTrue(Click(app, "btn-new-run"));
+            Assert.IsTrue(Click(app, "btn-starter-back"));
+            Assert.IsNotNull(Find(app, "screen-title"));
+            Assert.IsTrue(flow.ContinueFailed, "ShowTitle keeps the failure");
+            Assert.IsNull(Find(app, "btn-continue"), "no 이어하기 again");
+            Assert.IsNotNull(Find(app, "btn-delete-save"));
 
             Assert.IsTrue(Click(app, "btn-new-run"));
             Assert.IsNotNull(Find(app, "screen-starter"));
-            Assert.IsTrue(Click(app, "btn-starter-0"));
+            Assert.IsTrue(flow.StartRun("sparknut"), "AD-55: starts at once and returns true");
+            app.Services.Ui.Refresh();
             Assert.IsNull(Find(app, "modal-new-run"), "no abandon confirm after a failed continue");
+            Assert.IsFalse(flow.ConfirmingNewRun);
             Assert.IsNotNull(Find(app, "screen-game"));
             Assert.IsNotNull(host.Session);
             Assert.AreEqual("sparknut", host.Session.World.Run.StarterId);
             Assert.AreEqual(runs, host.Profile.TotalRuns, "nothing recorded");
+            Assert.IsFalse(flow.ContinueFailed, "a started run clears it");
         }
 
         [Test]

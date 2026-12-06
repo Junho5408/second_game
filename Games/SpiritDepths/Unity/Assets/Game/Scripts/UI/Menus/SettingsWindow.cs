@@ -97,7 +97,9 @@ namespace SpiritDepths.Runtime.UI
             {
                 case 0: Apply(new SessionSettings(Step(s.BgmVolume, dir), s.SfxVolume, s.FastMoves, s.Fullscreen)); break;
                 case 1: Apply(new SessionSettings(s.BgmVolume, Step(s.SfxVolume, dir), s.FastMoves, s.Fullscreen)); break;
-                default: Press(row); break;
+                case 2:
+                case 3:
+                case 4: Press(row); break;   // toggles; ←/→ never reset the guides or close the window (review 017 W-1)
             }
         }
 
@@ -122,6 +124,20 @@ namespace SpiritDepths.Runtime.UI
                     break;
                 case 6: Close(); break;
             }
+        }
+
+        /// <summary>
+        /// Applies the saved fullscreen choice once (review 017 W-4: <c>GameApp.ApplySettings</c> applies volumes and move speed
+        /// only). Called by the install when the app runs by itself. Nothing happens when the store holds no profile yet (first
+        /// boot: Unity's own value stays, the profile default is not forced). Returns whether it applied.
+        /// </summary>
+        public bool ApplySavedFullscreen()
+        {
+            GameHost host = Ctx.Host;
+            SessionSettings saved = host?.Profile?.Settings;
+            if (saved == null || string.IsNullOrEmpty(host.Store?.ReadProfile())) return false;
+            FullscreenApplier?.Invoke(saved.Fullscreen);
+            return true;
         }
 
         /// <summary>Saves the settings in the profile and applies them now (see class remarks).</summary>

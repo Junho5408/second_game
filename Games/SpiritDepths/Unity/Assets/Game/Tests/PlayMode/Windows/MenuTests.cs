@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Media;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Testing;
@@ -233,6 +234,77 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.IsNotNull(Find(app, EscMenuWindow.PanelName));
             WinRig.Key(app, GameKey.Escape);
             Assert.IsNull(Find(app, EscMenuWindow.PanelName));
+        }
+
+        /// <summary>Inline DS-32 recipe for the step effect (like SoundBoardTests — no P13 data needed).</summary>
+        private const string MoveSfx =
+            "{\"version\": 1, \"sounds\": [" +
+            "{\"id\": \"sfx_move\", \"volume\": 0.4, \"layers\": [{\"wave\": \"noise\", \"start\": 0, \"length\": 0.04, \"attack\": 0.002, \"release\": 0.03, \"gain\": 0.5}]}" +
+            "]}";
+
+        /// <summary>R-5: the settings window's effect volume reaches the SoundBoard (SFX 0 → requested but not played; raised →
+        /// played). Removing <c>Sound.SetVolumes</c> from <c>SettingsWindow.Apply</c> fails this.</summary>
+        [Test]
+        public void IC18_SettingsEffectVolumeIsAppliedToTheSoundBoard()
+        {
+            AppOptions o = AppOptions.ForTests(new MemorySaveStore());
+            o.Audio = AudioLibrary.Parse(MoveSfx, null);
+            GameApp app = GameApp.Boot(o);
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(10, 3);
+            b.Hero("sparknut", 1, 1, 1);
+            AppRig.Attach(app, b);
+            SoundBoard sound = app.Services.Sound;
+            SettingsWindow settings = WinRig.Ctx(app).Settings;
+
+            settings.Open(null);
+            WinRig.Idle(app);
+            for (int i = 0; i < 10; i++) Click(app, SettingsWindow.BtnSfxDown);
+            Assert.AreEqual(0, app.Services.Host.Profile.Settings.SfxVolume);
+            Assert.IsTrue(Click(app, SettingsWindow.BtnClose));
+            int requests = sound.PlayCount("sfx_move"), shots = sound.OneShots;
+            WinRig.Key(app, GameKey.D);
+            Assert.AreEqual(requests + 1, sound.PlayCount("sfx_move"), "the step asked for its effect");
+            Assert.AreEqual(shots, sound.OneShots, "effects at volume 0 are silent");
+
+            settings.Open(null);
+            WinRig.Idle(app);
+            Assert.IsTrue(Click(app, SettingsWindow.BtnSfxUp));
+            Assert.IsTrue(Click(app, SettingsWindow.BtnClose));
+            WinRig.Key(app, GameKey.D);
+            Assert.AreEqual(shots + 1, sound.OneShots, "raised → the effect plays");
+        }
+
+        [Test]
+        public void W1_LeftRightOnTheButtonRowsDoNothing()
+        {
+            GameApp app = AppRig.Boot();
+            SettingsWindow settings = WinRig.Ctx(app).Settings;
+            settings.Open(null);
+            WinRig.Idle(app);
+            int guidesSeen = app.Services.Host.Profile.GuidesSeen.Count;
+            for (int i = 0; i < 5; i++) WinRig.Key(app, GameKey.Down);
+            Assert.AreEqual(5, settings.Selected, "가이드 다시 보기");
+            WinRig.Keys(app, GameKey.Left, GameKey.Right);
+            Assert.AreNotEqual(WindowTexts.GuidesWereReset, Find(app, SettingsWindow.HintName).Text, "←/→ do not reset the guides");
+            WinRig.Key(app, GameKey.Down);
+            Assert.AreEqual(6, settings.Selected, "닫기");
+            WinRig.Keys(app, GameKey.Left, GameKey.Right);
+            Assert.IsTrue(settings.IsOpen, "←/→ on 닫기 do not close");
+            Assert.AreEqual(guidesSeen, app.Services.Host.Profile.GuidesSeen.Count);
+        }
+
+        [Test]
+        public void W4_TheSavedFullscreenChoiceIsApplied()
+        {
+            GameApp app = AppRig.Boot();
+            SettingsWindow settings = WinRig.Ctx(app).Settings;
+            var applied = new List<bool>();
+            settings.FullscreenApplier = applied.Add;
+            Assert.IsFalse(settings.ApplySavedFullscreen(), "no saved settings → Unity's own value stays");
+            app.Services.Host.UpdateSettings(new Settings(80, 80, false, true));
+            Assert.IsTrue(settings.ApplySavedFullscreen());
+            CollectionAssert.AreEqual(new[] { true }, applied);
         }
 
         private static string AllText(GameApp app)

@@ -3,7 +3,7 @@
     "IC-10h·IC-14 표면, DS-20·DS-21 형식. 설치 표시 `boss`. 호스트 설치 `SaveInstall`: `h.MarkInstalled(\"persistence\")` + `RunPersistence`(AD-33 — 시험: `new GameHost(db, new MemorySaveStore()).InstalledModules`에 `persistence`, `Persistence is RunPersistence`, 기록이 든 `profile.json`을 미리 넣은 `MemorySaveStore`로 만든 호스트·`Attach` 호스트의 `Profile`에 그 기록이 있음 — W2-06 순서). `SaveCodec.Decode`는 Session의 `LoadResult`를 돌려줌(AD-30). **M4**: F-001 AC-01(중단 저장 있음), AC-05(중단 저장 없음·기록 총 런 +1·승리 불변), AC-07, AC-10; F-015 AC-08; F-018 AC-01~10·12·15; F-019 AC-01~05·08~10. `WorldDecoder` + 지문 왕복(모든 필드를 바꾼 월드 → Encode → Decode → Encode 같음)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "80501ca057fbd16295330b2ba36d55320f09b21e",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-011"
@@ -19,7 +19,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-012",
   "title": "P10 보스·저장·기록",
   "verification": [

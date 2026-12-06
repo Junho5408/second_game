@@ -149,6 +149,45 @@ namespace SpiritDepths.Tests.Ai
         }
 
         [Test]
+        public void R016_AllyTargetIsTheSmallestWalkingDistanceNotTheSmallestChebyshev()
+        {
+            ScenarioBuilder b = Room();
+            b.Mode(PartyMode.Fight);
+            b.Wall((5, 4), (6, 4), (7, 4), (8, 4), (9, 4));
+            b.Hero("sparknut", 1, 7, 1); // sees A over the wall row
+            PutSpec ally = b.Put("clodpup", 1, Side.Ally, 7, 5).Moves();
+            PutSpec a = b.Put("clodpup", 1, Side.Wild, 7, 3).Next(100);  // Chebyshev 2, walking 6 (around the wall)
+            PutSpec bw = b.Put("clodpup", 1, Side.Wild, 11, 5).Next(100); // Chebyshev 4, walking 4
+            GameSession s = b.Build();
+            Assert.IsTrue(s.World.IsPartyVisible(new Pos(7, 3)));
+
+            bool focused;
+            Assert.AreSame(AiFixtures.C(s, bw), AllyBrain.PickTarget(s.World, AiFixtures.C(s, ally), out focused));
+            Assert.IsFalse(focused);
+            s.Submit(Command.Wait());
+            Assert.AreEqual(new Pos(8, 5), AiFixtures.C(s, ally).Pos);
+            Assert.IsNotNull(AiFixtures.C(s, a));
+        }
+
+        [TestCase(16, 5, 9, TestName = "R016_AllyTargetTie_LowerHpPercentFirst_East")]
+        [TestCase(5, 16, 7, TestName = "R016_AllyTargetTie_LowerHpPercentFirst_West")]
+        [TestCase(16, 16, 7, TestName = "R016_AllyTargetTie_SameHp_CreationOrder")]
+        public void R016_AllyTargetTieBreaks(int westHp, int eastHp, int expectedX)
+        {
+            ScenarioBuilder b = Room();
+            b.Mode(PartyMode.Fight);
+            b.Hero("sparknut", 1, 8, 1);
+            PutSpec ally = b.Put("clodpup", 1, Side.Ally, 8, 5).Moves();
+            b.Put("clodpup", 1, Side.Wild, 5, 5).Next(100).Hp(westHp);  // created first
+            b.Put("clodpup", 1, Side.Wild, 11, 5).Next(100).Hp(eastHp); // same walking distance 3
+            GameSession s = b.Build();
+
+            s.Submit(Command.Wait());
+
+            Assert.AreEqual(new Pos(expectedX, 5), AiFixtures.C(s, ally).Pos);
+        }
+
+        [Test]
         public void R016_FocusIgnoresTheHoldMovementRule_TheAllyChasesTheFocus()
         {
             ScenarioBuilder b = Room();

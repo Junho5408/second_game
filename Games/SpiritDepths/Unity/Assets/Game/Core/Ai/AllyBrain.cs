@@ -83,35 +83,63 @@ namespace SpiritDepths.Core.Ai
             Creature hero = w.Hero;
             int followRange = w.Content.Balance.Get("followTargetRange");
             IReadOnlyList<Creature> all = w.Creatures;
-            Creature best = null;
-            int bestWalk = int.MaxValue;
-            int bestPct = int.MaxValue;
-            DistanceField walk = null;
+
+            // Pass 1: count the candidates and find the one closest by Chebyshev distance (a lower bound of the walking distance).
+            int count = 0;
+            Creature closest = null;
+            int closestCheb = int.MaxValue;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Creature c = all[i];
+                if (!IsVisibleCandidate(w, self, hero, c, party.Mode, followRange)) continue;
+                count++;
+                int d = Pos.Chebyshev(self.Pos, c.Pos);
+                if (d < closestCheb)
+                {
+                    closest = c;
+                    closestCheb = d;
+                }
+            }
+            if (count <= 1) return closest; // a single candidate needs no walking distances (ARCHITECTURE §11)
+
+            // Pass 2: walking distances from the ally (only walls/secret doors block). The BFS stops after the layer of
+            // `closest` + 1; that is exact for the minimum: a candidate it did not reach is farther than `closest`, which is.
+            DistanceField walk = w.PathBuffer;
+            walk.ComputeWalk(w.Floor.Grid, self.Pos, closest.Pos);
+            var pick = new Best();
             for (int i = 0; i < all.Count; i++) // Id order = creation order (last tie-break)
             {
                 Creature c = all[i];
-                if (c.Side != Side.Wild || !w.IsPartyVisible(c.Pos)) continue;
-                if (!IsCandidate(w, self, hero, c, party.Mode, followRange)) continue;
-                if (walk == null)
-                {
-                    walk = w.PathBuffer;
-                    walk.ComputeWalk(w.Floor.Grid, self.Pos, null); // walking distance from the ally (only walls/secret doors block)
-                }
-                int dist = walk[c.Pos];
-                int pct = AiActions.HpPct(c);
-                if (best == null || dist < bestWalk || (dist == bestWalk && pct < bestPct))
-                {
-                    best = c;
-                    bestWalk = dist;
-                    bestPct = pct;
-                }
+                if (!IsVisibleCandidate(w, self, hero, c, party.Mode, followRange)) continue;
+                pick.Consider(c, walk[c.Pos]);
             }
-            return best;
+            return pick.Creature;
+        }
+
+        /// <summary>Running minimum of (walking distance, hp%) — strict, so the earlier (lower Id) creature keeps a tie.</summary>
+        private struct Best
+        {
+            private int _walk;
+            private int _pct;
+
+            internal Creature Creature { get; private set; }
+
+            internal void Consider(Creature c, int walk)
+            {
+                int pct = AiActions.HpPct(c);
+                if (Creature != null && (walk > _walk || (walk == _walk && pct >= _pct))) return;
+                Creature = c;
+                _walk = walk;
+                _pct = pct;
+            }
         }
 
         // =====================================================================================
         // private
         // =====================================================================================
+
+        private static bool IsVisibleCandidate(World w, Creature self, Creature hero, Creature wild, PartyMode mode, int followRange) =>
+            wild.Side == Side.Wild && w.IsPartyVisible(wild.Pos) && IsCandidate(w, self, hero, wild, mode, followRange);
 
         private static bool IsCandidate(World w, Creature self, Creature hero, Creature wild, PartyMode mode, int followRange)
         {

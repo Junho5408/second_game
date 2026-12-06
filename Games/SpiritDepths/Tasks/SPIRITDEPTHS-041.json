@@ -18,7 +18,11 @@
     "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Growth/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Save/",
     "Games/SpiritDepths/Unity/Assets/Game/Core/Gen/RespawnPhase.cs",
-    "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Boss/SummonMoveEffect.cs"
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Boss/SummonMoveEffect.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Testing/SessionTestHooks.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Gen/SpawnRules.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Recruit/RecruitRules.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Query/Targeting.cs"
   ],
   "notes": [
     "Orchestrator: scope extended with Gen/RespawnPhase.cs and Rules/Boss/SummonMoveEffect.cs for nextCreatureId saturation (AddCreature returns null at the limit; callers skip). RespawnsDone keeps counting the check (decoder bound unchanged). Accepted: at the limit a boss floor has no boss (edited saves only)."

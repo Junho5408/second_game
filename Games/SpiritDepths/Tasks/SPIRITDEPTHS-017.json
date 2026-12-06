@@ -6,7 +6,7 @@
     "F-026 AC-09: knot entry greyed when equip is invalid (same kind)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "a8dfdbf0c9d2ce623bda678851bb4785f6b4b394",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-013",
@@ -30,7 +30,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-017",
   "title": "P15 창·모달·커서·정보 패널·메뉴·설정·가이드 알림·보스 막대",
   "verification": [

@@ -10,7 +10,7 @@
     "SPIRITDEPTHS-009",
     "SPIRITDEPTHS-024"
   ],
-  "description": "ARCHITECTURE.md §14.2 P06 행과 §14.3 메모가 작업 정의다. 계약은 Docs/tech/ (IC/DS/CONV), 규칙은 Docs/design/. 공통 금지(§14 머리말) 준수.",
+  "description": "ARCHITECTURE.md §14.2 P06 행과 §14.3 메모가 작업 정의다. 계약은 Docs/tech/ (IC/DS/CONV), 규칙은 Docs/design/. 공통 금지(§14 머리말) 준수. QA 007 O-3: MoveUse.ValidateMove는 기술 습득 여부를 확인하지 않음 — 두뇌는 그 생물이 아는 기술(슬롯·보스 페이즈 기술)만 넘길 것. 리뷰 014 W-03: P12의 P12_NoGameInputAfterTheRunEnded는 P05 병합 후 실제로 실행되는지 CI에서 확인.",
   "file_scope": [
     "Games/SpiritDepths/Unity/Assets/Game/Core/Ai/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Ai/"

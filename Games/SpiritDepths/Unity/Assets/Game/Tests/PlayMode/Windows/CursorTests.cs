@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Rules.Combat;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Testing;
@@ -82,6 +83,62 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.AreEqual(0, cursor.Path.Count);
             Assert.IsTrue(cursor.Valid);
             Assert.AreEqual(GameTime.Zero, s.World.Now, "previews take no time");
+        }
+
+        /// <summary>Review 017 R2-1 (a): the bolt passes allies (R-008, F-022 "첫 적대 생물") — the line reaches the wild.</summary>
+        [Test]
+        public void R2_1_TheBoltLinePassesAnAllyToTheWild()
+        {
+            GameApp app = AppRig.Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(12, 5);
+            b.Hero("hearthtail", 10, 2, 2).Moves("spark_flick", "bonfire_lance", "ash_wave");
+            b.Put("sparknut", 5, Side.Ally, 3, 2);
+            b.Put("frostcap", 1, Side.Wild, 5, 2).Stats(200, null, null, null).Ai(WildAiState.Hunting).Next(100);
+            AppRig.Attach(app, b);
+            CursorWindow cursor = WinRig.Ctx(app).Cursor;
+            WinRig.Key(app, GameKey.Alpha1);
+            Assert.AreEqual(new Pos(5, 2), cursor.Cell);
+            Assert.IsTrue(cursor.Valid, "Core: the bolt reaches the wild past the ally");
+            CollectionAssert.AreEqual(new[] { new Pos(3, 2), new Pos(4, 2), new Pos(5, 2) }, cursor.Path);
+        }
+
+        /// <summary>Review 017 R2-1 (b): a bolt flies only to the aimed cell (length = Chebyshev(hero, cell)).</summary>
+        [Test]
+        public void R2_1_ABoltAtAnEmptyCellOneAwayIsExactlyThatCell()
+        {
+            GameApp app = AppRig.Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(12, 5);
+            b.Hero("hearthtail", 10, 2, 2).Moves("spark_flick", "bonfire_lance", "ash_wave");
+            b.Put("frostcap", 1, Side.Wild, 5, 2).Stats(200, null, null, null).Ai(WildAiState.Hunting).Next(100);
+            AppRig.Attach(app, b);
+            CursorWindow cursor = WinRig.Ctx(app).Cursor;
+            WinRig.Key(app, GameKey.Alpha1);
+            for (int i = 0; i < 2; i++) WinRig.Key(app, GameKey.Left);
+            Assert.AreEqual(new Pos(3, 2), cursor.Cell);
+            Assert.IsFalse(cursor.Valid, "no wild there");
+            CollectionAssert.AreEqual(new[] { new Pos(3, 2) }, cursor.Path);
+        }
+
+        /// <summary>Review 017 W2-1: the burst preview is Core's burst area — cells behind a pillar the hero cannot see are out.</summary>
+        [Test]
+        public void W2_1_TheBurstPreviewSkipsCellsBehindAPillar()
+        {
+            GameApp app = AppRig.Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(12, 7);
+            b.Wall((4, 3));
+            b.Hero("hearthtail", 10, 3, 3).Moves("crackle_ring");
+            GameSession s = AppRig.Attach(app, b);
+            World w = s.World;
+            CursorWindow cursor = WinRig.Ctx(app).Cursor;
+            WinRig.Key(app, GameKey.Alpha1);   // burst, range 2
+            Assert.AreEqual(CursorMode.Aim, cursor.Mode);
+            Assert.IsFalse(w.SeesFromMember(w.Hero, new Pos(5, 3)), "scenario: the pillar hides (5,3)");
+            CollectionAssert.DoesNotContain(cursor.Area, new Pos(5, 3), "behind the pillar → not previewed");
+            CollectionAssert.Contains(cursor.Area, new Pos(1, 1));
+            CollectionAssert.AreEqual(MoveShapes.Area(w, w.Hero, w.Content.Move("crackle_ring"), null), cursor.Area, "= Core's burst cells");
         }
 
         [Test]

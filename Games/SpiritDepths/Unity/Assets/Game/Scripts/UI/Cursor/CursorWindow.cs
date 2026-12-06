@@ -1,9 +1,11 @@
+using System;
 using System.Collections.Generic;
 using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
 using SpiritDepths.Core.Map;
 using SpiritDepths.Core.Query;
+using SpiritDepths.Core.Rules.Combat;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Util;
@@ -311,8 +313,8 @@ namespace SpiritDepths.Runtime.UI
                 {
                     MoveDef m = w.Content.Move(hero.MoveSlots[Slot - 1]);
                     Valid = m.Shape == MoveShape.Burst || _candidates.Contains(Cell);
-                    if (m.Shape == MoveShape.Burst) _area = BurstArea(w, hero.Pos, m.Range);
-                    else if (m.Shape == MoveShape.Bolt || m.Shape == MoveShape.Beam) _path = KnownLine(w, hero.Pos, Cell, m);
+                    if (m.Shape == MoveShape.Burst) _area = BurstArea(w, hero, m);
+                    else if (m.Shape == MoveShape.Bolt || m.Shape == MoveShape.Beam) _path = KnownLine(w, hero, Cell, m);
                     break;
                 }
                 case CursorMode.Throw:
@@ -348,46 +350,42 @@ namespace SpiritDepths.Runtime.UI
         }
 
         /// <summary>
-        /// Burst preview (F-022 "범위 미리보기"): the cells within <paramref name="range"/> (Chebyshev) of the hero, inside the map,
-        /// without the hero's cell and without cells the party knows to block a line.
+        /// Burst preview (F-022 "범위 미리보기") = Core <c>MoveShapes.Area</c> for the burst (review 017 W2-1): the cells within
+        /// the radius (Chebyshev), inside the map, without the hero's cell, that the hero sees (<c>World.SeesFromMember</c> — the
+        /// hero's own sight is party knowledge, so the real area leaks nothing).
         /// </summary>
-        public static List<Pos> BurstArea(World w, Pos hero, int range)
-        {
-            var area = new List<Pos>();
-            TileGrid g = w.Floor.Grid;
-            for (int dy = -range; dy <= range; dy++)
-            {
-                for (int dx = -range; dx <= range; dx++)
-                {
-                    var p = new Pos(hero.X + dx, hero.Y + dy);
-                    if (p == hero || !g.InBounds(p) || KnownBlocker(w, g, p)) continue;
-                    area.Add(p);
-                }
-            }
-            return area;
-        }
+        public static List<Pos> BurstArea(World w, Creature hero, MoveDef burst) =>
+            new List<Pos>(MoveShapes.Area(w, hero, burst, null));
 
         /// <summary>
-        /// Bolt / beam preview as the party knows the line (IC-15 / Targeting principle, QA 013 BUG-1): the R-008 straight line
-        /// (<c>StraightLine.Cells</c>) up to the move's range, cut before a cell the party knows to block it (a door counts as
-        /// open under a seen creature); a bolt also ends at the first creature the party sees on it. Unseen creatures and
-        /// unseen walls never shorten it — the real move may stop earlier.
+        /// Bolt / beam preview as the party knows the line, mirroring Core <c>Targeting.KnownHit</c> / <c>MoveShapes.LineCells</c>
+        /// (R-008, F-022; review 017 R2-1): the <c>StraightLine.Cells</c> line of length Chebyshev(hero, cell) capped at the range
+        /// for a bolt (it flies only to the aimed cell) and the full range for a beam; cut before a cell the party knows to block
+        /// it (a door counts as open under a seen creature). A bolt also ends on the first creature the party sees that is
+        /// hostile to the hero (a wild — allies are passed). Unseen creatures and unseen walls never shorten it; the real move
+        /// may stop earlier.
         /// </summary>
-        public static IReadOnlyList<Pos> KnownLine(World w, Pos hero, Pos cell, MoveDef move)
+        public static IReadOnlyList<Pos> KnownLine(World w, Creature hero, Pos cell, MoveDef move)
         {
             var path = new List<Pos>();
-            if (cell == hero) return path.AsReadOnly();
+            Pos o = hero.Pos;
+            if (cell == o) return path.AsReadOnly();
             TileGrid g = w.Floor.Grid;
-            IReadOnlyList<Pos> line = StraightLine.Cells(hero, cell, move.Range);
+            bool bolt = move.Shape == MoveShape.Bolt;
+            int length = bolt ? Math.Min(Pos.Chebyshev(o, cell), move.Range) : move.Range;
+            IReadOnlyList<Pos> line = StraightLine.Cells(o, cell, length);
             for (int i = 0; i < line.Count; i++)
             {
                 Pos p = line[i];
                 if (!g.InBounds(p) || KnownBlocker(w, g, p)) break;
                 path.Add(p);
-                if (move.Shape == MoveShape.Bolt && w.IsPartyVisible(p) && w.CreatureAt(p) != null) break;
+                if (bolt && w.IsPartyVisible(p) && HostileToParty(w.CreatureAt(p))) break;
             }
             return path.AsReadOnly();
         }
+
+        /// <summary>R-008 hostility to the hero (Core <c>MoveShapes.Hostile</c> is internal): anything not Hero/Ally.</summary>
+        private static bool HostileToParty(Creature c) => c != null && c.Side != Side.Hero && c.Side != Side.Ally;
 
         private static bool KnownBlocker(World w, TileGrid g, Pos p)
         {

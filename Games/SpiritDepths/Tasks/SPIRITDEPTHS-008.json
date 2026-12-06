@@ -20,15 +20,17 @@
     "review R1 CHANGES_REQUESTED: T-1 AC-04 premise/LastSeen untested (high); B-1 icebound treated as AD-08 no-candidate; B-2 focus not released on recruit; T-2..T-4 tests. See Reports/review/SPIRITDEPTHS-008.md",
     "fix pass 1: T-1..T-4, B-1, B-2 + low items",
     "Fix pass 1: B-1 icebound=Frozen (not AD-08 no-candidate), B-2 FocusPhase releases a non-wild/gone focus, T-1..T-8 tests added (mutations from review now killed). verify_core PASS 1912/1912. C-2 awaits a ruling; W-4 for designer.",
-    "review R2 APPROVED_WITH_WARNINGS: all R1 required items resolved (mutations killed). For QA: W-6 add icebound new-goal wander test (WildBrain.cs:173 mutation survives), W-7 icebound arrived-investigator test (AiActions.cs:49 mutation survives). C-2 ruling still open. See Reports/review/SPIRITDEPTHS-008.md"
+    "review R2 APPROVED_WITH_WARNINGS: all R1 required items resolved (mutations killed). For QA: W-6 add icebound new-goal wander test (WildBrain.cs:173 mutation survives), W-7 icebound arrived-investigator test (AiActions.cs:49 mutation survives). C-2 ruling still open. See Reports/review/SPIRITDEPTHS-008.md",
+    "QA PASS: W-6/W-7 tests added (X-1/X-2 mutations killed), 79 QA tests + 300-floor AI fuzz with replay (Sim, all invariants held), 9/9 mutations killed. verify_core 1993/1993, Sim 24/24. Perf over ARCH §11 budget (fuzz avg 0.31 ms/step, floor 9 0.58, open room 1.23) -> 027. O-1 (=W-4, 살핌 count peaked at 6) for designer. See Reports/qa/SPIRITDEPTHS-008.md"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
+    "qa": "pass",
     "review": "pass"
   },
   "retry_count": 1,
-  "status": "QA",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-008",
   "title": "P06 AI: 야생·동료·파티 명령·행동 선택·보스 두뇌",
   "verification": [

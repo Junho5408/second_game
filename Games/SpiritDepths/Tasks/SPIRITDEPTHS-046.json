@@ -11,11 +11,13 @@
   "file_scope": [
     "Games/SpiritDepths/Docs/tech/"
   ],
-  "notes": [],
+  "notes": [
+    "Contract sync 9 committed 6d76dbd: IC/ARCH/DS/CONV for 017 P15, 041 saturation, 043 balance; AD-60..66 proposed; 047 file list in report"
+  ],
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-046",
   "title": "계약 동기화 9: P15 표면·041 포화·043 기술 파급",
   "verification": [

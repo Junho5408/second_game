@@ -1,0 +1,33 @@
+{
+  "acceptance_criteria": [
+    "Saves at nextCreatureId, deck draws/refills, perm and hp decoder limits can be played (spawn/summon/respawn/draw/temper/heal/level-up) and saved and loaded again (tests)",
+    "No exception from any saturated path; legal play unchanged (full Sim filter and verify_core pass)"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-040"
+  ],
+  "description": "Follow-up of review 040 R-2/W-1/W-3 (Reports/review/SPIRITDEPTHS-040.md) and 040 open issues. Edited saves at the decoder limit must stay re-savable after play: World.AddCreature saturates/stops at WorldDecoder.MaxNextCreatureId (no new creature past the limit, no exception), Deck draws/refills saturate inside int and inside the decoder rule, perm increments (charm_temper, dew_sturdy) saturate at WorldDecoder.MaxStatBoost, hp gets an engine limit (heal/level-up/evolution/SetLevel saturate at 2^30, decoder bound hp <= 2^30). Never change legal play (all limits far above legal values; run full Sim fuzz). Architect records the DS-20 rows in the next contract sync.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Core/State/World.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Util/Deck.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Save/WorldDecoder.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Items/",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Growth/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Save/"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-041",
+  "title": "엔진 포화: 편집된 저장의 카운터·능력치 넘침 방지 (040 후속)",
+  "verification": [
+    "core-tests",
+    "review",
+    "unity-editmode"
+  ]
+}

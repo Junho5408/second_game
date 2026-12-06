@@ -39,14 +39,17 @@ namespace SpiritDepths.Core.Rules.Movement
                         || RevealedTrap(w, p);
         }
 
-        /// <summary>Hero Travel (R-019): walls, hidden secret doors, visible wilds, revealed traps and cells that are neither
-        /// remembered nor visible. Allies are passable (the hero swaps with them).</summary>
-        public static Func<Pos, bool> ForTravel(World w)
+        /// <summary>Hero Travel toward <paramref name="destination"/> (R-019): walls, hidden secret doors, visible wilds, revealed
+        /// traps, cells that are neither remembered nor visible, and every unused spring (<see cref="Tile.Spring"/>) except the
+        /// destination itself (R-019 "샘터 피해 가기", SPIRITDEPTHS-035 — Travel uses a spring only when it is the destination;
+        /// a dried spring is ordinary floor). Allies are passable (the hero swaps with them).</summary>
+        public static Func<Pos, bool> ForTravel(World w, Pos destination)
         {
             if (w == null) throw new ArgumentNullException(nameof(w));
             return p => TerrainBlocked(w, p)
                         || (!w.IsRemembered(p) && !w.IsPartyVisible(p))
                         || RevealedTrap(w, p)
+                        || (p != destination && w.Floor.Grid[p] == Tile.Spring)
                         || VisibleWild(w, p);
         }
 

@@ -3,6 +3,8 @@
 > 담당: architect · 기준 태스크: SPIRITDEPTHS-002. 구조는 `ARCHITECTURE.md`, 시그니처는 `INTERFACE_CONTRACTS.md`(IC-xx), 자료 형식은 `DATA_STRUCTURE.md`(DS-xx).
 > 리뷰(code-reviewer)는 이 문서를 체크리스트로 쓴다.
 > **계약 동기화 5(SPIRITDEPTHS-032)**: §1.4 정적 배열·시험 전용 훅·위치 변경 규칙(리뷰 027 W-03·W-04·W-06, 리뷰 031), §1.9 칸별 색인, §3 `GameHost` 공개 메서드 목록·UI 관례(게이지·모달 아래 HUD·창 소유, AD-45)를 코드에 맞췄다. fix 1(리뷰 032 F-3·F-4): §3 가이드 메서드 추가, §1.4 훅 주석 알려진 위반 표시.
+> **계약 동기화 6(SPIRITDEPTHS-036)**: §1.4 알려진 위반 삭제(SPIRITDEPTHS-033이 고침)·033 시험 훅·지형 변경 규칙(AD-50), §1.9 막힌 칸 스냅숏 예외(AD-50), §2 W-03에 `Assert.GreaterOrEqual`·`LessOrEqual`(AD-51).
+> **계약 동기화 7(SPIRITDEPTHS-039)**: §1.4 믿을 수 없는 입력(저장 파일) 처리 규칙(P10, AD-54), §2 W-03 "목록에 없는 것은 금지"와 `Assert.IsInstanceOf` 대체(리뷰 037 W-5 — SPIRITDEPTHS-038이 고침).
 
 ## 1. Core (`Assets/Game/Core/`)
 
@@ -35,7 +37,8 @@
 
 - **정적 가변 상태 금지**: `static` 필드는 `const` 또는 `static readonly` + 불변 값(읽기 전용 컬렉션)만. 캐시가 필요하면 `World` 인스턴스 필드(재사용 버퍼 포함).
   - **`static readonly` 배열 금지**(리뷰 027 W-03 → SPIRITDEPTHS-031): 배열은 `readonly`여도 원소를 바꿀 수 있다. 표는 `IReadOnlyList<T>`(`Array.AsReadOnly`·`ReadOnlyCollection`)로 공개하거나, 뜨거운 경로에서 배열 인덱싱이 필요하면 **인스턴스** `private readonly T[]`를 생성자에서 한 번 만든다(`DistanceField`의 방향 오프셋). `static ReadOnlySpan<int> X => new int[] {…}`는 쓰지 않는다 — netstandard2.1/Mono에서는 byte·sbyte·bool 리터럴만 할당 없이 최적화되고 int는 읽을 때마다 할당한다.
-- **시험 전용 internal 훅**(SPIRITDEPTHS-031): 이름은 `…ForTests`로 끝내고(`World.CreatureIndexActiveForTests`·`CreatureIndexHitsForTests`, `DistanceField.GenerationForTests`·`JumpGenerationKeepingMarksForTests`), 상태가 아니다 — 저장·`WorldJson`·지문에 넣지 않고 규칙 코드는 읽지 않는다. 운영 경로 비용은 정수 증가 하나 정도까지(넘침은 `unchecked`, 시험은 증분만 비교). 훅 문서 주석은 실제 거부 조건과 같게 쓴다. **알려진 위반**: `DistanceField.JumpGenerationKeepingMarksForTests`의 주석은 "1 미만 거부"라고 쓰지만 코드는 지금 세대보다 작은 값을 거부한다(리뷰 031 I-01·리뷰 032 F-4) — developer 후속에서 주석을 고친다(계약은 IC-06이 맞음).
+- **시험 전용 internal 훅**(SPIRITDEPTHS-031): 이름은 `…ForTests`로 끝내고(`World.CreatureIndexActiveForTests`·`CreatureIndexHitsForTests`, `DistanceField.GenerationForTests`·`JumpGenerationKeepingMarksForTests`·`TerrainSnapshotCurrentForTests`·`BlockedSnapshotGenerationForTests`), 상태가 아니다 — 저장·`WorldJson`·지문에 넣지 않고 규칙 코드는 읽지 않는다. 운영 경로 비용은 정수 증가 하나 정도까지(넘침은 `unchecked`, 시험은 증분만 비교). 훅 문서 주석은 실제 거부 조건과 같게 쓴다.
+- **지형은 `TileGrid.SetTile`로만 바꾼다**(AD-50): `SetTile`이 `Version`을 올리고, 시야 캐시와 `DistanceField` 지형 스냅숏(돌아다님 후보·야생 걸음 BFS)이 (격자 객체, `Version`)으로 무효화를 판단한다. `TileGrid`에 새 변경 멤버를 만들면 반드시 `Version`을 올린다. 층 전체를 바꿀 때는 새 `TileGrid` 객체를 만든다(참조가 달라 따로 무효화됨).
 - **위치는 `Creature.Pos` setter로만 바꾼다**(AD-43): setter가 `World.OnCreatureMoved`로 칸별 생물 색인·시야를 고친다. 생물은 `AddCreature`로만 넣고 `RemoveCreature`로만 뺀다. `Creature`의 위치 필드를 직접 쓰거나 생성 뒤 목록을 우회하는 코드는 색인을 깨뜨린다(P07·P08·P09 순간이동·P10 복원 포함).
 - 모든 게임 상태는 `World`에 있다. 행동 클래스(`IAiBrain`, `IMoveEffect`, `IItemEffect`, `IStatusBehaviour`, `IRoomPainter`, `IBossScript`, 리스너, 명령 처리기)는 **상태 없음** — 필드는 생성자에서 받은 불변 값만.
 - `World` 계열 타입의 공개 setter 금지(`{ get; internal set; }`). Runtime은 읽기만 한다.
@@ -43,6 +46,7 @@
 - 새 상태 필드가 필요하면 계약 변경(IC-07 + DS-20 + `WorldJson` + `WorldDecoder`를 함께). 모듈이 자기만의 숨은 상태를 만들지 않는다(세이브에서 빠지므로).
 - 명령: `Validate`는 상태를 바꾸지 않는다. 모든 검사를 통과한 뒤에만 `Execute`. 거부 시 지문(`Fingerprint`)·시각이 그대로여야 한다(R-029). 규칙 위반을 예외로 알리지 않는다.
 - 프로그래머 오류(잘못된 인자, 설치 안 된 모듈, 시험 굴림 범위 밖)는 `ArgumentException`/`ArgumentOutOfRangeException`/`InvalidOperationException`.
+- **믿을 수 없는 입력(저장 파일)은 예외가 아니라 결과로 끝낸다(AD-54, P10)**: 디코더는 모양·ID·월드 불변식 오류를 모두 `FormatException`으로 모아 `LoadResult.Failure(Corrupt)`로 돌리고, 프로필 디코더는 실패하지 않고 새 `Profile`을 돌린다. 크기를 선언하는 값은 **할당 전에** 상한·일관성을 확인한다(큰 선언으로 메모리를 다 쓰지 않게). 호스트(`GameHost`)는 불러오기 경로의 남은 예외를 모두 잡아 `Corrupt`로 바꾼다 — 이 `catch (Exception)`은 불러오기 경로에만 허용되고, 규칙·턴 코드에서 예외를 삼키지 않는다.
 
 ### 1.5 결정성 (R-001, ARCHITECTURE §6)
 
@@ -72,7 +76,7 @@
 
 ### 1.9 성능 (ARCHITECTURE §11)
 
-- 턴 루프·AI·시야·경로 같은 뜨거운 경로에서 LINQ·람다 캡처 할당·박싱·문자열 결합 금지. 재사용 버퍼는 `World`가 가진다 — BFS는 `World.PathBuffer`(IC-07, AD-38: 재진입 불가, 계산 도중의 정책 콜백에서 쓰지 않음). `DistanceField`의 통과·막힘 콜백은 현재 상태의 순수 함수로 쓴다(칸마다 많아야 한 번 불리고 횟수·순서는 계약이 아님, IC-06).
+- 턴 루프·AI·시야·경로 같은 뜨거운 경로에서 LINQ·람다 캡처 할당·박싱·문자열 결합 금지. 재사용 버퍼는 `World`가 가진다 — BFS는 `World.PathBuffer`(IC-07, AD-38: 재진입 불가, 계산 도중의 정책 콜백에서 쓰지 않음). `DistanceField`의 통과·막힘 콜백은 현재 상태의 순수 함수로 쓴다(칸마다 많아야 한 번 불리고 횟수·순서는 계약이 아님, IC-06). **유일한 예외**: `DistanceField.BeginBlockedSnapshot`이 돌려준 막힌 칸 스냅숏 함수(AD-50) — 표시는 다음 `BeginBlockedSnapshot`까지 유효하므로 `MarkBlocked`로 표시한 뒤 아무것도 움직이기 전에 곧바로 `StepPlanner.Next`에 넘긴다(사용처 `AiActions.ApproachWild`). 다른 곳에서 쓰려면 계약 변경.
 - 칸의 생물은 `World.CreatureAt`으로 읽는다(현재 층 격자 안 O(1), AD-43). 뜨거운 경로에서 `World.Creatures`를 칸마다 훑지 않는다.
 - 시각 단계(`ITimePhase.Run`)는 소수 시각에도 불린다: 정수 턴 작업은 `t.IsWhole`을 먼저 보고, 할 일이 없는 시각에는 할당 없이 돌아간다(IC-08 호출 규칙, AD-42).
 - 시야는 캐시(위치·`TileGrid.Version`이 바뀔 때만 다시 계산). 야생의 "보인다"는 파티원 시야로 판정(AD-14).
@@ -80,7 +84,7 @@
 ## 2. Core 시험 (`Assets/Game/Tests/EditMode/Core/`)
 
 - NUnit, `UnityEngine` 금지(dotnet과 Unity EditMode 양쪽에서 컴파일·실행). 네임스페이스 `SpiritDepths.Tests.<폴더>`(예: `SpiritDepths.Tests.State`, `SpiritDepths.Tests.Rules.Combat`). 시험 클래스 이름도 네임스페이스 마디와 같으면 안 된다(§1.2 — `…Tests`로 끝냄).
-- **시험 API 허용 목록(W-03)** — dotnet은 NUnit 3.14(net8.0), Unity는 Test Framework의 NUnit 3.5 계열(netstandard)이라 **둘 다에 있는 것만** 쓴다: `[Test]`, `[TestCase]`(`ExpectedResult` 포함), `[TestCaseSource]`, `[SetUp]`/`[TearDown]`, `[OneTimeSetUp]`/`[OneTimeTearDown]`, `[Category]`, `[Explicit]`, `Assert.AreEqual/AreNotEqual/AreSame/IsTrue/IsFalse/IsNull/IsNotNull/IsEmpty/IsNotEmpty/Greater/Less/Throws<T>/DoesNotThrow/Fail/Pass/Ignore`, `Assert.That` + `Is.EqualTo/Is.True/Is.Null/Is.Empty/Is.EquivalentTo/Is.InRange`·`Has.Count.EqualTo`·`Does.Contain`, `CollectionAssert.*`, `StringAssert.Contains/StartsWith`, `TestContext.WriteLine`, `TestContext.CurrentContext.TestDirectory`. 금지: `Assert.Multiple`, `Assert.ThrowsAsync`·async 시험, `ClassicAssert`(NUnit 4), `[Order]`, `[Parallelizable]`·`[NonParallelizable]`, `Assert.Warn`, C# 10 이상 문법, netstandard2.1에 없는 BCL API(`Random.Shared`, `File.Move(…, overwrite)` 등). Unity 컴파일은 Core 마일스톤 마감 작업의 `unity-editmode` 항목이 확인한다(ARCHITECTURE §14.3).
+- **시험 API 허용 목록(W-03)** — dotnet은 NUnit 3.14(net8.0), Unity는 Test Framework의 NUnit 3.5 계열(netstandard)이라 **둘 다에 있는 것만** 쓴다: `[Test]`, `[TestCase]`(`ExpectedResult` 포함), `[TestCaseSource]`, `[SetUp]`/`[TearDown]`, `[OneTimeSetUp]`/`[OneTimeTearDown]`, `[Category]`, `[Explicit]`, `Assert.AreEqual/AreNotEqual/AreSame/IsTrue/IsFalse/IsNull/IsNotNull/IsEmpty/IsNotEmpty/Greater/Less/GreaterOrEqual/LessOrEqual/Throws<T>/DoesNotThrow/Fail/Pass/Ignore`(`GreaterOrEqual`·`LessOrEqual`은 AD-51 — Unity CI EditMode·PlayMode 통과 선례), `Assert.That` + `Is.EqualTo/Is.True/Is.Null/Is.Empty/Is.EquivalentTo/Is.InRange`·`Has.Count.EqualTo`·`Does.Contain`, `CollectionAssert.*`, `StringAssert.Contains/StartsWith`, `TestContext.WriteLine`, `TestContext.CurrentContext.TestDirectory`. 금지(목록에 없는 것은 모두 금지 — 예 `Assert.IsInstanceOf`는 `as T` + `Assert.IsNotNull`로, 리뷰 037 W-5): `Assert.Multiple`, `Assert.ThrowsAsync`·async 시험, `ClassicAssert`(NUnit 4), `[Order]`, `[Parallelizable]`·`[NonParallelizable]`, `Assert.Warn`, C# 10 이상 문법, netstandard2.1에 없는 BCL API(`Random.Shared`, `File.Move(…, overwrite)` 등). Unity 컴파일은 Core 마일스톤 마감 작업의 `unity-editmode` 항목이 확인한다(ARCHITECTURE §14.3).
 - 폴더 = 작업 소유(ARCHITECTURE §14): `GT/<Core 모듈 경로>/`, 데이터 전사 `GT/ContentData/`(P02)·`GT/MediaData/`(P13), 공용 도우미 `GT/Support/`(P01), QA `GT/Qa/`.
 - **이름에 명세 ID**: `F004_AC01_BumpHitsClodpupForSix`, `R020_RetryRestoresGenState`, `IC01_Pcg32Vector`. AC 하나 = 시험 하나(값 표는 `[TestCase]`). AC 문장 일부만 검증하면 이름에 `_Part`를 붙이고 주석에 빠진 부분과 맡은 작업을 적는다(C-01).
 - 구성은 `ScenarioBuilder`(IC-13 표기 대응표 그대로), 콘텐츠는 `TestContent.Db`. 시험 안에서 콘텐츠를 고치지 않는다(필요하면 인라인 JSON으로 별도 `ContentDb`).

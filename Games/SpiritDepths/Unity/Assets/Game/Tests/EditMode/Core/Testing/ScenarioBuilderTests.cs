@@ -84,6 +84,50 @@ namespace SpiritDepths.Tests.Testing
             Assert.AreEqual(new Pos(6, 3), w.Floor.StairsDown);
         }
 
+        /// <summary>AD-52 / IC-13 <c>Spring((x,y), …)</c>: unused springs (Tile.Spring) on every listed cell, in call order with the
+        /// other terrain setters (a later setter on the same cell wins); a spring cell outside the grid → InvalidOperationException
+        /// at Build, not at the call.</summary>
+        [Test]
+        public void IC13_SpringNotation()
+        {
+            var b = B();
+            b.Room(5, 3).Spring((2, 2), (4, 3)).Wall((4, 3));
+            b.Hero("sparknut", 1, 1, 1);
+            TileGrid g = b.Build().World.Floor.Grid;
+
+            Assert.AreEqual(Tile.Spring, g[new Pos(2, 2)]);
+            Assert.AreEqual(Tile.Wall, g[new Pos(4, 3)], "call order: the later Wall wins");
+            Assert.AreEqual(Tile.Floor, g[new Pos(3, 2)]);
+
+            var outside = B();
+            outside.Room(5, 3);
+            outside.Hero("sparknut", 1, 1, 1);
+            Assert.DoesNotThrow(() => outside.Spring((9, 1)), "checked at Build"); // the 7x5 grid is (0,0)..(6,4)
+            Assert.Throws<InvalidOperationException>(() => outside.Build());
+            Assert.Throws<ArgumentNullException>(() => B().Spring(null));
+        }
+
+        /// <summary>FEATURE_SPECS 공통 표기: <c>Put</c> on a spring is not entering it — with the full default rules (shrine
+        /// installed) a hurt hero and ally put on springs leave both unused and keep their HP. A spring may hold traps and items
+        /// (floor-like and passable — the generator, not the builder, keeps them off springs, R-020).</summary>
+        [Test]
+        public void IC13_PutOnASpringIsNotEntering()
+        {
+            var b = new ScenarioBuilder(Db);
+            b.Room(5, 3).Spring((1, 1), (3, 1), (5, 3)).Trap("trap_spike", 5, 3, hidden: true).Item(5, 3, "dew_heal");
+            b.Hero("sparknut", 1, 1, 1).Hp(5);
+            PutSpec ally = b.Put("clodpup", 1, Side.Ally, 3, 1).Hp(4).Next(100);
+            GameSession s = b.Build();
+            World w = s.World;
+
+            Assert.AreEqual(Tile.Spring, w.Floor.Grid[new Pos(1, 1)]);
+            Assert.AreEqual(Tile.Spring, w.Floor.Grid[new Pos(3, 1)]);
+            Assert.AreEqual(5, w.Hero.Hp);
+            Assert.AreEqual(4, w.Get(ally.Id).Hp);
+            Assert.IsNotNull(w.Floor.TrapAt(new Pos(5, 3)));
+            Assert.IsNotNull(w.Floor.PileAt(new Pos(5, 3)));
+        }
+
         [Test]
         public void IC13_TrapAndItemNotations()
         {

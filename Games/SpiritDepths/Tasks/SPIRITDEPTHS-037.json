@@ -1,0 +1,50 @@
+{
+  "acceptance_criteria": [
+    "(A) 두 동작 변경이 F-013 AC-29·F-023 AC-14 시험으로 고정되고 Qa011 두 시험이 새 규칙을 같은 정밀도로 단언",
+    "(B)(C) 나열된 AC마다 이름 붙은 시험, F-011 AC-10 Sim 결과(층 수·위반 0) 보고",
+    "(D) 정리 항목 반영, AiStepEquivalence 골든 값 불변",
+    "verify_core·Sim 전체 통과, AI 행동 동일성 시험 통과"
+  ],
+  "agent": "developer",
+  "base_commit": "947a8ea7932c71c342e74dba17fcd1d314192fec",
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-035",
+    "SPIRITDEPTHS-036"
+  ],
+  "description": "규칙은 Docs/design(기획 034·035 반영), 계약은 Docs/tech(036 반영: IC-13 AD-52, IC-10g). (A) 동작 변경 2개(DECISIONS 2026-12-06): ① ItemRules.ValidateEquip — 같은 종류 매듭 Equip은 InvalidItemTarget(칸→파티원→같은 종류→BagFull 순서), F-013 AC-29 ② Travel이 쓰지 않은 샘터(Tile.Spring)를 목적지가 아니면 막힌 칸으로(AutoRules.Plan/ValidateTravel/CanTravelStep/TravelStep, MovePolicy.ForTravel에 목적지 예외), F-023 AC-14 (a)~(e)·조건 7. Qa011RuleTests의 Knots_FullBag_SameKindSwapAndUnequipIntoAStackWithRoom·Shrine_ATravelStepOverTheSpringUsesIt는 바뀐 규칙에 맞게 갱신(약화 금지 — 새 규칙을 같은 정밀도로 단언; 이 두 시험만 수정 허용). (B) ScenarioBuilder.Spring(params (int x,int y)[] cells)(Tile.Spring, 다른 지형 설정자와 같은 검사) + 시험; 필요하면 AI=도망(특성, 끝 t) 표기용 설정 도우미(IC-13 범위 안에서; 공개 API 추가는 완료 보고에). (C) 기획 034·035 새 AC 시험: F-008 AC-12·13, F-011 AC-10 [Sim](비밀 방 탈출 보장 — 시드 범위·층 1~9), F-013 AC-26~30, F-016 AC-11~13, F-017 AC-10~12, F-023 AC-14. 이미 QA 시험이 같은 것을 단언하면 AC 이름 시험을 따로 두되 중복은 최소화. F-024 AC-08 [Unity]·F-026 AC-09는 P15(017), F-025 AC-04는 P11(013) 몫 — 여기서 하지 않음. (D) 정리: ShrineListener.cs:25 낡은 주석(AD-48 — using SpiritDepths.Core.Map으로 TileGrid 명시 가능), CharmTests 지도 부적 TileChanged(Door) 바로 뒤 SecretDoorRevealed 단언(AD-49), CharmTests EndsWith에 StringComparison.Ordinal(리뷰 011 W-6), 리뷰 033 W-2 WildBrain.PickWanderGoalByScan 대체 경로 시험(지나갈 수 없는 칸의 야생 → 일반 BFS·훑기 결과와 같음), W-3 AiStepEquivalenceTests의 [Sim] 부분을 AiStepEquivalenceSimTests.cs(파일 전체 #if !UNITY_5_3_OR_NEWER)로 이동(골든 값 그대로).",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Items/ItemRules.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Session/SessionCommandHandlers.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Movement/MovePolicy.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Testing/ScenarioBuilder.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Rules/Survival/ShrineListener.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Qa/Qa011RuleTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Items/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Survival/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Traps/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Recruit/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Rules/Movement/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Session/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Gen/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Ai/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Testing/"
+  ],
+  "notes": [
+    "verify_core 2493/2493 pass (baseline 2449 + 44); Sim 29/29 pass; F-011 AC-10 Sim: 1600 floors checked (seeds 1-200 x floors 1-4,6-9), 496 with a secret room, 0 violations; public API: MovePolicy.ForTravel(World, Pos destination) replaces ForTravel(World), ScenarioBuilder.Spring(params (int x,int y)[])",
+    "review APPROVED_WITH_WARNINGS (W-1 medium: Equip order same-kind-before-BagFull unpinned; W-2..W-6 low; contract sync IC-09b/IC-10g/IC-13) — Reports/review/SPIRITDEPTHS-037.md"
+  ],
+  "priority": "high",
+  "result": {
+    "core-tests": "pass",
+    "review": "pass"
+  },
+  "retry_count": 0,
+  "status": "COMPLETED",
+  "task_id": "SPIRITDEPTHS-037",
+  "title": "기획 034·035 변경 구현(같은 종류 매듭 거부·Travel 샘터 회피) + 새 AC 시험 + 정리",
+  "verification": [
+    "core-tests",
+    "review"
+  ]
+}

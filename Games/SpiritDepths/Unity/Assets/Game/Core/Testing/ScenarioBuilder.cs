@@ -108,6 +108,11 @@ namespace SpiritDepths.Core.Testing
         /// <summary>Hidden secret doors.</summary>
         public ScenarioBuilder SecretDoor(params (int x, int y)[] cells) => Terrain(Tile.SecretDoor, cells);
 
+        /// <summary>Spring((x,y), …): unused shrine springs (<see cref="Tile.Spring"/>, CONTENT §8, AD-52). Same checks as the
+        /// other terrain setters (Build: a cell outside the grid → <see cref="InvalidOperationException"/>). Putting a creature on
+        /// a spring is not entering it (the shrine does not fire).</summary>
+        public ScenarioBuilder Spring(params (int x, int y)[] cells) => Terrain(Tile.Spring, cells);
+
         /// <summary>Down stairs (also <see cref="FloorState.StairsDown"/>).</summary>
         public ScenarioBuilder Stairs(int x, int y)
         {

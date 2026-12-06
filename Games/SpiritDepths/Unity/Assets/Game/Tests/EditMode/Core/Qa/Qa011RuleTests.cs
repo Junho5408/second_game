@@ -239,20 +239,35 @@ namespace SpiritDepths.Tests.Qa
             Assert.AreEqual(GameTime.FromTurns(1), w.Now);
         }
 
-        /// <summary>A Travel step over the spring uses it (R-019: Travel = repeated Move).</summary>
+        /// <summary>Travel never steps over an unused spring that is not its destination (R-019 "샘터 피해 가기" — SPIRITDEPTHS-035
+        /// changed this from "a Travel step over the spring uses it"): (1,1) → (4,1) goes (2,2) → (3,1) → (4,1) around the spring
+        /// at (2,1), which stays unused (no Shrine HP change, HP 4). A Travel whose destination is the spring enters it and uses it
+        /// (one Shrine heal to the max HP).</summary>
         [Test]
-        public void Shrine_ATravelStepOverTheSpringUsesIt()
+        public void Shrine_TravelGoesAroundTheSpringAndUsesItOnlyAsTheDestination()
         {
             var b = Builder().RoomKnown(9, 5);
             b.Hero("sparknut", 1, 1, 1).Hp(4);
             GameSession s = b.Build();
             Spring(s, 2, 1);
+            World w = s.World;
 
             List<GameEvent> ev = Auto(s, Command.Travel(new Pos(4, 1)));
 
-            Assert.AreEqual(Tile.SpringDry, s.World.Floor.Grid[new Pos(2, 1)]);
+            CollectionAssert.AreEqual(new[] { new Pos(2, 2), new Pos(3, 1), new Pos(4, 1) },
+                Of<CreatureMovedEvent>(ev).Where(e => e.Id == w.Hero.Id).Select(e => e.To).ToArray());
+            Assert.AreEqual(new Pos(4, 1), w.Hero.Pos);
+            Assert.AreEqual(GameTime.FromTurns(3), w.Now);
+            Assert.AreEqual(Tile.Spring, w.Floor.Grid[new Pos(2, 1)]);
+            Assert.AreEqual(0, Of<HpChangedEvent>(ev).Count(e => e.Cause == HpCause.Shrine));
+            Assert.AreEqual(4, w.Hero.Hp);
+
+            ev = Auto(s, Command.Travel(new Pos(2, 1)));
+
+            Assert.AreEqual(new Pos(2, 1), w.Hero.Pos);
+            Assert.AreEqual(Tile.SpringDry, w.Floor.Grid[new Pos(2, 1)]);
             Assert.AreEqual(1, Of<HpChangedEvent>(ev).Count(e => e.Cause == HpCause.Shrine));
-            Assert.AreEqual(s.World.Hero.MaxHp, s.World.Hero.Hp);
+            Assert.AreEqual(w.Hero.MaxHp, w.Hero.Hp);
         }
 
         // ================================================================ traps (R-025, CONTENT §5.4)
@@ -551,25 +566,33 @@ namespace SpiritDepths.Tests.Qa
             Assert.AreEqual(GameTime.FromTurns(3), w.Now);
         }
 
-        /// <summary>Full bag: equipping the same kind as the worn knot from a stack of 3 is fine (−1 +1 → 3), unequipping into a
-        /// same-kind stack below 20 is fine (R-022 "가방에 자리가 없으면" — the stack has room).</summary>
+        /// <summary>Full bag: equipping the same kind as the worn knot from a stack of 3 is rejected (InvalidItemTarget, R-022
+        /// "같은 종류 매듭" — SPIRITDEPTHS-035 changed this from "accepted, −1 +1 → 3": bag 3, knot, DEF and time unchanged); unequipping
+        /// into a same-kind stack below 20 is fine (R-022 "가방에 자리가 없으면" — the stack has room), and the then knotless hero can
+        /// equip from that stack again in the full bag (4 → 3).</summary>
         [Test]
-        public void Knots_FullBag_SameKindSwapAndUnequipIntoAStackWithRoom()
+        public void Knots_FullBag_SameKindEquipRejectedAndUnequipIntoAStackWithRoom()
         {
             var b = Builder().Room(9, 9).Bag("sturdy_knot", 3).FillBag();
             b.Hero("sparknut", 1, 1, 1).Knot("sturdy_knot");
             GameSession s = b.Build();
             World w = s.World;
             Assert.AreEqual(0, w.Bag.FreeSlots);
+            int def = StatCalculator.Get(w, w.Hero, StatKind.Def);
 
-            StepResult eq = s.Submit(Command.Equip(0, w.Hero.Id));
-            Assert.IsTrue(eq.Accepted);
+            AssertRejected(s, Command.Equip(0, w.Hero.Id), RejectReason.InvalidItemTarget);
             Assert.AreEqual(3, w.Bag.Count("sturdy_knot"));
             Assert.AreEqual("sturdy_knot", w.Hero.KnotId);
+            Assert.AreEqual(def, StatCalculator.Get(w, w.Hero, StatKind.Def));
+            Assert.AreEqual(GameTime.Zero, w.Now);
 
             Assert.IsTrue(s.Submit(Command.Unequip(w.Hero.Id)).Accepted);
             Assert.AreEqual(4, w.Bag.Count("sturdy_knot"));
             Assert.IsNull(w.Hero.KnotId);
+
+            Assert.IsTrue(s.Submit(Command.Equip(0, w.Hero.Id)).Accepted);
+            Assert.AreEqual(3, w.Bag.Count("sturdy_knot"));
+            Assert.AreEqual("sturdy_knot", w.Hero.KnotId);
         }
 
         // ================================================================ dews and charms

@@ -72,3 +72,16 @@
 | 2026-12-06 | ExpGainedEvent.ExpAfter = 레벨업·동료 상한 적용 전 값(최대 레벨이면 0)을 계약으로 확정(AD-46 ③) | 리뷰 010 W-8, QA 010 관찰 | architect + Orchestrator |
 | 2026-12-06 | IC-17 MediaException.SpriteId 이름 유지(그림이 아닌 소리 ID에도 쓰이나 이름 변경 비용 > 이득) | 계약 동기화 5(032) | architect |
 | 2026-12-06 | AD-44 후속 ①②(SPIRITDEPTHS-033) 완료: 야생 StepToward 막힘 칸 스냅숏 + 배회 후보 걷기 성분 캐시(grid 객체·TileGrid.Version 키). 모두 깬 Debug 걸음당 ≤0.2 ms(부하 시 0.21 1회), 행동 바이트 동일(c59a1cd 기준값 20시드×2000걸음). 규칙·재선택 빈도(③)는 바꾸지 않음. 불변식: 지형 변경은 반드시 TileGrid.SetTile(Version 증가) | 리뷰 033 APPROVED_WITH_WARNINGS | Orchestrator |
+| 2026-12-06 | AD-47: LightChanged는 값이 바뀐 정수 시각·열매(항상)에만, 빛 0에서는 없음(코드 유지, IC-05 갱신) | 리뷰 011 W-3, 기획 034 (g) | architect + Orchestrator |
+| 2026-12-06 | AD-48: Rules/Survival은 Map(읽기·SetTile)에 의존 가능, 열매 효과는 Survival 소유 | 리뷰 011 W-5 | architect |
+| 2026-12-06 | AD-49: 비밀 문 공개는 TrapRules.Reveal과 지도 부적이 각각 구현(Items→Traps 의존 금지, 맞는 RevealReason 없음). 순서 SetTile(Door)→TileChanged→SecretDoorRevealed 고정. 세 번째 사용처가 생기면 Rules/Movement 공유 도우미 | 리뷰 011 W-5, 036 | architect |
+| 2026-12-06 | AD-50: 모든 지형 변경은 TileGrid.SetTile(Version 증가) — 시야·DistanceField 지형 스냅숏이 의존. 막힘 스냅숏 수명은 다음 BeginBlockedSnapshot까지 | 리뷰 033 contract-01/02 | architect |
+| 2026-12-06 | AD-51: 시험에서 Assert.GreaterOrEqual/LessOrEqual 허용(Unity CI 47587431517·47594091454에서 이미 통과) | 리뷰 011 W-6 | architect |
+| 2026-12-06 | AD-52: 시험 표기 Spring 추가(037), F-024 AC-08은 ScenarioBuilder.Light(1) + AppRig.Attach로 구성 | 기획 034 | architect |
+| 2026-12-06 | 같은 종류 매듭 Equip은 InvalidItemTarget으로 거부(시간·가방 변화 없음; 검사 순서 칸→파티원→같은 종류→BagFull). 코드 변경 SPIRITDEPTHS-037 | 기획 035 (QA 011 (5)) — 적 옆 오클릭으로 턴 손실 방지, Unequip(매듭 없음) 거부와 일관 | game-designer + Orchestrator |
+| 2026-12-06 | Travel은 쓰지 않은 샘터를 목적지가 아니면 막힌 칸으로 보고 돌아감(유일 경로면 시작 NoPath·도중 조건 7). 봇은 쉬기 대신 아는 샘으로(P11). 코드 변경 SPIRITDEPTHS-037 | 기획 035 — 샘터는 되돌릴 수 없는 1회 자원 | game-designer + Orchestrator |
+| 2026-12-06 | 층 도착 배치는 걸음이 아님(풀·물·함정·샘·수동 발견·진행 굴림 없음). 함정 위에서 영입된 동료는 밟지 않으며, 주인공이 자리를 바꿔 들어서면 주인공이 밟음 | 기획 035 (QA 011 (1)(2)) — 현재 코드 유지 | game-designer |
+| 2026-12-06 | AD-53: P10 보스 공개 표면 = IBossScript, BossRules(IBossRules + IBehaviourCatalog, SubCatalogs 포함), BossPhaseListener, BossPhaseStatSource, SummonMoveEffect. 두 스크립트·BossSteps·Find/ScriptOf는 internal. 쓰러짐 순서 BossDefeated → 소환 제거(+초점이면 FocusChanged(null)) → 보상 → 계단 → 경험치 → (10층) EndInVictory, RunEnded는 Session | 리뷰 012 계약 1~3, 계약 동기화 7(039) | architect + Orchestrator |
+| 2026-12-06 | AD-54: 저장 불러오기는 예외 없이 Corrupt로 끝남. ① WorldDecoder 불변식 검사(크기 상한·행 검사 후 격자 할당, 층 번호, 생물 칸·시각, 주인공, 필수 참조) ② focus·lastHeroTarget·대기 학습 큐는 발급된 id(1 ≤ id < nextCreatureId)만 요구, 아이템 선택 후보·학습 대기 멤버는 존재해야 함 ③ GameHost가 코덱 예외(OOM 포함)·ContinueRun의 FromWorld/Start 예외를 Failure(Corrupt)로, Session 불변; NewRun은 디코드되는 저장만 포기 기록 ④ Probe는 JSON 파싱 + saveVersion만(디코드 안 함): 비JSON → Incompatible, 디코드 실패 v1 → Resumable 후 Continue에서 Corrupt | 리뷰 012 R-1·R-2·R-6·W-3 — 저장 파일은 신뢰할 수 없는 입력 | architect + Orchestrator |
+| 2026-12-06 | AD-55: 이어하기 실패(ContinueFailed) 뒤 새 런은 포기 확인 없이 바로 시작(GameHost.NewRun이 기록 없이 삭제). 구현 P15(SPIRITDEPTHS-017, 범위에 ScreenFlow.cs 추가). 시험 입력은 JSON은 맞고 디코드가 실패하는 v1 저장 | 리뷰 012 W-1 — 모달이 '포기 기록'을 약속하지만 Core는 기록하지 않음 | architect + Orchestrator |
+| 2026-12-06 | AD-56: MovePolicy.ForTravel(World, Pos destination)이 ForTravel(World)를 대체(쓰지 않은 샘터는 목적지가 아니면 막힘). ValidateEquip 순서 칸 → 파티원 → 같은 종류 → BagFull | 리뷰 037 계약, 039 | architect |

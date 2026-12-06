@@ -73,9 +73,11 @@ namespace SpiritDepths.Core.Rules.Items
         // =====================================================================================
 
         /// <summary>
-        /// R-022 Equip: the slot holds a knot and <paramref name="memberId"/> is a living party member (any distance), otherwise
-        /// InvalidItemTarget. When the member already wears another knot it goes back to the bag: no room → BagFull (there is
-        /// always room when the slot holds a single knot — it empties — or the old knot is the same kind).
+        /// R-022 Equip, checked in this order (SPIRITDEPTHS-035 / F-013 AC-29): ① the slot holds a knot, ② <paramref name="memberId"/>
+        /// is a living party member (any distance), ③ the member does not already wear a knot of the same kind — each failure →
+        /// InvalidItemTarget (an Equip that would change nothing is rejected, like Unequip without a knot) — then ④ when the
+        /// member wears another knot it goes back to the bag: no room → BagFull (there is always room when the slot holds a
+        /// single knot — it empties).
         /// </summary>
         public static RejectReason ValidateEquip(World w, int bagSlot, int memberId)
         {
@@ -85,7 +87,8 @@ namespace SpiritDepths.Core.Rules.Items
             Creature m = PartyMember(w, memberId);
             if (m == null) return RejectReason.InvalidItemTarget;
             string old = m.KnotId;
-            if (old == null || s.Count == 1 || string.Equals(old, s.ItemId, StringComparison.Ordinal)) return RejectReason.None;
+            if (string.Equals(old, s.ItemId, StringComparison.Ordinal)) return RejectReason.InvalidItemTarget;
+            if (old == null || s.Count == 1) return RejectReason.None;
             return w.Bag.CanAccept(old, 1, StackMax(w, old)) == 0 ? RejectReason.BagFull : RejectReason.None;
         }
 

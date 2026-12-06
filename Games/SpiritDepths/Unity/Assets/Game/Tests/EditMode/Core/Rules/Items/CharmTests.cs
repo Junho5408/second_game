@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
@@ -136,7 +137,7 @@ namespace SpiritDepths.Tests.Rules.Items
             b.Hero("sparknut", 1, 1, 1);
             GameSession s = b.Build();
             string before = Shown(s, "dew_heal");
-            Assert.IsTrue(before.EndsWith(" 이슬"));
+            Assert.IsTrue(before.EndsWith(" 이슬", StringComparison.Ordinal));
             Assert.AreNotEqual("회복 이슬", before);
 
             s.Submit(Command.UseItem(0));
@@ -251,6 +252,15 @@ namespace SpiritDepths.Tests.Rules.Items
             }
             Assert.AreEqual(Tile.Door, g[new Pos(16, 5)]);
             Assert.AreEqual(new Pos(16, 5), Of<SecretDoorRevealedEvent>(r.Events).Single().Cell);
+            // AD-49 "비밀 문 드러냄 순서": SetTile(Door) → TileChanged(cell, Door) → SecretDoorRevealed(cell), the reveal right after.
+            List<GameEvent> rule = r.Events.Where(e => e.Kind != EventKind.LogLine).ToList();
+            int changed = rule.FindIndex(e => e is TileChangedEvent t && t.Cell == new Pos(16, 5));
+            Assert.GreaterOrEqual(changed, 0, "TileChanged for the secret door");
+            Assert.AreEqual(Tile.Door, ((TileChangedEvent)rule[changed]).NewTile);
+            Assert.Less(changed + 1, rule.Count);
+            var revealed = rule[changed + 1] as SecretDoorRevealedEvent;
+            Assert.IsNotNull(revealed, "SecretDoorRevealed right after its TileChanged");
+            Assert.AreEqual(new Pos(16, 5), revealed.Cell);
             Assert.IsTrue(w.Floor.TrapAt(new Pos(12, 7)).Hidden);
             Assert.AreEqual("glow_fruit", w.Floor.RememberedTopItem[g.Index(new Pos(14, 8))]);
             Assert.AreEqual(1, Of<MapRevealedEvent>(r.Events).Count);
@@ -370,6 +380,97 @@ namespace SpiritDepths.Tests.Rules.Items
 
             AssertRejected(s, Command.UseItem(0, TargetRef.Creature(hero.Id)), RejectReason.InvalidItemTarget);
             AssertRejected(s, Command.UseItem(0, TargetRef.At(new Pos(2, 2))), RejectReason.InvalidItemTarget);
+        }
+
+        // ---------------------------------------------------------------- F-013 AC-27 / AC-28 (design 034·035)
+
+        /// <summary>F-013 AC-27 (CONTENT §5.3 order): Room(9,9), hero sparknut (1,1), wild clodpup A (5,5) put first, wild frostcap
+        /// B (3,3) put second (creation order A → B), wild frostcap C (9,9) (d² 128 &gt; 72, outside party vision). An identified
+        /// dread charm → scared 8 on A then B (events and log lines A → B — creation order, although B is nearer and earlier in
+        /// (y, x)), C untouched, time +1.</summary>
+        [Test]
+        public void F013_AC27_DreadScaresInCreationOrder()
+        {
+            var b = Builder().Room(9, 9).Bag("charm_dread", 1).Identified("charm_dread");
+            b.Hero("sparknut", 1, 1, 1);
+            PutSpec a = b.Put("clodpup", 1, Side.Wild, 5, 5).Ai(WildAiState.Sleeping).Next(100);
+            PutSpec bb = b.Put("frostcap", 1, Side.Wild, 3, 3).Ai(WildAiState.Sleeping).Next(100);
+            PutSpec c = b.Put("frostcap", 1, Side.Wild, 9, 9).Ai(WildAiState.Sleeping).Next(100);
+            GameSession s = b.Build();
+            World w = s.World;
+            Assert.IsFalse(w.IsPartyVisible(new Pos(9, 9)), "precondition: C is outside party vision");
+
+            StepResult r = s.Submit(Command.UseItem(0));
+
+            List<StatusAppliedEvent> scared = Of<StatusAppliedEvent>(r.Events).Where(e => e.StatusId == "scared").ToList();
+            CollectionAssert.AreEqual(new[] { a.Id, bb.Id }, scared.Select(e => e.Id).ToArray());
+            Assert.IsTrue(scared.All(e => e.Amount == 8));
+            Assert.IsFalse(w.Get(c.Id).HasStatus("scared"));
+            Assert.AreEqual(GameTime.FromTurns(1), w.Now);
+            // Log lines (written after the rule events): A's scare line comes before B's.
+            List<string> lines = Of<LogLineEvent>(r.Events).Select(e => e.Text).ToList();
+            int lineA = lines.FindIndex(t => t.Contains("흙강아지") && t.Contains("겁먹음"));
+            int lineB = lines.FindIndex(t => t.Contains("서리갓") && t.Contains("겁먹음"));
+            Assert.GreaterOrEqual(lineA, 0);
+            Assert.Greater(lineB, lineA);
+            Assert.AreEqual(1, lines.Count(t => t.Contains("서리갓") && t.Contains("겁먹음")), "no line for C");
+        }
+
+        /// <summary>F-013 AC-28 (R-020 / R-025 — blink into a sealed secret room and out): Room(15,3), Wall((10,1), (10,3)),
+        /// SecretDoor((10,2)), hero sparknut (1,2), ally clodpup (1,1). Reachable cells (x ≤ 9) are at most 8 steps away, so the
+        /// "≥ 10" candidates are the 15 sealed cells x = 11..15 (walking distance ∞). An identified blink charm → the hero lands
+        /// on x ≥ 11, the ally stays on (1,1), time +1. Then the hero walks to (11,2), <c>Search</c> reveals (10,2) (manual
+        /// discovery may reveal it first), <c>Move(서)</c> twice → (9,2).</summary>
+        [Test]
+        public void F013_AC28_BlinkIntoTheSealedSecretRoomAndWalkOut()
+        {
+            GameSession s = Ac28(1, out PutSpec ally);
+            World w = s.World;
+
+            s.Submit(Command.UseItem(0));
+
+            Assert.GreaterOrEqual(w.Hero.Pos.X, 11, "a sealed cell");
+            Assert.AreEqual(new Pos(1, 1), w.Get(ally.Id).Pos);
+            Assert.AreEqual(GameTime.FromTurns(1), w.Now);
+
+            var inside = new Pos(11, 2);
+            if (w.Hero.Pos != inside)
+            {
+                s.Submit(Command.Travel(inside));
+                if (s.State == SessionState.AutoActive) s.RunAuto();
+            }
+            Assert.AreEqual(inside, w.Hero.Pos);
+            Assert.IsTrue(s.Submit(Command.Search()).Accepted);
+            Assert.AreEqual(Tile.Door, w.Floor.Grid[new Pos(10, 2)], "the secret door is revealed");
+            Assert.IsTrue(s.Submit(Command.Move(Dir.W)).Accepted);
+            Assert.IsTrue(s.Submit(Command.Move(Dir.W)).Accepted);
+            Assert.AreEqual(new Pos(9, 2), w.Hero.Pos);
+        }
+
+        /// <summary>F-013 AC-28: only the progress seed changes (1..20) → at least two different landing cells, every one sealed
+        /// (a uniform draw, not the fallback rule).</summary>
+        [Test]
+        public void F013_AC28_TheSealedLandingCellIsADraw()
+        {
+            var landings = new HashSet<Pos>();
+            for (uint seed = 1; seed <= 20; seed++)
+            {
+                GameSession s = Ac28(seed, out _);
+                s.Submit(Command.UseItem(0));
+                Pos p = s.World.Hero.Pos;
+                Assert.GreaterOrEqual(p.X, 11, "seed " + seed);
+                landings.Add(p);
+            }
+            Assert.GreaterOrEqual(landings.Count, 2);
+        }
+
+        private static GameSession Ac28(uint seed, out PutSpec ally)
+        {
+            var b = Builder().Room(15, 3).Wall((10, 1), (10, 3)).SecretDoor((10, 2)).Seed(seed)
+                .Bag("charm_blink", 1).Identified("charm_blink");
+            b.Hero("sparknut", 1, 1, 2);
+            ally = b.Put("clodpup", 1, Side.Ally, 1, 1).Next(100);
+            return b.Build();
         }
     }
 }

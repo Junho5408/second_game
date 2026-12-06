@@ -5,7 +5,7 @@
     "ContentValidator reports no error on the new data (run the content-validator tests; list any other failing tests as the expected ripple for 045)"
   ],
   "agent": "content-designer",
-  "base_commit": null,
+  "base_commit": "69d320994b752bf47c28e84103dd01e4cd5498a6",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-043"
@@ -23,7 +23,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-044",
   "title": "밸런스 1차 데이터 반영 (043 변경 목록)",
   "verification": [

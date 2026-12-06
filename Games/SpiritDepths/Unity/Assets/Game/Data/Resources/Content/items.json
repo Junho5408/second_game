@@ -1,7 +1,7 @@
 {
   "version": 1,
   "items": [
-    {"id": "glow_fruit", "name": "빛열매", "category": "fruit", "unidentified": false, "stackMax": 20, "description": "먹으면 빛을 300 채워요(최대 500).", "params": {"light": 300}},
+    {"id": "glow_fruit", "name": "빛열매", "category": "fruit", "unidentified": false, "stackMax": 20, "description": "먹으면 빛을 200 채워요(최대 500).", "params": {"light": 200}},
     {"id": "small_glow_fruit", "name": "작은 빛열매", "category": "fruit", "unidentified": false, "stackMax": 20, "description": "먹으면 빛을 150 채워요(최대 500).", "params": {"light": 150}},
     {"id": "bond_ribbon", "name": "인연 리본", "category": "ribbon", "unidentified": false, "stackMax": 20, "description": "옆에 있는 야생 정령에게 건네 친구가 되어 달라고 부탁해요.", "params": {}},
     {"id": "revival_lamp", "name": "되살림 등잔", "category": "special", "unidentified": false, "stackMax": 20, "description": "가방에 있으면 주인공이 쓰러질 때 저절로 켜져 HP 50%로 되살려요.", "params": {"hpPct": 50}},

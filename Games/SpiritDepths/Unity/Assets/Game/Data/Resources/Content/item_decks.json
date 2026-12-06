@@ -3,7 +3,7 @@
   "categoryDeck": [
     {"id": "dew", "weight": 6},
     {"id": "charm", "weight": 5},
-    {"id": "fruit", "weight": 2},
+    {"id": "fruit", "weight": 1},
     {"id": "ribbon", "weight": 1},
     {"id": "knot", "weight": 1}
   ],
@@ -15,14 +15,16 @@
     {"category": "knot", "kinds": [{"id": "sturdy_knot", "weight": 1}, {"id": "nimble_knot", "weight": 1}, {"id": "resonance_knot", "weight": 1}]}
   ],
   "guarantees": [
-    {"floors": [1, 2, 3, 4], "items": [{"item": "dew_sturdy", "count": 2}, {"item": "charm_temper", "count": 3}, {"item": "bond_ribbon", "count": 2}]},
+    {"floors": [1, 2, 3, 4], "items": [{"item": "bond_ribbon", "count": 2}]},
     {"floors": [6, 7, 8, 9], "items": [{"item": "dew_sturdy", "count": 2}, {"item": "charm_temper", "count": 3}, {"item": "bond_ribbon", "count": 2}]}
   ],
   "floorFruit": "glow_fruit",
   "lamp": {"item": "revival_lamp", "floors": [2, 3, 4, 6, 7, 8]},
   "startBag": [
     {"item": "bond_ribbon", "count": 1},
-    {"item": "small_glow_fruit", "count": 1}
+    {"item": "small_glow_fruit", "count": 1},
+    {"item": "dew_sturdy", "count": 2},
+    {"item": "charm_temper", "count": 3}
   ],
   "dropChancePct": 10
 }

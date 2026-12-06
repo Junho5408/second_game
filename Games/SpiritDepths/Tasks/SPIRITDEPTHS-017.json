@@ -26,14 +26,16 @@
   ],
   "notes": [
     "orchestrator: scope + ScreenFlow.cs/ScreenFlowTests.cs/HudLightOutTests.cs for AD-55 and F-024 AC-08 (contract sync 7)",
-    "P15 done; stub PlayMode run 207 pass/0 fail (fake engine, not Unity); open: title buttons under settings window not disabled (P14 TitleScreen), dew bag icon colour needs icon hook"
+    "P15 done; stub PlayMode run 207 pass/0 fail (fake engine, not Unity); open: title buttons under settings window not disabled (P14 TitleScreen), dew bag icon colour needs icon hook",
+    "review: CHANGES_REQUESTED — see Reports/review/SPIRITDEPTHS-017.md (R-1 InfoTests _now shared state fails under NUnit, R-2 missing AD-23 windows marker test, R-3..R-10)"
   ],
   "priority": "high",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "fail"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-017",
   "title": "P15 창·모달·커서·정보 패널·메뉴·설정·가이드 알림·보스 막대",
   "verification": [

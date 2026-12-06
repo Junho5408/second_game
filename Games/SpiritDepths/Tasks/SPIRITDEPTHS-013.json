@@ -1,6 +1,7 @@
 {
   "acceptance_criteria": [
-    "IC-15·IC-16 표면. **M4**: F-001 AC-03; F-020 AC-01~04; F-021 AC-01~05; F-022 AC-01~05(AC-02의 직전 대상은 AD-27 규칙으로 P05가 기록); F-025 AC-01·02, AC-03은 측정 보고(`BalanceReport` 마크다운과 Sim 명령 결과를 완료 보고에, AD-22). 완전성 시험: 모든 `CommandKind`에 처리기, 콘텐츠의 모든 행동 ID 등록(`NotSupported` 거부가 나오지 않음), `InstalledModules` = 설치 이름 13개(`session` + IC-08의 12개) 전부(AD-23), 호스트 `InstalledModules` = `persistence`·`guides`(AD-33). 호스트 설치 `GuidesInstall`: `h.MarkInstalled(\"guides\")` + `GuideTracker`(시험: 이름과 `Observers`에 `GuideTracker`). 성능 예산(§11) 측정 보고"
+    "IC-15·IC-16 표면. **M4**: F-001 AC-03; F-020 AC-01~04; F-021 AC-01~05; F-022 AC-01~05(AC-02의 직전 대상은 AD-27 규칙으로 P05가 기록); F-025 AC-01·02, AC-03은 측정 보고(`BalanceReport` 마크다운과 Sim 명령 결과를 완료 보고에, AD-22). 완전성 시험: 모든 `CommandKind`에 처리기, 콘텐츠의 모든 행동 ID 등록(`NotSupported` 거부가 나오지 않음), `InstalledModules` = 설치 이름 13개(`session` + IC-08의 12개) 전부(AD-23), 호스트 `InstalledModules` = `persistence`·`guides`(AD-33). 호스트 설치 `GuidesInstall`: `h.MarkInstalled(\"guides\")` + `GuideTracker`(시험: 이름과 `Observers`에 `GuideTracker`). 성능 예산(§11) 측정 보고",
+    "F-025 AC-04 (bot uses a known unused spring instead of resting, CONTENT §13.2; Travel avoids springs per AD-56) and every other F-0xx AC added by design 034/035 that names P11 (grep FEATURE_SPECS for [Core] ACs of F-020..F-025 not listed above)"
   ],
   "agent": "developer",
   "base_commit": null,
@@ -17,7 +18,9 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Guides/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Bot/"
   ],
-  "notes": [],
+  "notes": [
+    "orchestrator: contract sync 7 (039) merged; P10 merged (AD-53..56). Bot spring rule per design 035."
+  ],
   "priority": "high",
   "result": {},
   "retry_count": 0,

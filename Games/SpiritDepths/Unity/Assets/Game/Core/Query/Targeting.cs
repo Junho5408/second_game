@@ -1,0 +1,239 @@
+using System;
+using System.Collections.Generic;
+using SpiritDepths.Core.Content;
+using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Map;
+using SpiritDepths.Core.Rules.Combat;
+using SpiritDepths.Core.Rules.Recruit;
+using SpiritDepths.Core.State;
+using SpiritDepths.Core.Util;
+
+namespace SpiritDepths.Core.Query
+{
+    /// <summary>
+    /// F-022 자동 조준 (IC-15). Read-only: nothing here changes the world.
+    /// <list type="bullet">
+    /// <item>Wild order (F-022 AC-04): distance from the hero (Chebyshev) ascending → hp% ascending → creation order (Id).
+    /// A move's default target is the hero's last aimed wild (<see cref="World.LastHeroTargetId"/>, AD-27) when it is a
+    /// candidate now (F-022 AC-02), moved to the front; otherwise the first of that order (AC-01).</item>
+    /// <item>Move candidates (melee, bolt, beam) = wilds in party vision that the move hits from the hero's cell when aimed at
+    /// the wild's cell (<see cref="MoveUse.Targets"/>: a bolt hits only the first hostile on its line — AC-03). Cooldown is
+    /// ignored (the key is rejected OnCooldown by the rules and the UI shows the turns left).</item>
+    /// <item>Ally move (spring_mend): party members the move can target (<c>MoveShapes.AllyTarget</c> — within range and in the
+    /// hero's sight, the hero itself included), hp% ascending → party order (AC-05).</item>
+    /// <item>Burst: <see cref="TargetList.AreaOnly"/>, no candidates. Self / summon / empty slot: no candidates.</item>
+    /// <item>Fallback (no candidate): the nearest wild in party vision (same order), else the hero's cell.</item>
+    /// </list>
+    /// </summary>
+    public static class Targeting
+    {
+        private const int PercentBase = 100;
+
+        /// <summary>Default target and Tab order of the hero's move in <paramref name="slot"/> (1..3, the UseMove numbering).
+        /// Slot outside the hero's slots → <see cref="ArgumentOutOfRangeException"/>. No hero or floor → empty, Fallback null.</summary>
+        public static TargetList ForMove(World w, int slot)
+        {
+            if (w == null) throw new ArgumentNullException(nameof(w));
+            Creature hero = w.Hero;
+            if (hero == null || w.Floor == null) return Empty(null);
+            if (slot < 1 || slot > hero.MoveSlots.Count) throw new ArgumentOutOfRangeException(nameof(slot));
+            string moveId = hero.MoveSlots[slot - 1];
+            if (moveId == null) return Empty(hero.Pos);
+            MoveDef move = w.Content.Move(moveId);
+            switch (move.Shape)
+            {
+                case MoveShape.Melee:
+                case MoveShape.Bolt:
+                case MoveShape.Beam:
+                {
+                    List<Creature> wilds = VisibleWilds(w);
+                    var hits = new List<Creature>();
+                    for (int i = 0; i < wilds.Count; i++)
+                    {
+                        Creature c = wilds[i];
+                        if (!MoveShapes.InRange(w, hero, move, c.Pos)) continue;
+                        if (Contains(MoveUse.Targets(w, hero, move, c.Pos), c)) hits.Add(c);
+                    }
+                    if (hits.Count == 0) return Empty(NearestWildOrHero(w, wilds, hero));
+                    SortWilds(hero, hits);
+                    PreferLastTarget(w, hits);
+                    return List(hero, hits);
+                }
+                case MoveShape.Ally:
+                {
+                    var members = new List<Creature>();
+                    IReadOnlyList<Creature> party = w.PartyOrder;
+                    for (int i = 0; i < party.Count; i++)
+                    {
+                        Creature m = party[i];
+                        if (m.Hp > 0 && MoveShapes.AllyTarget(w, hero, move, m.Pos) == m) members.Add(m);
+                    }
+                    // Stable: equal hp% keeps the party order (F-022 "동률: 파티 순서").
+                    var ordered = new List<Creature>(members.Count);
+                    for (int i = 0; i < members.Count; i++)
+                    {
+                        int k = ordered.Count;
+                        while (k > 0 && HpPct(ordered[k - 1]) > HpPct(members[i])) k--;
+                        ordered.Insert(k, members[i]);
+                    }
+                    if (ordered.Count == 0) return Empty(hero.Pos);
+                    return List(hero, ordered);
+                }
+                case MoveShape.Burst:
+                    return new TargetList(new List<TargetCandidate>().AsReadOnly(), hero.Pos, true);
+                default:
+                    return Empty(hero.Pos);
+            }
+        }
+
+        /// <summary>Throw cursor (F-026, R-022): wilds in party vision at distance 1..balance.throwRange, wild order; none → the
+        /// hero's cell as fallback (the cursor starts there).</summary>
+        public static TargetList ForThrow(World w)
+        {
+            if (w == null) throw new ArgumentNullException(nameof(w));
+            Creature hero = w.Hero;
+            if (hero == null || w.Floor == null) return Empty(null);
+            int range = w.Content.Balance.Get("throwRange");
+            List<Creature> wilds = VisibleWilds(w);
+            var near = new List<Creature>();
+            for (int i = 0; i < wilds.Count; i++)
+            {
+                int d = Pos.Chebyshev(hero.Pos, wilds[i].Pos);
+                if (d >= 1 && d <= range) near.Add(wilds[i]);
+            }
+            if (near.Count == 0) return Empty(hero.Pos);
+            SortWilds(hero, near);
+            return List(hero, near);
+        }
+
+        /// <summary>Ribbon cursor (R-015): recruitable wilds (not boss/summon) in party vision adjacent to the hero, wild order;
+        /// none → the hero's cell as fallback. Party size is not checked here (the rules reject PartyFull).</summary>
+        public static TargetList ForRibbon(World w)
+        {
+            if (w == null) throw new ArgumentNullException(nameof(w));
+            Creature hero = w.Hero;
+            if (hero == null || w.Floor == null) return Empty(null);
+            List<Creature> wilds = VisibleWilds(w);
+            var adj = new List<Creature>();
+            for (int i = 0; i < wilds.Count; i++)
+            {
+                if (Pos.Chebyshev(hero.Pos, wilds[i].Pos) == 1 && RecruitRules.IsRecruitable(wilds[i])) adj.Add(wilds[i]);
+            }
+            if (adj.Count == 0) return Empty(hero.Pos);
+            SortWilds(hero, adj);
+            return List(hero, adj);
+        }
+
+        /// <summary>
+        /// Throw preview (same flight as <c>ItemRules.Throw</c>, R-022): the cells flown over toward <paramref name="cell"/>
+        /// along the straight line of length = distance; it stops on the first cell holding a creature, or before a wall / hidden
+        /// secret door / closed door (a door nobody stands on); <paramref name="landing"/> = the last cell flown over, the hero's
+        /// cell when the first cell already blocks. The hero's own cell → empty path, landing = the hero's cell.
+        /// No hero or floor → <see cref="InvalidOperationException"/>.
+        /// </summary>
+        public static IReadOnlyList<Pos> ThrowPath(World w, Pos cell, out Pos landing)
+        {
+            if (w == null) throw new ArgumentNullException(nameof(w));
+            Creature hero = w.Hero;
+            if (hero == null || w.Floor == null) throw new InvalidOperationException("no hero or floor to throw from");
+            TileGrid g = w.Floor.Grid;
+            var path = new List<Pos>();
+            landing = hero.Pos;
+            IReadOnlyList<Pos> line = StraightLine.Cells(hero.Pos, cell, Pos.Chebyshev(hero.Pos, cell));
+            for (int i = 0; i < line.Count; i++)
+            {
+                Pos p = line[i];
+                if (!g.InBounds(p) || BlocksFlight(w, g, p)) break;
+                path.Add(p);
+                landing = p;
+                if (w.CreatureAt(p) != null) break;
+            }
+            return path.AsReadOnly();
+        }
+
+        // ---- helpers ----
+
+        /// <summary>floor(HP × 100 / max HP); max HP ≤ 0 → 0.</summary>
+        internal static int HpPct(Creature c)
+        {
+            int max = c.MaxHp;
+            return max <= 0 ? 0 : c.Hp * PercentBase / max;
+        }
+
+        /// <summary>Wilds (boss and summons included) standing in party vision, creation order.</summary>
+        internal static List<Creature> VisibleWilds(World w)
+        {
+            var list = new List<Creature>();
+            for (int i = 0; i < w.Creatures.Count; i++)
+            {
+                Creature c = w.Creatures[i];
+                if (c.Side == Side.Wild && c.Hp > 0 && w.IsPartyVisible(c.Pos)) list.Add(c);
+            }
+            return list;
+        }
+
+        /// <summary>F-022 wild order: distance → hp% → Id (all keys together are unique, so the sort is total).</summary>
+        internal static void SortWilds(Creature hero, List<Creature> wilds)
+        {
+            wilds.Sort((a, b) =>
+            {
+                int c = Pos.Chebyshev(hero.Pos, a.Pos).CompareTo(Pos.Chebyshev(hero.Pos, b.Pos));
+                if (c != 0) return c;
+                c = HpPct(a).CompareTo(HpPct(b));
+                return c != 0 ? c : a.Id.CompareTo(b.Id);
+            });
+        }
+
+        private static void PreferLastTarget(World w, List<Creature> ordered)
+        {
+            int? last = w.LastHeroTargetId;
+            if (!last.HasValue) return;
+            for (int i = 1; i < ordered.Count; i++)
+            {
+                if (ordered[i].Id != last.Value) continue;
+                Creature c = ordered[i];
+                ordered.RemoveAt(i);
+                ordered.Insert(0, c);
+                return;
+            }
+        }
+
+        private static Pos NearestWildOrHero(World w, List<Creature> wilds, Creature hero)
+        {
+            if (wilds.Count == 0) return hero.Pos;
+            var copy = new List<Creature>(wilds);
+            SortWilds(hero, copy);
+            return copy[0].Pos;
+        }
+
+        private static bool Contains(IReadOnlyList<Creature> list, Creature c)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i] == c) return true;
+            }
+            return false;
+        }
+
+        private static TargetList List(Creature hero, List<Creature> ordered)
+        {
+            var list = new List<TargetCandidate>(ordered.Count);
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                Creature c = ordered[i];
+                list.Add(new TargetCandidate(c.Id, c.Pos, Pos.Chebyshev(hero.Pos, c.Pos), HpPct(c)));
+            }
+            return new TargetList(list.AsReadOnly(), null, false);
+        }
+
+        private static TargetList Empty(Pos? fallback) => new TargetList(new List<TargetCandidate>().AsReadOnly(), fallback, false);
+
+        /// <summary>Same blockers as the throw flight (R-022): wall, hidden secret door, a door nobody stands on.</summary>
+        private static bool BlocksFlight(World w, TileGrid g, Pos p)
+        {
+            Tile t = g[p];
+            if (!Tiles.BlocksLineBase(t)) return false;
+            return t != Tile.Door || w.CreatureAt(p) == null;
+        }
+    }
+}

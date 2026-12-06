@@ -4,7 +4,7 @@
     "F-025 AC-04 (bot uses a known unused spring instead of resting, CONTENT §13.2; Travel avoids springs per AD-56) and every other F-0xx AC added by design 034/035 that names P11 (grep FEATURE_SPECS for [Core] ACs of F-020..F-025 not listed above)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "afb8537d535af382815cd5e65f752b211494220d",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-012"
@@ -24,7 +24,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-013",
   "title": "P11 정보 조회·자동 조준·상황 가이드·기준 봇·밸런스 시뮬",
   "verification": [

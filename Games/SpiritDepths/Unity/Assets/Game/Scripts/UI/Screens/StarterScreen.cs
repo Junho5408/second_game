@@ -14,6 +14,8 @@ namespace SpiritDepths.Runtime.UI
     /// <para>With a resumable save, picking a starter opens the new-run confirm <c>modal-new-run</c> (R-028, F-019 AC-06):
     /// <c>btn-new-run-ok</c> starts the run (the old one is recorded as 포기 and its save deleted), <c>btn-new-run-cancel</c> keeps
     /// everything. While the modal is open the buttons under it are disabled, so a click cannot fall through.</para>
+    /// <para>The same holds for a P15 modal window over this screen (<see cref="WindowHost.AnyModalOpen"/>, AD-65): every button
+    /// here, the confirm's included, is disabled while one is open.</para>
     /// </summary>
     public sealed class StarterScreen : IUiLayer
     {
@@ -29,6 +31,7 @@ namespace SpiritDepths.Runtime.UI
         private readonly List<UiItem> _items = new List<UiItem>();
         private int _kVersion = -1, _kW, _kH;
         private object _kDb;
+        private bool _kModal;
 
         public StarterScreen(AppServices services, ScreenFlow flow)
         {
@@ -43,25 +46,29 @@ namespace SpiritDepths.Runtime.UI
         public void Build(int screenWidth, int screenHeight, IList<UiItem> into)
         {
             ContentDb db = _s.Content;
-            if (_kVersion != _flow.Version || _kW != screenWidth || _kH != screenHeight || !ReferenceEquals(_kDb, db))
+            bool modal = _s.Windows != null && _s.Windows.AnyModalOpen;
+            if (_kVersion != _flow.Version || _kW != screenWidth || _kH != screenHeight || !ReferenceEquals(_kDb, db) || _kModal != modal)
             {
                 _kVersion = _flow.Version;
                 _kW = screenWidth;
                 _kH = screenHeight;
                 _kDb = db;
+                _kModal = modal;
                 _items.Clear();
-                Make(db, screenWidth, screenHeight);
+                Make(db, screenWidth, screenHeight, modal);
             }
             UiItems.AddAll(into, _items);
         }
 
-        private void Make(ContentDb db, int w, int h)
+        /// <param name="modal">A P15 modal window is open (AD-65): every button is disabled.</param>
+        private void Make(ContentDb db, int w, int h, bool modal)
         {
             IReadOnlyDictionary<string, Rect> r = UiLayout.Starter(w, h);
             _items.Add(UiItems.Panel(UiNames.ScreenStarter, r[UiNames.ScreenStarter], null, UiStyles.Backdrop));
             _items.Add(UiItems.Label(UiNames.StarterHeading, r[UiNames.StarterHeading], HeadingText, UiStyles.SubHeading));
             int count = db != null ? Mathf.Min(3, db.Starters.Count) : 0;
-            bool free = !_flow.ConfirmingNewRun;
+            bool confirming = _flow.ConfirmingNewRun;
+            bool free = !confirming && !modal;
             int portrait = UiLayout.Px(96, w, h), top = UiLayout.Px(18, w, h), nameH = UiLayout.Px(36, w, h), gap = UiLayout.Px(8, w, h);
             for (int i = 0; i < count; i++)
             {
@@ -80,12 +87,12 @@ namespace SpiritDepths.Runtime.UI
                 _items.Add(UiItems.Button(UiNames.BtnStarter(i), button, ChooseText, UiStyles.Primary, () => _flow.StartRun(id), free));
             }
             _items.Add(UiItems.Button(UiNames.BtnStarterBack, r[UiNames.BtnStarterBack], BackText, UiStyles.Default, _flow.ShowTitle, free));
-            if (free) return;
+            if (!confirming) return;
             string pending = db != null && _flow.PendingStarterId != null ? ScreenTexts.SpeciesName(db, _flow.PendingStarterId) : null;
             string text = pending != null ? ConfirmText + "\n(" + pending + "와(과) 새로 시작)" : ConfirmText;
             _items.Add(UiItems.Panel(UiNames.ModalNewRun, r[UiNames.ModalNewRun], text, UiStyles.Modal));
-            _items.Add(UiItems.Button(UiNames.BtnNewRunOk, r[UiNames.BtnNewRunOk], ConfirmOkText, UiStyles.Primary, () => _flow.ConfirmNewRun(true)));
-            _items.Add(UiItems.Button(UiNames.BtnNewRunCancel, r[UiNames.BtnNewRunCancel], ConfirmCancelText, UiStyles.Default, () => _flow.ConfirmNewRun(false)));
+            _items.Add(UiItems.Button(UiNames.BtnNewRunOk, r[UiNames.BtnNewRunOk], ConfirmOkText, UiStyles.Primary, () => _flow.ConfirmNewRun(true), !modal));
+            _items.Add(UiItems.Button(UiNames.BtnNewRunCancel, r[UiNames.BtnNewRunCancel], ConfirmCancelText, UiStyles.Default, () => _flow.ConfirmNewRun(false), !modal));
         }
     }
 }

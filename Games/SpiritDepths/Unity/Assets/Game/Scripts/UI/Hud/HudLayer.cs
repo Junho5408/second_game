@@ -19,7 +19,7 @@ namespace SpiritDepths.Runtime.UI
     /// <c>hud-mode</c> (it is one mode for all allies).</item>
     /// <item><c>hud-light</c> (≤ balance.lightDim yellow, 0 red track), <c>hud-exp</c>, <c>hud-floor</c> (floor · region), <c>hud-time</c>.</item>
     /// <item><c>hud-bar</c>: <c>hud-moves</c> with <c>hud-move-1..3</c> (element icon, name, power/range or the cooldown turns;
-    /// click = the 1/2/3 key → <c>UseMove</c>), <c>hud-mode</c>, buttons wait / rest / search (Core commands) and bag / menu
+    /// click = the 1/2/3 key: aim with the P15 cursor when the move needs a target, else <c>UseMove</c> — AD-64), <c>hud-mode</c>, buttons wait / rest / search (Core commands) and bag / menu
     /// (open the P15 windows; disabled until they are registered) in the one-line <see cref="UiStyles.BarButton"/> style.</item>
     /// <item><c>hud-log</c>: the last 4 lines incl. the reason of a rejected command (F-024 AC-03); click → the full log
     /// window (<see cref="LogWindow"/>, L).</item>
@@ -87,6 +87,26 @@ namespace SpiritDepths.Runtime.UI
             _s.Player.Enqueue(host.Submit(c));
         }
 
+        /// <summary>
+        /// A move button (AD-64, F-024 "하단 기술 버튼 → 대상 클릭"): the same guards as <see cref="Submit"/>; an active Travel/Rest
+        /// is only stopped (F-023 AC-09, through Submit); otherwise the playback is finished and, like the 1~3 key, the P15
+        /// cursor starts aiming when the move needs a target (<c>CursorWindow.BeginAim</c> — the target is then a board click,
+        /// Enter or the same number key). A self / summon move, an empty slot, a move on cooldown or no registered cursor →
+        /// <c>UseMove(slot)</c> as before (used at once, or rejected with the reason).
+        /// </summary>
+        private void UseMove(int slot)
+        {
+            GameSession session = _s.Host?.Session;
+            if (session == null || _flow.Current != ScreenId.Game || !InputMapper.AcceptsGameInput(session.State) || ModalOpen) return;
+            if (session.State != SessionState.AutoActive)
+            {
+                _s.Player.FinishAll();
+                var cursor = _s.Windows?.Get(WindowId.Cursor) as CursorWindow;
+                if (cursor != null && cursor.BeginAim(slot)) return;
+            }
+            Submit(Command.UseMove(slot));
+        }
+
         private void Open(WindowId id)
         {
             if (_s.Windows == null || _s.Windows.AnyModalOpen) return;
@@ -125,7 +145,7 @@ namespace SpiritDepths.Runtime.UI
                 string moveId = HudTexts.MoveId(hero, slot);
                 int n = slot;
                 _items.Add(UiItems.Button(UiNames.HudMove(slot), mr, HudTexts.MoveText(world, hero, slot), UiStyles.Move,
-                    () => Submit(Command.UseMove(n)), free && moveId != null));
+                    () => UseMove(n), free && moveId != null));
                 if (moveId != null && world.Content.TryGetMove(moveId, out var def))
                 {
                     float y = mr.y + Mathf.Max(0f, (mr.height - iconSize) / 2f);

@@ -125,6 +125,65 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.IsNull(Find(app, BagWindow.PanelName));
         }
 
+        /// <summary>The topmost visible Icon item centred in the bag slot <paramref name="slot"/>, or null.</summary>
+        private static UiItem IconOf(GameApp app, int slot)
+        {
+            UiItem cell = Find(app, BagWindow.SlotName(slot));
+            UiItem found = null;
+            foreach (UiItem it in app.Services.Ui.Items)
+            {
+                if (it != null && it.Visible && it.Kind == UiItemKind.Icon && cell.Rect.Contains(it.Rect.center)) found = it;
+            }
+            return found;
+        }
+
+        /// <summary>
+        /// AD-62 (review 017 R-7): the bag draws the board's own item picture (<c>BoardView.ItemSprite</c>) — the dew template in
+        /// the run's assigned colour, the charm paper with its assigned glyph, item_&lt;id&gt; otherwise — as the icon item's
+        /// <see cref="UiItem.Sprite"/>; the key stays <see cref="ItemIcons.Key"/> (fallback), no text on the icon (no id leak), and
+        /// identifying a kind keeps the same picture object (SpriteBank cache).
+        /// </summary>
+        [Test]
+        public void AD62_BagIconsAreTheBoardItemPictures()
+        {
+            GameApp app = AppRig.Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(8, 5);
+            b.Hero("sparknut", 1, 2, 2);
+            b.Bag("dew_heal", 2);
+            b.Bag("dew_haste", 1);
+            b.Bag("charm_map", 1);
+            b.Bag("glow_fruit", 1);
+            GameSession s = AppRig.Attach(app, b);
+            World w = s.World;
+            Assert.IsTrue(w.Identify.AssignedName.ContainsKey("charm_map"), "premise: the charm has an assigned glyph");
+            Assert.IsFalse(w.Identify.IsIdentified("dew_heal"), "premise: unidentified");
+
+            WinRig.Key(app, GameKey.I);
+            string[] ids = { "dew_heal", "dew_haste", "charm_map", "glow_fruit" };
+            var shown = new List<object>();
+            foreach (string id in ids)
+            {
+                UiItem icon = IconOf(app, WinRig.SlotOf(w, id));
+                Assert.IsNotNull(icon, id + ": an icon in its slot");
+                Assert.IsNotNull(icon.Sprite, id + ": the item picture");
+                Assert.AreSame(app.Services.Board.ItemSprite(w, id), icon.Sprite, id + ": the board's picture (cached object)");
+                Assert.AreSame(icon.Sprite, app.Services.Ui.IconOf(icon), id + ": drawn with it");
+                Assert.AreEqual(ItemIcons.Key(w, id), icon.SpriteKey, id + ": the key stays the fallback");
+                Assert.IsNull(icon.Text, id + ": no text on the icon");
+                shown.Add(icon.Sprite);
+            }
+            Assert.AreNotSame(shown[0], shown[1], "two dews: two assigned colours");
+            Assert.AreNotSame(shown[2], shown[3]);
+            WinRig.Key(app, GameKey.Escape);
+
+            WinRig.OpenItemMenu(app, WinRig.SlotOf(w, "dew_heal"));
+            WinRig.Key(app, GameKey.Alpha1);   // 마시기 → identified (R-023)
+            Assert.IsTrue(w.Identify.IsIdentified("dew_heal"), "premise: drinking identified it");
+            WinRig.Key(app, GameKey.I);
+            Assert.AreSame(shown[0], IconOf(app, WinRig.SlotOf(w, "dew_heal")).Sprite, "§14: the same picture after identification");
+        }
+
         [Test]
         public void R7_AnIdentifiedKindKeepsItsIcon()
         {

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
@@ -174,6 +175,157 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.IsNotNull(Find(app, "hud-party"));
         }
 
+        /// <summary>
+        /// F-019 AC-11 [Core] (R-028 "포기", AD-57, review 048 W-2) — the full assertion set. A run saved on floor 3 whose result is
+        /// edited to victory (a finished run): continue fails, the records (total runs, wins, recent runs) are unchanged and the
+        /// save stays; "new run" from the same save → records unchanged (a finished run is no abandon), the save replaced, the new
+        /// run on floor 1. Core only (GameHost + the installed persistence on a MemorySaveStore); it lives here because the
+        /// Core Session/Save test folders are outside SPIRITDEPTHS-047's scope — it can move to <c>Tests/EditMode/Core/Save/</c>.
+        /// </summary>
+        [Test]
+        public void F019_AC11_AFloorThreeRunEditedToVictoryIsNeitherResumedNorRecorded()
+        {
+            GameApp app = AppRig.Boot();
+            ContentDb db = AppRig.Db(app);
+            var store = new MemorySaveStore();
+            var first = new GameHost(db, store);
+            first.NewRun(11, "sparknut");
+            first.NewRun(12, "puddlit");   // the first run becomes an abandon record: the records are not empty
+            Profile p0 = first.Profile;
+            Assert.AreEqual(1, p0.TotalRuns, "premise: one record");
+            int wins = p0.Wins, recent = p0.Recent.Count;
+            RunResult recent0 = p0.Recent[0].Result;
+
+            GameSession floor3 = ScenarioBuilder.FromNewRun(db, 21, "frostbun", 3).Build();
+            Assert.AreEqual(3, floor3.World.Floor.Number, "premise: floor 3");
+            string json = first.Persistence.EncodeRun(floor3.World);
+            var result = new Regex("\"result\"\\s*:\\s*\"none\"");
+            Assert.AreEqual(1, result.Matches(json).Count, "premise: one run result in the save");
+            string edited = result.Replace(json, "\"result\": \"victory\"");
+            first.CloseRun();
+            store.WriteRun(edited);
+
+            // Continue → fails; nothing recorded; the save stays.
+            var host = new GameHost(db, store);
+            string profileBefore = store.ReadProfile();
+            LoadResult r = host.ContinueRun();
+            Assert.IsFalse(r.Ok, "a finished run is not resumed");
+            Assert.IsNull(host.Session);
+            Assert.AreEqual(1, host.Profile.TotalRuns, "total runs unchanged");
+            Assert.AreEqual(wins, host.Profile.Wins, "wins unchanged (no victory record)");
+            Assert.AreEqual(recent, host.Profile.Recent.Count, "recent runs unchanged");
+            Assert.AreEqual(recent0, host.Profile.Recent[0].Result);
+            Assert.AreEqual(profileBefore, store.ReadProfile(), "the profile file is not rewritten");
+            Assert.IsTrue(store.HasRun, "the save stays");
+            Assert.AreEqual(edited, store.ReadRun());
+
+            // New run from the same save → no record, the save replaced by the new run on floor 1.
+            host.NewRun(31, "sparknut");
+            Assert.AreEqual(1, host.Profile.TotalRuns, "a finished run is not recorded as an abandon");
+            Assert.AreEqual(wins, host.Profile.Wins);
+            Assert.AreEqual(recent, host.Profile.Recent.Count);
+            Assert.AreEqual(recent0, host.Profile.Recent[0].Result);
+            Assert.AreEqual(1, host.Session.World.Floor.Number, "the new run starts on floor 1");
+            Assert.AreEqual("sparknut", host.Session.World.Run.StarterId);
+            Assert.IsTrue(store.HasRun);
+            Assert.AreNotEqual(edited, store.ReadRun(), "the save was replaced");
+            LoadResult saved = host.Persistence.DecodeRun(store.ReadRun(), db, host.Rules);
+            Assert.IsTrue(saved.Ok, saved.Message);
+            Assert.AreEqual(1, saved.World.Floor.Number, "the new save is the floor-1 run");
+        }
+
+        // ------------------------------------------------------------------ AD-65 modal gating of the title and starter screens
+
+        private static readonly string[] TitleButtons = { "btn-continue", "btn-delete-save", "btn-new-run", "btn-records", "btn-settings" };
+
+        /// <summary>The title's buttons that are shown now.</summary>
+        private static List<UiItem> ShownTitleButtons(GameApp app)
+        {
+            var list = new List<UiItem>();
+            foreach (string name in TitleButtons)
+            {
+                UiItem it = Find(app, name);
+                if (it != null) list.Add(it);
+            }
+            return list;
+        }
+
+        /// <summary>AD-65 ①: under the settings window every title button is disabled and a click on it does nothing (fails with
+        /// the pre-047 title, whose buttons stayed enabled under a modal).</summary>
+        [Test]
+        public void AD65_TitleButtonsAreDisabledUnderTheSettingsWindow()
+        {
+            var store = new MemorySaveStore();
+            store.WriteRun("not json at all");   // incompatible → 저장 삭제 is shown
+            GameApp app = AppRig.Boot(store);
+            Assert.IsNotNull(Find(app, "btn-delete-save"), "premise");
+            Assert.IsTrue(Click(app, "btn-settings"));
+            Assert.IsNotNull(Find(app, SettingsWindow.PanelName));
+
+            List<UiItem> buttons = ShownTitleButtons(app);
+            Assert.AreEqual(4, buttons.Count, "delete, new run, records, settings");
+            foreach (UiItem b in buttons) Assert.IsFalse(b.Enabled, b.Name + " under the modal");
+            Assert.IsFalse(Click(app, "btn-new-run"));
+            Assert.IsFalse(Click(app, "btn-delete-save"));
+            Assert.IsFalse(Click(app, "btn-records"));
+            Assert.IsNotNull(Find(app, "screen-title"), "still the title");
+            Assert.IsNull(Find(app, "screen-starter"));
+            Assert.IsTrue(store.HasRun, "the save was not deleted");
+            Assert.IsNull(Find(app, "title-records"), "the records did not open");
+
+            Assert.IsTrue(Click(app, SettingsWindow.BtnClose));
+            foreach (UiItem b in ShownTitleButtons(app)) Assert.IsTrue(b.Enabled, b.Name + " after closing");
+            Assert.IsTrue(Click(app, "btn-delete-save"));
+            Assert.IsFalse(store.HasRun);
+        }
+
+        /// <summary>AD-65 ①: 이어하기 too (a resumable save).</summary>
+        [Test]
+        public void AD65_TheContinueButtonIsDisabledUnderAModal()
+        {
+            var store = new MemorySaveStore();
+            GameApp app = AppRig.Boot(store);
+            Click(app, "btn-new-run");
+            Click(app, "btn-starter-0");
+            WinRig.Key(app, GameKey.Escape);
+            Assert.IsTrue(Click(app, EscMenuWindow.BtnTitle));
+            Assert.IsNotNull(Find(app, "btn-continue"), "premise: resumable");
+
+            app.Services.Windows.Open(WindowId.Settings);
+            WinRig.Idle(app);
+            Assert.IsFalse(Find(app, "btn-continue").Enabled);
+            Assert.IsFalse(Click(app, "btn-continue"));
+            Assert.IsNull(app.Services.Host.Session, "not continued");
+            Assert.IsNotNull(Find(app, "screen-title"));
+
+            app.Services.Windows.Close(WindowId.Settings);
+            WinRig.Idle(app);
+            Assert.IsTrue(Find(app, "btn-continue").Enabled);
+        }
+
+        /// <summary>AD-65 ②: the starter screen's buttons are disabled under a modal window, and enabled again when it closes.</summary>
+        [Test]
+        public void AD65_StarterButtonsAreDisabledUnderAModal()
+        {
+            GameApp app = AppRig.Boot();
+            Assert.IsTrue(Click(app, "btn-new-run"));
+            Assert.IsNotNull(Find(app, "screen-starter"));
+
+            app.Services.Windows.Open(WindowId.Settings);
+            WinRig.Idle(app);
+            Assert.IsNotNull(Find(app, SettingsWindow.PanelName), "premise: the settings opened over the starter screen");
+            Assert.IsFalse(Find(app, "btn-starter-0").Enabled);
+            Assert.IsFalse(Find(app, "btn-starter-back").Enabled);
+            Assert.IsFalse(Click(app, "btn-starter-0"));
+            Assert.IsFalse(Click(app, "btn-starter-back"));
+            Assert.IsNotNull(Find(app, "screen-starter"), "still choosing");
+            Assert.IsNull(app.Services.Host.Session, "no run started");
+
+            Assert.IsTrue(Click(app, SettingsWindow.BtnClose));
+            Assert.IsTrue(Find(app, "btn-starter-0").Enabled);
+            Assert.IsTrue(Find(app, "btn-starter-back").Enabled);
+        }
+
         // ------------------------------------------------------------------ settings
 
         [Test]
@@ -192,10 +344,13 @@ namespace SpiritDepths.Tests.PlayMode.Windows
 
             Assert.IsTrue(Click(app, SettingsWindow.BtnBgmDown));
             Assert.AreEqual(before.BgmVolume - 10, s.Host.Profile.Settings.BgmVolume);
+            Assert.AreEqual(s.Host.Profile.Settings.BgmVolume, s.Sound.BgmVolume, "AD-67: the music volume is applied, not only saved");
             Assert.IsTrue(Click(app, SettingsWindow.BtnSfxDown));
             Assert.AreEqual(before.SfxVolume - 10, s.Host.Profile.Settings.SfxVolume);
+            Assert.AreEqual(s.Host.Profile.Settings.SfxVolume, s.Sound.SfxVolume, "AD-67: the effect volume is applied");
             for (int i = 0; i < 12; i++) Click(app, SettingsWindow.BtnSfxUp);
             Assert.AreEqual(Settings.MaxVolume, s.Host.Profile.Settings.SfxVolume, "clamped at 100");
+            Assert.AreEqual(Settings.MaxVolume, s.Sound.SfxVolume);
             StringAssert.Contains("100", Find(app, SettingsWindow.BtnSfxUp).Text + AllText(app));
 
             bool fast = s.Host.Profile.Settings.FastMoves;

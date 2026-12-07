@@ -86,10 +86,19 @@ namespace SpiritDepths.Runtime.Systems
         /// <summary>0..100 each (Profile settings).</summary>
         public void SetVolumes(int bgm, int sfx)
         {
+            BgmVolume = Mathf.Clamp(bgm, 0, 100);
+            SfxVolume = Mathf.Clamp(sfx, 0, 100);
             _bgmVolume = Mathf.Clamp01(bgm / 100f);
             _sfxVolume = Mathf.Clamp01(sfx / 100f);
             if (_music != null) _music.volume = _bgmVolume;
         }
+
+        /// <summary>The music volume of the last <see cref="SetVolumes"/>, clamped to 0..100 (80 before any call — AD-67). Read-only:
+        /// tests check that the settings window applied the profile value, not only saved it.</summary>
+        public int BgmVolume { get; private set; } = 80;
+
+        /// <summary>The effect volume of the last <see cref="SetVolumes"/>, clamped to 0..100 (80 before any call — AD-67).</summary>
+        public int SfxVolume { get; private set; } = 80;
 
         /// <summary>How often an effect was requested (after the once-per-step filter), whether or not it was audible.</summary>
         public int PlayCount(string sfxId) => sfxId != null && _requests.TryGetValue(sfxId, out int n) ? n : 0;

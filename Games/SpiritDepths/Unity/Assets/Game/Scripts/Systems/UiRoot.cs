@@ -84,8 +84,24 @@ namespace SpiritDepths.Runtime.Systems
             }
         }
 
-        /// <summary>Sprite for an Icon item's SpriteKey (set by GameApp to SpriteBank.Get); null → icons are not drawn.</summary>
+        /// <summary>Sprite for an Icon item's SpriteKey (set by GameApp to SpriteBank.Get); null → keyed icons are not drawn.</summary>
         public Func<string, Sprite> IconSource { get; set; }
+
+        /// <summary>
+        /// The picture an Icon item is drawn with (AD-62): its own <see cref="UiItem.Sprite"/> when there is one (a live object —
+        /// the <c>!=</c> comparison sees Unity's fake null of a destroyed sprite), else <see cref="IconSource"/>(SpriteKey), not
+        /// called when the source or the key is null. Item null → null. Always a real null when there is no picture. OnGUI's icon
+        /// drawing uses only this (batch mode has no OnGUI, so tests check it here).
+        /// </summary>
+        public Sprite IconOf(UiItem item)
+        {
+            if (item == null) return null;
+            if (item.Sprite != null) return item.Sprite;
+            Func<string, Sprite> source = IconSource;
+            if (source == null || item.SpriteKey == null) return null;
+            Sprite s = source(item.SpriteKey);
+            return s != null ? s : null;
+        }
 
         /// <summary>max(0.75, min(w/1280, h/720)) — the same formula as UiLayout.Scale (P14); Systems does not reference UI.</summary>
         public static float Scale(int width, int height)
@@ -292,8 +308,7 @@ namespace SpiritDepths.Runtime.Systems
 
         private void DrawIcon(UiItem it)
         {
-            if (IconSource == null || it.SpriteKey == null) return;
-            Sprite s = IconSource(it.SpriteKey);
+            Sprite s = IconOf(it);
             if (s == null || s.texture == null) return;
             Rect tr = s.textureRect;
             float w = s.texture.width, h = s.texture.height;

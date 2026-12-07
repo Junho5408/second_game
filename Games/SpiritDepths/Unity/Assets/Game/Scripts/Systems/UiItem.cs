@@ -28,8 +28,15 @@ namespace SpiritDepths.Runtime.Systems
         /// <summary>Bar fill 0..1.</summary>
         public float Fill;
 
-        /// <summary>Icon: a SpriteKeys (IC-17) id, drawn through <see cref="UiRoot.IconSource"/>.</summary>
+        /// <summary>Icon: a SpriteKeys (IC-17) id, drawn through <see cref="UiRoot.IconSource"/> when <see cref="Sprite"/> is null.</summary>
         public string SpriteKey;
+
+        /// <summary>
+        /// Icon: a picture to draw as is, instead of <see cref="SpriteKey"/> (AD-62 — pictures that differ per run, e.g. the bag's
+        /// unidentified dew in its assigned colour or the charm paper with its glyph, from <c>BoardView.ItemSprite</c>). Owned by
+        /// whoever made it (the SpriteBank cache): the item and <see cref="UiRoot"/> only borrow it and never destroy it.
+        /// </summary>
+        public Sprite Sprite;
 
         /// <summary>Skin style number — its meaning belongs to the <see cref="IUiSkin"/> implementation; 0 = the kind's default.</summary>
         public int Style;

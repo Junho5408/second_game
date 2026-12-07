@@ -34,6 +34,51 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             return ui;
         }
 
+        /// <summary>AD-62: an Icon item is drawn with its own sprite when it has one (the key source is not asked), else with
+        /// IconSource(SpriteKey); no source, no key or no item → null; a destroyed own sprite falls back to the key.</summary>
+        [Test]
+        public void AD62_IconOfPrefersTheItemSpriteThenTheKeySource()
+        {
+            UiRoot ui = NewRoot();
+            var tex = new Texture2D(4, 4);
+            Sprite own = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f));
+            Sprite keyed = Sprite.Create(tex, new Rect(0, 0, 2, 2), new Vector2(0.5f, 0.5f));
+            try
+            {
+                var asked = new List<string>();
+                ui.IconSource = key =>
+                {
+                    asked.Add(key);
+                    return key == "k" ? keyed : null;
+                };
+                var withSprite = new UiItem { Kind = UiItemKind.Icon, SpriteKey = "k", Sprite = own };
+                var keyOnly = new UiItem { Kind = UiItemKind.Icon, SpriteKey = "k" };
+
+                Assert.AreSame(own, ui.IconOf(withSprite));
+                Assert.AreEqual(0, asked.Count, "the key source is not asked when the item has a sprite");
+                Assert.AreSame(keyed, ui.IconOf(keyOnly));
+                CollectionAssert.AreEqual(new[] { "k" }, asked);
+                Assert.IsNull(ui.IconOf(new UiItem { Kind = UiItemKind.Icon, SpriteKey = "missing" }), "the source has none");
+                Assert.IsNull(ui.IconOf(new UiItem { Kind = UiItemKind.Icon }), "no key, no sprite");
+                Assert.AreEqual(2, asked.Count, "a null key is not asked");
+                Assert.IsNull(ui.IconOf(null));
+
+                ui.IconSource = null;
+                Assert.IsNull(ui.IconOf(keyOnly), "no source → null");
+                Assert.AreSame(own, ui.IconOf(withSprite), "the item's own sprite needs no source");
+
+                ui.IconSource = key => keyed;
+                UnityEngine.Object.DestroyImmediate(own);
+                Assert.AreSame(keyed, ui.IconOf(withSprite), "a destroyed item sprite (Unity fake null) → the key");
+            }
+            finally
+            {
+                if (own != null) UnityEngine.Object.DestroyImmediate(own);
+                UnityEngine.Object.DestroyImmediate(keyed);
+                UnityEngine.Object.DestroyImmediate(tex);
+            }
+        }
+
         [Test]
         public void IC18_FindPrefersTheUpperLayer()
         {

@@ -139,7 +139,7 @@ namespace SpiritDepths.Runtime.UI
         public void CloseAll()
         {
             for (int i = 0; i < _windows.Count; i++) _windows[i].Close();
-            Cursor?.Cancel();   // an aim started by a key is not "opened" (see CursorWindow)
+            Cursor?.Cancel();   // already ended by its Close() (any choice — W2-1); kept so CloseAll never depends on that
         }
     }
 }

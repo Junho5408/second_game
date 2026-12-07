@@ -38,8 +38,13 @@ namespace SpiritDepths.Runtime.UI
 
         public virtual bool IsOpen => Opened;
 
-        /// <summary>The open flag set by <see cref="Open"/> / <see cref="Close"/>.</summary>
-        protected bool Opened { get; private set; }
+        /// <summary>
+        /// The flag <see cref="Close"/> acts on: set by <see cref="Open"/>, cleared by <see cref="Close"/>. A subclass may set or
+        /// clear it itself when its open state starts or ends another way (review 046 W2-1, SPIRITDEPTHS-047: the cursor sets it
+        /// whenever a choice starts and clears it in <c>Cancel()</c>, so <c>Close(WindowId.Cursor)</c> ends the current choice
+        /// however it started and whatever happened before).
+        /// </summary>
+        protected bool Opened { get; set; }
 
         public virtual bool Visible => IsOpen && Ctx.S.ContentErrors.Count == 0;
 

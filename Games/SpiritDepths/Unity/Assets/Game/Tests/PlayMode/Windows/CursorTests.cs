@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Query;
 using SpiritDepths.Core.Rules.Combat;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
@@ -228,6 +229,170 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.AreEqual(CommandKind.UseMove, WinRig.RejectedKind(s), "the mapper's UseMove is rejected with the reason");
             Assert.AreEqual(WinRig.T(1), w.Now);
             Assert.IsNotNull(w.Get(far.Id));
+        }
+
+        // ------------------------------------------------------------------ SPIRITDEPTHS-047
+
+        /// <summary>The reject reason of the session's last step, or null.</summary>
+        private static RejectReason? RejectReasonOf(GameSession s)
+        {
+            foreach (GameEvent e in s.LastResult.Events)
+            {
+                if (e is CommandRejectedEvent r) return r.Reason;
+            }
+            return null;
+        }
+
+        /// <summary>AD-64 ①: the HUD move button aims like the key (fails with the old direct <c>UseMove(n)</c>) — the board click
+        /// then uses the move.</summary>
+        [Test]
+        public void AD64_TheHudMoveButtonStartsAimingAndABoardClickUsesTheMove()
+        {
+            GameApp app = AppRig.Boot();
+            GameSession s = Room(app, out PutSpec wild);
+            World w = s.World;
+            CursorWindow cursor = WinRig.Ctx(app).Cursor;
+
+            Assert.IsTrue(WinRig.Click(app, "hud-move-1"));
+            Assert.AreEqual(CursorMode.Aim, cursor.Mode, "the button aims (F-024 \"하단 기술 버튼 → 대상 클릭\")");
+            Assert.AreEqual(1, cursor.Slot);
+            Assert.AreEqual(new Pos(5, 2), cursor.Cell, "the default target");
+            Assert.AreEqual(GameTime.Zero, w.Now, "nothing sent yet");
+            Assert.AreEqual(0, WinRig.Count(s, EventKind.MoveUsed));
+
+            WinRig.Frame(app, InputFrame.Click(new Pos(5, 2)));
+            Assert.AreEqual(1, WinRig.Count(s, EventKind.MoveUsed));
+            Assert.AreEqual(WinRig.T(1), w.Now);
+            Assert.AreEqual(CursorMode.None, cursor.Mode);
+            Assert.Less(w.Get(wild.Id).Hp, 200, "hit (Roll 1)");
+        }
+
+        /// <summary>AD-64 ②: a self move button is used at once, without a cursor.</summary>
+        [Test]
+        public void AD64_TheHudSelfMoveButtonIsUsedAtOnce()
+        {
+            GameApp app = AppRig.Boot();
+            GameSession s = Room(app, out _);
+            Assert.IsTrue(WinRig.Click(app, "hud-move-3"));   // hearth_glow (Self)
+            Assert.AreEqual(CursorMode.None, WinRig.Ctx(app).Cursor.Mode);
+            Assert.AreEqual(WinRig.T(1), s.World.Now);
+            Assert.AreEqual(1, WinRig.Count(s, EventKind.MoveUsed));
+        }
+
+        /// <summary>AD-64 ③: a move button on cooldown does not aim; its UseMove is rejected OnCooldown, time unchanged (the key path).</summary>
+        [Test]
+        public void AD64_TheHudMoveButtonOnCooldownIsRejectedWithoutACursor()
+        {
+            GameApp app = AppRig.Boot();
+            GameSession s = Room(app, out _);
+            World w = s.World;
+            CursorWindow cursor = WinRig.Ctx(app).Cursor;
+            WinRig.Keys(app, GameKey.Alpha1, GameKey.Alpha1);   // spark_flick used (cooldown 2)
+            Assert.AreEqual(WinRig.T(1), w.Now, "premise: used");
+
+            Assert.IsTrue(WinRig.Click(app, "hud-move-1"), "the button stays enabled on cooldown");
+            Assert.AreEqual(CursorMode.None, cursor.Mode, "no cursor on cooldown");
+            Assert.AreEqual(CommandKind.UseMove, WinRig.RejectedKind(s));
+            Assert.AreEqual(RejectReason.OnCooldown, RejectReasonOf(s));
+            Assert.AreEqual(WinRig.T(1), w.Now, "time unchanged");
+        }
+
+        /// <summary>AD-64 ④: while aiming (modal) the HUD move and wait buttons are disabled.</summary>
+        [Test]
+        public void AD64_HudButtonsAreDisabledWhileAiming()
+        {
+            GameApp app = AppRig.Boot();
+            Room(app, out _);
+            Assert.IsTrue(WinRig.Click(app, "hud-move-1"));
+            Assert.AreEqual(CursorMode.Aim, WinRig.Ctx(app).Cursor.Mode);
+            for (int slot = 1; slot <= 3; slot++) Assert.IsFalse(Find(app, "hud-move-" + slot).Enabled, "hud-move-" + slot);
+            Assert.IsFalse(Find(app, "hud-btn-wait").Enabled);
+            Assert.IsFalse(WinRig.Click(app, "hud-move-2"), "a disabled button does nothing");
+            WinRig.Key(app, GameKey.Escape);
+            Assert.IsTrue(Find(app, "hud-move-1").Enabled, "enabled again after Esc");
+        }
+
+        /// <summary>AD-63 ⑤: the bolt / beam preview is Core's <c>Targeting.KnownLine</c> for every cursor cell (the Runtime copy is
+        /// gone) — also over never-seen cells behind tall grass, which count as open.</summary>
+        [Test]
+        public void AD63_TheAimLineIsCoreKnownLineEverywhere()
+        {
+            GameApp app = AppRig.Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.Room(12, 5).Grass((4, 2)).Wall((7, 2), (5, 4));
+            b.Hero("hearthtail", 10, 2, 2).Moves("spark_flick", "bonfire_lance", "ash_wave");
+            b.Put("sparknut", 5, Side.Ally, 1, 2);   // behind the hero on the row: a bolt aimed left passes it; it sees nothing behind the grass
+            b.Put("frostcap", 1, Side.Wild, 4, 4).Stats(200, null, null, null).Ai(WildAiState.Hunting).Next(100);
+            b.Put("frostcap", 1, Side.Wild, 6, 2).Stats(200, null, null, null).Ai(WildAiState.Hunting).Next(100);
+            GameSession s = AppRig.Attach(app, b);
+            World w = s.World;
+            Assert.IsFalse(w.IsPartyVisible(new Pos(7, 2)) || w.IsRemembered(new Pos(7, 2)), "premise: a never-seen wall");
+            CursorWindow cursor = WinRig.Ctx(app).Cursor;
+            int compared = 0;
+            for (int slot = 1; slot <= 2; slot++)
+            {
+                WinRig.Key(app, slot == 1 ? GameKey.Alpha1 : GameKey.Alpha2);
+                Assert.AreEqual(CursorMode.Aim, cursor.Mode);
+                var move = AppRig.Db(app).Move(w.Hero.MoveSlots[slot - 1]);
+                for (int y = 0; y < w.Floor.Grid.Height; y++)
+                {
+                    for (int x = 0; x < w.Floor.Grid.Width; x++)
+                    {
+                        cursor.MoveTo(new Pos(x, y));
+                        CollectionAssert.AreEqual(Targeting.KnownLine(w, move, cursor.Cell), cursor.Path, move.Id + " at " + cursor.Cell);
+                        compared++;
+                    }
+                }
+                WinRig.Key(app, GameKey.Escape);
+            }
+            Assert.Greater(compared, 100);
+            Assert.AreEqual(GameTime.Zero, w.Now, "previews take no time");
+        }
+
+        /// <summary>
+        /// Review 046 W2-1: <c>Windows.Close(WindowId.Cursor)</c> ends the current choice however it started and whatever came
+        /// before — the same result after "key 1" alone (failed before 047: the aim was not Opened) and after "X, Esc, key 1" (the
+        /// history that left Opened set). Nothing is sent and the cursor keeps listening for the move keys.
+        /// </summary>
+        [Test]
+        public void W2_1_CloseCursorEndsTheCurrentChoiceWhateverStartedIt()
+        {
+            GameApp app = AppRig.Boot();
+            GameSession s = Room(app, out _);
+            string before = s.Fingerprint();
+            WindowHost windows = app.Services.Windows;
+            CursorWindow cursor = WinRig.Ctx(app).Cursor;
+
+            WinRig.Key(app, GameKey.Alpha1);
+            Assert.AreEqual(CursorMode.Aim, cursor.Mode, "premise: key 1 aims");
+            windows.Close(WindowId.Cursor);
+            WinRig.Idle(app);
+            Assert.AreEqual(CursorMode.None, cursor.Mode, "key 1 → Close(Cursor) ends the aim");
+            Assert.IsNull(Find(app, CursorWindow.HintName));
+
+            WinRig.Keys(app, GameKey.X, GameKey.Escape, GameKey.Alpha1);
+            Assert.AreEqual(CursorMode.Aim, cursor.Mode, "premise: X, Esc, key 1 aims");
+            windows.Close(WindowId.Cursor);
+            WinRig.Idle(app);
+            Assert.AreEqual(CursorMode.None, cursor.Mode, "X, Esc, key 1 → Close(Cursor) ends the aim the same way");
+
+            WinRig.Key(app, GameKey.X);
+            Assert.AreEqual(CursorMode.Info, cursor.Mode, "premise: X opens the info cursor");
+            windows.Close(WindowId.Cursor);
+            Assert.AreEqual(CursorMode.None, cursor.Mode, "the X cursor too");
+
+            cursor.BeginFocus();
+            Assert.AreEqual(CursorMode.Focus, cursor.Mode);
+            windows.Close(WindowId.Cursor);
+            Assert.AreEqual(CursorMode.None, cursor.Mode, "a Begin… choice too");
+
+            windows.Close(WindowId.Cursor);   // idle: no effect
+            Assert.AreEqual(CursorMode.None, cursor.Mode);
+            Assert.IsTrue(cursor.IsOpen, "still the listener (AD-60 ①)");
+            Assert.AreEqual(GameTime.Zero, s.World.Now);
+            Assert.AreEqual(before, s.Fingerprint(), "nothing was sent");
+            WinRig.Key(app, GameKey.Alpha1);
+            Assert.AreEqual(CursorMode.Aim, cursor.Mode, "key 1 still aims after the closes");
         }
     }
 }

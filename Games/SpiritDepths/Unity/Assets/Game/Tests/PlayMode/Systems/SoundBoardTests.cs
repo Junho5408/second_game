@@ -41,6 +41,24 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             return s;
         }
 
+        /// <summary>AD-67: the volumes read back as the last SetVolumes values clamped to 0..100, 80 before any call.</summary>
+        [Test]
+        public void AD67_VolumesReadBackClampedAndStartAt80()
+        {
+            var board = new SoundBoard(null, null);
+            Assert.AreEqual(80, board.BgmVolume);
+            Assert.AreEqual(80, board.SfxVolume);
+            board.SetVolumes(30, 120);
+            Assert.AreEqual(30, board.BgmVolume);
+            Assert.AreEqual(100, board.SfxVolume);
+            board.SetVolumes(-5, 0);
+            Assert.AreEqual(0, board.BgmVolume);
+            Assert.AreEqual(0, board.SfxVolume);
+            board.SetVolumes(100, 55);
+            Assert.AreEqual(100, board.BgmVolume);
+            Assert.AreEqual(55, board.SfxVolume);
+        }
+
         [Test]
         public void IC18_EventToSoundTable()
         {

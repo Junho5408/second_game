@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
-using SpiritDepths.Core.Map;
 using SpiritDepths.Core.Query;
 using SpiritDepths.Core.Rules.Combat;
 using SpiritDepths.Core.Session;
@@ -54,6 +53,11 @@ namespace SpiritDepths.Runtime.UI
     /// <item>Ribbon → <c>UseItem(slot, the wild under the cursor)</c>; Info → the info panel on the cell; Focus → <c>Focus(wild)</c>.</item>
     /// </list>
     /// An accepted command ends the cursor; a rejected one keeps it with the reason.
+    /// <para><b>Ending a choice</b> (review 046 W2-1, SPIRITDEPTHS-047): every choice — X (<see cref="WindowHost.Open"/>), a move
+    /// key, the HUD move button or a <c>Begin…</c> call — marks the window <c>Opened</c>, and <see cref="Cancel"/> clears it. So
+    /// <c>WindowHost.Close(WindowId.Cursor)</c> ends the current choice however it started and whatever came before (idle → no
+    /// effect); <see cref="Cancel"/> and <c>WindowContext.CloseAll()</c> do the same. None of them changes <see cref="IsOpen"/>
+    /// (the idle listener stays).</para>
     /// </summary>
     public sealed class CursorWindow : WindowBase
     {
@@ -99,7 +103,7 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>Candidate cells in Tab order (the default first).</summary>
         public IReadOnlyList<Pos> Candidates => _candidates;
 
-        /// <summary>Throw preview: cells flown over (empty otherwise).</summary>
+        /// <summary>Throw preview: cells flown over; bolt / beam aim: Core <c>Targeting.KnownLine</c> (AD-63); empty otherwise.</summary>
         public IReadOnlyList<Pos> Path => _path;
 
         /// <summary>Throw preview: the landing cell.</summary>
@@ -165,6 +169,7 @@ namespace SpiritDepths.Runtime.UI
         {
             World w = Ctx.World;
             Mode = mode;
+            Opened = true;   // W2-1: Close(WindowId.Cursor) ends any choice (class remarks)
             Slot = slot;
             _message = null;
             _candidates = new List<Pos>();
@@ -199,11 +204,12 @@ namespace SpiritDepths.Runtime.UI
             MoveTo(start);
         }
 
-        /// <summary>Ends choosing without a command.</summary>
+        /// <summary>Ends choosing without a command (and clears <c>Opened</c> — review 046 W2-1, class remarks).</summary>
         public void Cancel()
         {
             if (Mode == CursorMode.None) return;
             Mode = CursorMode.None;
+            Opened = false;
             Slot = -1;
             _message = null;
             _candidates = new List<Pos>();
@@ -314,7 +320,7 @@ namespace SpiritDepths.Runtime.UI
                     MoveDef m = w.Content.Move(hero.MoveSlots[Slot - 1]);
                     Valid = m.Shape == MoveShape.Burst || _candidates.Contains(Cell);
                     if (m.Shape == MoveShape.Burst) _area = BurstArea(w, hero, m);
-                    else if (m.Shape == MoveShape.Bolt || m.Shape == MoveShape.Beam) _path = KnownLine(w, hero, Cell, m);
+                    else if (m.Shape == MoveShape.Bolt || m.Shape == MoveShape.Beam) _path = Targeting.KnownLine(w, m, Cell);
                     break;
                 }
                 case CursorMode.Throw:
@@ -356,44 +362,6 @@ namespace SpiritDepths.Runtime.UI
         /// </summary>
         public static List<Pos> BurstArea(World w, Creature hero, MoveDef burst) =>
             new List<Pos>(MoveShapes.Area(w, hero, burst, null));
-
-        /// <summary>
-        /// Bolt / beam preview as the party knows the line, mirroring Core <c>Targeting.KnownHit</c> / <c>MoveShapes.LineCells</c>
-        /// (R-008, F-022; review 017 R2-1): the <c>StraightLine.Cells</c> line of length Chebyshev(hero, cell) capped at the range
-        /// for a bolt (it flies only to the aimed cell) and the full range for a beam; cut before a cell the party knows to block
-        /// it (a door counts as open under a seen creature). A bolt also ends on the first creature the party sees that is
-        /// hostile to the hero (a wild — allies are passed). Unseen creatures and unseen walls never shorten it; the real move
-        /// may stop earlier.
-        /// </summary>
-        public static IReadOnlyList<Pos> KnownLine(World w, Creature hero, Pos cell, MoveDef move)
-        {
-            var path = new List<Pos>();
-            Pos o = hero.Pos;
-            if (cell == o) return path.AsReadOnly();
-            TileGrid g = w.Floor.Grid;
-            bool bolt = move.Shape == MoveShape.Bolt;
-            int length = bolt ? Math.Min(Pos.Chebyshev(o, cell), move.Range) : move.Range;
-            IReadOnlyList<Pos> line = StraightLine.Cells(o, cell, length);
-            for (int i = 0; i < line.Count; i++)
-            {
-                Pos p = line[i];
-                if (!g.InBounds(p) || KnownBlocker(w, g, p)) break;
-                path.Add(p);
-                if (bolt && w.IsPartyVisible(p) && HostileToParty(w.CreatureAt(p))) break;
-            }
-            return path.AsReadOnly();
-        }
-
-        /// <summary>R-008 hostility to the hero (Core <c>MoveShapes.Hostile</c> is internal): anything not Hero/Ally.</summary>
-        private static bool HostileToParty(Creature c) => c != null && c.Side != Side.Hero && c.Side != Side.Ally;
-
-        private static bool KnownBlocker(World w, TileGrid g, Pos p)
-        {
-            if (!(w.IsPartyVisible(p) || w.IsRemembered(p))) return false;
-            Tile t = g[p];
-            if (!Tiles.BlocksLineBase(t)) return false;
-            return t != Tile.Door || !(w.IsPartyVisible(p) && w.CreatureAt(p) != null);
-        }
 
         /// <summary>Enter / the same key / a click (see class remarks).</summary>
         public void Confirm()

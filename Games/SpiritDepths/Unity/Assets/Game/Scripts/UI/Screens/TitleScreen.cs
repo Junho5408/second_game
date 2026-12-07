@@ -11,7 +11,11 @@ namespace SpiritDepths.Runtime.UI
     /// or failed continue, F-019 AC-07), then <c>btn-new-run</c>, <c>btn-records</c> (toggles the <c>title-records</c> panel),
     /// <c>btn-settings</c> (enabled once a settings window is registered, P15). "새 런" always opens the starter screen; the
     /// new-run confirm for a resumable save is on <see cref="StarterScreen"/> (review 016 R-1).
-    /// Rectangles: <see cref="UiLayout.Title"/>. Items are rebuilt only when the flow, the save state or the size changed.
+    /// Rectangles: <see cref="UiLayout.Title"/>. Items are rebuilt only when the flow, the save state, the size or the modal state
+    /// changed.
+    /// <para>While a modal window is open over the title (<see cref="WindowHost.AnyModalOpen"/>, e.g. the settings) every button
+    /// here is disabled (AD-65, AD-45 ⑤): IMGUI gives a click to the first button drawn under the mouse, and this layer (100)
+    /// draws before the windows.</para>
     /// </summary>
     public sealed class TitleScreen : IUiLayer
     {
@@ -28,7 +32,7 @@ namespace SpiritDepths.Runtime.UI
         private readonly List<UiItem> _items = new List<UiItem>();
         private int _kVersion = -1, _kW, _kH;
         private SaveSlotStatus _kStatus;
-        private bool _kHasRun, _kSettings;
+        private bool _kHasRun, _kSettings, _kModal;
         private object _kProfile, _kHost;
 
         public TitleScreen(AppServices services, ScreenFlow flow)
@@ -48,8 +52,9 @@ namespace SpiritDepths.Runtime.UI
             bool hasRun = host != null && host.Store.HasRun;
             bool settings = _s.Windows != null && _s.Windows.IsRegistered(WindowId.Settings);
             object profile = host?.Profile;
+            bool modal = _s.Windows != null && _s.Windows.AnyModalOpen;
             if (_kVersion == _flow.Version && _kW == screenWidth && _kH == screenHeight && _kStatus == status && _kHasRun == hasRun &&
-                _kSettings == settings && ReferenceEquals(_kProfile, profile) && ReferenceEquals(_kHost, host))
+                _kSettings == settings && _kModal == modal && ReferenceEquals(_kProfile, profile) && ReferenceEquals(_kHost, host))
             {
                 UiItems.AddAll(into, _items);
                 return;
@@ -60,14 +65,16 @@ namespace SpiritDepths.Runtime.UI
             _kStatus = status;
             _kHasRun = hasRun;
             _kSettings = settings;
+            _kModal = modal;
             _kProfile = profile;
             _kHost = host;
             _items.Clear();
-            Make(screenWidth, screenHeight, settings);
+            Make(screenWidth, screenHeight, settings, !modal);
             UiItems.AddAll(into, _items);
         }
 
-        private void Make(int w, int h, bool settings)
+        /// <param name="free">No modal window is open (AD-65): false disables every button.</param>
+        private void Make(int w, int h, bool settings, bool free)
         {
             IReadOnlyDictionary<string, Rect> r = UiLayout.Title(w, h);
             _items.Add(UiItems.Panel(UiNames.ScreenTitle, r[UiNames.ScreenTitle], null, UiStyles.Backdrop));
@@ -77,13 +84,13 @@ namespace SpiritDepths.Runtime.UI
             string notice = _flow.Notice;
             if (notice != null) _items.Add(UiItems.Label(UiNames.TitleMessage, r[UiNames.TitleMessage], notice, UiStyles.Warning));
             if (_flow.CanContinue)
-                _items.Add(UiItems.Button(UiNames.BtnContinue, r[UiNames.BtnContinue], ContinueText, UiStyles.Primary, () => _flow.ContinueRun()));
+                _items.Add(UiItems.Button(UiNames.BtnContinue, r[UiNames.BtnContinue], ContinueText, UiStyles.Primary, () => _flow.ContinueRun(), free));
             else if (_flow.CanDeleteSave)
-                _items.Add(UiItems.Button(UiNames.BtnDeleteSave, r[UiNames.BtnDeleteSave], DeleteSaveText, UiStyles.Default, _flow.DeleteSave));
-            _items.Add(UiItems.Button(UiNames.BtnNewRun, r[UiNames.BtnNewRun], NewRunText, UiStyles.Primary, _flow.RequestNewRun));
+                _items.Add(UiItems.Button(UiNames.BtnDeleteSave, r[UiNames.BtnDeleteSave], DeleteSaveText, UiStyles.Default, _flow.DeleteSave, free));
+            _items.Add(UiItems.Button(UiNames.BtnNewRun, r[UiNames.BtnNewRun], NewRunText, UiStyles.Primary, _flow.RequestNewRun, free));
             _items.Add(UiItems.Button(UiNames.BtnRecords, r[UiNames.BtnRecords], _flow.RecordsOpen ? RecordsCloseText : RecordsText,
-                UiStyles.Default, _flow.ToggleRecords));
-            _items.Add(UiItems.Button(UiNames.BtnSettings, r[UiNames.BtnSettings], SettingsText, UiStyles.Default, _flow.OpenSettings, settings));
+                UiStyles.Default, _flow.ToggleRecords, free));
+            _items.Add(UiItems.Button(UiNames.BtnSettings, r[UiNames.BtnSettings], SettingsText, UiStyles.Default, _flow.OpenSettings, settings && free));
             if (_flow.RecordsOpen)
                 _items.Add(UiItems.Panel(UiNames.TitleRecords, r[UiNames.TitleRecords], ScreenTexts.Records(_s.Host?.Profile, _s.Content), UiStyles.Sheet));
             _items.Add(UiItems.Label(UiNames.TitleFooter, r[UiNames.TitleFooter], FooterText, UiStyles.Subtle));

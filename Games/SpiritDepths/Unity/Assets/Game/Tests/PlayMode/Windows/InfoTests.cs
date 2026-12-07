@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using SpiritDepths.Core.Events;
 using SpiritDepths.Core.Query;
@@ -255,6 +256,149 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.IsNotNull(Find(app, GuideToastLayer.Name), "the guide is still showing");
             WinRig.Frame(app, InputFrame.Click(new Pos(3, 2)));
             Assert.AreEqual(new Pos(3, 2), s.World.Hero.Pos, "a board click moves the hero under a showing guide");
+        }
+
+        // ------------------------------------------------------------------ F-021 AC-07 (SPIRITDEPTHS-047, review 048 W-2)
+
+        // UiSkin's Modal panel style (the toast's): padding left/right 18, top/bottom 16 px, word wrap, font = UiRoot.FontSizeFor.
+        private const float ToastPadX = 18f, ToastPadY = 16f;
+
+        /// <summary>
+        /// An upper estimate of the height of <paramref name="text"/> word-wrapped to <paramref name="width"/> px at
+        /// <paramref name="fontSize"/>. Batch mode has no OnGUI and the CI machine has no Korean OS font, so the real IMGUI layout
+        /// cannot be measured; this conservative glyph model is used instead: a Hangul syllable 1 em wide (the widest class in
+        /// Malgun Gothic / Noto Sans CJK KR), a space 0.3 em, any other character 0.6 em; greedy wrap at spaces (a word wider
+        /// than the line is cut); line height 1.35 em.
+        /// </summary>
+        private static float WrappedHeight(string text, float width, int fontSize)
+        {
+            float em = fontSize, line = 0f, space = 0.3f * em;
+            int lines = 1;
+            foreach (string word in text.Split(' '))
+            {
+                float ww = 0f;
+                foreach (char c in word) ww += (c >= '가' && c <= '힣' ? 1f : 0.6f) * em;
+                float need = line > 0f ? line + space + ww : ww;
+                if (line > 0f && need > width)
+                {
+                    lines++;
+                    line = ww;
+                }
+                else
+                {
+                    line = need;
+                }
+                while (line > width)
+                {
+                    lines++;
+                    line -= width;
+                }
+            }
+            return lines * 1.35f * em;
+        }
+
+        private struct ClickOutcome
+        {
+            public Pos Hero;
+            public int Now;
+            public bool InfoOpen;
+            public Pos InfoCell;
+            public string InfoText;
+        }
+
+        /// <summary>One app at <paramref name="width"/>×<paramref name="height"/>: a step shows G02 (an item in sight) when the
+        /// guides are on, then a left click on a far cell (Travel, run to its end) and a right click on the item (info).</summary>
+        private ClickOutcome ClickRun(int width, int height, bool guides)
+        {
+            GameApp app = AppRig.Boot();
+            app.Services.Ui.ScreenSize = new Vector2Int(width, height);
+            FakeClock(app);   // the clock stands still: the toast stays up the whole time
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(15, 7);
+            b.Hero("sparknut", 1, 2, 3);
+            b.Item(4, 5, "glow_fruit");
+            GameSession s = AppRig.Attach(app, b);
+            app.Services.Host.SetGuidesEnabled(guides);
+            WinRig.Key(app, GameKey.Space);
+            Assert.AreEqual(guides, Find(app, GuideToastLayer.Name) != null, "the toast shows only with the guides on");
+            if (guides) AssertBoardIsFree(app, width + "x" + height + " toast");
+
+            WinRig.Frame(app, InputFrame.Click(new Pos(13, 2)));
+            for (int i = 0; i < 80 && s.State == SessionState.AutoActive; i++) WinRig.Idle(app);
+            Assert.AreNotEqual(new Pos(2, 3), s.World.Hero.Pos, "premise: the left click travelled");
+            Assert.AreEqual(guides, Find(app, GuideToastLayer.Name) != null, "the toast is still up during the clicks");
+            WinRig.Frame(app, InputFrame.Click(new Pos(4, 5), true));
+            InfoPanel info = WinRig.Ctx(app).Info;
+            var o = new ClickOutcome
+            {
+                Hero = s.World.Hero.Pos,
+                Now = s.World.Now.Quarters,
+                InfoOpen = info.IsOpen,
+                InfoCell = info.Cell,
+                InfoText = info.Text,
+            };
+            Assert.IsTrue(o.InfoOpen, "premise: the right click opened the info panel");
+            GameApp.Shutdown();
+            return o;
+        }
+
+        /// <summary>
+        /// F-021 AC-07 [Unity] at 1920×1080 and 1280×720: the guide toast sits in the left column under the experience bar and above
+        /// the log, inside the screen, overlaps neither the board area nor any other HUD element, every guide text fits its text
+        /// area (no clipping — conservative glyph model, <see cref="WrappedHeight"/>), and while it shows a left click on a board
+        /// cell (Travel) and a right click (info) give the same results as without it.
+        /// </summary>
+        [TestCase(1920, 1080)]
+        [TestCase(1280, 720)]
+        public void F021_AC07_TheToastFitsTheSideColumnAndLeavesBoardClicksAlone(int width, int height)
+        {
+            Rect toast = WindowLayout.Toast(width, height);
+            IReadOnlyDictionary<string, Rect> hud = UiLayout.Hud(width, height);
+            Rect board = UiLayout.BoardSafeArea(width, height);
+            Assert.IsTrue(toast.xMin >= 0f && toast.yMin >= 0f && toast.xMax <= width && toast.yMax <= height, "inside the screen " + toast);
+            Assert.GreaterOrEqual(toast.yMin, hud[UiNames.HudExp].yMax, "under the experience bar");
+            Assert.LessOrEqual(toast.yMax, hud[UiNames.HudLog].yMin, "above the log");
+            Assert.GreaterOrEqual(toast.xMin, hud[UiNames.HudParty].xMin, "in the left column");
+            Assert.LessOrEqual(toast.xMax, hud[UiNames.HudParty].xMax, "in the left column");
+            Assert.IsFalse(toast.Overlaps(board), "not over the board area " + board);
+            foreach (KeyValuePair<string, Rect> e in hud) Assert.IsFalse(toast.Overlaps(e.Value), "not over " + e.Key);
+
+            int fontSize = UiRoot.FontSizeFor(width, height);
+            float textW = toast.width - 2 * ToastPadX, textH = toast.height - 2 * ToastPadY;
+            GameApp probe = AppRig.Boot();
+            IReadOnlyList<Core.Content.GuideDef> guides = AppRig.Db(probe).Guides;
+            Assert.AreEqual(12, guides.Count, "premise: G01..G12");
+            foreach (Core.Content.GuideDef g in guides)
+                Assert.LessOrEqual(WrappedHeight(g.Text, textW, fontSize), textH, g.Id + " fits " + textW + "x" + textH + " at " + fontSize + " px");
+            GameApp.Shutdown();
+
+            // The live toast item: the same rectangle, and no other shown item over it.
+            GameApp app = AppRig.Boot();
+            app.Services.Ui.ScreenSize = new Vector2Int(width, height);
+            FakeClock(app);
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(15, 7);
+            b.Hero("sparknut", 1, 2, 3);
+            b.Item(4, 5, "glow_fruit");
+            AppRig.Attach(app, b);
+            WinRig.Key(app, GameKey.Space);
+            UiItem shown = Find(app, GuideToastLayer.Name);
+            Assert.IsNotNull(shown, "premise: G02 shows");
+            Assert.AreEqual(toast, shown.Rect);
+            foreach (UiItem it in app.Services.Ui.Items)
+            {
+                if (it == null || !it.Visible || ReferenceEquals(it, shown) || it.Name == UiNames.ScreenGame) continue;
+                Assert.IsFalse(it.Rect.Overlaps(toast), (it.Name ?? it.Kind.ToString()) + " " + it.Rect + " overlaps the toast");
+            }
+            GameApp.Shutdown();
+
+            ClickOutcome with = ClickRun(width, height, true);
+            ClickOutcome without = ClickRun(width, height, false);
+            Assert.AreEqual(without.Hero, with.Hero, "Travel ends on the same cell");
+            Assert.AreEqual(without.Now, with.Now, "at the same time");
+            Assert.AreEqual(without.InfoOpen, with.InfoOpen);
+            Assert.AreEqual(without.InfoCell, with.InfoCell, "the info panel shows the clicked cell");
+            Assert.AreEqual(without.InfoText, with.InfoText);
         }
 
         [Test]

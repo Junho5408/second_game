@@ -4,7 +4,7 @@
     "No remaining lightDim 100 in Docs/tech (grep); IC-07 and DATA_STRUCTURE examples say 150; every 045/049 review '계약 갱신 필요' item is addressed or explicitly deferred with reason"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "cc51470a1ac7c437e1023ec56a3b0b21202b204e",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-049"
@@ -17,7 +17,7 @@
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-050",
   "title": "계약 동기화 10: 045 봇 표면(LightDim·Aggregate·라벨·희미 규칙)·049 9번 봉인 탐색·lightDim 150",
   "verification": [

@@ -10,6 +10,7 @@
 > **SPIRITDEPTHS-012 리뷰 4회차 수정(R-7·R-8)**: DS-20 값 범위에서 `investigateWaits`를 하한만 검사로 바꿨고(R-7), 원칙 3을 이름 붙인 필드로 좁혔고(R-8b), perm 넘침 한계 설명을 고쳤다(R-8c). 플레이 왕복 퍼즈를 원칙 1의 확인 방법으로 적었다.
 > **계약 동기화 8(SPIRITDEPTHS-042)**: 병합된 SPIRITDEPTHS-040(리뷰 040)에서 DS-20 값 범위 `perm`·`override` ≤ 2^20(`MaxStatBoost`), `investigateWaits` ≤ 자기 `next`, `respawnsDone` ≤ 검사 시각 수, 디코더가 거부하는 `pending.item` 규칙, "디코드는 되지만 이어하지 않는 저장"(AD-57), "알려진 한계" 표(041 예정 항목)를 옮겼다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
 > **계약 동기화 9(SPIRITDEPTHS-046)**: 엔진 포화 SPIRITDEPTHS-041(리뷰 041 "계약 갱신 필요" 5, AD-66)에서 DS-20 값 범위 `nextCreatureId`·`creatures[].id`·DECK `draws`·`refills`(동결 쌍)·`creatures[].hp`(≤ 2^30)·`perm` 줄, "nextCreatureId 상한" 근거, "알려진 한계" 표의 처리 열(041 완료)을 고쳤다. 밸런스 기획 SPIRITDEPTHS-043(리뷰 043 W-6)에서 예시 값(DS-2 불씨톨 HP 24·DEF 5, DS-8 1층·sleepPct, DS-10 `room_nest` wilds 1, DS-11 시작 가방·1~4층 보장·열매 가중치, DS-14 `regenPct` 6·`lightDim` 150·`wakePct` 10, glow_fruit 200)과 DS-8 덱 합 규칙의 근거(`ContentValidator.NestAndVaultWilds` = 4 유지)를 맞췄다 — 데이터 파일 자체는 SPIRITDEPTHS-044. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
+> **계약 동기화 10(SPIRITDEPTHS-050)**: DS-14에 기준 봇이 읽는 `balance.json` 키(`lightDim`·`searchRadius`·`stabPct`)를 적었다(045·049). DS-14 예시의 `lightDim` 150은 계약 동기화 9에서 이미 고쳐져 있어 확인만 했다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다 — 봇은 저장되는 값(`now`, 층 도착 시각)만 읽고 새 저장 필드를 만들지 않는다.
 
 ## DS-0 공통 규칙 (모든 콘텐츠 파일)
 
@@ -299,6 +300,7 @@
   "recruitBase": 20, "recruitHpFactorTenths": 6, "recruitStatusBonus": 15, "recruitLevelPenalty": 10, "recruitMin": 5, "recruitMax": 95,
   "respawnMinWalk": 10 } }
 ```
+- **기준 봇(IC-16)도 읽는 키(045·049)**: `lightDim`(3번 열매·희미 규칙, `BotRunResult.LightDim`으로 보고서 이름에 나옴), `searchRadius`(9번 봉인 탐색의 덮기 반경 — R-025 `Search` 범위와 같은 키라 함께 움직인다), `stabPct`(1번 봇 점수). 이 값을 바꾸면 CONTENT §13.2 9번 "수치 한계"(k·P 유도)와 F-025 AC-07 기대 열이 함께 바뀐다.
 - 키 집합은 위와 **정확히 같아야** 한다(빠짐·추가 = 오류). 되살림 HP%는 여기 두지 않는다 — `items.json`의 `revival_lamp.params.hpPct`(DS-5) 하나만(같은 값을 두 곳에 두지 않음, 리뷰 002 W-02). Core 규칙 코드는 이 값을 `db.Balance.Get("key")`로 읽고 리터럴로 쓰지 않는다(CODING_CONVENTION). 명령 기본 비용(1.0·2.0·0)은 GAME_RULES 명령 표에서 오는 규칙 상수라 코드 상수(`RuleCosts`)다.
 
 ## DS-15 `guides.json` (CONTENT §12)

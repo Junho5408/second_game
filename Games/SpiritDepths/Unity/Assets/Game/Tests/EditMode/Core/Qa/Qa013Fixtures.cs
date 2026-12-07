@@ -88,6 +88,8 @@ namespace SpiritDepths.Tests.Qa
             internal readonly List<string> Ac08Violations = new List<string>();
             internal int SealedDecisions, SealedSegments, MaxSealedSegmentTurns, MaxNormalSearchStreak, MaxSealedSpots, MaxSealedPeriod;
             internal int SealedBossFloorDecisions;
+            // QA 045 (review 045 W-2/W-3/W-4): how much the rule-9 and AC-08 checks really saw (premises of the Sim).
+            internal int Rule9TargetDecisions, Rule9TieBreaks, SealedTieBreaks, SealedGoalNotFirst, RevisitCheckedMoves, SealedSegmentsChecked;
 
             internal string Summary() =>
                 Starter + "#" + Seed + " " + Result + " floor " + FloorReached + " t " + EndTime + " cmds " + Commands
@@ -107,9 +109,16 @@ namespace SpiritDepths.Tests.Qa
         /// hero decision with the session and the decision index, before the decision (it must not change the session).
         /// </summary>
         internal static Trace Play(uint seed, string starter, int maxTime = 15000, int maxCommands = 60000,
-            Action<GameSession, int> probe = null, bool checkPolicy = true, Action<string> log = null)
+            Action<GameSession, int> probe = null, bool checkPolicy = true, Action<string> log = null) =>
+            PlaySession(GameSession.NewRun(Db, seed, starter, RuleSetFactory.CreateDefault()), seed, starter, maxTime, maxCommands,
+                probe, checkPolicy, log, null);
+
+        /// <summary><see cref="Play"/> on a given session (QA 045: scenario rooms). <paramref name="decide"/> replaces the reference
+        /// bot (null = <see cref="ReferenceBot"/>) — used only by the checker self-tests, which feed crafted wrong decisions through the
+        /// same loop to prove the oracle and the F-025 AC-08 checker can report them.</summary>
+        internal static Trace PlaySession(GameSession s, uint seed, string starter, int maxTime, int maxCommands,
+            Action<GameSession, int> probe, bool checkPolicy, Action<string> log, Func<GameSession, Command> decide)
         {
-            GameSession s = GameSession.NewRun(Db, seed, starter, RuleSetFactory.CreateDefault());
             World w = s.World;
             var t = new Trace { Seed = seed, Starter = starter };
             var bot = new ReferenceBot();
@@ -131,7 +140,7 @@ namespace SpiritDepths.Tests.Qa
                 int floorBefore = w.Floor.Number;
                 Pos heroBefore = w.Hero.Pos;
                 bool late = w.Now - w.Floor.ArrivalTime >= GameTime.FromTurns(500);
-                Command c = bot.Decide(s);
+                Command c = decide != null ? decide(s) : bot.Decide(s);
                 t.Decisions++;
                 string actual = checkPolicy ? Actual(w, c) : null;
                 SealedPlan plan = null;
@@ -141,7 +150,8 @@ namespace SpiritDepths.Tests.Qa
                 {
                     Count(t.ActualRuleCounts, actual);
                     if (sealedCmd) Count(t.ActualRuleCounts, "R9seal");
-                    string why = Mismatch(w, c, expected, actual) ?? (sealedCmd ? SealedMismatch(w, c, plan) : null);
+                    if (plan != null && actual == "R9") NoteRule9(w, t, plan);
+                    string why = Mismatch(w, c, expected, actual) ?? (plan != null && actual == "R9" ? Rule9Mismatch(w, c, plan) : null);
                     if (why != null && t.Violations.Count < 50)
                         t.Violations.Add(Where(w) + " expected " + expected + " got " + actual + " (" + c + "): " + why);
                     if (late && expected == "R7-9" && LateButExploring(w, c) && t.LateFloorDecisionsNotHeadingDown++ == 0)
@@ -567,15 +577,21 @@ namespace SpiritDepths.Tests.Qa
         // ---- §13.2 9번 봉인 탐색 (SPIRITDEPTHS-049) — QA's own reading, and the F-025 AC-08 bounds ----
 
         /// <summary>Rule 9 as QA reads it at one decision: whether rule 9 has a target (frontier / stairs by the rule-9 walk) or
-        /// is sealed, and for a sealed area its A, B, spots, D, P and goal spot.</summary>
+        /// is sealed, and for a sealed area its A, B, spots, D, P and goal spot. QA 045 (review 045 W-2): with a target,
+        /// <see cref="Goal"/> is that target (the rule-9-walk-nearest frontier cell, (y, x) ties, else the stairs) and
+        /// <see cref="DistToGoal"/> its rule-9 walk field, so the non-sealed rule-9 Move is checked too.</summary>
         internal sealed class SealedPlan
         {
             internal bool Sealed;
+            internal bool HasTarget, TargetIsStairs;
             internal int AreaCells, WallCells, D, P;
             internal readonly List<Pos> Spots = new List<Pos>();
             internal Pos Goal;
-            internal int[] DistToGoal; // rule-9 walk inside A from the goal spot
+            internal int[] DistToGoal; // rule-9 walk from the goal (inside A for a sealed area)
         }
+
+        /// <summary>GAME_RULES 좌표·방향: 방향 고정 순서 = 북, 북동, 동, 남동, 남, 남서, 서, 북서 — written out, not read from Core.</summary>
+        private static readonly Dir[] FixedDirOrder = { Dir.N, Dir.NE, Dir.E, Dir.SE, Dir.S, Dir.SW, Dir.W, Dir.NW };
 
         /// <summary>§13.2 "9번 걸음 거리" from <paramref name="from"/>: passable terrain, remembered or visible, no visible wild
         /// (revealed traps, unused springs, allies and unseen creatures do not block). Unreachable = int.MaxValue.</summary>
@@ -618,7 +634,8 @@ namespace SpiritDepths.Tests.Qa
             int[] walk = RuleNineWalk(w, hero);
             var inA = new bool[walk.Length];
             var area = new List<Pos>();
-            bool target = false;
+            Pos? target = null;
+            int nearest = int.MaxValue;
             for (int y = 0; y < g.Height; y++)
             {
                 for (int x = 0; x < g.Width; x++)
@@ -628,12 +645,27 @@ namespace SpiritDepths.Tests.Qa
                     if (d == int.MaxValue) continue;
                     inA[g.Index(p)] = true;
                     area.Add(p);
-                    if (d > 0 && w.IsRemembered(p) && NextToUnremembered(w, g, p)) target = true;
+                    // (y, x) scan + strict "<": the first frontier cell among the walk-nearest ones (§13.2 9번 "동률 (y, x)")
+                    if (d > 0 && d < nearest && w.IsRemembered(p) && NextToUnremembered(w, g, p))
+                    {
+                        target = p;
+                        nearest = d;
+                    }
                 }
             }
             Pos? stairs = w.Floor.StairsDown;
-            if (stairs.HasValue && stairs.Value != hero && w.IsRemembered(stairs.Value) && walk[g.Index(stairs.Value)] != int.MaxValue) target = true;
-            if (target) return plan;
+            if (!target.HasValue && stairs.HasValue && stairs.Value != hero && w.IsRemembered(stairs.Value) && walk[g.Index(stairs.Value)] != int.MaxValue)
+            {
+                target = stairs.Value;
+                plan.TargetIsStairs = true;
+            }
+            if (target.HasValue)
+            {
+                plan.HasTarget = true;
+                plan.Goal = target.Value;
+                plan.DistToGoal = RuleNineWalk(w, target.Value);
+                return plan;
+            }
             plan.Sealed = true;
             plan.AreaCells = area.Count;
             // B: outside A, 8-neighbour of A, remembered or visible, looks like a wall (wall or hidden secret door).
@@ -710,34 +742,66 @@ namespace SpiritDepths.Tests.Qa
             return false;
         }
 
-        /// <summary>§13.2 9번 봉인 탐색 6: on the goal spot (or k = 0) → Search; else a Move one rule-9 step closer to the goal
-        /// spot; no such valid Move → Search; Search rejected → Wait. Null when <paramref name="c"/> fits.</summary>
-        internal static string SealedMismatch(World w, Command c, SealedPlan plan)
+        /// <summary>The one command §13.2 9번 allows at this decision, as QA reads it (review 045 W-2/W-3). Sealed and on the goal
+        /// spot (or k = 0) → <c>Search</c>. Otherwise the first step of "한 칸 다가가기" (GAME_RULES) toward the goal (the rule-9
+        /// target, or the sealed goal spot) with the 9번 blocked cells: the neighbours exactly one rule-9 step closer, then the
+        /// smallest d² to the goal, then the fixed direction order; that Move if it would be accepted. No first step, or the Move
+        /// would be rejected → <c>Search</c>; <c>Search</c> rejected → <c>Wait</c> (봉인 탐색 6 and the 9번 text).
+        /// <paramref name="candidates"/> = the number of one-step-closer neighbours (≥ 2: the tie-break decided).</summary>
+        internal static Command ExpectedRule9(World w, SealedPlan plan, out int candidates)
         {
+            candidates = 0;
             Creature hero = w.Hero;
             TileGrid g = w.Floor.Grid;
             Command search = ValidNow(w, Command.Search()) ? Command.Search() : Command.Wait();
-            if (plan.Spots.Count == 0 || hero.Pos == plan.Goal)
-                return c.Kind == search.Kind ? null : "sealed search: expected " + search + " (on the goal spot " + plan.Goal + " or k = 0)";
+            if (plan.Sealed && (plan.Spots.Count == 0 || hero.Pos == plan.Goal)) return search;
             int here = plan.DistToGoal[g.Index(hero.Pos)];
-            bool stepExists = false;
-            for (int k = 0; k < Dirs.All.Count; k++)
+            if (here == int.MaxValue || here == 0) return search;
+            Dir? best = null;
+            int bestD2 = int.MaxValue;
+            foreach (Dir dir in FixedDirOrder)
             {
-                Pos n = hero.Pos.Step(Dirs.All[k]);
+                Pos n = hero.Pos.Step(dir);
+                // a finite field value = a rule-9 walkable cell (the field only spreads over those)
                 if (!g.InBounds(n) || plan.DistToGoal[g.Index(n)] != here - 1) continue;
-                Creature there = w.CreatureAt(n);
-                if (there != null && there.Side == Side.Wild && w.IsPartyVisible(n)) continue;
-                if (ValidNow(w, Command.Move(Dirs.All[k]))) stepExists = true;
+                candidates++;
+                int dx = n.X - plan.Goal.X, dy = n.Y - plan.Goal.Y;
+                int d2 = dx * dx + dy * dy;
+                if (d2 < bestD2) // strict: the earlier direction keeps a tie
+                {
+                    bestD2 = d2;
+                    best = dir;
+                }
             }
-            if (c.Kind == CommandKind.Move)
+            if (!best.HasValue) return search;
+            Command move = Command.Move(best.Value);
+            return ValidNow(w, move) ? move : search;
+        }
+
+        /// <summary>Null when <paramref name="c"/> is exactly <see cref="ExpectedRule9"/> (kind and direction); else why not.</summary>
+        internal static string Rule9Mismatch(World w, Command c, SealedPlan plan)
+        {
+            Command want = ExpectedRule9(w, plan, out int candidates);
+            if (c.Kind == want.Kind && (c.Kind != CommandKind.Move || c.Dir == want.Dir)) return null;
+            string what = plan.Sealed
+                ? "sealed search toward the goal spot " + plan.Goal + " (k " + plan.Spots.Count + ", P " + plan.P + ")"
+                : "rule 9 toward the " + (plan.TargetIsStairs ? "stairs " : "frontier ") + plan.Goal;
+            return what + ": expected " + want + " got " + c + " (" + candidates + " one-step-closer neighbours)";
+        }
+
+        /// <summary>The sealed-search reading of <see cref="Rule9Mismatch"/> (kept for the oracle tests).</summary>
+        internal static string SealedMismatch(World w, Command c, SealedPlan plan) => Rule9Mismatch(w, c, plan);
+
+        private static void NoteRule9(World w, Trace t, SealedPlan plan)
+        {
+            ExpectedRule9(w, plan, out int candidates);
+            if (plan.HasTarget) t.Rule9TargetDecisions++;
+            if (candidates >= 2)
             {
-                Pos to = hero.Pos.Step(c.Dir);
-                return g.InBounds(to) && plan.DistToGoal[g.Index(to)] == here - 1
-                    ? null
-                    : "sealed search: the Move does not shorten the rule-9 walk to the goal spot " + plan.Goal + " (k " + plan.Spots.Count + ", P " + plan.P + ")";
+                if (plan.Sealed) t.SealedTieBreaks++;
+                else t.Rule9TieBreaks++;
             }
-            if (stepExists) return "sealed search: " + c + " although a valid step toward the goal spot " + plan.Goal + " exists";
-            return c.Kind == search.Kind ? null : "sealed search: expected " + search + " (no valid first step)";
+            if (plan.Sealed && plan.Spots.Count > 0 && plan.Goal != plan.Spots[0]) t.SealedGoalNotFirst++;
         }
 
         /// <summary>F-025 AC-08 (b) / CONTENT §13.2 9번 수치 한계: (k + 1) × P + 2 with k ≤ 4, P ≤ 10.</summary>
@@ -746,7 +810,7 @@ namespace SpiritDepths.Tests.Qa
         private static readonly string[] SegmentExemptStatuses = { "slowed", "icebound", "asleep", "dazed" };
 
         /// <summary>Running F-025 AC-08 state of one run.</summary>
-        private sealed class Ac08State
+        internal sealed class Ac08State
         {
             // (a)
             internal int SearchStreak, SearchFloor;
@@ -773,7 +837,7 @@ namespace SpiritDepths.Tests.Qa
         }
 
         /// <summary>Statuses applied to the hero and hero teleports during a step (and its auto-continues).</summary>
-        private static void Ac08Observe(Ac08State ac, StepResult r, int heroId)
+        internal static void Ac08Observe(Ac08State ac, StepResult r, int heroId)
         {
             for (int i = 0; i < r.Events.Count; i++)
             {
@@ -798,6 +862,7 @@ namespace SpiritDepths.Tests.Qa
             GameTime span = end - ac.SegStart;
             int turns = span.Quarters / GameTime.QuartersPerTurn;
             if (turns > t.MaxSealedSegmentTurns) t.MaxSealedSegmentTurns = turns;
+            if (!ac.SegExempt) t.SealedSegmentsChecked++;
             if (!ac.SegExempt && span > GameTime.FromTurns(SealedSegmentLimitTurns))
                 t.Ac08Violations.Add("(b) sealed-search segment " + ac.SegStart + " → " + end + " on floor " + ac.SegFloor + " > 52 turns — " + where);
             ac.SegOpen = false;
@@ -805,7 +870,7 @@ namespace SpiritDepths.Tests.Qa
         }
 
         /// <summary>Before the step of decision <paramref name="c"/> (made at <paramref name="now"/> on <paramref name="floor"/>).</summary>
-        private static void Ac08Decide(World w, Trace t, Ac08State ac, Command c, bool sealedCmd, SealedPlan plan, GameTime now, int floor)
+        internal static void Ac08Decide(World w, Trace t, Ac08State ac, Command c, bool sealedCmd, SealedPlan plan, GameTime now, int floor)
         {
             bool normal = NormalFloor(floor);
             if (sealedCmd)
@@ -860,7 +925,7 @@ namespace SpiritDepths.Tests.Qa
         }
 
         /// <summary>After the step of decision <paramref name="c"/> and its auto-continues.</summary>
-        private static void Ac08AfterStep(World w, Trace t, Ac08State ac, Command c, bool sealedCmd, SealedPlan plan, Pos heroBefore, int floor)
+        internal static void Ac08AfterStep(World w, Trace t, Ac08State ac, Command c, bool sealedCmd, SealedPlan plan, Pos heroBefore, int floor)
         {
             NoteHeroStatuses(w, ac.StepStatuses);
             if (ac.SearchStreak > 0)
@@ -883,12 +948,13 @@ namespace SpiritDepths.Tests.Qa
             }
             if (sealedCmd && c.Kind == CommandKind.Move && ac.RevisitGoal.HasValue && sameFloor && w.Hero != null && w.Hero.Pos != heroBefore)
             {
+                t.RevisitCheckedMoves++;
                 if (!ac.RevisitCells.Add(w.Hero.Pos))
                     t.Ac08Violations.Add("(c) a sealed-search Move toward " + ac.RevisitGoal + " stepped on " + w.Hero.Pos + " again — " + Where(w));
             }
         }
 
-        private static void Ac08End(World w, Trace t, Ac08State ac)
+        internal static void Ac08End(World w, Trace t, Ac08State ac)
         {
             if (ac.SearchStreak > 0) CloseSearchStreak(t, ac, "run end");
             if (ac.SegOpen) CloseSegment(t, ac, w.Now, "run end");

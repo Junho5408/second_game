@@ -261,6 +261,34 @@ namespace SpiritDepths.Tests.Bot
             CollectionAssert.AreEqual(SealedFromTheWest, SealedSequence(SealedRoom(1), freshBot: true));
         }
 
+        /// <summary>QA 045 (review 045 W-1): §13.2 9번 봉인 탐색 5 — τ = floor((현재 시각 − 층 도착 시각) / 1턴), the floor of the
+        /// difference, not the difference of the floors. GameTime counts quarter turns and 신속 makes Search cost 1.0, so a
+        /// fractional arrival time happens in play. The AC-07 room (S_0 = (3,2), S_1 = (6,2), P = 8) at now 8.5 with the floor
+        /// arrival at 0.75: τ = floor(7.75) = 7 → S_0. floor(8.5) − floor(0.75) = 8 (or rounding 7.75 to 8) would give S_1.</summary>
+        private static GameSession SealedRoomFractional(int x)
+        {
+            ScenarioBuilder b = B().RoomKnown(13, 4).Wall((9, 1), (9, 3), (9, 4)).SecretDoor((9, 2)).Stairs(12, 2).Light(500)
+                .Time(8.5).Spawning(0, 0.75);
+            b.Hero("sparknut", 1, x, 2);
+            GameSession s = b.Build();
+            Assert.AreEqual(GameTime.FromDouble(8.5), s.World.Now, "premise: now 8.5");
+            Assert.AreEqual(GameTime.FromDouble(0.75), s.World.Floor.ArrivalTime, "premise: floor arrival 0.75");
+            Assert.AreEqual(1, s.World.Creatures.Count, "premise: the hero alone (no wild)");
+            return s;
+        }
+
+        [Test]
+        public void F025_AC07_TauIsTheFloorOfTheDifference_FractionalArrival_OnS0Searches()
+        {
+            Assert.AreEqual("Search()", Decide(SealedRoomFractional(3)), "τ 7 → S_0 = (3,2), the hero's own cell");
+        }
+
+        [Test]
+        public void F025_AC07_TauIsTheFloorOfTheDifference_FractionalArrival_OnS1WalksBackToS0()
+        {
+            Assert.AreEqual("Move(W)", Decide(SealedRoomFractional(6)), "τ 7 → S_0 = (3,2): one step west from (6,2), not a Search on S_1");
+        }
+
         [Test]
         public void F025_AC07_AMoveThatWouldBeRejected_IsASearch()
         {
@@ -773,6 +801,17 @@ namespace SpiritDepths.Tests.Bot
             GameSession s = b.Build();
 
             Assert.AreEqual("Move(E)", Decide(s));
+
+            // QA 045 (review 045 W-2): the case above cannot tell the stairs target from 봉인 탐색 — a bot that ignored the stairs
+            // would be sealed, and its S_0 = (3,1) is east of (1,1) too. Here the trap is at (7,1) and the hero at (6,1): the
+            // stairs (9,1) are east, while the sealed search's goal at τ 0 would be S_0 = (3,1) to the west (spots (3,1), (7,1)).
+            b = B().RoomKnown(9, 1).Trap("trap_spike", 7, 1, hidden: false).Stairs(9, 1);
+            b.Hero("sparknut", 1, 6, 1);
+            s = b.Build();
+            Assert.IsFalse(s.World.Rules.CommandHandlers[CommandKind.Travel].Validate(s.World, Command.Travel(new Pos(9, 1))) == RejectReason.None,
+                "premise: the revealed trap cuts the Travel to the stairs (rule 8 gives nothing)");
+
+            Assert.AreEqual("Move(E)", Decide(s), "rule 9 walks toward the stairs across the trap");
         }
 
         [Test]

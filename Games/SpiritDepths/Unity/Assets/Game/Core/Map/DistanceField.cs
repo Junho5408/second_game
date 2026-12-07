@@ -209,8 +209,11 @@ namespace SpiritDepths.Core.Map
         internal bool TerrainSnapshotCurrentForTests(TileGrid grid) =>
             grid != null && ReferenceEquals(grid, _terrainGrid) && grid.Version == _terrainVersion;
 
-        /// <summary>Test hook: the current generation stamp (set near int.MaxValue to exercise the wrap-around).
-        /// Setting it clears every mark (every cell then reads Unreachable); values below 1 are rejected.</summary>
+        /// <summary>Test hook: the current generation stamp. Setting it clears every mark first (every cell then reads
+        /// Unreachable) and rejects values below 1 (<see cref="ArgumentOutOfRangeException"/>). Because it clears the marks it
+        /// only places the counter (e.g. near int.MaxValue so the next computations wrap around); it cannot leave old
+        /// low-generation marks behind — the wrap-around's own clearing is exercised with
+        /// <see cref="JumpGenerationKeepingMarksForTests"/> (review 027 W-02, SPIRITDEPTHS-031).</summary>
         internal int GenerationForTests
         {
             get => _gen;

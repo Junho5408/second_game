@@ -110,11 +110,13 @@ namespace SpiritDepths.Core.Ai
             return false;
         }
 
-        /// <summary>hp% = floor(HP × 100 / max HP) (R-015 definition).</summary>
+        /// <summary>hp% = floor(HP × 100 / max HP) (R-015 definition), computed in long and capped at int.MaxValue (AD-66, review
+        /// 041 W-5 — an edited save may hold HP up to World.HpLimit far above the maximum; the plain int cast wrapped to a
+        /// negative hp% that passed every "hp% ≤ limit" heal check). Max HP ≤ 0 → 0. Every legal value gives the int result.</summary>
         internal static int HpPct(Creature c)
         {
             int max = c.MaxHp;
-            return max <= 0 ? 0 : (int)((long)c.Hp * RuleCosts.PercentBase / max);
+            return max <= 0 ? 0 : (int)Math.Min(int.MaxValue, (long)c.Hp * RuleCosts.PercentBase / max);
         }
 
         /// <summary>

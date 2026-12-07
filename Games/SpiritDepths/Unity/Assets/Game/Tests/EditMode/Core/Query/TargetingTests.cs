@@ -4,7 +4,9 @@ using NUnit.Framework;
 using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Map;
 using SpiritDepths.Core.Query;
+using SpiritDepths.Core.Rules.Combat;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Testing;
@@ -391,6 +393,298 @@ namespace SpiritDepths.Tests.Query
 
             CollectionAssert.IsEmpty(path);
             Assert.AreEqual(new Pos(1, 2), landing);
+        }
+
+        // ---- AD-63 KnownLine (SPIRITDEPTHS-047, IC-15 "KnownLine" tests ①-④) ----
+
+        private static IReadOnlyList<Pos> Line(GameSession s, string moveId, int x, int y) =>
+            Targeting.KnownLine(s.World, Db.Move(moveId), new Pos(x, y));
+
+        private static Pos[] Cells(params int[] xy)
+        {
+            var cells = new Pos[xy.Length / 2];
+            for (int i = 0; i < cells.Length; i++) cells[i] = new Pos(xy[2 * i], xy[2 * i + 1]);
+            return cells;
+        }
+
+        private static bool Has(IReadOnlyList<Pos> line, Pos p)
+        {
+            for (int i = 0; i < line.Count; i++)
+            {
+                if (line[i] == p) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Scenes whose every cell is remembered (RoomKnown), so the line to any target is known (IC-15 ①): an ally on
+        /// the line, an unseen wild on the line, doors with and without a creature, a remembered (not visible) wall, the map edge.
+        /// The hero carries a bolt (range 4), a beam (range 5) and a beam (range 6).</summary>
+        private static GameSession KnownScene(int scene)
+        {
+            ScenarioBuilder b = B();
+            switch (scene)
+            {
+                case 0: // an ally on the row, wilds in front of / behind it
+                    b.RoomKnown(11, 7);
+                    b.Hero("sparknut", 1, 2, 4).Moves("spark_flick", "bonfire_lance", "bolt_line");
+                    b.Put("clodpup", 1, Side.Ally, 4, 4);
+                    Wild(b, 6, 4);
+                    Wild(b, 8, 4);
+                    Wild(b, 4, 2);
+                    Wild(b, 7, 6);
+                    Wild(b, 3, 6);
+                    Wild(b, 6, 2);
+                    break;
+                case 1: // a wild hidden behind tall grass on the row
+                    b.RoomKnown(11, 5).Grass((4, 3));
+                    b.Hero("sparknut", 1, 2, 3).Moves("spark_flick", "bonfire_lance", "bolt_line");
+                    Wild(b, 5, 3);
+                    Wild(b, 7, 3);
+                    Wild(b, 5, 1);
+                    Wild(b, 6, 5);
+                    Wild(b, 8, 2);
+                    break;
+                case 2: // an empty door on the row, a door held by a wild above it
+                    b.RoomKnown(11, 5).Door((5, 3), (4, 1));
+                    b.Hero("sparknut", 1, 2, 3).Moves("spark_flick", "bonfire_lance", "bolt_line");
+                    Wild(b, 4, 1);
+                    Wild(b, 6, 1);
+                    Wild(b, 7, 3);
+                    Wild(b, 4, 4);
+                    Wild(b, 6, 5);
+                    break;
+                case 3: // a remembered wall behind tall grass
+                    b.RoomKnown(11, 5).Grass((4, 3)).Wall((6, 3));
+                    b.Hero("sparknut", 1, 2, 3).Moves("spark_flick", "bonfire_lance", "bolt_line");
+                    Wild(b, 8, 3);
+                    Wild(b, 7, 2);
+                    Wild(b, 5, 5);
+                    Wild(b, 3, 1);
+                    break;
+                default: // the hero in a corner: beams run into the ring wall at the map edge
+                    b.RoomKnown(6, 4);
+                    b.Hero("sparknut", 1, 1, 1).Moves("spark_flick", "bonfire_lance", "bolt_line");
+                    Wild(b, 4, 4);
+                    Wild(b, 6, 1);
+                    Wild(b, 6, 4);
+                    Wild(b, 1, 4);
+                    break;
+            }
+            return b.Build();
+        }
+
+        /// <summary>IC-15 ①: when the line to the target is known, ForMove (real terrain, KnownHit) picks exactly the visible wilds
+        /// that are in range and lie on <c>KnownLine</c> (melee aside).</summary>
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        public void AD63_ForMoveEqualsKnownLineWhereTheLineIsKnown(int scene)
+        {
+            GameSession s = KnownScene(scene);
+            World w = s.World;
+            Creature hero = w.Hero;
+            TileGrid g = w.Floor.Grid;
+            for (int y = 0; y < g.Height; y++)
+            {
+                for (int x = 0; x < g.Width; x++)
+                    Assert.IsTrue(w.IsPartyVisible(new Pos(x, y)) || w.IsRemembered(new Pos(x, y)), "premise: every cell is known");
+            }
+            if (scene == 1) Assert.IsFalse(w.IsPartyVisible(new Pos(5, 3)), "premise: the wild behind the grass is unseen");
+            if (scene == 3) Assert.IsFalse(w.IsPartyVisible(new Pos(6, 3)), "premise: the wall is only remembered");
+
+            int candidates = 0;
+            for (int slot = 1; slot <= hero.MoveSlots.Count; slot++)
+            {
+                MoveDef move = Db.Move(hero.MoveSlots[slot - 1]);
+                var expected = new List<int>();
+                for (int i = 0; i < w.Creatures.Count; i++)
+                {
+                    Creature c = w.Creatures[i];
+                    if (c.Side != Side.Wild || c.Hp <= 0 || !w.IsPartyVisible(c.Pos)) continue;
+                    if (MoveShapes.InRange(w, hero, move, c.Pos) && Has(Targeting.KnownLine(w, move, c.Pos), c.Pos)) expected.Add(c.Id);
+                }
+                int[] actual = Ids(Targeting.ForMove(w, slot));
+                CollectionAssert.AreEquivalent(expected, actual, "scene " + scene + ", " + move.Id);
+                candidates += actual.Length;
+            }
+            Assert.Greater(candidates, 0, "premise: the scene has candidates");
+        }
+
+        /// <summary>IC-15 ②: in a room the party knows completely (every cell known, every creature in sight) the line is the real
+        /// move's presentation cells (<c>MoveShapes.Area</c>) for every cell in range.</summary>
+        [Test]
+        public void AD63_KnownLineEqualsMoveShapesAreaInAFullyKnownRoom()
+        {
+            ScenarioBuilder b = B().RoomKnown(9, 7).Wall((5, 3)).Door((7, 6));
+            b.Hero("sparknut", 1, 3, 4).Moves("spark_flick", "bonfire_lance", "bolt_line");
+            b.Put("clodpup", 1, Side.Ally, 4, 4);
+            Wild(b, 6, 5);
+            Wild(b, 2, 2);
+            Wild(b, 6, 4);
+            GameSession s = b.Build();
+            World w = s.World;
+            Creature hero = w.Hero;
+            for (int i = 0; i < w.Creatures.Count; i++) Assert.IsTrue(w.IsPartyVisible(w.Creatures[i].Pos), "premise: every creature is seen");
+
+            int compared = 0;
+            for (int slot = 1; slot <= 3; slot++)
+            {
+                MoveDef move = Db.Move(hero.MoveSlots[slot - 1]);
+                for (int y = 0; y < w.Floor.Grid.Height; y++)
+                {
+                    for (int x = 0; x < w.Floor.Grid.Width; x++)
+                    {
+                        var cell = new Pos(x, y);
+                        if (!MoveShapes.InRange(w, hero, move, cell)) continue;
+                        CollectionAssert.AreEqual(MoveShapes.Area(w, hero, move, cell), Targeting.KnownLine(w, move, cell), move.Id + " at " + cell);
+                        compared++;
+                    }
+                }
+            }
+            Assert.Greater(compared, 50);
+        }
+
+        [Test]
+        public void AD63_TheBoltPassesAnAllyAndStopsOnTheWild()
+        {
+            ScenarioBuilder b = B().Room(9, 3);
+            b.Hero("sparknut", 1, 1, 2); // spark_flick: bolt, range 4
+            b.Put("clodpup", 1, Side.Ally, 3, 2);
+            Wild(b, 4, 2);
+            GameSession s = b.Build();
+
+            CollectionAssert.AreEqual(Cells(2, 2, 3, 2, 4, 2), Line(s, "spark_flick", 6, 2));
+        }
+
+        [Test]
+        public void AD63_AnUnseenWildDoesNotShortenTheLine()
+        {
+            ScenarioBuilder b = B().Room(9, 3).Grass((3, 2));
+            b.Hero("sparknut", 1, 1, 2);
+            Wild(b, 4, 2);
+            GameSession s = b.Build();
+            Assert.IsFalse(s.World.IsPartyVisible(new Pos(4, 2)), "premise: hidden behind the grass");
+
+            CollectionAssert.AreEqual(Cells(2, 2, 3, 2, 4, 2, 5, 2), Line(s, "spark_flick", 5, 2));
+        }
+
+        [Test]
+        public void AD63_TheBeamPassesCreaturesUpToItsRange()
+        {
+            ScenarioBuilder b = B().Room(9, 3);
+            b.Hero("sparknut", 1, 1, 2).Moves("bonfire_lance"); // beam, range 5
+            Wild(b, 2, 2);
+            b.Put("clodpup", 1, Side.Ally, 3, 2);
+            GameSession s = b.Build();
+
+            CollectionAssert.AreEqual(Cells(2, 2, 3, 2, 4, 2, 5, 2, 6, 2), Line(s, "bonfire_lance", 2, 2));
+        }
+
+        [Test]
+        public void AD63_AnEmptyDoorStopsTheLineAndADoorHeldBySeenCreatureDoesNot()
+        {
+            ScenarioBuilder b = B().Room(9, 3).Door((3, 2));
+            b.Hero("sparknut", 1, 1, 2).Moves("bonfire_lance");
+            GameSession s = b.Build();
+            CollectionAssert.AreEqual(Cells(2, 2), Line(s, "bonfire_lance", 5, 2));
+
+            ScenarioBuilder held = B().Room(9, 3).Door((3, 2));
+            held.Hero("sparknut", 1, 1, 2).Moves("bonfire_lance");
+            Wild(held, 3, 2);
+            GameSession s2 = held.Build();
+            Assert.IsTrue(s2.World.IsPartyVisible(new Pos(3, 2)), "premise: the door cell is seen");
+            CollectionAssert.AreEqual(Cells(2, 2, 3, 2, 4, 2, 5, 2, 6, 2), Line(s2, "bonfire_lance", 5, 2));
+        }
+
+        [Test]
+        public void AD63_ARememberedWallStopsTheLine()
+        {
+            ScenarioBuilder b = B().RoomKnown(9, 3).Grass((3, 2)).Wall((5, 2));
+            b.Hero("sparknut", 1, 1, 2).Moves("bonfire_lance");
+            GameSession s = b.Build();
+            Assert.IsFalse(s.World.IsPartyVisible(new Pos(5, 2)), "premise: behind the grass");
+            Assert.IsTrue(s.World.IsRemembered(new Pos(5, 2)), "premise: remembered");
+
+            CollectionAssert.AreEqual(Cells(2, 2, 3, 2, 4, 2), Line(s, "bonfire_lance", 8, 2));
+        }
+
+        /// <summary>AD-63 / review 046 R-1: a wall the party has never seen does not shorten the preview (no leak) — the same
+        /// principle as <c>ThrowPath</c>; <c>ForMove</c> keeps the real terrain.</summary>
+        [Test]
+        public void AD63_AnUnseenWallDoesNotShortenTheLine()
+        {
+            ScenarioBuilder b = B().Room(9, 3).Grass((3, 2)).Wall((5, 2));
+            b.Hero("sparknut", 1, 1, 2).Moves("bonfire_lance");
+            GameSession s = b.Build();
+            Assert.IsFalse(s.World.IsPartyVisible(new Pos(5, 2)) || s.World.IsRemembered(new Pos(5, 2)), "premise: never seen");
+
+            CollectionAssert.AreEqual(Cells(2, 2, 3, 2, 4, 2, 5, 2, 6, 2), Line(s, "bonfire_lance", 8, 2));
+        }
+
+        [Test]
+        public void AD63_BoltLengthIsTheDistanceCappedAtTheRange()
+        {
+            ScenarioBuilder b = B().Room(9, 3);
+            b.Hero("sparknut", 1, 1, 2);
+            GameSession s = b.Build();
+
+            CollectionAssert.AreEqual(Cells(2, 2), Line(s, "spark_flick", 2, 2), "an empty cell one away → exactly that cell");
+            CollectionAssert.AreEqual(Cells(2, 2, 3, 2, 4, 2, 5, 2), Line(s, "spark_flick", 8, 2), "beyond the range → Range cells");
+            CollectionAssert.IsEmpty(Line(s, "spark_flick", 1, 2), "the hero's cell");
+        }
+
+        [TestCase("cinder_nip")]
+        [TestCase("ash_wave")]
+        [TestCase("hearth_glow")]
+        [TestCase("spring_mend")]
+        [TestCase("burrow_call")]
+        public void AD63_OtherShapesHaveNoLine(string moveId)
+        {
+            ScenarioBuilder b = B().Room(9, 3);
+            b.Hero("sparknut", 1, 1, 2);
+            Wild(b, 2, 2);
+            GameSession s = b.Build();
+
+            CollectionAssert.IsEmpty(Line(s, moveId, 2, 2));
+            CollectionAssert.IsEmpty(Line(s, moveId, 4, 2));
+        }
+
+        [Test]
+        public void AD63_KnownLineArguments()
+        {
+            ScenarioBuilder b = B().Room(5, 3);
+            b.Hero("sparknut", 1, 1, 2);
+            GameSession s = b.Build();
+            MoveDef bolt = Db.Move("spark_flick");
+
+            Assert.Throws<ArgumentNullException>(() => Targeting.KnownLine(null, bolt, new Pos(2, 2)));
+            Assert.Throws<ArgumentNullException>(() => Targeting.KnownLine(s.World, null, new Pos(2, 2)));
+            // AD-21: a world without hero or floor cannot be built with ScenarioBuilder — the internal blank world is used.
+            World blank = World.CreateBlank(Db, RuleSetFactory.CreateDefault(), 1, "sparknut");
+            Assert.Throws<InvalidOperationException>(() => Targeting.KnownLine(blank, bolt, new Pos(2, 2)));
+        }
+
+        [Test]
+        public void AD63_KnownLineChangesNothing()
+        {
+            ScenarioBuilder b = B().Room(9, 3).Grass((3, 2));
+            b.Hero("sparknut", 1, 1, 2).Moves("spark_flick", "bonfire_lance");
+            Wild(b, 4, 2);
+            Wild(b, 2, 1);
+            GameSession s = b.Build();
+            string before = s.Fingerprint();
+            GameTime now = s.World.Now;
+
+            for (int x = 0; x <= 10; x++)
+            {
+                Line(s, "spark_flick", x, 2);
+                Line(s, "bonfire_lance", x, 1);
+            }
+
+            Assert.AreEqual(before, s.Fingerprint());
+            Assert.AreEqual(now, s.World.Now);
         }
     }
 }

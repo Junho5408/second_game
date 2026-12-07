@@ -1097,7 +1097,14 @@ namespace SpiritDepths.Core.Content
             internal void Balance()
             {
                 const string f = "balance.json";
-                ExactKeys(f, "values", _db.Balance.All, BalanceKeys);
+                IReadOnlyDictionary<string, int> values = _db.Balance.All;
+                ExactKeys(f, "values", values, BalanceKeys);
+                // Review 041 W-7 (SPIRITDEPTHS-047): the R-015 clamp max(recruitMin, min(recruitMax, raw)) needs min <= max. Checked
+                // only when both keys exist (a missing key is already reported above).
+                if (values.TryGetValue("recruitMin", out int recruitMin) && values.TryGetValue("recruitMax", out int recruitMax) &&
+                    recruitMin > recruitMax)
+                    Err(f, "values.recruitMin", "recruitMin must be <= recruitMax (" + recruitMin.ToString(System.Globalization.CultureInfo.InvariantCulture) + " > " +
+                        recruitMax.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")");
             }
 
             // ---------------- DS-15 guides ----------------

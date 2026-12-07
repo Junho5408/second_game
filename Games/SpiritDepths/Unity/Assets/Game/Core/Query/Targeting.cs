@@ -52,11 +52,12 @@ namespace SpiritDepths.Core.Query
                 {
                     List<Creature> wilds = VisibleWilds(w);
                     var hits = new List<Creature>();
+                    var line = new List<Pos>();
                     for (int i = 0; i < wilds.Count; i++)
                     {
                         Creature c = wilds[i];
                         if (!MoveShapes.InRange(w, hero, move, c.Pos)) continue;
-                        if (KnownHit(w, hero, move, c)) hits.Add(c);
+                        if (KnownHit(w, hero, move, c, line)) hits.Add(c);
                     }
                     if (hits.Count == 0) return Empty(NearestWildOrHero(w, wilds, hero));
                     SortWilds(hero, hits);
@@ -160,6 +161,33 @@ namespace SpiritDepths.Core.Query
             return path.AsReadOnly();
         }
 
+        /// <summary>
+        /// The line of the hero's bolt / beam <paramref name="move"/> aimed at <paramref name="cell"/> <b>as the party knows it</b>
+        /// (AD-63, IC-15 "KnownLine") — the aim cursor's preview (P15 <c>CursorWindow.Path</c>): the R-008
+        /// <c>StraightLine.Cells</c> line from the hero's cell of length min(Chebyshev(hero, cell), Range) for a bolt (it flies only
+        /// to the aimed cell) and Range for a beam. Walking it cell by cell, it stops <b>before</b> a cell outside the grid or a
+        /// cell the party knows to block it (visible or remembered, and its current terrain is a wall, a hidden secret door or a
+        /// door no creature the party sees stands on); a bolt also stops <b>on</b> (including) the first cell in party vision
+        /// holding a creature hostile to the hero (a wild — allies are passed).
+        /// <para>No information leak (same principle as <see cref="ThrowPath"/>, review 013 R-1, QA 013 BUG-2): a cell the party has
+        /// never seen counts as open whatever its terrain, and creatures outside party vision change nothing. So the real move may
+        /// stop earlier. <see cref="ForMove"/> keeps the real terrain (review 013 W-7); when every cell up to a visible wild is
+        /// known, that wild is a candidate exactly when it is in range and on this line.</para>
+        /// <para>Read-only (time, fingerprint and state unchanged). <paramref name="w"/> or <paramref name="move"/> null →
+        /// <see cref="ArgumentNullException"/>; no hero or floor → <see cref="InvalidOperationException"/>. A shape other than bolt
+        /// or beam, or <paramref name="cell"/> = the hero's cell → empty.</para>
+        /// </summary>
+        public static IReadOnlyList<Pos> KnownLine(World w, MoveDef move, Pos cell)
+        {
+            if (w == null) throw new ArgumentNullException(nameof(w));
+            if (move == null) throw new ArgumentNullException(nameof(move));
+            Creature hero = w.Hero;
+            if (hero == null || w.Floor == null) throw new InvalidOperationException("no hero or floor to aim from");
+            var path = new List<Pos>();
+            if (move.Shape == MoveShape.Bolt || move.Shape == MoveShape.Beam) WalkLine(w, hero, move, cell, true, path);
+            return path.AsReadOnly();
+        }
+
         // ---- helpers ----
 
         /// <summary>floor(HP × 100 / max HP), computed in long and capped at int.MaxValue (review 041 W-5: an edited HP up to
@@ -243,27 +271,44 @@ namespace SpiritDepths.Core.Query
 
         /// <summary>
         /// The hero's melee/bolt/beam <paramref name="move"/> aimed at <paramref name="wild"/>'s cell hits it as the party knows
-        /// the line (class summary): melee → adjacent; bolt → the first hostile the party can see on the line up to the target
-        /// cell is the wild; beam → the wild's cell is reached before a blocker within the range. Terrain is the real terrain
-        /// (as <c>MoveShapes</c> walks it, a door being open only under a seen creature); unseen creatures are ignored.
+        /// the line (class summary): melee → adjacent; bolt / beam → the wild's cell is on the line <see cref="WalkLine"/> walks
+        /// with the <b>real</b> terrain (review 013 W-7 — as <c>MoveShapes</c> walks it, a door being open only under a seen
+        /// creature; never-seen cells included), i.e. a bolt meets no seen hostile first and a beam reaches it before a blocker.
+        /// Unseen creatures are ignored. <paramref name="buffer"/> is the caller's scratch list (cleared here).
+        /// Same answer as before SPIRITDEPTHS-047 (it walked the same line inline): InRange gives Chebyshev ≤ Range, so the bolt
+        /// length is unchanged, and the walk stops on the first seen hostile exactly where the inline loop returned.
         /// </summary>
-        private static bool KnownHit(World w, Creature hero, MoveDef move, Creature wild)
+        private static bool KnownHit(World w, Creature hero, MoveDef move, Creature wild, List<Pos> buffer)
         {
             if (!MoveShapes.InRange(w, hero, move, wild.Pos)) return false;
             if (move.Shape == MoveShape.Melee) return true;
+            buffer.Clear();
+            WalkLine(w, hero, move, wild.Pos, false, buffer);
+            return buffer.Contains(wild.Pos);
+        }
+
+        /// <summary>
+        /// The bolt / beam line walk shared by <see cref="KnownLine"/> (<paramref name="unseenOpen"/> true: a never-seen cell is
+        /// open) and <see cref="KnownHit"/> (false: the real terrain of every cell). Appends to <paramref name="into"/> the cells of
+        /// <c>StraightLine.Cells(hero, cell, length)</c> — length = min(Chebyshev, Range) for a bolt, Range for a beam — up to
+        /// (excluding) the first cell outside the grid or blocking (<see cref="BlocksKnownLine"/>), and for a bolt up to (including)
+        /// the first cell in party vision holding a creature hostile to the hero (R-008). The hero's own cell → nothing.
+        /// </summary>
+        private static void WalkLine(World w, Creature hero, MoveDef move, Pos cell, bool unseenOpen, List<Pos> into)
+        {
+            Pos o = hero.Pos;
+            if (cell == o) return;
             TileGrid g = w.Floor.Grid;
             bool bolt = move.Shape == MoveShape.Bolt;
-            int length = bolt ? Pos.Chebyshev(hero.Pos, wild.Pos) : move.Range;
-            IReadOnlyList<Pos> line = StraightLine.Cells(hero.Pos, wild.Pos, length);
+            int length = bolt ? Math.Min(Pos.Chebyshev(o, cell), move.Range) : move.Range;
+            IReadOnlyList<Pos> line = StraightLine.Cells(o, cell, length);
             for (int k = 0; k < line.Count; k++)
             {
                 Pos p = line[k];
-                if (!g.InBounds(p) || BlocksKnownLine(w, g, p)) return false;
-                if (p == wild.Pos) return true;
-                if (!bolt || !SeenCreatureAt(w, p)) continue;
-                if (MoveShapes.Hostile(hero, w.CreatureAt(p))) return false; // a visible hostile takes the bolt first
+                if (!g.InBounds(p) || ((!unseenOpen || Known(w, p)) && BlocksKnownLine(w, g, p))) return;
+                into.Add(p);
+                if (bolt && SeenCreatureAt(w, p) && MoveShapes.Hostile(hero, w.CreatureAt(p))) return; // a seen hostile takes the bolt
             }
-            return false;
         }
 
         /// <summary>A creature stands on <paramref name="p"/> and the cell is in party vision.</summary>

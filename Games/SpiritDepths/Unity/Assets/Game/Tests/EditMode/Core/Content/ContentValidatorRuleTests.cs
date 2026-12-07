@@ -334,9 +334,24 @@ namespace SpiritDepths.Tests.Content
 
         [TestCase("missingKey", "values.wildHpPct", "-", "values", "missing key \"wildHpPct\"")]
         [TestCase("extraKey", "values.reviveHpPct", "50", "values.reviveHpPct", "not allowed")]
+        [TestCase("recruitMinAboveMax", "values.recruitMin", "96", "values.recruitMin", "recruitMin must be <= recruitMax")]
+        [TestCase("recruitMaxBelowMin", "values.recruitMax", "4", "values.recruitMin", "recruitMin must be <= recruitMax")]
         public void DS14_Balance(string rule, string path, string raw, string errorPath, string messagePart)
         {
             ContentAssert.Reports("balance", path, raw, "balance", errorPath, messagePart);
+        }
+
+        /// <summary>Review 041 W-7 (SPIRITDEPTHS-047): recruitMin = recruitMax is a legal (fixed) chance; a missing key reports only
+        /// the missing key.</summary>
+        [Test]
+        public void DS14_RecruitMinEqualToMaxIsValidAndAMissingKeyIsOnlyMissing()
+        {
+            new FixtureSource().Set("balance", "values.recruitMin", "95").Load(out IReadOnlyList<ContentError> equal);
+            CollectionAssert.IsEmpty(equal, ContentAssert.Describe(equal));
+
+            new FixtureSource().Remove("balance", "values.recruitMax").Load(out IReadOnlyList<ContentError> missing);
+            ContentAssert.Has(missing, "balance", "values", "missing key \"recruitMax\"");
+            foreach (ContentError e in missing) Assert.IsFalse(e.Message.Contains("recruitMin must be"), e.ToString());
         }
 
         [TestCase("count", "guides[11]", "-", "guides", "exactly 12 guides")]

@@ -34,11 +34,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Map/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Support/"
   ],
-  "notes": [],
+  "notes": [
+    "Core 3305/3305; F025 Sim BalanceReport tables identical (sha256 373a9ff8..fa8f6); Runtime+PlayMode compile-checked locally vs UnityEngine 2020.3 ref + NUnit 3.5 (not Unity CI); W2-1 rule B: Close(Cursor) ends any current choice"
+  ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-047",
   "title": "P14·P15 후속: 모달 아래 타이틀 클릭·HUD 기술 버튼 조준·가방 아이콘 색·코어 직선 도우미",
   "verification": [

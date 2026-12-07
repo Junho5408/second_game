@@ -27,7 +27,8 @@
   "notes": [
     "verify_core PASS 3238/3238. BalanceReport 900: 900/900 ended, all §13.1 lines OK, equal to CONTENT §13.4 (300 and 900-seed). Full Sim 47/50 first run; AiStepEquivalence (re-baseline) and Qa011FuzzSim (bag cap) fixed and re-run PASS; OPEN: Qa013BotPolicySimTests.EveryDecisionOf900Runs fails 'no Search loop' (max 508) - 14/900 runs teleported (unidentified charm / trap) into a sealed secret room, §13.2 rule 9 searches in place (Search radius 3) until light 0: §13.2 gap for game-designer. Sim 18m25s > 15 min (QA fuzz/policy 652 s > 360 s).",
     "review CHANGES_REQUESTED: R-1 assert AllPass (F-025 AC-06) in BotSimTests, R-2 runner LightDim test; K-1 Qa013 'no Search loop' waits on SPIRITDEPTHS-049 (same fix round); K-2 Sim budget → AD-68 QA. Reports/review/SPIRITDEPTHS-045.md",
-    "fix round 1: review R-1, R-2 + implement 049 rule 9 (see description FIX ROUND 1)"
+    "fix round 1: review R-1, R-2 + implement 049 rule 9 (see description FIX ROUND 1)",
+    "Fix round 1: rule 9 sealed search (049) + AC-07 tests + Qa013 oracle/AC-08 assertions; R-1 AllPass; R-2 LightDim runner test. verify_core PASS 3246/3246; full Sim 50/50 (17m21s); BalanceReport 900 = CONTENT §13.4 049 300-seed column (win 36.7, frostbun 44.3, light0 10.7, dim 28.0, boss-5 reach 77.3, frostbun f3 22.1%). AC-08: 25 sealed segments in 22 runs, longest 29 t (<=52), longest Search streak 3 (<=5), 0 on boss floors."
   ],
   "priority": "high",
   "result": {
@@ -35,7 +36,7 @@
     "review": "fail"
   },
   "retry_count": 1,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-045",
   "title": "밸런스 1차: 봇 '희미할 때 쉬지 않음' + lightDim 파급 + 시험 갱신 + 재측정",
   "verification": [

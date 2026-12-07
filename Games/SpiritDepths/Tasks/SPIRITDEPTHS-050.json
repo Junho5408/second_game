@@ -1,0 +1,26 @@
+{
+  "acceptance_criteria": [
+    "IC-16 lists BotRunResult.LightDim, the Aggregate mixed-lightDim ArgumentException, the dim_no_fruit label format, the dim no-rest rule and rule 9 sealed search (A/B, greedy cover, P = D + 3, τ from ArrivalTime, boss floors, rejected Move → Search → Wait) consistent with CONTENT §13.2 and the 045 implementation",
+    "No remaining lightDim 100 in Docs/tech (grep); IC-07 and DATA_STRUCTURE examples say 150; every 045/049 review '계약 갱신 필요' item is addressed or explicitly deferred with reason"
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-049"
+  ],
+  "description": "Sync Docs/tech with SPIRITDEPTHS-045 and SPIRITDEPTHS-049. Source lists: '계약 갱신 필요' items 1-7 in /home/user/second_game/.claude/worktrees/agent-a6a6301254508b85f/Games/SpiritDepths/Reports/review/SPIRITDEPTHS-045.md (on branch worktree-agent-a6a6301254508b85f, not yet merged; implementation in that worktree's Core/Bot/ReferenceBot.cs, BotRunResult.cs, BalanceReport.cs, BotRunner.cs) and items 1-4 in Games/SpiritDepths/Reports/review/SPIRITDEPTHS-049.md (+ its round-2 additions). Spec source: CONTENT_SPECS §13.2 rule 9 (봉인 탐색, boss-floor paragraph, rejected Move → Search → Wait), §13.3 lightDim 150, FEATURE_SPECS F-025 AC-05..AC-08. Also: IC-07 LightChangedEvent lightDim 100 → 150 (INTERFACE_CONTRACTS ~:588), DATA_STRUCTURE balance.json example lightDim 150 (~:293), IC-16 '봇 결정성·상태' paragraph (bot reads World.Now and FloorState.ArrivalTime; A/spots/D/P recomputed per decision, no state in fields), Decide comment/Validate exceptions, ARCHITECTURE §14 row(s) for 045/049, and AD-68 (Sim budget normalisation owned by QA). Docs only; describe the implemented behaviour, flag any spec/impl mismatch instead of guessing.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/tech/"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-050",
+  "title": "계약 동기화 10: 045 봇 표면(LightDim·Aggregate·라벨·희미 규칙)·049 9번 봉인 탐색·lightDim 150",
+  "verification": [
+    "review"
+  ]
+}

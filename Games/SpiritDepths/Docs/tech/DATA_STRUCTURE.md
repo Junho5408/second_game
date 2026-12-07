@@ -300,7 +300,10 @@
   "recruitBase": 20, "recruitHpFactorTenths": 6, "recruitStatusBonus": 15, "recruitLevelPenalty": 10, "recruitMin": 5, "recruitMax": 95,
   "respawnMinWalk": 10 } }
 ```
-- **기준 봇(IC-16)도 읽는 키(045·049)**: `lightDim`(3번 열매·희미 규칙, `BotRunResult.LightDim`으로 보고서 이름에 나옴), `searchRadius`(9번 봉인 탐색의 덮기 반경 — R-025 `Search` 범위와 같은 키라 함께 움직인다), `stabPct`(1번 봇 점수). 이 값을 바꾸면 CONTENT §13.2 9번 "수치 한계"(k·P 유도)와 F-025 AC-07 기대 열이 함께 바뀐다.
+- **기준 봇(IC-16)도 읽는 키(045·049)** — 바꿀 때 함께 움직이는 것:
+  - `searchRadius`: 9번 봉인 탐색의 덮기 반경(R-025 `Search` 범위와 같은 키) → 찾기 지점 수 k·D·P, CONTENT §13.2 9번 "수치 한계"(k·P 유도)와 F-025 AC-07 기대 명령 열.
+  - `lightDim`: 3번(열매 먹기)·희미 규칙의 기준, `BotRunner`의 "희미 + 열매 없음" 기록 → F-025 AC-05의 경계 사례(150/151), `BotRunResult.LightDim`과 `dim_no_fruit_rate` 이름. 봉인 탐색·AC-07과는 무관.
+  - `stabPct`: 1번 기술 배우기의 봇 점수(같은 속성 피해 기술의 S)만.
 - 키 집합은 위와 **정확히 같아야** 한다(빠짐·추가 = 오류). 되살림 HP%는 여기 두지 않는다 — `items.json`의 `revival_lamp.params.hpPct`(DS-5) 하나만(같은 값을 두 곳에 두지 않음, 리뷰 002 W-02). Core 규칙 코드는 이 값을 `db.Balance.Get("key")`로 읽고 리터럴로 쓰지 않는다(CODING_CONVENTION). 명령 기본 비용(1.0·2.0·0)은 GAME_RULES 명령 표에서 오는 규칙 상수라 코드 상수(`RuleCosts`)다.
 
 ## DS-15 `guides.json` (CONTENT §12)

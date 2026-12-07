@@ -27,8 +27,12 @@
     "Games/SpiritDepths/Unity/Assets/Game/Core/Ai/AiActions.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Core/Content/ContentValidator.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Core/Map/DistanceField.cs",
-    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/",
-    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/"
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Query/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Ai/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Content/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Map/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Support/"
   ],
   "notes": [],
   "priority": "medium",

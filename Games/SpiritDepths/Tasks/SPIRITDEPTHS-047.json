@@ -38,7 +38,7 @@
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-047",
   "title": "P14·P15 후속: 모달 아래 타이틀 클릭·HUD 기술 버튼 조준·가방 아이콘 색·코어 직선 도우미",
   "verification": [

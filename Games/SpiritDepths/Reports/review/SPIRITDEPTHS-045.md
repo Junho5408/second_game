@@ -1,3 +1,99 @@
+# Review round 2 — SPIRITDEPTHS-045 (fix round 1: R-1, R-2, §13.2 9번 봉인 탐색, AC-07/AC-08)
+
+- Reviewer: code-reviewer
+- Branch: worktree-agent-a6a6301254508b85f
+- Diff reviewed: a5f0ccf..HEAD (cb81c69, 60b0e89)
+- Specs: CONTENT_SPECS §13.2 9번 (봉인 탐색 1–6, 보장, 수치 한계, 보스 층), §13.4 049. FEATURE_SPECS F-025 AC-06, AC-07, AC-08.
+
+## Result: **APPROVED_WITH_WARNINGS**
+
+The production code follows §13.2 9번 봉인 탐색 step by step. The pre-review cross-checked it against an independent implementation of rule 9 on 20,000 random rooms, every decision of the 14 K-1 runs, and boss floors 5/10, with 0 mismatches. R-1 and R-2 are fixed as requested. K-1 is resolved: Qa013BotPolicySimTests passes, and AC-08 (a)(b)(c) are asserted with the spec's bounds (5 / 10 hasted, 52 turns), which are not loosened.
+
+What is left are four test-strength gaps (W-1..W-4). None of them hides a defect in the current code. All are in `Tests/`, which the QA pass may edit, so I send them to QA instead of starting another developer round. **W-1 and W-2 are required before COMPLETED.** QA adds them in its pass.
+
+## Verification run by the reviewer
+
+| Command | Result |
+|---|---|
+| `python3 studio/scripts/check_scope.py SpiritDepths SPIRITDEPTHS-045` | OK |
+| `bash studio/scripts/verify_core.sh SpiritDepths` | PASS, 3246/3246 (55 s) |
+| `python3 studio/scripts/check_meta.py Games/SpiritDepths/Unity` | OK |
+| `dotnet test --no-build --filter "TestCategory=Sim&(FullyQualifiedName~BotSimTests.F025_AC01_AC03_AC06\|FullyQualifiedName~Qa013BotPolicySimTests)"` | 3/3 pass, 3.1 min. AC-06 AllPass: win rate by starter 33.3 / 32.6 / 44.3, light 0 10.7%, dim + no fruit 28.0% (label "(150)"), boss-1 win 74.7%, boss-2 Lv 14.0, boss-2 light 204.5, frostbun floor-3 death share 22.1%. These equal the developer's numbers and the CONTENT §13.4 049 column. AC-08: 25 sealed segments in 22 runs (133 decisions, 0 on boss floors), longest segment 29 turns (≤ 52), longest Search streak 3 (≤ 5), k max 4, P max 10. |
+
+As instructed, I did not run the full Sim category. "50/50, 17m21s" comes from the developer's note. The Sim budget belongs to the QA pass (AD-68).
+
+## Production code (`Core/Bot/ReferenceBot.cs`)
+
+- `FallbackDecision` (:333-364): the target search is unchanged (walk-nearest frontier, (y,x) ties, else stairs). A target with no valid step → `Search`, or `Wait` if Search is rejected. No target → `SealedSearch`. This matches the 9번 text and step 6.
+- `SealedSearch` (:376-417):
+  - A = the hero's cell plus every cell the rule-9 walk reaches (step 1).
+  - B = cells outside A, next to A, remembered or visible, and a wall or hidden secret door (step 2).
+  - The greedy cover keeps the first cell in (y,x) order on ties (`n > best`), and the spots are sorted in (y,x) order (step 3).
+  - D is measured over all (A cell, spot) pairs within A, and P = D + 3 (step 4).
+  - τ = `(Now − ArrivalTime).FloorTurns` is floor of the difference, and m = floor(τ/P) mod k (step 5).
+  - On the spot or k = 0 → Search; else a step toward the spot, and a rejected Move → Search → Wait (step 6).
+  - The bot keeps no state, and scratch fields are rebuilt on each call.
+- Null safety and performance: this path runs only when rule 9 has no target. Allocation is O(W·H), and the cover is O(|A|·|B|·k). Even on a boss arena (A 223, k 8) the cost per decision is negligible.
+- Core still has no `UnityEngine`, and no new dependency was added.
+
+## Tests (fix round)
+
+- R-1: `BotSimTests.F025_AC01_AC03_AC06_…` asserts `summary.AllPass` and lists any off-target metrics. The class doc is updated. Fixed.
+- R-2: `BotRunTests.BotRunner_FillsLightDimFromTheBalanceData_AndTheLabelShowsIt` runs the real `BotRunner.Run` with lightDim 150 and with lightDim 120 (`DbWith`), and checks the label for "(120)". Fixed.
+- AC-07 (a)(b)(c) are exact command@time sequences, identical to the FEATURE_SPECS text. Further tests cover the memoryless property (a new bot each decision), a rejected Move → Search (icebound), and the oracle's own plan for the AC-07 room (A 32, B 28, S_0/S_1, D 5, P 8).
+- The changed tests follow the new rule and are not weakened:
+  - `Rule9_NothingToDoAndNoPath_…` is now two assertions: Move(NE) toward S_0 (3,1), then Search on it.
+  - The no-ally test moved the hero onto the spot.
+  - Qa013Recorder frostbun#20 → #82, because the new rule rescued #20. The premise asserts are kept.
+  - `maxSearch ≤ 2` was replaced by AC-08 (a) with the spec's bound 5. This is the spec's new value, not a loosening: the rule now Searches on purpose at most ⌈P/2⌉ times.
+
+## Pre-review findings (re-checked)
+
+### W-1 (medium, required — QA): nothing pins τ = floor of the difference with a fractional arrival time (pre-review spec-1, **agreed**)
+- Location: `Tests/EditMode/Core/Bot/ReferenceBotTests.cs:179-187` (`SealedRoom`) and :242 (AC-07 c). Production line: `Core/Bot/ReferenceBot.cs:413`.
+- Problem: every AC-07 scenario uses a whole arrival time (0 or 8). With a whole arrival time, floor(now − arrival) = floor(now) − arrival, so the mutant `w.Now.FloorTurns - w.Floor.ArrivalTime.FloorTurns` passes every non-Sim test. The pre-review measured 125/125 on the Bot/Qa013 filter. The 900 runs contain no fractional sealed state, and the oracle (`Qa013Fixtures.cs:697`) uses the same correct formula, so the Sim cannot catch it either. The fractional case can happen in play: GameTime counts quarter turns, and 신속 makes Search cost 1.0.
+- Impact: a later refactor could break step 5 without any test failing.
+- Fix: add a non-Sim case: `B().RoomKnown(13,4).Wall((9,1),(9,3),(9,4)).SecretDoor((9,2)).Stairs(12,2).Light(500).Time(8.5).Spawning(0, 0.75)` with the hero sparknut Lv1 at (3,2). Assert the premises now 8.5 and arrival 0.75. Then assert `Decide == "Search()"`: τ = floor(7.75) = 7, so S_0, which is the hero's own cell. The mutant gives τ 8 → S_1 → Move(E). Optionally add the mirror case with the hero at (6,2), expecting a Move toward (3,2). This is correct per the spec. I checked the arithmetic.
+
+### W-2 (medium, required — QA): the stairs-target branch of rule 9 lost its only fast guard, and the oracle does not check the non-sealed rule-9 direction (pre-review oracle-1, **agreed**)
+- Location: `Tests/EditMode/Core/Bot/ReferenceBotTests.cs:769` (`Rule9_OnlyTheStairsBehindARevealedTrap_WalksTowardThem`). `Tests/EditMode/Core/Qa/Qa013Fixtures.cs:422` (`Mismatch` accepts R7-9→R9 unchecked) and :636 (`PlanRule9` returns without the target).
+- Problem: I confirmed by hand that if the bot ignores the stairs target, the sealed search takes over. With the trap at (3,1) and the hero at (1,1), S_0 = (3,1) lies east of the hero, so the test still sees Move(E). Before this change the same mutant fell back to Search in place, and the test failed. The oracle checks only the sealed plan. When rule 9 has a target, it accepts any Move or Search.
+- Impact: a regression in the target choice of rule 9 (frontier or stairs) is caught only by accident, through AC-08 (a) streaks in the 900-run Sim.
+- Fix: (1) make :769 discriminating. Put the trap at (7,1) and the hero at (6,1), and expect Move(E). By hand: the mutant's spots are S_0 = (3,1) and S_1 = (7,1), τ 0 gives the goal (3,1), so the mutant answers Move(W). (2) In the Qa013 oracle, have `PlanRule9` also return the non-sealed target (the walk-nearest frontier with (y,x) ties, else the stairs) and its distance field. Then require either a Move one rule-9 step closer, or Search/Wait only when no valid shortening Move exists. This can share code with W-3.
+
+### W-3 (low, QA): the oracle does not check the sealed Move's tie-break (pre-review oracle-2, **agreed**)
+- Location: `Qa013Fixtures.cs:732-737` (`SealedMismatch`, Move branch).
+- Problem: the oracle accepts any shortening Move. The "한 칸 다가가기" rule adds smallest d² to the target, then the fixed direction order. Only AC-07's Move(E) (not NE/SE) pins the d² case for rule 9.
+- Impact: small. The bot uses the shared `MovementRules.Approach`, which has its own tests.
+- Fix: in the `stepExists` loop, keep the best candidate (minimal d², then the fixed direction order from GAME_RULES) and require `c.Dir` to equal it. Apply the same check in the non-sealed check from W-2.
+
+### W-4 (low, QA): nothing proves the AC-08 checker can report a violation (pre-review oracle-3, **agreed**)
+- Location: `Qa013Fixtures.cs:785-890` (`CloseSearchStreak`, `CloseSegment`, `Ac08Decide`, `Ac08AfterStep`). `Qa013BotPolicySimTests.cs:83`.
+- Problem: the real bot produces 0 violations. A checker regression that makes it lenient would pass every test: for example a bound of 50 instead of 5, `SegExempt` always true, or the revisit set cleared on every Move. I read the checker against AC-08 (normal floors only, no crossing of floors, hasted 10, icebound exempt, slowed/icebound/asleep/dazed segment exemption, a teleport cut, a revisit reset on goal change or teleport, the segment ending at the next decision or at run end) and found no leniency bug today.
+- Fix: add a non-Sim self-test in the existing "the oracle itself is not vacuous" style. Feed crafted decisions or a stub bot (one that Searches in place, and one that walks back and forth to one spot) through the Ac08 state machine. Assert that (a), (b) and (c) are each reported, and that icebound or slowed suppresses (a) or (b). Optionally make the Sim assert > 0 for: segments without exemption, sealed decisions on a goal other than S_0, and revisit-checked Moves.
+
+### Not taken from the pre-review
+None. I agree with all four findings and their severities. I changed only who fixes them, because all four are in QA's file scope.
+
+### Additional observation (info)
+- Thin margins after 049: frostbun win rate is 44.3% against a 46.7% cap, and dim + no fruit is 28.0% against a 25% floor. They are inside their targets. They should be watched in the AD-68 normalisation, as in round 1 W-2.
+- Round 1 W-1 (the wording of AC[0]) and W-3 (the AiStepEquivalence re-baseline was not reproduced) still stand. The Orchestrator should record them.
+
+## 계약 갱신 필요 (architect — architect-owned files are outside 045's scope)
+
+1. IC-16 `BotRunResult`: new public member `int LightDim { get; }`. The internal constructor has a new trailing parameter `int lightDim`.
+2. IC-16 `BalanceReport.Aggregate`: runs with different `LightDim` → `ArgumentException` ("runs measured with different lightDim values").
+3. IC-16 metric `dim_no_fruit_rate`: the Name is `"빛 ≤ 희미함 기준(<lightDim>) + 열매 없음 차례가 있었던 런 비율"`.
+4. IC-16 ReferenceBot rule paragraph ("샘 규칙"): add the dim rule from §13.2 '희미할 때 쉬지 않음' (F-025 AC-05).
+5. INTERFACE_CONTRACTS.md:588 (`LightChangedEvent`): "Dim(1~`lightDim` 100)" → 150, or "balance.lightDim".
+6. DATA_STRUCTURE.md:293 (balance.json example): `"lightDim": 100` → 150.
+7. **IC-16 rule 9 + 봉인 탐색 (CONTENT §13.2 9번 "계약 동기화")**:
+   - Replace the rule 9 wording "…쪽 `Move`, 그것도 없으면 `Search`" with: a target with no valid first step, or a Move that would be rejected → `Search` (rejected → Wait); no target → 봉인 탐색 (A/B, greedy cover with (y,x) ties, P = D + 3, τ = floor((now − arrival)/1 turn), m = floor(τ/P) mod k).
+   - Add the boss-floor handling: the sealed search is allowed in the arena, with no numeric bounds.
+   - In "봇 결정성·상태", the times used are the current time and the floor arrival time, not only the arrival time.
+
+---
+
 # Review — SPIRITDEPTHS-045 (밸런스 1차: 봇 '희미할 때 쉬지 않음' + lightDim 파급 + 시험 갱신 + 재측정)
 
 - Reviewer: code-reviewer

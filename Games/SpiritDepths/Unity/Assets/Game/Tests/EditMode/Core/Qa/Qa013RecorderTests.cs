@@ -11,9 +11,11 @@ namespace SpiritDepths.Tests.Qa
     /// exact values and cross-checked against QA's own measurement (<see cref="Qa013.Play"/>: light read from the world after
     /// every step, boss entries from floor numbers instead of FloorEntered events). The pinned values were measured at
     /// d6d5365 and re-pinned in SPIRITDEPTHS-045 (043 balance data + the "희미할 때 쉬지 않음" bot rule moved every run; the
-    /// seeds were re-chosen so each test keeps its situation); a content or rule change that moves them is a deliberate
+    /// seeds were re-chosen so each test keeps its situation; the 봉인 탐색 bot rule of SPIRITDEPTHS-049 rescued frostbun#20, the
+    /// only floor-2 dark defeat, so that test moved to frostbun#82 — the only one of the 900 runs that still dies in the dark
+    /// before boss 1, on floor 4); a content or rule change that moves them is a deliberate
     /// re-pin, a Recorder change that moves them is a bug.
-    /// <para>Mutations these kill (review 013 W-5 list): <c>_lightZero = true</c> → no-op (sparknut#120, frostbun#20 expect
+    /// <para>Mutations these kill (review 013 W-5 list): <c>_lightZero = true</c> → no-op (sparknut#120, frostbun#82 expect
     /// true); <c>_dimNoFruit = true</c> → no-op (sparknut#120, frostbun#14 expect true); <c>_boss1Allies = …</c> deleted
     /// (expect 1 / 2); <c>_boss2Allies = …</c> deleted (expect 2 / 1); <c>_boss2Level = level</c> → <c>_boss1Level</c> (expect
     /// 14 &gt; 6, 14 &gt; 7).</para>
@@ -86,13 +88,13 @@ namespace SpiritDepths.Tests.Qa
         }
 
         [Test]
-        public void W5_AFloorTwoDefeatInTheDark_frostbun20()
+        public void W5_ADefeatInTheDarkBeforeBoss1_frostbun82()
         {
-            BotRunResult r = Run(20, "frostbun");
+            BotRunResult r = Run(82, "frostbun");
 
             Assert.AreEqual(RunResult.Defeat, r.Result);
-            Assert.AreEqual(2, r.FloorReached);
-            Assert.AreEqual(2, r.DeathFloor);
+            Assert.AreEqual(4, r.FloorReached);
+            Assert.AreEqual(4, r.DeathFloor);
             Assert.IsTrue(r.LightHitZero);
             Assert.IsTrue(r.DimWithoutFruit);
             Assert.IsFalse(r.ReachedBoss1);

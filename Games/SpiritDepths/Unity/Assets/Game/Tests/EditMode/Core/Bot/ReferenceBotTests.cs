@@ -171,6 +171,109 @@ namespace SpiritDepths.Tests.Bot
             Assert.AreEqual("Travel((9,2))", new ReferenceBot().Decide(b.Build()).ToString(), "120 ≤ lightDim 120");
         }
 
+        // ---- F-025 AC-07: 봉인 탐색 (§13.2 9번, SPIRITDEPTHS-049) ----
+
+        /// <summary>Room*(13,4), Wall((9,1),(9,3),(9,4)), SecretDoor((9,2)), (12,2) = down stairs, sparknut Lv1 full HP at
+        /// <paramref name="x"/>,2, light 500, no wild, no floor item, empty bag, start time = floor arrival time =
+        /// <paramref name="start"/> (F-025 AC-07).</summary>
+        private static GameSession SealedRoom(int x, double start = 0)
+        {
+            ScenarioBuilder b = B().RoomKnown(13, 4).Wall((9, 1), (9, 3), (9, 4)).SecretDoor((9, 2)).Stairs(12, 2).Light(500).Time(start);
+            b.Hero("sparknut", 1, x, 2);
+            GameSession s = b.Build();
+            Assert.AreEqual(GameTime.FromDouble(start), s.World.Floor.ArrivalTime, "premise: start time = floor arrival time");
+            Assert.AreEqual(Bag.Slots, s.World.Bag.FreeSlots, "premise: empty bag");
+            return s;
+        }
+
+        /// <summary>Bot commands with their decision times ("Move(E)@0"), each submitted; a Travel is continued until it stops
+        /// and ends the list. <paramref name="freshBot"/>: a new ReferenceBot for every decision (memoryless — the commands must
+        /// not depend on a bot instance's history).</summary>
+        private static List<string> SealedSequence(GameSession s, bool freshBot = false)
+        {
+            var bot = new ReferenceBot();
+            var seq = new List<string>();
+            for (int i = 0; i < 40; i++)
+            {
+                Command c = (freshBot ? new ReferenceBot() : bot).Decide(s);
+                seq.Add(c + "@" + s.World.Now.AsDouble.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                StepResult r = s.Submit(c);
+                Assert.IsTrue(r.Accepted, c + " → " + r.Reject);
+                while (s.State == SessionState.AutoActive) Assert.IsTrue(s.Continue().Accepted);
+                if (c.Kind == CommandKind.Travel) break;
+            }
+            return seq;
+        }
+
+        private static readonly string[] SealedFromTheWest =
+        {
+            "Move(E)@0", "Move(E)@1", "Search()@2", "Search()@4", "Search()@6", "Move(E)@8", "Move(E)@9", "Move(E)@10",
+            "Search()@11", "Travel((12,2))@13",
+        };
+
+        [Test]
+        public void F025_AC07_a_FromTheWest_SpotS0ThenS1RevealsTheDoorThenTravels()
+        {
+            GameSession s = SealedRoom(1);
+
+            List<string> seq = SealedSequence(s);
+
+            CollectionAssert.AreEqual(SealedFromTheWest, seq, string.Join(" ", seq));
+            Assert.AreEqual(Tile.Door, s.World.Floor.Grid[new Pos(9, 2)], "the Search at time 11 revealed the secret door");
+            Assert.AreEqual(new Pos(12, 2), s.World.Hero.Pos, "the Travel reached the stairs");
+        }
+
+        [Test]
+        public void F025_AC07_b_StartingOnTheDoorSpot_FollowsThePhaseOrder()
+        {
+            GameSession s = SealedRoom(6);
+
+            List<string> seq = SealedSequence(s);
+
+            CollectionAssert.AreEqual(new[]
+            {
+                "Move(W)@0", "Move(W)@1", "Move(W)@2", "Search()@3", "Search()@5", "Search()@7", "Move(E)@9", "Move(E)@10",
+                "Move(E)@11", "Search()@12", "Travel((12,2))@14",
+            }, seq, string.Join(" ", seq));
+            Assert.AreEqual(Tile.Door, s.World.Floor.Grid[new Pos(9, 2)]);
+        }
+
+        [Test]
+        public void F025_AC07_c_TauCountsFromTheFloorArrival()
+        {
+            GameSession s = SealedRoom(1, start: 8);
+
+            List<string> seq = SealedSequence(s);
+
+            var shifted = new List<string>();
+            foreach (string e in SealedFromTheWest)
+            {
+                int at = e.IndexOf('@');
+                shifted.Add(e.Substring(0, at + 1) + (int.Parse(e.Substring(at + 1), System.Globalization.CultureInfo.InvariantCulture) + 8)
+                    .ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+            CollectionAssert.AreEqual(shifted, seq, string.Join(" ", seq));
+        }
+
+        [Test]
+        public void F025_AC07_TheSealedSearchIsMemoryless_AFreshBotEveryDecisionGivesTheSameCommands()
+        {
+            CollectionAssert.AreEqual(SealedFromTheWest, SealedSequence(SealedRoom(1), freshBot: true));
+        }
+
+        [Test]
+        public void F025_AC07_AMoveThatWouldBeRejected_IsASearch()
+        {
+            // §13.2 9번 봉인 탐색 6: the first step exists but the Move would be rejected (꽁꽁, R-003) → Search.
+            ScenarioBuilder b = B().RoomKnown(13, 4).Wall((9, 1), (9, 3), (9, 4)).SecretDoor((9, 2)).Stairs(12, 2).Light(500);
+            b.Hero("sparknut", 1, 1, 2).Status("icebound", 3);
+            GameSession s = b.Build();
+            Assert.AreNotEqual(RejectReason.None, s.World.Rules.CommandHandlers[CommandKind.Move].Validate(s.World, Command.Move(Dir.E)),
+                "premise: the Move east is rejected");
+
+            Assert.AreEqual("Search()", Decide(s));
+        }
+
         private static void Collect(StepResult r, int heroId, List<Pos> visited)
         {
             Assert.IsTrue(r.Accepted, r.Reject.ToString());
@@ -259,8 +362,9 @@ namespace SpiritDepths.Tests.Bot
 
             Assert.AreEqual("SetPartyMode(Fight)", Decide(s));
 
+            // The hero stands on the sealed-search spot (3,1) of the 5×3 room (§13.2 9번 봉인 탐색, k = 1), so rule 9 searches.
             ScenarioBuilder alone = B().RoomKnown(5, 3).Mode(PartyMode.Follow);
-            alone.Hero("sparknut", 1, 1, 2);
+            alone.Hero("sparknut", 1, 3, 1);
             Assert.AreEqual("Search()", Decide(alone.Build()), "no ally: the mode does not matter (F-025 AC-04 starts with the Travel); rule 9");
         }
 
@@ -622,13 +726,18 @@ namespace SpiritDepths.Tests.Bot
         }
 
         [Test]
-        public void Rule9_NothingToDoAndNoPath_Searches()
+        public void Rule9_NothingToDoAndNoPath_SealedSearch_WalksToTheSpotAndSearchesThere()
         {
+            // §13.2 9번 봉인 탐색 (SPIRITDEPTHS-049): no stairs, nothing unexplored, full HP → no rule-9 target. A = the 5×3 room,
+            // B = the 20 wall cells around it (x 0–6, y 0–4). (3,1), (3,2) and (3,3) each cover all 20 within radius 3; the
+            // first in (y, x) order is the spot: S_0 = (3,1), k = 1.
             ScenarioBuilder b = B().RoomKnown(5, 3);
             b.Hero("sparknut", 1, 1, 2);
-            GameSession s = b.Build();
+            Assert.AreEqual("Move(NE)", Decide(b.Build()), "off the spot: one step toward (3,1)");
 
-            Assert.AreEqual("Search()", Decide(s), "no stairs, nothing unexplored, full HP");
+            b = B().RoomKnown(5, 3);
+            b.Hero("sparknut", 1, 3, 1);
+            Assert.AreEqual("Search()", Decide(b.Build()), "on the spot: Search");
         }
 
         /// <summary>Review 013 W-1 (seed 37): a revealed trap in a one-cell corridor cuts Travel off from the unexplored part.

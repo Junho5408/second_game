@@ -25,7 +25,7 @@ namespace SpiritDepths.Tests.Qa
             Assert.AreEqual(0, t.Rejected, who);
             Assert.AreEqual(0, t.FallbackRevisits, who + ": rule 9 walked in a loop");
             Assert.LessOrEqual(t.MaxWaitStreak, 30, who);
-            Assert.LessOrEqual(t.MaxSearchStreak, 2, who);
+            CollectionAssert.IsEmpty(t.Ac08Violations, who + ": F-025 AC-08 (a)(b)(c)");
             Assert.LessOrEqual(t.MaxNoTimeStreak, 10, who);
             Assert.AreNotEqual(RunResult.None, t.Result, who);
         }
@@ -55,6 +55,17 @@ namespace SpiritDepths.Tests.Qa
             // the longest wait streak of the 900 runs since SPIRITDEPTHS-045 (23; puddlit#18 no longer waits)
             Qa013.Trace t = Qa013.Play(120, "frostbun");
             Assert.GreaterOrEqual(t.MaxWaitStreak, 10, "premise: a visible wild the bot cannot reach for a while (rule 5)");
+            AssertFaithful(t);
+        }
+
+        [Test]
+        public void ASealedSecretRoom_puddlit196_IsSearchedOutWithinTheAc08Bounds()
+        {
+            // SPIRITDEPTHS-045: one of the 14 runs that searched in place until light 0 before 봉인 탐색 (§13.2 9번, 049);
+            // floor 2, teleported into a sealed secret room (CONTENT §13.4 049 "퐁당이 #196 … 9턴 만에 나옴").
+            Qa013.Trace t = Qa013.Play(196, "puddlit");
+            Assert.Greater(t.SealedSegments, 0, "premise: a sealed-search segment on a normal floor");
+            Assert.LessOrEqual(t.MaxSealedSegmentTurns, Qa013.SealedSegmentLimitTurns);
             AssertFaithful(t);
         }
 
@@ -95,6 +106,37 @@ namespace SpiritDepths.Tests.Qa
             w.SetLight(150);
             w.Bag.Add("glow_fruit", 1, 20);
             Assert.AreEqual("R3", Qa013.Expected(w), "a fruit: rule 3 eats it first");
+        }
+
+        /// <summary>F-025 AC-07 room: QA's own 봉인 탐색 reading gives A 32, B 28, S_0 (3,2), S_1 (6,2), D 5, P 8, and catches a
+        /// Search off the goal spot, a step away from it, and a Move on it.</summary>
+        [Test]
+        public void Oracle_SealedSearch_Ac07Room_PlanAndWrongCommandsAreCaught()
+        {
+            ScenarioBuilder b = new ScenarioBuilder(Qa013.Db).RoomKnown(13, 4).Wall((9, 1), (9, 3), (9, 4)).SecretDoor((9, 2)).Stairs(12, 2).Light(500);
+            b.Hero("sparknut", 1, 1, 2);
+            World w = b.Build().World;
+
+            Qa013.SealedPlan plan = Qa013.PlanRule9(w);
+            Assert.IsTrue(plan.Sealed);
+            Assert.AreEqual(32, plan.AreaCells);
+            Assert.AreEqual(28, plan.WallCells);
+            CollectionAssert.AreEqual(new[] { new Core.Util.Pos(3, 2), new Core.Util.Pos(6, 2) }, plan.Spots);
+            Assert.AreEqual(5, plan.D);
+            Assert.AreEqual(8, plan.P);
+            Assert.AreEqual(new Core.Util.Pos(3, 2), plan.Goal, "τ 0 → S_0");
+
+            Assert.IsNull(Qa013.SealedMismatch(w, Command.Move(Core.Util.Dir.E), plan));
+            Assert.IsNotNull(Qa013.SealedMismatch(w, Command.Search(), plan), "a Search off the goal spot");
+            Assert.IsNotNull(Qa013.SealedMismatch(w, Command.Move(Core.Util.Dir.W), plan), "a step away from the goal spot");
+            Assert.AreEqual(new ReferenceBot().Decide(GameSession.FromWorld(w)).ToString(), "Move(E)");
+
+            ScenarioBuilder on = new ScenarioBuilder(Qa013.Db).RoomKnown(13, 4).Wall((9, 1), (9, 3), (9, 4)).SecretDoor((9, 2)).Stairs(12, 2).Light(500);
+            on.Hero("sparknut", 1, 3, 2);
+            World w2 = on.Build().World;
+            Qa013.SealedPlan plan2 = Qa013.PlanRule9(w2);
+            Assert.IsNull(Qa013.SealedMismatch(w2, Command.Search(), plan2));
+            Assert.IsNotNull(Qa013.SealedMismatch(w2, Command.Move(Core.Util.Dir.E), plan2), "a Move on the goal spot");
         }
 
         [Test]

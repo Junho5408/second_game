@@ -338,6 +338,21 @@ namespace SpiritDepths.Tests.Bot
             }), "one report = one dim threshold");
         }
 
+        /// <summary>Review 045 R-2: <see cref="BotRunResult.LightDim"/> on the runner path — <c>BotRunner.Run</c> fills it from
+        /// balance.lightDim (150 in the content; 120 in an edited copy), and the report label shows that value.</summary>
+        [Test]
+        public void BotRunner_FillsLightDimFromTheBalanceData_AndTheLabelShowsIt()
+        {
+            BotRunResult real = BotRunner.Run(Db, RuleSetFactory.CreateDefault(), 1, "sparknut", maxTime: 20);
+            Assert.AreEqual(150, Db.Balance.Get("lightDim"), "premise: CONTENT §13.3 lightDim 150");
+            Assert.AreEqual(150, real.LightDim);
+
+            ContentDb edited = SpiritDepths.Tests.Gen.GenFixtures.DbWith("balance", "values.lightDim", "120");
+            BotRunResult r = BotRunner.Run(edited, RuleSetFactory.CreateDefault(), 1, "sparknut", maxTime: 20);
+            Assert.AreEqual(120, r.LightDim);
+            StringAssert.Contains("(120)", BalanceReport.Aggregate(new[] { r }).Find("dim_no_fruit_rate").Name);
+        }
+
         [Test]
         public void BalanceMetric_Formatting()
         {

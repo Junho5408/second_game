@@ -14,7 +14,8 @@ namespace SpiritDepths.Tests.Bot
 {
     /// <summary>
     /// F-025 [Sim] (AD-22: dotnet only, <c>dotnet test … --filter TestCategory=Sim</c>): AC-01 900 runs end inside 15,000,
-    /// AC-02 repeat runs match, AC-03 the §13.1 report (measured and printed — tuning is a later task), and the §11 budgets
+    /// AC-02 repeat runs match, AC-03 the §13.1 report (printed), AC-06 every §13.1 metric inside its target — the completion
+    /// criterion since the first balance pass (SPIRITDEPTHS-043/045: CONTENT §13.4) — and the §11 budgets
     /// (one run ≤ 0.5 s single-threaded on average; 900 runs + aggregation ≤ 3 min on 4 threads — measured and printed, not
     /// asserted: ARCHITECTURE §11). Runs are independent
     /// (each has its own rule set and session); results are kept in seed order whatever thread ran them.
@@ -36,7 +37,7 @@ namespace SpiritDepths.Tests.Bot
         }
 
         [Test]
-        public void F025_AC01_AC03_900RunsEndAndAreReported()
+        public void F025_AC01_AC03_AC06_900RunsEndAndEveryMetricIsOnTarget()
         {
             int n = Starters.Length * SeedsPerStarter;
             var results = new BotRunResult[n];
@@ -62,6 +63,14 @@ namespace SpiritDepths.Tests.Bot
             CollectionAssert.IsEmpty(unfinished, "every run ends (victory or defeat) inside time 15,000");
             Assert.AreEqual(n, summary.Finished);
             Assert.AreEqual(0, rejected, "the bot never submits a command the rules reject (no NotSupported)");
+
+            // F-025 AC-06: every §13.1 metric inside its target (CONTENT §13.1, values recorded in §13.4).
+            var off = new List<string>();
+            foreach (BalanceMetric m in summary.Metrics)
+            {
+                if (!m.Pass) off.Add(m.Id + " (" + m.Name + "): " + m.ValueText + " — target " + m.TargetText + ", samples " + m.Samples);
+            }
+            Assert.IsTrue(summary.AllPass, "F-025 AC-06: §13.1 metrics off target:\n" + string.Join("\n", off));
         }
 
         [Test]

@@ -13,11 +13,13 @@
   "file_scope": [
     "Games/SpiritDepths/Docs/tech/"
   ],
-  "notes": [],
+  "notes": [
+    "Contract sync 10 done: IC-16 (LightDim, Aggregate exception, label, dim rule, rule 9 sealed search, determinism), DS-14 note, ARCHITECTURE 11/AD-68/14.4. lightDim 150 in IC-05/DS-14 already applied by 046 (grep: no lightDim 100). No spec/impl mismatch found."
+  ],
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-050",
   "title": "계약 동기화 10: 045 봇 표면(LightDim·Aggregate·라벨·희미 규칙)·049 9번 봉인 탐색·lightDim 150",
   "verification": [

@@ -17,14 +17,15 @@
     "CONTENT §13.2 rule 9 sealed search + QA bounds (streak<=5, interval<=52), §13.4 049 design measurement + knobs, F-025 AC-07/AC-08",
     "review CHANGES_REQUESTED: R-1 boss-floor scope of sealed-search bounds (AC-08), R-2..R-7 low; IC-16 sync list in Reports/review/SPIRITDEPTHS-049.md",
     "fix round 1: review R-1..R-7 (Reports/review/SPIRITDEPTHS-049.md)",
-    "fix round 1: R-1 (option A, boss floors excluded from bounds/AC-08) .. R-7"
+    "fix round 1: R-1 (option A, boss floors excluded from bounds/AC-08) .. R-7",
+    "review round 2: APPROVED_WITH_WARNINGS (W-1 k<=1 ceil(P/2) claim, W-2 frozen-ally swap exemption, W-3 non-percentage metric wording) — Reports/review/SPIRITDEPTHS-049.md"
   ],
   "priority": "high",
   "result": {
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-049",
   "title": "기준 봇 §13.2 9번: 닫힌 비밀 방에서 Search 반복 해소 (045 QA 실패)",
   "verification": [

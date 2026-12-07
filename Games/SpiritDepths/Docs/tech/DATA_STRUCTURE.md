@@ -9,6 +9,7 @@
 > **SPIRITDEPTHS-012 QA 수정(BUG-1~3)**: DS-20에 숫자 필드마다 허용 범위·근거·검사 여부를 적은 "값 범위" 표를 더했다(디코더가 그대로 검사). 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
 > **SPIRITDEPTHS-012 리뷰 4회차 수정(R-7·R-8)**: DS-20 값 범위에서 `investigateWaits`를 하한만 검사로 바꿨고(R-7), 원칙 3을 이름 붙인 필드로 좁혔고(R-8b), perm 넘침 한계 설명을 고쳤다(R-8c). 플레이 왕복 퍼즈를 원칙 1의 확인 방법으로 적었다.
 > **계약 동기화 8(SPIRITDEPTHS-042)**: 병합된 SPIRITDEPTHS-040(리뷰 040)에서 DS-20 값 범위 `perm`·`override` ≤ 2^20(`MaxStatBoost`), `investigateWaits` ≤ 자기 `next`, `respawnsDone` ≤ 검사 시각 수, 디코더가 거부하는 `pending.item` 규칙, "디코드는 되지만 이어하지 않는 저장"(AD-57), "알려진 한계" 표(041 예정 항목)를 옮겼다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
+> **계약 동기화 9(SPIRITDEPTHS-046)**: 엔진 포화 SPIRITDEPTHS-041(리뷰 041 "계약 갱신 필요" 5, AD-66)에서 DS-20 값 범위 `nextCreatureId`·`creatures[].id`·DECK `draws`·`refills`(동결 쌍)·`creatures[].hp`(≤ 2^30)·`perm` 줄, "nextCreatureId 상한" 근거, "알려진 한계" 표의 처리 열(041 완료)을 고쳤다. 밸런스 기획 SPIRITDEPTHS-043(리뷰 043 W-6)에서 예시 값(DS-2 불씨톨 HP 24·DEF 5, DS-8 1층·sleepPct, DS-10 `room_nest` wilds 1, DS-11 시작 가방·1~4층 보장·열매 가중치, DS-14 `regenPct` 6·`lightDim` 150·`wakePct` 10, glow_fruit 200)과 DS-8 덱 합 규칙의 근거(`ContentValidator.NestAndVaultWilds` = 4 유지)를 맞췄다 — 데이터 파일 자체는 SPIRITDEPTHS-044. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
 
 ## DS-0 공통 규칙 (모든 콘텐츠 파일)
 
@@ -51,7 +52,7 @@
   "species": [
     {
       "id": "sparknut", "name": "불씨톨", "element": "fire", "stage": "first", "evolvesTo": "hearthtail",
-      "base": { "hp": 20, "atk": 7, "def": 4, "agi": 6 },
+      "base": { "hp": 24, "atk": 7, "def": 5, "agi": 6 },
       "growth": { "hp": 4.0, "atk": 1.5, "def": 0.9, "agi": 0.6 },
       "speed": "normal", "fleeThreshold": null, "recruitable": true, "starter": true,
       "learnset": [ { "level": 1, "move": "spark_flick" }, { "level": 3, "move": "cinder_nip" }, { "level": 5, "move": "hearth_glow" } ]
@@ -154,7 +155,7 @@
   "version": 1,
   "items": [
     { "id": "glow_fruit", "name": "빛열매", "category": "fruit", "unidentified": false, "stackMax": 20,
-      "description": "빛을 300 채워요.", "params": { "light": 300 } },
+      "description": "빛을 200 채워요.", "params": { "light": 200 } },
     { "id": "dew_heal", "name": "회복 이슬", "category": "dew", "unidentified": true, "stackMax": 20,
       "description": "HP를 크게 회복하고 그을음을 씻어 내요.", "params": { "healPct": 60 } }
   ]
@@ -163,7 +164,7 @@
 
 | `category` | 아이템(정확히 이 수) | `params` |
 |---|---|---|
-| `fruit` | glow_fruit {light: 300}, small_glow_fruit {light: 150} | |
+| `fruit` | glow_fruit {light: 200}(SPIRITDEPTHS-043, 이전 300), small_glow_fruit {light: 150} | |
 | `ribbon` | bond_ribbon {} | |
 | `special` | revival_lamp {hpPct: 50} — 되살림 HP%의 **유일한 출처**(`LampReviver`가 읽음, balance에는 없음, AD-29) | |
 | `knot` | sturdy_knot {def: 3}, nimble_knot {agi: 3}, resonance_knot {stab: 150} | |
@@ -196,7 +197,7 @@
 
 ```json
 { "version": 1, "floors": [
-  { "floor": 1, "region": "moss", "kind": "normal", "normalRooms": 5, "initialWilds": 4, "levelMin": 1, "levelMax": 2,
+  { "floor": 1, "region": "moss", "kind": "normal", "normalRooms": 5, "initialWilds": 2, "levelMin": 1, "levelMax": 1,
     "traps": 1, "randomItemsMin": 3, "randomItemsMax": 4, "specialRooms": 1, "secretRoomPct": 0, "sleepPct": 70,
     "spawnDeck": [ { "id": "frostcap", "weight": 3 }, { "id": "diverbug", "weight": 1 }, { "id": "clodpup", "weight": 3 },
                    { "id": "staticfluff", "weight": 1 }, { "id": "@unchosen1", "weight": 1 }, { "id": "@unchosen2", "weight": 1 } ] },
@@ -204,8 +205,8 @@
 ```
 
 - 10행, `floor` 1..10 순서. `kind` boss = 5·10층(그 행은 `floor`, `region`, `kind`, `boss`만).
-- `spawnDeck`: §7.1 표의 가중치 > 0인 열만, **표의 열 순서**(frostcap, diverbug, clodpup, staticfluff, foxfire, flickfinch, cairnhound, stormjelly, @unchosen1, @unchosen2). `@unchosen1/2` = 고르지 않은 스타터 두 종을 스타터 순서로(예: 퐁당이 런 → sparknut, frostbun). 종은 보스 아님. 덱 합 > 초기 야생 + 둥지 3 + 보물방 1.
-- `sleepPct`: 초기 야생 자는 중 비율(R-017: 1층 70, 그 밖 60). `secretRoomPct`: §7(1층 0, 그 밖 35).
+- `spawnDeck`: §7.1 표의 가중치 > 0인 열만, **표의 열 순서**(frostcap, diverbug, clodpup, staticfluff, foxfire, flickfinch, cairnhound, stormjelly, @unchosen1, @unchosen2). `@unchosen1/2` = 고르지 않은 스타터 두 종을 스타터 순서로(예: 퐁당이 런 → sparknut, frostbun). 종은 보스 아님. **덱 합 > 초기 야생 + 4**(`ContentValidator.NestAndVaultWilds` = 4). 이유: 층 생성은 출현 덱에서 초기 야생 → 둥지 야생(`room_nest.wilds`) → 보물방 지킴이(`room_vault.guardians` 1) 순으로 뽑는데(F-012), 그동안 덱이 다시 채워지지 않아야 F-012 AC-07("남은 카드 = 덱 크기 − 생성 야생 수")과 "같은 층에 같은 종이 카드 수보다 많이 나오지 않음"이 성립한다. 4 = 둥지 최대 3 + 보물방 1 — SPIRITDEPTHS-043 뒤 `room_nest.wilds`는 1이라 실제 필요는 +2지만, 043이 시험한 둥지 1~3 범위 전체에서 데이터만 바꿔도 검증기를 고치지 않게 **보수적 상한 4를 유지**한다(043 값으로 모든 층 통과, 9층 여유 1). 둥지를 3보다 크게 하거나 특수 방 야생이 늘면 이 상수를 함께 바꾼다.
+- `sleepPct`: 초기 야생 자는 중 비율(R-017, CONTENT §7: 1층 70, 2~4층 60, 6~9층 30 — 6~9층은 SPIRITDEPTHS-043). 둥지·보물방 야생은 비율과 무관하게 언제나 자는 중. `secretRoomPct`: §7(1층 0, 그 밖 35).
 
 ## DS-9 `regions.json` (CONTENT §7.2, §5.4)
 
@@ -229,7 +230,7 @@
     { "id": "room_pond",    "name": "물웅덩이 방", "kind": "normal", "params": { "minPct": 30, "maxPct": 50 } },
     { "id": "room_ash",     "name": "잿더미 방", "kind": "normal",  "params": {} },
     { "id": "room_shrine",  "name": "샘터",      "kind": "special", "params": {} },
-    { "id": "room_nest",    "name": "둥지",      "kind": "special", "params": { "wilds": 3, "items": 1, "levelBonus": 0 } },
+    { "id": "room_nest",    "name": "둥지",      "kind": "special", "params": { "wilds": 1, "items": 1, "levelBonus": 0 } },
     { "id": "room_vault",   "name": "보물방",    "kind": "special", "params": { "items": 2, "guardians": 1, "levelBonus": 1 } },
     { "id": "room_secret",  "name": "비밀 방",   "kind": "secret",  "params": { "items": 1, "extraKnotPct": 30 } } ],
   "specialDeck": [ { "id": "room_shrine", "weight": 3 }, { "id": "room_nest", "weight": 3 }, { "id": "room_vault", "weight": 2 } ],
@@ -242,17 +243,17 @@
 
 ```json
 { "version": 1,
-  "categoryDeck": [ { "id": "dew", "weight": 6 }, { "id": "charm", "weight": 5 }, { "id": "fruit", "weight": 2 }, { "id": "ribbon", "weight": 1 }, { "id": "knot", "weight": 1 } ],
+  "categoryDeck": [ { "id": "dew", "weight": 6 }, { "id": "charm", "weight": 5 }, { "id": "fruit", "weight": 1 }, { "id": "ribbon", "weight": 1 }, { "id": "knot", "weight": 1 } ],
   "kindDecks": [
     { "category": "dew", "kinds": [ { "id": "dew_heal", "weight": 4 }, { "id": "dew_cleanse", "weight": 2 }, { "id": "dew_haste", "weight": 2 },
                                     { "id": "dew_insight", "weight": 1 }, { "id": "dew_cinder", "weight": 2 }, { "id": "dew_slumber", "weight": 2 } ] },
     { "category": "charm", "kinds": [ … ] }, { "category": "fruit", "kinds": [ … ] }, { "category": "ribbon", "kinds": [ … ] }, { "category": "knot", "kinds": [ … ] } ],
   "guarantees": [
-    { "floors": [1, 2, 3, 4], "items": [ { "item": "dew_sturdy", "count": 2 }, { "item": "charm_temper", "count": 3 }, { "item": "bond_ribbon", "count": 2 } ] },
-    { "floors": [6, 7, 8, 9], "items": [ … 같은 구성 … ] } ],
+    { "floors": [1, 2, 3, 4], "items": [ { "item": "bond_ribbon", "count": 2 } ] },
+    { "floors": [6, 7, 8, 9], "items": [ { "item": "dew_sturdy", "count": 2 }, { "item": "charm_temper", "count": 3 }, { "item": "bond_ribbon", "count": 2 } ] } ],
   "floorFruit": "glow_fruit",
   "lamp": { "item": "revival_lamp", "floors": [2, 3, 4, 6, 7, 8] },
-  "startBag": [ { "item": "bond_ribbon", "count": 1 }, { "item": "small_glow_fruit", "count": 1 } ],
+  "startBag": [ { "item": "bond_ribbon", "count": 1 }, { "item": "small_glow_fruit", "count": 1 }, { "item": "dew_sturdy", "count": 2 }, { "item": "charm_temper", "count": 3 } ],
   "dropChancePct": 10 }
 ```
 - 생성 덱과 드롭 덱은 **이 한 구성**으로 각각 따로 만든다(R-024). `categoryDeck`의 모든 분류에 `kindDecks`가 정확히 하나, 종류는 그 분류의 아이템.
@@ -289,11 +290,11 @@
 ```json
 { "version": 1, "values": {
   "wildHpPct": 75, "wildAtkPct": 70, "respawnInterval": 60,
-  "regenInterval": 10, "regenPct": 5, "restMaxTurns": 200,
-  "lightMax": 500, "lightStart": 500, "lightDim": 100, "lightOutHpInterval": 5,
+  "regenInterval": 10, "regenPct": 6, "restMaxTurns": 200,
+  "lightMax": 500, "lightStart": 500, "lightDim": 150, "lightOutHpInterval": 5,
   "sightRadiusSq": 72, "bagSlots": 16, "throwRange": 5, "searchRadius": 3, "manualDiscoverPct": 25, "hiddenTrapPct": 60,
   "waterAgiBonus": 3, "hitMin": 20, "hitMax": 100, "hitAgiFactor": 3, "varianceMin": 90, "varianceMax": 110,
-  "stabPct": 125, "wakePct": 30, "investigateWaits": 3, "traitFleeTurns": 8, "focusUnseenTurns": 5,
+  "stabPct": 125, "wakePct": 10, "investigateWaits": 3, "traitFleeTurns": 8, "focusUnseenTurns": 5,
   "allyHealHpPct": 40, "allyFollowDistance": 2, "followTargetRange": 3, "buffRange": 3,
   "recruitBase": 20, "recruitHpFactorTenths": 6, "recruitStatusBonus": 15, "recruitLevelPenalty": 10, "recruitMin": 5, "recruitMax": 95,
   "respawnMinWalk": 10 } }
@@ -315,7 +316,7 @@
 | 수 | 종 16(보스 2, 스타터 3), 기술 31, 상태 11, 아이템 20, 함정 4, 이름 풀 8·8, 층 10, 지역 2, 방 종류 9, 보스 2, 가이드 12 |
 | 진화 | `first` → `second` 1:1, 같은 속성, 진화 레벨 = `evolveLevel` |
 | 속성 면역 | elements ↔ statuses 양방향 |
-| 덱 | 모든 가중치 ≥ 1, 합 > 0. 출현 덱 합 > 초기 야생 + 4 |
+| 덱 | 모든 가중치 ≥ 1, 합 > 0. 출현 덱 합 > 초기 야생 + 4(둥지 최대 3 + 보물방 1의 보수적 상한 — 근거 DS-8) |
 | 보스 지도 | DS-12 모양 규칙, `B` 칸 = 보스 시작, `<` = 입구 |
 | 균형 상수 | DS-14 키 집합 |
 | 행동 ID | (`ValidateBehaviours`, 등록된 뒤) 기술 효과 `type`, 아이템 ID(효과), 상태 ID, 함정 ID, 방 종류 ID, 보스 `script` |
@@ -434,7 +435,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 | `run.maxFloor` | 0..floors.json 층 수, 층이 있으면 ≥ `floor.number` | 층에 들어갈 때 도착 층으로 올린다. 층은 1..10. 빈 월드는 0 | 검사 |
 | `now` | ≥ 0 | 시각은 0에서 시작하고 TurnEngine은 앞으로만 간다(R-002, `CreateBlank` Now = 0) | 하한만 검사. **상한 검사 안 함**: 시간으로 런을 끝내는 규칙이 없다(재출현 야생의 드롭으로 열매·회복을 계속 얻을 수 있어 런 길이에 증명된 상한이 없음). int 끝은 `GameTime`의 checked 덧셈이 던지는 엔진 한계다. 실제 플레이도 같은 곳에서 멈춘다 |
 | `timeEventsDoneAt` | 0..`now`. 진행 중 런(층·주인공 있음, result none)이면 그 뒤 첫 시간 사건(다음 정수 턴과 `ITimePhase.NextTime` 중 이른 것) ≥ `now` | TurnEngine은 시간 사건을 같거나 늦은 시각의 행동보다 먼저 처리한다. 어기면 불러온 뒤 첫 Advance가 "time event before now"를 던진다 | 검사(`RuleSet.TimePhases`의 `NextTime`을 물어봄 — 조회만, 규칙 실행 없음) |
-| `nextCreatureId` | 1..2^30(1073741824), 모든 생물 Id보다 큼 | 계수기는 1에서 시작해 늘기만 한다. 상한 근거는 아래 "nextCreatureId 상한" | 검사 |
+| `nextCreatureId` | 1..2^30(1073741824, `WorldDecoder.MaxNextCreatureId` = `World.MaxNextCreatureId`), 모든 생물 Id보다 큼 | 계수기는 1에서 시작해 늘기만 하고 **2^30에서 멈춘다**(`World.AddCreature`가 null, SPIRITDEPTHS-041·AD-66). 상한 근거는 아래 "nextCreatureId 상한" | 검사. 상한의 저장도 플레이 뒤 다시 저장된다 |
 | `light` | 0..max(`lightMax`, `lightStart`) | `SurvivalRules.AddLight`가 0..lightMax로 자르고, 감소는 0에서 멈춘다. 시작값은 lightStart다(R-011) | 검사 |
 | `lastHeroTarget`·`party.focus`·`learnQueue[].member` | 1..`nextCreatureId`−1 | 위 "디코더가 거부하는 값"(R-6) | 검사 |
 | `party.hero`·`party.allies[]` | `creatures`의 주인공·동료 Id | `RestoreParty` | 검사 |
@@ -442,7 +443,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 | `bag[].count` | 1..그 아이템의 `stackMax` | `Bag.Add`는 stackMax를 넘기지 않는다(R-023). 시작 가방도 `Add`를 쓴다 | 검사 |
 | DECK `cards[][1]` weight | ≥ 1 | 콘텐츠 덱 가중치(덱은 저장된 카드 목록으로 다시 만든다) | 하한만 검사. **상한 검사 안 함**: 저장값을 콘텐츠 덱과 대조하지 않는다(시험 덱 `MakeDeck`은 콘텐츠와 다른 무게를 쓴다). 무게 합의 넘침은 `Deck` 생성자의 checked 덧셈이 잡는다 |
 | DECK `cards[][2]` remaining | 0..weight, 합 ≥ 1 | `Deck.Draw`는 비면 바로 다시 채운다(AD-04) | 검사(`Deck.Restore`) |
-| DECK `draws`·`refills` | ≥ 0, **draws = refills × 크기 + (크기 − 남은 카드 합)** | `Deck.Draw`: 한 번에 한 장씩, 비면 채우고 refills + 1. 다른 코드는 계수를 바꾸지 않는다(`Clone`은 복사) | 검사. 상한 검사 안 함: 재출현 덱은 시간이 흐르는 만큼 뽑는다 |
+| DECK `draws`·`refills` | ≥ 0, **draws = refills × 크기 + (크기 − 남은 카드 합)**, 또는 **동결 쌍** draws = int.MaxValue·refills = int.MaxValue / 크기(남은 카드 합은 아무 값) | `Deck.Draw`: 한 번에 한 장씩, 비면 채우고 refills + 1. `DrawCount`가 `Deck.MaxDrawCount`(int.MaxValue)에 닿으면 두 계수기가 함께 멈추고 뽑기는 계속된다(SPIRITDEPTHS-041·AD-66). 다른 코드는 계수를 바꾸지 않는다(`Clone`은 복사) | 검사(internal `Deck.CountersMatch` — 디코더와 엔진이 같은 규칙). 따로 상한은 없다: 재출현 덱은 시간이 흐르는 만큼 뽑고, 포화로 int를 넘지 않는다 |
 | `gen.guarantees[].bundle` | 0..묶음 수−1 | item_decks.json bundles 인덱스 | 검사 |
 | `gen.guarantees[].remaining` | 0..그 묶음에서 그 아이템 count의 합 | `RunSetup`이 합으로 시작하고 `FloorAttempt`는 줄이기만 한다 | 검사 |
 | `gen.lampFloor` | 0 또는 `lamp.floors` 중 하나 | `RunSetup`이 lamp.floors에서 고른다. 0 = 고르지 않은 월드(빈 월드) | 검사 |
@@ -454,12 +455,12 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 | `floor.respawnsDone` | 0..(`floor.arrivalTime`을 정수로 올린 a 뒤 `timeEventsDoneAt`까지의 재출현 검사 시각 a + k·`respawnInterval`(k ≥ 1)의 수) = max(0, ⌊(⌊timeEventsDoneAt⌋턴 − a턴) / respawnInterval⌋) | `RespawnPhase`는 검사 시각마다 많아야 1을 더하고, 검사 시각은 그 시간 사건이 돈 뒤(≤ `timeEventsDoneAt`)에만 센다(리뷰 012 W-8) | 검사(SPIRITDEPTHS-040). 상한이 플레이와 함께 자라므로 상한의 저장도 플레이 뒤 다시 저장된다(`EditedSaveHardeningTests.W8_RespawnsDoneAtItsDecoderLimit_PlaysThroughARespawnAndIsSavedAgain`). int 넘침 없음 |
 | `floor.diagnostics.attempts`·`secretExtraKnots` | ≥ 0 | 생성기 진단값 | 하한만 검사 |
 | `floor.diagnostics` 나머지(`rooms[]` x·y·w·h, `deckDraws[][1]`, `placements[]` x·y) | — | 생성기 진단값이다. 규칙은 읽지 않고 Sim 보고만 읽는다 | **검사 안 함**(어떤 값이든 플레이에 영향 없음) |
-| `creatures[].id` | 1.., 오름차순, < `nextCreatureId` | `AddCreature` | 검사 |
+| `creatures[].id` | 1.., 오름차순, < `nextCreatureId` | `AddCreature` | 검사 — 생물을 만들기 **전에** 본다(리뷰 041 R-1). 그래서 디코더의 `AddCreature`가 한도에서 null을 돌려주는 일은 없다(이중 가드로 그래도 `Corrupt`) |
 | `creatures[].level` | 1..**레벨 상한** = max(`maxLevel`, floors.json 가장 큰 `levelMax` + 가장 큰 방 `levelBonus`, 보스 `displayLevel`, 소환 효과 `level`). 지금 콘텐츠로 20 | 파티원: `GrowthRules`는 maxLevel에서 멈추고, 영입은 min(Lv, 주인공 Lv). 야생: `SpawnRules.CreateWild` 호출자(층 범위·둥지·보물방·보스·소환) | 검사(BUG-1) |
 | `creatures[].exp` | 0..need(level)−1 (need(L) = mul × (L + add)) | `GrowthRules.GiveExp`는 need에 닿으면 레벨을 올린다. 동료 상한은 need − 1, maxLevel이면 0. 영입·야생은 0 | 검사 |
-| `creatures[].hp` | ≥ 0 | 피해는 0에서 멈춘다 | 하한만 검사. **상한 검사 안 함**: 최대 HP가 줄어도 코드는 HP를 깎지 않는다. 예: R-005 4~6단계의 매듭 해제(`ItemRules.Unequip`)·지형·상태 끝. 그래서 HP > 최대 HP가 생길 수 있다. 시험 훅 `override`도 HP를 자유롭게 둔다. int 끝 근처 hp의 넘침 위험은 아래 "알려진 한계"(SPIRITDEPTHS-041이 hp ≤ 2^30 엔진 한계와 디코더 상한을 넣을 예정) |
+| `creatures[].hp` | 0..2^30(`WorldDecoder.MaxSavedHp` = `World.HpLimit`) | 피해는 0에서 멈춘다. HP를 올리는 엔진 경로(레벨업·진화·`dew_sturdy`·영입의 비율 HP)는 `World.HpLimit`에서 포화하고(`World.SaturatingAdd`, SPIRITDEPTHS-041·AD-66), 회복은 최대 HP에서 멈추고, `GrowthRules.SetLevel`은 long으로 계산해 1..새 최대 HP로 자른다(IC-10d). 최대 HP가 줄어도 코드는 HP를 깎지 않는다. 예: R-005 4~6단계의 매듭 해제(`ItemRules.Unequip`)·지형·상태 끝. 그래서 HP > 최대 HP가 생길 수 있다(최대 HP와는 대조하지 않음). 시험 훅 `override`도 HP를 자유롭게 둔다. hp% 계산 중 영입(`RecruitRules`)·`Targeting.HpPct`는 long이라 상한의 HP도 넘치지 않는다. **AI `AiActions.HpPct`는 아직 아니다**: long으로 나눈 뒤 int로 바꿀 때 자르지 않아 HP가 최대 HP보다 아주 큰 편집된 저장(예: hp 2^30, 최대 HP 20)에서 값이 넘친다 — 같은 자르기를 SPIRITDEPTHS-047이 넣는다(그때까지 편집된 저장만의 남은 위험, 아래 "알려진 한계") | 검사(SPIRITDEPTHS-041). 상한의 저장도 플레이 뒤 다시 저장된다 |
 | `creatures[].next` | ≥ `now` | 위 R-2 | 하한만 검사. **상한 검사 안 함**: 행동 비용과 상태 배율의 곱에 상한을 증명할 수 없다. 시각 비교에만 쓴다 |
-| `creatures[].perm[]` | 0..2^20(1048576, `WorldDecoder.MaxStatBoost`) | 더하기만 한다(`dew_sturdy` maxHp, `charm_temper` atk·def — R-014). 그 아이템은 무작위 덱에 없다(item_decks 보장 이슬 2+2·부적 3+3, 흙어미 보상 이슬 1) — 한 런의 합법 값은 HP 30·ATK 6·DEF 6 이하. 상한은 **엔진 한계**다: 1단계 ≤ ~10^3, 4~6단계 더하기, 7단계 곱 ≤ 156%(강화 130 × 보스 페이즈 120)로 능력치 < 1.7·10^6 — `StatPipeline`의 `checked((int)…)`, `HitRules`의 `checked(power + atk)`·long 분자, `GrowthRules.SetLevel`의 `newMax × pct`가 10배 이상 여유로 int/long 안 | 검사(SPIRITDEPTHS-040, 리뷰 012 R-8c). 상한의 perm으로 싸워도 넘치지 않는다(`R8c_FightingAtThePermAndOverrideLimitNeverOverflows`). 상한의 perm에 단련·튼튼을 더한 뒤 다시 저장되는지는 아직 아니다 — 아래 "알려진 한계"(041) |
+| `creatures[].perm[]` | 0..2^20(1048576, `WorldDecoder.MaxStatBoost`) | 더하기만 하고 `World.MaxStatBoost`(2^20)에서 포화한다(`dew_sturdy` maxHp, `charm_temper` atk·def — R-014, SPIRITDEPTHS-041·AD-66). 그 아이템은 무작위 덱에 없다(시작 가방 이슬 2·부적 3 + 6~9층 보장 이슬 2·부적 3 + 흙어미 보상 이슬 1 — SPIRITDEPTHS-043 뒤 item_decks, 런 합계는 그대로 이슬 5·부적 6) — 한 런의 합법 값은 HP 30·ATK 6·DEF 6 이하. 상한은 **엔진 한계**다: 1단계 ≤ ~10^3, 4~6단계 더하기, 7단계 곱 ≤ 156%(강화 130 × 보스 페이즈 120)로 능력치 < 1.7·10^6 — `StatPipeline`의 `checked((int)…)`, `HitRules`의 `checked(power + atk)`·long 분자, `GrowthRules.SetLevel`의 `newMax × pct`가 10배 이상 여유로 int/long 안 | 검사(SPIRITDEPTHS-040, 리뷰 012 R-8c). 상한의 perm으로 싸워도 넘치지 않는다(`R8c_FightingAtThePermAndOverrideLimitNeverOverflows`). 상한의 perm에 단련·튼튼을 더해도 2^20에서 멈춰 다시 저장된다(SPIRITDEPTHS-041) |
 | `creatures[].cooldowns[][1]` readyAt | > `now` | `WorldJson`은 아직 돌고 있는(> now) 재사용 대기만 쓴다 | 하한 검사. **상한 검사 안 함**: 시험 훅(`ScenarioBuilder.Cooldown`)은 기술의 cooldown보다 긴 값을 쓴다(QA 012 기준 저장의 mound_quake 20턴 > 5턴). 시각 비교에만 쓴다 |
 | `creatures[].statuses[].at` | 0..`now` | `StatusRules.Apply`가 `w.Now`로 적용·재시작한다 | 검사 |
 | `creatures[].statuses[].dur` | 0..(int.MaxValue − at) / 4 | 엔진은 시간 단계마다 `EndsAt = at + dur턴`을 checked로 계산한다. 넘치면 엔진이 던진다(엔진 한계) | 검사. 콘텐츠의 가장 긴 지속은 상한으로 쓰지 않는다(시험 훅이 임의 턴을 씀) |
@@ -475,20 +476,20 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
   - 생물 생성은 게임 시각으로 제한된다. 재출현은 respawnInterval(60턴)마다 하나, 소환은 cooldown이 있는 기술 사용마다 effect.max(burrow_call: 15턴마다 2)이고, 생성되는 층은 최대 10개다.
   - 게임 시각은 int.MaxValue Quarters(약 5.4억 턴)에서 끝난다.
   - 그래서 지금 콘텐츠의 런이 나눠 주는 Id는 1억 개에 못 미친다.
-  - int 범위의 나머지 절반은 여유다. 어느 한 단계도 이 여유를 다 쓰지 못한다(`World.AddCreature`의 계수기에는 넘침 보호가 없다 — 넘치면 음수 Id가 생기고 다음 저장이 `Corrupt`가 된다). 편집된 저장이 상한 2^30에서 시작하면 생물이 하나만 생겨도 다음 저장이 `Corrupt`다 — 아래 "알려진 한계"(041).
+  - int 범위의 나머지 절반은 여유다. 엔진도 같은 값에서 멈춘다(SPIRITDEPTHS-041·AD-66): internal `World.MaxNextCreatureId` = 2^30에서 `World.AddCreature`는 **null**을 돌려주고 아무것도 더하지 않는다(예외 없음, 주인공 둘째 생성의 `InvalidOperationException`은 그대로). 호출자(IC-07 `AddCreature`): 층 생성(`SpawnRules.CreateWild` null → 그 야생 없음, 보스 층은 보스 없음 — 수용), 재출현(덱·굴림은 하고 생물만 건너뜀, `respawnsDone`은 셈), 소환(남은 소환을 멈춤), 시험 훅 `SessionTestHooks.Spawn`(`InvalidOperationException`), 디코더(`Corrupt`). 그래서 상한 2^30의 편집된 저장도 플레이 뒤 다시 저장된다.
   - 콘텐츠의 생성 속도가 크게 바뀌면(cooldown 0인 소환 등) 이 근거를 다시 봐야 한다.
-- **알려진 한계(편집된 저장만의 남은 위험 — 정상 플레이에는 영향 없음)**: 원칙 1 때문에 디코더 상한은 엔진이 만들 수 있는 값보다 넓다. 그래서 **상한에 있는(또는 상한 근처의) 편집된 저장은 불러와지지만, 플레이하면 엔진이 상한을 넘기거나 int를 넘칠 수 있다.** 넘으면 다음 저장이 `Corrupt`가 되거나 단계가 예외를 낸다. 엔진 포화(상한에서 멈춤)는 **SPIRITDEPTHS-041**(낮은 우선순위, 예정)이 맡는다 — DECISIONS 2026-12-06 "040 수용 기준 W-8을 좁힘".
+- **알려진 한계(편집된 저장만 — 정상 플레이에는 영향 없음)**: 원칙 1 때문에 디코더 상한은 엔진이 만들 수 있는 값보다 넓다. 상한에 있는(또는 상한 근처의) 편집된 저장이 플레이 뒤 다시 저장되도록 **SPIRITDEPTHS-041**이 엔진 포화(상한에서 멈춤, AD-66)를 넣었다 — DECISIONS 2026-12-06 "040 수용 기준 W-8을 좁힘". 아래 표의 `nextCreatureId`·DECK·`perm` 줄은 닫혔고, `hp` 줄은 AI hp% 하나가 SPIRITDEPTHS-047까지 남았고, 마지막 줄은 수용된 남은 위험이다.
 
 | 값 | 지금 | 남은 위험 | 처리 |
 |---|---|---|---|
-| `nextCreatureId` | 디코더 1..2^30. `World.AddCreature`는 계수기를 보호하지 않는다 | 2^30 근처의 저장에서 생물이 생기면(재출현·소환·층 생성) 계수기가 2^30을 넘어 다음 저장이 `Corrupt`. 2^31에서는 음수 Id | **041**: `AddCreature`가 `WorldDecoder.MaxNextCreatureId`에서 멈춤(새 생물 없음, 예외 없음) |
-| DECK `draws`·`refills` | 디코더는 계수 불변식만 보고 상한 없음 | int 끝 근처의 저장에서 `Deck.Draw`가 계속되면 `++`가 넘쳐 불변식이 깨지고 다음 저장이 `Corrupt`(또는 checked 산술 예외) | **041**: `Deck`의 계수기가 int 안·디코더 규칙 안에서 포화 |
-| `perm[]` | 디코더 ≤ 2^20(040) — 능력치 산술은 넘치지 않음 | 2^20의 perm에 `charm_temper`·`dew_sturdy`를 더하면 2^20을 넘어 다음 저장이 `Corrupt` | **041**: 그 두 효과가 `MaxStatBoost`에서 포화 |
-| `hp` | 디코더 하한만(위 표) | int 끝 근처의 `hp`에서 `Heal`의 `hp + amount`와 `GrowthRules.SetLevel`의 `hp × 100`이 넘친다(리뷰 040 W-3) | **041**: hp 엔진 한계(회복·레벨업·진화·`SetLevel`이 2^30에서 포화)와 디코더 상한 hp ≤ 2^30 |
+| `nextCreatureId` | 디코더 1..2^30, 엔진 `World.MaxNextCreatureId` = 2^30에서 `AddCreature` null | (닫힘) 한도의 저장에서는 새 생물이 생기지 않는다. 보스 층에 처음 내려가면 보스 없음 — 수용(편집된 저장만) | **완료(SPIRITDEPTHS-041, AD-66)** |
+| DECK `draws`·`refills` | 디코더 계수 불변식 또는 동결 쌍(`Deck.CountersMatch`) | (닫힘) `DrawCount`가 int.MaxValue에서 두 계수기가 함께 멈추고 뽑기는 계속 | **완료(SPIRITDEPTHS-041, AD-66)** |
+| `perm[]` | 디코더 ≤ 2^20, `charm_temper`·`dew_sturdy`가 `World.MaxStatBoost`에서 포화 | (닫힘) | **완료(SPIRITDEPTHS-041, AD-66)** |
+| `hp` | 디코더 0..2^30(`MaxSavedHp`), 레벨업·진화·`dew_sturdy`·영입이 `World.HpLimit`에서 포화, `SetLevel`은 1..새 최대 HP(IC-10d), 영입·`Targeting`의 hp%는 long | 남음 하나: AI `AiActions.HpPct`가 int로 바꿀 때 자르지 않아 HP가 최대 HP보다 아주 큰 편집된 저장에서 hp%가 넘친다(AI 판단이 어긋날 수 있음) | 포화·디코더 상한 **완료(SPIRITDEPTHS-041, AD-66)**. AI hp% 자르기는 **SPIRITDEPTHS-047** |
 | `TurnEngine` 걸음 한도 | 없음. `ContinueRun`이 주인공 차례 ≤ now + 64턴·강제 대기 ≤ 64로 `Start`의 따라잡기를 묶는다(AD-57) | 따라잡기 자체가 새 강제 대기를 걸거나, 이어한 뒤의 한 단계가 아주 길 수 있음(예: 거의 죽지 않는 생물끼리의 긴 싸움) — 편집된 값 조합에서만 | 작업 없음(수용). 엔진 쪽 한도가 필요해지면 Orchestrator가 새 작업을 연다 |
 
 - 디코더 상한을 넓히거나 좁힐 때는 이 표와 위 "값 범위" 표를 함께 고치고, Sim 저장 퍼즈(`SaveRangeFuzzSimTests`, `Qa012SaveFuzzSimTests`)가 통과해야 한다.
-- 041이 끝나면 다음 계약 동기화가 위 "값 범위" 표의 `nextCreatureId`·DECK·`perm`·`hp` 줄(포화 근거·`hp` 상한)과 이 표의 "처리" 열을 고친다.
+- 새 엔진 한계를 더할 때는 `World`의 internal 상수(AD-66)에 두고 디코더 상한이 그것을 가리키게 한다(원칙 1: 디코더 상한 ≥ 엔진이 만드는 값, 같으면 상한의 저장도 다시 저장된다).
 
 타일 글자: `#` Wall · `.` Floor · `+` Door · `"` TallGrass · `,` ShortGrass · `~` Water · `<` StairsUp · `>` StairsDown · `S` SecretDoor(숨김) · `*` Spring · `o` SpringDry · `:` Ash.
 

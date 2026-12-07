@@ -1,0 +1,34 @@
+{
+  "acceptance_criteria": [
+    "CONTENT_SPECS §13.2 rule 9 defines a deterministic memoryless behaviour for a hero with no reachable frontier/stairs (sealed area) that reaches any hidden secret door adjacent to the reachable area in a bounded number of turns, with fixed tie-breaks, using only saved world state",
+    "The Search-streak bound the bot must meet is stated as a number with its derivation (for the QA assertion), and the treatment of §13.4 measured values after the change is stated",
+    "No other §13.2 rule changes; wording consistent with GAME_RULES Search and IC-16"
+  ],
+  "agent": "game-designer",
+  "base_commit": "82491c3ff0cfc08a3b6f03b8294db310019b2084",
+  "deliverables": [],
+  "dependencies": [],
+  "description": "045 report open issue 1: in 14/900 BalanceReport runs (frostbun 20,61,239; puddlit 61,85,99,140,158,196,200,229,239; sparknut 200,242 — seeds 1-300) the hero ends up in a sealed secret room (mostly after rule 6 reads an unidentified teleport charm; 2 runs without a jump). Rule 9 has no frontier/stairs target, so it Searches in place; Search only reveals within distance 3 and the secret door is farther (e.g. puddlit#196 f2 hero (30,27), door (30,21)), so the bot searches until light 0 and dies (longest streak 508, puddlit#140 f9). QA assertion Qa013BotPolicySimTests 'no Search loop' maxSearch<=2 fails. Decide a deterministic, memoryless (bot sees only saved world state, IC-16) §13.2 rule 9 change so the bot reaches the secret door (e.g. walk to remembered floor cells so every wall cell of the reachable area is within Search range in a fixed order, using only saved state), define the Search-streak bound the QA test should assert (keep it a real bound; justify the number), and say how §13.4 numbers are treated (developer re-measures in the 045 fix; if any metric leaves its target, give the knob). Update CONTENT_SPECS §13.2 (and FEATURE_SPECS F-025 AC if an AC changes). Read GAME_RULES Search/secret-door rules and IC-16 first.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/design/CONTENT_SPECS.md",
+    "Games/SpiritDepths/Docs/design/FEATURE_SPECS.md"
+  ],
+  "notes": [
+    "CONTENT §13.2 rule 9 sealed search + QA bounds (streak<=5, interval<=52), §13.4 049 design measurement + knobs, F-025 AC-07/AC-08",
+    "review CHANGES_REQUESTED: R-1 boss-floor scope of sealed-search bounds (AC-08), R-2..R-7 low; IC-16 sync list in Reports/review/SPIRITDEPTHS-049.md",
+    "fix round 1: review R-1..R-7 (Reports/review/SPIRITDEPTHS-049.md)",
+    "fix round 1: R-1 (option A, boss floors excluded from bounds/AC-08) .. R-7",
+    "review round 2: APPROVED_WITH_WARNINGS (W-1 k<=1 ceil(P/2) claim, W-2 frozen-ally swap exemption, W-3 non-percentage metric wording) — Reports/review/SPIRITDEPTHS-049.md"
+  ],
+  "priority": "high",
+  "result": {
+    "review": "pass"
+  },
+  "retry_count": 1,
+  "status": "COMPLETED",
+  "task_id": "SPIRITDEPTHS-049",
+  "title": "기준 봇 §13.2 9번: 닫힌 비밀 방에서 Search 반복 해소 (045 QA 실패)",
+  "verification": [
+    "review"
+  ]
+}

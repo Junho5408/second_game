@@ -35,7 +35,7 @@ namespace SpiritDepths.Tests.Rules.Items
         // ---------------------------------------------------------------- revival lamp
 
         /// <summary>F-001 AC-06: F-001 AC-05 with a revival lamp and the hero slowed 4 → after the same attack the run goes on,
-        /// HP 10 (= floor(20 × 50 / 100)), no slow, no lamp.</summary>
+        /// HP 12 (= floor(24 × 50 / 100)), no slow, no lamp.</summary>
         [Test]
         public void F001_AC06_TheLampRevivesTheHeroAtHalfHpWithoutBadStatuses()
         {
@@ -54,10 +54,10 @@ namespace SpiritDepths.Tests.Rules.Items
             Assert.AreEqual(0, w.Bag.Count("revival_lamp"));
             Assert.IsFalse(w.Hero.HasStatus("slowed"));
             CreatureRevivedEvent revived = Of<CreatureRevivedEvent>(r.Events).Single();
-            Assert.AreEqual(10, revived.HpAfter);
+            Assert.AreEqual(12, revived.HpAfter);
             HpChangedEvent hp = Of<HpChangedEvent>(r.Events).Single(e => e.Cause == HpCause.Revive);
-            Assert.AreEqual(10, hp.HpAfter);
-            Assert.AreEqual(10, hp.Delta);
+            Assert.AreEqual(12, hp.HpAfter);
+            Assert.AreEqual(12, hp.Delta);
             List<EventKind> kinds = RuleKinds(r.Events);
             int revive = kinds.IndexOf(EventKind.CreatureRevived);
             Assert.AreEqual(EventKind.HpChanged, kinds[revive - 1], "HpChanged(Revive) → CreatureRevived");
@@ -77,7 +77,7 @@ namespace SpiritDepths.Tests.Rules.Items
 
             Assert.AreEqual(RunResult.None, s.World.Run.Result);
             Assert.IsNull(s.World.Run.DeathCause);
-            Assert.AreEqual(10, s.World.Hero.Hp);
+            Assert.AreEqual(12, s.World.Hero.Hp, "floor(24 × 50 / 100)");
             Assert.AreEqual(0, Of<RunEndedEvent>(r.Events).Count);
             Assert.AreEqual(SessionState.AwaitingCommand, s.State);
         }
@@ -92,7 +92,7 @@ namespace SpiritDepths.Tests.Rules.Items
             StepResult r = s.Submit(Command.Move(Dir.E));
 
             Assert.AreEqual(RunResult.None, s.World.Run.Result);
-            Assert.AreEqual(10, s.World.Hero.Hp);
+            Assert.AreEqual(12, s.World.Hero.Hp, "floor(24 × 50 / 100)");
             Assert.AreEqual(1, s.World.Bag.Count("revival_lamp"), "one lamp per faint");
             Assert.AreEqual(0, Of<RunEndedEvent>(r.Events).Count);
         }
@@ -109,7 +109,7 @@ namespace SpiritDepths.Tests.Rules.Items
             s.World.Hero.Hp = 0; // as Combat leaves it before asking the reviver
 
             Assert.IsTrue(new LampReviver().TryRevive(s.World, s.World.Hero));
-            Assert.AreEqual(6, s.World.Hero.Hp, "floor(20 × 30 / 100)");
+            Assert.AreEqual(7, s.World.Hero.Hp, "floor(24 × 30 / 100)");
         }
 
         [Test]

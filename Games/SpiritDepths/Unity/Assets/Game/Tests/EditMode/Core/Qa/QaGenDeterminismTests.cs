@@ -143,7 +143,14 @@ namespace SpiritDepths.Tests.Qa
         {
             GameSession s = GameSession.NewRun(Db, 5, "sparknut", QaGen.Rules());
             World w = s.World;
+            // Floor 1 has only 2 initial wilds since SPIRITDEPTHS-043 (respawns stop once 2 are alive, R-021), so the respawned
+            // wilds are removed again after each check to keep the floor-1 deck and progress rolls going (4 respawns as before).
             foreach (Creature c in QaGen.Wilds(w)) s.Testing.Remove(c.Id);
+            for (int t = 61; t < 250; t += 60)
+            {
+                s.Testing.WaitUntil(t);
+                foreach (Creature c in QaGen.Wilds(w)) s.Testing.Remove(c.Id);
+            }
             s.Testing.WaitUntil(250);
             Assert.IsTrue(w.Floor.RespawnsDone >= 4, "respawns happened on floor 1: " + w.Floor.RespawnsDone);
             w.Hero.Pos = w.Floor.StairsDown.Value;

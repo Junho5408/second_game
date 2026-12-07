@@ -4,7 +4,7 @@ namespace SpiritDepths.Runtime.UI
 {
     /// <summary>
     /// Colours of the code-built skin (cave night: deep blue panels, pale text, warm gold accents). Immutable values only.
-    /// F-024 light gauge: normal blue "spirit light", ≤ 100 dark yellow, 0 red track.
+    /// F-024 light gauge: normal blue "spirit light", ≤ balance.lightDim (150) dark yellow, 0 red track.
     /// </summary>
     public static class UiPalette
     {

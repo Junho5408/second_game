@@ -186,7 +186,7 @@ namespace SpiritDepths.Tests.Rules.Traps
             StepResult r = s.Submit(Command.Move(Dir.E));
 
             Assert.AreEqual(new Pos(8, 1), s.World.Hero.Pos);
-            Assert.AreEqual(20, s.World.Hero.Hp);
+            Assert.AreEqual(24, s.World.Hero.Hp, "the spring fills sparknut Lv1 to its max HP 24 (CONTENT §2)");
             Assert.AreEqual(Tile.SpringDry, s.World.Floor.Grid[new Pos(8, 1)]);
             Assert.AreEqual(1, Of<HpChangedEvent>(r.Events).Count(e => e.Cause == HpCause.Shrine));
         }

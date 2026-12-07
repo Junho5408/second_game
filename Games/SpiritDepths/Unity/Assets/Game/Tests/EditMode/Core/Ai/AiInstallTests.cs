@@ -72,7 +72,7 @@ namespace SpiritDepths.Tests.Ai
 
         [TestCase(2u)]
         [TestCase(3u)]
-        [TestCase(5u)]
+        [TestCase(17u)] // seed 5 (SPIRITDEPTHS-044 data: 2 floor-1 wilds, 70 % asleep) never moved a wild in 300 steps
         public void R001_SameSeedSameCommands_SameStateWithTheAiActing(uint seed)
         {
             GameSession a = GameSession.NewRun(AiFixtures.Db, seed, "frostbun");

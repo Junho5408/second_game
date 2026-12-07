@@ -62,13 +62,14 @@ namespace SpiritDepths.Tests.Gen
         }
 
         [Test]
-        public void F015_AC05_FirstFifteenGenerationCategoryDrawsAreOneFullDeck()
+        public void F015_AC05_FirstFourteenGenerationCategoryDrawsAreOneFullDeck()
         {
+            // F-015 AC-05 (SPIRITDEPTHS-043): fruit weight 1 → one full deck is 14 draws.
             World w = SetUpWorld(1, "sparknut");
             Deck deck = w.Gen.GenDecks.Category.Clone();
             var rng = new RngStream(StreamKind.Gen, Seeds.Create(1, StreamKind.Gen, 1, 0));
             var counts = new Dictionary<string, int>();
-            for (int i = 0; i < 15; i++)
+            for (int i = 0; i < 14; i++)
             {
                 string c = deck.Draw(rng);
                 counts.TryGetValue(c, out int n);
@@ -77,10 +78,10 @@ namespace SpiritDepths.Tests.Gen
 
             Assert.AreEqual(6, counts["dew"]);
             Assert.AreEqual(5, counts["charm"]);
-            Assert.AreEqual(2, counts["fruit"]);
+            Assert.AreEqual(1, counts["fruit"]);
             Assert.AreEqual(1, counts["ribbon"]);
             Assert.AreEqual(1, counts["knot"]);
-            Assert.AreEqual(15, deck.Remaining, "refilled right after the 15th draw (AD-04)");
+            Assert.AreEqual(14, deck.Remaining, "refilled right after the 14th draw (AD-04)");
         }
 
         [Test]
@@ -94,21 +95,22 @@ namespace SpiritDepths.Tests.Gen
             Assert.AreEqual(8, g.TrapDecks["moss"].Size);
             Assert.AreEqual(9, g.TrapDecks["kiln"].Size);
             Assert.AreEqual(8, g.SpecialRoomDeck.Size);
-            Assert.AreEqual(15, g.GenDecks.Category.Size);
+            Assert.AreEqual(14, g.GenDecks.Category.Size);
             Assert.AreEqual(13, g.GenDecks.Kinds[ItemCategory.Dew].Size);
             Assert.AreEqual(3, g.GenDecks.Kinds[ItemCategory.Knot].Size);
-            for (int b = 0; b < 2; b++)
-            {
-                Assert.AreEqual(2, g.GuaranteeRemaining[b + ":dew_sturdy"]);
-                Assert.AreEqual(3, g.GuaranteeRemaining[b + ":charm_temper"]);
-                Assert.AreEqual(2, g.GuaranteeRemaining[b + ":bond_ribbon"]);
-            }
-            Assert.AreEqual(6, g.GuaranteeRemaining.Count);
+            // §9 (SPIRITDEPTHS-043): bundle 0 (floors 1–4) = bond_ribbon 2 only; bundle 1 (floors 6–9) unchanged.
+            Assert.AreEqual(2, g.GuaranteeRemaining["0:bond_ribbon"]);
+            Assert.IsFalse(g.GuaranteeRemaining.ContainsKey("0:dew_sturdy"));
+            Assert.IsFalse(g.GuaranteeRemaining.ContainsKey("0:charm_temper"));
+            Assert.AreEqual(2, g.GuaranteeRemaining["1:dew_sturdy"]);
+            Assert.AreEqual(3, g.GuaranteeRemaining["1:charm_temper"]);
+            Assert.AreEqual(2, g.GuaranteeRemaining["1:bond_ribbon"]);
+            Assert.AreEqual(4, g.GuaranteeRemaining.Count);
             CollectionAssert.Contains(new[] { 2, 3, 4, 6, 7, 8 }, g.LampFloor);
             Assert.IsFalse(g.LampPlaced);
             Assert.AreNotSame(g.GenDecks, w.DropDecks, "R-024: drop decks are separate decks");
             Assert.AreNotSame(g.GenDecks.Category, w.DropDecks.Category);
-            Assert.AreEqual(15, w.DropDecks.Category.Size);
+            Assert.AreEqual(14, w.DropDecks.Category.Size);
             Assert.AreEqual(0, w.DropDecks.Category.DrawCount);
         }
 

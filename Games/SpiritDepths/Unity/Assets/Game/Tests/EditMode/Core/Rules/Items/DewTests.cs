@@ -39,7 +39,8 @@ namespace SpiritDepths.Tests.Rules.Items
         public void F013_AC05_SturdyDewAddsSixMaxHpForGood()
         {
             var b = Builder().Room(9, 9).Bag("dew_sturdy", 1);
-            PutSpec hero = b.Hero("sparknut", 6, 1, 1).Hp(30);
+            // AC-05 needs max HP 40: sparknut Lv5 (24 + 4.0 × 4) since the SPIRITDEPTHS-043 base HP 24 (Lv6 is now 44).
+            PutSpec hero = b.Hero("sparknut", 5, 1, 1).Hp(30);
             GameSession s = b.Build();
             Assert.AreEqual(40, s.World.Hero.MaxHp);
 
@@ -52,7 +53,7 @@ namespace SpiritDepths.Tests.Rules.Items
             Assert.AreEqual(46, e.MaxHp);
             Assert.AreEqual(HpCause.Dew, e.Cause);
 
-            s.Testing.GiveExp(hero.Id, 35); // Lv 7 → evolves (F-007 AC-06: max HP 51 without the dew)
+            s.Testing.GiveExp(hero.Id, 65); // Lv 5 → 7 (F-007 AC-07) → evolves (F-007 AC-06: max HP 51 without the dew)
             Assert.AreEqual(7, s.World.Hero.Level);
             Assert.AreEqual(57, s.World.Hero.MaxHp, "51 + 6");
         }

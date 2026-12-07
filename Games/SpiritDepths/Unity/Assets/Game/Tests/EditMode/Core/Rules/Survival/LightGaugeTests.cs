@@ -19,7 +19,8 @@ namespace SpiritDepths.Tests.Rules.Survival
         // ---------------------------------------------------------------- new run / per turn
 
         /// <summary>F-001 AC-01 (light / bag part): a new run starts with light 500 and the bag {bond ribbon 1, small glow
-        /// fruit 1}. The other AC-01 items are checked by the P07 test F001_AC01_Part.</summary>
+        /// fruit 1, sturdy dew 2 (unidentified), tempering charm 3 (unidentified)} in that slot order (CONTENT §9 start bag,
+        /// SPIRITDEPTHS-043). The other AC-01 items are checked by the P07 test F001_AC01_Part.</summary>
         [Test]
         public void F001_AC01_Part_NewRunStartsWithLight500AndRibbonPlusSmallGlowFruit()
         {
@@ -28,7 +29,13 @@ namespace SpiritDepths.Tests.Rules.Survival
             Assert.AreEqual(500, w.Light);
             Assert.AreEqual(1, w.Bag.Count("bond_ribbon"));
             Assert.AreEqual(1, w.Bag.Count("small_glow_fruit"));
-            Assert.AreEqual(Bag.Slots - 2, w.Bag.FreeSlots, "nothing else in the bag");
+            Assert.AreEqual(2, w.Bag.Count("dew_sturdy"));
+            Assert.AreEqual(3, w.Bag.Count("charm_temper"));
+            string[] order = { "bond_ribbon", "small_glow_fruit", "dew_sturdy", "charm_temper" };
+            for (int i = 0; i < order.Length; i++) Assert.AreEqual(order[i], w.Bag[i].ItemId, "slot " + i);
+            Assert.IsFalse(w.Identify.IsIdentified("dew_sturdy"), "the start-bag dew is unidentified (R-023)");
+            Assert.IsFalse(w.Identify.IsIdentified("charm_temper"), "the start-bag charm is unidentified (R-023)");
+            Assert.AreEqual(Bag.Slots - 4, w.Bag.FreeSlots, "nothing else in the bag");
         }
 
         [Test]
@@ -50,7 +57,7 @@ namespace SpiritDepths.Tests.Rules.Survival
         public void F016_AC02_LightOutCostsOneHpEveryFiveTurnsAndStopsRegen()
         {
             var b = Builder().Room(5, 5).Light(0);
-            b.Hero("sparknut", 1, 1, 1).Hp(10);
+            b.Hero("sparknut", 1, 1, 1).Stats(20, null, null, null).Hp(10); // AC-02: max HP 20 (sparknut Lv1 is 24 since 043)
             GameSession s = b.Build();
 
             int[] expected = { 10, 10, 10, 10, 9, 9, 9, 9, 9, 8, 8, 8, 8, 8, 7 };
@@ -91,20 +98,21 @@ namespace SpiritDepths.Tests.Rules.Survival
         [Test]
         public void LightChangedReportsTheBandAndCrossesOnlyAtTheBoundaries()
         {
-            var b = Builder().Room(5, 5).Light(102);
+            // lightDim 150 (R-011, SPIRITDEPTHS-043).
+            var b = Builder().Room(5, 5).Light(152);
             b.Hero("sparknut", 1, 1, 1);
             GameSession s = b.Build();
 
             List<LightChangedEvent> a = Of<LightChangedEvent>(s.Testing.Repeat(Command.Wait(), 3).Events);
 
             Assert.AreEqual(3, a.Count);
-            Assert.AreEqual(101, a[0].Value);
+            Assert.AreEqual(151, a[0].Value);
             Assert.AreEqual(LightBand.Normal, a[0].Band);
             Assert.IsFalse(a[0].Crossed);
-            Assert.AreEqual(100, a[1].Value);
+            Assert.AreEqual(150, a[1].Value);
             Assert.AreEqual(LightBand.Dim, a[1].Band);
-            Assert.IsTrue(a[1].Crossed, "101 → 100 crosses into dim");
-            Assert.AreEqual(99, a[2].Value);
+            Assert.IsTrue(a[1].Crossed, "151 → 150 crosses into dim");
+            Assert.AreEqual(149, a[2].Value);
             Assert.IsFalse(a[2].Crossed);
         }
 
@@ -139,7 +147,7 @@ namespace SpiritDepths.Tests.Rules.Survival
 
             Assert.AreEqual(GameTime.FromTurns(5), s.World.Now);
             Assert.AreEqual(0, s.World.Light);
-            Assert.AreEqual(19, s.World.Hero.Hp);
+            Assert.AreEqual(23, s.World.Hero.Hp, "sparknut Lv1 max 24 − 1");
             Assert.AreEqual(HpCause.Light, Of<HpChangedEvent>(r.Events)[0].Cause);
         }
 
@@ -170,10 +178,13 @@ namespace SpiritDepths.Tests.Rules.Survival
 
         // ---------------------------------------------------------------- glow fruits (F-013 AC-03)
 
-        [TestCase("glow_fruit", 200, 500)]
+        // F-013 AC-03 (glow fruit +200 since SPIRITDEPTHS-043): 200 → 400, 400 → 500 (cut), small 450 → 500, small 100 → 250,
+        // 100 → 300.
+        [TestCase("glow_fruit", 200, 400)]
+        [TestCase("glow_fruit", 400, 500)]
         [TestCase("small_glow_fruit", 450, 500)]
         [TestCase("small_glow_fruit", 100, 250)]
-        [TestCase("glow_fruit", 100, 400)]
+        [TestCase("glow_fruit", 100, 300)]
         public void F013_AC03_GlowFruitsAddLightCutAt500(string fruit, int light, int expected)
         {
             var b = Builder().Room(9, 9).Light(light).Bag(fruit, 1);
@@ -217,22 +228,22 @@ namespace SpiritDepths.Tests.Rules.Survival
             AssertRejected(s, Command.UseItem(0, TargetRef.At(new Pos(2, 1))), RejectReason.InvalidItemTarget);
             StepResult r = s.Submit(Command.UseItem(0, TargetRef.Creature(hero.Id)));
             Assert.IsTrue(r.Accepted);
-            Assert.AreEqual(400, Of<LightChangedEvent>(r.Events)[0].Value);
+            Assert.AreEqual(300, Of<LightChangedEvent>(r.Events)[0].Value, "100 + glow fruit 200");
         }
 
         // ---------------------------------------------------------------- automation (F-023)
 
-        /// <summary>F-023 AC-08: Travel stops on the step at which the light goes 101 → 100 (condition 4).</summary>
+        /// <summary>F-023 AC-08: Travel stops on the step at which the light goes 151 → 150 (condition 4, lightDim 150).</summary>
         [Test]
-        public void F023_AC08_TravelStopsWhenTheLightReaches100()
+        public void F023_AC08_TravelStopsWhenTheLightReaches150()
         {
-            var b = Builder().RoomKnown(15, 3).Light(103);
+            var b = Builder().RoomKnown(15, 3).Light(153);
             b.Hero("sparknut", 1, 1, 2);
             GameSession s = b.Build();
 
             List<GameEvent> events = Auto(s, Command.Travel(new Pos(15, 2)));
 
-            Assert.AreEqual(100, s.World.Light);
+            Assert.AreEqual(150, s.World.Light);
             Assert.AreEqual(GameTime.FromTurns(3), s.World.Now);
             Assert.AreEqual(new Pos(4, 2), s.World.Hero.Pos);
             List<AutoStoppedEvent> stops = Of<AutoStoppedEvent>(events);
@@ -280,7 +291,7 @@ namespace SpiritDepths.Tests.Rules.Survival
         /// <summary>One Wait; returns its events. Each Wait of an unhindered hero is exactly one whole time step.</summary>
         private static List<GameEvent> WaitOnce(GameSession s) => new List<GameEvent>(s.Submit(Command.Wait()).Events);
 
-        /// <summary>F-016 AC-12 (a): Room(5,5), hero sparknut Lv1 HP=10 (max 20), <c>Light=10</c>, waits only. Time 5: light 5,
+        /// <summary>F-016 AC-12 (a): Room(5,5), hero sparknut Lv1 HP=10 (max 24), <c>Light=10</c>, waits only. Time 5: light 5,
         /// HP 10. Time 10: regen first (the light is still 1) HP 11 → light 0 → light-out damage HP 10, in that event order.
         /// Time 15: HP 9. Time 20: no regen, HP 8.</summary>
         [Test]
@@ -340,7 +351,7 @@ namespace SpiritDepths.Tests.Rules.Survival
         }
 
         /// <summary>F-016 AC-13 (R-011 표시): <c>Light=1</c>, hero sparknut Lv1, five Waits. Time 1: light 0 — one LightChanged
-        /// (value 0, entering Out) and one "꺼져감" log line. Times 2–4: no LightChanged, no light line. Time 5: HP 19 and one
+        /// (value 0, entering Out) and one "꺼져감" log line. Times 2–4: no LightChanged, no light line. Time 5: HP 23 and one
         /// light-out damage line, no LightChanged. The light shown stays 0 throughout.</summary>
         [Test]
         public void F016_AC13_LightOutShowsOnceThenOnlyTheDamage()
@@ -369,7 +380,7 @@ namespace SpiritDepths.Tests.Rules.Survival
 
             List<GameEvent> t5 = WaitOnce(s);
             Assert.AreEqual(GameTime.FromTurns(5), w.Now);
-            Assert.AreEqual(19, w.Hero.Hp);
+            Assert.AreEqual(23, w.Hero.Hp, "max 24 − 1");
             Assert.AreEqual(0, Of<LightChangedEvent>(t5).Count);
             Assert.AreEqual(HpCause.Light, Of<HpChangedEvent>(t5).Single().Cause);
             Assert.AreEqual(1, Of<LogLineEvent>(t5).Count, "one light-out damage line");

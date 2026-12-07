@@ -106,7 +106,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             // F-001 "이름·속성·능력치·첫 기술"; Lv 1 values from FEATURE_SPECS "자주 쓰는 값".
             string fire = Find(app, "starter-info-0").Text;
             StringAssert.Contains("속성: 불", fire);
-            StringAssert.Contains("HP 20 · 공격 7 · 방어 4 · 민첩 6", fire);
+            StringAssert.Contains("HP 24 · 공격 7 · 방어 5 · 민첩 6", fire);
             StringAssert.Contains(db.Move("spark_flick").Name, fire);
             string water = Find(app, "starter-info-1").Text;
             StringAssert.Contains("속성: 물", water);
@@ -114,7 +114,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             StringAssert.Contains(db.Move("splash_shot").Name, water);
             string ice = Find(app, "starter-info-2").Text;
             StringAssert.Contains("속성: 얼음", ice);
-            StringAssert.Contains("HP 25 · 공격 5 · 방어 6 · 민첩 4", ice);
+            StringAssert.Contains("HP 25 · 공격 5 · 방어 5 · 민첩 4", ice);
             StringAssert.Contains(db.Move("frost_flick").Name, ice);
         }
 

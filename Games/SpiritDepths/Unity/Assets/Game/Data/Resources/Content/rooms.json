@@ -7,7 +7,7 @@
     {"id": "room_pond", "name": "물웅덩이 방", "kind": "normal", "params": {"minPct": 30, "maxPct": 50}},
     {"id": "room_ash", "name": "잿더미 방", "kind": "normal", "params": {}},
     {"id": "room_shrine", "name": "샘터", "kind": "special", "params": {}},
-    {"id": "room_nest", "name": "둥지", "kind": "special", "params": {"wilds": 3, "items": 1, "levelBonus": 0}},
+    {"id": "room_nest", "name": "둥지", "kind": "special", "params": {"wilds": 1, "items": 1, "levelBonus": 0}},
     {"id": "room_vault", "name": "보물방", "kind": "special", "params": {"items": 2, "guardians": 1, "levelBonus": 1}},
     {"id": "room_secret", "name": "비밀 방", "kind": "secret", "params": {"items": 1, "extraKnotPct": 30}}
   ],

@@ -39,25 +39,29 @@ namespace SpiritDepths.Tests.Ai
             { 0x8E07DD799FC71B80UL, 0x9F15EE8F4705AD82UL }, // seed 20
         };
 
+        // Mixed rows re-baselined by SPIRITDEPTHS-045 for the SPIRITDEPTHS-044 content (sparknut HP/DEF 24/5, wakePct 10 — inputs
+        // listed in AiStepEquivalenceTests' re-baseline rule); seeds 1–5, 8, 11, 14, 17 changed. Before re-baselining, the
+        // current code was run on the pre-044 content (git 45f507b~1) and reproduced every original golden value of both
+        // tables (pre-optimisation, commit c59a1cd), so the new values carry the same equivalence.
         private static ulong[,] SimMixed => new ulong[,]
         {
-            { 0xC9BD742814C140F8UL, 0x04A291D95C079E7EUL }, // seed 1
-            { 0x534A71E45B54C01AUL, 0x1405DB38BAA35D86UL }, // seed 2
-            { 0xE4CD74D3FC47CAC8UL, 0xD8255AAB0182072DUL }, // seed 3
-            { 0x9479A0F46D1E05E2UL, 0x2C0B812CF037A659UL }, // seed 4
-            { 0xBB1F837FF452FAEAUL, 0x6DE9A07B36568B68UL }, // seed 5
+            { 0x90323DEF0883DB8FUL, 0x729AD81FE48BCA4FUL }, // seed 1
+            { 0x905C47E0498A10EFUL, 0x042A9B7B896F5C46UL }, // seed 2
+            { 0xB0DBDC8F566CE049UL, 0x3DB48B5B0FDA28CBUL }, // seed 3
+            { 0x3B609C2B0F9A6DE7UL, 0x9C9E301F3C6A139AUL }, // seed 4
+            { 0xD8EEAC43DA55EF13UL, 0x87A9179192014938UL }, // seed 5
             { 0xEB967E1516F54D7BUL, 0x2E5E0485F9EAD043UL }, // seed 6
             { 0xA285A84FA38D7420UL, 0xB1112121F8E7C15FUL }, // seed 7
-            { 0xA9483C035C3E3ADDUL, 0x1922BE6EBDC313BEUL }, // seed 8
+            { 0xF332F03BA7C7E083UL, 0xCB61D0EAC0EDFEDDUL }, // seed 8
             { 0x10F7813FD2EE70ACUL, 0xA0A8E3743FF1CA7CUL }, // seed 9
             { 0x80524F487A35C400UL, 0xE6D2631F31A38B88UL }, // seed 10
-            { 0x682F54DA57A11970UL, 0xF5686919B846A8FFUL }, // seed 11
+            { 0x83280110E908AC02UL, 0xE338E2F46C622937UL }, // seed 11
             { 0x6A4F05423A801C84UL, 0xE16E3A4117E002A1UL }, // seed 12
             { 0x44173624CC132C3BUL, 0x4A1AF26E77E9A9F8UL }, // seed 13
-            { 0xB3D6D304A9623CC5UL, 0x3FF72CADE578DAA3UL }, // seed 14
+            { 0x5B50EFBE75770CECUL, 0x43A627722BE55C97UL }, // seed 14
             { 0x594E8136162A4051UL, 0xFE00CC656A1BE892UL }, // seed 15
             { 0x653490C8A0A41B32UL, 0x53B477AABECAA307UL }, // seed 16
-            { 0x1F091DC69082D2B8UL, 0xADD11F0F8B0771F5UL }, // seed 17
+            { 0x50671D77BFC813B7UL, 0xCE5BBB62558FEEAEUL }, // seed 17
             { 0x5BA5D6F6C597A2A8UL, 0x1C03DABA4B1B2F1BUL }, // seed 18
             { 0xB7EAEA7C7EAC3512UL, 0xCED64DADFF0BA94DUL }, // seed 19
             { 0x556120A54DAA0BF5UL, 0x0A1D37D528B68023UL }, // seed 20

@@ -306,7 +306,8 @@ namespace SpiritDepths.Tests.Ai
         public void F009_AC07_AllyHealsTheHeroAtHp40PercentFirst()
         {
             ScenarioBuilder b = Room();
-            b.Hero("sparknut", 1, 1, 5).Hp(8); // 8/20 = 40%
+            // hp% exactly 40 (AC-07) needs max HP 20: sparknut Lv1 has 24 since SPIRITDEPTHS-043, so the max is set by Stats.
+            b.Hero("sparknut", 1, 1, 5).Stats(20, null, null, null).Hp(8); // 8/20 = 40%
             PutSpec ally = b.Put("puddlit", 5, Side.Ally, 4, 5);
             b.Put("clodpup", 1, Side.Wild, 5, 5).Next(100); // adjacent to the ally
             GameSession s = b.Build();

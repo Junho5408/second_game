@@ -53,8 +53,9 @@ namespace SpiritDepths.Tests.Ai
             CollectionAssert.AreEqual(new[] { new Pos(8, 1), new Pos(7, 1) }, AiFixtures.StepsOf(r, fluff.Id), "0.5 per step");
         }
 
-        [TestCase(84, 15)]
-        [TestCase(85, 20)]
+        // F-004 AC-09: damage 5, hero HP 24 → 19 (sparknut Lv1 HP 24 / DEF 5 since SPIRITDEPTHS-043); a miss leaves 24.
+        [TestCase(84, 19)]
+        [TestCase(85, 24)]
         public void F004_AC09_WildBasicAttackHitChance84(int hitRoll, int heroHpAfter)
         {
             var b = AiFixtures.Builder();
@@ -75,9 +76,10 @@ namespace SpiritDepths.Tests.Ai
 
         // ---- F-010 ----
 
-        [TestCase(30, WildAiState.Hunting)]
-        [TestCase(31, WildAiState.Sleeping)]
-        public void F010_AC01_SleepingWildThatSeesThePartyWakesOnD100AtMost30(int roll, WildAiState expected)
+        // F-010 AC-01: wakePct 10 (SPIRITDEPTHS-043) → Roll(10) hunts, Roll(11) sleeps on.
+        [TestCase(10, WildAiState.Hunting)]
+        [TestCase(11, WildAiState.Sleeping)]
+        public void F010_AC01_SleepingWildThatSeesThePartyWakesOnD100AtMost10(int roll, WildAiState expected)
         {
             var b = AiFixtures.Builder();
             b.Room(9, 1);

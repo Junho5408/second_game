@@ -371,7 +371,7 @@ namespace SpiritDepths.Tests.Rules.Boss
 
         // ------------------------------------------------------------------ AC-07 / AC-08 / AC-09 bellcrab
 
-        /// <summary>F-018 AC-07: bellcrab HP 181 → 1 damage → phase 2: element fire, no statuses, ATK 26, moves [molten_rain,
+        /// <summary>F-018 AC-07: bellcrab HP 181 → 1 damage → phase 2: element fire, no statuses, ATK 43 (= floor(36 × 120 / 100)), moves [molten_rain,
         /// ash_wave, cinder_nip] without cooldowns.</summary>
         [Test]
         public void F018_AC07_BellcrabPhase2ChangesElementClearsStatusesAndRaisesAtk()
@@ -384,7 +384,7 @@ namespace SpiritDepths.Tests.Rules.Boss
             b.Roll(1, 100);
             GameSession s = b.Build();
             Creature c = C(s, boss);
-            Assert.AreEqual(22, StatCalculator.Get(s.World, c, StatKind.Atk));
+            Assert.AreEqual(36, StatCalculator.Get(s.World, c, StatKind.Atk));
 
             StepResult r = s.Submit(Command.Move(Dir.N));
 
@@ -393,7 +393,7 @@ namespace SpiritDepths.Tests.Rules.Boss
             Assert.AreEqual("fire", c.ElementId);
             Assert.IsEmpty(c.Statuses);
             Assert.AreEqual(2, Of<StatusRemovedEvent>(r.Events).Count(e => e.Id == c.Id && e.Reason == RemoveReason.Phase));
-            Assert.AreEqual(26, StatCalculator.Get(s.World, c, StatKind.Atk));
+            Assert.AreEqual(43, StatCalculator.Get(s.World, c, StatKind.Atk));
             CollectionAssert.AreEqual(new[] { "molten_rain", "ash_wave", "cinder_nip" }, MoveIds(c));
             Assert.AreEqual(GameTime.Zero, c.CooldownReadyAt("cinder_nip"));
             Assert.AreEqual("fire", Of<BossPhaseChangedEvent>(r.Events).Single().ElementId);

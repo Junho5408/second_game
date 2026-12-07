@@ -100,7 +100,7 @@ namespace SpiritDepths.Tests.Qa
             {
                 Creature c = w.Get(e.Id);
                 Assert.AreEqual(WildAiState.Wandering, c.Ai);
-                Assert.That(c.Level, Is.InRange(2, 3), "floor 2 range");
+                Assert.That(c.Level, Is.InRange(1, 2), "floor 2 range (CONTENT §7 Lv 1–2, SPIRITDEPTHS-043)");
                 Assert.IsFalse(c.IsSummon);
                 Assert.IsTrue(Tiles.IsFloorLike(w.Floor.Grid[e.Cell]), "floor-like cell");
                 Assert.IsNull(w.Floor.TrapAt(e.Cell), "no trap");
@@ -181,7 +181,7 @@ namespace SpiritDepths.Tests.Qa
                     }
                 }
             }
-            Assert.AreEqual(row[3] - row[2] + 1, levels.Count, "both floor levels appear");
+            Assert.AreEqual(row[3] - row[2] + 1, levels.Count, "every floor level appears (floor 1 has one since SPIRITDEPTHS-043)");
             Assert.AreEqual(respawns, f.RespawnsDone);
         }
 

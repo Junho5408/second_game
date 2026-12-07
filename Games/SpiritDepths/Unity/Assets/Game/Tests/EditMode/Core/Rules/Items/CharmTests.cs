@@ -42,7 +42,7 @@ namespace SpiritDepths.Tests.Rules.Items
             Assert.AreEqual(1, s.World.Hero.PermAtk);
             Assert.AreEqual(1, s.World.Hero.PermDef);
             Assert.AreEqual(8, Stat(s, hero.Id, StatKind.Atk));
-            Assert.AreEqual(5, Stat(s, hero.Id, StatKind.Def));
+            Assert.AreEqual(6, Stat(s, hero.Id, StatKind.Def), "sparknut Lv1 DEF 5 + 1");
             Assert.AreEqual(GameTime.FromTurns(1), s.World.Now);
         }
 

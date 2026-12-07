@@ -290,8 +290,9 @@ namespace SpiritDepths.Tests.Guides
             CollectionAssert.DoesNotContain(GuideConditions.Evaluate(null, s, Step(s, new RecruitAttemptedEvent(t, 9, 65, false, 1))), "G05");
         }
 
-        [TestCase(100, true)]
-        [TestCase(101, false)]
+        // G06: light ≤ balance.lightDim = 150 (CONTENT §12, R-011 — SPIRITDEPTHS-043).
+        [TestCase(150, true)]
+        [TestCase(151, false)]
         [TestCase(0, true)]
         public void G06_LightAtMostDim(int light, bool expected)
         {

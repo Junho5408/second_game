@@ -34,10 +34,10 @@ namespace SpiritDepths.Tests.Gen
             Assert.AreEqual(1, w.Floor.Number);
             Assert.AreEqual(GameTime.Zero, w.Now);
             Assert.AreEqual(1, hero.Level);
-            Assert.AreEqual(20, hero.Hp);
-            Assert.AreEqual(20, hero.MaxHp);
+            Assert.AreEqual(24, hero.Hp);
+            Assert.AreEqual(24, hero.MaxHp);
             Assert.AreEqual(7, StatCalculator.Get(w, hero, StatKind.Atk));
-            Assert.AreEqual(4, StatCalculator.Get(w, hero, StatKind.Def));
+            Assert.AreEqual(5, StatCalculator.Get(w, hero, StatKind.Def));
             Assert.AreEqual(6, StatCalculator.Get(w, hero, StatKind.Agi));
             Assert.AreEqual(0, hero.Exp);
             CollectionAssert.AreEqual(new[] { "spark_flick", null, null }, hero.MoveSlots);
@@ -505,8 +505,10 @@ namespace SpiritDepths.Tests.Gen
                         }
                     }
                 }
-                Assert.AreEqual(2, sturdy, "AC-01 bundle " + b);
-                Assert.AreEqual(3, temper, "AC-01 bundle " + b);
+                // F-015 AC-01 (SPIRITDEPTHS-043): floors 1–4 ribbon 2 / sturdy 0 / temper 0 (their share is the start bag),
+                // floors 6–9 sturdy 2 / temper 3 / ribbon 2.
+                Assert.AreEqual(b == 0 ? 0 : 2, sturdy, "AC-01 bundle " + b);
+                Assert.AreEqual(b == 0 ? 0 : 3, temper, "AC-01 bundle " + b);
                 Assert.AreEqual(2, ribbon, "AC-01 bundle " + b);
             }
             Assert.AreEqual(1, lamps, "AC-04 exactly one lamp");
@@ -514,7 +516,7 @@ namespace SpiritDepths.Tests.Gen
         }
 
         /// <summary>F-010 AC-10 light version: the initial wilds are asleep or wandering, the special room ones asleep
-        /// (the 57–63 % / 67–73 % ratios over 1000 seeds are the Sim).</summary>
+        /// (the per-group ratios over 1000 seeds — floor 1 67–73 %, floors 2–4 57–63 %, floors 6–9 27–33 % — are the Sim).</summary>
         [Test]
         public void F010_AC10_Light_InitialWildsSleepOrWander()
         {

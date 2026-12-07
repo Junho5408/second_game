@@ -137,7 +137,8 @@ namespace SpiritDepths.Core.Bot
                 _dim = w.Content.Balance.Get("lightDim");
             }
 
-            /// <summary>A hero turn is about to be played: §13.1 "빛 ≤ 100이면서 가방에 열매가 하나도 없는 주인공 차례".</summary>
+            /// <summary>A hero turn is about to be played: §13.1 "빛 ≤ 희미함 기준(balance.lightDim)이면서 가방에 열매가 하나도
+            /// 없는 주인공 차례".</summary>
             internal void HeroTurn()
             {
                 Creature hero = _w.Hero;
@@ -196,7 +197,7 @@ namespace SpiritDepths.Core.Bot
                 return new BotRunResult(seed, starterId, run.Result, run.MaxFloorReached, _w.Now, commands,
                     _boss1Level, _boss2Level, _boss1Allies, _boss2Allies, _bossFloorsEntered >= 1, _boss1Won,
                     _lightZero, _dimNoFruit, _boss2Light, _durations.AsReadOnly(), deathFloor,
-                    new List<string> { digest }.AsReadOnly(), rejected);
+                    new List<string> { digest }.AsReadOnly(), rejected, _dim);
             }
         }
     }

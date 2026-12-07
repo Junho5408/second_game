@@ -13,7 +13,7 @@ namespace SpiritDepths.Core.Bot
         internal BotRunResult(uint seed, string starterId, RunResult result, int floorReached, GameTime endTime, int commandCount,
             int? boss1EntryLevel, int? boss2EntryLevel, int boss1EntryAllies, int boss2EntryAllies, bool reachedBoss1, bool boss1Won,
             bool lightHitZero, bool dimWithoutFruit, int? boss2EntryLight, IReadOnlyList<GameTime> floorDurations, int? deathFloor,
-            IReadOnlyList<string> fingerprints, int rejectedCommands)
+            IReadOnlyList<string> fingerprints, int rejectedCommands, int lightDim)
         {
             Seed = seed;
             StarterId = starterId;
@@ -34,6 +34,7 @@ namespace SpiritDepths.Core.Bot
             DeathFloor = deathFloor;
             Fingerprints = fingerprints ?? new List<string>().AsReadOnly();
             RejectedCommands = rejectedCommands;
+            LightDim = lightDim;
         }
 
         public uint Seed { get; }
@@ -75,6 +76,10 @@ namespace SpiritDepths.Core.Bot
 
         /// <summary>At some hero turn the light was ≤ balance.lightDim with no glow fruit and no small glow fruit in the bag.</summary>
         public bool DimWithoutFruit { get; }
+
+        /// <summary>The balance.lightDim threshold <see cref="DimWithoutFruit"/> was measured with (SPIRITDEPTHS-045: the report
+        /// label shows this value instead of a hard-coded one).</summary>
+        public int LightDim { get; }
 
         /// <summary>Light when the second boss floor was entered; not reached → null.</summary>
         public int? Boss2EntryLight { get; }

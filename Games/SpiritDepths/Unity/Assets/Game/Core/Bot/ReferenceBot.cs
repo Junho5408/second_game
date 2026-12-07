@@ -27,7 +27,7 @@ namespace SpiritDepths.Core.Bot
     /// damage move; 800 for any move without power (status, self, ally).</item>
     /// <item>Party mode is always 싸워: SetPartyMode(Fight) (time 0) whenever there is an ally and the mode is something else
     /// (without allies the mode has no effect, so F-025 AC-04's first command is the Travel itself).</item>
-    /// <item>2. hp% ≤ 35: drink an identified healing dew; none and no wild in sight → rest (spring rule).</item>
+    /// <item>2. hp% ≤ 35: drink an identified healing dew; none and no wild in sight → rest (spring rule, dim rule).</item>
     /// <item>3. light ≤ balance.lightDim: eat a small glow fruit, else a glow fruit.</item>
     /// <item>4. Drink an identified sturdy dew; read an identified tempering charm.</item>
     /// <item>Knots (§13.2 note "매듭은 주으면 주인공에게, 같은 종류는 달지 않음"), decided from the bag (review 013 R-2): the hero
@@ -39,19 +39,25 @@ namespace SpiritDepths.Core.Bot
     /// <item>5. A wild in sight: ribbon (one in the bag, fewer than 2 allies, an adjacent recruitable wild with hp% ≤ 40 —
     /// the lowest hp% first); otherwise the nearest visible wild (distance → hp% → Id) gets the R-018 choice
     /// (<see cref="ActionScoring.Choose"/>; the basic attack is a Move into it), or one step toward it (Travel policy), or a wait.</item>
-    /// <item>6. No wild in sight: an unidentified dew/charm (bag order) is used when hp% &gt; 60; hp% &lt; 70 → rest (spring rule).</item>
+    /// <item>6. No wild in sight: an unidentified dew/charm (bag order) is used when hp% &gt; 60; hp% &lt; 70 → rest (spring rule, dim rule).</item>
     /// <item>7. A visible item pile whose top kind fits the bag: pick it up when standing on it, else Travel there (nearest by
     /// Travel distance, ties (y, x)).</item>
     /// <item>8. Travel to the nearest remembered cell touching an unremembered one (Travel distance, ties (y, x)); none, or
     /// 500 turns after the floor arrival → Travel to the down stairs (if remembered) and Descend on them.</item>
     /// <item>9. Fallback (DECISIONS 2026-12-06, review 013 W-1): rules 1–8 gave nothing (no frontier or stairs Travel can
     /// reach) → one <c>Move</c> along the shortest walking path that may cross revealed traps (and unused springs) toward the
-    /// walking-nearest frontier cell (ties (y, x)), else toward the remembered down stairs; no such path → <c>Search</c>.</item>
+    /// walking-nearest frontier cell (ties (y, x)), else toward the remembered down stairs; a target without a valid first
+    /// step → <c>Search</c> (rejected → <c>Wait</c>); no target (sealed, e.g. teleported into a sealed secret room) → the
+    /// 봉인 탐색 of §13.2 9번 (SPIRITDEPTHS-049, F-025 AC-07): walk the search spots that cover the walls around the sealed area
+    /// in a fixed order, the current spot chosen from the time since the floor arrival (<c>SealedSearch</c>).</item>
     /// </list>
     /// <para>Spring rule (쉬기 대신 샘, F-025 AC-04): when rule 2 or 6 rests and the floor has a remembered unused spring,
     /// Travel to it instead (rejected → rest). "Travel distance" = steps over cells Travel may use (passable, remembered or
     /// visible, no revealed trap, no unused spring, no visible wild) — the bot's reading of §13.2 "걸음 거리" for cells it can
     /// actually Travel to.</para>
+    /// <para>Dim rule (희미할 때 쉬지 않음, SPIRITDEPTHS-043, F-025 AC-05): when rule 2 or 6 would rest (no spring Travel), light
+    /// ≤ balance.lightDim and the bag holds no small glow fruit or glow fruit, the rule does not apply and the next rule
+    /// decides (a fruit in the bag keeps the rest — AC-05 (f)).</para>
     /// </summary>
     public sealed class ReferenceBot
     {
@@ -82,9 +88,13 @@ namespace SpiritDepths.Core.Bot
         private const string Fruit = "glow_fruit";
         private const string Ribbon = "bond_ribbon";
 
+        /// <summary>§13.2 9번 봉인 탐색 4: P = D + 3 turns.</summary>
+        private const int SealedPhaseExtraTurns = 3;
+
         // Scratch BFS buffers (not decision state: rebuilt from the world on every use).
         private DistanceField _field;
         private DistanceField _walkField;
+        private DistanceField _spotField;
 
         /// <summary>
         /// The command for session <paramref name="s"/> now (class summary). The run has ended or there is no hero →
@@ -142,9 +152,9 @@ namespace SpiritDepths.Core.Bot
             if ((c = ItemDecision(w, hero, field)) != null) return c;
             // 8. explore / stairs
             if ((c = ExploreDecision(w, hero, field)) != null) return c;
-            // 9. fallback: walk (across revealed traps) toward a frontier or the stairs, else search
-            if ((c = FallbackStep(w, hero)) != null) return c;
-            return Valid(w, Command.Search()) ?? Command.Wait();
+            // 9. fallback: walk (across revealed traps) toward a frontier or the stairs; no first step → search; no target →
+            // sealed search
+            return FallbackDecision(w, hero);
         }
 
         /// <summary>§13.2 rule 1 bot score × 100 of <paramref name="moveId"/> for <paramref name="learner"/>: power × S (stab% or
@@ -320,9 +330,10 @@ namespace SpiritDepths.Core.Bot
         }
 
         /// <summary>Rule 9 (class summary): one Move toward the walking-nearest frontier (else the remembered stairs) over cells
-        /// a hero may walk — passable, remembered or visible, no visible wild; revealed traps and unused springs allowed.
-        /// Null when there is no such target or no valid first step.</summary>
-        private Command FallbackStep(World w, Creature hero)
+        /// a hero may walk — passable, remembered or visible, no visible wild; revealed traps and unused springs allowed. A target
+        /// without a valid first step (none, or the Move would be rejected) → <c>Search</c> (rejected → <c>Wait</c>). No target →
+        /// <see cref="SealedSearch"/>.</summary>
+        private Command FallbackDecision(World w, Creature hero)
         {
             FloorState f = w.Floor;
             TileGrid g = f.Grid;
@@ -348,10 +359,141 @@ namespace SpiritDepths.Core.Bot
                 if (stairs.HasValue && stairs.Value != hero.Pos && w.IsRemembered(stairs.Value) && walk[stairs.Value] != DistanceField.Unreachable)
                     target = stairs.Value;
             }
-            if (!target.HasValue) return null;
-            Pos goal = target.Value;
+            if (!target.HasValue) return SealedSearch(w, hero, walk);
+            return StepOrSearch(w, hero, target.Value);
+        }
+
+        /// <summary>
+        /// §13.2 rule 9 "봉인 탐색" (SPIRITDEPTHS-049, F-025 AC-07), recomputed from the world on every decision (nothing is
+        /// kept between decisions — the bot stays memoryless):
+        /// A = the hero's cell and every cell the rule-9 walk reaches (<paramref name="walk"/>); B = cells outside A at
+        /// Chebyshev distance 1 from a cell of A that are remembered or visible and look like a wall (wall or hidden secret
+        /// door); search spots = greedy cover of B by cells of A (most uncovered B cells within balance.searchRadius, ties
+        /// (y, x) first), numbered in (y, x) order S_0 … S_{k−1}; D = the largest rule-9 walking distance from a cell of A to a
+        /// spot, P = D + 3 turns; the goal spot is S_m, m = floor(τ / P) mod k, τ = whole turns since the floor arrival
+        /// (<see cref="FloorState.ArrivalTime"/>). On the goal spot (or k = 0) → <c>Search</c>; else one Move toward it (no
+        /// valid first step → <c>Search</c>); <c>Search</c> rejected → <c>Wait</c>.
+        /// </summary>
+        private Command SealedSearch(World w, Creature hero, DistanceField walk)
+        {
+            TileGrid g = w.Floor.Grid;
+            int width = g.Width, height = g.Height;
+            var inA = new bool[width * height];
+            var area = new List<Pos>();
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    var p = new Pos(x, y);
+                    if (walk[p] == DistanceField.Unreachable) continue;
+                    inA[g.Index(p)] = true;
+                    area.Add(p); // (y, x) order
+                }
+            }
+            var toCover = new List<Pos>();
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    var p = new Pos(x, y);
+                    if (inA[g.Index(p)] || !LooksLikeWall(w, g, p) || !NextToArea(g, inA, p)) continue;
+                    toCover.Add(p);
+                }
+            }
+            List<Pos> spots = CoverSpots(area, toCover, w.Content.Balance.Get("searchRadius"));
+            if (spots.Count == 0) return SearchOrWait(w);
+            int d = 0;
+            DistanceField spotField = Field(ref _spotField, g);
+            for (int i = 0; i < spots.Count; i++)
+            {
+                spotField.Compute(spots[i], p => g.InBounds(p) && inA[g.Index(p)]);
+                for (int j = 0; j < area.Count; j++) d = Math.Max(d, spotField[area[j]]);
+            }
+            int period = d + SealedPhaseExtraTurns;
+            int tau = (w.Now - w.Floor.ArrivalTime).FloorTurns;
+            int m = FloorMod(FloorDiv(tau, period), spots.Count);
+            Pos goal = spots[m];
+            if (goal == hero.Pos) return SearchOrWait(w);
+            return StepOrSearch(w, hero, goal);
+        }
+
+        /// <summary>One rule-9 Move toward <paramref name="goal"/> ("한 칸 다가가기" first-step rule, blocked = not rule-9
+        /// walkable); no first step or a Move that would be rejected → <see cref="SearchOrWait"/>.</summary>
+        private static Command StepOrSearch(World w, Creature hero, Pos goal)
+        {
+            TileGrid g = w.Floor.Grid;
             StepDecision step = MovementRules.Approach(w, hero, goal, p => p != hero.Pos && !WalkPassable(w, g, p));
-            return step.Kind == StepKind.Step ? Valid(w, Command.Move(step.Dir)) : null;
+            Command move = step.Kind == StepKind.Step ? Valid(w, Command.Move(step.Dir)) : null;
+            return move ?? SearchOrWait(w);
+        }
+
+        private static Command SearchOrWait(World w) => Valid(w, Command.Search()) ?? Command.Wait();
+
+        /// <summary>Greedy cover (§13.2 9번 봉인 탐색 3): repeatedly the cell of <paramref name="area"/> (in (y, x) order) with the
+        /// most uncovered cells of <paramref name="toCover"/> within Chebyshev <paramref name="radius"/>, the first on ties; the
+        /// chosen spots in (y, x) order.</summary>
+        internal static List<Pos> CoverSpots(IReadOnlyList<Pos> area, IReadOnlyList<Pos> toCover, int radius)
+        {
+            var covered = new bool[toCover.Count];
+            int left = toCover.Count;
+            var spots = new List<Pos>();
+            while (left > 0)
+            {
+                int best = 0;
+                Pos bestCell = default(Pos);
+                for (int i = 0; i < area.Count; i++)
+                {
+                    int n = 0;
+                    for (int j = 0; j < toCover.Count; j++)
+                    {
+                        if (!covered[j] && Pos.Chebyshev(area[i], toCover[j]) <= radius) n++;
+                    }
+                    if (n > best)
+                    {
+                        best = n;
+                        bestCell = area[i];
+                    }
+                }
+                if (best == 0) break; // cannot happen for B (every cell touches A); guards an endless loop
+                spots.Add(bestCell);
+                for (int j = 0; j < toCover.Count; j++)
+                {
+                    if (!covered[j] && Pos.Chebyshev(bestCell, toCover[j]) <= radius)
+                    {
+                        covered[j] = true;
+                        left--;
+                    }
+                }
+            }
+            spots.Sort((a, b) => a.Y != b.Y ? a.Y.CompareTo(b.Y) : a.X.CompareTo(b.X));
+            return spots;
+        }
+
+        /// <summary>§13.2 봉인 탐색 B: remembered or visible, and a wall to the party's eyes (a wall or a hidden secret door).</summary>
+        private static bool LooksLikeWall(World w, TileGrid g, Pos p)
+        {
+            Tile t = g[p];
+            if (t != Tile.Wall && t != Tile.SecretDoor) return false;
+            return w.IsRemembered(p) || w.IsPartyVisible(p);
+        }
+
+        private static bool NextToArea(TileGrid g, bool[] inA, Pos p)
+        {
+            IReadOnlyList<Dir> dirs = Dirs.All;
+            for (int i = 0; i < dirs.Count; i++)
+            {
+                Pos n = p.Step(dirs[i]);
+                if (g.InBounds(n) && inA[g.Index(n)]) return true;
+            }
+            return false;
+        }
+
+        private static int FloorDiv(int a, int b) => a >= 0 ? a / b : -((-a + b - 1) / b);
+
+        private static int FloorMod(int a, int b)
+        {
+            int r = a % b;
+            return r < 0 ? r + b : r;
         }
 
         /// <summary>Rule 9 walking: passable terrain, remembered or visible, no visible wild (revealed traps and springs allowed).</summary>
@@ -368,7 +510,10 @@ namespace SpiritDepths.Core.Bot
         // helpers
         // =====================================================================================
 
-        /// <summary>Rest — or, with a remembered unused spring on this floor, Travel to it (rejected → rest).</summary>
+        /// <summary>Rest — or, with a remembered unused spring on this floor, Travel to it (rejected → rest). §13.2 "희미할 때
+        /// 쉬지 않음" (SPIRITDEPTHS-043/045, F-025 AC-05): when no spring Travel is possible, light ≤ balance.lightDim and the
+        /// bag holds no fruit (small glow fruit or glow fruit) → null, so the caller falls through to the next rule instead of
+        /// resting (resting then only burns light, and at light 0 there is no regen — R-010). The spring still comes first.</summary>
         private static Command RestOrSpring(World w)
         {
             FloorState f = w.Floor;
@@ -386,7 +531,15 @@ namespace SpiritDepths.Core.Bot
                     }
                 }
             }
+            if (DimWithoutFruit(w)) return null;
             return Valid(w, Command.Rest());
+        }
+
+        /// <summary>§13.2 "희미할 때 쉬지 않음" condition: light ≤ balance.lightDim and no small glow fruit / glow fruit in the bag.</summary>
+        private static bool DimWithoutFruit(World w)
+        {
+            if (w.Light > w.Content.Balance.Get("lightDim")) return false;
+            return FirstSlot(w, SmallFruit) < 0 && FirstSlot(w, Fruit) < 0;
         }
 
         /// <summary>Distances from the hero over cells Travel may use (class summary).</summary>

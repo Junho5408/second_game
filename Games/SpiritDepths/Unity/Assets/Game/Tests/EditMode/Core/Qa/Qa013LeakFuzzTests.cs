@@ -7,16 +7,17 @@ namespace SpiritDepths.Tests.Qa
 {
     /// <summary>
     /// QA 013 — R-004 / R-023 leak fuzz on real generated floors, light companion of <c>Qa013LeakFuzzSimTests</c> (AD-22).
-    /// At every bot decision of puddlit#2 (65 commands, floor 1) the party view — Inspect of every cell, the move/throw/ribbon
+    /// At every bot decision of puddlit#3 (290 decisions with the SPIRITDEPTHS-044 data; the earlier run puddlit#2 now has
+    /// samples whose party vision differs between the copies, so it would skip comparisons) the party view — Inspect of every cell, the move/throw/ribbon
     /// cursors, the throw preview toward every cell within range + 1, the world-state guide conditions — must be the same
     /// for the real world, a copy with the hidden state stripped (unseen wilds, hidden traps, hidden secret doors) and a copy
     /// with hidden state added (an unseen wild on every unseen free cell within 9, a hidden trap on every free cell, a secret
     /// door in every wall next to a passable cell). Unidentified items in any ItemInfo must not show their kind (R-023).
-    /// <para>ForMove fails on this run (f1 t13, a bolt line through an unseen cell): BUG-SPIRITDEPTHS-013-1.</para>
+    /// <para>ForMove failed on the earlier run puddlit#2 (pre-044 data, f1 t13, a bolt line through an unseen cell): BUG-SPIRITDEPTHS-013-1.</para>
     /// </summary>
     public sealed class Qa013LeakFuzzTests
     {
-        private static readonly Lazy<Qa013.LeakReport> Report = new Lazy<Qa013.LeakReport>(() => Qa013.LeakFuzz(2, "puddlit", 1, 1000));
+        private static readonly Lazy<Qa013.LeakReport> Report = new Lazy<Qa013.LeakReport>(() => Qa013.LeakFuzz(3, "puddlit", 1, 1000));
 
         private static void Clean(string part)
         {
@@ -39,7 +40,7 @@ namespace SpiritDepths.Tests.Qa
         public void F020_AC01_QueryingEveryDecisionChangesNothing()
         {
             // The probes ran before every decision; the run still ends in exactly the runner's world.
-            BotRunResult plain = BotRunner.Run(Qa013.Db, RuleSetFactory.CreateDefault(), 2, "puddlit");
+            BotRunResult plain = BotRunner.Run(Qa013.Db, RuleSetFactory.CreateDefault(), 3, "puddlit");
             Assert.AreEqual(plain.Fingerprints[0], BotRunner.Digest(Report.Value.FinalFingerprint));
         }
 

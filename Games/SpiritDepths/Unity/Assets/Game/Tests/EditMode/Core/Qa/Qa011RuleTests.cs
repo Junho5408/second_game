@@ -28,8 +28,8 @@ namespace SpiritDepths.Tests.Qa
 
         // ================================================================ light gauge (R-011)
 
-        /// <summary>Light 3 at time 0, HP 20: 2, 1, 0 at times 1..3 (only 1 → 0 crosses into Out), then nothing more; −1 HP at
-        /// times 5, 10, 15, 20 (multiples of 5), no regen at 10 / 20 while the light is out → HP 16.</summary>
+        /// <summary>Light 3 at time 0, HP 24 (sparknut Lv1 since SPIRITDEPTHS-043): 2, 1, 0 at times 1..3 (only 1 → 0 crosses into
+        /// Out), then nothing more; −1 HP at times 5, 10, 15, 20 (multiples of 5), no regen at 10 / 20 while the light is out → HP 20.</summary>
         [Test]
         public void Light_FromThreeToOut_DamageEveryFifthWholeTime_NoRegen()
         {
@@ -46,11 +46,12 @@ namespace SpiritDepths.Tests.Qa
             List<HpChangedEvent> hp = Of<HpChangedEvent>(ev);
             CollectionAssert.AreEqual(new[] { 5, 10, 15, 20 }, hp.Select(e => (int)e.Time.FloorTurns).ToArray());
             Assert.IsTrue(hp.All(e => e.Cause == HpCause.Light && e.Delta == -1));
-            Assert.AreEqual(16, s.World.Hero.Hp);
+            Assert.AreEqual(20, s.World.Hero.Hp);
             Assert.AreEqual(0, s.World.Light);
         }
 
-        /// <summary>Bands (IC-05): 0 Out, 1..100 Dim, 101..500 Normal; AddLight cuts at 500 and at 0 and always reports.</summary>
+        /// <summary>Bands (IC-05): 0 Out, 1..150 Dim, 151..500 Normal (lightDim 150, SPIRITDEPTHS-043); AddLight cuts at 500 and
+        /// at 0 and always reports.</summary>
         [Test]
         public void Light_BandsAndCrossingsThroughAddLight()
         {
@@ -61,9 +62,9 @@ namespace SpiritDepths.Tests.Qa
             w.TakeEvents();
             var steps = new (int add, int value, LightBand band, bool crossed)[]
             {
-                (50, 50, LightBand.Dim, true), (50, 100, LightBand.Dim, false), (1, 101, LightBand.Normal, true),
-                (1000, 500, LightBand.Normal, false), (0, 500, LightBand.Normal, false), (-400, 100, LightBand.Dim, true),
-                (-600, 0, LightBand.Out, true), (150, 150, LightBand.Normal, true),
+                (50, 50, LightBand.Dim, true), (100, 150, LightBand.Dim, false), (1, 151, LightBand.Normal, true),
+                (1000, 500, LightBand.Normal, false), (0, 500, LightBand.Normal, false), (-350, 150, LightBand.Dim, true),
+                (-600, 0, LightBand.Out, true), (151, 151, LightBand.Normal, true),
             };
             foreach (var st in steps)
             {
@@ -805,10 +806,11 @@ namespace SpiritDepths.Tests.Qa
 
         // ================================================================ drops (R-024, CONTENT §9)
 
-        /// <summary>300 successful drop rolls (forced d100 1) on one wild: exactly one d100 each, every item lands on the wild's
-        /// cell (ItemPlaced Loot ×300, floor total 300). The drop decks refill when empty: category counts are exact after 20
-        /// full cycles (dew 120, charm 100, fruit 40, ribbon 20, knot 20); each kind count is within one cycle of its weight
-        /// share; never dew_sturdy / charm_temper / revival_lamp. A roll of 11 drops nothing and draws nothing.</summary>
+        /// <summary>280 successful drop rolls (forced d100 1) on one wild: exactly one d100 each, every item lands on the wild's
+        /// cell (ItemPlaced Loot ×280, floor total 280). The drop decks refill when empty: category counts are exact after 20
+        /// full cycles of the 14-card deck (fruit weight 1 since SPIRITDEPTHS-043: dew 120, charm 100, fruit 20, ribbon 20,
+        /// knot 20); each kind count is within one cycle of its weight share (fruit: 5 full cycles → small 15, glow 5); never
+        /// dew_sturdy / charm_temper / revival_lamp. A roll of 11 drops nothing and draws nothing.</summary>
         [Test]
         public void Drops_DeckCompositionOverManyDropsAndOneRollEach()
         {
@@ -819,7 +821,7 @@ namespace SpiritDepths.Tests.Qa
             World w = s.World;
             Creature wild = w.Get(wildSpec.Id);
             w.TakeEvents();
-            const int n = 300;
+            const int n = 280;
             int placed = 0;
             for (int i = 0; i < n; i++)
             {
@@ -845,7 +847,7 @@ namespace SpiritDepths.Tests.Qa
             int Cat(ItemCategory cat) => counts.Where(kv => Db.Item(kv.Key).Category == cat).Sum(kv => kv.Value);
             Assert.AreEqual(120, Cat(ItemCategory.Dew));
             Assert.AreEqual(100, Cat(ItemCategory.Charm));
-            Assert.AreEqual(40, Cat(ItemCategory.Fruit));
+            Assert.AreEqual(20, Cat(ItemCategory.Fruit));
             Assert.AreEqual(20, Cat(ItemCategory.Ribbon));
             Assert.AreEqual(20, Cat(ItemCategory.Knot));
             void Within(string id, int draws, int deckSize, int weight)
@@ -858,8 +860,8 @@ namespace SpiritDepths.Tests.Qa
                 Within(kv.Item1, 120, 13, kv.Item2);
             foreach (var kv in new[] { ("charm_map", 3), ("charm_identify", 3), ("charm_blink", 2), ("charm_dread", 2), ("charm_lure", 2) })
                 Within(kv.Item1, 100, 12, kv.Item2);
-            Assert.AreEqual(30, counts["small_glow_fruit"]);
-            Assert.AreEqual(10, counts["glow_fruit"]);
+            Assert.AreEqual(15, counts["small_glow_fruit"]);
+            Assert.AreEqual(5, counts["glow_fruit"]);
             Assert.AreEqual(20, counts["bond_ribbon"]);
             foreach (string k in new[] { "sturdy_knot", "nimble_knot", "resonance_knot" }) Within(k, 20, 3, 1);
             Assert.IsFalse(counts.ContainsKey("dew_sturdy"));
@@ -877,8 +879,9 @@ namespace SpiritDepths.Tests.Qa
 
         // ================================================================ revival lamp (R-010, AD-29)
 
-        /// <summary>Light-out with two lamps: faint at 5 → lamp 1, HP 10; faint at 55 → lamp 2, HP 10; faint at 105 → defeat
-        /// "빛이 꺼짐". The first bag slot holding lamps is used; no RunEnded before the last faint.</summary>
+        /// <summary>Light-out with two lamps (sparknut max 24 since SPIRITDEPTHS-043): faint at 5 → lamp 1, HP 12; faint at 65 →
+        /// lamp 2, HP 12; faint at 125 → defeat "빛이 꺼짐". The first bag slot holding lamps is used; no RunEnded before the last
+        /// faint.</summary>
         [Test]
         public void Lamp_TwoLampsTwoRevivalsThenDefeat()
         {
@@ -888,19 +891,19 @@ namespace SpiritDepths.Tests.Qa
             World w = s.World;
 
             var ev = new List<GameEvent>(s.Submit(Command.Wait()).Events);
-            Assert.AreEqual(10, w.Hero.Hp);
+            Assert.AreEqual(12, w.Hero.Hp);
             Assert.AreEqual(1, w.Bag[1].Count, "slot 1 holds the lamps");
             Assert.AreEqual(RunResult.None, w.Run.Result);
 
-            ev.AddRange(s.Testing.WaitUntil(55).Events);
-            Assert.AreEqual(GameTime.FromTurns(55), w.Now);
-            Assert.AreEqual(10, w.Hero.Hp);
+            ev.AddRange(s.Testing.WaitUntil(65).Events);
+            Assert.AreEqual(GameTime.FromTurns(65), w.Now);
+            Assert.AreEqual(12, w.Hero.Hp);
             Assert.AreEqual(0, w.Bag.Count("revival_lamp"));
             Assert.AreEqual(0, Of<RunEndedEvent>(ev).Count);
             Assert.AreEqual(2, Of<CreatureRevivedEvent>(ev).Count);
 
             ev.AddRange(s.Testing.WaitUntil(200).Events);
-            Assert.AreEqual(GameTime.FromTurns(105), w.Now);
+            Assert.AreEqual(GameTime.FromTurns(125), w.Now);
             Assert.AreEqual(RunResult.Defeat, w.Run.Result);
             Assert.AreEqual("빛이 꺼짐", w.Run.DeathCause);
             Assert.AreEqual(1, Of<RunEndedEvent>(ev).Count);
@@ -920,7 +923,7 @@ namespace SpiritDepths.Tests.Qa
 
             Assert.AreEqual(19, s.World.Bag[0].Count);
             Assert.AreEqual(1, s.World.Bag[1].Count);
-            Assert.AreEqual(10, s.World.Hero.Hp);
+            Assert.AreEqual(12, s.World.Hero.Hp, "floor(24 × 50 / 100)");
         }
 
         /// <summary>Puddlit (max 23, HP 1) with burn, slowed and hasted steps on a spike: revived at floor(23 × 50 / 100) = 11;

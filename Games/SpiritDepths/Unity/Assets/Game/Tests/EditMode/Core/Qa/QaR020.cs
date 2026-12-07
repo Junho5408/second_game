@@ -211,7 +211,7 @@ namespace SpiritDepths.Tests.Qa
                 if (d >= 0 && d < 8) p.Add("wild " + c.SpeciesId + " at walk " + d);
             }
             string specialType = special.RoomTypeId;
-            int extra = specialType == "room_nest" ? 3 : specialType == "room_vault" ? 1 : 0;
+            int extra = specialType == "room_nest" ? 1 : specialType == "room_vault" ? 1 : 0; // CONTENT §8: nest 1 (SPIRITDEPTHS-043), vault 1
             if (wilds.Count != row[1] + extra) p.Add("wilds " + wilds.Count + " != " + row[1] + " + " + extra + " (" + specialType + ")");
             for (int i = 0; i < wilds.Count; i++)
             {

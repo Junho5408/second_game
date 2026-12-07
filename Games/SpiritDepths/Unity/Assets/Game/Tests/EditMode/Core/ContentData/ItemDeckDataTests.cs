@@ -8,11 +8,12 @@ namespace SpiritDepths.Tests.ContentData
     public class ItemDeckDataTests
     {
         [Test]
-        public void Content9_CategoryDeckSumsTo15()
+        public void Content9_CategoryDeckSumsTo14()
         {
+            // §9 / F-015 AC-05 (SPIRITDEPTHS-043): fruit weight 1 → the category deck is 14 cards.
             ItemDecksDef d = TestContent.Db.ItemDecks;
-            Assert.AreEqual("dew 6, charm 5, fruit 2, ribbon 1, knot 1", ContentDataFormat.Deck(d.CategoryDeck));
-            Assert.AreEqual(15, ContentDataFormat.DeckSum(d.CategoryDeck));
+            Assert.AreEqual("dew 6, charm 5, fruit 1, ribbon 1, knot 1", ContentDataFormat.Deck(d.CategoryDeck));
+            Assert.AreEqual(14, ContentDataFormat.DeckSum(d.CategoryDeck));
         }
 
         [TestCase(0, ItemCategory.Dew, "dew_heal 4, dew_cleanse 2, dew_haste 2, dew_insight 1, dew_cinder 2, dew_slumber 2")]
@@ -42,14 +43,16 @@ namespace SpiritDepths.Tests.ContentData
             }
         }
 
-        [TestCase(0, "1 2 3 4")]
-        [TestCase(1, "6 7 8 9")]
-        public void Content9_GuaranteeBundle(int index, string floors)
+        // §9 (SPIRITDEPTHS-043): the floors 1–4 bundle holds only bond_ribbon 2 (its sturdy dew / tempering charm share moved
+        // to the start bag); the floors 6–9 bundle is unchanged.
+        [TestCase(0, "1 2 3 4", "bond_ribbon 2")]
+        [TestCase(1, "6 7 8 9", "dew_sturdy 2, charm_temper 3, bond_ribbon 2")]
+        public void Content9_GuaranteeBundle(int index, string floors, string items)
         {
             ItemDecksDef d = TestContent.Db.ItemDecks;
             Assert.AreEqual(2, d.Bundles.Count);
             Assert.AreEqual(floors, ContentDataFormat.Ints(d.Bundles[index].Floors));
-            Assert.AreEqual("dew_sturdy 2, charm_temper 3, bond_ribbon 2", ContentDataFormat.Counts(d.Bundles[index].Items));
+            Assert.AreEqual(items, ContentDataFormat.Counts(d.Bundles[index].Items));
         }
 
         [Test]
@@ -60,7 +63,7 @@ namespace SpiritDepths.Tests.ContentData
             Assert.AreEqual("revival_lamp", d.LampItemId);
             Assert.AreEqual("2 3 4 6 7 8", ContentDataFormat.Ints(d.LampFloors));
             Assert.AreEqual(10, d.DropChancePct);
-            Assert.AreEqual("bond_ribbon 1, small_glow_fruit 1", ContentDataFormat.Counts(d.StartBag));
+            Assert.AreEqual("bond_ribbon 1, small_glow_fruit 1, dew_sturdy 2, charm_temper 3", ContentDataFormat.Counts(d.StartBag));
         }
 
         [Test]

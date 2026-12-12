@@ -6,6 +6,7 @@ using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
 using SpiritDepths.Core.Guides;
+using SpiritDepths.Core.Json;
 using SpiritDepths.Core.Query;
 using SpiritDepths.Core.Save;
 using SpiritDepths.Core.Map;
@@ -1139,6 +1140,22 @@ namespace SpiritDepths.Tests.Qa
             return r.World;
         }
 
+        /// <summary>
+        /// The <c>world</c> member of <paramref name="saved"/> = <c>SaveCodec.Encode(w)</c>, parsed once (SPIRITDEPTHS-051).
+        /// <c>SaveCodec.Decode</c> of a save it wrote parses the text, checks the header and returns
+        /// <c>WorldDecoder.Decode(root["world"], db, rules)</c>; the parsed tree is immutable (<see cref="JsonValue"/> has only
+        /// read-only fields), so <see cref="Decode(JsonValue, World)"/> on it gives the same world as a decode of the text.
+        /// </summary>
+        private static JsonValue SavedWorld(string saved)
+        {
+            JsonValue world = JsonReader.Parse(saved)["world"]; // the header is SaveCodec.Encode's own
+            if (world == null || world.Kind != JsonKind.Object) throw new InvalidOperationException("copy failed: world missing");
+            return world;
+        }
+
+        /// <summary>A world decoded from a parsed save (<see cref="SavedWorld"/>), with <paramref name="w"/>'s rules.</summary>
+        private static World Decode(JsonValue savedWorld, World w) => WorldDecoder.Decode(savedWorld, Db, w.Rules);
+
         /// <summary>Strips everything the party cannot know: unseen wilds, hidden traps, hidden secret doors (→ wall).</summary>
         internal static void StripHidden(World w)
         {
@@ -1269,9 +1286,9 @@ namespace SpiritDepths.Tests.Qa
         /// The sampling of <see cref="LeakFuzz"/> as a <see cref="Play"/> probe, so the Sim can run it inside the policy run of the
         /// same seed (SPIRITDEPTHS-051, <c>Qa013SimRuns</c>): every <paramref name="every"/>-th decision (up to
         /// <paramref name="maxSamples"/>) the real party view is compared with the stripped and the padded copy, then
-        /// <see cref="AimFuzz"/> runs. The session's world is only read: it is encoded once per sample and every copy of that sample
-        /// is decoded from the same text (the same worlds <see cref="Copy"/> made one by one before SPIRITDEPTHS-051 — nothing in
-        /// between changes the session's world).
+        /// <see cref="AimFuzz"/> runs. The session's world is only read: it is encoded and parsed once per sample and every copy of
+        /// that sample is decoded from the same parsed text (the same worlds <see cref="Copy"/> made one by one before
+        /// SPIRITDEPTHS-051 — nothing in between changes the session's world).
         /// </summary>
         internal static Action<GameSession, int> LeakProbe(LeakReport rep, int every, int maxSamples) => (s, i) =>
         {
@@ -1284,7 +1301,7 @@ namespace SpiritDepths.Tests.Qa
             rep.ItemProblems.AddRange(real.ItemProblems);
             rep.UnidentifiedSeen += real.Unidentified;
             rep.HiddenTrapsInView += real.HiddenTrapsInView;
-            string saved = SaveCodec.Encode(w);
+            JsonValue saved = SavedWorld(SaveCodec.Encode(w));
             World stripped = Decode(saved, w);
             StripHidden(stripped);
             Compare(rep, Where(w) + " stripped", real, PartyView(stripped, ev));
@@ -1304,11 +1321,11 @@ namespace SpiritDepths.Tests.Qa
         /// cell within 9 of the hero (bolt lines); an unseen wild added on every unseen door cell (doors held open, beam lines).
         /// Terrain is never changed (review 013 W-7, accepted). Samples whose party vision differs are skipped (VisionChanged).
         /// </summary>
-        internal static void AimFuzz(LeakReport rep, World w) => AimFuzz(rep, w, SaveCodec.Encode(w));
+        internal static void AimFuzz(LeakReport rep, World w) => AimFuzz(rep, w, SavedWorld(SaveCodec.Encode(w)));
 
         /// <summary><see cref="AimFuzz(LeakReport, World)"/> with the copies decoded from <paramref name="saved"/> =
-        /// <c>SaveCodec.Encode(w)</c> (SPIRITDEPTHS-051: one encode per leak sample).</summary>
-        private static void AimFuzz(LeakReport rep, World w, string saved)
+        /// the parsed <c>SaveCodec.Encode(w)</c> (SPIRITDEPTHS-051: one encode and one parse per leak sample).</summary>
+        private static void AimFuzz(LeakReport rep, World w, JsonValue saved)
         {
             World plain = Decode(saved, w), stripped = Decode(saved, w), lines = Decode(saved, w), doors = Decode(saved, w);
             var gone = new List<Creature>();

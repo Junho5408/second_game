@@ -14,12 +14,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Bot/"
   ],
   "notes": [
-    "Full Sim 18:15 -> 14:51, QA fuzz/policy 662.2 -> 435.1 s (same container, 12-12); 12-07 container 15:47 -> 13:27, 562.3 -> 423.0 s. Equivalence: byte-identical dump of the 900 traces/387,229 decisions, 300 leak runs/64,221 samples, 900 bot runs; the same 24 mutants detected at Sim level (with the same counts and messages), and non-Sim kills kept. SPIRITDEPTHS-054 frozen-ally exemption added (sealed only, 0 in the 900 runs) + 5 S054 tests. Report Reports/qa/SPIRITDEPTHS-051.md"
+    "Full Sim 18:15 -> 14:51, QA fuzz/policy 662.2 -> 435.1 s (same container, 12-12); 12-07 container 15:47 -> 13:27, 562.3 -> 423.0 s. Equivalence: byte-identical dump of the 900 traces/387,229 decisions, 300 leak runs/64,221 samples, 900 bot runs; the same 24 mutants detected at Sim level (with the same counts and messages), and non-Sim kills kept. SPIRITDEPTHS-054 frozen-ally exemption added (sealed only, 0 in the 900 runs) + 5 S054 tests. Report Reports/qa/SPIRITDEPTHS-051.md",
+    "review: CHANGES_REQUESTED — R-1 AC-08 (a) frozen-ally exemption must cover rule-9 target-mode Search per FEATURE '9번이' (or designer ruling); W-1 run-set failure isolation, W-2 convention exception. Reports/review/SPIRITDEPTHS-051.md"
   ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "review": "fail"
+  },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-051",
   "title": "Sim 시간 예산(AD-69): 검사 유지한 채 Sim 재사용·인코딩 최적화로 전체 ≤ 15분",
   "verification": [

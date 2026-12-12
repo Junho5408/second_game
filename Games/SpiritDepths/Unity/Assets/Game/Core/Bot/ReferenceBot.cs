@@ -16,9 +16,9 @@ namespace SpiritDepths.Core.Bot
 {
     /// <summary>
     /// The reference bot of CONTENT §13.2 (IC-16, F-025): the first rule that applies gives the command. Deterministic — a
-    /// function of the saved world only (review 013 R-2): its only memory is the floor arrival time, which the world already
-    /// keeps (<see cref="FloorState.ArrivalTime"/>), so nothing needs saving and a loaded run decides exactly like the unsaved
-    /// one. Every command it returns passes its handler's <c>Validate</c> at the time of the decision (a rule whose command
+    /// function of the saved world only (review 013 R-2): its only memory is the floor arrival time together with the current
+    /// time (time on the floor = <see cref="World.Now"/> − <see cref="FloorState.ArrivalTime"/>), both of which the world
+    /// already keeps and saves, so nothing needs saving and a loaded run decides exactly like the unsaved one. Every command it returns passes its handler's <c>Validate</c> at the time of the decision (a rule whose command
     /// would be rejected is skipped).
     /// <list type="number">
     /// <item>0. Item choice pending → the first candidate (party order: the hero for tempering; bag order for appraisal).</item>

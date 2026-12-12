@@ -260,15 +260,24 @@ namespace SpiritDepths.Tests.PlayMode.Windows
 
         // ------------------------------------------------------------------ F-021 AC-07 (SPIRITDEPTHS-047, review 048 W-2)
 
-        // UiSkin's Modal panel style (the toast's): padding left/right 18, top/bottom 16 px, word wrap, font = UiRoot.FontSizeFor.
-        private const float ToastPadX = 18f, ToastPadY = 16f;
+        /// <summary>Glyphs a CJK font draws full width (1 em): Hangul syllables and jamo, CJK symbols, full-width forms, the
+        /// general punctuation / arrows / symbols block U+2000-U+27FF ('→', '…'), the middle dot '·' (U+00B7) — and, to stay an
+        /// upper bound, ASCII capitals.</summary>
+        private static bool FullWidth(char c) =>
+            (c >= '\uAC00' && c <= '\uD7A3') || (c >= '\u1100' && c <= '\u11FF') || (c >= '\u3130' && c <= '\u318F')
+            || c == '\u00B7' || (c >= '\u2000' && c <= '\u27FF') || (c >= '\u3000' && c <= '\u303F')
+            || (c >= '\uFF00' && c <= '\uFFEF') || (c >= 'A' && c <= 'Z');
+
+        /// <summary>Line height of the model: at least the CJK fonts' own (Noto Sans CJK KR ≈ 1.448 em, Malgun Gothic ≈ 1.33 em).</summary>
+        private const float LineEm = 1.5f;
 
         /// <summary>
-        /// An upper estimate of the height of <paramref name="text"/> word-wrapped to <paramref name="width"/> px at
+        /// An upper bound of the height of <paramref name="text"/> word-wrapped to <paramref name="width"/> px at
         /// <paramref name="fontSize"/>. Batch mode has no OnGUI and the CI machine has no Korean OS font, so the real IMGUI layout
-        /// cannot be measured; this conservative glyph model is used instead: a Hangul syllable 1 em wide (the widest class in
-        /// Malgun Gothic / Noto Sans CJK KR), a space 0.3 em, any other character 0.6 em; greedy wrap at spaces (a word wider
-        /// than the line is cut); line height 1.35 em.
+        /// cannot be measured; this glyph model is never smaller than the real one: a <see cref="FullWidth"/> glyph 1 em, a
+        /// space 0.3 em (CJK fonts: ≤ 0.3), any other character (digits, lower case, ASCII punctuation) 0.6 em; wrap only at spaces,
+        /// greedily (a word wider than the line is cut) — breaking between Hangul syllables as well would only need fewer lines;
+        /// line height <see cref="LineEm"/>. The real evidence is the CI screenshot.
         /// </summary>
         private static float WrappedHeight(string text, float width, int fontSize)
         {
@@ -277,7 +286,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             foreach (string word in text.Split(' '))
             {
                 float ww = 0f;
-                foreach (char c in word) ww += (c >= '가' && c <= '힣' ? 1f : 0.6f) * em;
+                foreach (char c in word) ww += (FullWidth(c) ? 1f : 0.6f) * em;
                 float need = line > 0f ? line + space + ww : ww;
                 if (line > 0f && need > width)
                 {
@@ -294,7 +303,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
                     line -= width;
                 }
             }
-            return lines * 1.35f * em;
+            return lines * LineEm * em;
         }
 
         private struct ClickOutcome
@@ -364,7 +373,11 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             foreach (KeyValuePair<string, Rect> e in hud) Assert.IsFalse(toast.Overlaps(e.Value), "not over " + e.Key);
 
             int fontSize = UiRoot.FontSizeFor(width, height);
-            float textW = toast.width - 2 * ToastPadX, textH = toast.height - 2 * ToastPadY;
+            var skin = new UiSkin();
+            GUIStyle style = skin.Get(UiItemKind.Panel, UiStyles.Modal, null, fontSize);   // the toast's panel style (GuideToastLayer)
+            Assert.IsTrue(style.wordWrap, "premise: the toast wraps its text");
+            float textW = toast.width - style.padding.horizontal, textH = toast.height - style.padding.vertical;
+            skin.Release();
             GameApp probe = AppRig.Boot();
             IReadOnlyList<Core.Content.GuideDef> guides = AppRig.Db(probe).Guides;
             Assert.AreEqual(12, guides.Count, "premise: G01..G12");

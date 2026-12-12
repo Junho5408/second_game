@@ -326,6 +326,43 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.IsTrue(Find(app, "btn-starter-back").Enabled);
         }
 
+        /// <summary>AD-65 ② (review 047 W-1): the new-run confirm's 확인 / 취소 are disabled under a modal window too — a click
+        /// neither abandons the saved run nor closes the confirm — and enabled again when the window closes.</summary>
+        [Test]
+        public void AD65_TheNewRunConfirmButtonsAreDisabledUnderAModal()
+        {
+            var store = new MemorySaveStore();
+            GameApp app = AppRig.Boot(store);
+            Click(app, "btn-new-run");
+            Click(app, "btn-starter-0");
+            WinRig.Key(app, GameKey.Escape);
+            Assert.IsTrue(Click(app, EscMenuWindow.BtnTitle));
+            string saved = store.ReadRun();
+            int runs = app.Services.Host.Profile.TotalRuns;
+            Assert.IsTrue(Click(app, "btn-new-run"));
+            Assert.IsTrue(Click(app, "btn-starter-1"));
+            Assert.IsNotNull(Find(app, "modal-new-run"), "premise: the confirm is up");
+
+            app.Services.Windows.Open(WindowId.Settings);
+            WinRig.Idle(app);
+            Assert.IsNotNull(Find(app, SettingsWindow.PanelName), "premise: the settings opened over the confirm");
+            Assert.IsFalse(Find(app, "btn-new-run-ok").Enabled);
+            Assert.IsFalse(Find(app, "btn-new-run-cancel").Enabled);
+            Assert.IsFalse(Click(app, "btn-new-run-ok"));
+            Assert.IsFalse(Click(app, "btn-new-run-cancel"));
+            Assert.IsNotNull(Find(app, "modal-new-run"), "the confirm stays");
+            Assert.AreEqual(saved, store.ReadRun(), "the saved run is untouched");
+            Assert.AreEqual(runs, app.Services.Host.Profile.TotalRuns, "no abandon record");
+            Assert.IsNull(app.Services.Host.Session, "no run started");
+
+            Assert.IsTrue(Click(app, SettingsWindow.BtnClose));
+            Assert.IsTrue(Find(app, "btn-new-run-ok").Enabled);
+            Assert.IsTrue(Find(app, "btn-new-run-cancel").Enabled);
+            Assert.IsTrue(Click(app, "btn-new-run-cancel"));
+            Assert.IsNull(Find(app, "modal-new-run"));
+            Assert.AreEqual(saved, store.ReadRun());
+        }
+
         // ------------------------------------------------------------------ settings
 
         [Test]

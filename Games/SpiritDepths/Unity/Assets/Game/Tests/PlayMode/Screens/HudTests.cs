@@ -14,6 +14,7 @@ using SpiritDepths.Runtime.UI;
 using SpiritDepths.Tests.PlayMode.Systems;
 using UnityEngine;
 using UnityEngine.TestTools;
+using CursorMode = SpiritDepths.Runtime.UI.CursorMode;   // CODING_CONVENTION §3: UnityEngine also has a CursorMode
 
 namespace SpiritDepths.Tests.PlayMode.Screens
 {
@@ -256,6 +257,68 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.IsFalse(window.IsOpen, "L toggles");
         }
 
+        /// <summary>8×3 known corridor: 불씨톨 Lv 1 (1,1) (slot 1 = spark_flick, bolt, range 4), a waiting wild frostcap (4,1)
+        /// with 200 HP, rolls fixed — the aim's default target.</summary>
+        private static GameSession CorridorWithWild(GameApp app)
+        {
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(8, 3);
+            b.Hero("sparknut", 1, 1, 1);
+            b.Put("frostcap", 1, Side.Wild, 4, 1).Stats(200, null, null, null).Ai(WildAiState.Hunting).Next(100);
+            b.Roll(1, 100);
+            return AppRig.Attach(app, b);
+        }
+
+        private struct MoveOutcome
+        {
+            public Pos AimCell;
+            public List<Pos> AimPath;
+            public string Fingerprint;
+            public bool Accepted;
+            public RejectReason Reject;
+            public CursorMode ModeAfter;
+        }
+
+        /// <summary>
+        /// One app: slot 1 started by the HUD button (<paramref name="button"/>) or by the 1 key; asserts the aim state (AD-64:
+        /// Mode Aim, Slot 1, nothing submitted, time and fingerprint unchanged), then confirms with <paramref name="confirm"/>.
+        /// </summary>
+        private static MoveOutcome MoveRun(bool button, GameKey confirm)
+        {
+            string how = (button ? "hud-move-1" : "key 1") + " + " + confirm;
+            GameApp app = AppRig.Boot();
+            GameSession s = CorridorWithWild(app);
+            var cursor = (CursorWindow)app.Services.Windows.Get(WindowId.Cursor);
+            StepResult before = s.LastResult;
+            GameTime t = s.World.Now;
+            string fingerprint = s.Fingerprint();
+
+            if (button) Assert.IsTrue(app.Services.Ui.Click("hud-move-1"), how);
+            else app.ProcessFrame(InputFrame.Key(GameKey.Alpha1), 0f);
+            app.Services.Player.FinishAll();
+            Assert.AreEqual(CursorMode.Aim, cursor.Mode, how + ": aiming (AD-64)");
+            Assert.AreEqual(1, cursor.Slot, how);
+            Assert.AreSame(before, s.LastResult, how + ": nothing submitted yet");
+            Assert.AreEqual(t, s.World.Now, how + ": no time spent");
+            Assert.AreEqual(fingerprint, s.Fingerprint(), how + ": nothing changed");
+            var o = new MoveOutcome { AimCell = cursor.Cell, AimPath = new List<Pos>(cursor.Path) };
+
+            app.ProcessFrame(InputFrame.Key(confirm), 0f);
+            app.Services.Player.FinishAll();
+            Assert.AreNotSame(before, s.LastResult, how + ": the confirmation submitted a command");
+            o.Fingerprint = s.Fingerprint();
+            o.Accepted = s.LastResult.Accepted;
+            o.Reject = s.LastResult.Reject;
+            o.ModeAfter = cursor.Mode;
+            GameApp.Shutdown();
+            return o;
+        }
+
+        /// <summary>
+        /// F-024 "버튼 = 키 경로": 기다리기 = Wait; an empty slot does nothing; hud-move-1 (a targeted move, ready) starts the same
+        /// aim as the 1 key (AD-64 — not an immediate <c>UseMove(1)</c>), and confirming it (Enter or the same key) gives exactly
+        /// what the key path gives.
+        /// </summary>
         [Test]
         public void F024_HudButtonsTakeTheKeyPath()
         {
@@ -266,20 +329,23 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             app.Services.Player.FinishAll();
             Assert.AreEqual(t + GameTime.FromTurns(1), s.World.Now, "기다리기 = Wait");
             Assert.IsFalse(app.Services.Ui.Click("hud-move-2"), "empty slot");
+            GameApp.Shutdown();
 
-            // hud-move-1 gives exactly what Submit(UseMove(1)) gives in the same situation (the 1 key's command, InputMapper).
-            StepResult before = s.LastResult;
-            Assert.IsTrue(app.Services.Ui.Click("hud-move-1"));
-            app.Services.Player.FinishAll();
-            Assert.AreNotSame(before, s.LastResult, "a command was submitted");
-            string byButton = s.Fingerprint();
-            RejectReason buttonReject = s.LastResult.Reject;
+            MoveOutcome key = MoveRun(false, GameKey.Alpha1);
+            Assert.AreEqual(new Pos(4, 1), key.AimCell, "premise: the wild is the default target");
+            Assert.IsTrue(key.Accepted, "premise: the key path used the move");
+            Assert.AreEqual(CursorMode.None, key.ModeAfter);
 
-            GameSession k = Corridor(app);
-            k.Submit(Command.Wait());
-            k.Submit(Command.UseMove(1));
-            Assert.AreEqual(byButton, k.Fingerprint());
-            Assert.AreEqual(buttonReject, k.LastResult.Reject);
+            foreach (GameKey confirm in new[] { GameKey.Enter, GameKey.Alpha1 })
+            {
+                MoveOutcome byButton = MoveRun(true, confirm);
+                Assert.AreEqual(key.AimCell, byButton.AimCell, confirm + ": the same default target");
+                CollectionAssert.AreEqual(key.AimPath, byButton.AimPath, confirm + ": the same aim line");
+                Assert.AreEqual(key.Fingerprint, byButton.Fingerprint, confirm + ": the same game state");
+                Assert.AreEqual(key.Accepted, byButton.Accepted, confirm.ToString());
+                Assert.AreEqual(key.Reject, byButton.Reject, confirm.ToString());
+                Assert.AreEqual(key.ModeAfter, byButton.ModeAfter, confirm + ": the aim ended");
+            }
         }
 
         [Test]

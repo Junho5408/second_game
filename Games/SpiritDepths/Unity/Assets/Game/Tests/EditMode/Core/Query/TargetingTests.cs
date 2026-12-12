@@ -623,6 +623,59 @@ namespace SpiritDepths.Tests.Query
             CollectionAssert.AreEqual(Cells(2, 2, 3, 2, 4, 2, 5, 2, 6, 2), Line(s, "bonfire_lance", 8, 2));
         }
 
+        /// <summary>
+        /// Review 047 R-2 (review 013 W-7): ForMove / KnownHit keep the <b>real</b> terrain on never-seen cells — only KnownLine
+        /// treats them as open. A wild the party sees (through the ally) behind a wall nobody has seen is no ForMove candidate,
+        /// although the preview line reaches it; without the wall the same wild is one (control).
+        /// </summary>
+        [Test]
+        public void AD63_ForMoveKeepsTheRealTerrainBehindANeverSeenWall()
+        {
+            GameSession Scene(bool wall)
+            {
+                ScenarioBuilder b = B().Room(10, 3).Grass((3, 2), (6, 2));
+                if (wall) b.Wall((5, 2));
+                b.Hero("sparknut", 1, 1, 2).Moves("bolt_line");   // beam, range 6
+                b.Put("clodpup", 1, Side.Ally, 9, 2);
+                Wild(b, 7, 2);
+                return b.Build();
+            }
+
+            GameSession s = Scene(true);
+            World w = s.World;
+            var wallCell = new Pos(5, 2);
+            Assert.AreEqual(Tile.Wall, w.Floor.Grid[wallCell], "premise: a real wall");
+            Assert.IsFalse(w.IsPartyVisible(wallCell) || w.IsRemembered(wallCell), "premise: never seen");
+            Assert.IsTrue(w.IsPartyVisible(new Pos(7, 2)), "premise: the ally sees the wild");
+            MoveDef beam = Db.Move("bolt_line");
+            Assert.IsTrue(MoveShapes.InRange(w, w.Hero, beam, new Pos(7, 2)), "premise: in range");
+
+            CollectionAssert.IsEmpty(Ids(Targeting.ForMove(w, 1)), "the real wall stops the beam: no candidate");
+            IReadOnlyList<Pos> line = Targeting.KnownLine(w, beam, new Pos(7, 2));
+            Assert.IsTrue(Has(line, wallCell), "the preview passes the never-seen wall");
+            Assert.IsTrue(Has(line, new Pos(7, 2)), "and reaches the wild");
+
+            GameSession open = Scene(false);
+            Assert.AreEqual(1, Ids(Targeting.ForMove(open.World, 1)).Length, "control: without the wall the wild is a candidate");
+        }
+
+        /// <summary>Review 047 W-2: a never-seen ring wall is open for the preview, so the line runs onto it and stops before the
+        /// first cell off the grid (shorter than the range).</summary>
+        [Test]
+        public void AD63_TheLineStopsBeforeTheGridEdge()
+        {
+            ScenarioBuilder b = B().Room(4, 3).Grass((3, 2));
+            b.Hero("sparknut", 1, 1, 2).Moves("bonfire_lance");   // beam, range 5
+            GameSession s = b.Build();
+            World w = s.World;
+            var edge = new Pos(5, 2);
+            Assert.AreEqual(6, w.Floor.Grid.Width, "premise: x = 6 is off the grid");
+            Assert.AreEqual(Tile.Wall, w.Floor.Grid[edge], "premise: the ring wall");
+            Assert.IsFalse(w.IsPartyVisible(edge) || w.IsRemembered(edge), "premise: never seen");
+
+            CollectionAssert.AreEqual(Cells(2, 2, 3, 2, 4, 2, 5, 2), Line(s, "bonfire_lance", 4, 2), "4 cells: the range (5) ends off the grid");
+        }
+
         [Test]
         public void AD63_BoltLengthIsTheDistanceCappedAtTheRange()
         {

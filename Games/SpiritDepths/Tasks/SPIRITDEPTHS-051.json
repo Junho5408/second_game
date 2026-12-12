@@ -16,14 +16,15 @@
   "notes": [
     "Full Sim 18:15 -> 14:51, QA fuzz/policy 662.2 -> 435.1 s (same container, 12-12); 12-07 container 15:47 -> 13:27, 562.3 -> 423.0 s. Equivalence: byte-identical dump of the 900 traces/387,229 decisions, 300 leak runs/64,221 samples, 900 bot runs; the same 24 mutants detected at Sim level (with the same counts and messages), and non-Sim kills kept. SPIRITDEPTHS-054 frozen-ally exemption added (sealed only, 0 in the 900 runs) + 5 S054 tests. Report Reports/qa/SPIRITDEPTHS-051.md",
     "review: CHANGES_REQUESTED — R-1 AC-08 (a) frozen-ally exemption must cover rule-9 target-mode Search per FEATURE '9번이' (or designer ruling); W-1 run-set failure isolation, W-2 convention exception. Reports/review/SPIRITDEPTHS-051.md",
-    "Fix round 1: review CHANGES_REQUESTED R-1 (AC-08 (a) frozen-ally exemption must cover every rule-9 Search on normal floors, not only sealed; FEATURE AC-08 (a) '9번이'). W-1 optional: add cache name+index to run exceptions. W-2 recorded by Orchestrator as a convention exception."
+    "Fix round 1: review CHANGES_REQUESTED R-1 (AC-08 (a) frozen-ally exemption must cover every rule-9 Search on normal floors, not only sealed; FEATURE AC-08 (a) '9번이'). W-1 optional: add cache name+index to run exceptions. W-2 recorded by Orchestrator as a convention exception.",
+    "Fix round 1 (9e18e0d): R-1 - AC-08 (a) frozen-ally exemption now covers every rule-9 Search (target branch + sealed; on-spot exclusion sealed-only; (b) sealed-only; (c) not exempt), NotWider flipped for the target case, new S054_a_TargetMode test (reviewer's stairs room, reference bot, no (a); unfrozen control still (a)), wild-in-sight guard. W-1 - SimRunCache names a throwing run. verify_core 3289/3289; Qa013BotPolicySimTests alone PASS 2/2 286 s, 054 cases sealed 0 / target 0, all premise lines unchanged."
   ],
   "priority": "medium",
   "result": {
     "review": "fail"
   },
   "retry_count": 1,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-051",
   "title": "Sim 시간 예산(AD-69): 검사 유지한 채 Sim 재사용·인코딩 최적화로 전체 ≤ 15분",
   "verification": [

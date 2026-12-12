@@ -5,7 +5,7 @@
     "verify_core.sh passes; check_meta OK; no production code changed"
   ],
   "agent": "qa-engineer",
-  "base_commit": null,
+  "base_commit": "3331ae7838394fbbf18ecdcef78b524eda8ca9db",
   "deliverables": [],
   "dependencies": [],
   "description": "From QA 045 report §2 option (b) (Games/SpiritDepths/Reports/qa/SPIRITDEPTHS-045.md). Keep every check and every sample (no stride/cap): encode each world once per sample in Qa013LeakFuzz, use a set for traps in AddHidden, let the Qa013 Recorder Sim test reuse the BotSim runs and LeakFuzz reuse the policy traces (a shared, deterministic, lazily-built run cache in the test assembly), or equivalent. New budgets (AD-69): QA fuzz/policy category ≤ 480 s, whole TestCategory=Sim ≤ 15 min; other categories unchanged (AD-59). Assertions and premises must stay identical; demonstrate equivalence (same sample counts, same detected-mutant set on the five Query-leak mutants from the 045 QA report).",
@@ -13,11 +13,13 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Qa/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Bot/"
   ],
-  "notes": [],
+  "notes": [
+    "Full Sim 18:15 -> 14:51, QA fuzz/policy 662.2 -> 435.1 s (same container, 12-12); 12-07 container 15:47 -> 13:27, 562.3 -> 423.0 s. Equivalence: byte-identical dump of the 900 traces/387,229 decisions, 300 leak runs/64,221 samples, 900 bot runs; the same 24 mutants detected at Sim level (with the same counts and messages), and non-Sim kills kept. SPIRITDEPTHS-054 frozen-ally exemption added (sealed only, 0 in the 900 runs) + 5 S054 tests. Report Reports/qa/SPIRITDEPTHS-051.md"
+  ],
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-051",
   "title": "Sim 시간 예산(AD-69): 검사 유지한 채 Sim 재사용·인코딩 최적화로 전체 ≤ 15분",
   "verification": [

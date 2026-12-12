@@ -1,0 +1,23 @@
+{
+  "acceptance_criteria": [
+    "Each listed wording item fixed; no rule or number changed except the stated corrections; consistent with code and Docs/tech"
+  ],
+  "agent": "game-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [],
+  "description": "Wording only, no rule change: 049 review W-1 (CONTENT §13.2 rule 9 boss-floor / no-door paragraph '⌈P/2⌉ 이하' → '(k ≥ 2일 때)'), W-2 (step 6: frozen-ally swap rejection — add to the AC-08 exemptions or state it cannot exceed the bound), W-3 (§13.4 049 table sentence: time per floor 276→277, boss-2 entry light 207→204.5); F-019 AC-12 example wording '모르는 생물·아이템 ID'; GAME_RULES R-004 line ~117 remembered-terrain wording (align with 046 R-1 / AD-63: unseen cells are open only for the KnownLine aim preview; KnownHit/ForMove use real terrain); record that F-025 AC-05 cases (b)(c)(e)(f) pin rule edges and give the same command with or without the rule (review 045 W-1).",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/design/"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-054",
+  "title": "기획 정리 2: 049 문구 경고·F-019 AC-12 예시·R-004 기억 지형 문구·045 AC 기록",
+  "verification": [
+    "review"
+  ]
+}

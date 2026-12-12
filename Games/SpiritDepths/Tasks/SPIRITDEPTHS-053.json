@@ -1,0 +1,29 @@
+{
+  "acceptance_criteria": [
+    "F-019 AC-11 test runs under verify_core.sh with identical assertions and is gone from PlayMode; ReferenceBot.cs diff is comment-only; verify_core passes"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [],
+  "description": "(1) Review 047 W-3: move the F-019 AC-11 test from Tests/PlayMode/Windows/MenuTests.cs to Tests/EditMode/Core/Save/ (or Session/), unchanged except AppRig.Db(app) → TestContent.Db, so verify_core.sh runs it; delete it from MenuTests. (2) Review 050 note: ReferenceBot class summary (Core/Bot/ReferenceBot.cs ~:18-20) names only the floor arrival time as the bot's saved inputs; add World.Now (comment only, no code change).",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Save/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Session/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Windows/MenuTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Bot/ReferenceBot.cs"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-053",
+  "title": "후속: F-019 AC-11 시험을 Core로 이동 + ReferenceBot 클래스 주석",
+  "verification": [
+    "core-tests",
+    "review",
+    "unity-editmode",
+    "unity-playmode"
+  ]
+}

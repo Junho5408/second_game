@@ -1,0 +1,26 @@
+{
+  "acceptance_criteria": [
+    "Every listed item is reflected and matches the code on main (CursorWindow.cs, WindowBase.cs, UiRoot.cs, ContentValidator.cs, ReferenceBot.cs); no '047에서 추가' marker remains (grep)"
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-047",
+    "SPIRITDEPTHS-050"
+  ],
+  "description": "Sources: '계약 갱신 필요' 1-7 in Games/SpiritDepths/Reports/review/SPIRITDEPTHS-047.md (IC-18 CursorWindow + AD-60 ①: Close(WindowId.Cursor) ends the current choice whatever started it, idle → no effect, IsOpen unchanged; WindowBase.Opened protected get/set; drop '047에서 추가/지움' markers incl. :15 header and IC-18 :3371 CursorWindow.KnownLine; UiRoot.IconOf real-null normalisation; DS-14 recruitMin <= recruitMax with error path values.recruitMin); 050 review W2-1 (IC-16 AC-08 (b): a rule-9 command with a target also ends a segment) and W2-2 (CoverSpots scans area in the given order; SealedSearch builds it in (y,x)); ARCHITECTURE §11 measurement column → 045 QA report numbers (Games/SpiritDepths/Reports/qa/SPIRITDEPTHS-045.md). Docs only; describe implemented code.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/tech/"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-052",
+  "title": "계약 동기화 11: 047 표면(W2-1 커서 규칙·Opened·KnownLine·IconOf·볼륨·recruitMin)·050 경고·§11 측정값",
+  "verification": [
+    "review"
+  ]
+}

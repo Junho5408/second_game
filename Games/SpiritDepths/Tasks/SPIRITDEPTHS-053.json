@@ -3,7 +3,7 @@
     "F-019 AC-11 test runs under verify_core.sh with identical assertions and is gone from PlayMode; ReferenceBot.cs diff is comment-only; verify_core passes"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "8bbb6820601a93449f4990925bd65e2c1f36e065",
   "deliverables": [],
   "dependencies": [],
   "description": "(1) Review 047 W-3: move the F-019 AC-11 test from Tests/PlayMode/Windows/MenuTests.cs to Tests/EditMode/Core/Save/ (or Session/), unchanged except AppRig.Db(app) → TestContent.Db, so verify_core.sh runs it; delete it from MenuTests. (2) Review 050 note: ReferenceBot class summary (Core/Bot/ReferenceBot.cs ~:18-20) names only the floor arrival time as the bot's saved inputs; add World.Now (comment only, no code change).",
@@ -13,11 +13,17 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Windows/MenuTests.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Core/Bot/ReferenceBot.cs"
   ],
-  "notes": [],
+  "notes": [
+    "F-019 AC-11 moved to Tests/EditMode/Core/Save/FinishedRunSaveTests.cs (AppRig.Db -> TestContent.Db, assertions identical), removed from PlayMode MenuTests; ReferenceBot summary comment-only. Scratch-copy mutations: (A) ContinueRun W-9 checks off -> fails 'a finished run is not resumed' (Expected False, was True); (B) NewRun records abandon for any decodable save -> fails TotalRuns (Expected 1, was 2). verify_core 3308/3308.",
+    "review: APPROVED (Reports/review/SPIRITDEPTHS-053.md)"
+  ],
   "priority": "low",
-  "result": {},
+  "result": {
+    "core-tests": "pass",
+    "review": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-053",
   "title": "후속: F-019 AC-11 시험을 Core로 이동 + ReferenceBot 클래스 주석",
   "verification": [

@@ -120,3 +120,4 @@
 
 | 2026-12-12 | 052 계약 동기화 11 완료. 남은 문구 W-1(DS-20: 영입 hp%는 long 그대로, Targeting·AI만 자르기)·W-2(§14.4 041 행 COMPLETED) 및 054 리뷰 결과 반영은 다음 계약 동기화 | 리뷰 052 | Orchestrator |
 | 2026-12-12 | 054 기획 정리 2 완료: 9번 봉인 탐색 한계에 "꽁꽁 동료와 자리 바꾸기 거부" 예외 추가(F-025 AC-08 (a)(b)) — 900런에서 0건이라 QA 오라클 갱신은 051에 포함. 남은 문구 W-1(§13.4 049 표 아래 "비율이 아닌 지표" 문장 범위)은 다음 기획 정리 | 리뷰 054 | Orchestrator |
+| 2026-12-12 | 051 완료(리뷰 APPROVED_WITH_WARNINGS, 수정 1회): 검사·표본을 모두 유지한 채 Sim 공유 실행 세트(SimRunCache)·누출 표본 1회 인코딩으로 전체 Sim 18:15 → 14:51, QA 퍼즈·정책 662 → 435초(새 머신 기준, 예산 15분·480초 — 여유 얇음). 전후 결과 바이트 동일·돌연변이 24종 검출 동일. 판정: F-025 AC-08 (a) 꽁꽁 동료 자리 바꾸기 예외는 FEATURE 문구 "9번이"대로 9번의 모든 Search(목표·봉인)에 적용, (b)는 봉인 탐색만, (c) 예외 없음. 관례 예외(리뷰 W-2): dotnet 전용 Sim 실행 세트 도우미(SimRunCache·BotSimRuns·Qa013SimRuns)와 그 단위 시험 SimRunCacheTests는 `#if !UNITY_5_3_OR_NEWER`로 감싸고 Parallel을 써도 됨 — 다음 계약 동기화에서 CODING_CONVENTION §2에 반영 | 리뷰 051 | Orchestrator |

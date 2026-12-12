@@ -10,11 +10,13 @@
   "file_scope": [
     "Games/SpiritDepths/Docs/design/"
   ],
-  "notes": [],
+  "notes": [
+    "Wording only: CONTENT §13.2 9번 k≥2 qualifier (049 W-1), frozen-ally swap exemption in 보장/수치 한계/AC-08 (a)(b) (049 W-2), §13.4 049 non-ratio metric values (049 W-3), F-019 AC-12 '모르는 생물·아이템 ID', R-004 remembered/unseen terrain (AD-63), F-025 AC-05 case roles (045 W-1). Headers updated."
+  ],
   "priority": "low",
   "result": {},
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-054",
   "title": "기획 정리 2: 049 문구 경고·F-019 AC-12 예시·R-004 기억 지형 문구·045 AC 기록",
   "verification": [

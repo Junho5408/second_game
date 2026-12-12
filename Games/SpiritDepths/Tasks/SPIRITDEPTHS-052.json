@@ -3,7 +3,7 @@
     "Every listed item is reflected and matches the code on main (CursorWindow.cs, WindowBase.cs, UiRoot.cs, ContentValidator.cs, ReferenceBot.cs); no '047에서 추가' marker remains (grep)"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "8bbb6820601a93449f4990925bd65e2c1f36e065",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-047",
@@ -13,11 +13,13 @@
   "file_scope": [
     "Games/SpiritDepths/Docs/tech/"
   ],
-  "notes": [],
+  "notes": [
+    "Contract sync 11 done: 047 items 1-7, review 050 W2-1/W2-2, 054 frozen-ally exemption in IC-16, section 11 = QA 045 numbers + AD-69 (480 s). DECISIONS W2-1 row wording is Orchestrator-owned (not changed). Qa013 AC-08 oracle lacks the 054 frozen-ally exemption."
+  ],
   "priority": "low",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-052",
   "title": "계약 동기화 11: 047 표면(W2-1 커서 규칙·Opened·KnownLine·IconOf·볼륨·recruitMin)·050 경고·§11 측정값",
   "verification": [

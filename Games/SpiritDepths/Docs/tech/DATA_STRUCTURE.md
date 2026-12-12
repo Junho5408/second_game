@@ -11,6 +11,7 @@
 > **계약 동기화 8(SPIRITDEPTHS-042)**: 병합된 SPIRITDEPTHS-040(리뷰 040)에서 DS-20 값 범위 `perm`·`override` ≤ 2^20(`MaxStatBoost`), `investigateWaits` ≤ 자기 `next`, `respawnsDone` ≤ 검사 시각 수, 디코더가 거부하는 `pending.item` 규칙, "디코드는 되지만 이어하지 않는 저장"(AD-57), "알려진 한계" 표(041 예정 항목)를 옮겼다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
 > **계약 동기화 9(SPIRITDEPTHS-046)**: 엔진 포화 SPIRITDEPTHS-041(리뷰 041 "계약 갱신 필요" 5, AD-66)에서 DS-20 값 범위 `nextCreatureId`·`creatures[].id`·DECK `draws`·`refills`(동결 쌍)·`creatures[].hp`(≤ 2^30)·`perm` 줄, "nextCreatureId 상한" 근거, "알려진 한계" 표의 처리 열(041 완료)을 고쳤다. 밸런스 기획 SPIRITDEPTHS-043(리뷰 043 W-6)에서 예시 값(DS-2 불씨톨 HP 24·DEF 5, DS-8 1층·sleepPct, DS-10 `room_nest` wilds 1, DS-11 시작 가방·1~4층 보장·열매 가중치, DS-14 `regenPct` 6·`lightDim` 150·`wakePct` 10, glow_fruit 200)과 DS-8 덱 합 규칙의 근거(`ContentValidator.NestAndVaultWilds` = 4 유지)를 맞췄다 — 데이터 파일 자체는 SPIRITDEPTHS-044. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
 > **계약 동기화 10(SPIRITDEPTHS-050)**: DS-14에 기준 봇이 읽는 `balance.json` 키(`lightDim`·`searchRadius`·`stabPct`)를 적었다(045·049). DS-14 예시의 `lightDim` 150은 계약 동기화 9에서 이미 고쳐져 있어 확인만 했다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다 — 봇은 저장되는 값(`now`, 층 도착 시각)만 읽고 새 저장 필드를 만들지 않는다.
+> **계약 동기화 11(SPIRITDEPTHS-052)**: 병합된 SPIRITDEPTHS-047(리뷰 047 "계약 갱신 필요" 6, 리뷰 041 W-7)에서 DS-14·DS-16에 검증 규칙 `recruitMin <= recruitMax`를, 같은 047의 AI hp% 자르기(`AiActions.HpPct`)로 DS-20 `creatures[].hp` 줄과 "알려진 한계" 표의 `hp` 줄을 닫았다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
 
 ## DS-0 공통 규칙 (모든 콘텐츠 파일)
 
@@ -304,7 +305,9 @@
   - `searchRadius`: 9번 봉인 탐색의 덮기 반경(R-025 `Search` 범위와 같은 키) → 찾기 지점 수 k·D·P, CONTENT §13.2 9번 "수치 한계"(k·P 유도)와 F-025 AC-07 기대 명령 열.
   - `lightDim`: 3번(열매 먹기)·희미 규칙의 기준, `BotRunner`의 "희미 + 열매 없음" 기록 → F-025 AC-05의 경계 사례(150/151), `BotRunResult.LightDim`과 `dim_no_fruit_rate` 이름. 봉인 탐색·AC-07과는 무관.
   - `stabPct`: 1번 기술 배우기의 봇 점수(같은 속성 피해 기술의 S)만.
-- 키 집합은 위와 **정확히 같아야** 한다(빠짐·추가 = 오류). 되살림 HP%는 여기 두지 않는다 — `items.json`의 `revival_lamp.params.hpPct`(DS-5) 하나만(같은 값을 두 곳에 두지 않음, 리뷰 002 W-02). Core 규칙 코드는 이 값을 `db.Balance.Get("key")`로 읽고 리터럴로 쓰지 않는다(CODING_CONVENTION). 명령 기본 비용(1.0·2.0·0)은 GAME_RULES 명령 표에서 오는 규칙 상수라 코드 상수(`RuleCosts`)다.
+- 키 집합은 위와 **정확히 같아야** 한다(빠짐·추가 = 오류).
+- **`recruitMin <= recruitMax`**(SPIRITDEPTHS-047, 리뷰 041 W-7 — R-015의 자르기 max(recruitMin, min(recruitMax, raw))가 뜻을 가지려면 필요): 두 키가 **모두 있을 때만** 검사한다(빠진 키는 위 키 집합 검사가 이미 오류로 냄). 어기면 `ContentError("balance.json", "values.recruitMin", "recruitMin must be <= recruitMax (a > b)")` — a·b는 두 값(불변 문화 정수 표기). 같은 값(min = max)은 허용.
+- 되살림 HP%는 여기 두지 않는다 — `items.json`의 `revival_lamp.params.hpPct`(DS-5) 하나만(같은 값을 두 곳에 두지 않음, 리뷰 002 W-02). Core 규칙 코드는 이 값을 `db.Balance.Get("key")`로 읽고 리터럴로 쓰지 않는다(CODING_CONVENTION). 명령 기본 비용(1.0·2.0·0)은 GAME_RULES 명령 표에서 오는 규칙 상수라 코드 상수(`RuleCosts`)다.
 
 ## DS-15 `guides.json` (CONTENT §12)
 
@@ -323,7 +326,7 @@
 | 속성 면역 | elements ↔ statuses 양방향 |
 | 덱 | 모든 가중치 ≥ 1, 합 > 0. 출현 덱 합 > 초기 야생 + 4(둥지 최대 3 + 보물방 1의 보수적 상한 — 근거 DS-8) |
 | 보스 지도 | DS-12 모양 규칙, `B` 칸 = 보스 시작, `<` = 입구 |
-| 균형 상수 | DS-14 키 집합 |
+| 균형 상수 | DS-14 키 집합, `recruitMin <= recruitMax`(두 키가 있을 때 — 오류 경로 `values.recruitMin`) |
 | 행동 ID | (`ValidateBehaviours`, 등록된 뒤) 기술 효과 `type`, 아이템 ID(효과), 상태 ID, 함정 ID, 방 종류 ID, 보스 `script` |
 
 P02의 `GT/ContentData/` 시험은 여기에 더해 CONTENT 표의 대표값을 직접 대조한다(ARCHITECTURE §14 P02).
@@ -463,7 +466,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 | `creatures[].id` | 1.., 오름차순, < `nextCreatureId` | `AddCreature` | 검사 — 생물을 만들기 **전에** 본다(리뷰 041 R-1). 그래서 디코더의 `AddCreature`가 한도에서 null을 돌려주는 일은 없다(이중 가드로 그래도 `Corrupt`) |
 | `creatures[].level` | 1..**레벨 상한** = max(`maxLevel`, floors.json 가장 큰 `levelMax` + 가장 큰 방 `levelBonus`, 보스 `displayLevel`, 소환 효과 `level`). 지금 콘텐츠로 20 | 파티원: `GrowthRules`는 maxLevel에서 멈추고, 영입은 min(Lv, 주인공 Lv). 야생: `SpawnRules.CreateWild` 호출자(층 범위·둥지·보물방·보스·소환) | 검사(BUG-1) |
 | `creatures[].exp` | 0..need(level)−1 (need(L) = mul × (L + add)) | `GrowthRules.GiveExp`는 need에 닿으면 레벨을 올린다. 동료 상한은 need − 1, maxLevel이면 0. 영입·야생은 0 | 검사 |
-| `creatures[].hp` | 0..2^30(`WorldDecoder.MaxSavedHp` = `World.HpLimit`) | 피해는 0에서 멈춘다. HP를 올리는 엔진 경로(레벨업·진화·`dew_sturdy`·영입의 비율 HP)는 `World.HpLimit`에서 포화하고(`World.SaturatingAdd`, SPIRITDEPTHS-041·AD-66), 회복은 최대 HP에서 멈추고, `GrowthRules.SetLevel`은 long으로 계산해 1..새 최대 HP로 자른다(IC-10d). 최대 HP가 줄어도 코드는 HP를 깎지 않는다. 예: R-005 4~6단계의 매듭 해제(`ItemRules.Unequip`)·지형·상태 끝. 그래서 HP > 최대 HP가 생길 수 있다(최대 HP와는 대조하지 않음). 시험 훅 `override`도 HP를 자유롭게 둔다. hp% 계산 중 영입(`RecruitRules`)·`Targeting.HpPct`는 long이라 상한의 HP도 넘치지 않는다. **AI `AiActions.HpPct`는 아직 아니다**: long으로 나눈 뒤 int로 바꿀 때 자르지 않아 HP가 최대 HP보다 아주 큰 편집된 저장(예: hp 2^30, 최대 HP 20)에서 값이 넘친다 — 같은 자르기를 SPIRITDEPTHS-047이 넣는다(그때까지 편집된 저장만의 남은 위험, 아래 "알려진 한계") | 검사(SPIRITDEPTHS-041). 상한의 저장도 플레이 뒤 다시 저장된다 |
+| `creatures[].hp` | 0..2^30(`WorldDecoder.MaxSavedHp` = `World.HpLimit`) | 피해는 0에서 멈춘다. HP를 올리는 엔진 경로(레벨업·진화·`dew_sturdy`·영입의 비율 HP)는 `World.HpLimit`에서 포화하고(`World.SaturatingAdd`, SPIRITDEPTHS-041·AD-66), 회복은 최대 HP에서 멈추고, `GrowthRules.SetLevel`은 long으로 계산해 1..새 최대 HP로 자른다(IC-10d). 최대 HP가 줄어도 코드는 HP를 깎지 않는다. 예: R-005 4~6단계의 매듭 해제(`ItemRules.Unequip`)·지형·상태 끝. 그래서 HP > 최대 HP가 생길 수 있다(최대 HP와는 대조하지 않음). 시험 훅 `override`도 HP를 자유롭게 둔다. hp% 계산(영입 `RecruitRules`·`Targeting.HpPct`·AI `AiActions.HpPct`)은 모두 long으로 나누고 int.MaxValue에서 자르므로 상한의 HP(예: hp 2^30, 최대 HP 20)도 넘치지 않는다(AI 자르기는 SPIRITDEPTHS-047, 시험 `Ai/AiHpPctTests`) | 검사(SPIRITDEPTHS-041). 상한의 저장도 플레이 뒤 다시 저장된다 |
 | `creatures[].next` | ≥ `now` | 위 R-2 | 하한만 검사. **상한 검사 안 함**: 행동 비용과 상태 배율의 곱에 상한을 증명할 수 없다. 시각 비교에만 쓴다 |
 | `creatures[].perm[]` | 0..2^20(1048576, `WorldDecoder.MaxStatBoost`) | 더하기만 하고 `World.MaxStatBoost`(2^20)에서 포화한다(`dew_sturdy` maxHp, `charm_temper` atk·def — R-014, SPIRITDEPTHS-041·AD-66). 그 아이템은 무작위 덱에 없다(시작 가방 이슬 2·부적 3 + 6~9층 보장 이슬 2·부적 3 + 흙어미 보상 이슬 1 — SPIRITDEPTHS-043 뒤 item_decks, 런 합계는 그대로 이슬 5·부적 6) — 한 런의 합법 값은 HP 30·ATK 6·DEF 6 이하. 상한은 **엔진 한계**다: 1단계 ≤ ~10^3, 4~6단계 더하기, 7단계 곱 ≤ 156%(강화 130 × 보스 페이즈 120)로 능력치 < 1.7·10^6 — `StatPipeline`의 `checked((int)…)`, `HitRules`의 `checked(power + atk)`·long 분자, `GrowthRules.SetLevel`의 `newMax × pct`가 10배 이상 여유로 int/long 안 | 검사(SPIRITDEPTHS-040, 리뷰 012 R-8c). 상한의 perm으로 싸워도 넘치지 않는다(`R8c_FightingAtThePermAndOverrideLimitNeverOverflows`). 상한의 perm에 단련·튼튼을 더해도 2^20에서 멈춰 다시 저장된다(SPIRITDEPTHS-041) |
 | `creatures[].cooldowns[][1]` readyAt | > `now` | `WorldJson`은 아직 돌고 있는(> now) 재사용 대기만 쓴다 | 하한 검사. **상한 검사 안 함**: 시험 훅(`ScenarioBuilder.Cooldown`)은 기술의 cooldown보다 긴 값을 쓴다(QA 012 기준 저장의 mound_quake 20턴 > 5턴). 시각 비교에만 쓴다 |
@@ -483,14 +486,14 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
   - 그래서 지금 콘텐츠의 런이 나눠 주는 Id는 1억 개에 못 미친다.
   - int 범위의 나머지 절반은 여유다. 엔진도 같은 값에서 멈춘다(SPIRITDEPTHS-041·AD-66): internal `World.MaxNextCreatureId` = 2^30에서 `World.AddCreature`는 **null**을 돌려주고 아무것도 더하지 않는다(예외 없음, 주인공 둘째 생성의 `InvalidOperationException`은 그대로). 호출자(IC-07 `AddCreature`): 층 생성(`SpawnRules.CreateWild` null → 그 야생 없음, 보스 층은 보스 없음 — 수용), 재출현(덱·굴림은 하고 생물만 건너뜀, `respawnsDone`은 셈), 소환(남은 소환을 멈춤), 시험 훅 `SessionTestHooks.Spawn`(`InvalidOperationException`), 디코더(`Corrupt`). 그래서 상한 2^30의 편집된 저장도 플레이 뒤 다시 저장된다.
   - 콘텐츠의 생성 속도가 크게 바뀌면(cooldown 0인 소환 등) 이 근거를 다시 봐야 한다.
-- **알려진 한계(편집된 저장만 — 정상 플레이에는 영향 없음)**: 원칙 1 때문에 디코더 상한은 엔진이 만들 수 있는 값보다 넓다. 상한에 있는(또는 상한 근처의) 편집된 저장이 플레이 뒤 다시 저장되도록 **SPIRITDEPTHS-041**이 엔진 포화(상한에서 멈춤, AD-66)를 넣었다 — DECISIONS 2026-12-06 "040 수용 기준 W-8을 좁힘". 아래 표의 `nextCreatureId`·DECK·`perm` 줄은 닫혔고, `hp` 줄은 AI hp% 하나가 SPIRITDEPTHS-047까지 남았고, 마지막 줄은 수용된 남은 위험이다.
+- **알려진 한계(편집된 저장만 — 정상 플레이에는 영향 없음)**: 원칙 1 때문에 디코더 상한은 엔진이 만들 수 있는 값보다 넓다. 상한에 있는(또는 상한 근처의) 편집된 저장이 플레이 뒤 다시 저장되도록 **SPIRITDEPTHS-041**이 엔진 포화(상한에서 멈춤, AD-66)를 넣었다 — DECISIONS 2026-12-06 "040 수용 기준 W-8을 좁힘". 아래 표의 `nextCreatureId`·DECK·`perm` 줄은 닫혔고, `hp` 줄은 SPIRITDEPTHS-047의 AI hp% 자르기로 닫혔고, 마지막 줄은 수용된 남은 위험이다.
 
 | 값 | 지금 | 남은 위험 | 처리 |
 |---|---|---|---|
 | `nextCreatureId` | 디코더 1..2^30, 엔진 `World.MaxNextCreatureId` = 2^30에서 `AddCreature` null | (닫힘) 한도의 저장에서는 새 생물이 생기지 않는다. 보스 층에 처음 내려가면 보스 없음 — 수용(편집된 저장만) | **완료(SPIRITDEPTHS-041, AD-66)** |
 | DECK `draws`·`refills` | 디코더 계수 불변식 또는 동결 쌍(`Deck.CountersMatch`) | (닫힘) `DrawCount`가 int.MaxValue에서 두 계수기가 함께 멈추고 뽑기는 계속 | **완료(SPIRITDEPTHS-041, AD-66)** |
 | `perm[]` | 디코더 ≤ 2^20, `charm_temper`·`dew_sturdy`가 `World.MaxStatBoost`에서 포화 | (닫힘) | **완료(SPIRITDEPTHS-041, AD-66)** |
-| `hp` | 디코더 0..2^30(`MaxSavedHp`), 레벨업·진화·`dew_sturdy`·영입이 `World.HpLimit`에서 포화, `SetLevel`은 1..새 최대 HP(IC-10d), 영입·`Targeting`의 hp%는 long | 남음 하나: AI `AiActions.HpPct`가 int로 바꿀 때 자르지 않아 HP가 최대 HP보다 아주 큰 편집된 저장에서 hp%가 넘친다(AI 판단이 어긋날 수 있음) | 포화·디코더 상한 **완료(SPIRITDEPTHS-041, AD-66)**. AI hp% 자르기는 **SPIRITDEPTHS-047** |
+| `hp` | 디코더 0..2^30(`MaxSavedHp`), 레벨업·진화·`dew_sturdy`·영입이 `World.HpLimit`에서 포화, `SetLevel`은 1..새 최대 HP(IC-10d), 영입·`Targeting`·AI(`AiActions.HpPct`)의 hp%는 long + int.MaxValue 자르기 | (닫힘) 상한의 HP에서도 hp%가 넘치지 않는다 | 포화·디코더 상한 **완료(SPIRITDEPTHS-041, AD-66)**. AI hp% 자르기 **완료(SPIRITDEPTHS-047)** |
 | `TurnEngine` 걸음 한도 | 없음. `ContinueRun`이 주인공 차례 ≤ now + 64턴·강제 대기 ≤ 64로 `Start`의 따라잡기를 묶는다(AD-57) | 따라잡기 자체가 새 강제 대기를 걸거나, 이어한 뒤의 한 단계가 아주 길 수 있음(예: 거의 죽지 않는 생물끼리의 긴 싸움) — 편집된 값 조합에서만 | 작업 없음(수용). 엔진 쪽 한도가 필요해지면 Orchestrator가 새 작업을 연다 |
 
 - 디코더 상한을 넓히거나 좁힐 때는 이 표와 위 "값 범위" 표를 함께 고치고, Sim 저장 퍼즈(`SaveRangeFuzzSimTests`, `Qa012SaveFuzzSimTests`)가 통과해야 한다.

@@ -35,14 +35,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Support/"
   ],
   "notes": [
-    "Core 3305/3305; F025 Sim BalanceReport tables identical (sha256 373a9ff8..fa8f6); Runtime+PlayMode compile-checked locally vs UnityEngine 2020.3 ref + NUnit 3.5 (not Unity CI); W2-1 rule B: Close(Cursor) ends any current choice"
+    "Core 3305/3305; F025 Sim BalanceReport tables identical (sha256 373a9ff8..fa8f6); Runtime+PlayMode compile-checked locally vs UnityEngine 2020.3 ref + NUnit 3.5 (not Unity CI); W2-1 rule B: Close(Cursor) ends any current choice",
+    "review CHANGES_REQUESTED: R-1 HudTests.F024 fails under AD-64 (unity-playmode), R-2 ForMove unseen-wall test gap; see Reports/review/SPIRITDEPTHS-047.md"
   ],
   "priority": "medium",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "fail"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-047",
   "title": "P14·P15 후속: 모달 아래 타이틀 클릭·HUD 기술 버튼 조준·가방 아이콘 색·코어 직선 도우미",
   "verification": [

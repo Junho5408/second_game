@@ -1086,9 +1086,13 @@ namespace SpiritDepths.Tests.Qa
         }
 
         /// <summary>A save-codec copy of <paramref name="w"/> (no Start: nothing runs).</summary>
-        internal static World Copy(World w)
+        internal static World Copy(World w) => Decode(SaveCodec.Encode(w), w);
+
+        /// <summary>A world decoded from <paramref name="saved"/> = <c>SaveCodec.Encode(w)</c>, with <paramref name="w"/>'s rules
+        /// (what <see cref="Copy"/> returns; lets one sample encode once and decode several copies).</summary>
+        private static World Decode(string saved, World w)
         {
-            LoadResult r = SaveCodec.Decode(SaveCodec.Encode(w), Db, w.Rules);
+            LoadResult r = SaveCodec.Decode(saved, Db, w.Rules);
             if (!r.Ok) throw new InvalidOperationException("copy failed: " + r.Error + " " + r.Message);
             return r.World;
         }
@@ -1147,6 +1151,10 @@ namespace SpiritDepths.Tests.Qa
                     }
                 }
             }
+            // SPIRITDEPTHS-051: the cells that held a trap before this loop, as a set (each cell is visited once, so a trap added
+            // here is never asked about again — the same test as f.TrapAt(p) == null without a scan of the trap list per cell).
+            var trapCells = new HashSet<Pos>();
+            for (int i = 0; i < f.Traps.Count; i++) trapCells.Add(f.Traps[i].Cell);
             for (int y = 0; y < g.Height; y++)
             {
                 for (int x = 0; x < g.Width; x++)
@@ -1154,7 +1162,7 @@ namespace SpiritDepths.Tests.Qa
                     var p = new Pos(x, y);
                     Tile t = g[p];
                     if (Tiles.Passable(t) && t != Tile.StairsDown && t != Tile.StairsUp && t != Tile.Spring && t != Tile.Door
-                        && f.TrapAt(p) == null && w.CreatureAt(p) == null)
+                        && !trapCells.Contains(p) && w.CreatureAt(p) == null)
                         f.AddTrap(p, "trap_spike", true);
                 }
             }
@@ -1210,28 +1218,39 @@ namespace SpiritDepths.Tests.Qa
         internal static LeakReport LeakFuzz(uint seed, string starter, int every, int maxSamples)
         {
             var rep = new LeakReport();
-            Trace t = Play(seed, starter, checkPolicy: false, probe: (s, i) =>
-            {
-                if (i % every != 0 || rep.Samples >= maxSamples) return;
-                World w = s.World;
-                if (w.Floor == null || w.Hero == null) return;
-                rep.Samples++;
-                StepResult ev = s.LastResult ?? NoEvents();
-                View real = PartyView(w, ev);
-                rep.ItemProblems.AddRange(real.ItemProblems);
-                rep.UnidentifiedSeen += real.Unidentified;
-                rep.HiddenTrapsInView += real.HiddenTrapsInView;
-                World stripped = Copy(w);
-                StripHidden(stripped);
-                Compare(rep, Where(w) + " stripped", real, PartyView(stripped, ev));
-                World padded = Copy(w);
-                rep.WildsAdded += AddHidden(padded, "clodpup");
-                Compare(rep, Where(w) + " padded", real, PartyView(padded, ev));
-                AimFuzz(rep, w);
-            });
+            Trace t = Play(seed, starter, checkPolicy: false, probe: LeakProbe(rep, every, maxSamples));
             rep.FinalFingerprint = t.FinalFingerprint;
             return rep;
         }
+
+        /// <summary>
+        /// The sampling of <see cref="LeakFuzz"/> as a <see cref="Play"/> probe, so the Sim can run it inside the policy run of the
+        /// same seed (SPIRITDEPTHS-051, <c>Qa013SimRuns</c>): every <paramref name="every"/>-th decision (up to
+        /// <paramref name="maxSamples"/>) the real party view is compared with the stripped and the padded copy, then
+        /// <see cref="AimFuzz"/> runs. The session's world is only read: it is encoded once per sample and every copy of that sample
+        /// is decoded from the same text (the same worlds <see cref="Copy"/> made one by one before SPIRITDEPTHS-051 — nothing in
+        /// between changes the session's world).
+        /// </summary>
+        internal static Action<GameSession, int> LeakProbe(LeakReport rep, int every, int maxSamples) => (s, i) =>
+        {
+            if (i % every != 0 || rep.Samples >= maxSamples) return;
+            World w = s.World;
+            if (w.Floor == null || w.Hero == null) return;
+            rep.Samples++;
+            StepResult ev = s.LastResult ?? NoEvents();
+            View real = PartyView(w, ev);
+            rep.ItemProblems.AddRange(real.ItemProblems);
+            rep.UnidentifiedSeen += real.Unidentified;
+            rep.HiddenTrapsInView += real.HiddenTrapsInView;
+            string saved = SaveCodec.Encode(w);
+            World stripped = Decode(saved, w);
+            StripHidden(stripped);
+            Compare(rep, Where(w) + " stripped", real, PartyView(stripped, ev));
+            World padded = Decode(saved, w);
+            rep.WildsAdded += AddHidden(padded, "clodpup");
+            Compare(rep, Where(w) + " padded", real, PartyView(padded, ev));
+            AimFuzz(rep, w, saved);
+        };
 
         /// <summary>Bolt and beam probe moves for <see cref="AimFuzz"/> (all ranges of the content: bolt 4 / 5, beam 5 / 6 / 7).</summary>
         internal static readonly string[] AimMoves = { "spark_flick", "zap_shot", "bonfire_lance", "bolt_line", "molten_rain" };
@@ -1243,9 +1262,13 @@ namespace SpiritDepths.Tests.Qa
         /// cell within 9 of the hero (bolt lines); an unseen wild added on every unseen door cell (doors held open, beam lines).
         /// Terrain is never changed (review 013 W-7, accepted). Samples whose party vision differs are skipped (VisionChanged).
         /// </summary>
-        internal static void AimFuzz(LeakReport rep, World w)
+        internal static void AimFuzz(LeakReport rep, World w) => AimFuzz(rep, w, SaveCodec.Encode(w));
+
+        /// <summary><see cref="AimFuzz(LeakReport, World)"/> with the copies decoded from <paramref name="saved"/> =
+        /// <c>SaveCodec.Encode(w)</c> (SPIRITDEPTHS-051: one encode per leak sample).</summary>
+        private static void AimFuzz(LeakReport rep, World w, string saved)
         {
-            World plain = Copy(w), stripped = Copy(w), lines = Copy(w), doors = Copy(w);
+            World plain = Decode(saved, w), stripped = Decode(saved, w), lines = Decode(saved, w), doors = Decode(saved, w);
             var gone = new List<Creature>();
             for (int i = 0; i < stripped.Creatures.Count; i++)
             {

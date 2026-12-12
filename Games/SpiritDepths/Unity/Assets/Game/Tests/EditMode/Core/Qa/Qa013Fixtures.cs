@@ -6,6 +6,7 @@ using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
 using SpiritDepths.Core.Guides;
+using SpiritDepths.Core.Json;
 using SpiritDepths.Core.Query;
 using SpiritDepths.Core.Save;
 using SpiritDepths.Core.Map;
@@ -85,11 +86,17 @@ namespace SpiritDepths.Tests.Qa
             // segment of sealed-search commands ≤ 52 turns from its first decision to the first decision after it (or the run
             // end; none if the hero was slowed / icebound / asleep / dazed during it; a teleport of the hero cuts it), (c) no
             // cell stepped on twice by consecutive sealed-search Moves to the same goal spot (reset on a goal change or a teleport).
+            // SPIRITDEPTHS-054 (+ Orchestrator ruling, 051 review R-1): (a) is not applied to a streak holding a rule-9 Search (target
+            // or sealed search) issued because the swap with a frozen (꽁꽁) ally would be rejected (IceboundAllySwapSearch); (b) is not
+            // applied to a segment holding such a sealed Search (segments are sealed-only).
             internal readonly List<string> Ac08Violations = new List<string>();
             internal int SealedDecisions, SealedSegments, MaxSealedSegmentTurns, MaxNormalSearchStreak, MaxSealedSpots, MaxSealedPeriod;
             internal int SealedBossFloorDecisions;
             // QA 045 (review 045 W-2/W-3/W-4): how much the rule-9 and AC-08 checks really saw (premises of the Sim).
             internal int Rule9TargetDecisions, Rule9TieBreaks, SealedTieBreaks, SealedGoalNotFirst, RevisitCheckedMoves, SealedSegmentsChecked;
+            // SPIRITDEPTHS-054: rule-9 Searches issued because the swap with a frozen ally would be rejected (AC-08 exemption):
+            // sealed search ((a) and (b)) / rule 9 with a frontier or stairs target ((a) only).
+            internal int IceboundAllySwapSearches, IceboundAllySwapTargetSearches;
 
             internal string Summary() =>
                 Starter + "#" + Seed + " " + Result + " floor " + FloorReached + " t " + EndTime + " cmds " + Commands
@@ -752,11 +759,23 @@ namespace SpiritDepths.Tests.Qa
         {
             candidates = 0;
             Creature hero = w.Hero;
-            TileGrid g = w.Floor.Grid;
             Command search = ValidNow(w, Command.Search()) ? Command.Search() : Command.Wait();
             if (plan.Sealed && (plan.Spots.Count == 0 || hero.Pos == plan.Goal)) return search;
+            Dir? best = FirstStep(w, plan, out candidates);
+            if (!best.HasValue) return search;
+            Command move = Command.Move(best.Value);
+            return ValidNow(w, move) ? move : search;
+        }
+
+        /// <summary>The "한 칸 다가가기" first step of <see cref="ExpectedRule9"/> toward <paramref name="plan"/>'s goal (null: the hero
+        /// is on the goal, cannot reach it, or has no one-step-closer neighbour), before the "would it be accepted" check.</summary>
+        private static Dir? FirstStep(World w, SealedPlan plan, out int candidates)
+        {
+            candidates = 0;
+            Creature hero = w.Hero;
+            TileGrid g = w.Floor.Grid;
             int here = plan.DistToGoal[g.Index(hero.Pos)];
-            if (here == int.MaxValue || here == 0) return search;
+            if (here == int.MaxValue || here == 0) return null;
             Dir? best = null;
             int bestD2 = int.MaxValue;
             foreach (Dir dir in FixedDirOrder)
@@ -773,9 +792,33 @@ namespace SpiritDepths.Tests.Qa
                     best = dir;
                 }
             }
-            if (!best.HasValue) return search;
-            Command move = Command.Move(best.Value);
-            return ValidNow(w, move) ? move : search;
+            return best;
+        }
+
+        /// <summary>
+        /// SPIRITDEPTHS-054 (F-025 AC-08 (a)(b), CONTENT §13.2 9번 6 / 수치 한계) with the Orchestrator ruling on the 051 review R-1
+        /// (AC-08 (a) "9번이"): a rule-9 decision — toward a frontier / stairs target or in sealed search — where rule 9 issued
+        /// <c>Search</c> instead of <c>Move</c> because the swap with a frozen (꽁꽁) ally would be rejected, and nothing wider. All
+        /// of: the decision is <c>Search</c> and rule 9 issued it (no wild in sight — <see cref="Actual"/> "R9"); the plan has a
+        /// target, or is sealed with k ≥ 1 and the hero not on the goal spot (there Search is the goal action, not a blocked Move);
+        /// the "한 칸 다가가기" first step exists; the cell it enters holds an ally (not a wild, not the hero) that is icebound; the
+        /// hero itself is not icebound (then R-003 rejects the Move because of the hero — the hero's own exemption); and that Move
+        /// would really be rejected now. A Search with a wild in sight, on the goal spot, with k = 0, with no first step, toward an
+        /// empty cell, toward a non-frozen ally or a wild, or by an icebound hero is not this case. (b) uses only the sealed ones.
+        /// </summary>
+        internal static bool IceboundAllySwapSearch(World w, SealedPlan plan, Command c)
+        {
+            if (plan == null || c.Kind != CommandKind.Search) return false;
+            Creature hero = w.Hero;
+            if (hero == null || w.Floor == null || plan.DistToGoal == null) return false;
+            if (plan.Sealed ? plan.Spots.Count == 0 || hero.Pos == plan.Goal : !plan.HasTarget) return false;
+            if (VisibleWilds(w).Count > 0) return false; // a Search with a wild in sight is not rule 9's
+            Dir? step = FirstStep(w, plan, out _);
+            if (!step.HasValue) return false;
+            Creature there = w.CreatureAt(hero.Pos.Step(step.Value));
+            if (there == null || there == hero || there.Side != Side.Ally || !there.HasStatus("icebound")) return false;
+            if (hero.HasStatus("icebound")) return false;
+            return !ValidNow(w, Command.Move(step.Value));
         }
 
         /// <summary>Null when <paramref name="c"/> is exactly <see cref="ExpectedRule9"/> (kind and direction); else why not.</summary>
@@ -815,7 +858,7 @@ namespace SpiritDepths.Tests.Qa
             // (a)
             internal int SearchStreak, SearchFloor;
             internal GameTime SearchStart;
-            internal bool SearchHasted, SearchIcebound;
+            internal bool SearchHasted, SearchIcebound, SearchAllySwap;
             // (b)
             internal bool SegOpen, SegExempt;
             internal int SegFloor;
@@ -850,11 +893,11 @@ namespace SpiritDepths.Tests.Qa
         {
             if (ac.SearchStreak > t.MaxNormalSearchStreak) t.MaxNormalSearchStreak = ac.SearchStreak;
             int bound = ac.SearchHasted ? 10 : 5;
-            if (!ac.SearchIcebound && ac.SearchStreak > bound)
+            if (!ac.SearchIcebound && !ac.SearchAllySwap && ac.SearchStreak > bound)
                 t.Ac08Violations.Add("(a) " + ac.SearchStreak + " Searches in a row from t " + ac.SearchStart + " on floor " + ac.SearchFloor
                                      + " > " + bound + " — " + where);
             ac.SearchStreak = 0;
-            ac.SearchHasted = ac.SearchIcebound = false;
+            ac.SearchHasted = ac.SearchIcebound = ac.SearchAllySwap = false;
         }
 
         private static void CloseSegment(Trace t, Ac08State ac, GameTime end, string where)
@@ -882,6 +925,15 @@ namespace SpiritDepths.Tests.Qa
             }
             var now0 = new HashSet<string>();
             NoteHeroStatuses(w, now0);
+            // SPIRITDEPTHS-054 (+ ruling on 051 R-1): a rule-9 Search issued because the swap with a frozen ally would be rejected
+            // exempts the (a) streak it is in; a sealed one also exempts the (b) segment it is in (normal floors; boss floors are not
+            // checked at all). The plan is non-null only for rule-9 / Wait-no-enemy decisions.
+            bool allySwap = normal && IceboundAllySwapSearch(w, plan, c);
+            if (allySwap)
+            {
+                if (sealedCmd) t.IceboundAllySwapSearches++;
+                else t.IceboundAllySwapTargetSearches++;
+            }
             // (a) Search streaks, normal floors only, not across floors.
             if (ac.SearchStreak > 0 && (c.Kind != CommandKind.Search || floor != ac.SearchFloor || !normal)) CloseSearchStreak(t, ac, Where(w));
             if (c.Kind == CommandKind.Search && normal)
@@ -894,6 +946,7 @@ namespace SpiritDepths.Tests.Qa
                 ac.SearchStreak++;
                 ac.SearchHasted |= now0.Contains("hasted");
                 ac.SearchIcebound |= now0.Contains("icebound");
+                ac.SearchAllySwap |= allySwap;
             }
             // (b) segments: the first decision after a segment ends it.
             if (ac.SegOpen && (!sealedCmd || floor != ac.SegFloor || !normal)) CloseSegment(t, ac, now, Where(w));
@@ -908,6 +961,7 @@ namespace SpiritDepths.Tests.Qa
             if (ac.SegOpen)
             {
                 foreach (string st in SegmentExemptStatuses) ac.SegExempt |= now0.Contains(st);
+                ac.SegExempt |= allySwap && sealedCmd;
             }
             // (c) the revisit check runs over consecutive sealed Moves to one goal spot.
             if (!sealedCmd || !normal || (c.Kind == CommandKind.Move && ac.RevisitGoal != plan.Goal))
@@ -1086,12 +1140,32 @@ namespace SpiritDepths.Tests.Qa
         }
 
         /// <summary>A save-codec copy of <paramref name="w"/> (no Start: nothing runs).</summary>
-        internal static World Copy(World w)
+        internal static World Copy(World w) => Decode(SaveCodec.Encode(w), w);
+
+        /// <summary>A world decoded from <paramref name="saved"/> = <c>SaveCodec.Encode(w)</c>, with <paramref name="w"/>'s rules
+        /// (what <see cref="Copy"/> returns; lets one sample encode once and decode several copies).</summary>
+        private static World Decode(string saved, World w)
         {
-            LoadResult r = SaveCodec.Decode(SaveCodec.Encode(w), Db, w.Rules);
+            LoadResult r = SaveCodec.Decode(saved, Db, w.Rules);
             if (!r.Ok) throw new InvalidOperationException("copy failed: " + r.Error + " " + r.Message);
             return r.World;
         }
+
+        /// <summary>
+        /// The <c>world</c> member of <paramref name="saved"/> = <c>SaveCodec.Encode(w)</c>, parsed once (SPIRITDEPTHS-051).
+        /// <c>SaveCodec.Decode</c> of a save it wrote parses the text, checks the header and returns
+        /// <c>WorldDecoder.Decode(root["world"], db, rules)</c>; the parsed tree is immutable (<see cref="JsonValue"/> has only
+        /// read-only fields), so <see cref="Decode(JsonValue, World)"/> on it gives the same world as a decode of the text.
+        /// </summary>
+        private static JsonValue SavedWorld(string saved)
+        {
+            JsonValue world = JsonReader.Parse(saved)["world"]; // the header is SaveCodec.Encode's own
+            if (world == null || world.Kind != JsonKind.Object) throw new InvalidOperationException("copy failed: world missing");
+            return world;
+        }
+
+        /// <summary>A world decoded from a parsed save (<see cref="SavedWorld"/>), with <paramref name="w"/>'s rules.</summary>
+        private static World Decode(JsonValue savedWorld, World w) => WorldDecoder.Decode(savedWorld, Db, w.Rules);
 
         /// <summary>Strips everything the party cannot know: unseen wilds, hidden traps, hidden secret doors (→ wall).</summary>
         internal static void StripHidden(World w)
@@ -1147,6 +1221,10 @@ namespace SpiritDepths.Tests.Qa
                     }
                 }
             }
+            // SPIRITDEPTHS-051: the cells that held a trap before this loop, as a set (each cell is visited once, so a trap added
+            // here is never asked about again — the same test as f.TrapAt(p) == null without a scan of the trap list per cell).
+            var trapCells = new HashSet<Pos>();
+            for (int i = 0; i < f.Traps.Count; i++) trapCells.Add(f.Traps[i].Cell);
             for (int y = 0; y < g.Height; y++)
             {
                 for (int x = 0; x < g.Width; x++)
@@ -1154,7 +1232,7 @@ namespace SpiritDepths.Tests.Qa
                     var p = new Pos(x, y);
                     Tile t = g[p];
                     if (Tiles.Passable(t) && t != Tile.StairsDown && t != Tile.StairsUp && t != Tile.Spring && t != Tile.Door
-                        && f.TrapAt(p) == null && w.CreatureAt(p) == null)
+                        && !trapCells.Contains(p) && w.CreatureAt(p) == null)
                         f.AddTrap(p, "trap_spike", true);
                 }
             }
@@ -1210,28 +1288,39 @@ namespace SpiritDepths.Tests.Qa
         internal static LeakReport LeakFuzz(uint seed, string starter, int every, int maxSamples)
         {
             var rep = new LeakReport();
-            Trace t = Play(seed, starter, checkPolicy: false, probe: (s, i) =>
-            {
-                if (i % every != 0 || rep.Samples >= maxSamples) return;
-                World w = s.World;
-                if (w.Floor == null || w.Hero == null) return;
-                rep.Samples++;
-                StepResult ev = s.LastResult ?? NoEvents();
-                View real = PartyView(w, ev);
-                rep.ItemProblems.AddRange(real.ItemProblems);
-                rep.UnidentifiedSeen += real.Unidentified;
-                rep.HiddenTrapsInView += real.HiddenTrapsInView;
-                World stripped = Copy(w);
-                StripHidden(stripped);
-                Compare(rep, Where(w) + " stripped", real, PartyView(stripped, ev));
-                World padded = Copy(w);
-                rep.WildsAdded += AddHidden(padded, "clodpup");
-                Compare(rep, Where(w) + " padded", real, PartyView(padded, ev));
-                AimFuzz(rep, w);
-            });
+            Trace t = Play(seed, starter, checkPolicy: false, probe: LeakProbe(rep, every, maxSamples));
             rep.FinalFingerprint = t.FinalFingerprint;
             return rep;
         }
+
+        /// <summary>
+        /// The sampling of <see cref="LeakFuzz"/> as a <see cref="Play"/> probe, so the Sim can run it inside the policy run of the
+        /// same seed (SPIRITDEPTHS-051, <c>Qa013SimRuns</c>): every <paramref name="every"/>-th decision (up to
+        /// <paramref name="maxSamples"/>) the real party view is compared with the stripped and the padded copy, then
+        /// <see cref="AimFuzz"/> runs. The session's world is only read: it is encoded and parsed once per sample and every copy of
+        /// that sample is decoded from the same parsed text (the same worlds <see cref="Copy"/> made one by one before
+        /// SPIRITDEPTHS-051 — nothing in between changes the session's world).
+        /// </summary>
+        internal static Action<GameSession, int> LeakProbe(LeakReport rep, int every, int maxSamples) => (s, i) =>
+        {
+            if (i % every != 0 || rep.Samples >= maxSamples) return;
+            World w = s.World;
+            if (w.Floor == null || w.Hero == null) return;
+            rep.Samples++;
+            StepResult ev = s.LastResult ?? NoEvents();
+            View real = PartyView(w, ev);
+            rep.ItemProblems.AddRange(real.ItemProblems);
+            rep.UnidentifiedSeen += real.Unidentified;
+            rep.HiddenTrapsInView += real.HiddenTrapsInView;
+            JsonValue saved = SavedWorld(SaveCodec.Encode(w));
+            World stripped = Decode(saved, w);
+            StripHidden(stripped);
+            Compare(rep, Where(w) + " stripped", real, PartyView(stripped, ev));
+            World padded = Decode(saved, w);
+            rep.WildsAdded += AddHidden(padded, "clodpup");
+            Compare(rep, Where(w) + " padded", real, PartyView(padded, ev));
+            AimFuzz(rep, w, saved);
+        };
 
         /// <summary>Bolt and beam probe moves for <see cref="AimFuzz"/> (all ranges of the content: bolt 4 / 5, beam 5 / 6 / 7).</summary>
         internal static readonly string[] AimMoves = { "spark_flick", "zap_shot", "bonfire_lance", "bolt_line", "molten_rain" };
@@ -1243,9 +1332,13 @@ namespace SpiritDepths.Tests.Qa
         /// cell within 9 of the hero (bolt lines); an unseen wild added on every unseen door cell (doors held open, beam lines).
         /// Terrain is never changed (review 013 W-7, accepted). Samples whose party vision differs are skipped (VisionChanged).
         /// </summary>
-        internal static void AimFuzz(LeakReport rep, World w)
+        internal static void AimFuzz(LeakReport rep, World w) => AimFuzz(rep, w, SavedWorld(SaveCodec.Encode(w)));
+
+        /// <summary><see cref="AimFuzz(LeakReport, World)"/> with the copies decoded from <paramref name="saved"/> =
+        /// the parsed <c>SaveCodec.Encode(w)</c> (SPIRITDEPTHS-051: one encode and one parse per leak sample).</summary>
+        private static void AimFuzz(LeakReport rep, World w, JsonValue saved)
         {
-            World plain = Copy(w), stripped = Copy(w), lines = Copy(w), doors = Copy(w);
+            World plain = Decode(saved, w), stripped = Decode(saved, w), lines = Decode(saved, w), doors = Decode(saved, w);
             var gone = new List<Creature>();
             for (int i = 0; i < stripped.Creatures.Count; i++)
             {

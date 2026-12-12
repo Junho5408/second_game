@@ -18,7 +18,8 @@ namespace SpiritDepths.Tests.Bot
     /// criterion since the first balance pass (SPIRITDEPTHS-043/045: CONTENT §13.4) — and the §11 budgets
     /// (one run ≤ 0.5 s single-threaded on average; 900 runs + aggregation ≤ 3 min on 4 threads — measured and printed, not
     /// asserted: ARCHITECTURE §11). Runs are independent
-    /// (each has its own rule set and session); results are kept in seed order whatever thread ran them.
+    /// (each has its own rule set and session); results are kept in seed order whatever thread ran them. The 900 AC-01 runs are
+    /// the shared, read-only <see cref="BotSimRuns.F025"/> set (SPIRITDEPTHS-051: played once, also used by the QA 013 Recorder Sim).
     /// </summary>
     [Category("Sim"), Explicit("Sim — dotnet test --filter TestCategory=Sim")]
     public sealed class BotSimTests
@@ -40,23 +41,29 @@ namespace SpiritDepths.Tests.Bot
         public void F025_AC01_AC03_AC06_900RunsEndAndEveryMetricIsOnTarget()
         {
             int n = Starters.Length * SeedsPerStarter;
-            var results = new BotRunResult[n];
+            // SPIRITDEPTHS-051: the 900 runs come from the shared run set (BotSimRuns: the same seeds, starters and RunOne call,
+            // played once per test process on 4 threads, also read by the QA 013 Recorder Sim); its build time is what §11 measures.
+            IReadOnlyList<BotRunResult> results = BotSimRuns.F025.Items;
             Stopwatch sw = Stopwatch.StartNew();
-            Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i => results[i] = RunOne(i, SeedsPerStarter));
             BalanceSummary summary = BalanceReport.Aggregate(results);
             sw.Stop();
+            long elapsed = BotSimRuns.F025.BuildMilliseconds + sw.ElapsedMilliseconds;
 
+            Assert.AreEqual(n, results.Count);
             var unfinished = new List<string>();
             int rejected = 0;
             for (int i = 0; i < n; i++)
             {
                 BotRunResult r = results[i];
+                Assert.AreEqual(Starters[i / SeedsPerStarter] + "#" + (i % SeedsPerStarter + 1), r.StarterId + "#" + r.Seed, "run order");
                 rejected += r.RejectedCommands;
                 if (r.Result == RunResult.None) unfinished.Add(r.StarterId + "#" + r.Seed + " t=" + r.EndTime);
             }
             TestContext.WriteLine("F-025 AC-01: " + n + " runs + aggregation on 4 threads: "
-                                  + sw.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + " ms (§11 budget 180000 ms"
-                                  + (sw.ElapsedMilliseconds > 180000 ? " — OVER BUDGET)" : ")"));
+                                  + elapsed.ToString(CultureInfo.InvariantCulture) + " ms (§11 budget 180000 ms"
+                                  + (elapsed > 180000 ? " — OVER BUDGET)" : ")") + " — runs "
+                                  + BotSimRuns.F025.BuildMilliseconds.ToString(CultureInfo.InvariantCulture) + " ms (shared run set), aggregation "
+                                  + sw.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + " ms");
             TestContext.WriteLine(summary.ToMarkdown());
 
             Assert.AreEqual(n, summary.Runs);

@@ -1,38 +1,36 @@
 #if !UNITY_5_3_OR_NEWER
 using System.Collections.Generic;
 using System.Text;
-using System.Threading.Tasks;
 using NUnit.Framework;
 
 namespace SpiritDepths.Tests.Qa
 {
     /// <summary>
     /// QA 013 [Sim] (AD-22, dotnet only): the leak fuzz of <see cref="Qa013LeakFuzzTests"/> on 100 seeds per starter, every
-    /// second bot decision — a few thousand party views of real floors 1–10 (boss floors included).
+    /// second bot decision — a few thousand party views of real floors 1–10 (boss floors included). SPIRITDEPTHS-051: the
+    /// reports come from the shared run set <see cref="Qa013SimRuns"/> (the same probe on the same runs, played once together
+    /// with the policy Sim).
     /// </summary>
     [Category("Sim"), Explicit("Sim — dotnet test --filter TestCategory=Sim")]
     public sealed class Qa013LeakFuzzSimTests
     {
-        private const int SeedsPerStarter = 100;
+        private const int SeedsPerStarter = Qa013SimRuns.LeakSeedsPerStarter;
 
-        private static Qa013.LeakReport[] _reports;
-
-        private static Qa013.LeakReport[] Reports()
+        /// <summary>SPIRITDEPTHS-051: <c>Qa013.LeakFuzz(seed, starter, 2, 100000)</c> on seeds 1–100 of each starter, from the shared
+        /// run set (the same probe, riding on the policy Sim's play of the same run; played once per test process).</summary>
+        private static IReadOnlyList<Qa013.LeakReport> Reports()
         {
-            if (_reports != null) return _reports;
-            int n = Qa013.Starters.Length * SeedsPerStarter;
-            var reps = new Qa013.LeakReport[n];
-            Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = 4 },
-                i => reps[i] = Qa013.LeakFuzz((uint)(i % SeedsPerStarter + 1), Qa013.Starters[i / SeedsPerStarter], 2, 100000));
-            return _reports = reps;
+            IReadOnlyList<Qa013.LeakReport> reps = Qa013SimRuns.LeakReports();
+            Assert.AreEqual(Qa013.Starters.Length * SeedsPerStarter, reps.Count);
+            return reps;
         }
 
         private static void Clean(string part)
         {
-            Qa013.LeakReport[] reps = Reports();
+            IReadOnlyList<Qa013.LeakReport> reps = Reports();
             var sb = new StringBuilder();
             int bad = 0;
-            for (int i = 0; i < reps.Length; i++)
+            for (int i = 0; i < reps.Count; i++)
             {
                 if (reps[i].Count(part) == 0) continue;
                 bad++;

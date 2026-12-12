@@ -1,11 +1,10 @@
 #if !UNITY_5_3_OR_NEWER
 using System.Collections.Generic;
 using System.Text;
-using System.Threading.Tasks;
 using NUnit.Framework;
 using SpiritDepths.Core.Bot;
 using SpiritDepths.Core.Events;
-using SpiritDepths.Core.Session;
+using SpiritDepths.Tests.Bot;
 
 namespace SpiritDepths.Tests.Qa
 {
@@ -19,18 +18,15 @@ namespace SpiritDepths.Tests.Qa
     [Category("Sim"), Explicit("Sim — dotnet test --filter TestCategory=Sim")]
     public sealed class Qa013BotPolicySimTests
     {
-        private const int SeedsPerStarter = 300;
+        private const int SeedsPerStarter = Qa013SimRuns.PolicySeedsPerStarter;
 
-        private static Qa013.Trace[] _traces;
-
-        private static Qa013.Trace[] Traces()
+        /// <summary>SPIRITDEPTHS-051: <c>Qa013.Play(seed, starter)</c> on the 900 runs, from the shared run set (played once per test
+        /// process; seeds 1–100 also carry the leak fuzz probe of <see cref="Qa013LeakFuzzSimTests"/>).</summary>
+        private static IReadOnlyList<Qa013.Trace> Traces()
         {
-            if (_traces != null) return _traces;
-            int n = Qa013.Starters.Length * SeedsPerStarter;
-            var t = new Qa013.Trace[n];
-            Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = 4 },
-                i => t[i] = Qa013.Play((uint)(i % SeedsPerStarter + 1), Qa013.Starters[i / SeedsPerStarter]));
-            return _traces = t;
+            IReadOnlyList<Qa013.Trace> t = Qa013SimRuns.Traces();
+            Assert.AreEqual(Qa013.Starters.Length * SeedsPerStarter, t.Count);
+            return t;
         }
 
         [Test]
@@ -40,7 +36,7 @@ namespace SpiritDepths.Tests.Qa
             var counts = new Dictionary<string, int>();
             int decisions = 0, waits = 0, searches = 0, fallback = 0, maxWait = 0, maxSearch = 0, maxNoTime = 0, maxFallback = 0;
             int sealedRuns = 0, sealedSegments = 0, sealedDecisions = 0, maxSegment = 0, maxNormalSearch = 0, maxK = 0, maxP = 0, bossSealed = 0;
-            int targetDecisions = 0, targetTies = 0, sealedTies = 0, goalNotFirst = 0, revisitChecked = 0, segmentsChecked = 0;
+            int targetDecisions = 0, targetTies = 0, sealedTies = 0, goalNotFirst = 0, revisitChecked = 0, segmentsChecked = 0, allySwapSearches = 0, allySwapTargetSearches = 0;
             foreach (Qa013.Trace t in Traces())
             {
                 decisions += t.Decisions;
@@ -65,6 +61,8 @@ namespace SpiritDepths.Tests.Qa
                 goalNotFirst += t.SealedGoalNotFirst;
                 revisitChecked += t.RevisitCheckedMoves;
                 segmentsChecked += t.SealedSegmentsChecked;
+                allySwapSearches += t.IceboundAllySwapSearches;
+                allySwapTargetSearches += t.IceboundAllySwapTargetSearches;
                 foreach (KeyValuePair<string, int> kv in t.ActualRuleCounts)
                 {
                     counts.TryGetValue(kv.Key, out int c);
@@ -85,7 +83,8 @@ namespace SpiritDepths.Tests.Qa
             TestContext.WriteLine("F-025 AC-08 (normal floors): sealed-search segments " + sealedSegments + " in " + sealedRuns + " runs ("
                                   + sealedDecisions + " decisions, " + bossSealed + " on boss floors), longest segment " + maxSegment
                                   + " turns (≤ 52), longest Search streak " + maxNormalSearch + " (≤ 5), k max " + maxK + ", P max " + maxP
-                                  + "; Search streak on any floor " + maxSearch);
+                                  + "; Search streak on any floor " + maxSearch + "; rule-9 Searches exempt as frozen-ally swaps (SPIRITDEPTHS-054): sealed "
+                                  + allySwapSearches + ", toward a target " + allySwapTargetSearches);
             TestContext.WriteLine("QA 045 checks: rule-9 decisions with a target (frontier / stairs) " + targetDecisions + " (first step chosen by the"
                                   + " d² / direction tie-break " + targetTies + "), sealed first steps chosen by the tie-break " + sealedTies
                                   + ", sealed decisions toward a spot other than S_0 " + goalNotFirst + ", sealed Moves through the revisit check "
@@ -109,12 +108,17 @@ namespace SpiritDepths.Tests.Qa
         [Test]
         public void TheRecorderEqualsQasMeasurementOnAll900Runs()
         {
-            Qa013.Trace[] traces = Traces();
+            IReadOnlyList<Qa013.Trace> traces = Traces();
+            // SPIRITDEPTHS-051: the runner's runs are the shared F-025 run set — BotRunner.Run(Db, RuleSetFactory.CreateDefault(),
+            // seed, starter) on the same 900 (seed, starter) pairs, the runs BotSimTests aggregates — instead of a second replay.
+            IReadOnlyList<BotRunResult> runs = BotSimRuns.F025.Items;
+            Assert.AreEqual(traces.Count, runs.Count);
             var bad = new List<string>();
-            Parallel.For(0, traces.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
+            for (int i = 0; i < traces.Count; i++)
             {
                 Qa013.Trace t = traces[i];
-                BotRunResult r = BotRunner.Run(Qa013.Db, RuleSetFactory.CreateDefault(), t.Seed, t.Starter);
+                BotRunResult r = runs[i];
+                Assert.AreEqual(t.Starter + "#" + t.Seed, r.StarterId + "#" + r.Seed, "the same run");
                 string d = string.Empty;
                 if (r.Result != t.Result || r.EndTime != t.EndTime || r.Fingerprints[0] != BotRunner.Digest(t.FinalFingerprint)) d += " run";
                 if (r.LightHitZero != t.LightHitZero) d += " LightHitZero";
@@ -131,11 +135,8 @@ namespace SpiritDepths.Tests.Qa
                         if (r.FloorDurations[k] != t.FloorDurations[k]) d += " FloorDurations[" + k + "]";
                     }
                 }
-                if (d.Length > 0)
-                {
-                    lock (bad) bad.Add(t.Starter + "#" + t.Seed + d);
-                }
-            });
+                if (d.Length > 0) bad.Add(t.Starter + "#" + t.Seed + d);
+            }
             CollectionAssert.IsEmpty(bad);
         }
     }

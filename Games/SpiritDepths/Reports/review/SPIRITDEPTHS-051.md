@@ -1,126 +1,98 @@
-# Review — SPIRITDEPTHS-051 (Sim 시간 예산 AD-69 + 054 꽁꽁 동료 예외 오라클)
+# Review — SPIRITDEPTHS-051 (Sim 시간 예산 AD-69 + 054 꽁꽁 동료 예외 오라클) — re-review
 
 - Reviewer: code-reviewer
-- Branch: worktree-agent-a306a2d68f22895b2. Base commit: 3331ae7. Reviewed `git diff 3331ae7 HEAD`, commits e6b4d72, 5d286e0, f42938a and c444820.
+- Branch: worktree-agent-a306a2d68f22895b2. Base commit: 3331ae7.
+- Round 2 reviewed: `git diff d93fe34 HEAD`, i.e. fix commit 9e18e0d, status commit df6d944 and Orchestrator note afdb522. The round-1 diff (e6b4d72, 5d286e0, f42938a, c444820) was reviewed in round 1 and is unchanged.
 - Specs used:
-  - FEATURE_SPECS F-025 AC-08 and CONTENT §13.2 9번 (6단계, 수치 한계), both as merged by SPIRITDEPTHS-054 (2c666c5 on claude/blissful-albattani-jbtdzm).
-  - DECISIONS rows AD-69 and 122.
-  - CODING_CONVENTION §2.
+  - FEATURE_SPECS F-025 AC-08 (a)(b)(c), as merged by SPIRITDEPTHS-054.
+  - CONTENT §13.2 9번 (6단계, 수치 한계).
+  - DECISIONS AD-13, AD-69.
+  - CODING_CONVENTION §2 and §[Sim] (AD-22).
 
-## Result: **CHANGES_REQUESTED**
+## Result: **APPROVED_WITH_WARNINGS**
 
-The speed-up is sound. Runs, samples and assertions are kept, the shared sets are guarded against mutation, and there is no production change. Budgets are met: full Sim 14:51 and QA fuzz/policy 435 s, as reported.
+R-1 is resolved. The AC-08 (a) frozen-ally exemption now covers every rule-9 Search:
+- the target (frontier or stairs) branch;
+- sealed search, where the on-goal and k = 0 exclusions apply only to sealed plans.
 
-The 054 frozen-ally exemption is the problem. For AC-08 (a) it is narrower than the FEATURE acceptance text, and a new test pins that narrower reading as required behaviour. I reproduced a false (a) violation on a spec-compliant bot (R-1). The fix is small.
+The (b) segment exemption stays sealed-only, which matches the FEATURE text, and (c) is still not exempt. W-1 is implemented. Two items remain, both Orchestrator documentation work outside this task's file_scope: W-2 and checker finding X-1. They do not block.
 
-## Verification run by the reviewer
+## Verification run by the reviewer (round 2)
 | Command | Result |
 |---|---|
 | `python3 studio/scripts/check_scope.py SpiritDepths SPIRITDEPTHS-051` | OK |
-| `git diff --stat 3331ae7` | Only `Tests/EditMode/Core/{Bot,Qa}/` (+4 .meta), the QA report and the task file. No production code. |
-| `bash studio/scripts/verify_core.sh SpiritDepths` | PASS 3287/3287 |
 | `python3 studio/scripts/check_meta.py Games/SpiritDepths/Unity` | OK |
-| Scratch probe (dotnet, outside the repo): `Qa013.PlaySession` with checkPolicy on a rule-9 **stairs target** whose first step is a frozen ally | R9=16, policy violations: none. `IceboundAllySwapSearches` 0. `Ac08Violations` = "(a) 15 Searches in a row from t 0 on floor 1 > 5" |
+| `bash studio/scripts/verify_core.sh SpiritDepths` | PASS 3289/3289 (round 1: 3287, plus the new S054_a_TargetMode test and SimRunCache's ARunThatThrowsIsNamedForEveryReader) |
+| `dotnet test Games/SpiritDepths/Core.Tests --no-build --filter "TestCategory=Sim&FullyQualifiedName~Qa013BotPolicySimTests"` | Passed 2/2 in 6.4 min. EveryDecisionOf900RunsFollowsTheRuleOrder took 5 m 14 s and TheRecorderEqualsQasMeasurementOnAll900Runs took 1 m 9 s. Premise lines are unchanged: 25 segments in 22 runs, 133 decisions, longest streak 3, 1704 target decisions with 427 tie-breaks. The new line reads "rule-9 Searches exempt as frozen-ally swaps: sealed 0, toward a target 0". |
 
-As instructed, I did not run the full Sim category.
+I did not re-run the full Sim category. The fix touches only the oracle used by the policy test above. Round-1 budgets (14:51, 435.1 s) are unaffected: the extra work per decision is one `VisibleWilds` call, and only on rule-9 Searches.
 
-## Required fixes
+## Round-1 required items: resolution
+| Item | Required | Status | Evidence |
+|---|---|---|---|
+| R-1.1 | (a) flag for any rule-9 Search: target or sealed, hero not on a sealed goal, first step into an icebound ally, hero not icebound, Move invalid now | **Resolved** | `Qa013Fixtures.cs` `IceboundAllySwapSearch`: `plan.Sealed ? Spots.Count == 0 \|\| hero on Goal : !plan.HasTarget`. A new `VisibleWilds(w).Count > 0 → false` guard excludes a Search that is not rule 9's; only R9 and Wait-no-enemy get a plan, and `c.Kind == Search` is required. In `Ac08Decide`, `allySwap = normal && IceboundAllySwapSearch(...)` no longer requires `sealedCmd`. |
+| R-1.2 | Keep the (b) exemption sealed-only | **Resolved** | `ac.SegExempt \|= allySwap && sealedCmd` |
+| R-1.3 | Flip the target-mode assertion; add an (a) streak test from the probe room; keep a target-mode "not wider" case | **Resolved** | In `S054_NotWider`, the stairs-target case now asserts `IsTrue`. Wait is false, a thawed ally is false (premise `Move(E)`), and wild-in-sight is false with a wild-hidden control. The new `S054_a_TargetMode_…` test: the reference bot produces more than 5 target-mode cases with a streak over 5, and there are no policy or AC-08 violations. The unfrozen control with crafted Searches still reports exactly "(a)". |
+| R-1.4 | Count target-mode cases separately in the Sim premise print; update QA report §4 | **Resolved** | Added the `IceboundAllySwapTargetSearches` counter. The policy Sim prints "sealed 0, toward a target 0", which I reproduced. QA report §4 and the header were updated. |
+| W-1 (optional) | Name the cache and index of a run that throws | **Done** | `SimRunCache.Build` wraps `run(i)` and rethrows `InvalidOperationException("<name> run <i> threw …", e)`. Unit test `ARunThatThrowsIsNamedForEveryReader` covers two readers. The optional probe-level isolation was not done, and the warning remains in round-1 form: detection is unaffected. |
+| W-2 (warning) | Record the convention exception | **Open (Orchestrator)** | Not in DECISIONS or CODING_CONVENTION. See X-1. |
 
-### R-1 (medium, required): the AC-08 (a) frozen-ally exemption is limited to sealed decisions, but FEATURE AC-08 (a) says "9번이"
+## Checker findings: disposition
+| Id | Verdict | Disposition |
+|---|---|---|
+| X-1 (low) | **Confirmed** | `grep -n 051 Docs/DECISIONS.md` finds only the AD-69 row. afdb522 touched only the task file. The task note says W-2 was "recorded by Orchestrator", but no record exists on this branch. The code comments and QA §4 cite an "Orchestrator ruling on the 051 review R-1". The only trace of that ruling is the Orchestrator's task note (afdb522, notes[2]), which instructs the FEATURE "9번이" reading. The code needs no ruling, because it follows the FEATURE AC-08 (a) text. Kept as **warning W-3** below. It is outside file_scope and does not block. |
+
+## Warnings
+### W-2 / W-3 (low, Orchestrator, before merge): the convention exception and the "ruling" cited in the code are not in DECISIONS
 - **Location:**
-  - `Qa/Qa013Fixtures.cs` `IceboundAllySwapSearch` (`if (plan == null || !plan.Sealed || …) return false;`).
-  - `Ac08Decide` (`bool allySwap = sealedCmd && normal && IceboundAllySwapSearch(w, plan, c);`).
-  - Pinned by `Qa/Qa045Rule9OracleTests.cs` `S054_NotWider_OnlyThatSearchCounts`, in the "Rule 9 with a target (not sealed)" block, which asserts `IsFalse`.
-- **Problem:** The 054 texts and the code disagree.
-  - FEATURE F-025 AC-08 (a) (054): "꽁꽁인 동료와의 자리 바꾸기가 거부될 것이라 **9번이** `Move` 대신 `Search`를 낸 결정이 연속 안에 있어도 제외". This names rule 9 as a whole.
-  - FEATURE limits (b), and only (b), to "봉인 탐색 명령(9번에서 목표가 없을 때 …)".
-  - CONTENT §13.2 9번 6 says the rule-9 body's "첫 걸음이 없으면 `Search`" has the same meaning: a rejected Move counts as no first step. So rule 9 with a target issues exactly this Search. The test's own premise confirms it (`ExpectedRule9 == Search()`).
-  - The (a) streak counts every normal-floor Search, whichever rule issued it.
-  - The hero-icebound exemption that shares CONTENT's "(둘 다 6단계)" parenthesis is applied to every streak. Reading that parenthesis as a restriction for the ally case only is inconsistent.
-  - The oracle is therefore **stricter than the acceptance criterion**: a compliant bot gets an (a) failure (probe above).
-- **Impact:**
-  - It cannot hide a defect.
-  - A balance or content change that produces this situation, together with a streak > 5, would fail `EveryDecisionOf900RunsFollowsTheRuleOrder` for a bot that follows the spec.
-  - The new test fixes the wrong reading in place.
-  - The policy Sim premise line counts only sealed cases, so nobody has measured how often the target-mode case occurs in the 900 runs.
-- **Fix:**
-  1. Grant the (a) flag for any rule-9 Search on a normal floor: `actual == "R9"`, `plan != null`, plan sealed or with a target. Require all of these:
-     - the hero is not on `plan.Goal`;
-     - `FirstStep` exists and enters an icebound ally;
-     - the hero is not icebound;
-     - `ValidNow(Move)` is false.
-
-     For example, relax the `!plan.Sealed` guard in `IceboundAllySwapSearch`, keep `plan.Sealed && (Spots.Count == 0 || hero on goal)` as the only sealed-specific exclusion, and compute `allySwap` without `sealedCmd`. Ac08Decide does not receive `actual`, so pass it in, or rely on `plan` being non-null only for R9 or Wait-no-enemy plus `c.Kind == Search`.
-  2. Keep `ac.SegExempt |= allySwap` limited to sealed commands. (b) segments are sealed-only by the FEATURE text, and they are already, through `SegOpen`.
-  3. Flip the target-mode assertion in `S054_NotWider` to `IsTrue`. Add an (a) streak test based on the probe scenario: `RoomKnown(9,1)`, revealed trap and stairs, hero (6,1), puddlit ally icebound at (7,1), `maxTime: 100`. Expect no (a) violation and `IceboundAllySwapSearches > 0`. Keep a "not wider" target-mode case with a non-frozen ally.
-  4. Count target-mode cases separately in the policy Sim premise print, and update QA report §4.
-
-  The alternative is a game-designer ruling, recorded in DECISIONS, that the exemption is sealed-search step 6 only, with FEATURE AC-08 (a) reworded from "9번이" to "9번 봉인 탐색 6단계가". That is Orchestrator/designer work outside this task's scope. Until it exists, the oracle must follow the FEATURE text.
-
-## Warnings (no fix required in this task)
-
-### W-1 (low): one crash in the shared run set now fails every policy, leak and Recorder test, with no run index
-- **Location:** `Bot/SimRunCache.cs` Build (`Parallel.ForEach … i => items[i] = run(i)`, inside a `Lazy` with ExecutionAndPublication) and `Qa/Qa013SimRuns.cs` PlayOne (the leak probe rides on the policy Play).
+  - `Games/SpiritDepths/Docs/DECISIONS.md`: no 051 row besides AD-69.
+  - `Games/SpiritDepths/Docs/tech/CODING_CONVENTION.md` §2 (Parallel banned outside [Sim]) and the [Sim] (AD-22) paragraph (only `…SimTests.cs` are wrapped).
+  - Citations: the `Qa013Fixtures.cs` `IceboundAllySwapSearch` doc and the `Ac08Decide` comment ("Orchestrator ruling on the 051 review R-1"), and `Reports/qa/SPIRITDEPTHS-051.md` §4.
 - **Problem:**
-  - An exception from the probe can abort the shared Play. Examples: the raw `FormatException` from `WorldDecoder.Decode`, which was "copy failed" before, or a throw in `AimFuzz`.
-  - An exception from the policy oracle can do the same, for example `PlanRule9`'s InvalidOperationException.
-  - The aborted Play throws an AggregateException that the `Lazy` caches. Every Qa013 policy and leak Sim test, and the Recorder test, then fails with that same exception, and none of them prints its measurements.
-  - Before this change, a leak crash could not reach the policy tests, and the reverse was also true.
-- **Impact:** Detection is unchanged and no test can pass wrongly. Only diagnostics and isolation get worse, and only when something is already broken. The QA report discloses the coupling.
-- **Recommendation (optional, follow-up):**
-  - Wrap `run(i)` in SimRunCache.Build and rethrow with the cache name and index.
-  - Catch probe exceptions inside the probe delegate, record them in the `LeakReport` (stop sampling), and have a leak Sim test assert that the count is zero.
+  - `Bot/SimRunCache.cs`, `Bot/BotSimRuns.cs`, `Qa/Qa013SimRuns.cs` and the light test `Bot/SimRunCacheTests.cs` are wrapped in `#if !UNITY_5_3_OR_NEWER`.
+  - SimRunCacheTests uses `Parallel` (through the cache) and `Interlocked` outside a [Sim] test.
+  - The task note says the exception was recorded, but no record exists.
+  - The code cites a ruling that exists only as a task note.
+- **Impact:** None on behaviour. A future reviewer or architect cannot find the basis for the exception or for the (a) reading, and the convention text contradicts the merged code.
+- **Fix (Orchestrator):** Add a DECISIONS row covering two points:
+  1. Dotnet-only Sim run-set helpers and their unit tests may be wrapped in `#if !UNITY_5_3_OR_NEWER` and may use Parallel. Alternatively, have the architect amend CODING_CONVENTION §2 and AD-22.
+  2. Optionally: the AC-08 (a) frozen-ally exemption covers every rule-9 Search, following FEATURE "9번이", and (b) covers sealed Searches only.
 
-### W-2 (low): CODING_CONVENTION §2 (AD-22) deviations by dotnet-only run-set helpers
-- **Location:** `Bot/SimRunCacheTests.cs` (non-Sim, run by verify_core) and `Bot/SimRunCache.cs`, `Bot/BotSimRuns.cs`, `Qa/Qa013SimRuns.cs`.
-- **Problem:** Two rules are not followed.
-  - §2 allows `Parallel` only in [Sim] test code. SimRunCacheTests is a light test, and it runs `Parallel.ForEach` through SimRunCache and uses `Interlocked`.
-  - The `#if !UNITY_5_3_OR_NEWER` wrapper is meant for `…SimTests.cs`. Here three helper files and a light test are wrapped, so Unity never runs SimRunCacheTests.
-- **Assessment:** The wrapping is technically required, because the helpers serve only guarded Sim tests. There is precedent: the partial guard in `ApproachWildEquivalenceTests` and `SecretRoomEscapeCheck`. Results are stored by index, so there is no determinism risk. Unity compiles, because every reference to a guarded type is itself guarded. This is a convention gap, not a defect.
-- **Recommendation:** Have the architect or Orchestrator record the exception in DECISIONS or CODING_CONVENTION §2: dotnet-only Sim run-set helpers and their unit tests may be wrapped and may use Parallel. Alternatively, add a sequential option to SimRunCache for its unit test.
+### W-1 (low, carried over, partly addressed): one crash in the shared run set fails every reader
+The run index and cache name are now reported. Probe and oracle exceptions still abort the shared Play, so they fail every Qa013 policy, leak and Recorder test together. This affects diagnostics only. Optional follow-up.
 
-## Checklist
-1. **Spec / AC**
-   - AC-1 (budgets): met per the QA table (14:51 and 435.1 s; re-measured on 12-07 at 13:27 and 423.0 s). I did not re-measure, as instructed.
-   - AC-2 (no check dropped):
-     - Same seeds, starters and index mapping. `LeakFirst` is only a schedule, a permutation that is checked.
-     - Leak runs 1–100 are a subset of the policy 1–300. The probe receives the same `t.Decisions` index and runs before the decision.
-     - checkPolicy does not change the session. The Recorder test compares the final fingerprint with `BotRunner.Run`.
-     - `Decode(JsonValue)` is exactly `SaveCodec.Decode`'s success path: same JSON root, header written by Encode, immutable `JsonValue`.
-     - `trapCells` is the same test as `TrapAt == null`, because each cell is visited once.
-     - All assertions are kept. Only count and run-order asserts were added.
-     - QA reports byte-identical dumps and the same 24 mutant kills.
-   - 054 exemption: see R-1.
-   - AC-3: verify_core PASS, check_meta OK, no production code.
-2. **Architecture:** Test code only, in `Tests/EditMode/Core`. The test code that compiles in Unity uses only public Core APIs (`SaveCodec`, `JsonReader`, `WorldDecoder`).
-3. **Boundaries:** All within file_scope. Scope check OK.
-4. **Invalid states:**
-   - `IceboundAllySwapSearch` guards against a null plan, hero or floor, k = 0, the hero on the goal, and a missing first step.
-   - SimRunCache validates that the order is a permutation.
-5. **Performance:**
-   - Every `Items` access serializes all 900 runs by reflection. That cost is included in the measured 435 s.
-   - `Qa013SimRuns.Traces()` copies into a new array on each call, which is harmless and isolates callers.
-6. **Abstractions:** One generic cache, used twice. That is proportionate.
-7. **Regression risk:**
-   - Mutation of shared runs is detected on the next read, so results do not depend on test order.
-   - `BotSimTests`' §11 print now reports build time plus aggregation, which is equivalent to the old measurement.
-   - Isolation is weaker: see W-1.
-8. **Tests:**
-   - SimRunCache has unit tests: lazy build, every index run once, read-only list, mutation detected in value, list, dictionary and nullable fields, and the permutation check.
-   - The five S054 tests cover the sealed case, the cases that are not wider, the (a)/(b) suppression, (c) staying checked, and a later streak still being reported.
-   - The target-mode (a) case is tested in the wrong direction (R-1).
-9. **Unity compatibility:**
-   - The four new files are wrapped whole. Every reference to them is in already-wrapped Sim files (BotSimTests, Qa013BotPolicySimTests, Qa013LeakFuzzSimTests).
-   - Unity EditMode still compiles, and still runs Qa013Fixtures and Qa045Rule9OracleTests, including the S054 tests.
-   - What is guarded out is the Sim plumbing, which Unity never ran, plus SimRunCacheTests (W-2). That is acceptable.
-   - All four `.meta` files are present, with new GUIDs. check_meta is OK.
+## Checklist (round 2 delta)
+1. **Spec / AC:**
+   - The exemption matches FEATURE AC-08: (a) applies to rule 9, (b) to sealed search only, and (c) is not exempt.
+   - The hero-icebound exclusion is kept.
+   - The AC-1 and AC-2 equivalence evidence from round 1 is unaffected. The policy Sim premise counts are identical, and the only addition is the new counter.
+2. **Architecture and boundaries:** Test code only, within file_scope. No production change. Scope check OK.
+3. **Invalid states:** The new guard handles `plan.DistToGoal == null`. The plan is non-null only for R9 and Wait-no-enemy, and the Search kind is required.
+4. **Performance:** Negligible. `VisibleWilds` runs only after the cheap guards pass.
+5. **Tests:** Both directions are now pinned:
+   - target mode is the case;
+   - thawed ally, Wait, wild in sight, on-spot and k = 0 are not;
+   - an end-to-end streak runs on the reference bot;
+   - the control still reports (a).
+6. **Unity compatibility:**
+   - `AllyRoom` and `StairsAllyRoom` use the existing ScenarioBuilder API.
+   - The new assertions (`Greater`, `AreEqual`, `CollectionAssert`, `Assert.Catch`) are on the allow-list except `Assert.Catch`. That one is used only in SimRunCacheTests, which is dotnet-only.
 
-## Pre-review findings: disposition
-| Pre-review id | Disposition |
-|---|---|
-| contract-1, correctness-1, tests-unity-1 | Agreed, and merged into **R-1**. Re-verified by my own run of the probe: (a) reports 15 Searches > 5 on a compliant bot. I treat it as required: it is the task's stated 054 deliverable, it contradicts the AC text, a new test locks it in, and the fix is small. |
-| correctness-2, tests-unity-2 | Agreed, and merged into **W-1** (low). The missing run index already existed in the old code. What is new is the cross-class coupling and the cached exception. |
-| contract-2 | Agreed as **W-2** (low, convention only). The wrapping is needed and has precedent. Parallel in a non-Sim test is a real but harmless deviation. |
+## Round 1 history (summary)
+- Result: **CHANGES_REQUESTED** (d93fe34).
+- The speed-up itself was sound:
+  - runs, samples and assertions were kept;
+  - shared sets were guarded against mutation;
+  - budgets were met (Sim 14:51, QA fuzz/policy 435 s);
+  - verify_core PASS 3287/3287; check_meta and scope check OK.
+- R-1 (medium, required): the AC-08 (a) frozen-ally exemption was limited to sealed decisions, against FEATURE "9번이". A reviewer probe on the stairs-target room showed a compliant bot failing "(a) 15 Searches in a row". `S054_NotWider` pinned the narrow reading.
+- W-1 (low): a shared-run crash fails all readers, with no index.
+- W-2 (low): convention deviation by the dotnet-only run-set helpers and a light test using Parallel.
 
 ## 계약 갱신 필요
-None for INTERFACE_CONTRACTS. All additions are `internal` test helpers in the test assembly: `SimRunCache<T>`, `BotSimRuns`, `Qa013SimRuns`, `Qa013.LeakProbe`, `Qa013.IceboundAllySwapSearch`, `Qa013.FirstStep`, and the `Trace.IceboundAllySwapSearches` counter. No Core API changed. The W-2 convention exception is for the architect (CODING_CONVENTION §2) and not for the contract.
+None for INTERFACE_CONTRACTS. All additions are `internal` test helpers in the test assembly:
+- `SimRunCache<T>`, `BotSimRuns`, `Qa013SimRuns`;
+- `Qa013.LeakProbe`, `Qa013.IceboundAllySwapSearch`, `Qa013.FirstStep`;
+- the `Trace.IceboundAllySwapSearches` and `Trace.IceboundAllySwapTargetSearches` counters.
+
+No Core API changed. The W-2 convention exception belongs to the architect or Orchestrator (CODING_CONVENTION §2 / DECISIONS), not to the contract.

@@ -86,15 +86,17 @@ namespace SpiritDepths.Tests.Qa
             // segment of sealed-search commands ≤ 52 turns from its first decision to the first decision after it (or the run
             // end; none if the hero was slowed / icebound / asleep / dazed during it; a teleport of the hero cuts it), (c) no
             // cell stepped on twice by consecutive sealed-search Moves to the same goal spot (reset on a goal change or a teleport).
-            // SPIRITDEPTHS-054: (a) and (b) are also not applied to a streak / segment holding a sealed Search issued because the swap
-            // with a frozen (꽁꽁) ally would be rejected (IceboundAllySwapSearch).
+            // SPIRITDEPTHS-054 (+ Orchestrator ruling, 051 review R-1): (a) is not applied to a streak holding a rule-9 Search (target
+            // or sealed search) issued because the swap with a frozen (꽁꽁) ally would be rejected (IceboundAllySwapSearch); (b) is not
+            // applied to a segment holding such a sealed Search (segments are sealed-only).
             internal readonly List<string> Ac08Violations = new List<string>();
             internal int SealedDecisions, SealedSegments, MaxSealedSegmentTurns, MaxNormalSearchStreak, MaxSealedSpots, MaxSealedPeriod;
             internal int SealedBossFloorDecisions;
             // QA 045 (review 045 W-2/W-3/W-4): how much the rule-9 and AC-08 checks really saw (premises of the Sim).
             internal int Rule9TargetDecisions, Rule9TieBreaks, SealedTieBreaks, SealedGoalNotFirst, RevisitCheckedMoves, SealedSegmentsChecked;
-            // SPIRITDEPTHS-054: sealed Searches issued because the swap with a frozen ally would be rejected (AC-08 (a)(b) exemption).
-            internal int IceboundAllySwapSearches;
+            // SPIRITDEPTHS-054: rule-9 Searches issued because the swap with a frozen ally would be rejected (AC-08 exemption):
+            // sealed search ((a) and (b)) / rule 9 with a frontier or stairs target ((a) only).
+            internal int IceboundAllySwapSearches, IceboundAllySwapTargetSearches;
 
             internal string Summary() =>
                 Starter + "#" + Seed + " " + Result + " floor " + FloorReached + " t " + EndTime + " cmds " + Commands
@@ -794,19 +796,23 @@ namespace SpiritDepths.Tests.Qa
         }
 
         /// <summary>
-        /// SPIRITDEPTHS-054 (F-025 AC-08 (a)(b), CONTENT §13.2 9번 봉인 탐색 6 / 수치 한계): a sealed-search decision where rule 9
-        /// issued <c>Search</c> instead of <c>Move</c> because the swap with a frozen (꽁꽁) ally would be rejected — and nothing
-        /// wider. All of: the plan is sealed with k ≥ 1 and the hero is not on the goal spot (so step 6 would walk); the decision is
-        /// <c>Search</c>; the "한 칸 다가가기" first step exists; the cell it enters holds an ally (not a wild, not the hero) that is
-        /// icebound; the hero itself is not icebound (then R-003 rejects the Move because of the hero — the hero's own exemption);
-        /// and that Move would really be rejected now. A Search on the goal spot, with k = 0, with no first step, toward an empty
-        /// cell, toward a non-frozen ally or a wild, or by an icebound hero is not this case.
+        /// SPIRITDEPTHS-054 (F-025 AC-08 (a)(b), CONTENT §13.2 9번 6 / 수치 한계) with the Orchestrator ruling on the 051 review R-1
+        /// (AC-08 (a) "9번이"): a rule-9 decision — toward a frontier / stairs target or in sealed search — where rule 9 issued
+        /// <c>Search</c> instead of <c>Move</c> because the swap with a frozen (꽁꽁) ally would be rejected, and nothing wider. All
+        /// of: the decision is <c>Search</c> and rule 9 issued it (no wild in sight — <see cref="Actual"/> "R9"); the plan has a
+        /// target, or is sealed with k ≥ 1 and the hero not on the goal spot (there Search is the goal action, not a blocked Move);
+        /// the "한 칸 다가가기" first step exists; the cell it enters holds an ally (not a wild, not the hero) that is icebound; the
+        /// hero itself is not icebound (then R-003 rejects the Move because of the hero — the hero's own exemption); and that Move
+        /// would really be rejected now. A Search with a wild in sight, on the goal spot, with k = 0, with no first step, toward an
+        /// empty cell, toward a non-frozen ally or a wild, or by an icebound hero is not this case. (b) uses only the sealed ones.
         /// </summary>
         internal static bool IceboundAllySwapSearch(World w, SealedPlan plan, Command c)
         {
-            if (plan == null || !plan.Sealed || c.Kind != CommandKind.Search) return false;
+            if (plan == null || c.Kind != CommandKind.Search) return false;
             Creature hero = w.Hero;
-            if (hero == null || w.Floor == null || plan.Spots.Count == 0 || hero.Pos == plan.Goal) return false;
+            if (hero == null || w.Floor == null || plan.DistToGoal == null) return false;
+            if (plan.Sealed ? plan.Spots.Count == 0 || hero.Pos == plan.Goal : !plan.HasTarget) return false;
+            if (VisibleWilds(w).Count > 0) return false; // a Search with a wild in sight is not rule 9's
             Dir? step = FirstStep(w, plan, out _);
             if (!step.HasValue) return false;
             Creature there = w.CreatureAt(hero.Pos.Step(step.Value));
@@ -919,10 +925,15 @@ namespace SpiritDepths.Tests.Qa
             }
             var now0 = new HashSet<string>();
             NoteHeroStatuses(w, now0);
-            // SPIRITDEPTHS-054: a sealed Search issued because the swap with a frozen ally would be rejected exempts the (a) streak and
-            // the (b) segment it is in (normal floors; boss floors are not checked at all).
-            bool allySwap = sealedCmd && normal && IceboundAllySwapSearch(w, plan, c);
-            if (allySwap) t.IceboundAllySwapSearches++;
+            // SPIRITDEPTHS-054 (+ ruling on 051 R-1): a rule-9 Search issued because the swap with a frozen ally would be rejected
+            // exempts the (a) streak it is in; a sealed one also exempts the (b) segment it is in (normal floors; boss floors are not
+            // checked at all). The plan is non-null only for rule-9 / Wait-no-enemy decisions.
+            bool allySwap = normal && IceboundAllySwapSearch(w, plan, c);
+            if (allySwap)
+            {
+                if (sealedCmd) t.IceboundAllySwapSearches++;
+                else t.IceboundAllySwapTargetSearches++;
+            }
             // (a) Search streaks, normal floors only, not across floors.
             if (ac.SearchStreak > 0 && (c.Kind != CommandKind.Search || floor != ac.SearchFloor || !normal)) CloseSearchStreak(t, ac, Where(w));
             if (c.Kind == CommandKind.Search && normal)
@@ -950,7 +961,7 @@ namespace SpiritDepths.Tests.Qa
             if (ac.SegOpen)
             {
                 foreach (string st in SegmentExemptStatuses) ac.SegExempt |= now0.Contains(st);
-                ac.SegExempt |= allySwap;
+                ac.SegExempt |= allySwap && sealedCmd;
             }
             // (c) the revisit check runs over consecutive sealed Moves to one goal spot.
             if (!sealedCmd || !normal || (c.Kind == CommandKind.Move && ac.RevisitGoal != plan.Goal))

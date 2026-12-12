@@ -4,7 +4,9 @@
 - Branch: worktree based on `claude/blissful-albattani-jbtdzm` @ 3331ae7 (044 + 045 merged). Commits:
   - e6b4d72: shared run sets, encode once, trap set;
   - 5d286e0: SPIRITDEPTHS-054 frozen-ally exemption in the AC-08 checker (coordinator's extra item);
-  - f42938a: parse once.
+  - f42938a: parse once;
+  - fix round 1 (review R-1 + W-1): the 054 exemption widened to every rule-9 Search for (a), and SimRunCache names a
+    run that throws.
 - Inputs: QA 045 report §2–§3 (option (b)), DECISIONS AD-59 / AD-68 / AD-69, task file, and the SPIRITDEPTHS-054 design text
   (read-only, from the 054 worktree): FEATURE_SPECS F-025 AC-08 and CONTENT_SPECS §13.2 9번.
 - **Result: all three acceptance criteria PASS.**
@@ -16,8 +18,8 @@
     - full Sim: 15 min 47 s → **13 min 27 s**;
     - QA 퍼즈·정책: 562.3 s → **423.0 s**.
   - No check, sample, run, seed, premise or assertion was removed.
-  - Every Sim result is identical before and after (§3.1). The only addition is the new 054 counter, which is 0 on all
-    900 runs.
+  - Every Sim result is identical before and after (§3.1). The only additions are the 054 counters (sealed and target
+    mode), which are 0 on all 900 runs, before and after fix round 1.
   - The same mutants are detected (§3.2).
 - Production code: unchanged. Only `Tests/EditMode/Core/Bot/` and `Tests/EditMode/Core/Qa/` were touched.
 
@@ -97,6 +99,9 @@ from `time`. Category sums come from the TRX per-test durations, with the QA 045
   - All 152 non-timing lines are identical in both baselines (12-07 and 12-12) and in the 12-07 after run.
   - In the final run they are identical except for one appended field on the AC-08 line: "sealed Searches exempt as
     frozen-ally swaps (SPIRITDEPTHS-054) 0".
+  - Fix round 1 changes only the AC-08 checker (the exemption condition) and adds the target-mode counter. The game runs
+    and the probe are untouched. Its policy-class run prints the same decision, rule, segment, streak and QA 045 lines; the
+    AC-08 line now ends "sealed 0, toward a target 0".
   - The lines include:
     - decisions 387,229 with the same rule counts;
     - AC-08: 25 segments in 22 runs, longest 29 turns, Search streak 3;
@@ -163,54 +168,66 @@ Wording (054 worktree, read-only):
   - (b): "…꽁꽁인 동료와의 자리 바꾸기가 거부될 것이라 `Move` 대신 `Search`를 낸 결정이 있었으면 제외".
 - **CONTENT §13.2 9번 수치 한계:** the same case for both bounds, "(둘 다 6단계)" — that is, 봉인 탐색 step 6.
 
+**Fix round 1 (review R-1, Orchestrator ruling):** the exemption follows FEATURE AC-08 (a) "9번이". (a) covers every
+rule-9 Search on a normal floor, in both the target branch and sealed search. The hero-on-the-goal-spot condition applies
+only to sealed search, where Search is the goal action. (b) stays sealed-only, because segments are sealed-only. (c) is not
+exempted. The first version was sealed-only, and the reviewer showed it gives a false (a) report on a compliant bot.
+
 Implementation: `Qa013.IceboundAllySwapSearch` in `Qa013Fixtures.cs`. A decision counts only when **all** of these hold:
-- it is a sealed-search decision on a normal floor;
-- the decision is `Search`;
-- k ≥ 1 and the hero is not on the goal spot;
+- the decision is `Search`, and rule 9 issued it: a rule-9 plan exists and no wild is in sight (`Actual` = "R9"; a Search
+  with a wild in sight is `Search-with-enemy`, rule 5's);
+- the plan has a frontier or stairs target, **or** it is sealed with k ≥ 1 and the hero is not on the goal spot;
 - the "한 칸 다가가기" first step exists;
 - the cell it enters holds an ally (not a wild, not the hero) that is icebound;
 - the hero is not icebound;
 - that `Move` would really be rejected now.
 
-Effect:
-- Such a decision exempts the (a) streak it is in and the (b) segment it is in.
-- The streak flag is reset with the streak.
-- (c) is not exempted, and nothing else changes.
-- The `Trace` counts these decisions (`IceboundAllySwapSearches`), and the policy Sim prints the count. It is **0 on the 900
-  runs**.
+Effect (`Ac08Decide`, normal floors only):
+- Such a decision exempts the (a) streak it is in.
+- A sealed one also exempts the (b) segment it is in (`SegExempt |= allySwap && sealedCmd`). A non-sealed decision
+  closes any open segment first, as before.
+- The streak flag is reset with the streak. (c) is not exempted, and nothing else changes.
+- The `Trace` counts sealed (`IceboundAllySwapSearches`) and target-mode (`IceboundAllySwapTargetSearches`) cases
+  separately. The policy Sim prints both: **sealed 0, toward a target 0 on the 900 runs** (fix round 1, `Qa013BotPolicySimTests`
+  alone, 286 s wall). Every other premise number is unchanged (387,229 decisions, 25 segments, longest Search streak 3), so
+  no (a) report could disappear.
 
-Reading chosen: sealed decisions only. AC-08 (a) says "9번이". CONTENT says "6단계", and the coordinator's brief says
-"sealed-search decision", so I took the narrower reading. The non-sealed rule-9 target case is pinned as *not* exempt in
-`S054_NotWider`. If the designer meant every rule-9 Search, the checker needs one condition dropped.
-
-Crafted cases (`Qa045Rule9OracleTests`, 5 new tests, non-Sim):
-- `S054_TheCase…`: frozen ally on the first step (2,2) → the swap is rejected, the oracle and the reference bot both give
-  `Search`, and the case is recognised.
-- `S054_NotWider…`: the case is *not* recognised for:
-  - Wait, or a Move;
-  - an unfrozen ally;
-  - a frozen ally off the first step;
-  - an icebound hero;
-  - the hero on the goal spot;
-  - a non-sealed rule-9 target with the same frozen-ally block.
-- `S054_a_b…`: Search-forever with the frozen ally on the first step → no (a), no (b). The same run with the frozen ally at
-  (2,1) → (a) and (b) are reported.
+Crafted cases (`Qa045Rule9OracleTests`, 6 S054 tests, non-Sim):
+- `S054_TheCase…`: frozen ally on the sealed first step (2,2). The swap is rejected, the oracle and the reference bot both
+  give `Search`, and the case is recognised.
+- `S054_NotWider…`:
+  - the case is **recognised** for rule 9 toward the stairs with the frozen ally on the first step (flipped by R-1);
+  - it is **not** recognised for: Wait or a Move; an unfrozen ally (sealed and target mode); a frozen ally off the first
+    step; an icebound hero; the hero on the sealed goal spot; a Search with a wild in sight. The control for the last one
+    is the same room with the wild behind the wall, which *is* the case.
+- `S054_a_TargetMode…` (new, from the reviewer's probe room: stairs (9,1), hero (6,1), ally at (7,1) on a revealed trap):
+  - the **reference bot**, with every decision policy-checked, Searches while the ally is frozen (50 turns, maxTime 30);
+  - target-mode cases > 5, a streak > 5, no policy violation, **no (a)**;
+  - the same room with the ally not frozen and crafted Searches: no case, and exactly `(a)` is reported.
+- `S054_a_b…`: Search-forever with the frozen ally on the sealed first step gives no (a) and no (b). The same run with the
+  frozen ally at (2,1) gives (a) and (b).
 - `S054_c…`: (c) is still reported after the case.
 - `S054_a_AStreakWithoutTheCase…`: a later streak on the same floor without the case is still reported (6 Searches).
 
-Guard mutants (scratch, `Qa045Rule9OracleTests`):
-- Killed:
-  - X1 exemption off → 3 fail;
-  - X3 icebound hero counts → 1;
-  - X5 (b) not exempted → 1;
-  - X6 (a) not exempted → 1;
-  - X7 streak flag not reset → 1;
-  - X8 a Move counts → 3.
-- Survivors, all equivalent under R-003 (`MovementRules.ValidateHeroMove`):
-  - X2, the ally need not be frozen: a Move onto an ally is rejected, with the hero not icebound, only if the ally is
-    icebound.
-  - X4, any adjacent frozen ally: the rejected first step must itself enter a frozen ally.
-  - X9, the on-spot check dropped: on the spot there is no first step.
+Guard mutants (scratch copies):
+- First version (`Qa045Rule9OracleTests`):
+  - killed: X1 exemption off → 3 fail; X3 icebound hero counts → 1; X5 (b) not exempted → 1; X6 (a) not exempted → 1;
+    X7 streak flag not reset → 1; X8 a Move counts → 3;
+  - survivors, all equivalent: X2 (the ally need not be frozen: under R-003 a Move onto an ally is rejected, for a hero
+    who is not icebound, only if the ally is icebound); X4 (any adjacent frozen ally: the rejected first step must
+    itself enter one); X9 (on-spot check dropped: on the spot there is no first step).
+- Fix round 1, all applied to the current tree:
+  - killed:
+    - R1 back to sealed-only → 2 fail (`NotWider`, `TargetMode`);
+    - R2 the wild-in-sight check dropped → 1 (`NotWider`);
+    - R3 `Ac08Decide` counts sealed decisions only → 1 (`TargetMode`);
+    - W1 the SimRunCache run name dropped → 1 (`ARunThatThrowsIsNamedForEveryReader`);
+  - survivors, all equivalent:
+    - R4: (b) exempted by any case, not only sealed ones. A segment is open only while sealed commands are issued, and
+      a non-sealed one closes it first.
+    - R5: the "has a target" check dropped. A plan with neither a seal nor a target has no distance field, which is
+      already rejected.
+    - R6: the sealed on-spot check dropped. On the spot there is no first step.
 
 ## 5. What changed (tests only)
 
@@ -221,12 +238,14 @@ Guard mutants (scratch, `Qa045Rule9OracleTests`):
   - Tests get a `ReadOnlyCollection`. The content of every run (every field, recursively) is recorded when the set is
     built and compared on **every** read, so a test that mutated shared state fails the next reader. The outcome cannot
     depend on test order.
-- `Bot/SimRunCacheTests.cs` (new, 7 non-Sim dotnet tests) covers:
+  - A run that throws is rethrown with the cache name and run index, so every reader sees which run failed (review W-1).
+- `Bot/SimRunCacheTests.cs` (new, 8 non-Sim dotnet tests) covers:
   - each index runs once, at its own index;
   - lazy build, done once;
   - the list is read-only;
   - a change to a value, list, dictionary or nullable field is caught;
-  - the order must be a permutation.
+  - the order must be a permutation;
+  - a run that throws is named for every reader.
 
   Guard mutants each killed: no content check → 4 fail; results stored by start position → 1 fail; no permutation
   check → 1 fail.
@@ -248,14 +267,15 @@ Guard mutants (scratch, `Qa045Rule9OracleTests`):
   - The 054 exemption (§4).
   - `ExpectedRule9`'s first-step search moved into `FirstStep`, with the same code and order.
 - `Qa/Qa013LeakFuzzSimTests.cs`, `Qa/Qa013BotPolicySimTests.cs`: read the shared sets. All assertions are unchanged, plus
-  count checks. The policy Sim also prints the 054 count.
-- `Qa/Qa045Rule9OracleTests.cs`: the 5 S054 tests.
+  count checks. The policy Sim also prints the two 054 counts.
+- `Qa/Qa045Rule9OracleTests.cs`: the 6 S054 tests.
 
 ## 6. Verification
 
 | Command | Result |
 |---|---|
-| `bash studio/scripts/verify_core.sh SpiritDepths` | PASS 3287/3287 (3275 + 7 SimRunCache + 5 S054) |
+| `bash studio/scripts/verify_core.sh SpiritDepths` | PASS 3289/3289 (3275 + 8 SimRunCache + 6 S054), after fix round 1 |
+| `dotnet test … --filter FullyQualifiedName~Qa013BotPolicySimTests` (fix round 1) | PASS 2/2, 286 s wall; 054 cases sealed 0, target 0; all other premise lines unchanged |
 | `dotnet test Games/SpiritDepths/Core.Tests --filter TestCategory=Sim` (full, f42938a) | PASS 50/50, 14 min 51 s (12-12 baseline 18 min 15 s) |
 | `python3 studio/scripts/check_meta.py Games/SpiritDepths/Unity` | OK |
 | `python3 studio/scripts/check_scope.py SpiritDepths SPIRITDEPTHS-051` | OK (also `--role qa`: OK) |
@@ -273,6 +293,9 @@ None. All mutants were applied only in scratch copies.
 - Coupling:
   - The leak Sim now pays for the 900 policy runs, even when run alone with a filter, and the policy Sim pays for the leak
     probe.
-  - A crash in any of the 900 runs fails both classes, with the same exception from the shared `Lazy`.
+  - A crash in any of the 900 runs fails both classes, with the same exception from the shared `Lazy`. Since fix round 1,
+    that exception names the cache and the run index.
+  - Review W-2 (dotnet-only helpers and `Parallel` in a light test): left as is; the Orchestrator records the convention
+    exception.
 - Mutant L2 (unseen item piles) is still not found by LeakFuzz, before and after. This is the coverage gap reported in
   QA 045, unchanged.

@@ -440,7 +440,7 @@ namespace SpiritDepths.Tests.Qa
 
         /// <summary>The no-door room (hero (1,2), S_0 (3,2): the "한 칸 다가가기" step is Move(E) onto (2,2)) with an ally at
         /// (<paramref name="allyX"/>, <paramref name="allyY"/>), icebound for <paramref name="iceTurns"/> (0 = not frozen).</summary>
-        private static GameSession AllyRoom(int allyX, int allyY, int iceTurns, string heroStatus = null)
+        private static GameSession AllyRoom(int allyX, int allyY, int iceTurns, string heroStatus = null, int wildX = 0, int wildY = 0)
         {
             // Party mode Fight: the bot's MODE rule has nothing to do, so its decision here is rule 9's.
             ScenarioBuilder b = B().RoomKnown(13, 4).Wall((9, 1), (9, 2), (9, 3), (9, 4)).Light(500).Mode(PartyMode.Fight);
@@ -448,10 +448,26 @@ namespace SpiritDepths.Tests.Qa
             if (heroStatus != null) hero.Status(heroStatus, 50);
             PutSpec ally = b.Put("puddlit", 1, Side.Ally, allyX, allyY);
             if (iceTurns > 0) ally.Status("icebound", iceTurns);
+            if (wildX > 0) b.Put("clodpup", 1, Side.Wild, wildX, wildY).Ai(WildAiState.Sleeping).Next(1000);
             GameSession s = b.Build();
             Qa013.SealedPlan plan = Qa013.PlanRule9(s.World);
             Assert.IsTrue(plan.Sealed, "premise: sealed");
-            CollectionAssert.AreEqual(new[] { new Pos(3, 2), new Pos(6, 2) }, plan.Spots, "premise: k 2");
+            Assert.AreEqual(new Pos(3, 2), plan.Goal, "premise: S_0 = (3,2)");
+            if (wildX == 0) CollectionAssert.AreEqual(new[] { new Pos(3, 2), new Pos(6, 2) }, plan.Spots, "premise: k 2");
+            return s;
+        }
+
+        /// <summary>The reviewer's 051 R-1 room: rule 9 toward the stairs (9,1) (no frontier), hero (6,1); the first step E enters
+        /// (7,1) (a revealed trap, not blocking rule 9), where an ally stands — icebound for <paramref name="iceTurns"/> (0 = not).</summary>
+        private static GameSession StairsAllyRoom(int iceTurns)
+        {
+            ScenarioBuilder b = B().RoomKnown(9, 1).Trap("trap_spike", 7, 1, hidden: false).Stairs(9, 1).Mode(PartyMode.Fight);
+            b.Hero("sparknut", 1, 6, 1);
+            PutSpec ally = b.Put("puddlit", 1, Side.Ally, 7, 1);
+            if (iceTurns > 0) ally.Status("icebound", iceTurns);
+            GameSession s = b.Build();
+            Qa013.SealedPlan plan = Qa013.PlanRule9(s.World);
+            Assert.IsTrue(plan.HasTarget && plan.TargetIsStairs && !plan.Sealed, "premise: a stairs target");
             return s;
         }
 
@@ -478,6 +494,16 @@ namespace SpiritDepths.Tests.Qa
             Assert.IsFalse(AllySwap(AllyRoom(2, 2, 20, heroStatus: "icebound"), Command.Search()),
                 "the hero is icebound: R-003 rejects the Move because of the hero (the hero's own exemption)");
 
+            // A Search with a wild in sight is not rule 9's (§13.2: rule 5 handles a visible wild), even with the frozen ally on
+            // the first step; the same room with the wild behind the wall (out of sight) is the case.
+            GameSession wildInSight = AllyRoom(2, 2, 20, wildX: 8, wildY: 4);
+            Assert.AreEqual(1, Qa013.VisibleWilds(wildInSight.World).Count, "premise: the wild is in sight");
+            Assert.AreEqual("Search-with-enemy", Qa013.Actual(wildInSight.World, Command.Search()), "premise: not rule 9's Search");
+            Assert.IsFalse(AllySwap(wildInSight, Command.Search()), "a Search with a wild in sight");
+            GameSession wildHidden = AllyRoom(2, 2, 20, wildX: 11, wildY: 2);
+            Assert.AreEqual(0, Qa013.VisibleWilds(wildHidden.World).Count, "premise: the wild is out of sight");
+            Assert.IsTrue(AllySwap(wildHidden, Command.Search()), "control: out of sight, the case again");
+
             // On the goal spot the Search is step 6's own Search, not one instead of a Move.
             GameSession onSpot = AllyRoom(4, 2, 20);
             onSpot.World.Hero.Pos = new Pos(3, 2);
@@ -485,15 +511,36 @@ namespace SpiritDepths.Tests.Qa
             Assert.AreEqual(new Pos(3, 2), spotPlan.Goal, "premise: the hero stands on S_0");
             Assert.IsFalse(Qa013.IceboundAllySwapSearch(onSpot.World, spotPlan, Command.Search()));
 
-            // Rule 9 with a target (not sealed): not a sealed-search decision (CONTENT §13.2 봉인 탐색 6 / 수치 한계).
-            ScenarioBuilder b = B().RoomKnown(9, 1).Trap("trap_spike", 7, 1, hidden: false).Stairs(9, 1);
-            b.Hero("sparknut", 1, 6, 1);
-            b.Put("puddlit", 1, Side.Ally, 7, 1).Status("icebound", 20);
-            World w = b.Build().World;
+            // Rule 9 with a target (not sealed) IS the case for AC-08 (a) "9번이" (Orchestrator ruling on the 051 review R-1);
+            // the same target with a non-frozen ally on the first step is not (the swap would be accepted).
+            World w = StairsAllyRoom(20).World;
             Qa013.SealedPlan target = Qa013.PlanRule9(w);
-            Assert.IsTrue(target.HasTarget && !target.Sealed, "premise: a stairs target");
             Assert.AreEqual("Search()", Qa013.ExpectedRule9(w, target, out _).ToString(), "premise: Search instead of the rejected swap");
-            Assert.IsFalse(Qa013.IceboundAllySwapSearch(w, target, Command.Search()));
+            Assert.IsTrue(Qa013.IceboundAllySwapSearch(w, target, Command.Search()), "rule 9 toward the stairs: the case for (a)");
+            Assert.IsFalse(Qa013.IceboundAllySwapSearch(w, target, Command.Wait()), "a Wait toward the stairs is not a Search");
+            World thawed = StairsAllyRoom(0).World;
+            Qa013.SealedPlan thawedTarget = Qa013.PlanRule9(thawed);
+            Assert.AreEqual("Move(E)", Qa013.ExpectedRule9(thawed, thawedTarget, out _).ToString(), "premise: the swap is accepted");
+            Assert.IsFalse(Qa013.IceboundAllySwapSearch(thawed, thawedTarget, Command.Search()), "a non-frozen ally on the step");
+        }
+
+        [Test]
+        public void S054_a_TargetMode_TheReferenceBotsSearchStreakIsExempt_AStreakWithoutTheCaseIsStillReported()
+        {
+            // 051 review R-1 probe: the reference bot faces the frozen ally on its first step toward the stairs and Searches (rule 9,
+            // target branch) until the ice ends — a spec-compliant streak > 5, exempt from (a). Policy is checked on every decision.
+            Qa013.Trace frozen = Run(StairsAllyRoom(50), null, maxTime: 30);
+            Assert.Greater(frozen.IceboundAllySwapTargetSearches, 5, "premise: the case, in a streak > 5");
+            Assert.AreEqual(0, frozen.IceboundAllySwapSearches, "premise: no sealed decision here");
+            Assert.Greater(frozen.MaxNormalSearchStreak, 5, "premise: a long Search streak");
+            CollectionAssert.IsEmpty(frozen.Violations, "the bot follows §13.2: " + string.Join("\n", frozen.Violations));
+            CollectionAssert.IsEmpty(frozen.Ac08Violations, string.Join("\n", frozen.Ac08Violations));
+
+            // The same room with the ally not frozen and crafted Searches: no case, the streak is reported as (a) (and only (a):
+            // there is no sealed segment toward a target).
+            Qa013.Trace plain = Run(StairsAllyRoom(0), SearchForever, maxTime: 30);
+            Assert.AreEqual(0, plain.IceboundAllySwapTargetSearches + plain.IceboundAllySwapSearches);
+            CollectionAssert.AreEqual(new[] { "(a)" }, Kinds(plain), string.Join("\n", plain.Ac08Violations));
         }
 
         [Test]

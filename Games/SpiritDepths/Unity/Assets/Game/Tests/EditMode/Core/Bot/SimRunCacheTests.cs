@@ -85,6 +85,19 @@ namespace SpiritDepths.Tests.Bot
             var shortOrder = new SimRunCache<Box>("test", 3, Make, new List<int> { 0, 1 });
             Assert.Throws<ArgumentException>(() => _ = shortOrder.Items);
         }
+
+        [Test]
+        public void ARunThatThrowsIsNamedForEveryReader()
+        {
+            // Review 051 W-1: one crash fails every reader of the shared set — each sees the cache name, the run index and the cause.
+            var cache = new SimRunCache<Box>("crashy", 5, i => i == 3 ? throw new FormatException("bad save") : Make(i));
+            for (int reader = 0; reader < 2; reader++)
+            {
+                Exception e = Assert.Catch<Exception>(() => _ = cache.Items);
+                StringAssert.Contains("crashy run 3 threw", e.ToString());
+                StringAssert.Contains("bad save", e.ToString());
+            }
+        }
     }
 }
 #endif

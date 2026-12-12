@@ -44,7 +44,7 @@ namespace SpiritDepths.Tests.Bot
         internal SimRunCache(string name, int count, Func<int, T> run, IReadOnlyList<int> order = null)
         {
             _name = name;
-            _built = new Lazy<Built>(() => Build(count, run, order), LazyThreadSafetyMode.ExecutionAndPublication);
+            _built = new Lazy<Built>(() => Build(name, count, run, order), LazyThreadSafetyMode.ExecutionAndPublication);
         }
 
         /// <summary>The runs by index (read-only). Checks that no run changed since it was built.</summary>
@@ -65,7 +65,7 @@ namespace SpiritDepths.Tests.Bot
         /// <summary>Wall time of building the set (4 threads).</summary>
         internal long BuildMilliseconds => _built.Value.Milliseconds;
 
-        private static Built Build(int count, Func<int, T> run, IReadOnlyList<int> order)
+        private static Built Build(string name, int count, Func<int, T> run, IReadOnlyList<int> order)
         {
             int[] ord = order != null ? order.ToArray() : Enumerable.Range(0, count).ToArray();
             var seen = new bool[count];
@@ -78,8 +78,19 @@ namespace SpiritDepths.Tests.Bot
             var items = new T[count];
             Stopwatch sw = Stopwatch.StartNew();
             // One index at a time (no chunking): the expensive runs listed first never queue behind each other on one thread.
+            // A run that throws is named (cache and index) in the exception every reader of the set gets (review 051 W-1).
             Parallel.ForEach(Partitioner.Create(ord, EnumerablePartitionerOptions.NoBuffering),
-                new ParallelOptions { MaxDegreeOfParallelism = 4 }, i => items[i] = run(i));
+                new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
+                {
+                    try
+                    {
+                        items[i] = run(i);
+                    }
+                    catch (Exception e)
+                    {
+                        throw new InvalidOperationException(name + " run " + i + " threw while the shared set was built: " + e.Message, e);
+                    }
+                });
             sw.Stop();
             var content = new string[count];
             for (int i = 0; i < count; i++) content[i] = Content(items[i]);

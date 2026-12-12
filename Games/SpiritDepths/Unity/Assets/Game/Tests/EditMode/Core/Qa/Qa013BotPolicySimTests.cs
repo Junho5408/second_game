@@ -36,7 +36,7 @@ namespace SpiritDepths.Tests.Qa
             var counts = new Dictionary<string, int>();
             int decisions = 0, waits = 0, searches = 0, fallback = 0, maxWait = 0, maxSearch = 0, maxNoTime = 0, maxFallback = 0;
             int sealedRuns = 0, sealedSegments = 0, sealedDecisions = 0, maxSegment = 0, maxNormalSearch = 0, maxK = 0, maxP = 0, bossSealed = 0;
-            int targetDecisions = 0, targetTies = 0, sealedTies = 0, goalNotFirst = 0, revisitChecked = 0, segmentsChecked = 0;
+            int targetDecisions = 0, targetTies = 0, sealedTies = 0, goalNotFirst = 0, revisitChecked = 0, segmentsChecked = 0, allySwapSearches = 0;
             foreach (Qa013.Trace t in Traces())
             {
                 decisions += t.Decisions;
@@ -61,6 +61,7 @@ namespace SpiritDepths.Tests.Qa
                 goalNotFirst += t.SealedGoalNotFirst;
                 revisitChecked += t.RevisitCheckedMoves;
                 segmentsChecked += t.SealedSegmentsChecked;
+                allySwapSearches += t.IceboundAllySwapSearches;
                 foreach (KeyValuePair<string, int> kv in t.ActualRuleCounts)
                 {
                     counts.TryGetValue(kv.Key, out int c);
@@ -81,7 +82,8 @@ namespace SpiritDepths.Tests.Qa
             TestContext.WriteLine("F-025 AC-08 (normal floors): sealed-search segments " + sealedSegments + " in " + sealedRuns + " runs ("
                                   + sealedDecisions + " decisions, " + bossSealed + " on boss floors), longest segment " + maxSegment
                                   + " turns (≤ 52), longest Search streak " + maxNormalSearch + " (≤ 5), k max " + maxK + ", P max " + maxP
-                                  + "; Search streak on any floor " + maxSearch);
+                                  + "; Search streak on any floor " + maxSearch + "; sealed Searches exempt as frozen-ally swaps (SPIRITDEPTHS-054) "
+                                  + allySwapSearches);
             TestContext.WriteLine("QA 045 checks: rule-9 decisions with a target (frontier / stairs) " + targetDecisions + " (first step chosen by the"
                                   + " d² / direction tie-break " + targetTies + "), sealed first steps chosen by the tie-break " + sealedTies
                                   + ", sealed decisions toward a spot other than S_0 " + goalNotFirst + ", sealed Moves through the revisit check "

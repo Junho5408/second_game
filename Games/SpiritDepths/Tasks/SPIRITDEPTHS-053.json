@@ -15,15 +15,18 @@
   ],
   "notes": [
     "F-019 AC-11 moved to Tests/EditMode/Core/Save/FinishedRunSaveTests.cs (AppRig.Db -> TestContent.Db, assertions identical), removed from PlayMode MenuTests; ReferenceBot summary comment-only. Scratch-copy mutations: (A) ContinueRun W-9 checks off -> fails 'a finished run is not resumed' (Expected False, was True); (B) NewRun records abandon for any decodable save -> fails TotalRuns (Expected 1, was 2). verify_core 3308/3308.",
-    "review: APPROVED (Reports/review/SPIRITDEPTHS-053.md)"
+    "review: APPROVED (Reports/review/SPIRITDEPTHS-053.md)",
+    "Unity CI https://github.com/Junho5408/second_game/actions/runs/48951113734: editmode 3307/3310 (+1 moved test), playmode 239/243 (-1 moved test), all passed"
   ],
   "priority": "low",
   "result": {
     "core-tests": "pass",
-    "review": "pass"
+    "review": "pass",
+    "unity-editmode": "pass",
+    "unity-playmode": "pass"
   },
   "retry_count": 0,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-053",
   "title": "후속: F-019 AC-11 시험을 Core로 이동 + ReferenceBot 클래스 주석",
   "verification": [

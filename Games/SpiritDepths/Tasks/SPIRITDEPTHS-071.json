@@ -34,14 +34,15 @@
     "054 W-1: CONTENT §13.4 문장을 '시각·빛·Lv·동료 수 지표는 …'으로 좁히고 최장 연속 Search(508/562 → 3/5)는 9번 변경의 목적이라 뺀다고 적음",
     "Grep 확인: 다섯 문서의 모든 P-xx AC-yy 참조가 정의됨(미정의 0), P AC 번호 순서·중복 없음, F-xxx AC-yy 참조 미정의 0; 옛 문구(최근 4줄, 경험치 막대 아래, 화면 밖이면, 보드 기본 줌 U, 34자 거부 문구, 미리 그려) 잔여 없음(변경 이력 괄호 제외). 밸런스 수치 변경 없음, Docs/tech 미변경",
     "후속(구현 태스크 몫, 이 태스크 범위 밖): Texts.cs EnemyInSight 문구는 지금도 옛 '적이 보여서 쉴 수 없다.'(055 규칙 구현 059/해당 developer 태스크가 새 27자 문구로 바꿀 것); 057 architect는 §14.2 057 줄의 071 추가 항목(P-50 U 식, 배너 FinishAll, 예약 곡 취소, 무대 HUD, 클릭 넘김)을 반영 필요",
-    "review: CHANGES_REQUESTED — R-1 log wrap vs P-60 (medium), R-2 N-2 music/boss-bar base time + AC (medium), R-3..R-9 low; Reports/review/SPIRITDEPTHS-071.md"
+    "review: CHANGES_REQUESTED — R-1 log wrap vs P-60 (medium), R-2 N-2 music/boss-bar base time + AC (medium), R-3..R-9 low; Reports/review/SPIRITDEPTHS-071.md",
+    "Fix round 1: review R-1, R-2 (medium) and R-3..R-9 (low) per Reports/review/SPIRITDEPTHS-071.md; R-9: EnemyInSight text change is owned by task 059 (add a Core AC naming 059)."
   ],
   "priority": "high",
   "result": {
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-071",
   "title": "기획 정리 3: 연출 명세 N-1~N-13·다른 문서 후속(§14.2)·055/054 잔여",
   "verification": [

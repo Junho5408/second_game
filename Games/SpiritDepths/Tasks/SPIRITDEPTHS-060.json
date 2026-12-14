@@ -21,11 +21,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Media/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/"
   ],
-  "notes": [],
+  "notes": [
+    "WP2 impact feel implemented (commits 862a52f, c5760d9). verify_core PASS 3503; PlayMode stand-in harness (not committed) 425 pass / 0 fail / 4 skip (66 new). Break-the-fix: 13 mutants (W-2, BUG-059-1, ShowAbove, hit flash, spark count, dedupe, per-clip filter, shake scale, marked bar, warn volume, pushed E, motes, faint ghost) all caught. Unity items pending CI."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-060",
   "title": "연출 WP2: 타격감(임팩트 훅·피격 번쩍임·파티클·흔들림·떠오르는 숫자·HP바·기절·광역 묶음·사운드 풀/피치)",
   "verification": [

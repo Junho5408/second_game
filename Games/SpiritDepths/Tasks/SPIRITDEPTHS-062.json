@@ -24,7 +24,8 @@
     "WP3 presentation: TransitionDirector (P-20 cards, P-21 pan, P-23 defeat, P-25 victory, P-27 toast), Banner/BossBanners/BossMoments (P-22/P-24/P-12 boss flashes), BossBar P-28, MusicDirector + 2-source SoundBoard (P-26, DS-34 playlists, Prewarm/LateRenders), VictoryScreen. Harness PlayMode stand-in 493 pass / 0 fail (also with 061 audio and 063 art); verify_core 3504 pass. Unity CI not yet run.",
     "gap pass: Wp3GapTests (P-22 AC-04/05/06, P-24 AC-04/05, P-03 AC-06, P-23 AC-06 drawing state, card shot scenes), P-66 AC-03 data-driven on shipped data, ShotTour KeepsStage + card_floor/card_story; fixes: clip end tolerance, gain curve end tolerance, run clock at move-clip end, banner-held choice drops game keys",
     "review: CHANGES_REQUESTED — R-1 P-22 AC-08(b) test missing (high); R-2 schedule leak into defeat/result; R-3 boss banner over result screen; R-4 notify queue untested + floor-change clear; R-5 AC-07 Esc half; R-6 Prewarm dt carry-over skips card-in; R-7 P-28 portrait; R-8 IC-21l ⑥ test scope; R-9 P-23 AC-06 pixel via ComposeRegion. See Reports/review/SPIRITDEPTHS-062.md",
-    "fix round 1: review CHANGES_REQUESTED R-1..R-9 + all low warnings; P-28 portrait/name/n-m fully in 062 (ARCH row P-28 → 062)"
+    "fix round 1: review CHANGES_REQUESTED R-1..R-9 + all low warnings; P-28 portrait/name/n-m fully in 062 (ARCH row P-28 → 062)",
+    "fix round 1: R-1..R-9, W-1..W-8, contract-12/14 fixed with tests (Wp3FixTests + edits). P-22 AC-03 end-to-end trigger (recruit/evolve Notify calls) belongs to 064 (P-33); 062 tests the Banner queue. Contract sync for the architect: contract-10 (P-23 defeat banner drawn by ResultScreen, not Banner), contract-14 a-d (ForTests MusicSynthesis=false, ScreenFader.Transition overload, CameraRig/BoardView additions, ScreenId.Victory), UiItem.Clip + UiStyles.SmallRight, SoundBoard.PrewarmStalled/TakePrewarmStall, GameApp.StallFrameSeconds."
   ],
   "priority": "high",
   "result": {
@@ -32,7 +33,7 @@
     "review": "fail"
   },
   "retry_count": 1,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-062",
   "title": "연출 WP3: 층 이동 전환 화면·도착 팬·사망/보스/승리 배너·음악 페이드·타이틀 음악",
   "verification": [

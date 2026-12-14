@@ -11,6 +11,7 @@
 > **계약 동기화 9(SPIRITDEPTHS-046)**: 병합된 P15(SPIRITDEPTHS-017, 리뷰 017·빌드 보고 017), 엔진 포화 SPIRITDEPTHS-041(리뷰 041), 밸런스 기획 SPIRITDEPTHS-043(리뷰 043 W-6)에서 옮겼다. §2.2 P14·P15 행(UI/Hud → UI/Cursor 참조 하나), §9 화면 흐름의 AD-55 구현됨·P15 창 메모, AD-55 문구, AD-60~AD-67(AD-62~AD-65·AD-67은 SPIRITDEPTHS-047이 구현할 설계 결정). 리뷰 046 수정: AD-63을 "미지 칸 = 열림"(화면 동작 그대로)으로, AD-60 ① 닫기 의미, AD-62 null 비교, AD-67 추가, §14.4 기록(017·041·042·043·046).
 > **계약 동기화 10(SPIRITDEPTHS-050)**: 밸런스 1차 SPIRITDEPTHS-045(리뷰 045 — 045 브랜치 코드, QA 중·미병합)와 기획 SPIRITDEPTHS-049(리뷰 049)에서 옮겼다. §11 Sim 예산에 AD-68(표본 정규화는 045 QA 몫), §13 AD-68, §14.4 기록(044·045·049·050). 시그니처·규칙의 변경은 INTERFACE_CONTRACTS IC-16(기준 봇 `LightDim`·봉인 탐색)이다. 의존 방향은 바뀌지 않았다(Bot의 의존 열 그대로).
 > **계약 동기화 11(SPIRITDEPTHS-052)**: 병합된 SPIRITDEPTHS-047(리뷰 047 "계약 갱신 필요" 1~7)과 SPIRITDEPTHS-045 QA 보고(`Reports/qa/SPIRITDEPTHS-045.md`)에서 옮겼다. AD-60 ① 커서 닫기 규칙(리뷰 046 W2-1의 최종 규칙 — `Close(WindowId.Cursor)` = 어떻게 시작했든 지금 고르기를 끝냄), AD-62 `IconOf`의 진짜 null, AD-63·AD-67 구현됨 문구, AD-66 AI hp% 자르기(047), §11 Sim 분류 측정 열 = 045 QA 최종 실행 값과 QA 퍼즈·정책 예산 480 s(AD-69 — Orchestrator 결정 2026-12-07, AD-68 대체), §13 AD-69, §14.4 기록(045·047·050·052). 의존 방향은 바뀌지 않았다.
+> **계약 동기화 12(SPIRITDEPTHS-057)**: 연출 명세(PRESENTATION_SPECS, SPIRITDEPTHS-056)와 입력 규칙(SPIRITDEPTHS-055)에서 연출 층 구조를 정했다 — 새 §15(모듈·재생·입력·보드·UI·소리, P-01~P-67 → 모듈·계약·작업 표), §14.5(058~070 작업 나눔과 권장 `file_scope`), §2.2 `Fx/` 행, §4.5 새 자동 행동(`Approach`)·계단 Travel·쉬기, §5·§9의 옛 재생·입력·카메라·UI 배율 문장을 §15로 대체, §11 Sim 측정(051), AD-70~AD-80, §14.4 기록(041 COMPLETED — 리뷰 052 W-2, 051~057). 시그니처 IC-19~IC-21, 자료 DS-21·DS-33·DS-34.
 
 ## 0. 요약
 
@@ -81,6 +82,7 @@
 | `Bootstrap.cs` (`SpiritDepths.Runtime`) | 템플릿 진입점. `GameApp.Boot(AppOptions.Default())` 한 줄만 추가 | P12 |
 | `Systems/` (`.Systems`) | `GameApp`(유일한 `Update`, `Boot`·시험 접점), `AppOptions`, `AppServices`, `AppWiring`(설치 진입점), `ContentBoot`(Resources → `ContentDb`), `FileSaveStore`(+ 시험 접점 `ISaveFileSystem`/`DiskSaveFileSystem`), `InputReader`/`InputFrame`/`GameKey`, `SoundBoard`(합성 → `AudioClip`), `SpriteBank`(픽셀아트 → `Sprite`), `WindowHost`(창 등록·입력 층), **IMGUI 바탕**: `UiRoot`(게임의 유일한 `OnGUI`), `UiItem`/`IUiLayer`(그릴 항목 모델), `IUiSkin`(스킨 접점 — `UiRoot.Skin`, null이면 내장 스타일, AD-32), `KoreanFont`(OS 한글 글꼴), `ShotTour`(CI 플레이어 화면 캡처, AD-25) | P12 |
 | `Gameplay/` (`.Gameplay`) | `BoardView`(지형 텍스처·생물·아이템·장식 변형), `EventPlayer`(이벤트 재생·빨리 감기), `CameraRig`(주인공 칸을 HUD 안전 영역 `UiLayout.BoardSafeArea` 안에 둠 — SPIRITDEPTHS-028, 같은 Runtime 어셈블리 안의 Gameplay → UI 참조), `CellShade`, `InputMapper`(키 → 명령, F-024 표, 런 종료 뒤 입력 거름 — AD-41), 피해 숫자·탄 연출 | P12 |
+| `Fx/` (`.Fx`, **계약 동기화 12**) | 연출 부품: 이징·트윈·연출 무작위·연출 설정·화면 페이더(058), 입자 풀·흔들림·떠오르는 글자(060), 배너(062). `Systems`만 참조. 재생·입력·보드·UI·소리의 바뀐 책임(클립 재생, 입력 버퍼·키 표, 11층 보드, 정수 UI 줌, 소리 풀·음악 전환)은 §15.2 표 | 058~068 |
 | `UI/Kit/`, `UI/Screens/`, `UI/Hud/` (`.UI`) | IMGUI 스킨(`UiSkin : IUiSkin` — 코드 생성 텍스처·스타일, `ScreensInstall`이 `UiRoot.Skin`에 넣음), 배치 순수 함수(`UiLayout`), 항목 이름(`UiNames`)·스타일 번호(`UiStyles`)·항목 도우미(`UiItems` — 게이지 관례 AD-45), 화면 흐름(`ScreenFlow : IScreenFlow`), 타이틀(기록 패널 `title-records` 포함)·스타터 선택(새 런 확인 모달 포함)·결과·HUD·전체 로그 창(`LogWindow` = `WindowId.Log`, P14 소유 — AD-45), ShotTour 화면 장면 등록. **`UI/Hud` → `UI/Cursor` 참조 하나(AD-64, SPIRITDEPTHS-047)**: HUD 기술 버튼이 `WindowHost.Get(WindowId.Cursor) as CursorWindow`로 `BeginAim`을 부른다(같은 어셈블리·네임스페이스 — 등록 안 됐으면 null이라 바로 `UseMove`) | P14 |
 | `UI/Windows/`, `UI/Cursor/`, `UI/Info/`, `UI/Menus/` (`.UI`) | 가방·행동 메뉴·파티 창·선택 모달·보내기 확인·Esc 메뉴·설정·조준/던지기 커서·정보 패널·가이드 알림·보스 HP 막대(`hud-boss` 자리 — P14 `UiLayout.Hud`가 예약)·호버 툴팁. 공통 `WindowContext`(명령 길·창 참조·시계)·`WindowBase`. `WindowId.Log`는 등록하지 않는다(P14 소유, AD-45). 공개 표면·층 순서는 IC-18 P15 절(AD-60) | P15 |
 
@@ -204,15 +206,17 @@ Advance():
 
 - `Submit(Travel(cell))`: 시작 검사(기억에 없음·경로 없음 → `NoPath`) 뒤 **첫 걸음**을 실행하고 진행한다. 멈출 조건이 없으면 상태 `AutoActive`. Runtime은 이벤트 재생이 끝나면 `Continue()`로 다음 걸음을, 아무 키·클릭이 들어오면 `StopAuto()`를 부른다. 봇·시험은 `RunAuto()`(멈출 때까지 `Continue`).
 - 멈춤 조건 1~7은 **이번 걸음의 이벤트와 시야**만으로 판정한다(`CreatureSpawned`·시야 집합, `HpChanged`(파티·감소), `StatusApplied`(파티·나쁨), `LightChanged`(경계), `LearnChoiceRequired`·`ItemChoiceRequired`·`Evolved`·`LeveledUp`·`CreatureFainted`(동료), `TrapRevealed`·`TrapTriggered`, 다음 걸음 후보 없음). 그래서 P04가 만든 자동 행동이 뒤 모듈의 기능에도 그대로 맞는다.
+- **계약 동기화 12(055 → 059, IC-19c)**: 자동 행동 종류에 **`Approach(wild)`**(다가가 공격 — 매 걸음 F-023 조건 1~6(조건 2는 대상 제외) → 대상 잃음(`TargetLost`) → 인접하면 기본 공격 한 번으로 끝(`AutoStopped` 없음) → 7)을 더하고, `Travel(cell, thenDescend)`는 도착 → 도착 줍기 → (보이는 야생 없음·런 진행·선택 대기 없음이면) `Descend`. `Rest`는 보이는 깬 야생·인접 야생이면 시작 거부(`EnemyInSight`), 진행 중 깬 야생이 보이면 `AwakeWild`로 끝. 플레이어의 `Move(dir, pickup)`은 다음 명령 요청 때 R-031 ① 조건으로 줍는다. 봇은 이 변경을 쓰지 않는다(Sim 불변).
 - 자동 행동 상태는 저장하지 않는다. 저장 직전 `StopAuto()`(Runtime의 저장 경로가 먼저 부름).
 
 ## 5. 이벤트 흐름과 Runtime 재생
 
-- Core는 `StepResult.Events`(시간순)를 돌려주고 끝. Runtime `EventPlayer`가 이벤트마다 연출 길이(CONTENT §14: 이동 0.12초/빠름 0.06초, 공격 0.2초, 그 밖 0~0.15초)를 정해 재생한다. 같은 단계 안의 연속된 비주인공 `CreatureMoved`는 함께 재생한다.
-- 피해 숫자는 `AttackResolved`의 타격 시점(공격 연출의 60% 지점)에 띄운다(SPD "연출 동기화"만 가져옴).
-- **입력이 오면**(F-024 AC-04): 남은 연출을 즉시 끝내고(`FinishAll`) 그 입력을 다음 명령으로 처리한다. 자동 행동 중이면 `StopAuto()`만 한다(F-023 AC-09).
-- 재생이 끝나면(또는 빨리 감으면) `BoardView.SyncFromWorld()`가 `World`를 읽어 위치·HP·시야·기억을 정확히 맞춘다. 그래서 연출이 틀려도 최종 화면은 규칙과 같다.
-- 소리는 이벤트를 듣기만 한다(`SoundBoard.OnEvent`). 음량 0·장치 없음·합성 실패여도 명령 결과는 같다(F-024 AC-06).
+> **계약 동기화 12(SPIRITDEPTHS-057)**: 이 절의 옛 문장 — 연출 길이 "이동 0.12초/빠름 0.06초, 공격 0.2초, 피해 숫자 60% 지점"과 "**입력이 오면** 남은 연출을 즉시 끝내고(`FinishAll`) 그 입력을 다음 명령으로 처리" — 은 055·PRESENTATION_SPECS로 **대체되었다**: 클립 재생(이동 0.10초, 시간은 PRESENTATION §1.9), 타격 순간 훅, 입력 버퍼(입력은 막음 클립을 자르지 않음, `FinishAll`은 창을 여는 입력·화면 전환만). 새 구조는 **§15.3**, 시그니처는 IC-21c·d(AD-71).
+
+- Core는 `StepResult.Events`(시간순)를 돌려주고 끝. Runtime `EventPlayer`가 이벤트를 클립으로 나눠 재생한다(§15.3).
+- 재생이 끝나면(또는 창을 여는 입력으로 `FinishAll`) `BoardView.SyncFromWorld()`가 `World`를 읽어 위치·HP·시야·기억을 정확히 맞춘다. 그래서 연출이 틀려도 최종 화면은 규칙과 같다.
+- 자동 행동 중이면 입력은 `StopAuto()`만 한다(F-023 AC-09).
+- 소리는 이벤트를 듣기만 한다(`SoundBoard`, IC-21f). 음량 0·장치 없음·합성 실패여도 명령 결과는 같다(F-024 AC-06).
 
 ## 6. 결정성과 난수 (R-001)
 
@@ -261,6 +265,8 @@ Advance():
 - 버전 필드는 첫날부터 쓴다. v2가 생기면 `SaveCodec`에 마이그레이션을 추가할 자리가 있으나 v1은 기획 결정대로 거부한다(DECISIONS 2026-12-01).
 
 ## 9. Runtime 구조
+
+> **계약 동기화 12(SPIRITDEPTHS-057)**: 아래 문장 중 프레임 순서(입력 → `FinishAll`), 보드(텍스처 하나 + 음영, `sortingOrder` 6개), 카메라(지도 가장자리에서 멈춤 + 안전 영역), UI 배율(기준 1280×720 소수 배율), 입력(고정 키), 소리(단계당 한 번), 설정(7가지, Boot·AttachHost에서만 적용)은 **§15.3·§15.4가 대체한다**(IC-21a 대체 표). 나머지(진입·시험 접점·IMGUI·화면 흐름·ShotTour·세이브·창)는 그대로다.
 
 - **진입**: `Bootstrap`(템플릿) → `GameApp.Boot(AppOptions.Default())`. `Boot`는 `[GameApp]` 오브젝트에 `GameApp`·`UiRoot`를 붙이고, 콘텐츠를 읽고(오류면 오류 화면), `GameHost`를 만들고, `AppWiring.Install(services)`(IC-18)를 **명시적으로** 부른다. 그 뒤 `services.Screens`가 있으면(P14 설치) 타이틀, 없으면 P12의 임시 진입(고정 스타터로 바로 새 런) + 경고 로그 한 줄. `GameApp`이 유일한 `MonoBehaviour.Update` 소유자: `InputReader.Read()` → `ProcessFrame(frame, dt)` = `WindowHost`(맨 위 창이 입력을 먹음) → `InputMapper`(게임 화면) → `GameHost.Submit` → `EventPlayer.Enqueue` → `EventPlayer.Tick(dt)`·`BoardView.Tick(dt)`·`SoundBoard.Tick` → `UiRoot.Refresh()`. `Time.deltaTime`을 읽는 곳은 `GameApp.Update` 한 곳.
 - **시험 접점(AD-24, IC-18)**: `GameApp.Boot(AppOptions)`는 이미 있는 앱(Bootstrap이 만든 것 포함)을 없애고 새로 만든다. `AppOptions.ForTests(store)`는 `MemorySaveStore`·자동 `Update` 끔(시험이 `ProcessFrame(frame, dt)`로 직접 진행)·고정 시드. `GameApp.AttachHost(GameHost)`는 호스트(시험·ShotTour는 `ScenarioBuilder` 세션을 `GameHost.Attach`로 감싼 것, P14 `ScreenFlow`는 새 런·이어하기 뒤의 같은 호스트)를 붙여 게임(또는 끝난 런이면 결과, 세션이 없으면 타이틀) 화면을 띄운다. `Boot`·`AttachHost`·`UiRoot.Click`은 끝에 `UiRoot.Refresh()`를 부르고, 시험 `TearDown`은 `GameApp.Shutdown()`(옛 앱의 늦은 `OnDestroy`가 새 `Current`를 지우지 않음, W2-03·W2-04). 저장 폴더: 에디터(`Application.isEditor` — PlayMode 시험 포함)에서 `AppOptions.Default()`의 `FileSaveStore`는 `Application.temporaryCachePath/EditorSave`를 쓴다. 그래서 Bootstrap이 시험 시작 때 자동으로 만든 앱도 실제 저장 폴더를 건드리지 않는다. 규칙: **PlayMode 시험은 실제 `persistentDataPath`를 읽거나 쓰지 않는다**(`FileSaveStore` 자체 시험은 임시 폴더를 만들고 `TearDown`에서 지움).
@@ -312,10 +318,11 @@ Advance():
 | 생성 | `Gen/GenSimTests`, `Gen/SecretRoomEscapeSimTests`, `Qa/QaGenSimTests` | ≤ 2분 | 22.3 s(24.5 s) |
 | AI 동작·성능 | `Ai/AiPerfSimTests`, `Ai/AiStepEquivalenceSimTests` | ≤ 1분 | 16.3 s(16.9 s) |
 | 저장 퍼즈 | `Save/SaveRangeFuzzSimTests`, `Qa/Qa012SaveFuzzSimTests`, `Qa/Qa012LegalEdgeSimTests` | ≤ 6분 | 267.2 s(277.1 s — SaveRangeFuzz 150.1 s, Qa012SaveFuzz 125.2 s) |
-| QA 퍼즈·정책 | `Qa/Qa007FightFuzzTests`, `Qa/Qa008AiFuzzTests`, `Qa/Qa010FuzzTests`(이 셋은 파일 안의 Sim 범주 시험만), `Qa/Qa011FuzzSimTests`, `Qa/Qa013LeakFuzzSimTests`, `Qa/Qa013BotPolicySimTests`, `Qa/Qa013GuideSimTests` | **≤ 8분(480 s, AD-69 — 예전 6분)** | **574.8 s — 초과**(622.4 s): Qa013LeakFuzz 339.6, Qa013BotPolicy 113.2, Qa013Guide 58.5, Qa010 24.6, Qa011 21.3, Qa008 14.3, Qa007 3.3 s. 줄이는 작업 SPIRITDEPTHS-051(AD-69) |
+| QA 퍼즈·정책 | `Qa/Qa007FightFuzzTests`, `Qa/Qa008AiFuzzTests`, `Qa/Qa010FuzzTests`(이 셋은 파일 안의 Sim 범주 시험만), `Qa/Qa011FuzzSimTests`, `Qa/Qa013LeakFuzzSimTests`, `Qa/Qa013BotPolicySimTests`, `Qa/Qa013GuideSimTests` | **≤ 8분(480 s, AD-69 — 예전 6분)** | **574.8 s — 초과(045 시점)** → **051 뒤 435 s(480 s 안 — 여유 얇음)**(622.4 s): Qa013LeakFuzz 339.6, Qa013BotPolicy 113.2, Qa013Guide 58.5, Qa010 24.6, Qa011 21.3, Qa008 14.3, Qa007 3.3 s. 줄이는 작업 SPIRITDEPTHS-051(AD-69) |
 | 그 밖 | `Rules/Items/DropSimTests` 등 | ≤ 1분 | 0.2 s(0.3 s) |
-| **전체** | `--filter TestCategory=Sim` | **≤ 15분** | **16분 1초 — 초과**(50/50, 시험 시간 합 955.5 s; 기준 실행 17분 3초, 합 1017.5 s — 둘의 차이는 기계 부하). 이전 측정(044 데이터 전): 042 12분 4초(합 714 s, 그때 QA 퍼즈·정책 289 s·저장 퍼즈 310 s·생성 70.4 s), QA 013 10분 58초, P11 개발자 6분 27초(QA Sim 전) |
+| **전체** | `--filter TestCategory=Sim` | **≤ 15분** | **16분 1초 — 초과(045 시점)** → **051 뒤 14분 51초(15분 안 — 여유 얇음)**(50/50, 시험 시간 합 955.5 s; 기준 실행 17분 3초, 합 1017.5 s — 둘의 차이는 기계 부하). 이전 측정(044 데이터 전): 042 12분 4초(합 714 s, 그때 QA 퍼즈·정책 289 s·저장 퍼즈 310 s·생성 70.4 s), QA 013 10분 58초, P11 개발자 6분 27초(QA Sim 전) |
 
+- **051 뒤(SPIRITDEPTHS-051, 리뷰 051, DECISIONS 2026-12-12 — 새 측정 기계)**: 모든 검사·표본을 유지한 채 Sim 공유 실행 세트(`SimRunCache`·`BotSimRuns`·`Qa013SimRuns` — CODING_CONVENTION §2 예외)와 누출 표본 1회 인코딩으로 전체 Sim **18분 15초 → 14분 51초**, QA 퍼즈·정책 **662 s → 435 s**. 전후 결과 바이트 동일, 돌연변이 24종 검출 동일. 예산(전체 15분, QA 퍼즈·정책 480 s — AD-69)은 지켜지지만 여유가 얇다 — 이 분류에 시험을 더하는 작업은 완료 보고에 그 분류 시간을 꼭 적는다. 표의 다른 분류 측정은 045 시점 값이다(051은 분류별 표를 다시 재지 않음).
 - 분류 하나만 돌리기: `dotnet test Games/SpiritDepths/Core.Tests --filter "TestCategory=Sim&(FullyQualifiedName~SaveRangeFuzzSimTests|FullyQualifiedName~Qa012SaveFuzzSimTests)"`처럼 클래스 이름을 `|`로 묶는다(042에서 `AiPerfSimTests|DropSimTests`로 실행해 8/8 확인). `~Qa0`처럼 느슨한 이름은 저장 퍼즈 분류의 `Qa012…`까지 잡으므로 위 표의 클래스 이름을 그대로 쓴다. REVIEW 전 보고는 지금처럼 **전체** Sim 명령이다(CODING_CONVENTION §2) — 분류 명령은 개발 중 반복용이다.
 - 분류 예산을 넘으면 그 작업이 Orchestrator에 알린다(시험 실패 조건 아님). 줄이는 순서: ① 같은 분류 안의 중복(같은 성질을 다른 시드로 두 번 보는 시험)을 시험 소유자가 합침 ② 표본 간격(예: "결정 2번에 1번")을 넓힘 ③ 시드 수를 줄임 — AC가 시드 범위를 정한 시험(F-011·F-015·F-025 등)은 줄이지 않는다. 테스트를 약하게 만드는 변경은 리뷰·QA 승인을 받는다(AGENTS.md §11). QA 퍼즈·정책 분류는 AD-69에 따라 ②·③을 쓰지 않고 검사·표본을 바꾸지 않는 줄이기만 한다.
 - 전체 상한 15분은 분류 예산의 합(21분 — AD-69 뒤)보다 작다 — 모든 분류가 동시에 예산 끝에 가면 전체를 다시 본다.
@@ -452,6 +459,17 @@ Advance():
 | AD-67 | **`SoundBoard` 음량 읽기(결정 (f), 후속 목록 "SoundBoard BGM volume getter")**: P12 `SoundBoard`에 `public int BgmVolume { get; }`·`public int SfxVolume { get; }` — 마지막 `SetVolumes(bgm, sfx)` 값을 0..100으로 자른 정수(처음 80, 지금 내부 0.8f와 같음). 읽기 전용(get + private set — `SetVolumes`만 씀), 소리 동작은 그대로. 구현 SPIRITDEPTHS-047(`Scripts/Systems/SoundBoard.cs`), 시험 `Tests/PlayMode/Windows/MenuTests.cs` 설정 시험(← 배경음 −10 뒤 `Services.Sound.BgmVolume` = 프로필 값, 효과음도) | 지금 시험은 프로필 저장만 확인하고 설정 창이 실제로 `SetVolumes`를 불렀는지는 볼 수 없다. 쓰기 경로(`SetVolumes`)를 바꾸지 않고 읽기만 더하는 가장 작은 변경 |
 | AD-68 | **(AD-69로 대체됨 — 아래)** **Sim 예산 초과는 표본 정규화로 맞춘다(Orchestrator 결정 2026-12-06, 045 — architect가 §11에 기록)**: AD-59 예산(전체 ≤ 15분, QA 퍼즈·정책 ≤ 6분)을 유지한다. 044 뒤 런이 길어져 넘친 몫은 045 QA 단계에서 qa-engineer가 해당 시험의 표본을 런당 결정 수 상한으로 묶어 줄인다. 런·스타터·시드 범위와 AC가 정한 표본(F-025 AC-01·AC-06·AC-08의 900런)은 줄이지 않는다. 시험 약화가 아님을 전후 표본 수로 보인다(AGENTS.md §11) | 늘어난 시간은 같은 코드 경로를 더 오래 보는 것이라 표본을 묶어도 검사 범위가 줄지 않는다. 예산을 올리면 분류별 예산이 자라는 것을 감추게 된다(AD-59의 목적). 측정·정규화 대상 결정은 시험 소유자(QA) 몫 |
 | AD-69 | **Sim 시간은 검사·표본을 줄이지 않고 맞춘다(Orchestrator 결정 2026-12-07, AD-68 대체 — architect가 계약 동기화 11에서 기록)**: QA 퍼즈·정책 분류 예산 6분 → **8분(480 s)**, 전체 ≤ 15분과 다른 분류 예산(AD-59)은 그대로. 줄이는 수단은 검사·표본을 바꾸지 않는 것만 — 세계 인코딩을 표본마다 한 번, `AddHidden`의 함정 집합, 시험 어셈블리 안의 결정적·지연 생성 런 캐시로 `BotSim` 실행·정책 추적을 다른 Sim이 다시 씀(QA 045 §3 안 (b)). 같은 표본 수·같은 돌연변이 검출 집합으로 동치를 보인다. 작업 SPIRITDEPTHS-051 | 보폭 표본(AD-68)은 Query 누출 돌연변이 L5 검출을 14런 → 0~2런으로 떨어뜨렸다(QA 045 §3) — 실제 층에서 QA 013 BUG-1 같은 결함을 찾는 유일한 시험의 범위 손실. 손실 없는 줄이기만으로는 QA 분류가 약 455 s라 360 s에 못 미쳐, 범위를 지키는 가장 작은 예산 변경으로 480 s |
+| AD-70 | **연출 층과 연출 시계(계약 동기화 12)**: Runtime에 `Scripts/Fx/`(`SpiritDepths.Runtime.Fx`)를 두고 이징·트윈·페이더·입자·흔들림·떠오르는 글자·배너를 모은다. 모든 연출·소리 시간은 `ProcessFrame`의 dt 합이고(`Time.*` 금지), 연출 무작위는 `AppServices.FxRandom`(시드 1) 하나 — 시험이 dt로 정확히 조절하고, 소리 장치·그래픽 장치 없이도 논리 값이 같다(PRESENTATION §1.10). `Fx`는 `Systems`만 참조(순환 없음) (작업: 058~068) | 시험 가능한 연출 시간(PRESENTATION §0.1 [Play]), 결정적 연출 무작위(§1.7), 작업 058~068이 같은 부품을 씀 |
+| AD-71 | **클립 재생과 입력 버퍼가 "입력이 오면 FinishAll"을 대체(055)**: 한 단계 → 클립(막음·겹침·무대), 입력은 막음 클립을 자르지 않고 날 입력 한 칸 버퍼(마지막이 이김)로 입력 가능 시점에 그때의 World로 해석. `FinishAll`은 창을 여는 입력·화면 전환만. 버림 판정(①⑤⑥)은 Runtime `StepAlerts` — Core 자동 행동과 같은 뜻이지만 표시용 판정이라 Core에 새 API를 만들지 않는다(058이 Core 없이 끝남). HUD 명령 버튼도 같은 버퍼 길(AD-64의 `FinishAll` 대체) (작업: 058) | F-027 2(055) — 재생을 끝까지 보이되 미리 누른 입력은 먹힘. Core 변경 없이 058을 끝낼 수 있음 |
+| AD-72 | **055 입력 규칙의 Core 표면은 덧붙임만**: `Command.Move(d, pickup)`·`Travel(cell, thenDescend)`·`Approach(wildId)`(`CommandKind` 맨 끝), `AutoStopReason` 12·13 덧붙임. 기존 팩토리·`ToString`·봇·Sim·세이브 불변. `Approach` 대상은 private 자동 행동 상태에만(자동 행동은 저장하지 않음 — §4.5), 이어 가기 슬롯·공격 대상은 Runtime에만 (작업: 059) | 봇·Sim·세이브를 건드리지 않는 가장 작은 Core 변경(055 "바뀌지 않는 것") |
+| AD-73 | **프로필 덧붙임 키는 `profileVersion` 1 그대로**: 새 설정(누르고 걷기·확대 조정·화면 효과·격자·키 표)과 `regionStoriesSeen`은 선택 키 — 없으면 기본값, 잘못되면 그 값만 기본값(기록을 지우지 않음). 키 표의 뜻 검사는 Runtime `KeyMap`(F-027 5 "표 전체 기본값"). 런 세이브(`saveVersion` 1)는 바뀌지 않는다. 다운그레이드 미지원 (작업: 059) | 옛 프로필 그대로 읽기(055 5), 기록 보존, 버전 이전(migration) 코드 불필요 |
+| AD-74 | **`{키:동작}` 자리 표시는 데이터에 그대로, 채우기는 Runtime**: 키 표는 Runtime 개념(`GameKey`)이라 Core 문구·`guides.json`은 자리 표시를 그대로 두고 `KeyMap.Format`이 보일 때 채운다. Core 로그 줄에는 키 이름이 없다 (작업: 059, 067) | Core가 Runtime 키 개념을 몰라도 됨(의존 방향 §3.1), 키를 다시 정하면 모든 문구가 따라감(F-027 5) |
+| AD-75 | **그림 클립 = 따로 된 그림 id**: idle = 기본 그림 `creature_<종>`(2~4장), 나머지 클립 = `<기본 id>_<run/attack/cast/faint>`(P-17의 장 수는 모두 ≤ 4이므로 `MaxFrames` 4 유지). `fps`·`seq`는 선택 필드. 큰 그림은 id 앞머리 크기 등급(`illust_*` 192×108, `title_layer_*` 480×(360의 약수), `title_logo` 240×64). 문 상인방 `door_lintel`은 16×4(P-43 "위 4 ap") (작업: 060, 064) | DS-30 한도·해석기를 거의 그대로 둠, 063 그림 작업이 단순(클립 하나 = 그림 하나) |
+| AD-76 | **그림·소리 세트 규칙(전부 또는 전무)**: 구현 작업은 대체 표현으로 AC를 통과하고, 콘텐츠 작업은 세트를 한 커밋에 채운다 — 데이터 시험은 "세트가 모두 있거나 모두 없음"만 요구하므로 구현·콘텐츠가 어느 순서로 들어와도 같은 시험이 통과한다. 완성 여부는 콘텐츠 작업의 리뷰가 `MissingInSet`로 확인. 새 그림 파일 `fx.json`·`title.json`은 선택 파일(있으면 읽음) — 콘텐츠 작업이 만들고, 파일마다 주인 하나(DS-33) (작업: 060, 064, 063·065·069·070) | 병렬 콘텐츠·구현 작업의 순서 독립, 부분 콘텐츠를 시험이 잡음 |
+| AD-77 | **소리 확장**: `MaxSoundSeconds` 1.5 → 3.5, `MaxLoopSeconds` 32 → 120, 층 `decay`·`lowpass`, 소리 `echo`·`pitch`, 목소리 `vibrato`·`decay`·`lowpass`, 곡 `echo`. 지역 곡 목록은 `music.json` `playlists`(id = 지역 `music`) — 콘텐츠(regions.json) 형식 불변. 필수 효과음은 "레거시 11 또는 카탈로그 78", 카탈로그 전에는 Runtime이 레거시로 대체 (작업: 060, 061) | PRESENTATION §9.3·P-66 요구(3.0초 징글, 60~90초 곡, 감쇠 꼬리), 데이터 형식 변경 최소 |
+| AD-78 | **픽셀 AC는 CPU 합성, 프레임 예산은 구조 예산**: CI Unity 시험에 그래픽 장치가 없을 수 있으므로 [Play] 픽셀 AC는 그리는 코드와 같은 텍스처·층 순서로 만든 CPU 합성(`BoardView.ComposeRegion`, `NineSlice.Compose`)으로 단언하고, 장치가 있을 때만 렌더 텍스처를 쓴다(`Ignore` 금지). 프레임 예산(PRESENTATION §1.7)은 시간 단언 없이 개수·할당 예산으로(IC-21l) (작업: 060~068) | 그래픽 장치 없는 CI에서도 AC가 실제로 검사됨, 공유 기계 시간 편차 |
+| AD-79 | **정수 UI 줌과 결정 한곳**: `UiZoom.U`(P-50, 반올림 AwayFromZero — `CameraRig.ZoomFor`도 같음), 전체 화면 틀은 `UiZoom.Frame` 한 함수(071 N-1 결정을 그곳에만), 보스 배너 중 창 키(N-2)는 `InputRouter` 3d 한곳. 한국어는 OS 글꼴을 정수 픽셀 크기로(픽셀풍 한국어 글꼴은 라이선스 확인 전 미도입). 층 순서 덧붙임: 키 설정 460, 배너 600, 페이더 890 (작업: 058, 062, 067) | P-50 예시(1080 → 3)와 정수 배율, 열린 기획 결정(071 N-1·N-2)을 바꿀 곳을 하나로 |
+| AD-80 | **058~070 파일 소유(§14.5)**: 058의 Core 범위 제거, 059는 혼자, 065는 `fx.json` 하나, 066은 Media 새 파일 둘만·`tiles.json` 제거, 067은 `ui.json` 제거·`GP/Screens/` 추가, 068은 `Scripts/Gameplay/`·`Systems/`, 069는 063 뒤(README 차례), Media·데이터 시험은 060 → 064 차례. 병렬 작업 사이의 접점(`ShowGrid`·`AttackTarget`·`ResumeSlot`·`KeyMap`·`UiZoom`·`Banner`)은 선행 작업이 만든다 (작업: Orchestrator가 task 파일에 반영) | 병렬 작업 사이 파일 겹침 0(Orchestrator 요구), 접점 시그니처를 선행 작업에서 고정 |
 
 ## 14. 구현 작업 분해 (Orchestrator가 `task.py new`로 만든다)
 
@@ -522,7 +540,7 @@ P11, P13, P14 → P15
 | SPIRITDEPTHS-038 | developer | 리뷰 037 W-1~W-6 시험 후속: 매듭 검사 순서 고정, 영입 실패 LastSeen, F-017 AC-12 생성 기준 비교, 비밀 방 탈출 검사기 조건 ①②③ 사례, `Assert.IsInstanceOf` 제거, 가벼운 검사기 시험을 감싸지 않은 파일로 | 없음(시험 어셈블리 internal `SecretRoomEscapeCheck`만 — 리뷰 038 "계약 갱신 필요: 없음"). AD-22 Sim/가벼운 시험 분리 관례를 따름 | COMPLETED(리뷰 038 APPROVED, Unity CI 47651348966) |
 | SPIRITDEPTHS-040 | developer | 편집된 저장 강화(리뷰 012 W-6~W-10, R-8c): 이어하기 거부 규칙(끝난 런·주인공 차례 64턴·강제 대기 64회·`Start` 예외·`Start` 중 종료), `NewRun`·`ContinueRun` 공유 검사 `TryResume`, 대기 아이템 후보 규칙 + `ApplyChoice` 시험, `perm`·`override` ≤ 2^20, `investigateWaits` ≤ 자기 `next`, `respawnsDone` ≤ 검사 시각 수, 스타터 순서 대조 시험 | IC-14a `NewRun`·`ContinueRun`·internal `ResumeProblem`·`MaxResume*`(AD-57), IC-14b 복원 절차 예외·대기 아이템 규칙·값 범위, DS-20 값 범위 4줄·거부 목록·"알려진 한계" 표, CONV §1.4. 공개 시그니처 변경 없음. 남은 것: 리뷰 040 W-B(`Assume` → `Assert`)와 계수기·perm·hp 포화는 SPIRITDEPTHS-041 | COMPLETED(리뷰 040 2회차 APPROVED_WITH_WARNINGS, Unity CI 47678134317) — 문서는 042 |
 | SPIRITDEPTHS-013 (P11) | developer | 정보 조회(F-020)·자동 조준·던지기 미리보기(F-022)·상황 가이드(F-021)·기준 봇·밸런스 집계(F-025) | IC-15·IC-16 전체를 코드로(042), §2.1 Query·Guides·Bot 의존 열(Query → Session `Texts.ItemName`, Guides·Bot → Query internal 도우미), AD-58(QA 013 O-1 수용), §11 Sim 예산(AD-59). 결정(DECISIONS 2026-12-06): 던지기 미리보기·`ForMove`는 파티가 아는 생물·문만, `ForMove` 지형은 실제 지형(W-7 수용), 기억 칸 = 지금 지형(W-3), 봇 매듭 순서·대체 규칙 9. 남은 것: §13.2 문구(매듭·규칙 9·5번 규칙 기다림 vs 500턴)는 game-designer SPIRITDEPTHS-043, 밸런스 수치(승률 4.4%·1층 사망 84%)도 043 | COMPLETED(리뷰 013 3회차 APPROVED_WITH_WARNINGS, QA 013 재시험 PASS) |
-| SPIRITDEPTHS-041 | developer | 엔진 포화(편집된 저장 전용, 낮은 우선순위): `World.AddCreature`가 `MaxNextCreatureId`에서 멈춤, `Deck` 계수기 포화, `charm_temper`·`dew_sturdy`의 perm이 `MaxStatBoost`에서 포화, hp 엔진 한계 2^30(레벨업·진화·튼튼 이슬·영입 — `SetLevel`은 1..새 최대 HP로 자름, IC-10d) + 디코더 hp ≤ 2^30, 리뷰 040 W-B | DS-20 "값 범위" 표 `nextCreatureId`·`creatures[].id`·DECK `draws`·`refills`·`perm`·`hp` 줄과 "알려진 한계" 표의 처리 열(완료), IC-01 `Deck` 포화, IC-07 `AddCreature` null·엔진 한계 상수, IC-10d·10e·10g 포화·long hp%, IC-12 `CreateWild` null, IC-13 `Spawn` 예외, IC-14b `hp` 상한·id 검사·동결 덱 쌍(AD-66 — 계약 동기화 9). 공개 시그니처 변경 없음(`Deck.MaxDrawCount`·`CountersMatch`는 internal). 남은 것: 리뷰 041 W-7(`ContentValidator` recruitMin ≤ recruitMax)·`Ai/AiActions.cs` `HpPct` int 넘침 → SPIRITDEPTHS-047 | AWAITING_UNITY(046 기준 — 리뷰 041 2회차 APPROVED_WITH_WARNINGS, `unity-editmode` 대기) |
+| SPIRITDEPTHS-041 | developer | 엔진 포화(편집된 저장 전용, 낮은 우선순위): `World.AddCreature`가 `MaxNextCreatureId`에서 멈춤, `Deck` 계수기 포화, `charm_temper`·`dew_sturdy`의 perm이 `MaxStatBoost`에서 포화, hp 엔진 한계 2^30(레벨업·진화·튼튼 이슬·영입 — `SetLevel`은 1..새 최대 HP로 자름, IC-10d) + 디코더 hp ≤ 2^30, 리뷰 040 W-B | DS-20 "값 범위" 표 `nextCreatureId`·`creatures[].id`·DECK `draws`·`refills`·`perm`·`hp` 줄과 "알려진 한계" 표의 처리 열(완료), IC-01 `Deck` 포화, IC-07 `AddCreature` null·엔진 한계 상수, IC-10d·10e·10g 포화·long hp%, IC-12 `CreateWild` null, IC-13 `Spawn` 예외, IC-14b `hp` 상한·id 검사·동결 덱 쌍(AD-66 — 계약 동기화 9). 공개 시그니처 변경 없음(`Deck.MaxDrawCount`·`CountersMatch`는 internal). 남은 것: 리뷰 041 W-7(`ContentValidator` recruitMin ≤ recruitMax)·`Ai/AiActions.cs` `HpPct` int 넘침 → SPIRITDEPTHS-047 | COMPLETED(057 기준 — 리뷰 052 W-2: 남은 두 항목은 SPIRITDEPTHS-047이 닫음) |
 | SPIRITDEPTHS-042 | architect | 계약 동기화 8: 040·013 표면, QA 013 O-1·O-2, 041 예정 항목, §11 Sim 예산 | 이 문서들(AD-57~AD-59) | COMPLETED(046 기준) |
 | SPIRITDEPTHS-017 (P15) | developer → qa-engineer(4회차 CS0104 수정, 재시도 한도 뒤 재배정 — DECISIONS 2026-12-06) | 창·모달·조준/던지기 커서·정보 패널·툴팁·메뉴·설정·가이드 알림·보스 막대, AD-55(`ScreenFlow.cs` 범위 추가) | IC-18 P15 절 전체(`WindowContext`·`WindowBase`·창 10개·층 3개·도우미, UI 이름·층 순서 210/320/350/450, 상시 청취 커서, `Clock`·`HoverSource`, 옆 열 자리 — AD-60·AD-61), IC-15 조준 미리보기 = Core 기하, CODING_CONVENTION §3·§4 `CursorMode` 별칭 규칙(빌드 보고 017 BUG-1). 후속 설계 결정 (a)~(f)(AD-62~AD-65·AD-67) → SPIRITDEPTHS-047. 리뷰 017 W-6·W-7 → 047, W-8(`BoardInputTests` Ignore) 수용, W2-2(옆 열 높이) CI 캡처로 확인, W4-1 Orchestrator 기록, W4-3 시험 도구(가짜 UnityEngine에 CursorMode 등) 몫 | COMPLETED(Unity CI 47706830893) |
 | SPIRITDEPTHS-043 | game-designer | 밸런스 1차 기획: 기준 봇 측정으로 §13.3 조정값(lightDim 150·regenPct 6·wakePct 10·둥지 야생 1·1층 야생 2 Lv 1·6~9층 sleepPct 30·시작 가방 튼튼 이슬 2·단련 부적 3 등), 봇 "희미할 때 쉬지 않음" | DS-8 예시·덱 합 규칙 설명·sleepPct, DS-10 `room_nest` 예시, DS-14 예시, DS-16 덱 행, DS-20 `perm` 근거(시작 가방), IC-05 `LightBand.Dim` 범위 문구(계약 동기화 9, 리뷰 043 W-6). `ContentValidator.NestAndVaultWilds` = 4는 유지(근거 DS-8). 데이터 = 044, 봇 규칙·lightDim 문구 파급(코드) = 045 — IC-16 봇 규칙 문구는 045가 끝난 뒤 다음 계약 동기화 | COMPLETED |
@@ -532,4 +550,187 @@ P11, P13, P14 → P15
 | SPIRITDEPTHS-049 | game-designer | CONTENT §13.2 9번 봉인 탐색(A·B·탐욕 덮기·P = D + 3·τ = 층 도착 뒤 시각), 거부될 `Move` → `Search` → 기다리기, 보스 층 처리, 수치 한계(일반 층만), F-025 AC-07·AC-08, §13.4 049 설계 측정 | IC-16 규칙 9·봉인 탐색·"봇 결정성·상태"(계약 동기화 10). 리뷰 049 W-1~W-3(문구 — k ≤ 1의 ⌈P/2⌉, 꽁꽁 동료 자리 바꾸기 예외, §13.4 비비율 지표 문장)은 다음 기획 정리(game-designer) 몫 — 계약은 §13.2 문구를 옮기지 않고 가리킨다 | COMPLETED |
 | SPIRITDEPTHS-050 | architect | 계약 동기화 10: 045 봇 표면·희미 규칙·049 봉인 탐색·AD-68 기록·lightDim 150 확인 | 이 문서들(IC-16, DS-14 메모, §11·AD-68·§14.4). 남은 리뷰 050 W2-1·W2-2 → 052 | COMPLETED(052 기준) |
 | SPIRITDEPTHS-047 | developer | P14·P15 후속(설계 결정 (a)~(f)): HUD 기술 버튼 조준(AD-64), 타이틀·스타터 모달 게이팅(AD-65), 가방 아이콘 = 보드 그림(`UiItem.Sprite`·`UiRoot.IconOf`, AD-62), `SoundBoard` 음량 읽기(AD-67), Core `Targeting.KnownLine`(AD-63 — `CursorWindow.KnownLine` 삭제), 리뷰 046 W2-1 커서 닫기 규칙(`WindowBase.Opened` protected set), AI hp% 자르기(AD-66), `recruitMin <= recruitMax` 검증(리뷰 041 W-7) | IC-15 `KnownLine`, IC-18 `UiItem`·`UiRoot`·`SoundBoard`·`WindowBase`·`CursorWindow`·`WindowContext.CloseAll` 문구, DS-14·DS-16 검증 규칙, DS-20 `hp` 줄(계약 동기화 11). 남은 것: 리뷰 047 W-3(F-019 AC-11 시험을 Core로 → SPIRITDEPTHS-053) | COMPLETED(Unity CI 48948676113) |
-| SPIRITDEPTHS-052 | architect | 계약 동기화 11: 047 표면·W2-1 커서 규칙, 리뷰 050 W2-1·W2-2, §11 측정 열(QA 045)·AD-69 기록, 054의 AC-08 꽁꽁 동료 제외(IC-16 요약) | 이 문서들 | REVIEW |
+| SPIRITDEPTHS-052 | architect | 계약 동기화 11: 047 표면·W2-1 커서 규칙, 리뷰 050 W2-1·W2-2, §11 측정 열(QA 045)·AD-69 기록, 054의 AC-08 꽁꽁 동료 제외(IC-16 요약) | 이 문서들 | COMPLETED(057 기준 — 남은 W-1·W-2는 057이 반영) |
+| SPIRITDEPTHS-051 | qa-engineer | Sim 시간 줄이기(AD-69): 공유 실행 세트·누출 표본 1회 인코딩, 검사·표본 유지 | §11 측정(051 뒤), CODING_CONVENTION §2 도우미 예외 | COMPLETED(057 기준) |
+| SPIRITDEPTHS-053 | developer | F-019 AC-11 시험을 Core로 옮김, `ReferenceBot` 클래스 주석 | 없음 | COMPLETED(057 기준) |
+| SPIRITDEPTHS-054 | game-designer | 기획 정리 2(049 문구·F-019 AC-12 예시·R-004 문구·045 AC 기록, F-025 AC-08 꽁꽁 동료 예외) | IC-16 요약(052에서 반영). 남은 W-1 → 071 | COMPLETED(057 기준) |
+| SPIRITDEPTHS-055 | game-designer | 느낌 개편 A — 입력·턴 리듬 규칙(밟아서 줍기·계단·다가가 공격·이어 가기·쉬기·버퍼·키 표) | IC-19, IC-21d·e, DS-21 | COMPLETED(057 기준) |
+| SPIRITDEPTHS-056 | game-designer | 연출 명세 PRESENTATION_SPECS(P-01~P-67) | §15, IC-20·IC-21, DS-33·DS-34 | COMPLETED(057 기준 — 남은 N-1~N-13 → 071) |
+| SPIRITDEPTHS-057 | architect | 계약 동기화 12: 연출 층 구조, 055 Core 변경, 058~070 작업 나눔 | 이 문서들(AD-70~AD-80) | REVIEW |
+| SPIRITDEPTHS-058~070 | developer·content-designer | 연출 개편 WP1~WP6b와 콘텐츠 | §14.5 표 | BACKLOG(057 기준) |
+| SPIRITDEPTHS-071 | game-designer | 기획 정리 3(PRESENTATION N-1~N-13, M-13, 055 NEW-1·NEW-2) | N-1 → `UiZoom.Frame`, N-2 → `InputRouter` 3d, M-13 → DS-33 아이콘 19 | BACKLOG(057 기준) |
+
+### 14.5 연출 개편 작업 나눔 (SPIRITDEPTHS-058~070, 계약 동기화 12 — Orchestrator가 task 파일의 `file_scope`를 이 표로 고친다)
+
+표기: `G/` = `Games/SpiritDepths/Unity/Assets/Game/`, `GT/` = `G/Tests/EditMode/Core/`, `GP/` = `G/Tests/PlayMode/`(§14 머리). 폴더는 끝 `/`, 파일은 그 파일과 `.meta`.
+
+| 작업 | 담당 | 선행(권장) | 권장 `file_scope` | 지금 범위에서 바뀌는 것 | 계약 |
+|---|---|---|---|---|---|
+| 058 WP1 기반 | developer | 057, 071 | `G/Scripts/`, `GP/` | `G/Core/Commands/`·`GT/Commands/` 뺌(058은 Core를 바꾸지 않는다 — 새 명령은 059). `core-tests` 항목은 빼도 됨 | IC-21a~e·h(`UiZoom`)·k, §15.3 |
+| 059 WP1b 입력 규칙 | developer | 058 | `G/Core/`, `GT/`, `G/Data/Resources/Content/guides.json`, `G/Scripts/Gameplay/`, `G/Scripts/Systems/`, `GP/Board/`, `GP/Systems/` | `InputMapper.cs` 한 파일 → `Scripts/Gameplay/` 폴더(새 `AttackTarget`·`ResumeSlot`, `InputRouter`의 Tab·Q·R 연결), `Scripts/Systems/`(`AppSettings`에 새 설정 값), `guides.json`(CONTENT §12 문구), `GP/Systems/` 더함. **059는 혼자 돈다**(병렬 없음) | IC-19, IC-21d·e·k |
+| 060 WP2 타격감 | developer | 058, **059**(새 — 059는 혼자 돌고, 둘 다 `Scripts/Gameplay/`·`Systems/`를 고친다) | `G/Scripts/`, `GP/`, `G/Core/Media/`, `GT/Media/`, `GT/MediaData/` | `GT/MediaData/`(데이터 시험의 새 규칙) 더함 | IC-20a(필드·등급·클립 세트)·b·c, IC-21b·c·f·g |
+| 061 소리 | content-designer | 060 | `G/Audio/` | 그대로 | DS-34 |
+| 062 WP3 전환·큰 순간 | developer | 060 | `G/Scripts/`, `GP/` | 그대로. Core·Media를 고치지 않는다(061·063과 병렬) | IC-21b(`Banner`)·c(`IStageClipHost`)·f(`MusicDirector`)·i |
+| 063 정령 클립 | content-designer | 060 | `G/Art/Resources/Art/creatures.json`, `G/Art/README.md` | 그대로 | DS-33 `creature_clips` |
+| 064 WP4 이벤트 가시화 | developer | 062, 061 | `G/Scripts/`, `GP/`, `G/Core/Media/`, `GT/Media/`, `GT/MediaData/` | `GT/MediaData/` 더함. **066·067 병렬 전에 Media를 끝낸다**(나머지 세트·`SpriteKeys` 전부, `BoardView.ShowGrid` 속성) | IC-20a·b, IC-21c·f·g |
+| 065 효과 그림 | content-designer | 064, 063 | `G/Art/Resources/Art/fx.json` | `G/Art/Resources/Art/` 폴더 → 새 파일 `fx.json` 하나(+ `.meta`) | DS-33 `fx` |
+| 066 WP5 보드 | developer | 064 | `G/Scripts/Gameplay/`, `G/Core/Media/Autotile.cs`, `GT/Media/AutotileTests.cs`, `GP/Board/` | `Core/Media/`·`GT/Media/` 폴더 → 새 파일 둘, `tiles.json` 뺌(보드는 대체 표현으로 AC 통과 — 타일은 069) | IC-20a(`Autotile`), IC-21g |
+| 067 WP6 픽셀 UI | developer | 064 | `G/Scripts/UI/`, `G/Scripts/Systems/`, `GP/Windows/`, `GP/Systems/`, `GP/Screens/` | `ui.json` 뺌(그림은 070, 대체 표현으로 AC 통과), `GP/Screens/` 더함(HUD 시험이 그 폴더에 있음) | IC-21e·h·k |
+| 068 WP6b 타이틀·고르기·확대 | developer | 066, 067 | `G/Scripts/UI/Screens/`, `G/Scripts/Gameplay/`, `G/Scripts/Systems/`, `GP/Screens/`, `GP/Board/`, `GP/Systems/` | `CameraRig.cs`·`InputMapper.cs` 두 파일 → `Scripts/Gameplay/` 폴더(`InputRouter` 3e 확대·끌기), `Scripts/Systems/`(`AppSettings`의 `ZoomOffset`, `InputFrame` 끌기), `GP/Systems/` 더함 | IC-21d·g·i |
+| 069 지역 타일셋 | content-designer | 066, **063**(새 — `Art/README.md`를 차례로 쓰게) | `G/Art/Resources/Art/tiles.json`, `G/Art/README.md` | 선행에 063 더함 | DS-33 `region_*` |
+| 070 UI 스킨·타이틀 그림 | content-designer | 068, 069 | `G/Art/Resources/Art/ui.json`, `G/Art/Resources/Art/items.json`, `G/Art/Resources/Art/title.json`, `G/Art/README.md` | 새 파일 `title.json` 더함 | DS-33 `ui_chrome`·`title` |
+
+**병렬 묶음 확인(겹침 없음)**:
+- 059: 혼자(다른 작업과 동시에 돌리지 않음 — 범위가 넓다).
+- 061 ∥ 062 ∥ 063: `G/Audio/` / `G/Scripts/`·`GP/` / `creatures.json`·`Art/README.md` — 겹치는 경로 없음. 062는 Core·Media·데이터 시험을 고치지 않는다(그래서 061·063의 데이터 시험과 부딪히지 않음).
+- 065 ∥ 066 ∥ 067: `fx.json` / `Scripts/Gameplay/`·`Core/Media/Autotile.cs`·`GT/Media/AutotileTests.cs`·`GP/Board/` / `Scripts/UI/`·`Scripts/Systems/`·`GP/Windows/`·`GP/Systems/`·`GP/Screens/` — 겹치는 경로 없음. 066과 067이 서로의 코드를 부르는 접점(`BoardView.ShowGrid`, `AttackTarget`, `ResumeSlot`, `KeyMap`, `UiZoom`, `Banner`)은 모두 선행 작업(058·059·062·064)이 만든다 — 066·067은 그 시그니처를 **바꾸지 않는다**(바꿔야 하면 멈추고 보고).
+- 068 ∥ 069(그리고 아직 돌면 065): `Scripts/UI/Screens/`·`Scripts/Gameplay/`·`Scripts/Systems/`·`GP/…` / `tiles.json`·`Art/README.md` / `fx.json` — 겹침 없음.
+- `Art/README.md`는 063 → 069 → 070 차례(069가 063에 의존하도록 고쳤으므로 동시에 쓰지 않음). 065는 README를 쓰지 않는다(효과 그림 설명은 DS-33).
+- `G/Core/Media/`·`GT/Media/`·`GT/MediaData/`는 060 → 064 차례로만 고치고, 066은 새 파일 두 개만. 그래서 065(데이터)·067(UI)과 병렬이어도 Media 시험이 흔들리지 않는다.
+
+**작업별 메모**:
+- 058: 옛 계약 대체(IC-21a)의 "058" 행을 모두 끝낸다 — 특히 프레임 순서, `InputFrame`, `GameKey`(`Greater` → `Period`), `EventPlayer` 상수, HUD 명령 버튼의 버퍼 경로, `ScreenFlow`의 페이더 경유, `UiZoom` 함수(전환은 067). 기존 PlayMode 시험 중 "입력이 오면 FinishAll"·0.12초 이동을 단언하는 것은 055 AC(F-024 AC-04 새 문구)로 바꾼다 — 시험을 약하게 하지 않고 새 규칙을 단언한다.
+- 059: 봇·Sim 수치가 바뀌면 안 된다(봇은 새 명령을 쓰지 않음). Sim 전체 1회 시간·결과를 완료 보고에. qa 항목 있음.
+- 060: 소리 데이터가 레거시 11개인 동안에도 카탈로그 id를 요청하고(`Requests`에 남음) 대체 소리를 낸다 — AC의 "요청 1번"은 카탈로그 id로 단언한다.
+- 062: 무대 클립 중 입력 차단·N-2(보스 배너 + 창 키)·지역 이야기 첫 방문 기록(`MarkRegionStorySeen`).
+- 064: Media 세트를 끝낸 뒤에는 066·067 병렬이 시작되므로 **Media 변경을 064 안에서 마무리**. `SfxTable` 49행 전부(§9.2).
+- 066: 옛 `FloorVariants`(Cosmetic 흐름)를 `Autotile.CellHash`로 바꾸며 그 시험(`BoardViewTests`)도 바꾼다. Core `Seeds`는 고치지 않는다.
+- 067: `UiRoot.Scale`·`UiLayout.Scale`·`FontSizeFor`를 지우는 커밋에서 모든 호출자·시험(`UiLayoutTests` 등 `GP/Screens/`)을 함께 바꾼다. 다섯 크기 배치 시험(F-024 AC-02)은 정수 up 규칙으로 다시 쓴다.
+- 068: 확대 조정은 `Settings.ZoomOffset`(059)에 저장 — 설정 창에는 줄이 없다(PRESENTATION §1.8).
+- 선행 변경 요약(task 파일 `deps`): 060에 059 더함, 069에 063 더함. 나머지 선행은 그대로.
+- 콘텐츠 작업(061·063·065·069·070): 세트를 한 커밋에 다 채우고, 리뷰가 `MediaValidator.MissingInSet`가 빈 목록인지 본다(DS-33).
+
+---
+
+## 15. 연출 층 구조 (계약 동기화 12, SPIRITDEPTHS-057)
+
+> 입력: `Docs/design/PRESENTATION_SPECS.md`(P-01~P-67), FEATURE_SPECS F-023·F-024·F-027·F-028·F-029와 GAME_RULES R-031(SPIRITDEPTHS-055), 리뷰 055·056. 시그니처는 IC-19(Core)·IC-20(Media)·IC-21(Runtime), 자료는 DS-21·DS-33·DS-34, 작업 나눔은 §14.5.
+
+### 15.1 원칙
+
+- **규칙은 그대로 Core에**: 연출은 규칙 결과를 바꾸지 않는다(연출을 끄거나 빠르게 해도 지문·시각·저장이 같음). 055가 바꾼 입력 규칙(밟아서 줍기·계단 Travel·다가가 공격·쉬기)만 Core에 들어가고(IC-19), 나머지는 모두 Runtime이다.
+- **연출 시계 하나**: 모든 연출·소리 시간은 `ProcessFrame`의 dt 합(AD-70). 시험은 dt로 시간을 정확히 넣고, 소리는 논리 값(PRESENTATION §1.10)으로 단언한다 — 소리 장치·그래픽 장치가 없는 CI에서도 같은 값.
+- **재생은 클립 단위**: 한 단계의 이벤트를 클립(막음 B·겹침 N·무대 S)으로 나눠 차례로 재생하고, 입력은 막음 클립을 자르지 않는다(버퍼 한 칸). 남은 연출을 즉시 끝내는 것은 창을 여는 입력과 화면 전환뿐(AD-71).
+- **보이는 것만**: 보드 연출·V 등급 소리는 재생 시작 때 보드가 보여 주던 것으로만 정한다(PRESENTATION §1.6) — 숨은 정보를 읽지 않는다.
+- **콘텐츠는 대체 표현으로 먼저**: 구현 작업이 대체 표현(코드 그림·레거시 소리)으로 AC를 통과하고, 콘텐츠 작업이 세트를 통째로 채운다(세트 규칙, AD-76). 그래서 구현·콘텐츠가 어느 순서로 들어와도 같은 시험이 통과한다.
+
+### 15.2 모듈 (새 것·바뀌는 것)
+
+| 위치 / 네임스페이스 | 모듈 | 책임 | 작업 |
+|---|---|---|---|
+| `Scripts/Fx/` (`.Fx`, **새**) | `Ease`·`EaseKind`·`Tween`·`FxRandom`·`FxSettings`·`ScreenFader` | 이징·트윈, 연출 무작위, 연출 설정, 모든 화면 전환의 페이더 | 058 |
+| 〃 | `ParticlePool`·`ShakeState`·`FloatingTextLayer` | 입자(상한 96 + 48), 흔들림, 떠오르는 글자 | 060 |
+| 〃 | `Banner` | 배너 층(보스·패배·승리) | 062 |
+| `Scripts/Gameplay/` | `ClipPlanner`·`Clip`·`ClipVisibility`·`EventPlayer`(대체) | 단계 → 클립, 재생, 타격 순간 훅, 무대 클립 위임 | 058 틀·이동, 060 전투, 062 무대, 064 나머지 |
+| 〃 | `InputRouter`·`InputBuffer`·`HoldWalker`·`StepAlerts` | 프레임 입력 경로, 버퍼 한 칸·버림, 누르고 걷기·조합 대기, 멈춤 사건 판정 | 058 |
+| 〃 | `InputMapper`(대체)·`MapContext` | 날 입력 → Core 명령(키 표), 조용한 거부 판정 | 058, 059(클릭 규칙·새 명령) |
+| 〃 | `AttackTarget`·`ResumeSlot` | 공격 대상(Q·Tab·F4·조준 우선), 이어 가기(R) | 059 |
+| 〃 | `BoardLayers`·`BoardView`(확장) | 11층 그리기 순서, 방향·대기 위상, 클립·번쩍임·HP 바, 상태·감정·투사체·아이템 더미·풀 앞 잎, 층 개편·부드러운 안개·솟은 벽·물·장식·헤일로·그림자 | 058 → 060 → 064 → 066 |
+| 〃 | `CameraRig`(대체) | 지수 따라가기, 흔들림 더하기, 도착 팬, 확대·둘러보기 | 058, 060, 062, 068 |
+| `Scripts/Systems/` | `GameKey`(확장)·`KeySet`·`InputFrame`(대체)·`InputReader` | 묶을 수 있는 키 전부, 눌림·누르고 있음·뗌, 마우스 누름/뗌·끌기 | 058 |
+| 〃 | `KeyMap`·`KeyAction` | F-024 키 표 29동작, 맞바꿈, `{키:동작}` 채우기 | 058(표), 067(화면) |
+| 〃 | `UiZoom`·`UiFont` | 정수 UI 줌, 전체 화면 틀, 글자 크기 | 058(함수), 067(전환) |
+| 〃 | `AppSettings` | 설정 적용 한 길 | 058, 059, 064, 068 |
+| 〃 | `SoundBoard`(확장)·`SfxTable`·`SfxCue`·`SfxGrade` | 음원 풀 8, 피치 흔들림, 클립당 한 번 + 0.04초 거름, 논리 시계·요청 기록, 레거시 대체, 이벤트 → 소리 표 | 060, 064 |
+| 〃 | `MusicDirector` | 페이드·교차·낮춤·곡 목록·타이틀/승리 곡 | 062 |
+| 〃 | `PixelFont`(확장) | 문장 부호·폭 | 060, 067 |
+| `Scripts/UI/Kit/` | `NineSlice`·`UiChrome`·`CursorSprites`·`UiSkin`(바뀜) | 9-slice IMGUI 그리기·CPU 합성, 크롬 테두리 표, 픽셀 커서 | 067 |
+| `Scripts/UI/Hud/`·`Windows/`·`Info/`·`Menus/` | HUD·창(바뀜), `KeyBindWindow`(새) | 도구 막대·툴팁·태그·바쁨·상태 아이콘·가방 칸·"클릭하면" 줄·설정 11줄·키 설정 화면 | 067 |
+| `Scripts/UI/Screens/` | `ScreenFlow`(페이더 경유), `TransitionDirector`(새, `IStageClipHost`), 결과·승리 화면, 타이틀·정령 고르기(바뀜) | 층 이동 카드·지역 이야기·패배·승리 무대, 움직이는 타이틀, 두 단계 고르기 | 058(페이더 경유), 062, 068 |
+| `Core/Commands`·`Events`·`Session` | IC-19 | 새 명령·멈춤 사유·자동 행동·프로필 설정 | 059 |
+| `Core/Media` | IC-20 | 클립·크기 등급·세트·소리 확장, `Autotile` | 060, 064, 066 |
+| `Art/Resources/Art/`·`Audio/Resources/Audio/` | DS-33·DS-34 | 그림·소리 콘텐츠 | 061, 063, 065, 069, 070 |
+
+의존 방향은 그대로다(§3.1): Runtime → Core, Core는 Runtime·Media를 모른다. Runtime 안에서는 `Fx`를 `Systems`·`Gameplay`·`UI`가 쓰고, `Fx`는 `Systems`(`IUiLayer`·`SpriteBank`)만 쓴다(`Fx` → `Gameplay`·`UI` 금지 — 순환 방지).
+
+### 15.3 재생과 입력 (§5 대체)
+
+- 한 단계 → `ClipPlanner.Plan` → 클립 목록. 이동 클립은 그 단계의 모든 이동자를 0.10초에 함께 움직인다(P-02). 공격·기술 클립은 타격 순간(`ImpactAt`)에 `EventPlayer.Impact`를 내고, 소리·떠오르는 숫자·하얀 번쩍임·입자가 모두 그 훅에서 함께 시작한다(P-08). `FloorEntered`·패배·승리는 무대 클립으로 `IStageClipHost`(062 `TransitionDirector`)에 넘긴다.
+- 빠름 설정: 막음 클립만 ×0.5(최소 1/60). 겹침·무대는 그대로(PRESENTATION §1.5).
+- **입력 가능 시점** = 막음·무대 클립이 없고 대기 단계도 없음(`EventPlayer.InputReady`). 그 전에 온 명령 입력(키 동작·보드 클릭·HUD 명령 버튼)은 날 입력으로 버퍼 한 칸에 담기고(마지막이 이김), 입력 가능 시점에 **그때의 World**로 명령이 된다(F-027 2). 버림: 그 걸음의 멈춤 사건 ①⑤⑥, 층 도착, 런 종료, 선택 창, 화면 전환, 창을 여는 입력. 판정은 Runtime `StepAlerts`(Core 자동 행동과 같은 뜻 — 결과에 영향 없음, AD-71).
+- 자동 행동 중(자동 명령을 낸 순간 ~ 그 자동 행동이 끝난 걸음의 재생 끝): 입력은 멈추기에만 쓴다(F-023 AC-09). 창을 여는 입력은 멈춘 뒤 창도 연다.
+- 단계 끝 `BoardView.SyncFromWorld`가 지금처럼 보드를 규칙과 맞춘다. 소리는 듣기만 한다(F-024 AC-06).
+- 프레임 순서 전체는 IC-21d.
+
+### 15.4 보드·UI·소리 (§9의 해당 문장 대체)
+
+- **보드**: 11층(`BoardLayers`, PRESENTATION §1.4). 지형은 층마다 바탕 텍스처 하나 + 앞 덮개 + 물 층(32×32 이어 붙임, (−4, +2) ap/초) + 안개 텍스처((W+1)×(H+1) 점, 쌍선형, 0.15초 전환 — 066). 3×3 지역 다시 그리기(바뀐 칸과 이웃). 칸 음영(`ShadeAt`)은 그대로 규칙 값. 변형·장식은 `Autotile.CellHash`(런 시드·층·칸 — 이어하기 뒤에도 같음). 옛 `FloorVariants`(Cosmetic 흐름)는 066이 바꾼다 — Core 진행 흐름은 그대로(`Cosmetic` 흐름을 더는 쓰지 않을 뿐, 시드 식은 불변).
+- **카메라**: 지수 따라가기(k 18, 텔레포트 6, 도착 팬 5), **지도 가장자리에서 멈추지 않음**(P-07 — SPIRITDEPTHS-028의 "가장자리 고정 뒤 안전 영역" 규칙을 대체), 안전 영역 (0, 28, W − 34, H − 60) up의 가운데. 흔들림은 정수 ap, 1/30초마다 다시 뽑음.
+- **UI 배율**: 정수 U(P-50, `UiZoom.U` — 반올림은 AwayFromZero). 모든 UI 사각형은 정수 up × U. 전체 화면 틀 480×360 up은 `UiZoom.Frame` 한 곳(가상 높이 < 360일 때의 규칙은 071 N-1 결정을 그 함수에만 넣음). 옛 소수 배율(`UiRoot.Scale`·`UiLayout.Scale`, 기준 1280×720)은 067이 걷어 낸다.
+- **글꼴**: 숫자·짧은 라틴은 `PixelFont`(3×5), 한국어는 지금처럼 OS 글꼴(`KoreanFont`)을 **정수 픽셀 크기**(`UiZoom.FontPx`)로 — 픽셀풍 한국어 글꼴은 라이선스 확인 전에는 넣지 않는다(PRESENTATION P-52의 결정 위임, AD-79).
+- **소리**: 효과음 `AudioSource` 8개 풀 + 음악 2개(교차용). 출력 이득 = f × d × (설정/100)². 거름은 클립당 한 번 + 같은 id 0.04초. 보임 등급 V·H·A·U(§9.1). 소리 데이터가 아직 카탈로그가 아니면 레거시 소리로 대체(`SoundBoard.Resolve`).
+- **설정**: 11줄(PRESENTATION §1.8) + 키 설정 화면. 저장은 `Profile.Settings`(IC-19d — 런 세이브와 무관), 적용은 `AppSettings.Apply` 한 길(IC-21k).
+
+### 15.5 P-xx → 모듈 · 계약 · 작업
+
+| P | 기능 | 모듈(주 파일) | 계약 | 작업 |
+|---|---|---|---|---|
+| P-01 | 화면 페이더 | `Fx/ScreenFader`, `UI/Screens/ScreenFlow` | IC-21b·i | 058 |
+| P-02 | 동시 이동 클립 | `Gameplay/ClipPlanner`·`EventPlayer` | IC-21c | 058 |
+| P-03 | 입력이 재생을 자르지 않음 | `Gameplay/InputRouter`·`InputBuffer` | IC-21d | 058 |
+| P-04 | 조용한 부딪힘·밀기 | `InputMapper.IsSilentReject`, `BoardView` 몸짓 | IC-21d·g | 058 |
+| P-05 | 바라보는 방향 | `BoardView.SetFacing` | IC-21g | 058 |
+| P-06 | 대기 위상 | `BoardView.IdlePhase` | IC-21g | 058 |
+| P-07 | 카메라 따라가기 | `Gameplay/CameraRig` | IC-21g | 058 |
+| P-08 | 타격 순간 | `EventPlayer.Impact`, `ClipPlanner` | IC-21c | 060 |
+| P-09 | 하얀 번쩍임 | `BoardView.Flash` | IC-21g | 060 |
+| P-10 | 공용 입자 | `Fx/ParticlePool` | IC-21b | 060 |
+| P-11 | 화면 흔들림 | `Fx/ShakeState`, `CameraRig` | IC-21b·g | 060 |
+| P-12 | 붉은 번쩍임·경고음 | `Fx`(화면 덮개 층) + `SoundBoard` | IC-21b·f | 060 |
+| P-13 | 떠오르는 글자 | `Fx/FloatingTextLayer` | IC-21b | 060 |
+| P-14 | HP 바 | `BoardView` | IC-21g | 060 |
+| P-15 | 기절 | `ClipPlanner`("faint"), `BoardView` | IC-21c | 060 |
+| P-16 | 광역 묶음 | `ClipPlanner` | IC-21c | 060 |
+| P-17 | 정령 애니메이션 세트 | `BoardView.PlayCreatureClip`, Media 클립 | IC-20a, IC-21g, DS-33 | 060(재생), 063(그림) |
+| P-18 | 효과음 재생 규칙 | `SoundBoard` | IC-21f | 060 |
+| P-19 | 로그 분류 색 | `UI/Hud`(로그 줄 색 — `LogCategory`) | IC-21h | 060 |
+| P-20 | 층 이동 카드 | `UI/Screens/TransitionDirector` | IC-21i | 062(069 일러스트) |
+| P-21 | 도착 팬 | `CameraRig`(`ArrivalPanK`) | IC-21g | 062 |
+| P-22 | 배너 | `Fx/Banner` | IC-21b | 062 |
+| P-23 | 패배 연출 | `TransitionDirector`("defeat"), `ResultScreen` | IC-21i | 062 |
+| P-24 | 보스 깨어남·2페이즈·격파 | `Banner`, `MusicDirector` | IC-21b·f | 062 |
+| P-25 | 승리 화면 | `TransitionDirector`("victory"), 승리 화면 | IC-21i | 062(065 일러스트) |
+| P-26 | 음악 전환 | `MusicDirector` | IC-21f | 062 |
+| P-27 | Esc 메뉴 나가기 | `EscMenuWindow` → `ScreenFlow`(페이더) | IC-21i | 062 |
+| P-28 | 보스 바·알림 | `BossBarLayer`, `Banner` | IC-21b | 062 |
+| P-29 | 상태 이상 표시 | `BoardView` 덧그림 | IC-21g | 064(065 그림) |
+| P-30 | 감정 아이콘 | `BoardView`·`ClipPlanner` | IC-21c·g | 064 |
+| P-31 | 투사체·빛줄기·던지기 | `ClipPlanner`("bolt"·"beam"·"throw"), `Fx` | IC-21c | 064(시간 표는 060) |
+| P-32 | 텔레포트·배치·출현·소환·되살림·보내기 | `ClipPlanner`, `BoardView` | IC-21c | 064 |
+| P-33 | 성장 연출 | `ClipPlanner`("recruit"·"evolve") | IC-21c | 064 |
+| P-34 | 지형 사건 | `ClipPlanner`, `BoardView` | IC-21c·g | 064 |
+| P-35 | 함정 | `BoardView` | IC-21g | 064(069 그림) |
+| P-36 | 바닥 아이템 | `BoardView` | IC-21g | 064 |
+| P-37 | 키 큰 풀 앞 잎 | `BoardView`(Front 층) | IC-21g | 064(그림 대체), 066(조각) |
+| P-38 | 효과음 연결 | `SfxTable` | IC-21f | 064(061 소리) |
+| P-39 | 보드 층 나누기 | `BoardLayers`, `BoardView` | IC-21g | 058(상수), 066 |
+| P-40 | 격자선 없앰·격자 설정 | `BoardView.ShowGrid` | IC-21g·k | 064(속성), 066(그림) |
+| P-41 | 벽 접촉 그림자 | `BoardView`(Decal 층) | IC-21g | 066 |
+| P-42 | 부드러운 안개 | `BoardView`(Fog 층, `FogAlphaAt`) | IC-21g | 066 |
+| P-43 | 솟은 벽·문 | `Media/Autotile`, `BoardView` | IC-20a, DS-33 | 066(069 조각) |
+| P-44 | 흐르는 물·물가·물결 | `BoardView`(Water 층) | IC-21g, DS-33 | 066 |
+| P-45 | 지역 타일셋 | 데이터 + 쌍 동형 검사 | IC-20b, DS-33 | 064(검사), 069 |
+| P-46 | 바닥 변형·장식 | `Autotile.CellHash`·`FloorVariant` | IC-20a | 066 |
+| P-47 | 주변 입자 | `ParticlePool`(ambient) | IC-21b | 066 |
+| P-48 | 빛 헤일로 | `BoardView`(AboveFog 층) | IC-21g | 066 |
+| P-49 | 생물 그림자·들어올림·정렬 | `BoardView`(CreatureShadow·Creature 띠) | IC-21g | 066 |
+| P-50 | 정수 UI 줌 | `Systems/UiZoom`, `UiRoot.Zoom` | IC-21h | 058(함수), 067 |
+| P-51 | 9-slice 크롬 | `UI/Kit/NineSlice`·`UiChrome`·`UiSkin` | IC-21h | 067(070 그림) |
+| P-52 | 글꼴·크기 | `PixelFont`, `UiZoom.FontPx` | IC-21h | 067 |
+| P-53 | 도구 막대·기술 칸·툴팁 | `UI/Hud` | IC-21h | 067 |
+| P-54 | 파티 카드 | `UI/Hud` | IC-21h | 067 |
+| P-55 | 상태 아이콘 | `UI/Hud` | IC-21h | 067 |
+| P-56 | 가방 칸·줍기 비행 | `UI/Windows/BagWindow`, `UI/Hud` | IC-21h | 067 |
+| P-57 | 태그·공격 대상 표시 | `UI/Hud`(태그), `CursorMarks`(보드 표시) — `AttackTarget`·`ResumeSlot` 읽기 | IC-21d·h | 067(059 상태) |
+| P-58 | "클릭하면" 줄 | `UI/Info/InfoPanel` | IC-21h | 067 |
+| P-59 | 픽셀 커서 | `UI/Kit/CursorSprites` | IC-21h | 067(070 그림) |
+| P-60 | HUD 배치·로그 | `UiLayout`(정수 up로 다시) | IC-21h | 067 |
+| P-61 | 바쁨 표시 | `UI/Hud` — `Player.Blocking`·`Router.AutoPhase` | IC-21c·d·h | 067 |
+| P-62 | UI 소리·누름 반응 | `UiRoot`/`UiSkin` 누름 상태 + `SoundBoard`(U 등급) | IC-21f·h | 064(소리), 067(그림) |
+| P-63 | 움직이는 타이틀 | `UI/Screens/TitleScreen` | IC-21i | 068(070 그림) |
+| P-64 | 두 단계 정령 고르기 | `UI/Screens/StarterScreen` | IC-21i | 068 |
+| P-65 | 확대·둘러보기 | `CameraRig`, `InputRouter` 3e | IC-21d·g | 068 |
+| P-66 | 음악 계획 | 데이터 + `MusicDirector` | IC-20c, DS-34 | 060(해석), 062(재생), 061(곡) |
+| P-67 | 키 설정 화면 | `UI/Windows/KeyBindWindow`, `KeyMap` | IC-21e·h | 067 |
+
+055의 Core 항목(밟아서 줍기·계단·다가가 공격·이어 가기·쉬기·프로필·문구) → IC-19 → 059. 055의 Runtime 항목(버퍼·창 키·누르고 걷기·두 키 대각·조용한 거부·키 표) → IC-21d·e → 058, (클릭 규칙·Tab/Q·F4 우선·이어 가기 R) → 059, (키 설정 화면·툴팁·태그·길게 누르기·"클릭하면" 줄) → 067, (확대·둘러보기) → 068, (카드·이야기·배너·패배·승리) → 062.

@@ -7,6 +7,7 @@
 > **계약 동기화 7(SPIRITDEPTHS-039)**: §1.4 믿을 수 없는 입력(저장 파일) 처리 규칙(P10, AD-54), §2 W-03 "목록에 없는 것은 금지"와 `Assert.IsInstanceOf` 대체(리뷰 037 W-5 — SPIRITDEPTHS-038이 고침).
 > **계약 동기화 8(SPIRITDEPTHS-042)**: §1.4 믿을 수 없는 입력 규칙에 "디코드된 저장도 바로 시작하지 않는다"(AD-57)와 "복원 중 규칙 실행 금지의 유일한 예외"를, §2에 Sim 시험의 분류별 시간 예산(AD-59)을 더했다.
 > **계약 동기화 9(SPIRITDEPTHS-046)**: §3 이미 있는 Runtime 이름이 `UnityEngine` 이름과 부딪힐 때의 별칭 규칙(`CursorMode`, 빌드 보고 017 BUG-1, CI 47705269419)과 금지 이름 목록 확장, UI 관례에 화면 버튼의 모달 게이팅(AD-65)·아이콘 그림(`UiItem.Sprite`, AD-62), Unity 객체에 `??`·`?.` 금지(리뷰 046 W-6), §4 PlayMode 시험의 선제 별칭(리뷰 017 W4-2).
+> **계약 동기화 12(SPIRITDEPTHS-057)**: §2에 dotnet 전용 Sim 실행 세트 도우미 예외(SPIRITDEPTHS-051, DECISIONS 2026-12-12), §3에 연출 층 규칙(연출 시계·연출 무작위·`Fx` 네임스페이스·풀·설정 적용 한 길·키 표·조용한 거부), §4에 픽셀 단언 규칙(CPU 합성 — 그래픽 장치 없는 CI), §5에 세트 규칙·파일 소유(DS-33).
 
 ## 1. Core (`Assets/Game/Core/`)
 
@@ -98,6 +99,7 @@
 - C-03: 그을음 시험 대상은 불 속성이 아닌 종. C-07: F-007 AC-14 셋째 문장은 리뷰 구성 그대로.
 - **[Sim] 시험(AD-22)**: 파일 이름 `…SimTests.cs`, 파일 전체를 `#if !UNITY_5_3_OR_NEWER … #endif`로 감싸고 클래스에 `[Category("Sim"), Explicit("Sim — dotnet test --filter TestCategory=Sim")]`. `verify_core.sh`(필터 없음)는 이 시험을 실행하지 않고, `dotnet test Games/SpiritDepths/Core.Tests --filter TestCategory=Sim`이 실행한다(NUnit3TestAdapter 4.6 동작, scratch로 확인). Sim이 있는 작업은 REVIEW 전에 이 명령을 돌려 결과 줄을 완료 보고에 적는다(리뷰·QA도 다시 돌림). 같은 기능의 1~3 시드짜리 가벼운 시험은 감싸지도 `Explicit`도 붙이지 않은 파일에 둔다(평소 검증에 포함). 시드 범위는 AC 그대로. 병렬(`Parallel.For`)은 [Sim] 시험 코드에서만 허용하고 결과는 **시드 순서**로 모아 집계. 측정값은 `TestContext.WriteLine`으로 남긴다.
   - **시간 예산(AD-59, ARCHITECTURE §11 "Sim 분류별 예산")**: 새 Sim 파일은 분류(봇·밸런스, 생성, AI, 저장 퍼즈, QA 퍼즈·정책, 그 밖) 하나에 든다. 완료 보고에 전체 Sim 시간과 함께 바뀐 분류의 시간을 적고, 예산을 넘으면 Orchestrator에 알린다. Sim 안에서 시간을 단언하지 않는다(공유 기계 편차). 개발 중 한 분류만 돌릴 때는 `--filter "TestCategory=Sim&(FullyQualifiedName~<클래스>|…)"`.
+  - **Sim 실행 세트 도우미 예외(SPIRITDEPTHS-051, 리뷰 051 W-2, DECISIONS 2026-12-12)**: 여러 Sim 시험이 같은 런 묶음을 나눠 쓰게 하는 dotnet 전용 도우미 `SimRunCache`·`BotSimRuns`·`Qa013SimRuns`와 그 단위 시험 `SimRunCacheTests`는 파일 이름이 `…SimTests.cs`가 아니어도 된다. 대신 파일 전체를 `#if !UNITY_5_3_OR_NEWER … #endif`로 감싸고(Unity 컴파일에서 빠짐), 런 묶음을 만들 때 `System.Threading.Tasks.Parallel`을 써도 된다(Core 규칙 코드·Unity에서 도는 시험은 여전히 단일 스레드). 결과는 실행 순서와 무관해야 한다(시드별로 결과를 모아 시드 순으로 돌려줌 — 전후 바이트 동일, 051). 같은 성질의 새 도우미도 이 규칙을 따르고 이름을 이 목록에 더한다.
 - 실패하는 시험을 `[Ignore]`·조건 완화로 숨기지 않는다(AGENTS §11). 아직 없는 모듈에 기대는 AC는 그 모듈 작업이 쓴다(ARCHITECTURE §14 배정표).
 - 시험 도우미는 각 폴더 안의 `internal static` 클래스. `GT/Support/`의 공용 도우미는 P01 소유(다른 작업은 추가 요청).
 - 파일 입출력은 `TestContent`(디스크의 콘텐츠·아트·소리 JSON 읽기)에서만.
@@ -123,6 +125,18 @@
 - 저장: `FileSaveStore`만 파일을 쓴다(쓰기 순서·`.bak` 복구 ARCHITECTURE §8, AD-34). 입출력 예외는 `FileSaveStore` 안에서 경고 한 번으로 끝내고 위로 던지지 않는다. 에디터 기본 루트는 `temporaryCachePath/EditorSave`(AD-24).
 - Unity 객체 null 검사는 `!= null`(가짜 null). public 프로퍼티는 진짜 null로 정규화. 새 코드는 `UnityEngine.Object`(Sprite·Texture2D·GameObject·컴포넌트 등)에 `??`·`?.`·`is null`을 쓰지 않는다(리뷰 046 W-6) — 이 연산자는 Unity의 `==` 재정의를 거치지 않아 파괴된 객체를 살아 있는 것으로 본다. `a != null ? a : b`로 쓴다(예: `UiRoot.IconOf`, AD-62).
 
+- **연출 층(계약 동기화 12, ARCHITECTURE §15, IC-21)**:
+  - 네임스페이스 `SpiritDepths.Runtime.Fx`(폴더 `Scripts/Fx/`) — 보드·화면 어디서나 쓰는 연출 부품(이징·트윈·페이더·입자 풀·흔들림·떠오르는 글자·배너). 타입 이름 `Fx`는 금지(네임스페이스 조각, AD-20).
+  - **연출 시간 = `ProcessFrame`의 dt의 합**. `Time.time`·`Time.unscaledTime`·`Time.realtimeSinceStartup`·`AudioSettings.dspTime`·`AudioSource.time`을 연출·소리 판정에 쓰지 않는다(시험이 dt로 조절 — PRESENTATION §1.10). 예외는 지금처럼 `ShotTour`와 `WindowContext.Clock` 기본값(그 시계도 058부터 연출 시계를 넣는다).
+  - **연출 무작위는 `FxRandom`(AppServices 하나, 시드 1)만** — `UnityEngine.Random`·`System.Random`·Core 진행 흐름(`Seeds`) 금지(PRESENTATION §1.7). 타일 변형·장식은 `Autotile.CellHash`(같은 층·칸이면 언제나 같음).
+  - 프레임마다 할당하지 않는다: 입자·떠오르는 글자·AudioSource는 풀, 문자열은 바뀔 때만, 텍스처는 층·화면 크기가 바뀔 때만 만든다(IC-21l 구조 예산).
+  - 재생은 Core를 부르지 않는다(지금 규칙). 명령은 `InputRouter` 한 길(HUD 명령 버튼 포함 — 버퍼 규칙), 창 버튼은 `WindowContext.Submit`.
+  - 설정 적용은 `AppSettings.Apply` 한 길(IC-21k). 설정 창이 `SoundBoard`·`EventPlayer`를 직접 만지지 않는다.
+  - 키 이름을 보이는 문구는 반드시 `Services.Keys.Format`/`KeyLabel`을 거친다(고정 문자열 "Z 키" 금지 — F-027 5). 새 동작 이름은 `KeyMap.DisplayName`과 CONTENT §16 표기가 같아야 한다.
+  - 조용한 거부(F-027 4)는 `InputMapper.IsSilentReject` 하나로 판정한다(로그·소리·태그가 같은 판정을 씀).
+  - 보이는 것만 연출(PRESENTATION §1.6): 보드 연출·V 등급 소리는 재생 시작 때의 `ClipVisibility`로만 정한다 — `World`의 숨은 정보(미확인 종류, 시야 밖 생물)를 보고 그림·소리를 고르지 않는다.
+  - `Cursor.SetCursor`를 부르는 곳은 `CursorSprites` 하나(067). `UnityEngine.Cursor`와 이름이 겹치는 Runtime 타입을 만들지 않는다.
+
 ## 4. PlayMode 시험 (`Assets/Game/Tests/PlayMode/`)
 
 - 네임스페이스 `SpiritDepths.Tests.PlayMode.<폴더>`. 앱은 `GameApp.Boot(AppOptions.ForTests(store))`(MemorySaveStore, 자동 Update 끔)로 만들고 `TearDown`에서 `GameApp.Shutdown()`. 입력은 `GameApp.Current.ProcessFrame(frame, dt)`(`InputFrame.Key(GameKey…)`·`Click(cell)`·`Empty`, IC-18)로 넣고, 연출은 `EventPlayer.FinishAll()`로 건너뛴다(실시간 대기 최소화). 런 상태는 `ScenarioBuilder` → `GameHost.Attach` → `GameApp.AttachHost`(IC-18). `Boot`·`AttachHost`·`Ui.Click`은 끝에 `Ui.Refresh()`를 부르므로 바로 `Find`한다. 다른 경로로 상태를 바꿨으면 `ProcessFrame(InputFrame.Empty, 0f)` 한 번 뒤 단언.
@@ -132,11 +146,17 @@
 - 게임 상태 단언은 Core `World`에서 읽는다(화면 픽셀로 규칙을 확인하지 않음). 실제 그림·한글 확인은 ShotTour 캡처를 리뷰어가 본다.
 - **`CursorMode`를 쓰는 시험(리뷰 017 W4-2)**: §3 별칭 규칙을 따른다. 지금 `using UnityEngine;` 없이 `CursorMode`를 쓰는 `Windows/CursorTests.cs`·`KeyTests.cs`·`BagWindowTests.cs`·`PartyWindowTests.cs`는 그대로 컴파일되지만, `using UnityEngine;`을 더하는 작업은 같은 커밋에 `using CursorMode = SpiritDepths.Runtime.UI.CursorMode;`를 더한다(미리 더해 두어도 된다). dotnet은 PlayMode 시험을 컴파일하지 않으므로 이 실수는 Unity CI에서만 드러난다.
 
+- **픽셀 단언(계약 동기화 12, PRESENTATION §0.1 [Play], AD-78)**: CI의 Unity 시험은 그래픽 장치가 없을 수 있다. 그래서 그림 픽셀을 보는 [Play] AC는 **CPU 합성**으로 확인한다 — 그리는 코드가 쓰는 것과 같은 텍스처 픽셀·층 순서·위치로 그 영역을 `Color32[]`로 합치는 시험용 공개 함수(예 `BoardView.ComposeRegion(RectInt cellsOrAp)`, `NineSlice.Compose(…)`, `UiRoot`는 사각형·색만). `Camera.Render`/`ReadPixels`를 쓰려면 `SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null`일 때만이고, 장치가 없으면 같은 시험이 CPU 합성으로 단언한다(`Assert.Ignore`로 넘기지 않는다). 소리·음악 시간은 `SoundBoard.Clock`·`Requests`·`MusicDirector`의 논리 값으로 단언한다(§1.10).
+- **연출 시간 단언**: `ProcessFrame(InputFrame.None, dt)`를 고정 dt(보통 1/60)로 돌려 그 시각의 상태를 본다. 허용 오차는 ±1/60초(PRESENTATION §0.1). 시간 배율이 필요하면 `FxSettings.TimeScale`(시험 전용)을 쓴다.
+- **연출이 규칙을 바꾸지 않음**: 연출 관련 PlayMode 시험은 끝에 `Session.Fingerprint()`(또는 시각·위치)를 연출 없는 같은 명령열의 결과와 비교하는 단언을 하나 둔다(F-024 AC-06 원칙).
+
 ## 5. 콘텐츠 자료 (content-designer)
 
 - 형식은 DS-0~DS-16(규칙 데이터), DS-30~DS-32(그림·소리). 숫자는 CONTENT_SPECS 그대로 — 다르게 보이면 고치지 말고 보고(기획 수정은 game-designer).
 - 바이너리 그림·소리 파일 커밋 금지(코드 생성 원칙). 외부 에셋·외부 음원 금지. 다른 작품과 닮은 이름·디자인 금지(GAME_DESIGN IP 원칙).
 - 새 파일·폴더는 `python3 studio/scripts/gen_meta.py <경로>`. 기존 `.meta`의 GUID를 고치거나 복사하지 않는다.
+
+- **연출 그림·소리 세트(계약 동기화 12, DS-33·DS-34)**: 세트는 한 커밋에 모두 채운다(일부만 있으면 데이터 시험 실패). 자기 작업의 파일(DS-33 "파일과 주인" 표)만 고친다 — 병렬 콘텐츠 작업이 같은 파일을 만지지 않게 하는 규칙이다. 새 선택 파일(`fx.json`·`title.json`)은 처음 만드는 작업이 `.meta`도 만든다. 클립 fps·장 수·크기는 DS-33 표, 소리 길이 ≤ 3.5초·곡 ≤ 120초는 DS-34.
 
 ## 6. 공통
 

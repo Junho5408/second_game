@@ -12,6 +12,7 @@
 > **계약 동기화 9(SPIRITDEPTHS-046)**: 엔진 포화 SPIRITDEPTHS-041(리뷰 041 "계약 갱신 필요" 5, AD-66)에서 DS-20 값 범위 `nextCreatureId`·`creatures[].id`·DECK `draws`·`refills`(동결 쌍)·`creatures[].hp`(≤ 2^30)·`perm` 줄, "nextCreatureId 상한" 근거, "알려진 한계" 표의 처리 열(041 완료)을 고쳤다. 밸런스 기획 SPIRITDEPTHS-043(리뷰 043 W-6)에서 예시 값(DS-2 불씨톨 HP 24·DEF 5, DS-8 1층·sleepPct, DS-10 `room_nest` wilds 1, DS-11 시작 가방·1~4층 보장·열매 가중치, DS-14 `regenPct` 6·`lightDim` 150·`wakePct` 10, glow_fruit 200)과 DS-8 덱 합 규칙의 근거(`ContentValidator.NestAndVaultWilds` = 4 유지)를 맞췄다 — 데이터 파일 자체는 SPIRITDEPTHS-044. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
 > **계약 동기화 10(SPIRITDEPTHS-050)**: DS-14에 기준 봇이 읽는 `balance.json` 키(`lightDim`·`searchRadius`·`stabPct`)를 적었다(045·049). DS-14 예시의 `lightDim` 150은 계약 동기화 9에서 이미 고쳐져 있어 확인만 했다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다 — 봇은 저장되는 값(`now`, 층 도착 시각)만 읽고 새 저장 필드를 만들지 않는다.
 > **계약 동기화 11(SPIRITDEPTHS-052)**: 병합된 SPIRITDEPTHS-047(리뷰 047 "계약 갱신 필요" 6, 리뷰 041 W-7)에서 DS-14·DS-16에 검증 규칙 `recruitMin <= recruitMax`를, 같은 047의 AI hp% 자르기(`AiActions.HpPct`)로 DS-20 `creatures[].hp` 줄과 "알려진 한계" 표의 `hp` 줄을 닫았다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
+> **계약 동기화 12(SPIRITDEPTHS-057)**: 연출 개편(058~070)과 입력 규칙(055 → 059)에서 DS-21에 새 설정 키·`regionStoriesSeen`(`profileVersion` 1 유지, 덧붙인 키는 선택 — AD-73), DS-30에 `fps`·`seq`·크기 등급, DS-31에 idle 2~4장, DS-32에 바뀐 한도, 새 DS-33(연출 그림 세트·파일 소유·세트 규칙)·DS-34(소리 감쇠·필터·에코·곡 목록·필수 목록)를 더했다. 리뷰 052 W-1: DS-20 hp% 문장을 코드대로(영입은 자르지 않은 long). **런 세이브 형식(DS-20)은 바뀌지 않는다.**
 
 ## DS-0 공통 규칙 (모든 콘텐츠 파일)
 
@@ -466,7 +467,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 | `creatures[].id` | 1.., 오름차순, < `nextCreatureId` | `AddCreature` | 검사 — 생물을 만들기 **전에** 본다(리뷰 041 R-1). 그래서 디코더의 `AddCreature`가 한도에서 null을 돌려주는 일은 없다(이중 가드로 그래도 `Corrupt`) |
 | `creatures[].level` | 1..**레벨 상한** = max(`maxLevel`, floors.json 가장 큰 `levelMax` + 가장 큰 방 `levelBonus`, 보스 `displayLevel`, 소환 효과 `level`). 지금 콘텐츠로 20 | 파티원: `GrowthRules`는 maxLevel에서 멈추고, 영입은 min(Lv, 주인공 Lv). 야생: `SpawnRules.CreateWild` 호출자(층 범위·둥지·보물방·보스·소환) | 검사(BUG-1) |
 | `creatures[].exp` | 0..need(level)−1 (need(L) = mul × (L + add)) | `GrowthRules.GiveExp`는 need에 닿으면 레벨을 올린다. 동료 상한은 need − 1, maxLevel이면 0. 영입·야생은 0 | 검사 |
-| `creatures[].hp` | 0..2^30(`WorldDecoder.MaxSavedHp` = `World.HpLimit`) | 피해는 0에서 멈춘다. HP를 올리는 엔진 경로(레벨업·진화·`dew_sturdy`·영입의 비율 HP)는 `World.HpLimit`에서 포화하고(`World.SaturatingAdd`, SPIRITDEPTHS-041·AD-66), 회복은 최대 HP에서 멈추고, `GrowthRules.SetLevel`은 long으로 계산해 1..새 최대 HP로 자른다(IC-10d). 최대 HP가 줄어도 코드는 HP를 깎지 않는다. 예: R-005 4~6단계의 매듭 해제(`ItemRules.Unequip`)·지형·상태 끝. 그래서 HP > 최대 HP가 생길 수 있다(최대 HP와는 대조하지 않음). 시험 훅 `override`도 HP를 자유롭게 둔다. hp% 계산(영입 `RecruitRules`·`Targeting.HpPct`·AI `AiActions.HpPct`)은 모두 long으로 나누고 int.MaxValue에서 자르므로 상한의 HP(예: hp 2^30, 최대 HP 20)도 넘치지 않는다(AI 자르기는 SPIRITDEPTHS-047, 시험 `Ai/AiHpPctTests`) | 검사(SPIRITDEPTHS-041). 상한의 저장도 플레이 뒤 다시 저장된다 |
+| `creatures[].hp` | 0..2^30(`WorldDecoder.MaxSavedHp` = `World.HpLimit`) | 피해는 0에서 멈춘다. HP를 올리는 엔진 경로(레벨업·진화·`dew_sturdy`·영입의 비율 HP)는 `World.HpLimit`에서 포화하고(`World.SaturatingAdd`, SPIRITDEPTHS-041·AD-66), 회복은 최대 HP에서 멈추고, `GrowthRules.SetLevel`은 long으로 계산해 1..새 최대 HP로 자른다(IC-10d). 최대 HP가 줄어도 코드는 HP를 깎지 않는다. 예: R-005 4~6단계의 매듭 해제(`ItemRules.Unequip`)·지형·상태 끝. 그래서 HP > 최대 HP가 생길 수 있다(최대 HP와는 대조하지 않음). 시험 훅 `override`도 HP를 자유롭게 둔다. hp% 계산은 모두 long으로 나눈다 — 영입 `RecruitRules.HpPercent`는 **자르지 않은 long**을 그대로 쓰고(영입 확률은 recruitMin..recruitMax로 잘리고 HP 결과는 `World.HpLimit`에서 포화하므로 넘침 없음), `Targeting.HpPct`·AI `AiActions.HpPct`는 int.MaxValue에서 자른다. 그래서 상한의 HP(예: hp 2^30, 최대 HP 20)도 넘치지 않는다(AI 자르기는 SPIRITDEPTHS-047, 시험 `Ai/AiHpPctTests`; 문장 정정은 리뷰 052 W-1) | 검사(SPIRITDEPTHS-041). 상한의 저장도 플레이 뒤 다시 저장된다 |
 | `creatures[].next` | ≥ `now` | 위 R-2 | 하한만 검사. **상한 검사 안 함**: 행동 비용과 상태 배율의 곱에 상한을 증명할 수 없다. 시각 비교에만 쓴다 |
 | `creatures[].perm[]` | 0..2^20(1048576, `WorldDecoder.MaxStatBoost`) | 더하기만 하고 `World.MaxStatBoost`(2^20)에서 포화한다(`dew_sturdy` maxHp, `charm_temper` atk·def — R-014, SPIRITDEPTHS-041·AD-66). 그 아이템은 무작위 덱에 없다(시작 가방 이슬 2·부적 3 + 6~9층 보장 이슬 2·부적 3 + 흙어미 보상 이슬 1 — SPIRITDEPTHS-043 뒤 item_decks, 런 합계는 그대로 이슬 5·부적 6) — 한 런의 합법 값은 HP 30·ATK 6·DEF 6 이하. 상한은 **엔진 한계**다: 1단계 ≤ ~10^3, 4~6단계 더하기, 7단계 곱 ≤ 156%(강화 130 × 보스 페이즈 120)로 능력치 < 1.7·10^6 — `StatPipeline`의 `checked((int)…)`, `HitRules`의 `checked(power + atk)`·long 분자, `GrowthRules.SetLevel`의 `newMax × pct`가 10배 이상 여유로 int/long 안 | 검사(SPIRITDEPTHS-040, 리뷰 012 R-8c). 상한의 perm으로 싸워도 넘치지 않는다(`R8c_FightingAtThePermAndOverrideLimitNeverOverflows`). 상한의 perm에 단련·튼튼을 더해도 2^20에서 멈춰 다시 저장된다(SPIRITDEPTHS-041) |
 | `creatures[].cooldowns[][1]` readyAt | > `now` | `WorldJson`은 아직 돌고 있는(> now) 재사용 대기만 쓴다 | 하한 검사. **상한 검사 안 함**: 시험 훅(`ScenarioBuilder.Cooldown`)은 기술의 cooldown보다 긴 값을 쓴다(QA 012 기준 저장의 mound_quake 20턴 > 5턴). 시각 비교에만 쓴다 |
@@ -493,7 +494,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 | `nextCreatureId` | 디코더 1..2^30, 엔진 `World.MaxNextCreatureId` = 2^30에서 `AddCreature` null | (닫힘) 한도의 저장에서는 새 생물이 생기지 않는다. 보스 층에 처음 내려가면 보스 없음 — 수용(편집된 저장만) | **완료(SPIRITDEPTHS-041, AD-66)** |
 | DECK `draws`·`refills` | 디코더 계수 불변식 또는 동결 쌍(`Deck.CountersMatch`) | (닫힘) `DrawCount`가 int.MaxValue에서 두 계수기가 함께 멈추고 뽑기는 계속 | **완료(SPIRITDEPTHS-041, AD-66)** |
 | `perm[]` | 디코더 ≤ 2^20, `charm_temper`·`dew_sturdy`가 `World.MaxStatBoost`에서 포화 | (닫힘) | **완료(SPIRITDEPTHS-041, AD-66)** |
-| `hp` | 디코더 0..2^30(`MaxSavedHp`), 레벨업·진화·`dew_sturdy`·영입이 `World.HpLimit`에서 포화, `SetLevel`은 1..새 최대 HP(IC-10d), 영입·`Targeting`·AI(`AiActions.HpPct`)의 hp%는 long + int.MaxValue 자르기 | (닫힘) 상한의 HP에서도 hp%가 넘치지 않는다 | 포화·디코더 상한 **완료(SPIRITDEPTHS-041, AD-66)**. AI hp% 자르기 **완료(SPIRITDEPTHS-047)** |
+| `hp` | 디코더 0..2^30(`MaxSavedHp`), 레벨업·진화·`dew_sturdy`·영입이 `World.HpLimit`에서 포화, `SetLevel`은 1..새 최대 HP(IC-10d), hp%는 long — 영입 `RecruitRules`는 자르지 않음, `Targeting`·AI(`AiActions.HpPct`)는 int.MaxValue 자르기(리뷰 052 W-1) | (닫힘) 상한의 HP에서도 hp%가 넘치지 않는다 | 포화·디코더 상한 **완료(SPIRITDEPTHS-041, AD-66)**. AI hp% 자르기 **완료(SPIRITDEPTHS-047)** |
 | `TurnEngine` 걸음 한도 | 없음. `ContinueRun`이 주인공 차례 ≤ now + 64턴·강제 대기 ≤ 64로 `Start`의 따라잡기를 묶는다(AD-57) | 따라잡기 자체가 새 강제 대기를 걸거나, 이어한 뒤의 한 단계가 아주 길 수 있음(예: 거의 죽지 않는 생물끼리의 긴 싸움) — 편집된 값 조합에서만 | 작업 없음(수용). 엔진 쪽 한도가 필요해지면 Orchestrator가 새 작업을 연다 |
 
 - 디코더 상한을 넓히거나 좁힐 때는 이 표와 위 "값 범위" 표를 함께 고치고, Sim 저장 퍼즈(`SaveRangeFuzzSimTests`, `Qa012SaveFuzzSimTests`)가 통과해야 한다.
@@ -522,6 +523,17 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
   "settings": { "bgmVolume": 80, "sfxVolume": 80, "fastMoves": false, "fullscreen": false } }
 ```
 - `recent` 최대 10, 새 것 먼저. result에 `"abandon"`(포기) 포함. `guidesSeen`은 G 번호 순. `winsByStarter`는 스타터 순서(sparknut, puddlit, frostbun)로 세 종 항상(0 포함), 그 뒤에 `Profile.WinsByStarter`의 그 밖의 Id 전부(0 포함 — 디코드가 남긴 0도 다시 씀)를 서수 순(P10 `ProfileCodec`). `seed`는 0..4294967295.
+- **계약 동기화 12(SPIRITDEPTHS-059가 구현 — IC-19d, AD-73)**: `profileVersion`은 **1 그대로**이고 아래 키를 덧붙인다(모두 선택). 인코딩은 언제나 모두 쓴다(키 순서: 위 예시의 키들 → `regionStoriesSeen`은 `guidesEnabled` 바로 뒤, 설정의 새 키는 `fullscreen` 뒤 이 순서).
+  ```json
+  "guidesSeen": ["G01"], "guidesEnabled": true, "regionStoriesSeen": ["moss"],
+  "settings": { "bgmVolume": 80, "sfxVolume": 80, "fastMoves": false, "fullscreen": false,
+                "holdToWalk": true, "zoomOffset": 0, "screenFx": "normal", "grid": false,
+                "keys": { "move_n": ["W", "Up"], "rest": ["Z", null], "…": ["…", null] } }
+  ```
+  - 새 키가 **없으면 기본값**(`holdToWalk` true, `zoomOffset` 0, `screenFx` "normal", `grid` false, `keys` 없음 = 기본 키 표, `regionStoriesSeen` 빈 목록) — 옛 프로필은 기록·설정을 그대로 읽는다.
+  - 새 키의 값이 잘못되면 **그 값만 기본값**이고 프로필의 나머지(기록 포함)는 그대로 읽는다(옛 키의 "읽기 실패 → 새 프로필" 규칙은 옛 키에만): `holdToWalk`·`grid` 불리언 아님, `zoomOffset` 정수 −1..1 밖, `screenFx`가 `"normal"`·`"weak"`·`"off"` 아님, `regionStoriesSeen` 문자열 배열 아님(중복은 처음 것만), `keys`가 객체가 아니거나 어떤 값이 "길이 2, 원소는 문자열 또는 null"이 아님 → `keys` 없음.
+  - `keys`의 뜻 검사(모르는 동작·키, 고정 키, 한 키가 두 칸)는 Core가 하지 않는다 — Runtime `KeyMap.FromSettings`가 표 전체를 기본으로 읽는다(F-027 5, IC-21e). 인코딩은 `Settings.Keys`가 null이 아닐 때만 쓰고 동작 Id를 서수 순으로.
+  - 다운그레이드(새 프로필을 옛 빌드가 읽음)는 지원하지 않는다.
 - `profileVersion` ≠ 1이거나 읽기 실패 → 새 프로필로 시작(기록 파일은 덮어씀 — v1 범위). 읽기 실패 = JSON 아님·키 없음·종류가 다름·같은 스타터 두 번·음수(횟수·승리·층)·음량 0..100 밖·`result`가 없거나 `"none"`·`level` < 1·`seed` 범위 밖. `recent`가 10보다 길면 오류가 아니라 앞(새 것) 10개만 읽는다(IC-14b "ProfileCodec 규칙").
 
 ---
@@ -541,6 +553,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 - 파일마다 팔레트 하나(글자 1개 → 색, `.`은 투명 필수). 행 길이 = `w`, 행 수 = `h`, 모든 글자는 팔레트에 있음, 프레임 1~4개(같은 크기).
 - `recolor`(선택): 실행 중 바꿀 글자. 미확인 이슬은 `1` = 배정 색, `2` = 그 색을 어둡게(×0.6), 부적 종이는 `1` = 배정 색 없이 종이색 + 무늬 덮어 그림. 바꿈 색은 `names.json`의 색에서만(진짜 종류 정보 누출 금지).
 - ID 규칙: `creature_<종>`, `creature_<종>_p2`(보스 2페이즈), `tile_<지역>_<이름>`, `tile_trap_<함정 끝 이름>`, `item_<아이템>`, `item_dew_template`, `item_charm_template`, `glyph_<무늬>`, `icon_element_<속성>`, `icon_status_<상태>`, `ui_<이름>`. 파일 사이에서도 유일.
+- **계약 동기화 12**: 선택 필드 `fps`(1..30)·`seq`(1..8개, 각 0..장 수−1)와 id 앞머리별 크기 등급(`illust_*`·`title_layer_*`·`title_logo`) — DS-33, IC-20a. 새 id 앞머리 `emo_`, `fx_`, `water_`, `illust_`, `title_`, `cursor_`, `ui_frame_`, `ui_tool_`, `ui_icon_`, `icon_knot_`.
 - 그림 원칙(§14·§2.2): 외곽선 1 px 어두운 색, 둥글고 큰 눈, 몸 주색 = 속성 색. 다른 작품 생물과 닮지 않게(GAME_DESIGN IP 원칙).
 
 ## DS-31 필수 그림 목록 (`MediaValidator`)
@@ -551,6 +564,8 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 | `tiles.json` | 지역 `moss`·`kiln` 각각: `floor_0`, `floor_1`(변형 ≥ 2, 장식 흐름으로 고름), `wall`, `door_closed`, `door_open`, `grass_tall`, `grass_short`, `water`, `stairs_up`, `stairs_down`, `spring`, `spring_dry`, `ash` (16×16). 공용: `tile_trap_spike`, `tile_trap_bog`, `tile_trap_alarm`, `tile_trap_warp` |
 | `items.json` | 처음부터 식별된 아이템 7개 `item_<id>`, `item_dew_template`, `item_charm_template`(16×16), `glyph_<무늬>` 8개(8×8, 부적 위에 덮음) |
 | `ui.json` | `icon_element_<id>` 6개, `icon_status_<id>` 11개(8×8), `ui_cursor`, `ui_target`, `ui_target_bad`, `ui_alert`(!), `ui_focus`, `ui_stairs_hint` (16×16) |
+
+- **계약 동기화 12**: 생물 그림(= idle 클립)은 정확히 2장 → **2~4장**(060). 연출 그림 세트(클립·효과·지역 조각·UI·타이틀)는 DS-33의 세트 규칙(모두 있거나 모두 없음) — 이 표의 필수 목록은 그대로다.
 
 ## DS-32 소리 레시피 (`Audio/Resources/Audio/sfx.json`, `music.json`)
 
@@ -581,4 +596,92 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 
 - `notes`: 공백으로 나눈 토큰 `<음이름><옥타브>/<박>`(음이름 A~G, `#`·`b` 가능, 옥타브 1~7) 또는 쉼표 `R/<박>`. 박은 0.25의 배수. 목소리마다 박 합 = `bars × beatsPerBar`. 한 바퀴 ≤ 32초.
 - 필수 ID: 효과음 11 — `sfx_move`, `sfx_hit`, `sfx_hit_strong`, `sfx_miss`, `sfx_reject`, `sfx_level_up`, `sfx_evolve`, `sfx_recruit_ok`, `sfx_recruit_fail`, `sfx_item`, `sfx_stairs`. 배경음 3 — `bgm_moss`, `bgm_kiln`, `bgm_boss`. 미확인 아이템 종류에 따라 다른 소리를 쓰지 않는다(§14).
+- **계약 동기화 12**: 소리 길이 ≤ 1.5 → **3.5초**, 한 바퀴 ≤ 32 → **120초**, 새 필드 `decay`·`lowpass`·`echo`·`pitch`·`vibrato`·`playlists`, 필수 목록(레거시 11 또는 카탈로그 78, 곡 또는 곡 목록) — DS-34가 위 표·목록보다 우선한다.
 - 합성 방식(AD-12): 실행 중 `Synth`(Core `Media`, 22,050 Hz 모노, 잡음은 고정 시드 PCG32) → Runtime `AudioClip`. 외부 음원·바이너리 소리 파일 없음.
+
+---
+
+## DS-33 연출 그림 세트와 파일 (계약 동기화 12 — 060·064가 검증기, 063·065·069·070이 채움)
+
+**파일과 주인**(id는 파일 사이에서 유일 — DS-30. 검증기는 id가 어느 파일에 있는지 보지 않지만, **아래 파일 밖에 쓰지 않는다** — 병렬 콘텐츠 작업의 파일 소유):
+
+| 파일(`Art/Resources/Art/`) | 담는 것 | 주인(작업) |
+|---|---|---|
+| `creatures.json` (있음) | `creature_*` 기본 그림(= idle)과 클립 | 063 |
+| `fx.json` (**새**, 선택 파일) | 효과 세트(아래) | 065 |
+| `tiles.json` (있음) | 기존 지역 타일 13 × 지역 + 함정 4, 지역 조각 세트, `water_<palette>`, `illust_<region>` | 069 |
+| `items.json` (있음) | 그대로(색 다듬기만) | 070 |
+| `ui.json` (있음) | 기존 UI·아이콘 + UI 세트(아래) | 070 |
+| `title.json` (**새**, 선택 파일) | 타이틀 세트 | 070 |
+
+- **선택 파일**: `SpriteBank`·데이터 시험은 `creatures`·`tiles`·`items`·`ui`를 반드시 읽고, `fx`·`title`은 **있으면** 읽는다(없으면 그 세트는 "모두 없음"). 새 파일과 `.meta`는 그 파일을 처음 만드는 콘텐츠 작업이 `gen_meta.py`로 만든다(064가 빈 파일을 만들지 않는다).
+- 파일 형식은 DS-30 그대로 + 선택 필드 `fps`(1..30)·`seq`(1..8개, 각 0..장 수−1). 장 수 1~4(그대로). 크기 한도는 id의 크기 등급(IC-20a): 기본 ≤ 64×64, `illust_*` ≤ 192×108, `title_layer_*` 너비 480·높이 60..360이며 360의 약수, `title_logo` ≤ 240×64.
+
+**세트 규칙**(`MediaValidator.Sets`, AD-76): 세트마다 **id가 모두 있거나 모두 없어야** 한다. 콘텐츠 작업은 자기 세트를 한 커밋에 다 채운다. 세트가 일부만 있으면 데이터 시험(`ArtDataTests`)이 실패한다.
+
+| 세트 이름 | id (n) | 크기(ap) · 장 · fps | 파일 |
+|---|---|---|---|
+| `creature_clips` | 종마다(보스 2페이즈 그림 포함, 지금 17개) `<기본 id>_run`, `_attack`, `_cast`, `_faint` (68) | 기본 그림과 같은 크기. 일반: run 2~4장 fps 10~16, attack 3장 fps 15, cast 2장 fps 10, faint 3장 fps 10 · 보스(32×32): run 2장 fps 8, attack 3장 fps 15, cast 2장 fps 8, faint 4장 fps 8 | creatures |
+| (세트 아님) idle | `creature_<종>`, `creature_bellcrab_p2` — 지금 필수 그림(DS-31) | 2~4장(지금 정확히 2 → 범위), `seq` 4~8단계 선택, fps 1~4(보스 1~2), 없으면 Runtime 기본 2 | creatures |
+| `fx` | `emo_z`(5×5, 1), `emo_alert`·`emo_lost`(8×8, 1), `fx_orb_water`·`fx_orb_fire`·`fx_orb_ice`·`fx_orb_earth`·`fx_orb_electric`(4×4, 2), `fx_status_icebound`(16×16, 1), `fx_status_icebound_boss`(32×32, 1), `fx_sparkle`(3×3, 3), `fx_heart`(3×3, 1), `fx_spike`(3×5, 2), `illust_spring_restored`(64×64, 1) (14) | 괄호 = 크기·장 | fx |
+| `region_<palette>` (지역마다 하나: `region_moss`, `region_kiln`) | `tile_<palette>_<이름>` 61개(아래 조각 표) + `water_<palette>`(32×32, 1) + `illust_<지역 Id>`(192×108, 1) (63) | 조각 표 | tiles |
+| `ui_chrome` | 조각 `ui_frame_window`(16×16), `ui_frame_button`·`ui_frame_button_down`·`ui_frame_button_off`(8×8), `ui_frame_slot`(10×10), `ui_frame_tag`(12×12), `ui_frame_toast`(8×8), `ui_frame_bar`(6×6) · 도구 `ui_tool_wait`·`ui_tool_rest`·`ui_tool_search`·`ui_tool_bag`·`ui_tool_menu`(16×16) · 8×8 아이콘 19개 `ui_icon_light`, `ui_icon_mode_follow`, `ui_icon_mode_fight`, `ui_icon_mode_hold`, `ui_icon_focus`, `ui_icon_region_moss`, `ui_icon_region_kiln`, `ui_icon_boss`, `ui_icon_danger`, `ui_icon_resume`, `ui_mouse_left`, `icon_knot_sturdy`, `icon_knot_nimble`, `icon_knot_resonance`, `ui_icon_title_new`, `ui_icon_title_continue`, `ui_icon_title_delete`, `ui_icon_title_records`, `ui_icon_title_settings` · `ui_busy`(8×8, 4장) · 커서 `cursor_point`(12×12), `cursor_aim`(11×11), `cursor_attack`(12×12), `cursor_grab`(12×12) (37) | 1장(따로 적은 것 빼고). 9-slice 테두리 폭은 코드 상수(IC-21h `UiChrome`) | ui |
+| `title` | `title_layer_0`(먼 지층)·`title_layer_1`(빛 수정)·`title_layer_2`(뿌리·이끼)·`title_layer_3`(가까운 실루엣)(너비 480, 높이 360의 약수 ≥ 60 — 세로로 이어 붙임), `title_logo`(≤ 240×64, 약 220×56), `title_seed`(16×16, 4장, fps 8) (6) | | title |
+
+- 8×8 아이콘은 **19개**다(PRESENTATION §11.2 표의 이름을 세면 19 — "개수 20"은 그 표의 셈 오류, 리뷰 056 M-13. 071이 바로잡는다). 071이 아이콘을 하나 더 정하면 이 표와 `SpriteKeys.UiChromeIds`를 함께 고친다(064 이후면 별도 작은 작업).
+- **지역 조각 표**(`tile_<palette>_<이름>`, P-43~P-46, 16×16·1장 — 따로 적은 것 빼고). 지금 필수인 13개(DS-31) 중 9개(`floor_0`, `floor_1`, `grass_tall`, `grass_short`, `stairs_up`, `stairs_down`, `spring`, `spring_dry`, `ash`)는 PRESENTATION §11.2의 70조각에 그대로 들어가고, 아래 61개가 새 세트다. 옛 `wall`·`door_closed`·`door_open`·`water`는 대체 표현(P-43·P-44)의 재료로 **계속 필수**다.
+
+| 묶음 | 이름 | 수 |
+|---|---|---|
+| 바닥 변형 | `floor_2` (변형 0·1 = 기존 `floor_0`·`floor_1`) | 1 |
+| 바닥 장식 | `floor_deco_0` … `floor_deco_3` | 4 |
+| 샘돌 | `spring_stone` | 1 |
+| 면 | `face_single`, `face_left`, `face_right`, `face_mid`, `face_mid_alt` | 5 |
+| 윗면 | `top_0` … `top_15`(4비트 N=1·E=2·S=4·W=8), `top_0_alt` | 17 |
+| 처마 | `eave_single`, `eave_left`, `eave_right`, `eave_mid` (**16×6**) | 4 |
+| 문 | `door_front_closed`, `door_front_half`, `door_front_open`, `door_side_closed`, `door_side_half`, `door_side_open`, `door_lintel` (**상인방 16×4** — P-43 "위 4 ap", AD-75) | 7 |
+| 벽 장식 | `wall_deco_0`, `wall_deco_1` | 2 |
+| 풀 변형 | `grass_tall_1`, `grass_short_1` (변형 0 = 기존 `grass_tall`·`grass_short`) | 2 |
+| 앞 잎 | `grass_front_0`, `grass_front_1` (**16×8, 2장** 살랑임) | 2 |
+| 물가 | `shore_0` … `shore_15`(4비트, 물 아닌 이웃) | 16 |
+| | **합** | **61** |
+
+- 좌우 이름: `face_left` = 오른쪽 이웃만 면인 왼쪽 끝, `face_right` = 왼쪽 이웃만 면인 오른쪽 끝, `face_mid` = 양쪽 다 면, `face_single` = 둘 다 아님(처마도 같은 뜻).
+- **지역 쌍 동형 금지**(P-45 AC-01, P-44 AC-04): 두 지역 세트가 모두 있으면 같은 이름의 조각 쌍과 물 그림 쌍이 팔레트 글자 1:1 바꿈으로 같아지면 오류(IC-20b 3).
+- 회수 시험(064 작성, `Tests/EditMode/Core/MediaData/ArtDataTests`): 모든 세트가 "모두 있음 또는 모두 없음", 있는 그림의 크기·장·fps 규칙, 쌍 동형 금지 — **각 콘텐츠 작업이 끝난 뒤 자기 세트가 "모두 있음"인지는 그 작업의 리뷰가 `MediaValidator.MissingInSet`로 확인**(시험은 둘 다 통과하므로).
+
+## DS-34 소리·음악 확장 (계약 동기화 12 — 060이 해석기·검증기, 061이 채움)
+
+**`sfx.json` 소리 하나**(DS-32에 더함 — 모두 선택, 없으면 지금 동작):
+```json
+{ "id": "sfx_hit", "volume": 0.6, "pitch": [0.92, 1.08],
+  "echo": { "delay": 0.08, "taps": 2, "feedback": 0.3 },
+  "layers": [
+    { "wave": "noise", "start": 0.0, "length": 0.30, "attack": 0.002, "release": 0.05, "decay": 0.06, "lowpass": 2400, "gain": 0.5 },
+    { "wave": "sine", "freq": [180, 90], "start": 0.0, "length": 0.25, "attack": 0.002, "release": 0.05, "decay": 0.08, "gain": 0.6 } ] }
+```
+| 필드 | 규칙 |
+|---|---|
+| `decay` (층) | 지수 감쇠 시간 상수 τ초 0.01..3.0 (attack 뒤 × e^(−t/τ)) |
+| `lowpass` (층) | 한 극 저역 통과 차단 Hz 50..8000 |
+| `echo` (소리) | `delay` 0.04..0.20초, `taps` 1..3, `feedback` 0..0.6 |
+| `pitch` (소리) | [최소, 최대] 0.5..2.0, 최소 ≤ 최대 — 재생마다 흔들림(PRESENTATION §9.3 "피치" 열, "—" = 쓰지 않음) |
+| 길이 | 층 끝(start + length)의 최대 + delay × taps ≤ **3.5초**(`MaxSoundSeconds`, 1.5 → 3.5) |
+
+**`music.json`**(DS-32에 더함):
+```json
+{ "version": 1,
+  "tracks": [ { "id": "bgm_moss_a", "bpm": 90, "beatsPerBar": 4, "bars": 32, "volume": 0.4,
+                "echo": { "delay": 0.12, "taps": 2, "feedback": 0.3 },
+                "voices": [ { "wave": "triangle", "gain": 0.5, "vibrato": [0.15, 5.0], "decay": 0.4, "lowpass": 3000, "notes": "A3/1 C4/1 …" } ] } ],
+  "playlists": [ { "id": "bgm_moss", "tracks": ["bgm_moss_a", "bgm_moss_b"] },
+                 { "id": "bgm_kiln", "tracks": ["bgm_kiln_a", "bgm_kiln_b"] } ] }
+```
+- 목소리 `vibrato` [깊이 반음 0..1, 빠르기 Hz 0.5..10], `decay`(음표마다 τ, 0..3), `lowpass`(Hz 50..8000). 곡 `echo`(소리와 같은 모양, 루프 이음매를 넘어 감아 붙임).
+- 한 바퀴 ≤ **120초**(`MaxLoopSeconds`, 32 → 120).
+- `playlists`(선택): id는 곡 id와 겹치지 않고(그래서 계획 세트를 채울 때 옛 곡 `bgm_moss`·`bgm_kiln`은 지운다), `tracks`는 1..4개의 있는 곡 id. **지역 곡 목록(P-66 AC-02)은 여기에 둔다** — `regions.json`의 `music`(DS-9)은 지금처럼 `bgm_moss`·`bgm_kiln`이고, 그 id가 곡이면 곡을, 곡 목록이면 목록을 튼다(AD-77, 콘텐츠 데이터 형식 변경 없음).
+
+**필수 목록**(`MediaValidator`, IC-20b):
+- 효과음: `LegacySounds` 11개(DS-32 지금 목록)가 모두 있거나, `SfxCatalogue` = PRESENTATION §9.3 표의 **78개**(표 순서: `sfx_step` … `sfx_ui_toast`)가 모두 있어야 한다. 카탈로그를 다 채우면 옛 `sfx_move`·`sfx_item`은 지워도 된다(이름 바꿈 → `sfx_step`·`sfx_pickup`). 061 전에는 Runtime이 없는 카탈로그 id를 레거시 소리로 대체한다(`SoundBoard.Resolve`).
+- 음악: `RequiredMusic(content)`(지역 `music`·`bossMusic` — 곡 또는 곡 목록). 계획 세트 = `bgm_title`, `bgm_moss_a`, `bgm_moss_b`, `bgm_kiln_a`, `bgm_kiln_b`, `bgm_boss_finale`, `bgm_victory` + 곡 목록 `bgm_moss`·`bgm_kiln` — 모두 있거나 모두 없음. 계획이 완전하면 길이 검사(마디 × 박 × 60 / bpm): `bgm_title`·지역 4곡 60~90초, `bgm_boss`·`bgm_boss_finale` 40~60초, `bgm_victory` 20~30초(P-66 AC-01). 계획 전에는 지금 `bgm_moss`·`bgm_kiln`(곡)이 그대로 쓰인다.
+- 미확인 아이템 종류에 따라 다른 소리를 쓰지 않는다(그대로, CONTENT §14).

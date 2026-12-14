@@ -25,7 +25,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-060",
   "title": "연출 WP2: 타격감(임팩트 훅·피격 번쩍임·파티클·흔들림·떠오르는 숫자·HP바·기절·광역 묶음·사운드 풀/피치)",
   "verification": [

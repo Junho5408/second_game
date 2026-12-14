@@ -5,7 +5,7 @@
     "No SPD-derived sprite"
   ],
   "agent": "content-designer",
-  "base_commit": null,
+  "base_commit": "bc94d3be68ddb5f3110f980541c1f7aafa89b284",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-064",
@@ -15,11 +15,15 @@
   "file_scope": [
     "Games/SpiritDepths/Unity/Assets/Game/Art/Resources/Art/fx.json"
   ],
-  "notes": [],
+  "notes": [
+    "fx.json: DS-33 fx set 14/14 (original art, temp generator not committed). verify_core 3557/3557 pass, check_meta OK, check_scope OK. PlayMode scan: only FlightTests.P31_TheOrbFallsBackToACodeOrb asserts an fx id absent, and it uses clipLessArt: true."
+  ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-065",
   "title": "아트 콘텐츠 B: 효과 스프라이트(상태이상·감정 아이콘·투사체·파티클·텔레포트/성장)",
   "verification": [

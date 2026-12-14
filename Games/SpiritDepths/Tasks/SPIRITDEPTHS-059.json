@@ -10,7 +10,7 @@
     "Review 058 W-1r: the 7 remaining ClipTests (P02_AC04, P03_AC02, P04_AC03, P05_AC03, P05_AC04, P06_AC01_AC02, P06_AC03), ScreenFadeTests and session-running FxKit tests end with the CODING_CONVENTION §4 rules-unchanged check (AssertRulesUnchanged / Fingerprint before = after)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "8da204e1cfa00a04b8d9007bdfea3ce83ca2ef9a",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-058"
@@ -27,7 +27,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-059",
   "title": "연출 WP1b: 입력 규칙 변경(밟아서 줍기·계단·적 클릭 추적 공격·이동 재개·휴식) Core 구현",
   "verification": [

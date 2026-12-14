@@ -739,5 +739,67 @@ namespace SpiritDepths.Tests.Query
             Assert.AreEqual(before, s.Fingerprint());
             Assert.AreEqual(now, s.World.Now);
         }
+
+        // ---- IC-19g Wilds (059, F-028 attack target order) ----
+
+        private static int[] Ids(IReadOnlyList<TargetCandidate> list)
+        {
+            var ids = new int[list.Count];
+            for (int i = 0; i < ids.Length; i++) ids[i] = list[i].CreatureId;
+            return ids;
+        }
+
+        /// <summary>R-3 (review 057): same distance, different hp% → the lower hp% first; same distance and hp% → creation
+        /// order; nearer before farther. The last aimed wild is not moved to the front (that is the aim default, not this list).</summary>
+        [Test]
+        public void IC19g_WildsAreOrderedByDistanceThenHpPctThenId()
+        {
+            ScenarioBuilder b = B().Room(9, 9);
+            b.Hero("sparknut", 1, 1, 1);
+            PutSpec far = Wild(b, 6, 6);           // distance 5
+            PutSpec fullA = Wild(b, 3, 1);         // distance 2, hp% 100
+            PutSpec half = Wild(b, 1, 3).Hp(8);    // distance 2, hp% 50
+            PutSpec fullB = Wild(b, 3, 3);         // distance 2, hp% 100, created after fullA
+            PutSpec near = Wild(b, 2, 2);          // distance 1
+            GameSession s = b.Build();
+            s.World.LastHeroTargetId = far.Id;     // internal setter (AD-21)
+            string before = s.Fingerprint();
+
+            IReadOnlyList<TargetCandidate> list = Targeting.Wilds(s.World);
+
+            CollectionAssert.AreEqual(new[] { near.Id, half.Id, fullA.Id, fullB.Id, far.Id }, Ids(list));
+            Assert.AreEqual(1, list[0].Distance);
+            Assert.AreEqual(50, list[1].HpPct);
+            Assert.AreEqual(new Pos(1, 3), list[1].Cell);
+            Assert.AreEqual(before, s.Fingerprint(), "read-only");
+        }
+
+        [Test]
+        public void IC19g_WildsHoldOnlyLivingWildsInPartyVision()
+        {
+            ScenarioBuilder b = B().Room(30, 1);
+            b.Hero("sparknut", 1, 1, 1);
+            b.Put("puddlit", 1, Side.Ally, 2, 1);
+            PutSpec seen = Wild(b, 4, 1);
+            PutSpec unseen = Wild(b, 30, 1);
+            GameSession s = b.Build();
+            Assert.IsFalse(s.World.IsPartyVisible(new Pos(30, 1)), "precondition: out of sight");
+
+            CollectionAssert.AreEqual(new[] { seen.Id }, Ids(Targeting.Wilds(s.World)));
+            Assert.IsFalse(Array.Exists(Ids(Targeting.Wilds(s.World)), id => id == unseen.Id));
+        }
+
+        [Test]
+        public void IC19g_WildsWithoutHeroOrWildsIsEmpty()
+        {
+            ScenarioBuilder b = B().Room(5, 5);
+            b.Hero("sparknut", 1, 1, 1);
+            GameSession s = b.Build();
+            Assert.AreEqual(0, Targeting.Wilds(s.World).Count, "no wild");
+
+            World blank = World.CreateBlank(Db, RuleSetFactory.CreateDefault(), 1, "sparknut");
+            Assert.AreEqual(0, Targeting.Wilds(blank).Count, "no hero or floor");
+            Assert.Throws<ArgumentNullException>(() => Targeting.Wilds(null));
+        }
     }
 }

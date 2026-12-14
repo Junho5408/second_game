@@ -264,6 +264,9 @@ namespace SpiritDepths.Tests.Util
             Assert.IsTrue(Enum.IsDefined(typeof(AutoStopReason), "RestFull"));
             Assert.IsTrue(Enum.IsDefined(typeof(AutoStopReason), "RestLimit"));
             Assert.IsTrue(Enum.IsDefined(typeof(AutoStopReason), "Interrupted"));
+            Assert.AreEqual(12, (int)AutoStopReason.TargetLost, "IC-19b (SPIRITDEPTHS-059)");
+            Assert.AreEqual(13, (int)AutoStopReason.AwakeWild, "IC-19b (SPIRITDEPTHS-059)");
+            Assert.AreEqual(11, (int)AutoStopReason.Interrupted, "8..11 unchanged by the IC-19b additions");
         }
     }
 }

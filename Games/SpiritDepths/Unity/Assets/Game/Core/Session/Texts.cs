@@ -22,7 +22,12 @@ namespace SpiritDepths.Core.Session
         /// <summary>Unknown attacker / cause.</summary>
         public const string Unknown = "알 수 없음";
 
-        /// <summary>One-line reason of a rejected command (F-024 AC-03). None → empty string.</summary>
+        /// <summary>CONTENT §16 "길이": a reject reason line fits one log line at every UI zoom — at most 27 characters
+        /// (<c>string.Length</c>, spaces and punctuation included; IC-19e).</summary>
+        public const int RejectMaxLength = 27;
+
+        /// <summary>One-line reason of a rejected command (F-024 AC-03). None → empty string. Every line is at most
+        /// <see cref="RejectMaxLength"/> characters (CONTENT §16 "길이", F-016 AC-17).</summary>
         public static string Reject(RejectReason r)
         {
             switch (r)
@@ -39,7 +44,7 @@ namespace SpiritDepths.Core.Session
                 case RejectReason.NothingHere: return "여기에는 아무것도 없다.";
                 case RejectReason.NotOnStairs: return "내려가는 계단 위가 아니다.";
                 case RejectReason.NoPath: return "그곳으로 가는 길을 모른다.";
-                case RejectReason.EnemyInSight: return "적이 보여서 쉴 수 없다.";
+                case RejectReason.EnemyInSight: return "적이 깨어 있거나 바로 옆에 있어서 쉴 수 없다."; // CONTENT §16.7 (F-016 AC-17)
                 case RejectReason.LearnPending: return "먼저 배울 기술을 정해야 한다.";
                 case RejectReason.ItemChoicePending: return "먼저 아이템의 대상을 골라야 한다.";
                 case RejectReason.RunEnded: return "모험은 이미 끝났다.";

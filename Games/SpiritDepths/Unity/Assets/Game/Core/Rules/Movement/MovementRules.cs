@@ -25,6 +25,9 @@ namespace SpiritDepths.Core.Rules.Movement
         /// <summary>Status removed by shallow water (R-003).</summary>
         private const string BurnId = "burn";
 
+        /// <summary>The creature is icebound (R-003/R-009 — it may not step, a basic attack is still allowed).</summary>
+        public static bool IsIcebound(Creature c) => c != null && c.HasStatus(IceboundId);
+
         /// <summary>
         /// R-003 checks for the hero's Move(d): outside / wall / hidden secret door → Blocked; a wild there → None (basic
         /// attack is allowed even when icebound); hero icebound → Icebound (empty cell or ally); icebound ally → Blocked.

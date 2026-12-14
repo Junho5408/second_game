@@ -384,6 +384,8 @@ namespace SpiritDepths.Core.Session
                 case AutoStopReason.Arrived: return "목적지에 도착했다.";
                 case AutoStopReason.RestFull: return "충분히 쉬었다.";
                 case AutoStopReason.RestLimit: return "오래 쉬어서 일어났다.";
+                case AutoStopReason.TargetLost: return "노리던 정령을 놓쳐서 멈췄다.";        // CONTENT §16.7 (R-031 ③)
+                case AutoStopReason.AwakeWild: return "깨어 있는 야생 정령이 보여서 일어났다."; // CONTENT §16.7 (R-010)
                 default: return "멈췄다.";
             }
         }

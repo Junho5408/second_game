@@ -344,12 +344,23 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 app.ProcessFrame(InputFrame.Key(GameKey.Escape), 0f);
             }
 
-            // On the stairs: own-cell click and Enter both descend.
+            // 059 (F-028 click rule 4, rewritten — was "the click walks onto the stairs and stays"): a stairs click is
+            // Travel(cell, descend) and goes down on arrival.
+            Command stairs = MapClick(new Pos(6, 3), w);
+            Assert.AreEqual(CommandKind.Travel, stairs.Kind);
+            Assert.IsTrue(stairs.ThenDescend, "stairs click → Travel(cell, descend)");
             app.ProcessFrame(InputFrame.Click(new Pos(6, 3)), 0f);
             for (int i = 0; i < 20 && app.Services.Host.Session.State == SessionState.AutoActive; i++) app.ProcessFrame(InputFrame.Empty, 1f);
-            Assert.AreEqual(new Pos(6, 3), w.Hero.Pos);
-            Assert.AreEqual(CommandKind.Descend, MapClick(new Pos(6, 3), w).Kind);
-            Assert.AreEqual(CommandKind.Descend, Map(GameKey.Enter, w).Kind);
+            Assert.AreEqual(2, w.Floor.Number, "arrived and went down");
+
+            // On the stairs: own-cell click and Enter both descend.
+            var on = new ScenarioBuilder(AppRig.Db(app));
+            on.RoomKnown(8, 4);
+            on.Stairs(6, 3);
+            on.Hero("sparknut", 1, 6, 3);
+            World w2 = AppRig.Attach(app, on).World;
+            Assert.AreEqual(CommandKind.Descend, MapClick(new Pos(6, 3), w2).Kind);
+            Assert.AreEqual(CommandKind.Descend, Map(GameKey.Enter, w2).Kind);
         }
 
         /// <summary>F-027 2: the window actions (bag, party, log, examine — default I·P·L·E·X) and Esc / right click open windows;

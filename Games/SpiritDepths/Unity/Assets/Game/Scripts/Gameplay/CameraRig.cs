@@ -1,3 +1,4 @@
+using SpiritDepths.Core.Util;
 using SpiritDepths.Runtime.Fx;
 using SpiritDepths.Runtime.Systems;
 using UnityEngine;
@@ -13,6 +14,11 @@ namespace SpiritDepths.Runtime.Gameplay
     /// 1 s after the target jumped ≥ 4 cells in one frame k = <see cref="TeleportK"/> = 6/s) and sticks to it when less than half a
     /// screen pixel is left — no overshoot. The camera transform gets <see cref="Position"/> rounded to whole screen pixels (P-07
     /// AC-03). A screen size change snaps in that frame.</para>
+    /// <para><b>Looking</b> (059, P-57 / F-028 "카메라"): <see cref="LookAt"/> (Tab / danger tag on a target whose cell is not wholly
+    /// inside the safe area — <see cref="CellInSafeArea"/>) moves the target there with k = <see cref="LookK"/>; while
+    /// <see cref="Looking"/> <see cref="Follow"/> leaves the target alone. <see cref="ReturnToHero"/> (the next command goes to Core)
+    /// ends it and the following <see cref="Follow"/> targets the hero with k = <see cref="ReturnK"/> until the camera got there (P-65
+    /// return curve). A snap (new floor, AttachHost) also ends it.</para>
     /// </summary>
     public sealed class CameraRig
     {
@@ -34,6 +40,7 @@ namespace SpiritDepths.Runtime.Gameplay
         private float _k = FollowK;
         private float _slowLeft;
         private Vector2 _focus;
+        private bool _returning;
 
         public CameraRig(Camera camera)
         {
@@ -83,8 +90,49 @@ namespace SpiritDepths.Runtime.Gameplay
         }
 
         /// <summary>Every frame (step 6): the target becomes the camera centre that puts <paramref name="heroSpriteCenter"/> (world
-        /// units) at the safe-area centre (P-07).</summary>
-        public void Follow(Vector2 heroSpriteCenter) => SetTarget(heroSpriteCenter, FollowK);
+        /// units) at the safe-area centre (P-07). While <see cref="Looking"/> nothing changes; after <see cref="ReturnToHero"/> the
+        /// speed is <see cref="ReturnK"/> until the camera reached the hero.</summary>
+        public void Follow(Vector2 heroSpriteCenter)
+        {
+            if (Looking) return;
+            SetTarget(heroSpriteCenter, _returning ? ReturnK : FollowK);
+        }
+
+        /// <summary>059: a look (Tab / danger tag, P-57; 068 drag-look) holds the target away from the hero.</summary>
+        public bool Looking { get; private set; }
+
+        /// <summary>059 (P-57): <see cref="Looking"/> = true and the target puts <paramref name="focus"/> (world units) at the
+        /// safe-area centre with speed <paramref name="k"/>. Callers use it only when the cell is not <see cref="CellInSafeArea"/>.</summary>
+        public void LookAt(Vector2 focus, float k = LookK)
+        {
+            Looking = true;
+            _returning = false;
+            SetTarget(focus, k);
+        }
+
+        /// <summary>059 (P-65 return): ends a look; the next <see cref="Follow"/> moves to the hero with k = <see cref="ReturnK"/>. Not
+        /// looking → nothing changes.</summary>
+        public void ReturnToHero()
+        {
+            if (!Looking) return;
+            Looking = false;
+            _returning = true;
+        }
+
+        /// <summary>
+        /// 059 (F-028 "카메라"): the whole cell lies inside the board safe area (<see cref="SafeArea"/>, GUI pixels) at the camera's
+        /// current position. Cells under the log / party panel / guide column count as inside (they are not cut out of the safe area).
+        /// No screen yet → true (nothing to move).
+        /// </summary>
+        public bool CellInSafeArea(Pos cell)
+        {
+            if (_screenW <= 0 || _screenH <= 0 || !_hasTarget) return true;
+            Vector2 topLeft = GuiPointOf(new Vector2(cell.X, -cell.Y), Position);
+            Vector2 bottomRight = GuiPointOf(new Vector2(cell.X + 1, -cell.Y - 1), Position);
+            const float eps = 1e-3f;
+            return topLeft.x >= _safe.xMin - eps && topLeft.y >= _safe.yMin - eps &&
+                   bottomRight.x <= _safe.xMax + eps && bottomRight.y <= _safe.yMax + eps;
+        }
 
         /// <summary>Puts <paramref name="focus"/> at the safe-area centre with follow speed <paramref name="k"/>. No edge clamp. The first
         /// target snaps; a jump of ≥ 4 cells in one frame uses <see cref="TeleportK"/> for 1 s.</summary>
@@ -111,6 +159,8 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>Jumps to <paramref name="focus"/> at the safe-area centre now (new floor, AttachHost, screen size).</summary>
         public void Snap(Vector2 focus)
         {
+            Looking = false;
+            _returning = false;
             _snapNext = true;
             SetTarget(focus, FollowK);
         }
@@ -133,6 +183,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 float unit = BoardView.CellPixels * Zoom;
                 if ((Target - Position).magnitude * unit < 0.5f) Position = Target;
                 if (_slowLeft > 0f) _slowLeft -= dt;
+                if (_returning && Position == Target) _returning = false;
             }
             Write();
         }

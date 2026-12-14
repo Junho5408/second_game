@@ -195,6 +195,9 @@ namespace SpiritDepths.Tests.PlayMode.Board
             app.ProcessFrame(InputFrame.None, 0.01f);
             Assert.AreEqual(shown + 1, board.NumbersShown, "the number at 0.10 s");
             Assert.AreEqual(new Pos(5, 2), board.LastNumberCell, "on the target's cell");
+            // Review 058 W-1r: play out (the buffered D attacks again) and compare with the same commands straight to Core.
+            for (int i = 0; i < 200 && (app.IsPlaying || app.Services.Router.Buffer.HasValue); i++) app.ProcessFrame(InputFrame.None, 0.05f);
+            AssertRulesUnchanged(s, db => Duel(db, 0, 5), AppRig.Db(app), Command.Move(Dir.E, true), Command.Move(Dir.E, true));
         }
 
         /// <summary>P-03 AC-04 (F-027 AC-05 for an attack clip): the bag key ends the playback on that frame (Busy false) and the
@@ -259,13 +262,17 @@ namespace SpiritDepths.Tests.PlayMode.Board
         public void P02_AC04_ClipsFollowTheEventOrder()
         {
             GameApp app = AppRig.Boot();
-            var b = new ScenarioBuilder(AppRig.Db(app));
-            b.RoomKnown(11, 3);
-            b.Hero("sparknut", 5, 2, 2);
-            b.Put("clodpup", 1, Side.Wild, 4, 2).Ai(WildAiState.Hunting).Next(0.5);
-            b.Put("frostcap", 1, Side.Wild, 10, 2).Ai(WildAiState.Hunting).Next(0.75);
-            b.Roll(1, 100, 1, 100, 1, 100, 1, 100);
-            GameSession s = AppRig.Attach(app, b);
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(11, 3);
+                b.Hero("sparknut", 5, 2, 2);
+                b.Put("clodpup", 1, Side.Wild, 4, 2).Ai(WildAiState.Hunting).Next(0.5);
+                b.Put("frostcap", 1, Side.Wild, 10, 2).Ai(WildAiState.Hunting).Next(0.75);
+                b.Roll(1, 100, 1, 100, 1, 100, 1, 100);
+                return b;
+            }
+            GameSession s = AppRig.Attach(app, Scenario(AppRig.Db(app)));
             var kinds = new List<string>();
             app.Services.Player.ClipStarted += c =>
             {
@@ -275,6 +282,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(new Pos(3, 2), s.World.Hero.Pos, "premise: the hero moved");
             for (int i = 0; i < 100 && app.IsPlaying; i++) app.ProcessFrame(InputFrame.None, 0.01f);
             Assert.AreEqual(new[] { "move", "melee", "move" }, kinds.ToArray(), "move, attack, move — in order");
+            AssertRulesUnchanged(s, Scenario, AppRig.Db(app), Command.Move(Dir.E, true));   // review 058 W-1r
         }
 
         /// <summary>P-04 AC-03: a skill key on cooldown → one sfx_reject, no bump.</summary>
@@ -286,6 +294,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             b.RoomKnown(6, 3);
             b.Hero("sparknut", 5, 1, 2).Moves("spark_flick", "cinder_nip", "hearth_glow").Cooldown("hearth_glow", 50);
             GameSession s = AppRig.Attach(app, b);
+            string before = s.Fingerprint();
             int rejects = app.Services.Sound.PlayCount("sfx_reject");
             int bumps = app.Services.Board.BumpsStarted;
             app.ProcessFrame(InputFrame.Key(GameKey.Alpha3), 0f);
@@ -293,6 +302,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(rejects + 1, app.Services.Sound.PlayCount("sfx_reject"), "one reject sound");
             Assert.AreEqual(bumps, app.Services.Board.BumpsStarted, "no bump");
             Assert.AreEqual(GameTime.Zero, s.World.Now);
+            Assert.AreEqual(before, s.Fingerprint(), "review 058 W-1r: the rejected skill and its playback changed no rule state");
         }
 
         /// <summary>P-05 AC-01: a step west faces left from the clip's first frame; walking north keeps it.</summary>
@@ -379,12 +389,14 @@ namespace SpiritDepths.Tests.PlayMode.Board
             b.RoomKnown(11, 7).Floor(5);
             b.Hero("hearthtail", 8, 5, 4);
             PutSpec boss = b.Put("moundmother", 1, Side.Wild, 5, 2).Hp(91).Ai(WildAiState.Sleeping).Next(100);
-            AppRig.Attach(app, b);
+            GameSession s = AppRig.Attach(app, b);
+            string before = s.Fingerprint();
             app.ProcessFrame(InputFrame.None, 0.1f);
             Assert.IsTrue(app.Services.Board.IsCreatureShown(boss.Id), "premise: the boss is shown");
             app.Services.Board.SetFacing(boss.Id, true);
             Assert.AreEqual(true, app.Services.Board.IsFacingLeft(boss.Id));
             Assert.AreEqual(false, app.Services.Board.IsFlipped(boss.Id), "not flipped");
+            Assert.AreEqual(before, s.Fingerprint(), "review 058 W-1r: facing changed no rule state");
         }
 
         /// <summary>P-05 AC-04: wilds start facing by id — even right, odd left (id 4 right, id 5 left).</summary>
@@ -398,6 +410,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             var ids = new List<PutSpec>();
             for (int i = 0; i < 4; i++) ids.Add(b.Put("clodpup", 1, Side.Wild, 4 + i, 2).Ai(WildAiState.Sleeping).Next(100));
             GameSession s = AppRig.Attach(app, b);
+            string before = s.Fingerprint();
             app.ProcessFrame(InputFrame.None, 0.1f);
             bool sawFour = false, sawFive = false;
             foreach (PutSpec p in ids)
@@ -409,6 +422,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             }
             Assert.IsTrue(sawFour && sawFive, "premise: ids 4 and 5 are shown wilds");
             Assert.AreEqual(false, app.Services.Board.IsFacingLeft(s.World.Hero.Id), "the hero faces right");
+            Assert.AreEqual(before, s.Fingerprint(), "review 058 W-1r: the start facing changed no rule state");
         }
 
         private static GameSession IdleRoom(GameApp app, int creatures)
@@ -427,6 +441,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
         {
             GameApp app = AppRig.Boot();
             GameSession s = IdleRoom(app, 2);
+            string before = s.Fingerprint();
             var ids = new List<int>();
             foreach (Creature c in s.World.Creatures) ids.Add(c.Id);
             Assert.AreEqual(2, ids.Count);
@@ -448,6 +463,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 Assert.Less(changed, 2, "both changed on frame " + f);
             }
             for (int i = 0; i < 2; i++) Assert.AreEqual(60, oneFrames[i], 2, "frame 1 for 0.5 s per 2 s cycle (id " + ids[i] + ")");
+            Assert.AreEqual(before, s.Fingerprint(), "review 058 W-1r: 4 s of idle frames changed no rule state");
         }
 
         /// <summary>P-06 AC-03: with 8 creatures (ids 1–8) no frame changes 4 or more idle frames at once.</summary>
@@ -456,6 +472,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
         {
             GameApp app = AppRig.Boot();
             GameSession s = IdleRoom(app, 8);
+            string before = s.Fingerprint();
             var ids = new List<int>();
             foreach (Creature c in s.World.Creatures) ids.Add(c.Id);
             Assert.AreEqual(8, ids.Count);
@@ -475,6 +492,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 }
                 Assert.Less(changed, 4, "frame " + f);
             }
+            Assert.AreEqual(before, s.Fingerprint(), "review 058 W-1r: 4 s of idle frames changed no rule state");
         }
     }
 }

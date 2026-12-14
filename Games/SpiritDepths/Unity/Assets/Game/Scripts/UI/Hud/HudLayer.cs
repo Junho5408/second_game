@@ -139,7 +139,7 @@ namespace SpiritDepths.Runtime.UI
             _items.Add(UiItems.Button(UiNames.HudBtnMenu, r[UiNames.HudBtnMenu], MenuText, UiStyles.BarButton, () => Open(WindowId.EscMenu),
                 free && Registered(WindowId.EscMenu)));
 
-            _items.Add(UiItems.Button(UiNames.HudLog, r[UiNames.HudLog], HudTexts.LogText(session, UiLayout.HudLogLines, _s.Router?.LastSilentReject), UiStyles.Log,
+            _items.Add(UiItems.Button(UiNames.HudLog, r[UiNames.HudLog], HudTexts.LogText(session, UiLayout.HudLogLines, _s.Notices), UiStyles.Log,
                 () => Open(WindowId.Log), free));
         }
 

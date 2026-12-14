@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Testing;
@@ -119,6 +120,14 @@ namespace SpiritDepths.Tests.PlayMode.Screens
                 app.ProcessFrame(InputFrame.None, 0f);
                 Assert.AreEqual(c0 + 2, AppRig.Commands(app), "the HUD button works at alpha 0.4");
             }
+            // Review 058 W-1r (CODING_CONVENTION §4): the same commands straight to Core give the same state.
+            var bare = new ScenarioBuilder(AppRig.Db(app));
+            bare.RoomKnown(9, 3);
+            bare.Hero("sparknut", 5, 1, 2);
+            GameSession core = bare.Build();
+            core.Submit(Command.Move(Dir.E, true));
+            if (wait != null) core.Submit(Command.Wait());
+            Assert.AreEqual(core.Fingerprint(), s.Fingerprint(), "the fader changed no rule");
         }
 
         /// <summary>P-01 AC-05: the title's records panel opens on the same frame with no fade.</summary>
@@ -141,7 +150,8 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             var b = new ScenarioBuilder(AppRig.Db(app));
             b.RoomKnown(6, 3);
             b.Hero("sparknut", 5, 1, 2);
-            AppRig.Attach(app, b);
+            GameSession s = AppRig.Attach(app, b);
+            string before = s.Fingerprint();
             ScreenFlow flow = Flow(app);
             flow.ShowResult();
             app.Services.Ui.Refresh();
@@ -154,6 +164,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual(ScreenId.Title, flow.Current);
             Assert.AreEqual(1, changes.Count, "one screen change");
             Assert.AreEqual(1f, changes[0].alpha, 1e-4f, "AC-03: on the black frame");
+            Assert.AreEqual(before, s.Fingerprint(), "review 058 W-1r: the screen change changed no rule state");
         }
 
         /// <summary>P-01 AC-03 (review 058 R-5): result → starter ("다시 하기", 0.30 / 0 / 0.40) changes the screen only on the
@@ -166,7 +177,8 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             var b = new ScenarioBuilder(AppRig.Db(app));
             b.RoomKnown(6, 3);
             b.Hero("sparknut", 5, 1, 2);
-            AppRig.Attach(app, b);
+            GameSession s = AppRig.Attach(app, b);
+            string before = s.Fingerprint();
             ScreenFlow flow = Flow(app);
             flow.ShowResult();
             app.Services.Ui.Refresh();
@@ -181,6 +193,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual(1f, changes[0].alpha, 1e-4f, "changed on the black frame");
             app.ProcessFrame(InputFrame.None, 0.20f);
             Assert.AreEqual(0.25f, app.Services.Fader.Alpha, 0.02f, "fading in over 0.40 s");
+            Assert.AreEqual(before, s.Fingerprint(), "review 058 W-1r: the screen change changed no rule state");
         }
 
         /// <summary>P-01 AC-03 (review 058 R-5): game → title ("저장하고 타이틀로", 0.30 / 0.10 / 0.80) changes on the black frame.</summary>
@@ -192,7 +205,8 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             var b = new ScenarioBuilder(AppRig.Db(app));
             b.RoomKnown(6, 3);
             b.Hero("sparknut", 5, 1, 2);
-            AppRig.Attach(app, b);
+            GameSession s = AppRig.Attach(app, b);
+            string before = s.Fingerprint();
             ScreenFlow flow = Flow(app);
             Assert.AreEqual(ScreenId.Game, flow.Current);
             app.ProcessFrame(InputFrame.Key(GameKey.Escape), 0f);
@@ -208,6 +222,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual(1f, changes[0].alpha, 1e-4f, "changed on the black frame");
             app.ProcessFrame(InputFrame.None, 0.09f);
             Assert.AreEqual(1f, app.Services.Fader.Alpha, 1e-4f, "held black 0.10 s");
+            Assert.AreEqual(before, s.Fingerprint(), "review 058 W-1r: the screen change changed no rule state");
         }
 
         /// <summary>Review 057 N-1: on the title (no session) the settings window takes ↓/↑, ← → and Enter, and Esc closes it.</summary>

@@ -108,8 +108,9 @@ namespace SpiritDepths.Runtime.Systems
             s.Player.Tick(dt);
             // 5. the input-ready moment: Continue, the buffered input or a hold-walk repeat.
             s.Router.AfterPlayback(frame);
-            // 6. board, camera, sound, UI.
+            // 6. board, attack target + its marker (059), camera, sound, UI.
             s.Board.Tick(dt);
+            UpdateTargetMarker();
             UpdateCamera(dt, false);
             s.Sound.Tick(dt);
             s.Ui.Refresh();
@@ -298,6 +299,25 @@ namespace SpiritDepths.Runtime.Systems
             AppServices s = Services;
             SessionSettings settings = s.Host?.Profile?.Settings;
             if (settings != null) AppSettings.Apply(s, settings);
+        }
+
+        /// <summary>
+        /// Frame step 6 (059, F-028 "보드 표시"): the attack target follows the world of now and the board marker follows its picture.
+        /// Hidden while an aim / examine cursor or another modal window is open, a stage (cards, defeat, victory) plays, the fader
+        /// covers the screen, the run ended or the game screen is not shown.
+        /// </summary>
+        private void UpdateTargetMarker()
+        {
+            AppServices s = Services;
+            GameSession session = s.Host?.Session;
+            World w = session?.World;
+            s.Router.Target.Refresh(w);
+            bool onGame = session != null && (!(s.Screens is SpiritDepths.Runtime.UI.ScreenFlow flow) || flow.Current == SpiritDepths.Runtime.UI.ScreenId.Game);
+            bool hidden = !onGame || session.State == SessionState.RunEnded ||
+                          (s.Windows != null && s.Windows.AnyModalOpen) ||
+                          (s.Player != null && s.Player.StageActive) ||
+                          (s.Fader != null && s.Fader.Alpha >= 0.5f);
+            s.Board.SetTargetMarker(s.Router.Target.Id, hidden);
         }
 
         /// <summary>Frame step 6 camera: screen size → snap on a new floor (or when asked), else follow the hero's sprite centre → Tick.</summary>

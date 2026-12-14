@@ -211,6 +211,8 @@ namespace SpiritDepths.Tests.PlayMode.Systems
         {
             GameApp app = AppRig.Boot();
             AppServices s = app.Services;
+            GameSession running = s.Host?.Session;   // review 058 W-1r: a session the boot started (temporary entry) keeps its state
+            string before = running?.Fingerprint();
             KeyMap keys = KeyMap.Default().Assign(KeyAction.Log, 0, GameKey.K);
             Settings x = Settings.Default
                 .WithBasics(30, 40, true, false)
@@ -224,6 +226,7 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             Assert.IsFalse(s.Router.HoldToWalk);
             Assert.AreEqual(1, s.Camera.ZoomOffset);
             Assert.AreEqual(GameKey.K, s.Keys.Get(KeyAction.Log, 0));
+            if (running != null) Assert.AreEqual(before, running.Fingerprint(), "applying settings changed no rule state");
         }
     }
 }

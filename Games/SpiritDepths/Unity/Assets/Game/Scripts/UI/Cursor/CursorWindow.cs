@@ -129,12 +129,14 @@ namespace SpiritDepths.Runtime.UI
 
         // ------------------------------------------------------------------ starting
 
-        /// <summary>Aims move slot 1..3 (F-022). False (nothing changes) when the move needs no aim or cannot be used now.</summary>
-        public bool BeginAim(int slot)
+        /// <summary>Aims move slot 1..3 (F-022). False (nothing changes) when the move needs no aim or cannot be used now.
+        /// <paramref name="preferredId"/> (059, F-028 "조준·집중과 같은 대상"): when that creature is one of the move's candidates
+        /// (<c>Targeting.ForMove</c>) it is the first target, else the F-022 default (<c>Ordered[0]</c>).</summary>
+        public bool BeginAim(int slot, int? preferredId = null)
         {
             World w = Ctx.World;
             if (!Ctx.AwaitingCommand || w?.Hero == null || !NeedsAim(w, slot)) return false;
-            Begin(CursorMode.Aim, slot);
+            Begin(CursorMode.Aim, slot, preferredId);
             return true;
         }
 
@@ -152,12 +154,12 @@ namespace SpiritDepths.Runtime.UI
             Ctx.AwaitingCommand && Ctx.World?.Hero != null && bagSlot >= 0 && bagSlot < Bag.Slots && Ctx.World.Bag[bagSlot] != null;
 
         /// <summary>
-        /// The focus cursor (party window 집중, F-009). IC-21 signature: <paramref name="preferredId"/> is the 059 preferred target
-        /// (F-028); 058 callers pass null and the first candidate is the hero's last target as before.
+        /// The focus cursor (party window 집중, F-009). <paramref name="preferredId"/> (059, F-028): a visible wild with that id is the
+        /// first candidate; otherwise (null, not visible) the hero's last target as before.
         /// </summary>
         public void BeginFocus(int? preferredId = null)
         {
-            if (Ctx.AwaitingCommand && Ctx.World?.Hero != null) Begin(CursorMode.Focus, -1);
+            if (Ctx.AwaitingCommand && Ctx.World?.Hero != null) Begin(CursorMode.Focus, -1, preferredId);
         }
 
         /// <summary>The move in <paramref name="slot"/> is targeted (melee, bolt, beam, ally, burst) and ready now.</summary>
@@ -171,7 +173,7 @@ namespace SpiritDepths.Runtime.UI
             return m.Shape != MoveShape.Self && m.Shape != MoveShape.Summon;
         }
 
-        private void Begin(CursorMode mode, int slot)
+        private void Begin(CursorMode mode, int slot, int? preferredId = null)
         {
             World w = Ctx.World;
             Mode = mode;
@@ -190,10 +192,10 @@ namespace SpiritDepths.Runtime.UI
                 case CursorMode.Focus:
                 {
                     List<Creature> wilds = VisibleWilds(w);
-                    int? last = w.LastHeroTargetId;
+                    int? first = preferredId.HasValue && wilds.Exists(c => c.Id == preferredId.Value) ? preferredId : w.LastHeroTargetId;
                     for (int i = 0; i < wilds.Count; i++)
                     {
-                        if (last.HasValue && wilds[i].Id == last.Value) _candidates.Insert(0, wilds[i].Pos);
+                        if (first.HasValue && wilds[i].Id == first.Value) _candidates.Insert(0, wilds[i].Pos);
                         else _candidates.Add(wilds[i].Pos);
                     }
                     break;
@@ -201,7 +203,12 @@ namespace SpiritDepths.Runtime.UI
             }
             if (list != null)
             {
-                for (int i = 0; i < list.Ordered.Count; i++) _candidates.Add(list.Ordered[i].Cell);
+                for (int i = 0; i < list.Ordered.Count; i++)
+                {
+                    // 059: the preferred target (the attack target) first when it is a candidate of this list.
+                    if (preferredId.HasValue && list.Ordered[i].CreatureId == preferredId.Value) _candidates.Insert(0, list.Ordered[i].Cell);
+                    else _candidates.Add(list.Ordered[i].Cell);
+                }
                 if (list.Ordered.Count == 0 && list.Fallback.HasValue) start = list.Fallback.Value;
             }
             if (_candidates.Count > 0) start = _candidates[0];
@@ -239,7 +246,7 @@ namespace SpiritDepths.Runtime.UI
                 if (Ctx.S.Player != null && !Ctx.S.Player.InputReady) return false;
                 for (int slot = 1; slot <= 3; slot++)
                 {
-                    if (keys.Pressed(f, SkillAction(slot))) return BeginAim(slot);   // not targeted → false: the router sends it
+                    if (keys.Pressed(f, SkillAction(slot))) return BeginAim(slot, PreferredTarget());   // not targeted → false: the router sends it
                 }
                 return false;
             }
@@ -257,7 +264,7 @@ namespace SpiritDepths.Runtime.UI
                     else
                     {
                         Cancel();
-                        if (!BeginAim(slot)) return false;   // a self move: the router sends it
+                        if (!BeginAim(slot, PreferredTarget())) return false;   // a self move: the router sends it
                     }
                     return true;
                 }
@@ -293,13 +300,23 @@ namespace SpiritDepths.Runtime.UI
             return true;   // modal while choosing
         }
 
+        /// <summary>The router's attack target now (F-028 "조준·집중과 같은 대상", 059); no router → null.</summary>
+        private int? PreferredTarget()
+        {
+            InputRouter router = Ctx.S.Router;
+            if (router == null) return null;
+            router.Target.Refresh(Ctx.World);
+            return router.Target.Id;
+        }
+
         /// <summary>The key action of move slot 1..3.</summary>
         public static KeyAction SkillAction(int slot) => slot == 1 ? KeyAction.Skill1 : slot == 2 ? KeyAction.Skill2 : KeyAction.Skill3;
 
         /// <summary>
         /// A skill key or skill button at the input-ready moment (IC-21d <c>Execute</c>, AD-60 ①): a targeted move starts aiming (true);
         /// a self / summon move is sent at once through <see cref="WindowContext.Submit"/> (true when accepted; a rejection shows its
-        /// reason line, false). Not awaiting a command → false. <paramref name="preferredId"/> is 059's preferred target (ignored in 058).
+        /// reason line, false). Not awaiting a command → false. <paramref name="preferredId"/> is the attack target (059, see
+        /// <see cref="BeginAim"/>).
         /// </summary>
         public bool TrySkill(int slot, int? preferredId = null)
         {
@@ -307,7 +324,7 @@ namespace SpiritDepths.Runtime.UI
             if (!Ctx.AwaitingCommand || w?.Hero == null) return false;
             if (NeedsAim(w, slot))
             {
-                Begin(CursorMode.Aim, slot);
+                Begin(CursorMode.Aim, slot, preferredId);
                 return true;
             }
             StepResult r = Ctx.Submit(Command.UseMove(slot));
@@ -524,6 +541,7 @@ namespace SpiritDepths.Runtime.UI
                 case CursorMode.Focus: what = "집중  ·  " + WindowTexts.CursorFocusHint; break;
                 default: what = "살펴보기  ·  " + WindowTexts.CursorInfoHint; break;
             }
+            what = Keys.Format(what);   // 059: {키:…} from the key table in use (F-027 5)
             string target = TargetLine(w);
             string red = _message ?? (!Valid ? (Mode == CursorMode.Throw ? WindowTexts.CursorOutOfRange : Mode == CursorMode.Focus || Mode == CursorMode.Ribbon ? WindowTexts.CursorNoWild : WindowTexts.CursorNoCandidate) : null);
             return what + "\n" + target + (red != null ? "  —  " + red : string.Empty);

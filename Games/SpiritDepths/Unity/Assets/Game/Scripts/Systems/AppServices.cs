@@ -65,6 +65,10 @@ namespace SpiritDepths.Runtime.Systems
         /// <summary>The key table in use (IC-21e). AppSettings.Apply sets it from the profile; tests may replace it. Never null after boot.</summary>
         public KeyMap Keys { get; set; }
 
+        /// <summary>The Runtime line in the log's place (IC-21d, 059): reject reasons, the icebound-ally line, the stairs hint.
+        /// Never null.</summary>
+        public NoticeBoard Notices { get; } = new NoticeBoard();
+
         /// <summary>The input router (IC-21d).</summary>
         public InputRouter Router { get; internal set; }
 

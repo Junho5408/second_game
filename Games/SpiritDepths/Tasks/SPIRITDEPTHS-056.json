@@ -14,7 +14,8 @@
     "Games/SpiritDepths/Docs/design/PRESENTATION_SPECS.md"
   ],
   "notes": [
-    "PRESENTATION_SPECS.md 작성: P-01~P-66(WP1~WP6b, QW 표시), §9 효과음(49개 Core 이벤트 전부 + 카탈로그 81개 id), §10 음악 8곡, §11 오리지널 그림 방향·콘텐츠 목록, 부록 A 94개 항목 대응, §14.2 다른 문서 영향"
+    "PRESENTATION_SPECS.md 작성: P-01~P-66(WP1~WP6b, QW 표시), §9 효과음(49개 Core 이벤트 전부 + 카탈로그 81개 id), §10 음악 8곡, §11 오리지널 그림 방향·콘텐츠 목록, 부록 A 94개 항목 대응, §14.2 다른 문서 영향",
+    "정정: 효과음 카탈로그 id는 78개"
   ],
   "priority": "high",
   "result": {},

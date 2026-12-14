@@ -2,7 +2,8 @@
   "acceptance_criteria": [
     "Every changed rule AC has a Core test failing without it",
     "Save compatibility: old saves load or the version bump is handled per DATA_STRUCTURE",
-    "Full Sim category green; balance report deltas listed"
+    "Full Sim category green; balance report deltas listed",
+    "F-016 AC-17: Rest reject text is exactly \"적이 깨어 있거나 바로 옆에 있어서 쉴 수 없다.\" (Core/Session/Texts.cs) and every RejectReason text is at most 27 characters (Core test)"
   ],
   "agent": "developer",
   "base_commit": null,

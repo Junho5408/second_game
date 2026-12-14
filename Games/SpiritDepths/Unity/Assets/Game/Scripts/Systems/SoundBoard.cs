@@ -35,8 +35,8 @@ namespace SpiritDepths.Runtime.Systems
     }
 
     /// <summary>
-    /// Sound (ARCHITECTURE §5/§9, IC-18 → IC-21f). The only creator of AudioSources: <see cref="Voices"/> effect sources and one music
-    /// source. It only listens: volume 0, no audio device, missing data or a synthesis failure change nothing in the rules (F-024
+    /// Sound (ARCHITECTURE §5/§9, IC-18 → IC-21f). The only creator of AudioSources: <see cref="Voices"/> effect sources and
+    /// <see cref="MusicSources"/> music sources (062: A and B for crossfades, bound to <see cref="Music"/>'s logical tracks). It only listens: volume 0, no audio device, missing data or a synthesis failure change nothing in the rules (F-024
     /// AC-06) — failures become one warning and silence. Clips are synthesised on first use (Core <see cref="Synth"/>) and destroyed in
     /// <see cref="Destroy"/>.
     /// <para>060 (P-18): effects are requested with <see cref="Play"/> (cues from <see cref="SfxTable"/>, sent by the clip player at
@@ -60,9 +60,22 @@ namespace SpiritDepths.Runtime.Systems
         /// <summary>Requests kept in <see cref="Requests"/>.</summary>
         public const int RequestHistory = 256;
 
+        /// <summary>062 (IC-21l ⑤): two music sources (crossfade A·B).</summary>
+        public const int MusicSources = 2;
+
+        /// <summary>P-26: a source further than this from its track's logical position is moved to it (IC-21f W-10).</summary>
+        public const float ResyncSeconds = 0.10f;
+
+        /// <summary>P-26: <c>sfx_descend_deep</c> ducks the music to 0.40 for 2.50 s.</summary>
+        public const string DuckSfx = "sfx_descend_deep";
+        public const float DuckGain = 0.40f, DuckSeconds = 2.50f;
+
         private readonly AudioSource[] _voices = new AudioSource[Voices];
         private readonly Voice[] _voiceState = new Voice[Voices];
-        private readonly AudioSource _music;
+        private readonly AudioSource[] _music = new AudioSource[MusicSources];
+        private readonly MusicDirector.Voice[] _bound = new MusicDirector.Voice[MusicSources];
+        private readonly string[] _boundTrack = new string[MusicSources];
+        private bool _prewarming;
         private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>(StringComparer.Ordinal);
         private readonly HashSet<string> _failed = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _requests = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -79,6 +92,7 @@ namespace SpiritDepths.Runtime.Systems
         public SoundBoard(GameObject host, AudioLibrary library)
         {
             Library = library ?? AudioLibrary.Parse(null, null);
+            Music = new MusicDirector(Library, () => Clock);
             for (int i = 0; i < Voices; i++) _voiceState[i] = new Voice();
             if (host == null) return;
             try
@@ -88,15 +102,18 @@ namespace SpiritDepths.Runtime.Systems
                     _voices[i] = host.AddComponent<AudioSource>();
                     _voices[i].playOnAwake = false;
                 }
-                _music = host.AddComponent<AudioSource>();
-                _music.playOnAwake = false;
-                _music.loop = true;
+                for (int i = 0; i < MusicSources; i++)
+                {
+                    _music[i] = host.AddComponent<AudioSource>();
+                    _music[i].playOnAwake = false;
+                    _music[i].loop = true;
+                }
             }
             catch (Exception e)
             {
                 Warn("audio sources unavailable: " + e.Message);
                 for (int i = 0; i < Voices; i++) _voices[i] = null;
-                _music = null;
+                for (int i = 0; i < MusicSources; i++) _music[i] = null;
             }
         }
 
@@ -126,8 +143,15 @@ namespace SpiritDepths.Runtime.Systems
         /// <summary>True after <see cref="ForceUnavailable"/> (tests: "no output device").</summary>
         public bool Unavailable { get; private set; }
 
-        /// <summary>The music id currently requested (null = none).</summary>
-        public string CurrentMusic { get; private set; }
+        /// <summary>062 (IC-21f): the P-26 music transitions (logical). Never null.</summary>
+        public MusicDirector Music { get; }
+
+        /// <summary>062: music AudioClips are synthesised at all (AppOptions.MusicSynthesis — PlayMode tests turn it off unless they
+        /// check synthesis; the logical music is the same either way, §1.10).</summary>
+        public bool SynthesizeMusic { get; set; } = true;
+
+        /// <summary>062 (IC-21l ⑥): tracks synthesised outside <see cref="Prewarm"/> (needed by a source before they were ready).</summary>
+        public int LateRenders { get; private set; }
 
         /// <summary>Logical clock (§1.10): Σ dt of <see cref="Tick"/>, added first thing in Tick.</summary>
         public double Clock { get; private set; }
@@ -139,7 +163,7 @@ namespace SpiritDepths.Runtime.Systems
         public void ForceUnavailable()
         {
             Unavailable = true;
-            if (_music != null) _music.Stop();
+            StopMusicSources();
         }
 
         /// <summary>0..100 each (Profile settings). Output volume = (value / 100)² (P-18 4).</summary>
@@ -149,7 +173,6 @@ namespace SpiritDepths.Runtime.Systems
             SfxVolume = Mathf.Clamp(sfx, 0, 100);
             _bgmVolume = Curve(BgmVolume);
             _sfxVolume = Curve(SfxVolume);
-            if (_music != null) _music.volume = _bgmVolume;
         }
 
         /// <summary>P-18 4: (value / 100)² — 80 → 0.64, 50 → 0.25.</summary>
@@ -178,12 +201,16 @@ namespace SpiritDepths.Runtime.Systems
         /// <summary>Effect plays actually started on an AudioSource (audible: volume &gt; 0, device available, clip synthesised).</summary>
         public int OneShots { get; private set; }
 
-        /// <summary>Effect AudioSources (P-18 / IC-21l ⑤: <see cref="Voices"/> plus the music source).</summary>
+        /// <summary>AudioSources (IC-21l ⑤: <see cref="Voices"/> plus the <see cref="MusicSources"/> music sources).</summary>
         public int SourceCount
         {
             get
             {
-                int n = _music != null ? 1 : 0;
+                int n = 0;
+                for (int i = 0; i < MusicSources; i++)
+                {
+                    if (_music[i] != null) n++;
+                }
                 for (int i = 0; i < Voices; i++)
                 {
                     if (_voices[i] != null) n++;
@@ -261,51 +288,37 @@ namespace SpiritDepths.Runtime.Systems
             Fire(cue);
         }
 
-        /// <summary>Music only since 060 (effects go through <see cref="Play"/>): a FloorEntered switches to the region music.</summary>
-        public void OnEvent(GameEvent e, World world)
+        /// <summary>
+        /// 062 (IC-21f "곡 합성 시점"): synthesises the AudioClips of these tracks or playlists now (already there → nothing). Callers:
+        /// GameApp.Boot (<c>bgm_title</c>) and the floor / continue card's black moment only. No sources, no device or synthesis off →
+        /// nothing.
+        /// </summary>
+        public void Prewarm(IEnumerable<string> trackIds)
         {
-            if (e is FloorEnteredEvent fe && world != null)
-            {
-                string music = MusicFor(world, fe.IsBoss, fe.RegionId);
-                if (music != null) PlayMusic(music);   // no music id → keep what plays (review L3)
-            }
-        }
-
-        /// <summary>Region music (boss floors: the boss track); null when there is none — callers then keep the current music.</summary>
-        public static string MusicFor(World world, bool boss, string regionId)
-        {
-            if (world == null) return null;
-            if (boss) return world.Content.BossMusicId;
-            if (regionId != null && world.Content.TryGetRegion(regionId, out var region)) return region.MusicId;
-            return null;
-        }
-
-        /// <summary>Loops the track (null stops explicitly; event-driven changes never pass null). Same id again → keeps playing.</summary>
-        public void PlayMusic(string trackId)
-        {
-            if (string.Equals(trackId, CurrentMusic, StringComparison.Ordinal)) return;
-            CurrentMusic = trackId;
-            if (_music == null) return;
+            if (trackIds == null || !CanSynthesizeMusic) return;
+            _prewarming = true;
             try
             {
-                _music.Stop();
-                if (trackId == null || Unavailable) return;
-                AudioClip clip = Clip(trackId, true);
-                if (clip == null) return;
-                _music.clip = clip;
-                _music.volume = _bgmVolume;
-                _music.Play();
+                foreach (string id in trackIds)
+                {
+                    foreach (string track in Music.TracksOf(id)) Clip(track, true);
+                }
             }
-            catch (Exception ex)
+            finally
             {
-                Warn("music failed: " + ex.Message);
+                _prewarming = false;
             }
         }
 
-        /// <summary>Frame step 6: <see cref="Clock"/> += dt, then the delayed effects that are due.</summary>
+        private bool CanSynthesizeMusic => SynthesizeMusic && !Unavailable && _music[0] != null;
+
+        /// <summary>Frame step 6: <see cref="Clock"/> += dt → <see cref="Music"/>.Tick → the music sources follow it → the delayed
+        /// effects that are due.</summary>
         public void Tick(float dt)
         {
             if (dt > 0f && !float.IsInfinity(dt)) Clock += dt;
+            Music.Tick(dt > 0f && !float.IsInfinity(dt) ? dt : 0f);
+            SyncMusicSources();
             for (int i = 0; i < _delayed.Count; i++)
             {
                 if (_delayed[i].Due > Clock + 1e-6) continue;
@@ -320,7 +333,7 @@ namespace SpiritDepths.Runtime.Systems
         {
             try
             {
-                if (_music != null) _music.Stop();
+                StopMusicSources();
                 foreach (AudioSource v in _voices)
                 {
                     if (v != null) v.Stop();
@@ -337,11 +350,100 @@ namespace SpiritDepths.Runtime.Systems
             _clips.Clear();
         }
 
+        /// <summary>
+        /// IC-21f W-10: source A/B follow the logical current / outgoing track — a bound source keeps its voice; a single track loops
+        /// (<c>loop = true</c>), a playlist's track does not and is switched to the next track at the logical track end with
+        /// <c>timeSamples</c> = the overflow; a source more than <see cref="ResyncSeconds"/> from the logical position is moved to it
+        /// (its position is only read). Volume = f × d × (BgmVolume/100)².
+        /// </summary>
+        private void SyncMusicSources()
+        {
+            if (_music[0] == null) return;
+            MusicDirector.Voice cur = Music.Current, old = Music.Outgoing;
+            try
+            {
+                for (int i = 0; i < MusicSources; i++)
+                {
+                    if (_bound[i] != null && !ReferenceEquals(_bound[i], cur) && !ReferenceEquals(_bound[i], old)) Unbind(i);
+                }
+                if (Unavailable || !SynthesizeMusic) return;
+                Bind(cur);
+                Bind(old);
+                for (int i = 0; i < MusicSources; i++)
+                {
+                    MusicDirector.Voice v = _bound[i];
+                    AudioSource src = _music[i];
+                    if (v == null || src == null) continue;
+                    if (!string.Equals(_boundTrack[i], v.Track, StringComparison.Ordinal)) Start(i, v);
+                    src.volume = Mathf.Clamp01(v.F * Music.DuckGain * _bgmVolume);
+                    AudioClip clip = src.clip;
+                    if (clip == null || clip.frequency <= 0) continue;
+                    double at = src.timeSamples / (double)clip.frequency;
+                    if (Math.Abs(at - v.Position) > ResyncSeconds) src.timeSamples = SampleOf(v.Position, clip);
+                }
+            }
+            catch (Exception ex)
+            {
+                Warn("music failed: " + ex.Message);
+            }
+        }
+
+        private void Bind(MusicDirector.Voice v)
+        {
+            if (v == null) return;
+            int free = -1;
+            for (int i = 0; i < MusicSources; i++)
+            {
+                if (ReferenceEquals(_bound[i], v)) return;
+                if (_bound[i] == null && free < 0) free = i;
+            }
+            if (free < 0) return;
+            _bound[free] = v;
+            _boundTrack[free] = null;
+        }
+
+        private void Start(int i, MusicDirector.Voice v)
+        {
+            AudioSource src = _music[i];
+            _boundTrack[i] = v.Track;
+            src.Stop();
+            AudioClip clip = Clip(v.Track, true);
+            if (clip == null) return;
+            src.clip = clip;
+            src.loop = !v.Playlist;
+            src.timeSamples = SampleOf(v.Position, clip);
+            src.Play();
+        }
+
+        private static int SampleOf(double seconds, AudioClip clip)
+        {
+            int n = (int)Math.Round(seconds * clip.frequency);
+            return n < 0 ? 0 : clip.samples > 0 && n >= clip.samples ? clip.samples - 1 : n;
+        }
+
+        private void Unbind(int i)
+        {
+            _bound[i] = null;
+            _boundTrack[i] = null;
+            if (_music[i] != null) _music[i].Stop();
+        }
+
+        private void StopMusicSources()
+        {
+            for (int i = 0; i < MusicSources; i++)
+            {
+                _bound[i] = null;
+                _boundTrack[i] = null;
+                if (_music[i] != null) _music[i].Stop();
+            }
+        }
+
         private void Fire(SfxCue cue)
         {
             if (_lastAt.TryGetValue(cue.Id, out double last) && Clock - last < DedupeSeconds - 1e-6) return;
             _lastAt[cue.Id] = Clock;
             _requests[cue.Id] = PlayCount(cue.Id) + 1;
+            if (cue.Id == DuckSfx) Music.Duck(DuckGain, DuckSeconds);   // P-26: logical, whatever the volume or data
             string played = Resolve(cue.Id);
             SoundRecipe recipe = null;
             if (played != null) Library.TryGetSound(played, out recipe);
@@ -405,6 +507,11 @@ namespace SpiritDepths.Runtime.Systems
                 if (music)
                 {
                     if (!Library.TryGetTrack(id, out MusicTrack t)) return Fail(id, null);
+                    if (!_prewarming)
+                    {
+                        LateRenders++;
+                        Debug.LogWarning("[SoundBoard] music '" + id + "' synthesised late (not prewarmed)");
+                    }
                     samples = Synth.RenderLoop(t);
                 }
                 else

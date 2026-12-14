@@ -99,8 +99,24 @@ namespace SpiritDepths.Runtime.UI
                 toast.ClickThrough = true;   // P-60 / F-021 AC-07: a click under the toast reaches the board (review 057 R-22r)
                 _items.Add(toast);
             }
-            UiItems.AddAll(into, _items);
+            UiItems.AddAllFaded(into, _items, Alpha * Mathf.Clamp01(_ctx.S.HudAlpha));
         }
+
+        /// <summary>P-28 (062): the toast's alpha now — in 0.20 s OutQuad, out 0.20 s InQuad, both inside its 6 s; none → 0.</summary>
+        public float Alpha => _shownAt < 0f || _queue.Count == 0 ? 0f : AlphaAt(_ctx.Now - _shownAt);
+
+        /// <summary>The P-28 alpha <paramref name="t"/> s after a toast appeared.</summary>
+        public static float AlphaAt(float t)
+        {
+            if (t < 0f || t >= Seconds) return 0f;
+            if (t < FadeSeconds) return Fx.Ease.Apply(Fx.EaseKind.OutQuad, t / FadeSeconds);
+            float left = Seconds - t;
+            if (left < FadeSeconds) return 1f - Fx.Ease.Apply(Fx.EaseKind.InQuad, 1f - left / FadeSeconds);
+            return 1f;
+        }
+
+        /// <summary>P-28: the fade in / out time.</summary>
+        public const float FadeSeconds = 0.20f;
 
         /// <summary>The guide's text from the content (guides.json) with every <c>{키:동작}</c> filled from the key table in use
         /// (<c>Services.Keys.Format</c>, F-027 5, 059), or the id.</summary>

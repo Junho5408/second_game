@@ -189,6 +189,21 @@ namespace SpiritDepths.Runtime.Gameplay
             return _sprites.Library.TryGet(BaseKey(a), out PixelSprite s) ? s : null;
         }
 
+        /// <summary>
+        /// 062 (P-24 phase 2): the boss picture switches to its phase picture at the clip's 0.30 s (the end-of-step sync sets the
+        /// world's phase anyway). Not shown → nothing.
+        /// </summary>
+        public void SetBossPhase(int creatureId, int phase)
+        {
+            if (_actors.TryGetValue(creatureId, out Actor a)) a.Phase = phase;
+        }
+
+        /// <summary>062 (tests): the phase whose picture a shown creature is drawn with (0 = not a boss / not shown).</summary>
+        public int ShownPhase(int creatureId) => _actors.TryGetValue(creatureId, out Actor a) && a.Boss ? Math.Max(1, a.Phase) : 0;
+
+        /// <summary>062 (tests): the sprite key of a shown creature's idle picture (phase picture included); not shown → null.</summary>
+        public string ShownPictureKey(int creatureId) => _actors.TryGetValue(creatureId, out Actor a) && a.SpeciesId != null ? BaseKey(a) : null;
+
         private string BaseKey(Actor a) =>
             a.Boss && a.Phase >= 2 && _sprites.Has(SpriteKeys.CreaturePhase2(a.SpeciesId)) ? SpriteKeys.CreaturePhase2(a.SpeciesId) : SpriteKeys.Creature(a.SpeciesId);
 

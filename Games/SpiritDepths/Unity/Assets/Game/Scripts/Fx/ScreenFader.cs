@@ -34,7 +34,7 @@ namespace SpiritDepths.Runtime.Fx
         private Phase _phase;
         private float _time, _seconds, _hold, _inSeconds;
         private bool _thenIn;
-        private Action _atBlack;
+        private Action _atBlack, _atFadeIn;
         private Texture2D _tex;
         private Sprite _sprite;
 
@@ -57,7 +57,7 @@ namespace SpiritDepths.Runtime.Fx
         public void SetBlack()
         {
             _phase = Phase.Idle;
-            _atBlack = null;
+            _atBlack = _atFadeIn = null;
             Alpha = 1f;
         }
 
@@ -65,7 +65,7 @@ namespace SpiritDepths.Runtime.Fx
         public void Clear()
         {
             _phase = Phase.Idle;
-            _atBlack = null;
+            _atBlack = _atFadeIn = null;
             Alpha = 0f;
         }
 
@@ -74,7 +74,7 @@ namespace SpiritDepths.Runtime.Fx
         public bool FadeOut(float seconds, Action atBlack)
         {
             if (Busy) return false;
-            BeginOut(seconds, atBlack, false, 0f, 0f);
+            BeginOut(seconds, atBlack, false, 0f, 0f, null);
             return true;
         }
 
@@ -82,6 +82,7 @@ namespace SpiritDepths.Runtime.Fx
         public bool FadeIn(float seconds)
         {
             if (Busy) return false;
+            _atFadeIn = null;
             BeginIn(seconds);
             return true;
         }
@@ -93,10 +94,18 @@ namespace SpiritDepths.Runtime.Fx
         /// <para><paramref name="holdSeconds"/> is an optional extension of the IC-21b signature for the P-01 "검은 채 유지" column
         /// (reported in the 058 completion report).</para>
         /// </summary>
-        public bool Transition(float outSeconds, Action atBlack, float inSeconds, float holdSeconds = 0f)
+        public bool Transition(float outSeconds, Action atBlack, float inSeconds, float holdSeconds = 0f) =>
+            Transition(outSeconds, atBlack, inSeconds, holdSeconds, null);
+
+        /// <summary>
+        /// <see cref="Transition(float, Action, float, float)"/> + <paramref name="atFadeIn"/>, run once on the frame the fade-in
+        /// starts (after the hold) — 062: the P-26 title music ("타이틀 밝아짐 시작에 bgm_title 페이드인 1.0") and the P-27 toast out.
+        /// A cleared or replaced transition drops it.
+        /// </summary>
+        public bool Transition(float outSeconds, Action atBlack, float inSeconds, float holdSeconds, Action atFadeIn)
         {
             if (Busy) return false;
-            BeginOut(outSeconds, atBlack, true, holdSeconds, inSeconds);
+            BeginOut(outSeconds, atBlack, true, holdSeconds, inSeconds, atFadeIn);
             return true;
         }
 
@@ -120,7 +129,10 @@ namespace SpiritDepths.Runtime.Fx
                     {
                         // The time past the hold already counts for the fade-in (the black frame itself stays fully black).
                         float over = _time - _hold;
+                        Action fadeIn = _atFadeIn;
+                        _atFadeIn = null;
                         BeginIn(_inSeconds);
+                        fadeIn?.Invoke();
                         if (_phase == Phase.In && over > 0f) Tick(over);
                     }
                     break;
@@ -163,9 +175,10 @@ namespace SpiritDepths.Runtime.Fx
             _tex = null;
         }
 
-        private void BeginOut(float seconds, Action atBlack, bool thenIn, float hold, float inSeconds)
+        private void BeginOut(float seconds, Action atBlack, bool thenIn, float hold, float inSeconds, Action atFadeIn)
         {
             _atBlack = atBlack;
+            _atFadeIn = atFadeIn;
             _thenIn = thenIn;
             _hold = hold > 0f ? hold : 0f;
             _inSeconds = inSeconds > 0f ? inSeconds : 0f;

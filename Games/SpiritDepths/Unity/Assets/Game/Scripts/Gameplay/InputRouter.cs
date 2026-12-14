@@ -106,7 +106,19 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <see cref="OnSubmitted"/> as the issued command (review 057 N-8) — that is the stop of the running command, not a new one.</summary>
         public Command AutoCommand { get; private set; }
 
+        /// <summary>A stage clip that blocks input, the stage banner (P-22 bellcrab defeat) or a floor card that is not a player stage yet
+        /// (the entry card before its arrival step plays — 062).</summary>
         private bool StageBlocks
+        {
+            get
+            {
+                if (PlayerStageBlocks) return true;
+                if (_s.Banner != null && _s.Banner.BlocksInput) return true;
+                return _s.Transitions != null && _s.Transitions.CardActive && !_s.Transitions.Done;
+            }
+        }
+
+        private bool PlayerStageBlocks
         {
             get
             {
@@ -154,7 +166,8 @@ namespace SpiritDepths.Runtime.Gameplay
             // a. a stage that blocks input: only its own input.
             if (StageBlocks)
             {
-                _s.Player.Stage.HandleInput(frame);
+                if (PlayerStageBlocks) _s.Player.Stage.HandleInput(frame);
+                else if (_s.Transitions != null && _s.Transitions.CardActive) _s.Transitions.HandleInput(frame);
                 DropIfAny(BufferDrop.ScreenChange);
                 Walker.Stop();
                 return PressUse.Consumed;
@@ -473,6 +486,9 @@ namespace SpiritDepths.Runtime.Gameplay
             // 060 (§1.5): a screen change ends every overlay effect and the screen flash.
             _s.Board?.ClearOverlays();
             _s.Flash?.Clear();
+            // 062: the banners end and the scheduled music request is cancelled (P-24 AC-06 — "화면 전환이 시작").
+            _s.Banner?.Clear();
+            _s.Sound?.Music.CancelScheduled();
             Target.Forget();
             Resume.Clear();
             _s.Notices.Clear();
@@ -568,7 +584,7 @@ namespace SpiritDepths.Runtime.Gameplay
             Buffer.Drop(BufferDrop.WindowKey);
             Walker.Stop();
             _s.Player?.FinishAll();
-            // 062: Banner.EndNow() here.
+            _s.Banner?.EndNow();   // 062 (P-22): the window path removes a boss banner (no out) and a queued one never shows
             GameSession session = _s.Host?.Session;
             if (session != null && (session.State == SessionState.AwaitingLearnChoice || session.State == SessionState.AwaitingItemChoice))
                 return;   // only the choice window opens (ChoiceAllowed is true now — it opens at this frame's Refresh)

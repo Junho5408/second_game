@@ -34,11 +34,30 @@ namespace SpiritDepths.Runtime.Gameplay
     /// <item>Consecutive faints — with their <c>CreatureRemoved(Fainted)</c> and the overlay events between them — are one 0.30 s
     /// Blocking "faint" clip (P-15 AC-04), when one of them is shown.</item>
     /// </list>
+    /// 062 rules (P-20, P-23, P-24, P-25, IC-21c rules 4·5):
+    /// <list type="bullet">
+    /// <item>The first Sleeping → awake <c>AiStateChanged</c> of a boss (alive after the step) is a Blocking "boss_wake" 0.40 s clip;
+    /// <c>BossPhaseChanged</c> a Blocking "boss_phase" 0.60 s clip; a defeated boss's faint (with its removal and
+    /// <c>BossDefeated</c>) a Blocking "boss_defeat" 1.00 s clip.</item>
+    /// <item><c>FloorEntered</c> is a Stage "floor" clip; <c>RunEnded(Defeat)</c> a Stage "defeat" clip; <c>RunEnded(Victory)</c> a
+    /// Stage "victory" clip (the bellcrab defeat banner is inside it). Stage clips are played by the player's Stage host
+    /// (TransitionDirector).</item>
+    /// </list>
     /// Every event lands in exactly one clip, in step order.
     /// </summary>
     public static class ClipPlanner
     {
         public const float MeleeSeconds = 0.20f, MeleeImpact = 0.10f, FaintSeconds = 0.30f;
+
+        /// <summary>P-24 blocking boss clips (062).</summary>
+        public const float BossWakeSeconds = 0.40f, BossPhaseSeconds = 0.60f, BossDefeatSeconds = 1.00f;
+
+        /// <summary>062: a boss's first wake — Sleeping → not Sleeping of a creature that is a boss in <paramref name="w"/> (P-24, F-029 5).</summary>
+        public static bool IsBossWake(GameEvent e, World w) =>
+            e is AiStateChangedEvent ai && ai.From == WildAiState.Sleeping && ai.To != WildAiState.Sleeping && w?.Get(ai.Id) is Creature c && c.IsBoss;
+
+        /// <summary>062: the Stage clip kinds.</summary>
+        public static bool IsStage(string kind) => kind == "floor" || kind == "defeat" || kind == "victory";
 
         /// <summary>§1.9 timings (060): cast, flight / ring, finish.</summary>
         public const float BoltCast = 0.08f, BoltEnd = 0.08f, FlightMin = 0.06f, FlightMax = 0.30f, CellsPerSecond = 12f;
@@ -121,13 +140,17 @@ namespace SpiritDepths.Runtime.Gameplay
             var targets = new HashSet<int>();
             Builder faint = null;
             var faintCells = new Dictionary<int, Pos>();
+            var bossDown = new HashSet<int>();
+            Builder bossDefeat = null;
             for (int i = 0; i < r.Events.Count; i++)
             {
                 if (r.Events[i] is CreatureFaintedEvent cf && !faintCells.ContainsKey(cf.Id)) faintCells[cf.Id] = cf.Cell;
+                if (r.Events[i] is BossDefeatedEvent bd) bossDown.Add(bd.BossId);
             }
 
             void Close()
             {
+                bossDefeat = null;
                 move = null;
                 moved.Clear();
                 attack = null;
@@ -147,6 +170,68 @@ namespace SpiritDepths.Runtime.Gameplay
                 GameEvent e = events[i];
                 switch (e)
                 {
+                    // ---- 062: boss moments (P-24) and stages (P-20, P-23, P-25)
+                    case CreatureFaintedEvent bf when bossDown.Contains(bf.Id):
+                        Close();
+                        bossDefeat = new Builder(ClipClass.Blocking, "boss_defeat", BossDefeatSeconds, -1f) { UserId = bf.Id };
+                        bossDefeat.Events.Add(e);
+                        clips.Add(bossDefeat);
+                        break;
+
+                    case CreatureRemovedEvent rb when bossDefeat != null && rb.Id == bossDefeat.UserId:
+                        bossDefeat.Events.Add(e);
+                        break;
+
+                    case BossDefeatedEvent bd:
+                        if (bossDefeat != null && bossDefeat.UserId == bd.BossId)
+                        {
+                            bossDefeat.Events.Add(e);
+                            break;
+                        }
+                        Close();
+                        bossDefeat = new Builder(ClipClass.Blocking, "boss_defeat", BossDefeatSeconds, -1f) { UserId = bd.BossId };
+                        bossDefeat.Events.Add(e);
+                        clips.Add(bossDefeat);
+                        break;
+
+                    case AiStateChangedEvent _ when IsBossWake(e, w):
+                    {
+                        Close();
+                        var wake = new Builder(ClipClass.Blocking, "boss_wake", BossWakeSeconds, -1f);
+                        wake.Events.Add(e);
+                        clips.Add(wake);
+                        break;
+                    }
+
+                    case BossPhaseChangedEvent _:
+                    {
+                        Close();
+                        var phase = new Builder(ClipClass.Blocking, "boss_phase", BossPhaseSeconds, -1f);
+                        phase.Events.Add(e);
+                        clips.Add(phase);
+                        break;
+                    }
+
+                    case FloorEnteredEvent _:
+                    {
+                        Close();
+                        var floor = new Builder(ClipClass.Stage, "floor", 0f, -1f);
+                        floor.Events.Add(e);
+                        clips.Add(floor);
+                        break;
+                    }
+
+                    case RunEndedEvent re:
+                    {
+                        Close();
+                        bool stage = re.Result == RunResult.Defeat || re.Result == RunResult.Victory;
+                        var end = new Builder(stage ? ClipClass.Stage : ClipClass.Blocking,
+                            re.Result == RunResult.Defeat ? "defeat" : re.Result == RunResult.Victory ? "victory" : "instant", 0f, -1f);
+                        end.Events.Add(e);
+                        clips.Add(end);
+                        break;
+                    }
+
                     case CreatureMovedEvent m when m.How == MoveKind.Step || m.How == MoveKind.Swap:
                         attack = null;
                         targets.Clear();

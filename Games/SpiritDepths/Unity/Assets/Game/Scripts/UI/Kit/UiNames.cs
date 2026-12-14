@@ -79,6 +79,12 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>The result card behind the seven lines (P14 addition).</summary>
         public const string ResultPanel = "result-panel";
 
+        /// <summary>062 (P-23): the result card's title "모험 기록".</summary>
+        public const string ResultHeading = "result-heading";
+
+        /// <summary>062 (P-25): the victory screen, its record board and its lines ("victory-line-0" … "-5").</summary>
+        public const string ScreenVictory = "screen-victory", VictoryBoard = "victory-board", VictoryLine = "victory-line-";
+
         // ---- full log window (IC-18 log-full; close button P14 addition) ----
         public const string LogFull = "log-full";
         public const string BtnLogClose = "btn-log-close";

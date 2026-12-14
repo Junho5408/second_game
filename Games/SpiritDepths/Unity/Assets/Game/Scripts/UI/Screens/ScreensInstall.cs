@@ -9,7 +9,8 @@ namespace SpiritDepths.Runtime.Systems
         /// P14 screens install (IC-18, AD-23, AD-32): marker "screens", the code-built skin, the screen flow
         /// (<see cref="AppServices.Screens"/> — Boot then shows the title instead of the temporary entry), the screen and HUD
         /// layers, the full log window (<see cref="WindowId.Log"/>), placeholder-aware icons, ShotTour scenes
-        /// title / starter / game / result.
+        /// title / starter / game / result. 062: the <see cref="TransitionDirector"/> (<see cref="AppServices.Transitions"/>, the
+        /// player's stage host, layer 895) and the <see cref="VictoryScreen"/>.
         /// </summary>
         static partial void InstallScreens(AppServices s)
         {
@@ -21,6 +22,11 @@ namespace SpiritDepths.Runtime.Systems
             s.Ui.Register(new StarterScreen(s, flow));
             s.Ui.Register(new GameScreen(s, flow));
             s.Ui.Register(new ResultScreen(s, flow));
+            s.Ui.Register(new VictoryScreen(s, flow));
+            var director = new TransitionDirector(s, flow);
+            s.Transitions = director;
+            if (s.Player != null) s.Player.Stage = director;
+            s.Ui.Register(director);
             s.Ui.Register(new HudLayer(s, flow));
             s.Windows.Register(new LogWindow(s));
             if (s.Sprites != null) s.Ui.IconSource = new IconResolver(s.Sprites, () => s.Content).Resolve;

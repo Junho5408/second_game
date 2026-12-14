@@ -74,8 +74,14 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             WinRig.Ctx(app).EscMenu.QuitAction = () => quits++;
             WinRig.Key(app, GameKey.Escape);
             WinRig.Key(app, GameKey.Alpha4);
-            Assert.AreEqual(1, quits);
-            Assert.IsTrue(store.HasRun);
+            Assert.IsTrue(store.HasRun, "saved on the pressed frame (P-27)");
+            Assert.AreEqual(0, quits, "P-27 AC-02: the quit waits for the 0.40 s fade");
+            app.ProcessFrame(InputFrame.None, 0.2f);
+            Assert.AreEqual(0, quits);
+            app.ProcessFrame(InputFrame.None, 0.2f);
+            Assert.AreEqual(1, quits, "P-27 AC-02: one quit request after 0.40 s");
+            app.ProcessFrame(InputFrame.None, 0.2f);
+            Assert.AreEqual(1, quits, "once");
             Assert.AreEqual(SaveSlotStatus.Resumable, app.Services.Host.SaveStatus);
         }
 

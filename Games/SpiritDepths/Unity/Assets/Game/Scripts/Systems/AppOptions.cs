@@ -24,6 +24,10 @@ namespace SpiritDepths.Runtime.Systems
         /// not depend on which optional pictures (DS-33 sets such as the creature clips) the shipped art has (062).</summary>
         public PixelArtLibrary Art;
 
+        /// <summary>062: synthesise music AudioClips (SoundBoard.SynthesizeMusic). Full tracks take 0.1–0.4 s each, so
+        /// <see cref="ForTests"/> turns it off (the logical music — §1.10 — is the same); tests of synthesis turn it on.</summary>
+        public bool MusicSynthesis = true;
+
         /// <summary>false → Update() does nothing; the test drives frames with <see cref="GameApp.ProcessFrame"/>.</summary>
         public bool AutoUpdate = true;
 
@@ -42,13 +46,14 @@ namespace SpiritDepths.Runtime.Systems
             ShotDirectory = ShotTour.ParseArgument(Environment.GetCommandLineArgs()),
         };
 
-        /// <summary>store null → new MemorySaveStore(); AutoUpdate = false; Seed = 1; ShotDirectory = null.</summary>
+        /// <summary>store null → new MemorySaveStore(); AutoUpdate = false; Seed = 1; ShotDirectory = null; MusicSynthesis = false (062).</summary>
         public static AppOptions ForTests(ISaveStore store = null) => new AppOptions
         {
             Store = store ?? new MemorySaveStore(),
             AutoUpdate = false,
             Seed = 1,
             ShotDirectory = null,
+            MusicSynthesis = false,
         };
     }
 }

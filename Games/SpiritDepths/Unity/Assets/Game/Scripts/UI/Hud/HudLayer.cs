@@ -55,7 +55,8 @@ namespace SpiritDepths.Runtime.UI
 
         public int Order => 200;
 
-        public bool Visible => _flow.Current == ScreenId.Game && _s.Host?.Session != null && _s.ContentErrors.Count == 0;
+        /// <summary>Game screen with a run; 062: not while the P-23 HUD alpha (<c>AppServices.HudAlpha</c>) is 0.</summary>
+        public bool Visible => _flow.Current == ScreenId.Game && _s.Host?.Session != null && _s.ContentErrors.Count == 0 && _s.HudAlpha > 0f;
 
         /// <summary>Times the item list was rebuilt (tests: unchanged state → no rebuild).</summary>
         public int Rebuilds { get; private set; }
@@ -71,7 +72,7 @@ namespace SpiritDepths.Runtime.UI
                 Make(session, screenWidth, screenHeight);
                 Rebuilds++;
             }
-            UiItems.AddAll(into, _items);
+            UiItems.AddAllFaded(into, _items, _s.HudAlpha);
         }
 
         /// <summary>

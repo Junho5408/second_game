@@ -61,6 +61,9 @@ namespace SpiritDepths.Runtime.Systems
         /// cursor hint column, busy indicator — F-021 AC-07).</summary>
         public bool ClickThrough;
 
+        /// <summary>062: a shallow copy (a faded copy of a cached item — HUD alpha, toast fades).</summary>
+        public UiItem Copy() => (UiItem)MemberwiseClone();
+
         public override string ToString() => Kind + " " + (Name ?? "-") + " \"" + Text + "\" " + Rect;
     }
 }

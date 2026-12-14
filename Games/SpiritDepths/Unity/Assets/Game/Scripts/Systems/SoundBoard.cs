@@ -282,7 +282,7 @@ namespace SpiritDepths.Runtime.Systems
             }
             if (cue.Delay > 0f)
             {
-                _delayed.Add(new Delayed { Cue = cue, Due = Clock + cue.Delay });
+                _delayed.Add(new Delayed { Cue = cue, Due = double.NaN });   // resolved in this frame's Tick (062: clip time 0 = this frame)
                 return;
             }
             Fire(cue);
@@ -321,6 +321,9 @@ namespace SpiritDepths.Runtime.Systems
             SyncMusicSources();
             for (int i = 0; i < _delayed.Count; i++)
             {
+                // 062: a delay counts from the end of the frame that asked for it (the frame's own Tick is the clip's 0 s), so a cue
+                // with delay d asked in frame N plays in the frame whose clock is N's + d (P-24 "0.30초 sfx_boss_slain").
+                if (double.IsNaN(_delayed[i].Due)) _delayed[i].Due = Clock + _delayed[i].Cue.Delay;
                 if (_delayed[i].Due > Clock + 1e-6) continue;
                 SfxCue cue = _delayed[i].Cue;
                 _delayed.RemoveAt(i--);
@@ -425,7 +428,25 @@ namespace SpiritDepths.Runtime.Systems
         {
             _bound[i] = null;
             _boundTrack[i] = null;
-            if (_music[i] != null) _music[i].Stop();
+            if (_music[i] == null) return;
+            _music[i].Stop();
+            _music[i].clip = null;
+        }
+
+        /// <summary>062 (tests): the track each music source was started with (its clip is that track's), in source order; an idle
+        /// source → null. Independent of an audio device (<c>AudioSource.isPlaying</c> is not).</summary>
+        public IReadOnlyList<string> MusicSourceTracks
+        {
+            get
+            {
+                var list = new string[MusicSources];
+                for (int i = 0; i < MusicSources; i++)
+                {
+                    AudioSource src = _music[i];
+                    list[i] = src != null && src.clip != null && _bound[i] != null ? _boundTrack[i] : null;
+                }
+                return list;
+            }
         }
 
         private void StopMusicSources()
@@ -553,7 +574,7 @@ namespace SpiritDepths.Runtime.Systems
             public int Serial;
         }
 
-        private struct Delayed
+        private sealed class Delayed
         {
             public SfxCue Cue;
             public double Due;

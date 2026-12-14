@@ -58,7 +58,7 @@ namespace SpiritDepths.Runtime.UI
             {
                 if (_flashFrom < 0f) return false;
                 float t = _ctx.Now - _flashFrom;
-                if (t < 0f || t >= FlashSeconds) return false;
+                if (t < 0f || t + 1e-4f >= FlashSeconds) return false;
                 return ((int)(t / BlinkSeconds + 1e-4f)) % 2 == 0;
             }
         }
@@ -82,7 +82,7 @@ namespace SpiritDepths.Runtime.UI
             {
                 if (_shakeFrom < 0f) return 0;
                 float t = _ctx.Now - _shakeFrom;
-                if (t < 0f || t >= ShakeSeconds) return 0;
+                if (t < 0f || t + 1e-4f >= ShakeSeconds) return 0;
                 return ((int)(t / ShakeStep)) % 2 == 0 ? 1 : -1;
             }
         }

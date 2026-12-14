@@ -21,6 +21,9 @@ namespace SpiritDepths.Runtime.UI
         public const string Game = "game";
         public const string Result = "result";
 
+        /// <summary>062 (P-25 AC-05): the victory screen of a won run (end state).</summary>
+        public const string Victory = "victory";
+
         /// <summary>Seed of the fixed scenes.</summary>
         public const uint Seed = 1;
 
@@ -30,6 +33,7 @@ namespace SpiritDepths.Runtime.UI
             s.ShotPoses.Add(new ShotPose(Starter, app => flow.ShowStarter()));
             s.ShotPoses.Add(new ShotPose(Game, PrepareGame));
             s.ShotPoses.Add(new ShotPose(Result, PrepareResult));
+            s.ShotPoses.Add(new ShotPose(Victory, PrepareVictory));
         }
 
         /// <summary>Game scene: generated floor 1 of seed 1 with the first starter (no content → nothing).</summary>
@@ -47,6 +51,25 @@ namespace SpiritDepths.Runtime.UI
             ContentDb db = app.Services.Content;
             if (db == null) return;
             GameSession session = EndedRun(db);
+            app.AttachHost(GameHost.Attach(session, new MemorySaveStore()));
+        }
+
+        /// <summary>Victory scene (062): floor 10, 화롯다람쥐 Lv 30 with a 퐁당이 ally strikes a phase-2 벼락종게 with HP 1 (hit roll) —
+        /// the won run attached, so the victory screen shows its end state. Not won (content changed) → nothing.</summary>
+        private static void PrepareVictory(GameApp app)
+        {
+            ContentDb db = app.Services.Content;
+            if (db == null) return;
+            var b = new ScenarioBuilder(db);
+            b.RoomKnown(11, 7).Floor(10);
+            b.Seed(Seed);
+            b.Hero("hearthtail", 30, 5, 4);
+            b.Put("puddlit", 10, SpiritDepths.Core.Events.Side.Ally, 3, 5).Next(100);
+            b.Put("bellcrab", 1, SpiritDepths.Core.Events.Side.Wild, 5, 3).Hp(1).Phase(2).Ai(SpiritDepths.Core.Events.WildAiState.Hunting).Next(100);
+            b.Roll(1, 100);
+            GameSession session = b.Build();
+            session.Submit(Command.Move(SpiritDepths.Core.Util.Dir.N));
+            if (!session.World.Run.Ended) return;
             app.AttachHost(GameHost.Attach(session, new MemorySaveStore()));
         }
 

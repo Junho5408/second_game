@@ -203,7 +203,8 @@ namespace SpiritDepths.Runtime.Gameplay
             }
             if (_arrivalHold)
             {
-                _arrivalHold = false;   // the pan's first frame shows the start position (P-21 AC-01)
+                _arrivalHold = false;   // the pan's first frame shows the start position (P-21 AC-01) — one cell north of this frame's target
+                Position = Target + new Vector2(0f, 1f);
                 Write();
                 return;
             }

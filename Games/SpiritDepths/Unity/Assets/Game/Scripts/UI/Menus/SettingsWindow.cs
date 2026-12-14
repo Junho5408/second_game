@@ -213,12 +213,14 @@ namespace SpiritDepths.Runtime.UI
             float labelW = row.width - 2 * small - 2 * gap - small * 1.5f;
             items.Add(UiItems.Label(null, new Rect(row.x, row.y, labelW, row.height), label, index == _selected ? UiStyles.Title : UiStyles.Body));
             float x = row.x + labelW + gap;
-            items.Add(UiItems.Button(down, new Rect(x, row.y, small, row.height), "−", UiStyles.Default, () => Adjust(index, -1), enabled && value > 0).WithSound(UiSounds.Soft));
+            // P-62: the sfx row's own preview (Adjust) is its press sound — the button adds none ("" = silent), so one sfx_ui_soft per press
+            string press = index == RowSfx ? string.Empty : UiSounds.Soft;
+            items.Add(UiItems.Button(down, new Rect(x, row.y, small, row.height), "−", UiStyles.Default, () => Adjust(index, -1), enabled && value > 0).WithSound(press));
             x += small + gap;
             items.Add(UiItems.Label(null, new Rect(x, row.y, small * 1.5f, row.height), WindowTexts.Num(value), UiStyles.Centered));
             x += small * 1.5f;
             items.Add(UiItems.Button(up, new Rect(x, row.y, small, row.height), "+", UiStyles.Default, () => Adjust(index, +1),
-                enabled && value < SessionSettings.MaxVolume).WithSound(UiSounds.Soft));
+                enabled && value < SessionSettings.MaxVolume).WithSound(press));
         }
 
         private void Toggle(List<UiItem> items, Rect row, int index, string label, string value, string name, bool enabled)

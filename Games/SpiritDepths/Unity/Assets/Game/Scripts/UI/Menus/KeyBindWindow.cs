@@ -34,7 +34,8 @@ namespace SpiritDepths.Runtime.UI
                             CaptureText = "키를 누르세요", Help1 = "칸을 클릭하고 바꿀 키를 누르세요.", Help2 = "Backspace: 비우기 · Esc: 취소",
                             DefaultsText = "기본값으로", BackText = "뒤로";
 
-        private static readonly GameKey[] s_keys = (GameKey[])Enum.GetValues(typeof(GameKey));
+        // CODING_CONVENTION §1.4: no static readonly arrays — one instance array of every GameKey.
+        private readonly GameKey[] _allKeys = (GameKey[])Enum.GetValues(typeof(GameKey));
 
         private float _captureAt;
         private readonly Dictionary<int, float> _flashAt = new Dictionary<int, float>();
@@ -190,10 +191,10 @@ namespace SpiritDepths.Runtime.UI
             Store(after, null, 0);
         }
 
-        private static GameKey? FirstBindable(InputFrame f)
+        private GameKey? FirstBindable(InputFrame f)
         {
             if (f.Pressed.IsEmpty) return null;
-            foreach (GameKey k in s_keys)
+            foreach (GameKey k in _allKeys)
             {
                 if (k != GameKey.None && f.Pressed.Has(k) && KeyMap.IsBindable(k)) return k;
             }

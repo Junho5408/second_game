@@ -1,0 +1,440 @@
+using NUnit.Framework;
+using SpiritDepths.Core.Commands;
+using SpiritDepths.Core.Content;
+using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Session;
+using SpiritDepths.Core.State;
+using SpiritDepths.Core.Testing;
+using SpiritDepths.Core.Util;
+using SpiritDepths.Runtime.Systems;
+using SpiritDepths.Runtime.UI;
+using SpiritDepths.Tests.PlayMode.Systems;
+using UnityEngine;
+using CursorMode = SpiritDepths.Runtime.UI.CursorMode;   // CODING_CONVENTION §3: UnityEngine also has a CursorMode
+
+namespace SpiritDepths.Tests.PlayMode.Windows
+{
+    /// <summary>
+    /// SPIRITDEPTHS-067 window acceptance criteria: modal chrome and outside clicks (P-51 AC-01..04), the bag grid (P-56 AC-01), the info
+    /// panel's "클릭하면" line (P-58 AC-01..03), the pixel cursor ids (P-59 AC-01/02), the floor tooltip and the click-through guide
+    /// column (P-60 AC-07), the settings sound preview (P-62) and the skill info / long press of F-027 AC-13. 1280×720 (U 2).
+    /// </summary>
+    public class PixelWindowTests
+    {
+        private const int W = 1280, H = 720, U = 2;
+
+        [TearDown]
+        public void TearDown() => GameApp.Shutdown();
+
+        private static GameApp Boot()
+        {
+            GameApp app = AppRig.Boot();
+            app.Services.Ui.ScreenSize = new Vector2Int(W, H);
+            return app;
+        }
+
+        private static UiItem Find(GameApp app, string name) => WinRig.Find(app, name);
+
+        private static InputFrame Mouse(Vector2 p, bool down = false, bool held = false, bool up = false, bool right = false) =>
+            new InputFrame(KeySet.Empty, KeySet.Empty, KeySet.Empty, p, null, down, held || down, up, null, null, right, 0f, down || right);
+
+        /// <summary>A full left click at <paramref name="p"/>: the press frame, then the release frame.</summary>
+        private static void ClickAt(GameApp app, Vector2 p)
+        {
+            app.ProcessFrame(Mouse(p, down: true), 0f);
+            app.ProcessFrame(Mouse(p, up: true), 0f);
+        }
+
+        private static T Layer<T>(GameApp app) where T : class, IUiLayer
+        {
+            foreach (IUiLayer l in app.Services.Ui.Layers)
+            {
+                if (l is T t) return t;
+            }
+            return null;
+        }
+
+        private static ScenarioBuilder BagRoom(ContentDb db)
+        {
+            var b = new ScenarioBuilder(db);
+            b.RoomKnown(8, 5);
+            b.Hero("sparknut", 1, 2, 2);
+            b.Bag("dew_heal", 2);
+            b.Bag("glow_fruit", 1);
+            return b;
+        }
+
+        private static string Hex(Color32 c) => c.r.ToString("X2") + c.g.ToString("X2") + c.b.ToString("X2") + c.a.ToString("X2");
+
+        // ------------------------------------------------------------------ P-51
+
+        /// <summary>P-51 AC-01: the open bag has a full-screen scrim (style Scrim, #000000 α0.5) and a 2 up shadow under its frame; a
+        /// click outside the frame closes it like I / Esc; a click inside does not.</summary>
+        [Test]
+        public void P51_AC01_TheBagHasAScrimAndAnOutsideClickClosesIt()
+        {
+            GameApp app = Boot();
+            AppRig.Attach(app, BagRoom(AppRig.Db(app)));
+            WinRig.Key(app, GameKey.I);
+            var bag = (WindowBase)app.Services.Windows.Get(WindowId.Bag);
+            Assert.IsTrue(bag.IsOpen);
+            UiItem scrim = Find(app, UiNames.WindowScrim);
+            Assert.IsNotNull(scrim);
+            Assert.AreEqual(new Rect(0, 0, W, H), scrim.Rect, "the whole screen");
+            Assert.AreEqual(UiStyles.Scrim, scrim.Style);
+            Assert.AreEqual(128, UiPalette.Scrim.a, "#000000 α0.5");
+            Assert.AreEqual(0, UiPalette.Scrim.r);
+            Assert.IsTrue(bag.FrameRect.HasValue);
+            Rect frame = bag.FrameRect.Value;
+            UiItem shadow = Find(app, UiNames.WindowShadow);
+            Assert.AreEqual(new Rect(frame.x + 2 * U, frame.y + 2 * U, frame.width, frame.height), shadow.Rect, "2 up right and down");
+            Assert.IsTrue(app.Services.Ui.HitTest(new Vector2(4, 4)), "the scrim blocks the board");
+
+            ClickAt(app, frame.center);
+            Assert.IsTrue(bag.IsOpen, "a click inside keeps it");
+            int closes = app.Services.Sound.PlayCount(UiSounds.Close);
+            ClickAt(app, new Vector2(frame.xMax + 20, frame.yMax + 20));
+            Assert.IsFalse(bag.IsOpen, "the outside click is the bag's Esc");
+            Assert.AreEqual(closes + 1, app.Services.Sound.PlayCount(UiSounds.Close), "sfx_ui_close as with Esc");
+            Assert.IsNull(Find(app, UiNames.WindowScrim));
+            Assert.AreEqual(0, AppRig.Commands(app), "the click went to no board cell");
+
+            WinRig.Key(app, GameKey.I);
+            app.ProcessFrame(Mouse(new Vector2(4, 4), down: true), 0f);
+            app.ProcessFrame(Mouse(frame.center, up: true), 0f);
+            Assert.IsTrue(bag.IsOpen, "pressed outside, released inside: no outside click");
+        }
+
+        /// <summary>P-51 AC-02: the learn choice (Esc does not close it) stays open after an outside click.</summary>
+        [Test]
+        public void P51_AC02_AnOutsideClickKeepsTheLearnChoice()
+        {
+            GameApp app = Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(8, 5);
+            PutSpec hero = b.Hero("hearthtail", 8, 2, 2).Moves("spark_flick", "cinder_nip", "hearth_glow");
+            GameSession s = AppRig.Attach(app, b);
+            app.Services.Player.Enqueue(s.Testing.GiveExp(hero.Id, 45));
+            WinRig.Idle(app);
+            Assert.AreEqual(SessionState.AwaitingLearnChoice, s.State, "premise: the learn choice");
+            Assert.IsNotNull(Find(app, LearnChoiceWindow.PanelName));
+            ClickAt(app, new Vector2(6, 6));
+            Assert.IsNotNull(Find(app, LearnChoiceWindow.PanelName), "still open");
+            Assert.AreEqual(SessionState.AwaitingLearnChoice, s.State);
+        }
+
+        /// <summary>
+        /// P-51 AC-03 (AD-78 CPU compose): the bag's frame is drawn with the window chrome — composing that piece 9-slice into the frame
+        /// rectangle gives #1F1B2A (alpha 1) inside and #FFF4C8 at the top-left light seed's centre (the code-drawn fallback, no art).
+        /// </summary>
+        [Test]
+        public void P51_AC03_TheBagFrameComposesToTheWindowFillAndSeed()
+        {
+            GameApp app = Boot();
+            AppRig.Attach(app, BagRoom(AppRig.Db(app)));
+            WinRig.Key(app, GameKey.I);
+            var bag = (WindowBase)app.Services.Windows.Get(WindowId.Bag);
+            Rect frame = bag.FrameRect.Value;
+            UiItem panel = null;
+            foreach (UiItem it in app.Services.Ui.Items)
+            {
+                if (it != null && it.Kind == UiItemKind.Panel && it.Rect == frame && it.Name != null) panel = it;
+            }
+            Assert.IsNotNull(panel, "the frame panel");
+            var skin = app.Services.Ui.Skin as UiSkin;
+            Assert.IsNotNull(skin);
+            GUIStyle style = skin.Get(UiItemKind.Panel, panel.Style, null, app.Services.Ui.FontSize);
+            Assert.AreSame(skin.TextureNamed("window@" + U), style.normal.background, "the window chrome piece ×U");
+            Assert.AreEqual(5 * U, style.border.left, "9-slice border = 5 up");
+            int w = Mathf.RoundToInt(frame.width), h = Mathf.RoundToInt(frame.height);
+            Color32[] px = NineSlice.Compose(UiChrome.Pixels(ChromePiece.Window), UiChrome.Size(ChromePiece.Window), UiChrome.Border(ChromePiece.Window), U, w, h);
+            Assert.AreEqual("1F1B2AFF", Hex(px[(h / 2) * w + w / 2]), "fill");
+            Assert.AreEqual("FFF4C8FF", Hex(px[(2 * U) * w + 2 * U]), "top-left seed centre");
+        }
+
+        /// <summary>P-51 AC-04: a pressed button keeps its pressed look for 0.10 s after the press.</summary>
+        [Test]
+        public void P51_AC04_APressedButtonLooksPressedFor100Ms()
+        {
+            GameApp app = Boot();
+            AppRig.Attach(app, BagRoom(AppRig.Db(app)));
+            UiRoot ui = app.Services.Ui;
+            Assert.IsTrue(ui.Click(UiNames.HudBtnBag));
+            Assert.IsTrue(ui.ShowsPressed(Find(app, UiNames.HudBtnBag)));
+            app.ProcessFrame(InputFrame.None, 0.09f);
+            Assert.IsTrue(ui.ShowsPressed(Find(app, UiNames.HudBtnBag)), "0.09 s");
+            app.ProcessFrame(InputFrame.None, 0.02f);
+            Assert.IsFalse(ui.ShowsPressed(Find(app, UiNames.HudBtnBag)), "0.11 s");
+            Assert.AreEqual(0.10f, UiRoot.PressedLookSeconds);
+        }
+
+        // ------------------------------------------------------------------ P-56
+
+        /// <summary>P-56 AC-01: the bag has 16 slots of 24U × 24U px with a 1 up gap; a slot's tooltip is the item name; the selected slot
+        /// has the selected style; a slot click is <c>sfx_ui_soft</c>; a stack of 2 shows a pixel count.</summary>
+        [Test]
+        public void P56_AC01_SixteenSlotsOf24Up()
+        {
+            GameApp app = Boot();
+            GameSession s = AppRig.Attach(app, BagRoom(AppRig.Db(app)));
+            WinRig.Key(app, GameKey.I);
+            for (int i = 0; i < 16; i++)
+            {
+                UiItem slot = Find(app, BagWindow.SlotName(i));
+                Assert.IsNotNull(slot, "slot " + i);
+                Assert.AreEqual(24f * U, slot.Rect.width, "slot " + i);
+                Assert.AreEqual(24f * U, slot.Rect.height);
+            }
+            Assert.IsNull(Find(app, BagWindow.SlotName(16)));
+            Assert.AreEqual(25f * U, Find(app, BagWindow.SlotName(1)).Rect.x - Find(app, BagWindow.SlotName(0)).Rect.x, "24 + 1 up gap");
+            int dew = WinRig.SlotOf(s.World, "dew_heal");
+            Assert.IsNotNull(Find(app, BagWindow.SlotName(dew)).Tooltip, "the item name tooltip");
+            UiItem count = Find(app, BagWindow.CountName(dew));
+            Assert.AreEqual("2", count.Text);
+            Assert.IsTrue(app.Services.PixelText.Owns(count.Sprite), "a pixel number");
+            int soft = app.Services.Sound.PlayCount(UiSounds.Soft);
+            int fruit = WinRig.SlotOf(s.World, "glow_fruit");
+            WinRig.Click(app, BagWindow.SlotName(fruit));
+            Assert.AreEqual(soft + 1, app.Services.Sound.PlayCount(UiSounds.Soft), "a slot click is soft");
+        }
+
+        // ------------------------------------------------------------------ P-58
+
+        private static ScenarioBuilder Ac14(ContentDb db)
+        {
+            var b = new ScenarioBuilder(db);
+            b.RoomKnown(9, 3);
+            b.Hero("sparknut", 1, 1, 2);
+            b.Put("clodpup", 1, Side.Wild, 6, 2).Ai(WildAiState.Sleeping).Next(100);
+            return b;
+        }
+
+        private static InfoPanel Info(GameApp app) => (InfoPanel)app.Services.Windows.Get(WindowId.Info);
+
+        private static string LineAt(GameApp app, Pos cell)
+        {
+            WinRig.Frame(app, InputFrame.RightClickAt(cell));
+            InfoPanel p = Info(app);
+            string line = p.IsOpen ? p.ClickAction : "(closed)";
+            WinRig.Key(app, GameKey.Escape);
+            return line;
+        }
+
+        /// <summary>
+        /// P-58 AC-01 / F-028 AC-20: the right-click panel's top line is the left-click action of that cell — far wild "가서 공격하기",
+        /// empty neighbour "이동하기", far floor "여기로 가기", adjacent wild "공격하기"; the prefix is #A9A3B8, the action #FFE9A8.
+        /// AC-02: the hero's own cell (nothing to do) and a wall have no line, icon or rule.
+        /// </summary>
+        [Test]
+        public void P58_AC01_AC02_TheClickLineOfEachCell()
+        {
+            GameApp app = Boot();
+            AppRig.Attach(app, Ac14(AppRig.Db(app)));
+            Assert.AreEqual(ClickLine.ApproachAttack, LineAt(app, new Pos(6, 2)));
+            Assert.AreEqual(ClickLine.Move, LineAt(app, new Pos(2, 2)));
+            Assert.AreEqual(ClickLine.Travel, LineAt(app, new Pos(8, 2)));
+
+            WinRig.Frame(app, InputFrame.RightClickAt(new Pos(6, 2)));
+            UiItem prefix = Find(app, InfoPanel.ClickPrefixName), action = Find(app, InfoPanel.ClickActionName);
+            Assert.AreEqual(ClickLine.Prefix, prefix.Text);
+            Assert.AreEqual("A9A3B8FF", Hex(prefix.TextColor.Value));
+            Assert.AreEqual(ClickLine.ApproachAttack, action.Text);
+            Assert.AreEqual("FFE9A8FF", Hex(action.TextColor.Value));
+            Assert.IsNotNull(Find(app, InfoPanel.ClickIconName));
+            Assert.IsNotNull(Find(app, InfoPanel.ClickRuleName));
+            WinRig.Key(app, GameKey.Escape);
+
+            WinRig.Frame(app, InputFrame.RightClickAt(new Pos(1, 2)));
+            Assert.IsTrue(Info(app).IsOpen, "premise: the own cell's panel");
+            Assert.IsNull(Info(app).ClickAction);
+            Assert.IsNull(Find(app, InfoPanel.ClickPrefixName), "no line");
+            Assert.IsNull(Find(app, InfoPanel.ClickIconName), "no icon");
+            Assert.IsNull(Find(app, InfoPanel.ClickRuleName), "no rule");
+            WinRig.Key(app, GameKey.Escape);
+            string wall = LineAt(app, new Pos(0, 2));
+            Assert.IsTrue(wall == null || wall == "(closed)", "a wall: no line (" + wall + ")");
+        }
+
+        /// <summary>P-58 AC-03: the line is fixed while the panel is open; after the wild became adjacent, reopening says "공격하기".</summary>
+        [Test]
+        public void P58_AC03_TheLineIsTakenWhenThePanelOpens()
+        {
+            GameApp app = Boot();
+            ScenarioBuilder Scenario(ContentDb db, out PutSpec w)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(9, 3);
+                b.Hero("sparknut", 1, 1, 2);
+                w = b.Put("clodpup", 1, Side.Wild, 4, 2).Ai(WildAiState.Sleeping).Next(100);
+                return b;
+            }
+            GameSession s = AppRig.Attach(app, Scenario(AppRig.Db(app), out PutSpec wild));
+            WinRig.Frame(app, InputFrame.RightClickAt(new Pos(4, 2)));
+            Assert.AreEqual(ClickLine.ApproachAttack, Info(app).ClickAction);
+            WinRig.Idle(app);
+            WinRig.Idle(app);
+            Assert.AreEqual(ClickLine.ApproachAttack, Find(app, InfoPanel.ClickActionName).Text, "unchanged while open");
+            WinRig.Key(app, GameKey.Escape);
+            WinRig.Key(app, GameKey.D);
+            WinRig.Key(app, GameKey.D);
+            app.Services.Player.FinishAll();
+            WinRig.Idle(app);
+            Assert.AreEqual(new Pos(3, 2), s.World.Hero.Pos, "premise: next to the wild");
+            WinRig.Frame(app, InputFrame.RightClickAt(new Pos(4, 2)));
+            Assert.AreEqual(ClickLine.Attack, Info(app).ClickAction, "reopened: 공격하기");
+            WinRig.Key(app, GameKey.Escape);
+            GameSession bare = Scenario(AppRig.Db(app), out _).Build();
+            bare.Submit(Command.Move(Dir.E, true));
+            bare.Submit(Command.Move(Dir.E, true));
+            Assert.AreEqual(bare.Fingerprint(), s.Fingerprint(), "the presentation did not change the rules");
+        }
+
+        // ------------------------------------------------------------------ P-59
+
+        /// <summary>P-59 AC-01: entering the aim mode → cursor id <c>cursor_aim</c>; leaving it → <c>cursor_point</c>.</summary>
+        [Test]
+        public void P59_AC01_TheAimCursor()
+        {
+            GameApp app = Boot();
+            AppRig.Attach(app, Ac14(AppRig.Db(app)));
+            CursorSprites cur = app.Services.PixelCursor;
+            Assert.IsNotNull(cur);
+            WinRig.Idle(app);
+            Assert.AreEqual(CursorSprites.Point, cur.CurrentId);
+            WinRig.Key(app, GameKey.Alpha1);
+            Assert.AreEqual(CursorMode.Aim, WinRig.Ctx(app).Cursor.Mode, "premise: aiming");
+            Assert.AreEqual(CursorSprites.Aim, cur.CurrentId);
+            WinRig.Key(app, GameKey.Escape);
+            Assert.AreEqual(CursorSprites.Point, cur.CurrentId);
+            Assert.AreEqual(new Vector2Int(5, 5), CursorSprites.HotspotOf(CursorSprites.Aim));
+            Assert.AreEqual(new Vector2Int(1, 1), CursorSprites.HotspotOf(CursorSprites.Point));
+            Assert.AreEqual(new Vector2Int(6, 6), CursorSprites.HotspotOf(CursorSprites.Grab));
+        }
+
+        /// <summary>P-59 AC-02: over an adjacent visible wild and over a visible wild 3 cells away the id is <c>cursor_attack</c>; over an
+        /// empty floor cell <c>cursor_point</c>.</summary>
+        [Test]
+        public void P59_AC02_TheAttackCursorOverVisibleWilds()
+        {
+            GameApp app = Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(9, 3);
+            b.Hero("sparknut", 1, 1, 1);
+            b.Put("clodpup", 1, Side.Wild, 2, 1).Ai(WildAiState.Sleeping).Next(100);
+            b.Put("clodpup", 1, Side.Wild, 4, 2).Ai(WildAiState.Sleeping).Next(100);
+            AppRig.Attach(app, b);
+            CursorSprites cur = app.Services.PixelCursor;
+            WinRig.Frame(app, InputFrame.Hover(new Pos(2, 1)));
+            Assert.AreEqual(CursorSprites.Attack, cur.CurrentId, "adjacent wild");
+            WinRig.Frame(app, InputFrame.Hover(new Pos(4, 2)));
+            Assert.AreEqual(CursorSprites.Attack, cur.CurrentId, "a wild 3 away");
+            WinRig.Frame(app, InputFrame.Hover(new Pos(6, 1)));
+            Assert.AreEqual(CursorSprites.Point, cur.CurrentId, "empty floor");
+            Assert.AreEqual(new Vector2Int(5, 5), CursorSprites.HotspotOf(CursorSprites.Attack));
+        }
+
+        // ------------------------------------------------------------------ P-60 AC-07
+
+        /// <summary>P-60 AC-07: hovering the floor mark 0.5 s → the §16.7 floor line ("{region} {N}층"); while a guide toast shows, the
+        /// guide column takes no clicks (HitTest false → the board gets the cell, F-021 AC-07).</summary>
+        [Test]
+        public void P60_AC07_TheFloorTooltipAndAClickThroughGuideColumn()
+        {
+            GameApp app = Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(9, 5);
+            b.Floor(3);
+            b.Hero("sparknut", 1, 2, 2);
+            b.Put("clodpup", 1, Side.Wild, 7, 3).Ai(WildAiState.Sleeping).Next(100);
+            b.Item(5, 1, "glow_fruit");
+            GameSession s = AppRig.Attach(app, b);
+            string expected = HudTexts.FloorTip(s.World);
+            StringAssert.Contains("3층", expected);
+            if (s.World.Floor.RegionId != null && s.World.Content.TryGetRegion(s.World.Floor.RegionId, out RegionDef region))
+                Assert.AreEqual(region.Name + " 3층", expected);
+            TooltipLayer tip = Layer<TooltipLayer>(app);
+            Vector2 floor = UiLayout.Hud(W, H)[UiNames.HudFloor].center;
+            app.ProcessFrame(Mouse(floor), 0f);
+            app.ProcessFrame(Mouse(floor), 0.6f);
+            Assert.AreEqual(expected, tip.Shown);
+
+            WinRig.Key(app, GameKey.Space);   // a wild and an item come into view → a guide
+            app.ProcessFrame(InputFrame.None, 0.3f);
+            UiItem toast = Find(app, GuideToastLayer.Name);
+            Assert.IsNotNull(toast, "premise: a guide shows");
+            Rect col = UiLayout.Hud(W, H)[UiNames.HudGuide];
+            Assert.IsTrue(col.Contains(toast.Rect.center), "in the guide column");
+            Assert.IsFalse(app.Services.Ui.HitTest(toast.Rect.center), "clicks pass to the board");
+        }
+
+        // ------------------------------------------------------------------ P-62
+
+        /// <summary>P-62: the sfx volume +/− plays one <c>sfx_ui_soft</c> at the new volume (the preview), no extra press sound.</summary>
+        [Test]
+        public void P62_TheSfxVolumeButtonsPreviewOnce()
+        {
+            GameApp app = Boot();
+            AppRig.Attach(app, BagRoom(AppRig.Db(app)));
+            app.Services.Windows.Open(WindowId.Settings);
+            WinRig.Idle(app);
+            int soft = app.Services.Sound.PlayCount(UiSounds.Soft), click = app.Services.Sound.PlayCount(UiSounds.Click);
+            Assert.IsTrue(app.Services.Ui.Click(SettingsWindow.BtnSfxDown));
+            Assert.AreEqual(soft + 1, app.Services.Sound.PlayCount(UiSounds.Soft), "one preview");
+            Assert.AreEqual(click, app.Services.Sound.PlayCount(UiSounds.Click));
+        }
+
+        // ------------------------------------------------------------------ F-027 AC-13
+
+        /// <summary>
+        /// F-027 AC-13: a right click on skill button 1 → its info panel (power / range), no Core command, no aim; a 0.6 s press and
+        /// release → the same panel, no aim; a 0.2 s press and release → the aim mode as before (F-022). Every HUD button and tag has a
+        /// tooltip.
+        /// </summary>
+        [Test]
+        public void F027_AC13_SkillInfoByRightClickOrLongPress()
+        {
+            GameApp app = Boot();
+            AppRig.Attach(app, Ac14(AppRig.Db(app)));
+            HudLayer hud = Layer<HudLayer>(app);
+            CursorWindow cursor = WinRig.Ctx(app).Cursor;
+            Vector2 slot = UiLayout.Hud(W, H)[UiNames.HudMove(1)].center;
+
+            app.ProcessFrame(Mouse(slot, right: true), 0f);
+            Assert.AreEqual(1, hud.InfoSlot, "right click → info");
+            UiItem info = Find(app, UiNames.HudMoveInfo);
+            Assert.IsNotNull(info);
+            StringAssert.Contains("위력", info.Text);
+            Assert.AreNotEqual(CursorMode.Aim, cursor.Mode);
+            Assert.AreEqual(0, AppRig.Commands(app));
+            app.ProcessFrame(Mouse(new Vector2(W / 2f, H / 2f), down: true), 0f);
+            app.ProcessFrame(Mouse(new Vector2(W / 2f, H / 2f), up: true), 0f);
+            Assert.AreEqual(0, hud.InfoSlot, "a click elsewhere closes it");
+
+            app.ProcessFrame(Mouse(slot, down: true), 0f);
+            for (int i = 0; i < 12; i++) app.ProcessFrame(Mouse(slot, held: true), 0.05f);
+            app.ProcessFrame(Mouse(slot, up: true), 0f);
+            app.Services.Ui.Click(UiNames.HudMove(1));   // the release's GUI click
+            Assert.AreEqual(1, hud.InfoSlot, "0.6 s press → info");
+            Assert.AreNotEqual(CursorMode.Aim, cursor.Mode, "no aim");
+            Assert.AreEqual(0, AppRig.Commands(app));
+            app.ProcessFrame(Mouse(new Vector2(W / 2f, H / 2f), down: true), 0f);
+            app.ProcessFrame(Mouse(new Vector2(W / 2f, H / 2f), up: true), 0f);
+            Assert.AreEqual(0, hud.InfoSlot);
+
+            app.ProcessFrame(Mouse(slot, down: true), 0f);
+            app.ProcessFrame(Mouse(slot, held: true), 0.2f);
+            app.ProcessFrame(Mouse(slot, up: true), 0f);
+            app.Services.Ui.Click(UiNames.HudMove(1));
+            Assert.AreEqual(CursorMode.Aim, cursor.Mode, "0.2 s press → aim (F-022)");
+            WinRig.Key(app, GameKey.Escape);
+
+            foreach (string name in UiLayout.HudButtons)
+                Assert.IsFalse(string.IsNullOrEmpty(Find(app, name).Tooltip), name + " has a tooltip");
+            Assert.IsFalse(string.IsNullOrEmpty(Find(app, UiNames.HudMove(1)).Tooltip));
+            Assert.IsFalse(string.IsNullOrEmpty(Find(app, UiNames.HudLog).Tooltip));
+            Assert.IsFalse(string.IsNullOrEmpty(Find(app, UiNames.HudPortrait(0)).Tooltip));
+            Assert.IsFalse(string.IsNullOrEmpty(Find(app, UiNames.HudTagDanger).Tooltip));
+            Assert.IsFalse(string.IsNullOrEmpty(Find(app, UiNames.HudTagAttack).Tooltip));
+        }
+    }
+}

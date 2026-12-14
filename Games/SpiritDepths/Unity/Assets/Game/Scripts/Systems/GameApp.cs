@@ -121,6 +121,10 @@ namespace SpiritDepths.Runtime.Systems
             s.Transitions?.Advance(s.Fx.TimeScale > 0f ? dt * s.Fx.TimeScale : 0f);
             // 3. this frame's input.
             s.Router.Process(frame, dt);
+            // 067 (P-51 "창 바깥 클릭 = Esc"): the router hands the windows only frames with AnyInput, so the release of a click — over
+            // the modal scrim it carries no board cell — never reached them. The open modal window gets that bare release here (not
+            // while the input is blocked); WindowBase turns a press + release outside its frame into its Esc.
+            if (frame.LeftUp && !frame.AnyInput && !s.Router.UiBlocked && s.Windows != null && s.Windows.AnyModalOpen) s.Windows.HandleInput(frame);
             // 4. playback (StepFinished → OnStepFinished).
             s.Player.Tick(dt);
             // 5. the input-ready moment: Continue, the buffered input or a hold-walk repeat.

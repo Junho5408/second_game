@@ -16,14 +16,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Art/Resources/Art/fx.json"
   ],
   "notes": [
-    "fx.json: DS-33 fx set 14/14 (original art, temp generator not committed). verify_core 3557/3557 pass, check_meta OK, check_scope OK. PlayMode scan: only FlightTests.P31_TheOrbFallsBackToACodeOrb asserts an fx id absent, and it uses clipLessArt: true."
+    "fx.json: DS-33 fx set 14/14 (original art, temp generator not committed). verify_core 3557/3557 pass, check_meta OK, check_scope OK. PlayMode scan: only FlightTests.P31_TheOrbFallsBackToACodeOrb asserts an fx id absent, and it uses clipLessArt: true.",
+    "review APPROVED_WITH_WARNINGS: W-1 ice overlay/tint order, W-2 runtime never draws fx_sparkle/fx_heart/spike f1 (follow-up dev task), W-3 sparkle frames, W-4..W-6 low — Reports/review/SPIRITDEPTHS-065.md"
   ],
   "priority": "medium",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-065",
   "title": "아트 콘텐츠 B: 효과 스프라이트(상태이상·감정 아이콘·투사체·파티클·텔레포트/성장)",
   "verification": [

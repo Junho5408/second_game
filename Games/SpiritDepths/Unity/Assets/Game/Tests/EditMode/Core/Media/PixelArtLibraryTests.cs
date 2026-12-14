@@ -203,5 +203,164 @@ namespace SpiritDepths.Tests.Media
             Assert.AreEqual("glyph_spiral", SpriteKeys.Glyph("spiral"));
             Assert.AreEqual("ui_cursor", SpriteKeys.Ui("cursor"));
         }
+            // ------------------------------------------------------------------ IC-20a (060): fps, seq, FrameAt, size classes, ids, clips
+
+        /// <summary>One sprite of <paramref name="w"/>×<paramref name="h"/> 'k' pixels with <paramref name="frames"/> frames.</summary>
+        private static string Sprite(string id, int w, int h, int frames = 1, string extra = "")
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("{\"id\": \"").Append(id).Append("\", \"w\": ").Append(w).Append(", \"h\": ").Append(h).Append(extra).Append(", \"frames\": [");
+            string row = "\"" + new string('k', w) + "\"";
+            for (int f = 0; f < frames; f++)
+            {
+                if (f > 0) sb.Append(',');
+                sb.Append('[');
+                for (int y = 0; y < h; y++) sb.Append(y > 0 ? "," : "").Append(row);
+                sb.Append(']');
+            }
+            return sb.Append("]}").ToString();
+        }
+
+        private static PixelSprite One(string id, int w, int h, int frames = 1, string extra = "")
+        {
+            PixelArtLibrary lib = PixelArtLibrary.Parse(Art(Palette, Sprite(id, w, h, frames, extra)));
+            Assert.IsTrue(lib.TryGet(id, out PixelSprite s));
+            return s;
+        }
+
+        [Test]
+        public void IC20a_FpsAndSeqAreOptional()
+        {
+            PixelSprite plain = One("creature_a", 2, 2, 2);
+            Assert.AreEqual(0, plain.Fps, "absent fps = 0 (the user's default)");
+            Assert.IsNull(plain.Sequence);
+            PixelSprite s = One("creature_a", 2, 2, 3, ", \"fps\": 12, \"seq\": [0, 1, 2, 1]");
+            Assert.AreEqual(12, s.Fps);
+            CollectionAssert.AreEqual(new[] { 0, 1, 2, 1 }, s.Sequence);
+            CollectionAssert.AreEqual(new[] { 0, 1, 2, 1 }, s.Steps);
+        }
+
+        [Test]
+        public void IC20a_TwoFrameDefaultIdleIsZeroZeroZeroOneAtTwoFps()
+        {
+            // P-06 / review 057 R-20: no seq, 2 frames → [0, 0, 0, 1] at 2 fps — one cycle 2.0 s, frame 1 shown for 0.5 s.
+            PixelSprite s = One("creature_a", 2, 2, 2);
+            CollectionAssert.AreEqual(new[] { 0, 0, 0, 1 }, s.Steps);
+            Assert.AreEqual(2.0, s.CycleSeconds, 1e-9);
+            Assert.AreEqual(0, s.FrameAt(0));
+            Assert.AreEqual(0, s.FrameAt(1.49));
+            Assert.AreEqual(1, s.FrameAt(1.5));
+            Assert.AreEqual(1, s.FrameAt(1.99));
+            Assert.AreEqual(0, s.FrameAt(2.0), "wraps");
+            Assert.AreEqual(1, s.FrameAt(3.6));
+            Assert.AreEqual(1, s.FrameAt(0.0, 1.5), "phase shifts the cycle");
+            Assert.AreEqual(0, s.FrameAt(-0.3), "negative time → frame 0");
+            Assert.AreEqual(0, s.FrameAt(double.NaN));
+        }
+
+        [Test]
+        public void IC20a_OtherFrameCountsWalkInOrderAndSeqOverridesIt()
+        {
+            PixelSprite three = One("creature_a", 2, 2, 3);
+            CollectionAssert.AreEqual(new[] { 0, 1, 2 }, three.Steps);
+            Assert.AreEqual(1.5, three.CycleSeconds, 1e-9);
+            Assert.AreEqual(0, three.FrameAt(0.4));
+            Assert.AreEqual(1, three.FrameAt(0.5));
+            Assert.AreEqual(2, three.FrameAt(1.0));
+            Assert.AreEqual(0, three.FrameAt(1.5));
+
+            PixelSprite seq = One("creature_a", 2, 2, 3, ", \"fps\": 4, \"seq\": [0, 1, 2, 1, 0]");
+            Assert.AreEqual(1.25, seq.CycleSeconds, 1e-9);
+            Assert.AreEqual(0, seq.FrameAt(0.0));
+            Assert.AreEqual(1, seq.FrameAt(0.25));
+            Assert.AreEqual(2, seq.FrameAt(0.5));
+            Assert.AreEqual(1, seq.FrameAt(0.75));
+            Assert.AreEqual(0, seq.FrameAt(1.0));
+            Assert.AreEqual(0, seq.FrameAt(1.25), "wraps after 5 steps");
+            Assert.AreEqual(1, seq.FrameAt(1.25 + 0.25));
+
+            PixelSprite one = One("tile_x", 2, 2, 1);
+            Assert.AreEqual(0, one.FrameAt(7.3));
+            Assert.AreEqual(0.5, one.CycleSeconds, 1e-9);
+        }
+
+        [TestCase(", \"fps\": 0", TestName = "IC20a_Error_FpsZero")]
+        [TestCase(", \"fps\": 31", TestName = "IC20a_Error_FpsAbove30")]
+        [TestCase(", \"fps\": 2.5", TestName = "IC20a_Error_FpsNotInteger")]
+        [TestCase(", \"seq\": []", TestName = "IC20a_Error_SeqEmpty")]
+        [TestCase(", \"seq\": [0, 1, 0, 1, 0, 1, 0, 1, 0]", TestName = "IC20a_Error_SeqNineSteps")]
+        [TestCase(", \"seq\": [0, 2]", TestName = "IC20a_Error_SeqFrameMissing")]
+        [TestCase(", \"seq\": [0, -1]", TestName = "IC20a_Error_SeqNegative")]
+        [TestCase(", \"seq\": [0, \"1\"]", TestName = "IC20a_Error_SeqNotNumber")]
+        [TestCase(", \"seq\": 1", TestName = "IC20a_Error_SeqNotArray")]
+        public void IC20a_AnimationFieldErrors(string extra)
+        {
+            MediaException e = Fails(Art(Palette, Sprite("creature_a", 2, 2, 2, extra)));
+            Assert.AreEqual("creature_a", e.SpriteId);
+        }
+
+        [Test]
+        public void IC20a_SizeClassesComeFromTheIdPrefix()
+        {
+            Assert.AreEqual(SizeClass.Illustration, PixelArtLibrary.ClassOf("illust_moss"));
+            Assert.AreEqual(SizeClass.TitleLayer, PixelArtLibrary.ClassOf("title_layer_far"));
+            Assert.AreEqual(SizeClass.TitleLogo, PixelArtLibrary.ClassOf("title_logo"));
+            Assert.AreEqual(SizeClass.Default, PixelArtLibrary.ClassOf("title_logo_2"));
+            Assert.AreEqual(SizeClass.Default, PixelArtLibrary.ClassOf("creature_sparknut"));
+            Assert.AreEqual(SizeClass.Default, PixelArtLibrary.ClassOf("illust"));
+            Assert.AreEqual(SizeClass.Default, PixelArtLibrary.ClassOf(null));
+        }
+
+        [TestCase("creature_a", 64, 64, true, TestName = "IC20a_Size_Default64Fits")]
+        [TestCase("creature_a", 65, 16, false, TestName = "IC20a_Size_Default65Fails")]
+        [TestCase("illust_moss", 192, 108, true, TestName = "IC20a_Size_Illustration192x108Fits")]
+        [TestCase("illust_moss", 193, 108, false, TestName = "IC20a_Size_IllustrationTooWide")]
+        [TestCase("illust_moss", 192, 109, false, TestName = "IC20a_Size_IllustrationTooHigh")]
+        [TestCase("title_layer_far", 480, 60, true, TestName = "IC20a_Size_TitleLayer480x60Fits")]
+        [TestCase("title_layer_far", 480, 90, true, TestName = "IC20a_Size_TitleLayer480x90Fits")]
+        [TestCase("title_layer_far", 480, 360, true, TestName = "IC20a_Size_TitleLayer480x360Fits")]
+        [TestCase("title_layer_far", 480, 70, false, TestName = "IC20a_Size_TitleLayerHeightNotADivisorOf360")]
+        [TestCase("title_layer_far", 480, 45, false, TestName = "IC20a_Size_TitleLayerTooLow")]
+        [TestCase("title_layer_far", 479, 60, false, TestName = "IC20a_Size_TitleLayerNot480Wide")]
+        [TestCase("title_logo", 240, 64, true, TestName = "IC20a_Size_TitleLogo240x64Fits")]
+        [TestCase("title_logo", 241, 64, false, TestName = "IC20a_Size_TitleLogoTooWide")]
+        [TestCase("title_logo", 240, 65, false, TestName = "IC20a_Size_TitleLogoTooHigh")]
+        public void IC20a_SizeLimitsFollowTheClass(string id, int w, int h, bool ok)
+        {
+            string json = Art(Palette, Sprite(id, w, h));
+            if (ok)
+            {
+                PixelArtLibrary lib = PixelArtLibrary.Parse(json);
+                Assert.IsTrue(lib.TryGet(id, out PixelSprite s));
+                Assert.AreEqual(w, s.Width);
+                Assert.AreEqual(h, s.Height);
+                Assert.IsNull(PixelArtLibrary.SizeProblem(id, w, h));
+            }
+            else
+            {
+                MediaException e = Fails(json);
+                Assert.AreEqual(id, e.SpriteId);
+                Assert.IsNotNull(PixelArtLibrary.SizeProblem(id, w, h));
+            }
+        }
+
+        [Test]
+        public void IC20a_IdsAreInDefinitionOrderAcrossFiles()
+        {
+            PixelArtLibrary lib = PixelArtLibrary.Parse(
+                Art(Palette, Sprite("tile_b", 1, 1) + "," + Sprite("tile_a", 1, 1)),
+                Art(Palette, Sprite("creature_z", 1, 1)));
+            CollectionAssert.AreEqual(new[] { "tile_b", "tile_a", "creature_z" }, new List<string>(lib.Ids));
+            CollectionAssert.IsEmpty(new List<string>(PixelArtLibrary.Parse().Ids));
+        }
+
+        [Test]
+        public void IC20a_CreatureClipKeys()
+        {
+            CollectionAssert.AreEqual(new[] { "idle", "run", "attack", "cast", "faint" }, SpriteKeys.ClipNames);
+            Assert.AreEqual("creature_sparknut", SpriteKeys.CreatureClip("creature_sparknut", "idle"));
+            Assert.AreEqual("creature_sparknut_run", SpriteKeys.CreatureClip("creature_sparknut", "run"));
+            Assert.AreEqual("creature_bellcrab_p2_faint", SpriteKeys.CreatureClip("creature_bellcrab_p2", "faint"));
+        }
     }
 }

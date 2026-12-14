@@ -12,14 +12,22 @@ namespace SpiritDepths.Core.Media
     /// </summary>
     public sealed class PixelArtLibrary
     {
-        /// <summary>Largest sprite side (bosses are 32; DS-31). Guards against huge textures from typos.</summary>
+        /// <summary>Largest sprite side of the default size class (bosses are 32; DS-31). Guards against huge textures from typos.</summary>
         public const int MaxSize = 64;
+
+        /// <summary>IC-20a size classes: illustrations ≤ 192×108, title layers 480 wide and 60..360 high (a divisor of 360), the title
+        /// logo ≤ 240×64.</summary>
+        public const int IllustrationMaxW = 192, IllustrationMaxH = 108, TitleLayerW = 480, TitleLayerMinH = 60, TitleLayerMaxH = 360,
+            TitleLogoMaxW = 240, TitleLogoMaxH = 64;
+
+        /// <summary>DS-33 optional animation fields: "fps" 1..30, "seq" 1..8 steps.</summary>
+        public const int MaxFps = 30, MaxSequence = 8;
 
         /// <summary>DS-30: 1..4 frames of the same size.</summary>
         public const int MaxFrames = 4;
 
         private static readonly IReadOnlyList<string> RootKeys = Array.AsReadOnly(new[] { "version", "palette", "recolor", "sprites" });
-        private static readonly IReadOnlyList<string> SpriteKeyNames = Array.AsReadOnly(new[] { "id", "w", "h", "frames" });
+        private static readonly IReadOnlyList<string> SpriteKeyNames = Array.AsReadOnly(new[] { "id", "w", "h", "fps", "seq", "frames" });
 
         private readonly List<PixelSprite> _sprites = new List<PixelSprite>();
         private readonly Dictionary<string, PixelSprite> _byId = new Dictionary<string, PixelSprite>(StringComparer.Ordinal);
@@ -50,6 +58,44 @@ namespace SpiritDepths.Core.Media
 
         /// <summary>All sprites in file order, then sprite order.</summary>
         public IReadOnlyList<PixelSprite> Sprites { get; }
+
+        /// <summary>The sprite ids in definition order (file order, then order in the file) — set checks and tests (IC-20a).</summary>
+        public IEnumerable<string> Ids
+        {
+            get
+            {
+                for (int i = 0; i < _sprites.Count; i++) yield return _sprites[i].Id;
+            }
+        }
+
+        /// <summary>IC-20a: the size class of an id by its prefix — "illust_*" Illustration, "title_layer_*" TitleLayer, "title_logo"
+        /// TitleLogo, anything else Default. null → Default.</summary>
+        public static SizeClass ClassOf(string id)
+        {
+            if (id == null) return SizeClass.Default;
+            if (id.StartsWith("illust_", StringComparison.Ordinal)) return SizeClass.Illustration;
+            if (id.StartsWith("title_layer_", StringComparison.Ordinal)) return SizeClass.TitleLayer;
+            if (string.Equals(id, "title_logo", StringComparison.Ordinal)) return SizeClass.TitleLogo;
+            return SizeClass.Default;
+        }
+
+        /// <summary>null when (w, h) fits the class of <paramref name="id"/>, else the reason (IC-20a, DS-30).</summary>
+        public static string SizeProblem(string id, int w, int h)
+        {
+            switch (ClassOf(id))
+            {
+                case SizeClass.Illustration:
+                    return w <= IllustrationMaxW && h <= IllustrationMaxH ? null : "illustration must be at most " + IllustrationMaxW + "x" + IllustrationMaxH;
+                case SizeClass.TitleLayer:
+                    return w == TitleLayerW && h >= TitleLayerMinH && h <= TitleLayerMaxH && TitleLayerMaxH % h == 0
+                        ? null
+                        : "title layer must be " + TitleLayerW + " wide and " + TitleLayerMinH + ".." + TitleLayerMaxH + " high (a divisor of 360)";
+                case SizeClass.TitleLogo:
+                    return w <= TitleLogoMaxW && h <= TitleLogoMaxH ? null : "title logo must be at most " + TitleLogoMaxW + "x" + TitleLogoMaxH;
+                default:
+                    return w <= MaxSize && h <= MaxSize ? null : "must be at most " + MaxSize + "x" + MaxSize;
+            }
+        }
 
         /// <summary>False (and null) when the id is unknown.</summary>
         public bool TryGet(string id, out PixelSprite s)
@@ -111,6 +157,8 @@ namespace SpiritDepths.Core.Media
             uint b = Math.Min(255u, (uint)(((rgba >> 8) & 0xFF) * (uint)percent / 100));
             return (r << 24) | (g << 16) | (b << 8) | (rgba & 0xFF);
         }
+
+        private static string Num(int n) => n.ToString(CultureInfo.InvariantCulture);
 
         private static int HexDigit(char c)
         {
@@ -189,8 +237,11 @@ namespace SpiritDepths.Core.Media
                 rd.ItemId = id;   // later errors name the sprite (review L6)
                 rd.Obj(s, sp, SpriteKeyNames);
                 if (_byId.ContainsKey(id)) throw rd.Error(sp, "duplicate sprite id (ids are unique across files)");
-                int w = rd.Int(s, sp, "w", 1, MaxSize);
-                int h = rd.Int(s, sp, "h", 1, MaxSize);
+                int w = rd.Int(s, sp, "w", 1, TitleLayerW);
+                int h = rd.Int(s, sp, "h", 1, TitleLayerMaxH);
+                string sizeProblem = SizeProblem(id, w, h);
+                if (sizeProblem != null) throw rd.Error(sp, Num(w) + "x" + Num(h) + ": " + sizeProblem);
+                int fps = s["fps"] != null ? rd.Int(s, sp, "fps", 1, MaxFps) : 0;
                 IReadOnlyList<JsonValue> frames = rd.Arr(s, sp, "frames");
                 if (frames.Count < 1 || frames.Count > MaxFrames) throw rd.Error(MediaReader.Join(sp, "frames"), "1.." + MaxFrames + " frames expected");
                 var parsed = new List<int[]>();
@@ -217,7 +268,34 @@ namespace SpiritDepths.Core.Media
                     }
                     parsed.Add(px);
                 }
-                var sprite = new PixelSprite(id, w, h, parsed.AsReadOnly(), paletteView, keysView, recolorView);
+                IReadOnlyList<int> seq = null;
+                JsonValue sq = s["seq"];
+                if (sq != null)
+                {
+                    string qp = MediaReader.Join(sp, "seq");
+                    if (sq.Kind != JsonKind.Array || sq.Items.Count < 1 || sq.Items.Count > MaxSequence)
+                        throw rd.Error(qp, "1.." + MaxSequence + " frame numbers expected");
+                    var steps = new int[sq.Items.Count];
+                    for (int k = 0; k < steps.Length; k++)
+                    {
+                        string kp = MediaReader.Index(sp, "seq", k);
+                        JsonValue v = sq.Items[k];
+                        int n;
+                        try
+                        {
+                            if (v.Kind != JsonKind.Number) throw rd.Error(kp, "integer expected");
+                            n = v.AsInt;
+                        }
+                        catch (JsonException)
+                        {
+                            throw rd.Error(kp, "integer expected");
+                        }
+                        if (n < 0 || n >= parsed.Count) throw rd.Error(kp, "frame " + Num(n) + " does not exist (0.." + Num(parsed.Count - 1) + ")");
+                        steps[k] = n;
+                    }
+                    seq = Array.AsReadOnly(steps);
+                }
+                var sprite = new PixelSprite(id, w, h, parsed.AsReadOnly(), paletteView, keysView, recolorView, fps, seq);
                 _sprites.Add(sprite);
                 _byId.Add(id, sprite);
             }

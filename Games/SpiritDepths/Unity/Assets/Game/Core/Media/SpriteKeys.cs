@@ -22,6 +22,20 @@ namespace SpiritDepths.Core.Media
 
         public static string Creature(string speciesId) => "creature_" + Req(speciesId);
 
+        /// <summary>P-17 clip names in table order (IC-20a). "idle" is the base picture itself.</summary>
+        public static readonly IReadOnlyList<string> ClipNames = Array.AsReadOnly(new[] { "idle", "run", "attack", "cast", "faint" });
+
+        /// <summary>
+        /// IC-20a (060, AD-75): the sprite id of a creature clip — "idle" → <paramref name="baseKey"/> itself, any other clip →
+        /// baseKey + "_" + clip ("creature_sparknut_run", "creature_bellcrab_p2_faint").
+        /// </summary>
+        public static string CreatureClip(string baseKey, string clip)
+        {
+            Req(baseKey);
+            Req(clip);
+            return string.Equals(clip, "idle", StringComparison.Ordinal) ? baseKey : baseKey + "_" + clip;
+        }
+
         /// <summary>Boss phase-2 picture (bosses whose element changes, DS-31).</summary>
         public static string CreaturePhase2(string speciesId) => "creature_" + Req(speciesId) + "_p2";
 

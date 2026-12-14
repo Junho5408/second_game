@@ -68,7 +68,9 @@ namespace SpiritDepths.Tests.Media
                 first = false;
                 int size = kv.Value[0];
                 string row = new string('k', size);
-                sb.Append("{\"id\": \"").Append(kv.Key).Append("\", \"w\": ").Append(size).Append(", \"h\": ").Append(size).Append(", \"frames\": [");
+                sb.Append("{\"id\": \"").Append(kv.Key).Append("\", \"w\": ").Append(size).Append(", \"h\": ").Append(size);
+                if (kv.Value.Length > 2 && kv.Value[2] > 0) sb.Append(", \"fps\": ").Append(kv.Value[2]);   // optional third value: fps (IC-20a)
+                sb.Append(", \"frames\": [");
                 for (int f = 0; f < kv.Value[1]; f++)
                 {
                     if (f > 0) sb.Append(',');
@@ -229,6 +231,291 @@ namespace SpiritDepths.Tests.Media
             IReadOnlyList<string> ids = MediaValidator.RequiredSpriteIds(TestContent.Db);
             CollectionAssert.AllItemsAreUnique(ids);
             CollectionAssert.AreEquivalent(RequiredSprites(TestContent.Db).Keys, ids);
+        }
+
+        // ------------------------------------------------------------------ IC-20b (060)
+
+        /// <summary>Every creature clip of the "creature_clips" set in its DS-33 shape (size of the base picture, frames, fps).</summary>
+        private static Dictionary<string, int[]> WithAllClips(ContentDb db)
+        {
+            Dictionary<string, int[]> sprites = RequiredSprites(db);
+            foreach (string id in MediaValidator.Sets(db)[0].Ids)
+            {
+                string clip = id.Substring(id.LastIndexOf('_') + 1);
+                string baseId = id.Substring(0, id.LastIndexOf('_'));
+                bool boss = sprites[baseId][0] == 32;
+                MediaValidator.ClipShape(clip, boss, out int frames, out _, out int fps, out _);
+                sprites[id] = new[] { boss ? 32 : 16, frames, fps };
+            }
+            return sprites;
+        }
+
+        [Test]
+        public void IC20b_CreatureClipSetCoversEveryCreaturePicture()
+        {
+            ContentDb db = TestContent.Db;
+            IReadOnlyList<MediaSet> sets = MediaValidator.Sets(db);
+            Assert.AreEqual(1, sets.Count, "060 defines the creature clip set; 064 adds the rest");
+            Assert.AreEqual("creature_clips", sets[0].Name);
+            var pictures = new List<string>();
+            foreach (string id in MediaValidator.RequiredSpriteIds(db))
+            {
+                if (id.StartsWith("creature_", StringComparison.Ordinal)) pictures.Add(id);
+            }
+            Assert.AreEqual(pictures.Count * 4, sets[0].Ids.Count, "run, attack, cast, faint per picture");
+            CollectionAssert.AllItemsAreUnique(sets[0].Ids);
+            CollectionAssert.Contains(sets[0].Ids, "creature_sparknut_run");
+            CollectionAssert.Contains(sets[0].Ids, "creature_bellcrab_p2_faint");
+            CollectionAssert.DoesNotContain(sets[0].Ids, "creature_sparknut", "idle = the base picture, not part of the set");
+            Assert.Throws<ArgumentNullException>(() => MediaValidator.Sets(null));
+        }
+
+        [Test]
+        public void IC20b_OldArtWithoutClipsIsValid_AFullClipSetToo()
+        {
+            ContentDb db = TestContent.Db;
+            Assert.AreEqual(0, Validate(RequiredSprites(db), SfxIds, MusicIds(db)).Count, "pre-060 art (no clip set) still validates");
+            IReadOnlyList<string> errors = Validate(WithAllClips(db), SfxIds, MusicIds(db));
+            Assert.AreEqual(0, errors.Count, Joined(errors));
+        }
+
+        [Test]
+        public void IC20b_PartialClipSetIsOneErrorNamingTheFirstFiveMissing()
+        {
+            ContentDb db = TestContent.Db;
+            Dictionary<string, int[]> sprites = WithAllClips(db);
+            sprites.Remove("creature_sparknut_cast");
+            IReadOnlyList<string> errors = Validate(sprites, SfxIds, MusicIds(db));
+            Assert.AreEqual(1, errors.Count, Joined(errors));
+            Assert.AreEqual("creature_clips: partial set, missing creature_sparknut_cast", errors[0]);
+
+            Dictionary<string, int[]> one = RequiredSprites(db);
+            one["creature_sparknut_run"] = new[] { 16, 2, 12 };
+            errors = Validate(one, SfxIds, MusicIds(db));
+            Assert.AreEqual(1, errors.Count, Joined(errors));
+            StringAssert.StartsWith("creature_clips: partial set, missing ", errors[0]);
+            Assert.AreEqual(5, errors[0].Substring(errors[0].IndexOf("missing ", StringComparison.Ordinal)).Split(',').Length, "first 5 ids: " + errors[0]);
+            StringAssert.EndsWith("…", errors[0]);
+            StringAssert.DoesNotContain("creature_sparknut_run", errors[0]);
+        }
+
+        [Test]
+        public void IC20b_MissingInSetListsAbsentIdsInSetOrder()
+        {
+            ContentDb db = TestContent.Db;
+            MediaSet set = MediaValidator.Sets(db)[0];
+            Dictionary<string, int[]> sprites = WithAllClips(db);
+            sprites.Remove(set.Ids[7]);
+            sprites.Remove(set.Ids[2]);
+            PixelArtLibrary art = PixelArtLibrary.Parse(ArtJson(sprites));
+            CollectionAssert.AreEqual(new[] { set.Ids[2], set.Ids[7] }, MediaValidator.MissingInSet(art, set));
+            Assert.AreEqual(set.Ids.Count, MediaValidator.MissingInSet(PixelArtLibrary.Parse(ArtJson(RequiredSprites(db))), set).Count);
+            Assert.Throws<ArgumentNullException>(() => MediaValidator.MissingInSet(art, null));
+        }
+
+        [TestCase("creature_sparknut_attack", 16, 2, 15, "frames", TestName = "IC20b_Clip_AttackNeedsThreeFrames")]
+        [TestCase("creature_sparknut_attack", 16, 3, 12, "fps", TestName = "IC20b_Clip_AttackFpsIs15")]
+        [TestCase("creature_sparknut_run", 16, 2, 20, "fps", TestName = "IC20b_Clip_RunFpsAbove16")]
+        [TestCase("creature_sparknut_run", 16, 1, 12, "frames", TestName = "IC20b_Clip_RunOneFrame")]
+        [TestCase("creature_sparknut_cast", 16, 3, 10, "frames", TestName = "IC20b_Clip_CastTwoFrames")]
+        [TestCase("creature_sparknut_faint", 32, 3, 10, "expected its base", TestName = "IC20b_Clip_SizeOfTheBasePicture")]
+        [TestCase("creature_bellcrab_run", 32, 4, 8, "frames", TestName = "IC20b_Clip_BossRunTwoFrames")]
+        [TestCase("creature_bellcrab_faint", 32, 3, 8, "frames", TestName = "IC20b_Clip_BossFaintFourFrames")]
+        [TestCase("creature_bellcrab_p2_cast", 32, 2, 10, "fps", TestName = "IC20b_Clip_BossCastFps8")]
+        public void IC20b_ClipShapesAreChecked(string id, int size, int frames, int fps, string what)
+        {
+            ContentDb db = TestContent.Db;
+            Dictionary<string, int[]> sprites = WithAllClips(db);
+            Assert.IsTrue(sprites.ContainsKey(id));
+            sprites[id] = new[] { size, frames, fps };
+            IReadOnlyList<string> errors = Validate(sprites, SfxIds, MusicIds(db));
+            Assert.AreEqual(1, errors.Count, Joined(errors));
+            StringAssert.Contains(id, errors[0]);
+            StringAssert.Contains(what, errors[0]);
+        }
+
+        [Test]
+        public void IC20b_ClipWithoutFpsUsesTheTableAndIsValid()
+        {
+            ContentDb db = TestContent.Db;
+            Dictionary<string, int[]> sprites = WithAllClips(db);
+            sprites["creature_sparknut_attack"] = new[] { 16, 3 };
+            Assert.AreEqual(0, Validate(sprites, SfxIds, MusicIds(db)).Count);
+        }
+
+        [Test]
+        public void IC20b_ShapesOfAPresentClipAreCheckedEvenInAPartialSet()
+        {
+            ContentDb db = TestContent.Db;
+            Dictionary<string, int[]> sprites = RequiredSprites(db);
+            sprites["creature_sparknut_attack"] = new[] { 16, 2, 15 };
+            IReadOnlyList<string> errors = Validate(sprites, SfxIds, MusicIds(db));
+            Assert.AreEqual(2, errors.Count, Joined(errors));
+            StringAssert.Contains("partial set", Joined(errors));
+            StringAssert.Contains("creature_sparknut_attack has 2 frames", Joined(errors));
+        }
+
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        public void IC20b_CreaturePicturesHaveTwoToFourFrames(int frames)
+        {
+            ContentDb db = TestContent.Db;
+            Dictionary<string, int[]> sprites = RequiredSprites(db);
+            sprites["creature_clodpup"] = new[] { 16, frames };
+            sprites["creature_bellcrab"] = new[] { 32, frames };
+            Assert.AreEqual(0, Validate(sprites, SfxIds, MusicIds(db)).Count);
+            Assert.AreEqual(2, MediaValidator.CreatureFramesMin);
+            Assert.AreEqual(4, MediaValidator.CreatureFramesMax);
+        }
+
+        private static IReadOnlyList<string> ValidateWithIdle(string id, int size, string extra)
+        {
+            ContentDb db = TestContent.Db;
+            Dictionary<string, int[]> sprites = RequiredSprites(db);
+            sprites.Remove(id);
+            string rows = string.Join(",", Repeat("\"" + new string('k', size) + "\"", size));
+            string idle = "{\"version\": 1, \"palette\": {\".\": null, \"k\": \"#000000\"}, \"sprites\": [{\"id\": \"" + id + "\", \"w\": " + size + ", \"h\": " + size + extra +
+                          ", \"frames\": [[" + rows + "], [" + rows + "]]}]}";
+            PixelArtLibrary art = PixelArtLibrary.Parse(ArtJson(sprites), idle);
+            return MediaValidator.Validate(art, AudioLibrary.Parse(SfxJson(SfxIds), MusicJson(MusicIds(db))), db);
+        }
+
+        [Test]
+        public void IC20b_IdleSeqAndFpsRanges()
+        {
+            Assert.AreEqual(0, ValidateWithIdle("creature_sparknut", 16, ", \"fps\": 4, \"seq\": [0, 0, 1, 1]").Count);
+            Assert.AreEqual(0, ValidateWithIdle("creature_sparknut", 16, ", \"fps\": 1, \"seq\": [0, 0, 0, 1, 0, 0, 1, 1]").Count);
+            Assert.AreEqual(0, ValidateWithIdle("creature_bellcrab", 32, ", \"fps\": 2").Count);
+            IReadOnlyList<string> e = ValidateWithIdle("creature_sparknut", 16, ", \"seq\": [0, 1, 0]");
+            Assert.AreEqual(1, e.Count, Joined(e));
+            StringAssert.Contains("seq", e[0]);
+            e = ValidateWithIdle("creature_sparknut", 16, ", \"fps\": 5");
+            Assert.AreEqual(1, e.Count, Joined(e));
+            StringAssert.Contains("fps", e[0]);
+            e = ValidateWithIdle("creature_bellcrab", 32, ", \"fps\": 3");
+            Assert.AreEqual(1, e.Count, "boss idle fps 1..2: " + Joined(e));
+        }
+
+        [Test]
+        public void IC20b_SoundListsAreLegacyAndTheCatalogue()
+        {
+            CollectionAssert.AreEqual(SfxIds, MediaValidator.LegacySounds);
+            Assert.AreSame(MediaValidator.LegacySounds, MediaValidator.RequiredSounds);
+            Assert.AreEqual(78, MediaValidator.SfxCatalogue.Count, "PRESENTATION §9.3");
+            CollectionAssert.AllItemsAreUnique(MediaValidator.SfxCatalogue);
+            Assert.AreEqual("sfx_step", MediaValidator.SfxCatalogue[0]);
+            foreach (string id in new[] { "sfx_hit", "sfx_hit_strong", "sfx_hit_weak", "sfx_block", "sfx_faint", "sfx_hurt_warn", "sfx_hurt_critical", "sfx_resist", "sfx_swap" })
+                CollectionAssert.Contains(MediaValidator.SfxCatalogue, id);
+            CollectionAssert.DoesNotContain(MediaValidator.SfxCatalogue, "sfx_move", "replaced by sfx_step*");
+        }
+
+        [Test]
+        public void IC20b_FullCatalogueWithoutLegacyIdsIsValid()
+        {
+            ContentDb db = TestContent.Db;
+            Assert.AreEqual(0, Validate(RequiredSprites(db), MediaValidator.SfxCatalogue, MusicIds(db)).Count);
+            var both = new List<string>(MediaValidator.SfxCatalogue);
+            foreach (string id in SfxIds)
+            {
+                if (!both.Contains(id)) both.Add(id);
+            }
+            Assert.AreEqual(0, Validate(RequiredSprites(db), both, MusicIds(db)).Count);
+            var legacyPlusSome = new List<string>(SfxIds) { "sfx_step", "sfx_faint" };
+            Assert.AreEqual(0, Validate(RequiredSprites(db), legacyPlusSome, MusicIds(db)).Count, "complete legacy list → valid while 061 fills the catalogue");
+        }
+
+        [Test]
+        public void IC20b_NeitherListCompleteIsReported()
+        {
+            ContentDb db = TestContent.Db;
+            var catalogue = new List<string>(MediaValidator.SfxCatalogue);
+            catalogue.Remove("sfx_faint");
+            IReadOnlyList<string> errors = Validate(RequiredSprites(db), catalogue, MusicIds(db));
+            Assert.AreEqual(3, errors.Count, Joined(errors));
+            StringAssert.Contains("missing sound sfx_move", Joined(errors));
+            StringAssert.Contains("missing sound sfx_item", Joined(errors));
+            StringAssert.Contains("partial catalogue, missing sfx_faint", Joined(errors));
+        }
+
+        // Music plan: track lengths in seconds at bpm 60 × 4 beats per bar.
+        private static string PlanMusic(Dictionary<string, int> seconds, string playlists)
+        {
+            var sb = new StringBuilder("{\"version\": 1, \"tracks\": [");
+            bool first = true;
+            foreach (KeyValuePair<string, int> kv in seconds)
+            {
+                if (!first) sb.Append(',');
+                first = false;
+                sb.Append("{\"id\": \"").Append(kv.Key).Append("\", \"bpm\": 60, \"beatsPerBar\": 4, \"bars\": ").Append(kv.Value / 4)
+                  .Append(", \"volume\": 0.3, \"voices\": [{\"wave\": \"triangle\", \"gain\": 0.5, \"notes\": \"C4/").Append(kv.Value / 4 * 4).Append("\"}]}");
+            }
+            sb.Append(']');
+            if (playlists != null) sb.Append(", \"playlists\": [").Append(playlists).Append(']');
+            return sb.Append('}').ToString();
+        }
+
+        private static Dictionary<string, int> FullPlan() => new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["bgm_title"] = 72, ["bgm_moss_a"] = 64, ["bgm_moss_b"] = 88, ["bgm_kiln_a"] = 60, ["bgm_kiln_b"] = 80,
+            ["bgm_boss"] = 48, ["bgm_boss_finale"] = 56, ["bgm_victory"] = 24,
+        };
+
+        private const string PlanPlaylists =
+            "{\"id\": \"bgm_moss\", \"tracks\": [\"bgm_moss_a\", \"bgm_moss_b\"]}, {\"id\": \"bgm_kiln\", \"tracks\": [\"bgm_kiln_a\", \"bgm_kiln_b\"]}";
+
+        private static IReadOnlyList<string> ValidateMusic(string music)
+        {
+            ContentDb db = TestContent.Db;
+            return MediaValidator.Validate(PixelArtLibrary.Parse(ArtJson(RequiredSprites(db))), AudioLibrary.Parse(SfxJson(SfxIds), music), db);
+        }
+
+        [Test]
+        public void IC20b_MusicPlanAndPlaylists()
+        {
+            CollectionAssert.AreEqual(new[] { "bgm_title", "bgm_moss_a", "bgm_moss_b", "bgm_kiln_a", "bgm_kiln_b", "bgm_boss_finale", "bgm_victory" }, MediaValidator.MusicPlan);
+            CollectionAssert.AreEqual(new[] { "bgm_moss", "bgm_kiln" }, MediaValidator.MusicPlaylists);
+            IReadOnlyList<string> errors = ValidateMusic(PlanMusic(FullPlan(), PlanPlaylists));
+            Assert.AreEqual(0, errors.Count, "region music ids may be playlists: " + Joined(errors));
+        }
+
+        [Test]
+        public void IC20b_PartialMusicPlanIsReported()
+        {
+            var today = new Dictionary<string, int>(StringComparer.Ordinal) { ["bgm_moss"] = 16, ["bgm_kiln"] = 16, ["bgm_boss"] = 16, ["bgm_title"] = 72 };
+            IReadOnlyList<string> errors = ValidateMusic(PlanMusic(today, null));
+            Assert.AreEqual(1, errors.Count, Joined(errors));
+            StringAssert.StartsWith("music.json: partial music plan, missing bgm_moss_a", errors[0]);
+
+            Dictionary<string, int> noPlaylists = FullPlan();
+            noPlaylists["bgm_moss"] = 16;
+            noPlaylists["bgm_kiln"] = 16;
+            errors = ValidateMusic(PlanMusic(noPlaylists, null));
+            Assert.AreEqual(1, errors.Count, "a region track named like a playlist does not complete the set: " + Joined(errors));
+            StringAssert.Contains("bgm_moss, bgm_kiln", errors[0]);
+        }
+
+        [TestCase("bgm_title", 56, TestName = "IC20b_Music_TitleShorterThan60")]
+        [TestCase("bgm_moss_b", 92, TestName = "IC20b_Music_RegionLongerThan90")]
+        [TestCase("bgm_boss_finale", 64, TestName = "IC20b_Music_FinaleLongerThan60")]
+        [TestCase("bgm_victory", 32, TestName = "IC20b_Music_VictoryLongerThan30")]
+        [TestCase("bgm_boss", 16, TestName = "IC20b_Music_BossShorterThan40")]
+        public void IC20b_CompletePlanChecksLoopLengths(string id, int seconds)
+        {
+            Dictionary<string, int> plan = FullPlan();
+            plan[id] = seconds;
+            IReadOnlyList<string> errors = ValidateMusic(PlanMusic(plan, PlanPlaylists));
+            Assert.AreEqual(1, errors.Count, Joined(errors));
+            StringAssert.Contains(id, errors[0]);
+            StringAssert.Contains("P-66", errors[0]);
+        }
+
+        [Test]
+        public void IC20b_RegionMusicMissingAsTrackAndPlaylistIsReported()
+        {
+            Dictionary<string, int> plan = FullPlan();
+            IReadOnlyList<string> errors = ValidateMusic(PlanMusic(plan, "{\"id\": \"bgm_moss\", \"tracks\": [\"bgm_moss_a\"]}"));
+            StringAssert.Contains("missing track bgm_kiln", Joined(errors));
         }
 
         private static IEnumerable<string> Repeat(string s, int n)

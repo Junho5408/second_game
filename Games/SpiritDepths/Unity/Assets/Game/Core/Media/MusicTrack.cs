@@ -2,10 +2,10 @@ using System.Collections.Generic;
 
 namespace SpiritDepths.Core.Media
 {
-    /// <summary>A looping background track (DS-32 music.json). Immutable.</summary>
+    /// <summary>A looping background track (DS-32 music.json, DS-34 additions). Immutable.</summary>
     public sealed class MusicTrack
     {
-        internal MusicTrack(string id, double bpm, int beatsPerBar, int bars, double volume, IReadOnlyList<MusicVoice> voices)
+        internal MusicTrack(string id, double bpm, int beatsPerBar, int bars, double volume, IReadOnlyList<MusicVoice> voices, EchoSpec echo = null)
         {
             Id = id;
             Bpm = bpm;
@@ -13,6 +13,7 @@ namespace SpiritDepths.Core.Media
             Bars = bars;
             Volume = volume;
             Voices = voices;
+            Echo = echo;
         }
 
         public string Id { get; }
@@ -27,10 +28,13 @@ namespace SpiritDepths.Core.Media
 
         public IReadOnlyList<MusicVoice> Voices { get; }
 
+        /// <summary>DS-34 track "echo" (wraps around the loop seam); null = none.</summary>
+        public EchoSpec Echo { get; }
+
         /// <summary>bars × beatsPerBar.</summary>
         public int TotalBeats => Bars * BeatsPerBar;
 
-        /// <summary>One loop in seconds (≤ 32).</summary>
+        /// <summary>One loop in seconds (≤ <see cref="AudioLibrary.MaxLoopSeconds"/>).</summary>
         public double LoopSeconds => TotalBeats * 60.0 / Bpm;
     }
 }

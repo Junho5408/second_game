@@ -75,6 +75,9 @@ namespace SpiritDepths.Runtime.Gameplay
 
         public const int CastLiftAp = 1;
 
+        /// <summary>P-02 AC-07: a move clip that starts within 0.05 s of the previous one's end continues the run animation.</summary>
+        public const float RunContinueSeconds = 0.05f;
+
         /// <summary>P-17 default clip fps when the picture gives none (normal / boss).</summary>
         private static int DefaultClipFps(string clip, bool boss)
         {
@@ -221,9 +224,15 @@ namespace SpiritDepths.Runtime.Gameplay
                 a.ClipName = null;
                 a.ClipHeld = false;
                 a.Lifted = false;
+                a.RunBase = 0f;
+                a.RunLinger = -1f;
             }
             else
             {
+                // P-02 AC-07: a run that is still going (or lingering after the last move clip, EndRun) carries its clock on.
+                bool carry = clip == "run" && a.ClipName == "run" && !a.ClipHeld;
+                a.RunBase = carry ? a.RunBase + a.ClipTime : 0f;
+                a.RunLinger = -1f;
                 a.ClipName = clip;
                 a.ClipHeld = false;
                 a.ClipTime = 0f;
@@ -249,6 +258,45 @@ namespace SpiritDepths.Runtime.Gameplay
             ApplyTransform(a);
         }
 
+        /// <summary>
+        /// The end of a move clip (EventPlayer): the run keeps going for <see cref="RunContinueSeconds"/> so that a next move clip
+        /// starting within that time continues it (P-02 AC-07); after that the creature is idle. Not running → idle at once.
+        /// </summary>
+        public void EndRun(int creatureId)
+        {
+            if (!_actors.TryGetValue(creatureId, out Actor a)) return;
+            if (a.ClipName != "run" || a.ClipHeld)
+            {
+                PlayCreatureClip(creatureId, "idle", 0f);
+                return;
+            }
+            a.RunBase += a.ClipTime;
+            a.ClipTime = 0f;
+            a.ClipFresh = true;
+            a.RunLinger = RunContinueSeconds;
+            ApplyActorSprite(a);
+        }
+
+        /// <summary>The run clock of a running creature (seconds since its run began, across continued move clips); not running → null.</summary>
+        public float? RunClock(int creatureId) =>
+            _actors.TryGetValue(creatureId, out Actor a) && a.ClipName == "run" ? a.RunBase + a.ClipTime : (float?)null;
+
+        /// <summary>
+        /// P-17 run frame: fps = the picture's, else the table's (12, boss 8); steps = its "seq", else 0..n−1 (never the idle default
+        /// [0, 0, 0, 1]); frame = steps[floor(t × fps) mod steps].
+        /// </summary>
+        public static int RunFrame(PixelSprite clip, float seconds, bool boss)
+        {
+            if (clip == null || clip.Frames.Count == 0) return 0;
+            int fps = clip.Fps > 0 ? clip.Fps : DefaultClipFps("run", boss);
+            int n = clip.Sequence != null && clip.Sequence.Count > 0 ? clip.Sequence.Count : clip.Frames.Count;
+            if (seconds < 0f || float.IsNaN(seconds) || float.IsInfinity(seconds)) seconds = 0f;
+            int step = (int)(Math.Floor(seconds * (double)fps + 1e-4) % n);
+            if (step < 0) step = 0;
+            int frame = clip.Sequence != null && clip.Sequence.Count > 0 ? clip.Sequence[step] : step;
+            return Math.Max(0, Math.Min(clip.Frames.Count - 1, frame));
+        }
+
         /// <summary>Playback sets the clip time of a creature's clip directly (EventPlayer: exact frame at the impact).</summary>
         internal void SetClipTime(int creatureId, float t)
         {
@@ -272,7 +320,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 int frame;
                 if (a.ClipName == "run")
                 {
-                    frame = clip.FrameAt(a.ClipTime);
+                    frame = RunFrame(clip, a.RunBase + a.ClipTime, a.Boss);
                 }
                 else
                 {
@@ -735,6 +783,12 @@ namespace SpiritDepths.Runtime.Gameplay
             {
                 if (a.ClipFresh) a.ClipFresh = false;
                 else a.ClipTime += dt;
+                if (a.ClipName == "run" && a.RunLinger >= 0f && a.ClipTime + 1e-5f >= a.RunLinger)
+                {
+                    a.ClipName = null;   // no next move clip within 0.05 s: idle
+                    a.RunBase = 0f;
+                    a.RunLinger = -1f;
+                }
             }
             if (a.FlashWindows != null)
             {
@@ -771,6 +825,8 @@ namespace SpiritDepths.Runtime.Gameplay
             a.ClipHeld = false;
             a.ClipTime = 0f;
             a.ClipFresh = false;
+            a.RunBase = 0f;
+            a.RunLinger = -1f;
             a.FlashWindows = null;
             a.FlinchTime = -1f;
             a.DodgeTime = -1f;
@@ -794,6 +850,8 @@ namespace SpiritDepths.Runtime.Gameplay
                 a.FlashWindows = null;
                 a.Lifted = false;
                 a.ClipName = null;
+                a.RunBase = 0f;
+                a.RunLinger = -1f;
                 a.Lunge = Vector3.zero;
                 ApplyActorSprite(a);
                 ApplyTransform(a);

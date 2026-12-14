@@ -13,6 +13,7 @@ using SpiritDepths.Runtime.Systems;
 using SpiritDepths.Runtime.UI;
 using SpiritDepths.Tests.PlayMode.Systems;
 using UnityEngine;
+using CursorMode = SpiritDepths.Runtime.UI.CursorMode;
 
 namespace SpiritDepths.Tests.PlayMode.Board
 {

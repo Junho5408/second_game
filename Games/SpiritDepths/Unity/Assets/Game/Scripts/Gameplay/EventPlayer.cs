@@ -296,7 +296,9 @@ namespace SpiritDepths.Runtime.Gameplay
                     if (ClipPlanner.IsCombat(c.Kind)) BeginCombat(c, w, length);
                     break;
             }
-            bool combat = ClipPlanner.IsCombat(c.Kind);
+            // A combat clip shows its HP / status events at the impact; one without an impact (nothing of it is shown) shows them at its
+            // start, so nothing that landed in it is lost (review 060 M-1).
+            bool combat = ClipPlanner.IsCombat(c.Kind) && c.ImpactAt >= 0f;
             for (int i = 0; i < c.Events.Count; i++)
             {
                 switch (c.Events[i])
@@ -424,7 +426,7 @@ namespace SpiritDepths.Runtime.Gameplay
                     _board.EndMoves();
                     foreach (GameEvent e in c.Events)
                     {
-                        if (e is CreatureMovedEvent m && (m.How == MoveKind.Step || m.How == MoveKind.Swap)) _board.PlayCreatureClip(m.Id, "idle", 0f);
+                        if (e is CreatureMovedEvent m && (m.How == MoveKind.Step || m.How == MoveKind.Swap)) _board.EndRun(m.Id);
                     }
                     break;
                 case "melee":

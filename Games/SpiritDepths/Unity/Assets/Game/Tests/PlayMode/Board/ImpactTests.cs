@@ -519,6 +519,75 @@ namespace SpiritDepths.Tests.PlayMode.Board
             rig.AssertRulesUnchanged();
         }
 
+        /// <summary>
+        /// Review 060 M-1: a wild out of sight (wall at x 4) uses its self move hearth_glow at 4.5 when the hero steps into view; the
+        /// light-out tick at 5 (light 0, interval 5) costs the hero 1 HP in the same step. The hidden self clip takes only its own
+        /// effects, so the hero's "1", the HP bar and the red flash (4 → 3: s = 0.13) are still shown.
+        /// </summary>
+        [Test]
+        public void M1_AHiddenSelfMoveDoesNotSwallowTheLightOutTick()
+        {
+            FxRig rig = FxRig.Start(LightOutBehindAWall);
+            int hero = rig.Session.World.Hero.Id, wild = WildId(rig);
+            Assert.IsFalse(rig.Board.IsCreatureShown(wild), "premise: the wild is out of sight");
+            int flashes0 = rig.App.Services.Flash.Flashes;
+            var clips = new List<Clip>();
+            rig.Player.ClipStarted += c => clips.Add(c);
+            rig.Press(GameKey.D);
+            MoveUsedEvent used = FxRig.First<MoveUsedEvent>(rig.Session.LastResult);
+            Assert.IsNotNull(used, "premise: a move was used");
+            Assert.AreEqual(wild, used.UserId, "premise: by the wild");
+            Assert.AreEqual("hearth_glow", used.MoveId, "premise: its self move");
+            HpChangedEvent light = FxRig.First<HpChangedEvent>(rig.Session.LastResult, h => h.Cause == HpCause.Light);
+            Assert.IsNotNull(light, "premise: the light-out tick in the same step");
+            Assert.AreEqual(hero, light.Id);
+            Assert.AreEqual(3, light.HpAfter, "premise: 4 → 3");
+            Assert.IsTrue(light.Time > used.Time, "premise: the tick comes after the move");
+            FloatingText number = null;
+            for (int i = 0; number == null && i < 60; i++)
+            {
+                rig.Frame(0.01f);
+                number = rig.TextOf(hero, "1");
+            }
+            Assert.IsNotNull(number, "the hero's light-out number is shown");
+            Assert.AreEqual((Color32)FxColors.Damage, number.Color);
+            HpBarView bar = rig.Board.HpBar(hero);
+            Assert.AreEqual(BoardView.FillAp(3, 4, bar.WidthAp), bar.FillAp, "the hero's bar shows 3 / 4");
+            Assert.AreEqual(flashes0 + 1, rig.App.Services.Flash.Flashes, "the red flash");
+            Assert.AreEqual(ScreenFlash.HurtSeverity(1, 3, 4), rig.App.Services.Flash.Alpha, 0.005f);
+            Clip self = clips.Find(c => Has(c, e => e == used));
+            Assert.IsNotNull(self, "premise: the self clip was played");
+            Assert.AreEqual("self", self.Kind);
+            Assert.AreEqual(-1f, self.ImpactAt, "premise: hidden (no impact)");
+            Assert.IsFalse(Has(self, e => e == light), "the self clip does not take the later light-out tick");
+            Assert.IsTrue(Has(self, e => e is StatusAppliedEvent st && st.Id == wild), "it keeps its own effect");
+            rig.Settle();
+            rig.AssertRulesUnchanged();
+        }
+
+        private static bool Has(Clip c, Func<GameEvent, bool> match)
+        {
+            foreach (GameEvent e in c.Events)
+            {
+                if (match(e)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Light 0 at 4, hero sparknut (4 HP) at (3,5) behind a wall column x 4 (y 1..4); a hunting wild sparknut with
+        /// hearth_glow at (5,3) acts at 4.5 and sees the hero only after its step to (4,5).</summary>
+        private static ScenarioBuilder LightOutBehindAWall(ContentDb db)
+        {
+            var b = new ScenarioBuilder(db);
+            b.RoomKnown(9, 5);
+            b.Wall((4, 1), (4, 2), (4, 3), (4, 4));
+            b.Time(4);
+            b.Light(0);
+            b.Hero("sparknut", 1, 3, 5).Stats(4, null, null, null);
+            b.Put("sparknut", 1, Side.Wild, 5, 3).Moves("hearth_glow").Ai(WildAiState.Hunting).Next(4.5);
+            return b;
+        }
+
         /// <summary>P-12 AC-04: screen effects off → 24 → 12 gives the overlay alpha 0.225 × 0.3 = 0.0675.</summary>
         [Test]
         public void P12_AC04_OffScalesTheFlash()

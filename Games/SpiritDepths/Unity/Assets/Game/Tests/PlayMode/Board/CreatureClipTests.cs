@@ -64,8 +64,9 @@ namespace SpiritDepths.Tests.PlayMode.Board
             "{\"id\": \"" + id + "\", \"w\": 16, \"h\": 16" + (fps > 0 ? ", \"fps\": " + fps : "") + ", \"frames\": [" + string.Join(",", frames) + "]}";
 
         /// <summary>Test art: sparknut idle (2 frames), attack (3 frames, 15 fps), cast (2 frames, 10 fps); clodpup idle.</summary>
-        private static PixelArtLibrary Art() => PixelArtLibrary.Parse(
-            "{\"version\": 1, \"palette\": {\".\": null, \"a\": \"#FF0000\", \"b\": \"#00FF00\", \"c\": \"#0000FF\", \"d\": \"#FFFF00\"}, \"sprites\": [" +
+        private static PixelArtLibrary Art(string extra = null) => PixelArtLibrary.Parse(
+            "{\"version\": 1, \"palette\": {\".\": null, \"a\": \"#FF0000\", \"b\": \"#00FF00\", \"c\": \"#0000FF\", \"d\": \"#FFFF00\", \"e\": \"#FF00FF\"}, \"sprites\": [" +
+            (extra != null ? extra + "," : "") +
             SpriteJson("creature_sparknut", 0, Frame(0, 'a'), Frame(1, 'a')) + "," +
             SpriteJson("creature_sparknut_attack", 15, Frame(2, 'b'), Frame(3, 'b'), Frame(4, 'b')) + "," +
             SpriteJson("creature_sparknut_cast", 10, Frame(5, 'c'), Frame(6, 'c')) + "," +
@@ -85,10 +86,10 @@ namespace SpiritDepths.Tests.PlayMode.Board
             }
         }
 
-        private Stage Build(ScenarioBuilder b, bool fast = false)
+        private Stage Build(ScenarioBuilder b, bool fast = false, string extraArt = null)
         {
             _root = new GameObject("clip-test");
-            _bank = new SpriteBank(Art());
+            _bank = new SpriteBank(Art(extraArt));
             var st = new Stage { Session = b.Build() };
             st.Board = new BoardView(_root.transform, _bank, new FxRandom(7UL));
             st.Board.SyncFromWorld(st.Session.World);
@@ -159,6 +160,106 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.IsTrue(SamePixels(_bank.Get("creature_sparknut_cast", 1), st.Board.CreatureSprite(st.Hero)), "cast frame 1 at the launch (0.08 s)");
             st.Frame(0.01f);
             Assert.IsTrue(SamePixels(_bank.Get("creature_sparknut_cast", 1), st.Board.CreatureSprite(st.Hero)), "still frame 1 after the launch");
+        }
+
+        // ------------------------------------------------------------------ P-17 run (review 060 H-2), P-02 AC-07
+
+        /// <summary>A run picture with <paramref name="frames"/> frames (frame k marked on row 9 + k), fps 0 = absent.</summary>
+        private static string RunArt(int frames, int fps)
+        {
+            var list = new string[frames];
+            for (int i = 0; i < frames; i++) list[i] = Frame(9 + i, 'e');
+            return SpriteJson("creature_sparknut_run", fps, list);
+        }
+
+        private int RunFrameShown(Stage st)
+        {
+            for (int i = 0; i < _bank.FrameCount("creature_sparknut_run"); i++)
+            {
+                if (SamePixels(_bank.Get("creature_sparknut_run", i), st.Board.CreatureSprite(st.Hero))) return i;
+            }
+            return -1;
+        }
+
+        private static ScenarioBuilder Walk()
+        {
+            var b = new ScenarioBuilder(AppRig.Db(AppRig.Boot()));
+            b.RoomKnown(12, 3);
+            b.Hero("sparknut", 5, 2, 2);
+            return b;
+        }
+
+        /// <summary>P-17 run (H-2): a 2-frame run at 12 fps and a 4-frame run without fps (table 12 fps) both show frame 1 inside one
+        /// 0.10 s move clip (from 1/12 s), and frame 0 before.</summary>
+        [TestCase(2, 12)]
+        [TestCase(4, 0)]
+        public void P17_RunFramesAnimateWithinAMoveClip(int frames, int fps)
+        {
+            Stage st = Build(Walk(), false, RunArt(frames, fps));
+            st.Player.Enqueue(st.Session.Submit(Command.Move(Dir.E, true)));
+            st.Frame(0f);
+            Assert.AreEqual("move", st.Player.Current?.Kind, "premise: the move clip");
+            Assert.AreEqual("run", st.Board.CurrentClip(st.Hero));
+            Assert.AreEqual(0, RunFrameShown(st), "frame 0 at 0 s");
+            st.Frame(0.07f);
+            Assert.AreEqual(0, RunFrameShown(st), "frame 0 at 0.07 s");
+            st.Frame(0.02f);
+            Assert.AreEqual("move", st.Player.Current?.Kind, "premise: still in the move clip (0.09 s)");
+            Assert.AreEqual(1, RunFrameShown(st), "frame 1 at 0.09 s (12 fps)");
+        }
+
+        /// <summary>P-17 run table: fps absent → 12 (boss 8); steps 0..n−1 (not the idle [0, 0, 0, 1]); a given "seq" is used.</summary>
+        [Test]
+        public void P17_RunFrameUsesTheRunTable()
+        {
+            PixelArtLibrary lib = Art(RunArt(2, 0) + "," + SpriteJson("creature_bellcrab_run", 0, Frame(1, 'e'), Frame(2, 'e')) + "," +
+                                      "{\"id\": \"creature_x_run\", \"w\": 16, \"h\": 16, \"fps\": 10, \"seq\": [1, 1, 0], \"frames\": [" + Frame(1, 'e') + "," + Frame(2, 'e') + "]}");
+            Assert.IsTrue(lib.TryGet("creature_sparknut_run", out PixelSprite run));
+            Assert.IsTrue(lib.TryGet("creature_bellcrab_run", out PixelSprite boss));
+            Assert.IsTrue(lib.TryGet("creature_x_run", out PixelSprite seq));
+            Assert.AreEqual(0, BoardView.RunFrame(run, 0.08f, false));
+            Assert.AreEqual(1, BoardView.RunFrame(run, 0.09f, false), "12 fps: step 1 from 1/12 s (not [0, 0, 0, 1])");
+            Assert.AreEqual(0, BoardView.RunFrame(run, 0.17f, false), "loops");
+            Assert.AreEqual(0, BoardView.RunFrame(boss, 0.12f, true), "boss 2 frames at 8 fps: frame 0 until 0.125 s");
+            Assert.AreEqual(1, BoardView.RunFrame(boss, 0.13f, true), "boss: frame 1 from 0.125 s");
+            Assert.AreEqual(0, BoardView.RunFrame(boss, 0.26f, true), "boss loops after 0.25 s");
+            Assert.AreEqual(1, BoardView.RunFrame(seq, 0.05f, false), "seq step 0 = frame 1");
+            Assert.AreEqual(0, BoardView.RunFrame(seq, 0.25f, false), "seq step 2 = frame 0");
+            Assert.AreEqual(1, BoardView.RunFrame(seq, 0.31f, false), "seq wraps");
+        }
+
+        /// <summary>
+        /// P-02 AC-07 (H-2): a 3-step hold-walk with a 4-frame run (12 fps) — each next move clip starts on the frame after the
+        /// previous one ended, so the run continues: at the start frame of steps 2 and 3 the run clock is ≥ 0.10 / 0.20 s and the
+        /// frame is not 0. A step that starts more than 0.05 s later restarts the run at frame 0.
+        /// </summary>
+        [Test]
+        public void P02_AC07_TheRunContinuesAcrossConsecutiveSteps()
+        {
+            Stage st = Build(Walk(), false, RunArt(4, 12));
+            const float dt = 0.02f;
+            for (int stepNo = 1; stepNo <= 3; stepNo++)
+            {
+                st.Player.Enqueue(st.Session.Submit(Command.Move(Dir.E, true)));
+                st.Frame(dt);
+                Assert.AreEqual("move", st.Player.Current?.Kind, "step " + stepNo + ": the move clip");
+                if (stepNo > 1)
+                {
+                    float clock = st.Board.RunClock(st.Hero).Value;
+                    Assert.GreaterOrEqual(clock, 0.10f * (stepNo - 1), "step " + stepNo + ": the run clock carried on");
+                    Assert.AreNotEqual(0, RunFrameShown(st), "step " + stepNo + ": not back on frame 0");
+                }
+                for (int i = 0; i < 20 && st.Player.Blocking; i++) st.Frame(dt);
+                Assert.IsFalse(st.Player.Blocking);
+            }
+            Assert.AreEqual("run", st.Board.CurrentClip(st.Hero), "lingering for 0.05 s after the last move clip");
+            st.Frame(0.03f);
+            st.Frame(0.03f);
+            Assert.AreEqual("idle", st.Board.CurrentClip(st.Hero), "idle when no move clip followed within 0.05 s");
+            st.Player.Enqueue(st.Session.Submit(Command.Move(Dir.E, true)));
+            st.Frame(dt);
+            Assert.Less(st.Board.RunClock(st.Hero).Value, 0.05f, "a later step restarts the run");
+            Assert.AreEqual(0, RunFrameShown(st), "from frame 0");
         }
 
         /// <summary>P-17 AC-02: the shipped creatures.json (two idle frames, no clips) loads without error and the attack and move

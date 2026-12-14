@@ -179,7 +179,11 @@ namespace SpiritDepths.Runtime.Gameplay
                             Ally = def != null && def.Shape == MoveShape.Ally,
                             Aim = u.TargetCell,
                             UserCell = CellOf(w, u.UserId, faintCells),
+                            At = u.Time,
                         };
+                        attack.Owned.Add(u.UserId);
+                        if (def != null && def.Shape == MoveShape.Ally && u.TargetCell.HasValue && w?.CreatureAt(u.TargetCell.Value) is Creature ally)
+                            attack.Owned.Add(ally.Id);
                         attack.Events.Add(e);
                         if (kind != "melee" && vis.CreatureShown(u.UserId)) attack.Shown = true;
                         clips.Add(attack);
@@ -200,20 +204,24 @@ namespace SpiritDepths.Runtime.Gameplay
                         if (vis.CreatureShown(a.UserId) || vis.CreatureShown(a.TargetId)) attack.Shown = true;
                         break;
 
-                    case HpChangedEvent h when attack != null && (targets.Contains(h.Id) || attack.TakesAll):
+                    case HpChangedEvent h when attack != null && (targets.Contains(h.Id) || attack.Takes(e, h.Id)):
                         attack.Events.Add(e);
                         break;
 
-                    case StatusAppliedEvent s when attack != null && (targets.Contains(s.Id) || attack.TakesAll):
+                    case StatusAppliedEvent s when attack != null && (targets.Contains(s.Id) || attack.Takes(e, s.Id)):
                         attack.Events.Add(e);
                         break;
 
-                    case StatusResistedEvent s when attack != null && (targets.Contains(s.Id) || attack.TakesAll):
+                    case StatusResistedEvent s when attack != null && (targets.Contains(s.Id) || attack.Takes(e, s.Id)):
                         attack.Events.Add(e);
                         break;
 
-                    case StatusRemovedEvent _ when attack != null && attack.TakesAll:
-                    case CreatureSpawnedEvent _ when attack != null && attack.TakesAll:
+                    case StatusRemovedEvent sr when attack != null && attack.Takes(e, sr.Id):
+                        attack.Events.Add(e);
+                        break;
+
+                    case CreatureSpawnedEvent sp when attack != null && attack.Kind == "summon" && attack.At.HasValue && sp.Time == attack.At.Value:
+                        attack.Owned.Add(sp.Id);
                         attack.Events.Add(e);
                         break;
 
@@ -355,8 +363,18 @@ namespace SpiritDepths.Runtime.Gameplay
             public bool Ally;
             public Pos? Aim, Target, UserCell;
 
-            /// <summary>Self / ally / summon clips take every HP, status and spawn event after the move.</summary>
+            /// <summary>Self / ally / summon clips take the move's own effects: HP and status events of the user, its ally target or the
+            /// creatures it summoned, at the move's time (time-phase events — light-out, regen, expiry, respawn — come later and open
+            /// their own clips; review 060 M-1).</summary>
             public bool TakesAll => Kind == "self" || Kind == "summon";
+
+            /// <summary>The MoveUsed time.</summary>
+            public GameTime? At;
+
+            /// <summary>Creatures whose HP / status events belong to this self / ally / summon move.</summary>
+            public readonly HashSet<int> Owned = new HashSet<int>();
+
+            public bool Takes(GameEvent e, int creatureId) => TakesAll && At.HasValue && e.Time == At.Value && Owned.Contains(creatureId);
 
             public Builder(ClipClass cls, string kind, float seconds, float impact)
             {

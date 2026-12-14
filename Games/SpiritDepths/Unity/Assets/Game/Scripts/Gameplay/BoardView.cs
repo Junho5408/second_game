@@ -984,6 +984,7 @@ namespace SpiritDepths.Runtime.Gameplay
             public string ClipName;
             public float ClipTime, ClipSeconds;
             public bool ClipFresh, ClipHeld;
+            public float RunBase, RunLinger = -1f;   // P-02 AC-07 run clock carried across move clips; linger after a move clip
             public float[] FlashWindows;
             public float FlashTime;
             public bool FlashFresh;

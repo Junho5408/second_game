@@ -20,7 +20,7 @@ namespace SpiritDepths.Runtime.Gameplay
     /// &lt; cursor). Missing art → placeholders (element-coloured square + letter; tiles in flat colours), never an exception.
     /// <para>058 (WP1): every creature has its own idle clock (P-06: phase frac(id × 0.6180340) × cycle, the default idle
     /// [0, 0, 0, 1] at 2 fps = 2.0 s), faces left or right (P-05: flipX, bosses never flip; party starts facing right, a wild with an
-    /// even id right and an odd id left; reset on a new floor; the end-of-step sync keeps it), hops 1 ap during 0.25 ≤ t &lt; 0.75 of
+    /// even id right and an odd id left; reset on a new floor; the end-of-step sync keeps it), hops 1 ap (only without a run picture — 062) during 0.25 ≤ t &lt; 0.75 of
     /// a move (P-02) and can play the P-04 bump gesture. <see cref="SpriteCenter"/> is the drawn position without the hop/bump
     /// offsets (camera target, P-07 AC-05).</para>
     /// <para><see cref="SyncFromWorld"/> makes the picture exactly match the World (positions, visibility, memory); the playback
@@ -189,6 +189,21 @@ namespace SpiritDepths.Runtime.Gameplay
             return _sprites.Library.TryGet(BaseKey(a), out PixelSprite s) ? s : null;
         }
 
+        /// <summary>
+        /// 062 (P-24 phase 2): the boss picture switches to its phase picture at the clip's 0.30 s (the end-of-step sync sets the
+        /// world's phase anyway). Not shown → nothing.
+        /// </summary>
+        public void SetBossPhase(int creatureId, int phase)
+        {
+            if (_actors.TryGetValue(creatureId, out Actor a)) a.Phase = phase;
+        }
+
+        /// <summary>062 (tests): the phase whose picture a shown creature is drawn with (0 = not a boss / not shown).</summary>
+        public int ShownPhase(int creatureId) => _actors.TryGetValue(creatureId, out Actor a) && a.Boss ? Math.Max(1, a.Phase) : 0;
+
+        /// <summary>062 (tests): the sprite key of a shown creature's idle picture (phase picture included); not shown → null.</summary>
+        public string ShownPictureKey(int creatureId) => _actors.TryGetValue(creatureId, out Actor a) && a.SpeciesId != null ? BaseKey(a) : null;
+
         private string BaseKey(Actor a) =>
             a.Boss && a.Phase >= 2 && _sprites.Has(SpriteKeys.CreaturePhase2(a.SpeciesId)) ? SpriteKeys.CreaturePhase2(a.SpeciesId) : SpriteKeys.Creature(a.SpeciesId);
 
@@ -354,7 +369,8 @@ namespace SpiritDepths.Runtime.Gameplay
         private void ApplyTransform(Actor a)
         {
             Vector3 p = a.Pos + a.Lunge + EffectOffset(a);
-            if (a.Moving && a.MoveT >= 0.25f && a.MoveT < 0.75f) p.y += HopHeight;
+            // P-02: the code hop is for creatures without a run picture only — a run clip's own frames carry the motion (063).
+            if (a.Moving && a.MoveT >= 0.25f && a.MoveT < 0.75f && !HasClip(a, "run")) p.y += HopHeight;
             if (a.Bumping)
             {
                 float t = a.BumpTime;

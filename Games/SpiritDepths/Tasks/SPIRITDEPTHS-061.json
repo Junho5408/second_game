@@ -5,7 +5,7 @@
     "unity-build green; tracks load in PlayMode tests"
   ],
   "agent": "content-designer",
-  "base_commit": null,
+  "base_commit": "0e981037551cd90f38cec6d1bb774e038f7a90a4",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-060"
@@ -14,11 +14,20 @@
   "file_scope": [
     "Games/SpiritDepths/Unity/Assets/Game/Audio/"
   ],
-  "notes": [],
+  "notes": [
+    "Data: sfx.json 78 catalogue sounds (no legacy sfx_move/sfx_item), music.json 8 tracks + playlists bgm_moss/bgm_kiln; MediaValidator clean (DS31_MediaValidatorReportsNoErrors passes). verify_core: 3496 pass / 7 fail, all 7 in AudioDataTests (DS32_ExactlyTheElevenRequiredSounds, DS32_ThreeTracksForTheContent, DS32_SoundSpotChecks (sfx_move), DS32_RegionTracksUseTheirOwnInstruments (bgm_moss track), DS32_TrackTempoLengthAndLevel x3) - they pin the old 11 sounds / 3 eight-bar tracks and need a rewrite by developer/qa. A proposed replacement (P-38 AC-04, §9.3 columns, P-66 AC-01/AC-02, motif, finale = boss +2) passes with this data: full suite 3513/3513 in a scratch copy. P-66 AC-03 (PlayMode synthesis of every track) also needs a test outside Audio/. Until 062 lands, region music (bgm_moss/bgm_kiln now playlists) is silent in the pre-062 SoundBoard.PlayMusic.",
+    "review CHANGES_REQUESTED: F-1 sfx_alarm row rhythm + decaying tail (§9.3); F-2 status_bad tail (rec.); F-3 P-66 AC-03 PlayMode test belongs to 062/qa (orchestration). Reports/review/SPIRITDEPTHS-061.md",
+    "fix round 1: F-1 sfx_alarm — Orchestrator ruling: reading (a) tones switch at 4 Hz (0.25 s each), B5/F#5 x2 cycles = 1.00 s, every tone decays, last tone fades out (last 10% <= 0.5 x peak); F-2 sfx_status_bad tail. F-3 moved to 062 AC.",
+    "Fix round 1: F-1 sfx_alarm reading (a) (0.25 s tones B5/F#5 x2, per-tone decay, last tone fades; tail10 0.100), F-2 sfx_status_bad decaying last wobble + echo 0.05x1 (tail10 0.085). All 78 sounds tail10 (peak of last 10% / peak) <= 0.162 (cast_fire). verify_core 3513/0, check_meta OK.",
+    "re-review APPROVED_WITH_WARNINGS: F-1/F-2 resolved; W-1 status_bad tail untested (072/qa, optional); W-2 settle unity-playmode only with 062's P-66 AC-03 test. Reports/review/SPIRITDEPTHS-061.md"
+  ],
   "priority": "medium",
-  "result": {},
-  "retry_count": 0,
-  "status": "ASSIGNED",
+  "result": {
+    "core-tests": "pass",
+    "review": "pass"
+  },
+  "retry_count": 1,
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-061",
   "title": "사운드 콘텐츠: 효과음 카탈로그 전체·타이틀 테마·지역 음악 확장·보스 징글",
   "verification": [

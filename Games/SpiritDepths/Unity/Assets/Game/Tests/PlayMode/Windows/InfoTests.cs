@@ -334,7 +334,10 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             b.Item(4, 5, "glow_fruit");
             GameSession s = AppRig.Attach(app, b);
             app.Services.Host.SetGuidesEnabled(guides);
+            _now = 0f;
             WinRig.Key(app, GameKey.Space);
+            _now = 0.5f;   // P-28: past the 0.20 s fade-in; the clock then stands still again
+            WinRig.Idle(app);
             Assert.AreEqual(guides, Find(app, GuideToastLayer.Name) != null, "the toast shows only with the guides on");
             if (guides) AssertBoardIsFree(app, width + "x" + height + " toast");
 
@@ -404,6 +407,8 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             b.Item(4, 5, "glow_fruit");
             AppRig.Attach(app, b);
             WinRig.Key(app, GameKey.Space);
+            _now = 0.5f;   // P-28: the toast fades in over 0.20 s
+            WinRig.Idle(app);
             UiItem shown = Find(app, GuideToastLayer.Name);
             Assert.IsNotNull(shown, "premise: G02 shows");
             Assert.AreEqual(toast, shown.Rect);
@@ -472,14 +477,20 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             WinRig.Key(app, GameKey.Space);   // a wild and an item are in view → G01 and G02 in this step
             Assert.AreEqual("G01", toast.Current);
             Assert.AreEqual("G02", toast.Queue[1]);
+            Assert.AreEqual(0f, toast.Alpha, 1e-4f, "P-28: the toast starts at alpha 0");
+            _now = 0.1f;
+            WinRig.Idle(app);
+            Assert.AreEqual(0.75f, toast.Alpha, 0.02f, "P-28 AC-03: 0.10 s → 0.75 (OutQuad)");
             UiItem shown = Find(app, GuideToastLayer.Name);
             Assert.IsNotNull(shown);
+            Assert.AreEqual(0.75f, shown.Alpha, 0.02f, "the drawn item carries the alpha");
             Assert.AreEqual(toast.TextOf("G01"), shown.Text);
             StringAssert.StartsWith("적을 보면", shown.Text, "guides.json text");
             _now = 5.9f;
             WinRig.Idle(app);
             Assert.AreEqual(toast.TextOf("G01"), Find(app, GuideToastLayer.Name).Text);
-            _now = 6f;
+            Assert.AreEqual(0.75f, toast.Alpha, 0.02f, "P-28 AC-03: 5.90 s → 0.75 (InQuad out, inside the 6 s)");
+            _now = 6.5f;
             WinRig.Idle(app);
             Assert.AreEqual(toast.TextOf("G02"), Find(app, GuideToastLayer.Name).Text, "then G02");
             _now = 11.9f;
@@ -509,29 +520,33 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.IsNotNull(bar, "awake → name and HP bar at the top");
             Assert.AreEqual(UiItemKind.Bar, bar.Kind);
             StringAssert.Contains("둔덕어미", AllText(app));
-            StringAssert.Contains("HP 91/" + boss.MaxHp, AllText(app));
+            StringAssert.Contains("91/" + boss.MaxHp, AllText(app));   // P-28 (062): "n/m" on the right
             float fill = bar.Fill;
             Assert.AreEqual(91f / boss.MaxHp, fill, 1e-4f);
 
-            WinRig.Key(app, GameKey.Up);   // bump the boss: hit, it shrinks; 91 → ≤ 90 → phase 2 (F-018 AC-02)
+            // bump the boss: hit, it shrinks; 91 → ≤ 90 → phase 2 (F-018 AC-02). Played in real time: a phase clip skipped by
+            // FinishAll has no red blink (P-22 "건너뛴 클립").
+            app.ProcessFrame(InputFrame.Key(GameKey.Up), 0f);
+            for (int i = 0; i < 240 && app.Services.Player.Blocking; i++) app.ProcessFrame(InputFrame.None, 1f / 60f);
+            app.Services.Ui.Refresh();
             Assert.Less(boss.Hp, 91);
             bar = Find(app, BossBarLayer.Name);
             Assert.Less(bar.Fill, fill, "shrinks with the damage");
             Assert.AreEqual(2, boss.BossPhase, "premise: phase 2 at HP ≤ 90");
-            UiItem flash = Find(app, BossBarLayer.PhaseName);
-            Assert.IsNotNull(flash, "the phase-2 flash");
-            StringAssert.Contains("2페이즈", flash.Text);
-            Assert.AreEqual(UiStyles.BarFrameDanger, bar.Style);
+            Assert.AreEqual(UiStyles.BarFrameDanger, bar.Style, "the phase-2 blink (P-28: on 0.2 s)");
             bool logged = false;
             foreach (LogLine l in s.World.Log.Lines) logged |= l.Text.Contains("둔덕어미");
             Assert.IsTrue(logged, "and the log");
-            _now = 1.0f;
+            _now = 0.3f;
             WinRig.Idle(app);
-            Assert.IsNotNull(Find(app, BossBarLayer.PhaseName));
+            Assert.AreEqual(UiStyles.BarFrame, Find(app, BossBarLayer.Name).Style, "P-28 AC-02: off at 0.3 s");
+            _now = 0.9f;
+            WinRig.Idle(app);
+            Assert.AreEqual(UiStyles.BarFrameDanger, Find(app, BossBarLayer.Name).Style, "the third blink (0.8–1.0 s)");
             _now = 1.5f;
             WinRig.Idle(app);
-            Assert.IsNull(Find(app, BossBarLayer.PhaseName), "short (≤ 1.5 s)");
-            Assert.AreEqual(UiStyles.BarFrame, Find(app, BossBarLayer.Name).Style);
+            Assert.AreEqual(UiStyles.BarFrame, Find(app, BossBarLayer.Name).Style, "short (≤ 1.5 s): back to the plain frame");
+            Assert.IsNull(app.Services.Ui.Find("hud-boss-phase"), "P-28: no phase text label (the P-22 banner replaces it)");
         }
 
         /// <summary>F-018 boss floor stand-in: 11×7 known room on floor 5, 화롯다람쥐 Lv 8 (5,4), 둔덕어미 HP 91 (5,3) idle until

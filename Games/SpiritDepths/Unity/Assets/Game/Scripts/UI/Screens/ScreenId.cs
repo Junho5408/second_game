@@ -9,5 +9,8 @@ namespace SpiritDepths.Runtime.UI
         Starter,
         Game,
         Result,
+
+        /// <summary>062: the P-25 victory scene (a won run; its buttons as on the result screen).</summary>
+        Victory,
     }
 }

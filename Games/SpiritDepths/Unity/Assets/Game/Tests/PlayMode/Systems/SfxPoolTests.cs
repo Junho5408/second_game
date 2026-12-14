@@ -165,8 +165,9 @@ namespace SpiritDepths.Tests.PlayMode.Systems
         public void IC21l_TheSourceCount()
         {
             SoundBoard board = Board();
-            Assert.AreEqual(SoundBoard.Voices + 1, board.SourceCount);
-            Assert.AreEqual(SoundBoard.Voices + 1, _go.GetComponents<AudioSource>().Length);
+            // 062 (IC-21l): 8 effect voices + 2 music sources (crossfade, DS-34 playlists)
+            Assert.AreEqual(SoundBoard.Voices + SoundBoard.MusicSources, board.SourceCount);
+            Assert.AreEqual(SoundBoard.Voices + 2, _go.GetComponents<AudioSource>().Length);
         }
 
         /// <summary>IC-21f fallback: while the sound data has only the legacy sounds, a catalogue id is requested (and recorded)

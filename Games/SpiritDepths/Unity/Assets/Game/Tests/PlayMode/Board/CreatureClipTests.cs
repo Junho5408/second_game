@@ -208,6 +208,29 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(1, RunFrameShown(st), "frame 1 at 0.09 s (12 fps)");
         }
 
+        /// <summary>
+        /// P-02 hop rule (062, from 063): the code's 1 ap hop (0.25 ≤ t &lt; 0.75 of the move) is for a creature without a run picture;
+        /// with one, the run clip's own frames carry the motion and the body is never raised. Both cases at 0.05 s (t = 0.5).
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void P02_TheHopOnlyWithoutARunPicture(bool runPicture)
+        {
+            Stage st = Build(Walk(), false, runPicture ? RunArt(3, 12) : null);
+            Assert.AreEqual(runPicture, _bank.Has("creature_sparknut_run"), "premise: the run picture");
+            Command move = Command.Move(Dir.E, true);
+            st.Player.Enqueue(st.Session.Submit(move));
+            st.Frame(0f);
+            Assert.AreEqual("move", st.Player.Current?.Kind, "premise: the move clip");
+            st.Frame(0.05f);
+            float lift = st.Board.CreaturePosition(st.Hero).Value.y - st.Board.SpriteCenter(st.Hero).y;
+            Assert.AreEqual(runPicture ? 0f : 1f / 16f, lift, 1e-4f, runPicture ? "no code hop over a run picture" : "1 ap hop without one");
+            st.Frame(1f);
+            GameSession bare = Walk().Build();
+            bare.Submit(move);
+            Assert.AreEqual(bare.Fingerprint(), st.Session.Fingerprint(), "the presentation did not change the rules");
+        }
+
         /// <summary>P-17 run table: fps absent → 12 (boss 8); steps 0..n−1 (not the idle [0, 0, 0, 1]); a given "seq" is used.</summary>
         [Test]
         public void P17_RunFrameUsesTheRunTable()
@@ -262,7 +285,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(0, RunFrameShown(st), "from frame 0");
         }
 
-        /// <summary>P-17 AC-02: the shipped creatures.json (two idle frames, no clips) loads without error and the attack and move
+        /// <summary>P-17 AC-02: the shipped art without the DS-33 clips (two idle frames, no clips — <see cref="ShippedArt.ClipLess"/>, 062) loads without error and the attack and move
         /// clips draw the fallback — idle frame 0 — with the lunge / hop moving the body; the rules are unchanged.</summary>
         [Test]
         public void P17_AC02_TheShippedTwoFrameArtUsesTheFallbacks()
@@ -275,11 +298,11 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 b.Put("clodpup", 1, Side.Wild, 5, 2).Stats(200, null, null, null).Moves().Ai(WildAiState.Hunting).Next(100);
                 b.Roll(1, 100);
                 return b;
-            });
+            }, clipLessArt: true);
             SpriteBank bank = rig.App.Services.Sprites;
             Assert.IsNull(bank.LoadError, "the art loads");
             Assert.AreEqual(2, bank.FrameCount("creature_sparknut"), "premise: the shipped two-frame idle");
-            Assert.IsFalse(bank.Has("creature_sparknut_attack"), "premise: no attack clip yet (063)");
+            Assert.IsFalse(bank.Has("creature_sparknut_attack"), "premise: the clip-less art (shipped art without the DS-33 clips)");
             int hero = rig.Session.World.Hero.Id;
             rig.Press(GameKey.D);
             Assert.AreEqual("attack", rig.Board.CurrentClip(hero));

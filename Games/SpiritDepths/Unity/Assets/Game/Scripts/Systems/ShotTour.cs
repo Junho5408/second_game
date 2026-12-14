@@ -119,17 +119,27 @@ namespace SpiritDepths.Runtime.Systems
                 var entry = new Entry { name = pose.Name };
                 if (!Guard(() => Prepare(pose, entry))) yield break;
                 int frames = i == 0 ? FirstPoseFrames : PoseFrames;
-                for (int k = 0; k < frames; k++)
+                // 062: a stage scene (a floor card mid-way) holds its clock while the tour waits — the app's Update does not run frames.
+                bool hold = pose.KeepsStage && _app.Services.Options.AutoUpdate;
+                if (hold) _app.Services.Options.AutoUpdate = false;
+                try
                 {
-                    yield return null;
-                    if (IsDone) yield break;
+                    for (int k = 0; k < frames; k++)
+                    {
+                        yield return null;
+                        if (IsDone) yield break;
+                    }
+                    entry.frames = frames;
+                    if (_captureScreen)
+                    {
+                        yield return new WaitForEndOfFrame();
+                        if (IsDone) yield break;
+                        if (!Guard(() => entry.file = Capture(pose.Name))) yield break;
+                    }
                 }
-                entry.frames = frames;
-                if (_captureScreen)
+                finally
                 {
-                    yield return new WaitForEndOfFrame();
-                    if (IsDone) yield break;
-                    if (!Guard(() => entry.file = Capture(pose.Name))) yield break;
+                    if (hold && _app != null && _app.Services != null) _app.Services.Options.AutoUpdate = true;
                 }
                 Result.shots.Add(entry);
                 Log("shot " + entry.name + " frames=" + entry.frames + " file=" + (entry.file ?? "-") + " state=\"" + entry.state + "\"");
@@ -171,11 +181,14 @@ namespace SpiritDepths.Runtime.Systems
         {
             if (_app == null) throw new InvalidOperationException("the app is gone");
             pose.Prepare?.Invoke(_app);
-            // P-01: a screen change fades; let it finish (at most 3 s of 1/60 s frames) so the shot shows the new screen.
-            for (int i = 0; i < SettleFrames && _app.Services.Fader != null && (_app.Services.Fader.Busy || _app.Services.Fader.Alpha > 0f); i++)
-                _app.ProcessFrame(InputFrame.None, 1f / 60f);
+            if (!pose.KeepsStage)
+            {
+                // P-01: a screen change fades; let it finish (at most 3 s of 1/60 s frames) so the shot shows the new screen.
+                for (int i = 0; i < SettleFrames && _app.Services.Fader != null && (_app.Services.Fader.Busy || _app.Services.Fader.Alpha > 0f); i++)
+                    _app.ProcessFrame(InputFrame.None, 1f / 60f);
+            }
             _app.ProcessFrame(InputFrame.Empty, 0f);
-            _app.Services.Player?.FinishAll();
+            if (!pose.KeepsStage) _app.Services.Player?.FinishAll();
             _app.Services.Ui.Refresh();
             entry.state = _app.DescribeState();
         }

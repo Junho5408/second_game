@@ -46,15 +46,18 @@ namespace SpiritDepths.Tests.PlayMode.Systems
         }
 
         /// <summary>
-        /// P-01 (058): screen changes fade. Runs <c>ProcessFrame(None, 1/60)</c> until the fader is idle and clear (at most
-        /// <paramref name="maxFrames"/>; the longest fade is 1.1 s). Returns the frames run.
+        /// P-01 (058): screen changes fade. Runs <c>ProcessFrame(None, 1/60)</c> until the fader is idle and clear and no P-20 floor card
+        /// runs (062; at most <paramref name="maxFrames"/>; the longest fade is 1.1 s, a card 2.2 s). A region-story card is moved on
+        /// with Enter on the first frame it accepts "계속" (F-029 4). Returns the frames run.
         /// </summary>
-        public static int Settle(GameApp app, int maxFrames = 300)
+        public static int Settle(GameApp app, int maxFrames = 400)
         {
             int n = 0;
-            while (n < maxFrames && app.Services.Fader != null && (app.Services.Fader.Busy || app.Services.Fader.Alpha > 0f))
+            while (n < maxFrames && app.Services.Fader != null &&
+                   (app.Services.Fader.Busy || app.Services.Fader.Alpha > 0f || (app.Services.Transitions != null && app.Services.Transitions.CardActive)))
             {
-                app.ProcessFrame(InputFrame.None, 1f / 60f);
+                bool story = app.Services.Transitions != null && app.Services.Transitions.AcceptsContinue;
+                app.ProcessFrame(story ? InputFrame.Key(GameKey.Enter) : InputFrame.None, 1f / 60f);
                 n++;
             }
             return n;

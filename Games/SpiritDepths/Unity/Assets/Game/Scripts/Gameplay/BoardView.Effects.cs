@@ -273,7 +273,9 @@ namespace SpiritDepths.Runtime.Gameplay
                 PlayCreatureClip(creatureId, "idle", 0f);
                 return;
             }
-            a.RunBase += a.ClipTime;
+            // 062: the move clip ended — its run segment counts its full length (the player set the clip time up to its last frame
+            // before the end, SetClipTime; the end frame's own time would be lost otherwise).
+            a.RunBase += Mathf.Max(a.ClipTime, a.ClipSeconds);
             a.ClipTime = 0f;
             a.ClipFresh = true;
             a.RunLinger = RunContinueSeconds;

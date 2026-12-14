@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using SpiritDepths.Runtime.Systems;
 using UnityEngine;
 
 namespace SpiritDepths.Runtime.UI
@@ -189,25 +190,43 @@ namespace SpiritDepths.Runtime.UI
             return new ReadOnlyDictionary<string, Rect>(d);
         }
 
-        /// <summary>Result screen: backdrop, centred card, outcome (big), the six other F-001 lines, retry and title buttons.</summary>
+        /// <summary>
+        /// Result screen (P-23 layout, 062 — 480 × 360 up frame, <see cref="UiZoom"/>): backdrop = the whole screen, the card 280 × 184 up
+        /// (x 100–380, y 140–324), its title "모험 기록" centred at y 152, the seven F-001 lines (outcome first) 12 up high centred at
+        /// y 170 + 12i, two 96 × 20 up buttons 8 up apart at y 294–314.
+        /// </summary>
         public static IReadOnlyDictionary<string, Rect> Result(int width, int height)
         {
-            var u = new Units(width, height);
             var d = new Dictionary<string, Rect>(System.StringComparer.Ordinal);
-            int w = u.W, h = u.H;
-            d[UiNames.ScreenResult] = new Rect(0, 0, w, h);
-            int pw = u.P(600), ph = u.P(480);
-            int px = (w - pw) / 2, py = (h - ph) / 2;
-            d[UiNames.ResultPanel] = new Rect(px, py, pw, ph);
-            int inset = u.P(24);
-            int outH = u.P(56);
-            d[UiNames.ResultOutcome] = new Rect(px + inset, py + u.P(20), pw - 2 * inset, outH);
-            string[] lines = { UiNames.ResultFloor, UiNames.ResultHero, UiNames.ResultTime, UiNames.ResultAlly, UiNames.ResultCause, UiNames.ResultSeed };
-            int lineH = u.P(34), y = py + u.P(20) + outH + u.P(12);
-            for (int i = 0; i < lines.Length; i++) d[lines[i]] = new Rect(px + inset, y + i * lineH, pw - 2 * inset, lineH - u.P(4));
-            int bh = u.P(48), bw = (pw - 3 * inset) / 2, by = py + ph - inset - bh;
-            d[UiNames.BtnRetry] = new Rect(px + inset, by, bw, bh);
-            d[UiNames.BtnTitle] = new Rect(px + 2 * inset + bw, by, bw, bh);
+            int u = UiZoom.U(width, height);
+            Vector2Int o = UiZoom.FrameOrigin(width, height);
+            Rect F(float x, float y, float w, float h) => new Rect((o.x + x) * u, (o.y + y) * u, w * u, h * u);
+            d[UiNames.ScreenResult] = new Rect(0, 0, width, height);
+            d[UiNames.ResultPanel] = F(100f, 140f, 280f, 184f);
+            d[UiNames.ResultHeading] = F(108f, 146f, 264f, 12f);
+            string[] lines = { UiNames.ResultOutcome, UiNames.ResultFloor, UiNames.ResultHero, UiNames.ResultTime, UiNames.ResultAlly, UiNames.ResultCause, UiNames.ResultSeed };
+            for (int i = 0; i < lines.Length; i++) d[lines[i]] = F(108f, 164f + 12f * i, 264f, 12f);
+            d[UiNames.BtnRetry] = F(140f, 294f, 96f, 20f);
+            d[UiNames.BtnTitle] = F(244f, 294f, 96f, 20f);
+            return new ReadOnlyDictionary<string, Rect>(d);
+        }
+
+        /// <summary>
+        /// Victory screen (P-25 layout, 062): the record board 300 × 96 up (x 90–390, y 214–310), its six lines (party, records 1–4, wins)
+        /// centred at y 226 / 240 / 252 / 264 / 276 / 294, the two buttons at y 318–338 (names as on the result screen).
+        /// </summary>
+        public static IReadOnlyDictionary<string, Rect> Victory(int width, int height)
+        {
+            var d = new Dictionary<string, Rect>(System.StringComparer.Ordinal);
+            int u = UiZoom.U(width, height);
+            Vector2Int o = UiZoom.FrameOrigin(width, height);
+            Rect F(float x, float y, float w, float h) => new Rect((o.x + x) * u, (o.y + y) * u, w * u, h * u);
+            d[UiNames.ScreenVictory] = new Rect(0, 0, width, height);
+            d[UiNames.VictoryBoard] = F(90f, 214f, 300f, 96f);
+            float[] ys = { 226f, 240f, 252f, 264f, 276f, 294f };
+            for (int i = 0; i < ys.Length; i++) d[UiNames.VictoryLine + i] = F(98f, ys[i] - 6f, 284f, 12f);
+            d[UiNames.BtnRetry] = F(140f, 318f, 96f, 20f);
+            d[UiNames.BtnTitle] = F(244f, 318f, 96f, 20f);
             return new ReadOnlyDictionary<string, Rect>(d);
         }
 

@@ -1,6 +1,7 @@
 using System;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Session;
+using SpiritDepths.Core.Events;
 using SpiritDepths.Runtime.Fx;
 using SpiritDepths.Runtime.Systems;
 
@@ -24,9 +25,13 @@ namespace SpiritDepths.Runtime.UI
     /// <para><b>Fades (P-01, SPIRITDEPTHS-058)</b>: every screen change goes through <c>Fader.Transition</c> and the screen state changes
     /// only on the black frame (the <c>atBlack</c> callback). Times (out / hold / in): boot → title 0 (starts black) / 0.10 / 1.00;
     /// title ↔ starter 0.20 / 0 / 0.30; result or game → title 0.30 / 0.10 / 0.80; result → starter 0.30 / 0 / 0.40; starter or title
-    /// → game 0.30 / 0 / 0.50 (placeholder until 062's P-20 floor card). A request while the fader is busy is ignored (P-01 AC-06).
-    /// A new or continued run is made by Core at the click (so a failed continue stays on the title with its notice, and the
-    /// return values keep their meaning) and shown at black. The game → result change stays immediate until 062's P-23/P-25 stage.
+    /// → game: the P-20 floor card of <see cref="TransitionDirector"/> (no director → 0.30 / 0 / 0.50). A request while the fader is
+    /// busy is ignored (P-01 AC-06). A new or continued run is made by Core at the click (so a failed continue stays on the title
+    /// with its notice, and the return values keep their meaning) and shown at black. Game → result / victory: the director's P-23 /
+    /// P-25 stage shows the screen (<see cref="ShowStageScreen"/>, no fade); without a director the change is immediate.</para>
+    /// <para><b>Music (P-26, 062)</b>: the title's fade-in start requests <c>bgm_title</c> (fade-in 1.0 — the same id continues, so title ↔
+    /// starter keeps its position); leaving the victory screen crossfades to <c>bgm_title</c> at the request. Every change cancels the
+    /// scheduled music request (P-24 AC-06).
     /// Each change also drops the input buffer, stops hold-walk and finishes the playback (<c>InputRouter.OnScreenChange</c>, IC-21d)
     /// — at the request and again at black.</para>
     /// </summary>
@@ -41,8 +46,11 @@ namespace SpiritDepths.Runtime.UI
         public const float ToTitleOut = 0.30f, ToTitleHold = 0.10f, ToTitleIn = 0.80f;
         public const float ResultStarterOut = 0.30f, ResultStarterIn = 0.40f;
 
-        /// <summary>Starter / title → game: placeholder until 062 plays the P-20 floor card (its "어두워짐 0.30 … 밝아짐 0.50").</summary>
+        /// <summary>Starter / title → game without a <see cref="TransitionDirector"/> (the P-20 card's "어두워짐 0.30 … 밝아짐 0.50").</summary>
         public const float ToGameOut = 0.30f, ToGameIn = 0.50f;
+
+        /// <summary>P-26: the title music's fade-in (s) at the title's fade-in start.</summary>
+        public const float TitleMusicIn = 1.0f;
 
         private readonly AppServices _s;
 
@@ -98,27 +106,38 @@ namespace SpiritDepths.Runtime.UI
         /// </summary>
         public void ShowTitle()
         {
+            if (FaderBusy) return;
+            bool victory = Current == ScreenId.Victory;
+            Action atFadeIn = () => TitleFadeIn(!victory);
+            bool started;
             switch (Current)
             {
                 case ScreenId.None:
-                    Change(0f, BootHold, BootIn, DoShowTitle);
+                    started = Change(0f, BootHold, BootIn, DoShowTitle, atFadeIn);
                     break;
                 case ScreenId.Starter:
-                    Change(TitleStarterOut, 0f, TitleStarterIn, DoShowTitle);
+                    started = Change(TitleStarterOut, 0f, TitleStarterIn, DoShowTitle, atFadeIn);
                     break;
                 case ScreenId.Title:
-                    Change(0f, 0f, 0f, DoShowTitle);
+                    started = Change(0f, 0f, 0f, DoShowTitle, atFadeIn);
                     break;
                 default:
-                    Change(ToTitleOut, ToTitleHold, ToTitleIn, DoShowTitle);
+                    started = Change(ToTitleOut, ToTitleHold, ToTitleIn, DoShowTitle, atFadeIn);
                     break;
             }
+            if (started && victory) _s.Sound?.Music.Request(MusicDirector.TitleTrack, MusicCue.Crossfade());
+        }
+
+        /// <summary>The title's fade-in start (P-26 / P-27): <c>bgm_title</c> fade-in 1.0 (the same id continues) and the save toast goes.</summary>
+        private void TitleFadeIn(bool music)
+        {
+            if (music) _s.Sound?.Music.Request(MusicDirector.TitleTrack, MusicCue.FadeIn(TitleMusicIn));
+            _s.Transitions?.HideSaveToast();
         }
 
         private void DoShowTitle()
         {
             LeaveRun();
-            _s.Sound?.PlayMusic(null);
             ClearConfirm();
             Set(ScreenId.Title);
         }
@@ -134,11 +153,33 @@ namespace SpiritDepths.Runtime.UI
                 _s.Router?.OnScreenChange();
                 DoShowTitle();   // an attach shows its screen at once (GameApp.AttachHost; inside a fade it is already black)
             }
-            else Set(session.World.Run.Ended ? ScreenId.Result : ScreenId.Game);
+            else Set(session.World.Run.Ended ? EndScreen(session) : ScreenId.Game);
         }
 
-        /// <summary>The RunEnded playback finished → result screen.</summary>
-        public void OnRunEnded(StepResult r) => ShowResult();
+        /// <summary>The RunEnded playback finished → result (defeat) or victory screen; already shown by the director's stage → nothing.</summary>
+        public void OnRunEnded(StepResult r)
+        {
+            if (Current == ScreenId.Result || Current == ScreenId.Victory) return;
+            ShowResult();
+        }
+
+        /// <summary>
+        /// 062: the P-23 / P-25 stage's screen change — the result (2.70 s) or victory screen (2.40 s), no fade, no playback cleanup
+        /// (the stage clip is still playing). No run → nothing.
+        /// </summary>
+        internal void ShowStageScreen(ScreenId id)
+        {
+            if (_s.Host?.Session == null || (id != ScreenId.Result && id != ScreenId.Victory)) return;
+            ClearConfirm();
+            // a screen change (P-26, IC-21 "화면 전환"): the schedule is cancelled and banners / notifies go; no FinishAll — the stage
+            // clip is still playing (review 062 R-2)
+            _s.Sound?.Music.CancelScheduled();
+            _s.Banner?.Clear();
+            Set(id);
+        }
+
+        private static ScreenId EndScreen(GameSession session) =>
+            session.World.Run.Result == RunResult.Victory ? ScreenId.Victory : ScreenId.Result;
 
         // ------------------------------------------------------------------ actions (buttons)
 
@@ -158,6 +199,8 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>Starter selection (from the title or the result's "다시 하기"). Leaves a run like <see cref="ShowTitle"/>.</summary>
         public void ShowStarter()
         {
+            if (FaderBusy) return;
+            if (Current == ScreenId.Victory) _s.Sound?.Music.Request(MusicDirector.TitleTrack, MusicCue.Crossfade());
             switch (Current)
             {
                 case ScreenId.Starter:
@@ -180,11 +223,13 @@ namespace SpiritDepths.Runtime.UI
             Set(ScreenId.Starter);
         }
 
-        /// <summary>Result screen of the attached run (nothing without a run). Immediate until 062 (P-23/P-25 stage).</summary>
+        /// <summary>Result (or, for a won run, victory) screen of the attached run, at once (nothing without a run). The normal path is
+        /// the director's stage (<see cref="ShowStageScreen"/>); this is the path without one.</summary>
         public void ShowResult()
         {
-            if (_s.Host?.Session == null) return;
-            Set(ScreenId.Result);
+            GameSession session = _s.Host?.Session;
+            if (session == null) return;
+            Set(session.World.Run.Ended ? EndScreen(session) : ScreenId.Result);
         }
 
         /// <summary>
@@ -217,11 +262,7 @@ namespace SpiritDepths.Runtime.UI
             GameHost host = _s.Host;
             uint seed = _s.Options.Seed ?? unchecked((uint)DateTime.Now.Ticks);
             StepResult arrival = host.NewRun(seed, starterId);
-            Change(ToGameOut, 0f, ToGameIn, () =>
-            {
-                ShowHostRun(host);
-                Play(arrival);
-            });
+            EnterRun(host, arrival, true);
             return true;
         }
 
@@ -246,11 +287,7 @@ namespace SpiritDepths.Runtime.UI
             }
             ContinueFailed = false;
             StepResult start = host.Session?.LastResult;   // the continue step (Session.Start), review 016 R-2
-            Change(ToGameOut, 0f, ToGameIn, () =>
-            {
-                ShowHostRun(host);
-                Play(start);
-            });
+            EnterRun(host, start, false);
             return true;
         }
 
@@ -279,9 +316,33 @@ namespace SpiritDepths.Runtime.UI
 
         private bool FaderBusy => _s.Fader != null && _s.Fader.Busy;
 
+        /// <summary>Starter / title → game: the P-20 entry card (new run: region / story; continue) — the run is attached and its first
+        /// step queued on the card's black frame. No director → a plain 0.30 / 0 / 0.50 fade.</summary>
+        private void EnterRun(GameHost host, StepResult first, bool newRun)
+        {
+            void AtBlack()
+            {
+                _s.Router?.OnScreenChange();
+                ShowHostRun(host);
+                Play(first);
+            }
+
+            TransitionDirector director = _s.Transitions;
+            if (director != null && _s.Fader != null && host.Session != null)
+            {
+                _s.Router?.OnScreenChange();
+                if (newRun ? director.BeginNewRun(AtBlack) : director.BeginContinue(AtBlack)) return;
+            }
+            Change(ToGameOut, 0f, ToGameIn, () =>
+            {
+                ShowHostRun(host);
+                Play(first);
+            });
+        }
+
         /// <summary>One screen change (P-01): the cleanup now and at black, <paramref name="atBlack"/> on the black frame. No fader →
         /// at once. A busy fader → ignored (false).</summary>
-        private bool Change(float outSeconds, float holdSeconds, float inSeconds, Action atBlack)
+        private bool Change(float outSeconds, float holdSeconds, float inSeconds, Action atBlack, Action atFadeIn = null)
         {
             ScreenFader fader = _s.Fader;
             if (fader == null || (outSeconds <= 0f && holdSeconds <= 0f && inSeconds <= 0f && fader.Alpha <= 0f))
@@ -289,6 +350,7 @@ namespace SpiritDepths.Runtime.UI
                 if (fader != null && fader.Busy) return false;
                 _s.Router?.OnScreenChange();
                 atBlack();
+                atFadeIn?.Invoke();
                 return true;
             }
             if (fader.Busy) return false;
@@ -297,7 +359,7 @@ namespace SpiritDepths.Runtime.UI
             {
                 _s.Router?.OnScreenChange();
                 atBlack();
-            }, inSeconds, holdSeconds);
+            }, inSeconds, holdSeconds, atFadeIn);
         }
 
         private void ShowHostRun(GameHost host)

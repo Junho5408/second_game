@@ -238,7 +238,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
         [Test]
         public void P02_AC06_TheHop()
         {
-            GameApp app = AppRig.Boot();
+            GameApp app = ShippedArt.BootClipLess();   // a creature without a run picture, whatever the shipped art has (063)
             ScenarioBuilder Scenario(ContentDb db)
             {
                 var b = new ScenarioBuilder(db);
@@ -371,7 +371,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
         [Test]
         public void R6_AKillingBlowFacesLungesAndNumbersAtTheTarget()
         {
-            GameApp app = AppRig.Boot();
+            GameApp app = ShippedArt.BootClipLess();   // the no-attack-picture lunge curve, whatever the shipped art has (063)
             GameSession s = AppRig.Attach(app, Duel(AppRig.Db(app), 1, 3));
             int id = s.World.Hero.Id;
             BoardView board = app.Services.Board;

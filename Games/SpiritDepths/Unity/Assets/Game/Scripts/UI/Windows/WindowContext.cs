@@ -60,7 +60,7 @@ namespace SpiritDepths.Runtime.UI
         /// The learn / item choice windows may open (IC-21a, P-22): <c>!Player.Blocking</c> — the choice window opens on the frame after
         /// the playback of its step (growth effects included) ended. 062 adds <c>&amp;&amp; !Banner.HoldsChoice</c>.
         /// </summary>
-        public bool ChoiceAllowed => S.Player == null || !S.Player.Blocking;
+        public bool ChoiceAllowed => (S.Player == null || !S.Player.Blocking) && !(S.Banner != null && S.Banner.HoldsChoice);
 
         /// <summary>Commands may be sent: game screen and the run has not ended (AD-41).</summary>
         public bool CanCommand => OnGameScreen && InputMapper.AcceptsGameInput(Session.State);

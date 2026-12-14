@@ -41,6 +41,10 @@ namespace SpiritDepths.Runtime.Systems
         /// <summary>Skin style number — its meaning belongs to the <see cref="IUiSkin"/> implementation; 0 = the kind's default.</summary>
         public int Style;
 
+        /// <summary>062 (review W-3): the skin's centred-label style number (= <c>UiStyles.Centered</c>, defined here so that Systems / Fx
+        /// layers can use it without a UI reference — ARCHITECTURE §15.2).</summary>
+        public const int CenteredLabelStyle = 13;
+
         /// <summary>Button action (run by <see cref="UiRoot.Click"/> or, after an OnGUI press, at the start of the next frame).</summary>
         public Action OnClick;
 
@@ -60,6 +64,13 @@ namespace SpiritDepths.Runtime.Systems
         /// <summary><see cref="UiRoot.HitTest"/> skips the item: clicks, hover and the wheel go to the board below (P-60 guide toast and
         /// cursor hint column, busy indicator — F-021 AC-07).</summary>
         public bool ClickThrough;
+
+        /// <summary>062 (P-22 two-band title): a Label drawn only inside this GUI rectangle (null = not clipped). Other kinds ignore
+        /// it.</summary>
+        public Rect? Clip;
+
+        /// <summary>062: a shallow copy (a faded copy of a cached item — HUD alpha, toast fades).</summary>
+        public UiItem Copy() => (UiItem)MemberwiseClone();
 
         public override string ToString() => Kind + " " + (Name ?? "-") + " \"" + Text + "\" " + Rect;
     }

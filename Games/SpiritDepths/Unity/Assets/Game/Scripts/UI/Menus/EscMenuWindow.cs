@@ -11,9 +11,11 @@ namespace SpiritDepths.Runtime.UI
     /// <c>btn-esc-quit</c>, in that order. Opened by Esc or the HUD "메뉴" button — never while a choice window waits (the run's
     /// pending learn / item choice: those modals take Esc themselves). 1~4, arrows + Enter or a click pick; Esc closes.
     /// <list type="bullet">
-    /// <item>저장하고 타이틀로: <c>IScreenFlow.ShowTitle()</c> only — it saves the run in progress and closes it (AD-45 ②, IC-18;
-    /// P15 never calls SaveNow).</item>
-    /// <item>저장하고 끄기: the same ShowTitle (the save), then <see cref="QuitAction"/> (<c>Application.Quit</c>; tests replace it).</item>
+    /// <item>저장하고 타이틀로 (P-27, 062): the save on the pressed frame (<c>GameHost.SaveNow</c>), the "저장했어요" toast above the fader
+    /// (<c>TransitionDirector.ShowSaveToast</c>), the music fades out over 0.30 s, then <c>IScreenFlow.ShowTitle()</c> (fade 0.30 / 0.10 /
+    /// 0.80; it also closes the run; the title's fade-in brings <c>bgm_title</c> and takes the toast away).</item>
+    /// <item>저장하고 끄기 (P-27): the same save and toast, the music fades out over 0.40 s, the fader goes black over 0.40 s and then
+    /// <see cref="QuitAction"/> runs once (<c>Application.Quit</c>; tests replace it). No fader → at once.</item>
     /// </list>
     /// Modal, order 400.
     /// </summary>
@@ -97,17 +99,39 @@ namespace SpiritDepths.Runtime.UI
                     SaveAndTitle();
                     break;
                 case 4:
-                    SaveAndTitle();
-                    QuitAction?.Invoke();
+                    SaveAndQuit();
                     break;
             }
         }
 
+        /// <summary>P-27: the music fade-out when going to the title / quitting (s).</summary>
+        public const float TitleMusicOut = 0.30f, QuitSeconds = 0.40f;
+
         private void SaveAndTitle()
         {
+            if (Ctx.S.Fader != null && Ctx.S.Fader.Busy) return;
             Ctx.CloseAll();
+            Save();
+            Ctx.S.Sound?.Music.Stop(TitleMusicOut);
             IScreenFlow flow = Ctx.S.Screens;
             if (flow != null) flow.ShowTitle();
+        }
+
+        private void SaveAndQuit()
+        {
+            if (Ctx.S.Fader != null && Ctx.S.Fader.Busy) return;
+            Ctx.CloseAll();
+            Save();
+            Ctx.S.Router?.OnScreenChange();
+            Ctx.S.Sound?.Music.Stop(QuitSeconds);
+            Action quit = QuitAction;
+            if (Ctx.S.Fader == null || !Ctx.S.Fader.FadeOut(QuitSeconds, () => quit?.Invoke())) quit?.Invoke();
+        }
+
+        private void Save()
+        {
+            Ctx.S.Host?.SaveNow();
+            Ctx.S.Transitions?.ShowSaveToast();
         }
 
         protected override void Make(List<UiItem> items, int w, int h, bool enabled)

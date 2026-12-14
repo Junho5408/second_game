@@ -78,6 +78,10 @@ namespace SpiritDepths.Runtime.Systems
         /// <summary>P-08/§9.2 row 8 and 13: status texts and their sounds come 0.10 s after the impact.</summary>
         public const float StatusDelay = 0.10f;
 
+        /// <summary>062 (P-24): boss moment sounds; the slain jingle starts 0.30 s into the defeat clip.</summary>
+        public const string BossRoar = "sfx_boss_roar", BossPhase = "sfx_boss_phase", BossSlain = "sfx_boss_slain";
+        public const float BossSlainDelay = 0.30f;
+
         /// <summary>P-15: a boss faints at pitch 0.70.</summary>
         public const float BossFaintPitch = 0.70f;
 
@@ -151,6 +155,15 @@ namespace SpiritDepths.Runtime.Systems
                     if (id != null) Add(list, new SfxCue(id, SfxGrade.Hero), true, true);
                     break;
                 }
+                case AiStateChangedEvent _ when SpiritDepths.Runtime.Gameplay.ClipPlanner.IsBossWake(e, w):
+                    Add(list, new SfxCue(BossRoar, SfxGrade.Always), true, true);   // 062 P-24 wake
+                    break;
+                case BossPhaseChangedEvent _:
+                    Add(list, new SfxCue(BossPhase, SfxGrade.Always), true, true);   // 062 P-24 phase 2
+                    break;
+                case BossDefeatedEvent _:
+                    Add(list, new SfxCue(BossSlain, SfxGrade.Always, delay: BossSlainDelay), true, true);   // 062 P-24: 0.30 s into the clip
+                    break;
                 case CommandRejectedEvent _:
                     // Quiet rejections (F-027 4) never reach the player: the router does not enqueue them.
                     Add(list, new SfxCue("sfx_reject", SfxGrade.Ui), true, true);

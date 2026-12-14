@@ -41,6 +41,8 @@ namespace SpiritDepths.Runtime.Gameplay
         private float _slowLeft;
         private Vector2 _focus;
         private bool _returning;
+        private float _arrivalLeft;
+        private bool _arrivalHold;
 
         public CameraRig(Camera camera)
         {
@@ -63,7 +65,30 @@ namespace SpiritDepths.Runtime.Gameplay
         public Vector2 Position { get; private set; }
 
         /// <summary>The k used by the last <see cref="Tick"/> (tests).</summary>
-        public float CurrentK => _slowLeft > 0f ? Mathf.Min(_k, TeleportK) : _k;
+        public float CurrentK => _arrivalLeft > 0f ? ArrivalPanK : _slowLeft > 0f ? Mathf.Min(_k, TeleportK) : _k;
+
+        /// <summary>P-21 (062): seconds of the arrival pan left (k = <see cref="ArrivalPanK"/>); 0 = normal follow.</summary>
+        public float ArrivalLeft => _arrivalLeft;
+
+        /// <summary>P-21 arrival pan length.</summary>
+        public const float ArrivalSeconds = 1.0f;
+
+        /// <summary>
+        /// P-21 (062): at the fade-in start of a floor / continue card the camera is one cell north of its target and then eases to it
+        /// with k = 5 for 1.0 s (no move on this frame's Tick), then normal follow. No target yet → nothing.
+        /// </summary>
+        public void ArrivalPan()
+        {
+            if (!_hasTarget) return;
+            Looking = false;
+            _returning = false;
+            _snapNext = false;
+            _slowLeft = 0f;
+            Position = Target + new Vector2(0f, 1f);
+            _arrivalLeft = ArrivalSeconds;
+            _arrivalHold = true;
+            Write();
+        }
 
         /// <summary>Settings.ZoomOffset (−1..+1), stored by AppSettings.Apply (IC-21k). 058 only keeps it; 068 adds it to <see cref="Zoom"/>.</summary>
         public int ZoomOffset { get; set; }
@@ -159,6 +184,8 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>Jumps to <paramref name="focus"/> at the safe-area centre now (new floor, AttachHost, screen size).</summary>
         public void Snap(Vector2 focus)
         {
+            _arrivalLeft = 0f;
+            _arrivalHold = false;
             Looking = false;
             _returning = false;
             _snapNext = true;
@@ -174,6 +201,13 @@ namespace SpiritDepths.Runtime.Gameplay
                 Snap(_focus);
                 return;
             }
+            if (_arrivalHold)
+            {
+                _arrivalHold = false;   // the pan's first frame shows the start position (P-21 AC-01) — one cell north of this frame's target
+                Position = Target + new Vector2(0f, 1f);
+                Write();
+                return;
+            }
             if (dt > 0f)
             {
                 float k = CurrentK;
@@ -183,6 +217,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 float unit = BoardView.CellPixels * Zoom;
                 if ((Target - Position).magnitude * unit < 0.5f) Position = Target;
                 if (_slowLeft > 0f) _slowLeft -= dt;
+                if (_arrivalLeft > 0f) _arrivalLeft -= dt;
                 if (_returning && Position == Target) _returning = false;
             }
             Write();

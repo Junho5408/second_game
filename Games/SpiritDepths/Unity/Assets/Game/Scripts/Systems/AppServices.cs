@@ -65,6 +65,20 @@ namespace SpiritDepths.Runtime.Systems
         /// <summary>060 (P-12, IC-21b): the screen flash overlay (Order 700). Created at boot before the installs.</summary>
         public ScreenFlash Flash { get; internal set; }
 
+        /// <summary>062 (P-22, IC-21b): the banner layer (Order 600). Created at boot before the installs.</summary>
+        public Banner Banner { get; internal set; }
+
+        /// <summary>062 (IC-21h "무대 동안의 HUD"): every HUD layer multiplies its items' alpha by this and draws nothing at 0. The
+        /// defeat stage takes it 1 → 0 (P-23); leaving the result screen sets it back to 1.</summary>
+        public float HudAlpha { get; set; } = 1f;
+
+        /// <summary>062: generated colour / gradient / circle sprites of the WP3 screens (released by GameApp).</summary>
+        public ColorSprites Swatches { get; } = new ColorSprites();
+
+        /// <summary>062 (IC-21i): the floor cards, defeat and victory stages (the player's Stage host); null before the screens
+        /// install.</summary>
+        public SpiritDepths.Runtime.UI.TransitionDirector Transitions { get; set; }
+
         /// <summary>060: the board's particles (owned by <see cref="Board"/>); no board → null.</summary>
         public ParticlePool Particles => Board?.Particles;
 
@@ -84,7 +98,12 @@ namespace SpiritDepths.Runtime.Systems
         internal void InstallBoardEffects()
         {
             Flash = new ScreenFlash(Fx);
-            Ui?.Register(Flash);
+            Banner = new Banner();
+            if (Ui != null)
+            {
+                Ui.Register(Flash);
+                Ui.Register(Banner);
+            }
             if (Board != null)
             {
                 Board.FxOptions = Fx;

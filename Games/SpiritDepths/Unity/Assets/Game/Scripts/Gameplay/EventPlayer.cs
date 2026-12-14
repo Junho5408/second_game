@@ -64,6 +64,15 @@ namespace SpiritDepths.Runtime.Gameplay
         private int _ringMax = -1;          // P-16 burst ring: the move's radius in this burst clip; none → -1
         private Color32 _ringColour;
         private readonly List<KeyValuePair<float, GameEvent>> _later = new List<KeyValuePair<float, GameEvent>>();
+        private readonly List<KeyValuePair<float, Action>> _cues = new List<KeyValuePair<float, Action>>();
+
+        /// <summary>P-24 (062): boss clip shakes (ap, seconds) and the creature white flash length.</summary>
+        public const float BossWakeShake = 1f, BossWakeShakeSeconds = 0.30f, BossPhaseShake = 2f, BossPhaseShakeSeconds = 0.50f,
+                           BossDefeatShake = 3f, BossDefeatShakeSeconds = 0.70f, BossFlashSeconds = 0.05f, BossPictureAt = 0.30f,
+                           BossSilhouetteSeconds = 0.10f, BossFaintSeconds = 0.50f;
+
+        /// <summary>P-24: souls of a defeated boss.</summary>
+        public const int BossSouls = 12;
 
         public EventPlayer(BoardView board, FxSettings fx)
         {
@@ -178,11 +187,16 @@ namespace SpiritDepths.Runtime.Gameplay
             _stageBegun = false;
             _ringMax = -1;
             _later.Clear();
+            _cues.Clear();
             _vis = null;
             _board?.EndMoves();
         }
 
         // ------------------------------------------------------------------ clips
+
+        /// <summary>062: a clip ends when the frame time reaches its length within this tolerance — summed 0.01 s frames (float) must end
+        /// a 0.40 s clip on the 40th frame, not the 41st (P-24 AC-05: phase clip at 0.40, step end at 1.00).</summary>
+        private const float ClipEndTolerance = 1e-5f;
 
         private void Advance(float left)
         {
@@ -200,9 +214,9 @@ namespace SpiritDepths.Runtime.Gameplay
                     continue;
                 }
                 float need = _clipLength - _clipTime;
-                if (left >= need)
+                if (left + ClipEndTolerance >= need)
                 {
-                    left = float.IsPositiveInfinity(left) ? left : left - need;
+                    left = float.IsPositiveInfinity(left) ? left : Math.Max(0f, left - need);
                     _clipTime = _clipLength;
                     EndClip();
                     continue;
@@ -295,6 +309,11 @@ namespace SpiritDepths.Runtime.Gameplay
                         }
                     }
                     break;
+                case "boss_wake":
+                case "boss_phase":
+                case "boss_defeat":
+                    BeginBoss(c, w);
+                    break;
                 default:
                     if (ClipPlanner.IsCombat(c.Kind)) BeginCombat(c, w, length);
                     break;
@@ -307,11 +326,11 @@ namespace SpiritDepths.Runtime.Gameplay
                 switch (c.Events[i])
                 {
                     case FloorEnteredEvent _:
-                        _board.SyncFromWorld(w);
+                        if (Stage == null) _board.SyncFromWorld(w);   // 062: the floor card syncs on its black frame (P-20)
                         break;
                     case CreatureRemovedEvent removed:
                         // A fainted creature leaves at its faint clip's end (P-15 ghost), not when the removal is read.
-                        if (!(c.Kind == "faint" && removed.Reason == RemovalReason.Fainted)) _board.HideCreature(removed.Id);
+                        if (!((c.Kind == "faint" || c.Kind == "boss_defeat") && removed.Reason == RemovalReason.Fainted)) _board.HideCreature(removed.Id);
                         break;
                     case HpChangedEvent h when !combat:
                         ShowHp(h, w);
@@ -334,6 +353,80 @@ namespace SpiritDepths.Runtime.Gameplay
                         _board.Shake.Add(IceboundShake, IceboundShakeSeconds);
                         break;
                 }
+            }
+        }
+
+        /// <summary>
+        /// P-24 (062) boss clips: wake — 1 ap shake 0.30 s; phase — the boss flashes white at 0.00 / 0.10 / 0.20 (0.05 s each), at 0.30
+        /// its picture changes through a 0.10 s white silhouette, 2 ap shake 0.50 s; defeat — the boss faints over 0.50 s (its white
+        /// flashes ×3 and 12 souls in its element's light colour), 3 ap shake 0.70 s. Times scale with the fast setting; FinishAll fires
+        /// what is left at the clip end (the end state: phase picture shown, faint over). Music, the boss bar and the screen flash are
+        /// BossMoments' / the bar's (ClipStarted).
+        /// </summary>
+        private void BeginBoss(Clip c, World w)
+        {
+            _cues.Clear();
+            switch (c.Kind)
+            {
+                case "boss_wake":
+                    _board.Shake.Add(BossWakeShake, BossWakeShakeSeconds);
+                    break;
+                case "boss_phase":
+                {
+                    BossPhaseChangedEvent p = null;
+                    foreach (GameEvent e in c.Events)
+                    {
+                        if (e is BossPhaseChangedEvent bp) p = bp;
+                    }
+                    _board.Shake.Add(BossPhaseShake, BossPhaseShakeSeconds);
+                    if (p == null || !_board.IsCreatureShown(p.BossId)) break;
+                    int id = p.BossId, phase = p.Phase;
+                    for (int k = 0; k < 3; k++) _cues.Add(new KeyValuePair<float, Action>(Scaled(c, 0.10f * k), () => _board.Flash(id, BossFlashSeconds)));
+                    _cues.Add(new KeyValuePair<float, Action>(Scaled(c, BossPictureAt), () =>
+                    {
+                        _board.SetBossPhase(id, phase);
+                        _board.Flash(id, BossSilhouetteSeconds);
+                    }));
+                    break;
+                }
+                case "boss_defeat":
+                {
+                    CreatureFaintedEvent f = null;
+                    foreach (GameEvent e in c.Events)
+                    {
+                        if (e is CreatureFaintedEvent cf) f = cf;
+                    }
+                    _board.Shake.Add(BossDefeatShake, BossDefeatShakeSeconds);
+                    if (f == null || !_board.IsCreatureShown(f.Id)) break;
+                    int id = f.Id;
+                    float faint = Scaled(c, BossFaintSeconds);
+                    string element = w != null && w.Content.TryGetSpecies(f.SpeciesId, out SpeciesDef sp) ? sp.ElementId : null;
+                    _board.Particles?.Burst(ParticleSpec.Mote.WithColor(_board.ElementLight(element)), _board.SpriteCenter(id), BossSouls);
+                    for (int k = 0; k < 3; k++) _cues.Add(new KeyValuePair<float, Action>(Scaled(c, 0.10f * k), () => _board.Flash(id, BossFlashSeconds)));
+                    if (faint > 0f)
+                    {
+                        _board.BeginFaint(id, faint);
+                        _cues.Add(new KeyValuePair<float, Action>(faint, () => _board.EndFaint(id)));
+                    }
+                    else _board.EndFaint(id);
+                    break;
+                }
+            }
+        }
+
+        /// <summary>Boss clip actions due at clip time <paramref name="now"/> (∞ = all — the clip end).</summary>
+        private void FireCues(float now)
+        {
+            for (int i = 0; i < _cues.Count;)
+            {
+                if (_cues[i].Key > now + 1e-5f)
+                {
+                    i++;
+                    continue;
+                }
+                Action a = _cues[i].Value;
+                _cues.RemoveAt(i);
+                a();
             }
         }
 
@@ -385,6 +478,7 @@ namespace SpiritDepths.Runtime.Gameplay
             if (c == null) return;
             if (!_impactDone && c.ImpactAt >= 0f && _clipTime + 1e-5f >= ImpactTime(c)) FireImpact(c);
             FireLater(_clipTime);
+            FireCues(_clipTime);
             if (_board == null) return;
             if (c.Kind == "burst") UpdateBurstRing(c);
             switch (c.Kind)
@@ -430,6 +524,7 @@ namespace SpiritDepths.Runtime.Gameplay
             if (c == null) return;
             if (!_impactDone && c.ImpactAt >= 0f) FireImpact(c);
             FireLater(float.PositiveInfinity);
+            FireCues(float.PositiveInfinity);
             _ringMax = -1;
             if (_board == null) return;
             if (c.Kind == "burst") _board.HideBurstRing();

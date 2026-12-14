@@ -46,6 +46,23 @@ namespace SpiritDepths.Runtime.UI
             new Rect(r.x + 2f, r.y + 2f, Mathf.Max(0f, (r.width - 4f) * Mathf.Clamp01(fill)), Mathf.Max(0f, r.height - 4f));
 
         /// <summary>Adds every item of <paramref name="items"/> to <paramref name="into"/>.</summary>
+        /// <summary>062: <see cref="AddAll"/> with every item's alpha × <paramref name="alpha"/> (copies; 1 → the items themselves, ≤ 0 → none).</summary>
+        public static void AddAllFaded(IList<UiItem> into, List<UiItem> items, float alpha)
+        {
+            if (alpha >= 1f)
+            {
+                AddAll(into, items);
+                return;
+            }
+            if (alpha <= 0f) return;
+            foreach (UiItem i in items)
+            {
+                UiItem c = i.Copy();
+                c.Alpha *= alpha;
+                into.Add(c);
+            }
+        }
+
         public static void AddAll(IList<UiItem> into, List<UiItem> items)
         {
             for (int i = 0; i < items.Count; i++) into.Add(items[i]);

@@ -31,14 +31,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Session/SettingsTests.cs"
   ],
   "notes": [
-    "WP1 implemented: commits 380560b (Core AD-81), 08cafbc (Runtime), 0197dac (tests). verify_core PASS 3353; Unity not run locally - PlayMode verified only in an out-of-repo fake-Unity harness (312 pass/0 fail/4 skip). Deviations: F4 outside cursor = Focus(LastHeroTargetId) until 059; ScreenFader.Transition holdSeconds optional param; to-game fade placeholder 0.3/0/0.5 until 062; result screen still immediate (062)."
+    "WP1 implemented: commits 380560b (Core AD-81), 08cafbc (Runtime), 0197dac (tests). verify_core PASS 3353; Unity not run locally - PlayMode verified only in an out-of-repo fake-Unity harness (312 pass/0 fail/4 skip). Deviations: F4 outside cursor = Focus(LastHeroTargetId) until 059; ScreenFader.Transition holdSeconds optional param; to-game fade placeholder 0.3/0/0.5 until 062; result screen still immediate (062).",
+    "review CHANGES_REQUESTED: R-1 high (up-frame click after AutoPhase stop runs/buffers a command), R-2..R-6 medium; see Reports/review/SPIRITDEPTHS-058.md"
   ],
   "priority": "high",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "fail"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-058",
   "title": "연출 WP1: 턴 리듬과 연출 기반(동시 이동·누르고 걷기·입력 버퍼·방향 전환·아이들 클럭·카메라 스무딩·화면 페이드)",
   "verification": [

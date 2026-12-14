@@ -25,15 +25,16 @@
     "fba260c: items 1-5 + W-9. Found and fixed: ShotTour's post-Prepare FinishAll ended held creature clips (060 creature_clips shot showed idles) -> ShotPose.HoldsClips + public ShotTour.PreparePose. verify_core 3515/3515; PlayMode stand-in harness 519 pass/0 fail/4 skip; break-the-fix: 3 EditMode + 15 PlayMode mutations (all fail except squash 75->80, within the existing +-1 ap tolerance). Unity CI pending.",
     "review: CHANGES_REQUESTED - F-1 P15_AC05 squash height check (+-1 on a 13/14-row clodpup) cannot detect 70/80 % squash; use a full-height synthetic picture with exact 12/8 or pixel-exact compare. W-1..W-3 contract/design sync (see Reports/review/SPIRITDEPTHS-073.md)",
     "fix round 1: F-1 P15_AC05 must distinguish 75% squash (synthetic full-height 16x16 clip-less library, exact 12/8 ap) — warnings W-1..W-3 go to the next contract/design sync",
-    "fix round 1 (F-1): P15_AC05 on a synthetic full-height clodpup, exact 12/8 ap. Mutations 75->70/80, 50->45/55, no squash, both premises -> fail. verify_core 3515/3515; harness 519/0/4."
+    "fix round 1 (F-1): P15_AC05 on a synthetic full-height clodpup, exact 12/8 ap. Mutations 75->70/80, 50->45/55, no squash, both premises -> fail. verify_core 3515/3515; harness 519/0/4.",
+    "re-review: APPROVED_WITH_WARNINGS - F-1 resolved (exact 12/8 ap on full-height clodpup); W-1..W-3 contract/design sync + W-4 helper duplication open (Reports/review/SPIRITDEPTHS-073.md)"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-073",
   "title": "063 후속 시험 보강: 클립 세트 완비·클립 색 규칙·전 종 투어 장면·대체 경로 시험 전제",
   "verification": [

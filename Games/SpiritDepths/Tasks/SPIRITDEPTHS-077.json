@@ -1,0 +1,41 @@
+{
+  "acceptance_criteria": [
+    "W-1: the ice overlay (fx_status_icebound / _boss) always draws above the status tint and glow, on both the event path and the sync path; a PlayMode ComposeRegion test with icebound applied as an event shows an overlay outline texel over a body pixel composed as #1B1426",
+    "W-2: when fx_sparkle exists ParticlePool draws it, frame by age over the particle life (0 cross, 1 reduced cross, 2 dot), tinted with the use colour; when fx_heart exists it draws it tinted (#FF9EC8 or the WithColor value); with clipLessArt the code patterns stay. fx_spike shows frame 1 at peak height. PlayMode tests cover art and fallback paths",
+    "W-6: the 5x5 z icon sits with its bottom on EmoAnchor like the other emo icons (no overlap with the picture top); test",
+    "W-4/W-5: ArtDataTests pins the fx set as complete on shipped art (MissingInSet empty); PlayMode tests tell the art path from the fallback for icebound and the emo icons",
+    "Completion report lists new public members for the next contract sync"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-065",
+    "SPIRITDEPTHS-066",
+    "SPIRITDEPTHS-078"
+  ],
+  "description": "065 review W-1/W-2/W-4/W-5/W-6. W-1: StatusTint and IceOverlay share sortingOrder and z, so draw order is undefined; the ice overlay must draw above tint and glow. W-2: P-10 says ParticlePool uses fx_sparkle/fx_heart when present; it never does. fx_spike frame 1 is unused. W-6: DrawZ centres the 5x5 z on EmoAnchor, 2.5 ap too low. W-4: no test pins the fx set as complete. W-5: no test tells art path from fallback for icebound and emo icons.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Fx/ParticlePool.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.Status.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.Terrain.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.Moments.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/ArtDataTests.cs"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-077",
+  "title": "065 후속: 효과 스프라이트 런타임 연결(반짝·하트 입자, 가시 1프레임, 얼음 덮개 순서, z 위치) + fx 세트 완전성 시험",
+  "verification": [
+    "core-tests",
+    "review",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build"
+  ]
+}

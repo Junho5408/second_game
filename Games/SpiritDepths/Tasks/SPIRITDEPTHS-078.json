@@ -1,0 +1,27 @@
+{
+  "acceptance_criteria": [
+    "fx_sparkle keeps 3x3 and 3 frames; frame 0 cross with white arms, frame 1 a reduced or dimmer cross (not an X), frame 2 a single dot; no grey that would darken the tint beyond the dimmer frame 1",
+    "No other sprite changes; verify_core passes (MediaValidator, ArtDataTests)"
+  ],
+  "agent": "content-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-065"
+  ],
+  "description": "065 review W-3 with the orchestrator frame mapping: fx_sparkle frame 0 = cross, 1 = reduced/dimmer cross (no diagonal X; P-10 says no rotation), 2 = dot; all on a white/neutral base so the particle tint gives the use colour (frame 0 arms currently grey #D8D8E0).",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Art/Resources/Art/fx.json"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-078",
+  "title": "065 후속: fx_sparkle 프레임 정리(십자→작은 십자→점, 흰 바탕)",
+  "verification": [
+    "core-tests",
+    "review"
+  ]
+}

@@ -14,12 +14,15 @@
     "Games/SpiritDepths/Docs/tech/"
   ],
   "notes": [
-    "Contract sync 13 done: IC-18..IC-21n (new IC-19h, IC-20d, IC-21n; 074 changes as [068 예정] in IC-21i boss bar HP and IC-21d F4), DS-32/DS-34 sound data rules, ARCH §11/§14.4/§14.5/§15, AD-71 reword, AD-85 ext, new AD-86/AD-87, CONV §3/§4. All dotted member names grep-checked against main. check_scope OK."
+    "Contract sync 13 done: IC-18..IC-21n (new IC-19h, IC-20d, IC-21n; 074 changes as [068 예정] in IC-21i boss bar HP and IC-21d F4), DS-32/DS-34 sound data rules, ARCH §11/§14.4/§14.5/§15, AD-71 reword, AD-85 ext, new AD-86/AD-87, CONV §3/§4. All dotted member names grep-checked against main. check_scope OK.",
+    "review: CHANGES_REQUESTED — R-1 IC-09c arrival order, R-2 IC-21i boss bar end frame, R-3 IC-21n SpriteBank Squash etc. (Reports/review/SPIRITDEPTHS-075.md)"
   ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "review": "fail"
+  },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-075",
   "title": "계약 동기화 13: 연출 개편(058~073) 구현 표면·편차를 IC/DS/ARCH/CONV에 반영",
   "verification": [

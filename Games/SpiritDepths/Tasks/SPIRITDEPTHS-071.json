@@ -35,14 +35,19 @@
     "Grep 확인: 다섯 문서의 모든 P-xx AC-yy 참조가 정의됨(미정의 0), P AC 번호 순서·중복 없음, F-xxx AC-yy 참조 미정의 0; 옛 문구(최근 4줄, 경험치 막대 아래, 화면 밖이면, 보드 기본 줌 U, 34자 거부 문구, 미리 그려) 잔여 없음(변경 이력 괄호 제외). 밸런스 수치 변경 없음, Docs/tech 미변경",
     "후속(구현 태스크 몫, 이 태스크 범위 밖): Texts.cs EnemyInSight 문구는 지금도 옛 '적이 보여서 쉴 수 없다.'(055 규칙 구현 059/해당 developer 태스크가 새 27자 문구로 바꿀 것); 057 architect는 §14.2 057 줄의 071 추가 항목(P-50 U 식, 배너 FinishAll, 예약 곡 취소, 무대 HUD, 클릭 넘김)을 반영 필요",
     "review: CHANGES_REQUESTED — R-1 log wrap vs P-60 (medium), R-2 N-2 music/boss-bar base time + AC (medium), R-3..R-9 low; Reports/review/SPIRITDEPTHS-071.md",
-    "Fix round 1: review R-1, R-2 (medium) and R-3..R-9 (low) per Reports/review/SPIRITDEPTHS-071.md; R-9: EnemyInSight text change is owned by task 059 (add a Core AC naming 059)."
+    "Fix round 1: review R-1, R-2 (medium) and R-3..R-9 (low) per Reports/review/SPIRITDEPTHS-071.md; R-9: EnemyInSight text change is owned by task 059 (add a Core AC naming 059).",
+    "Fix 1 R-1: 로그 줄바꿈 규칙을 P-60 '로그 줄바꿈' 한 곳에 둠(띄어쓰기에서 줄바꿈, 자리 9n up 고정, 통째로 들어가는 가장 새 항목만, 가장 새 항목이 n줄 넘으면 마지막 n줄); CONTENT §16 '길이'와 F-024 HUD 로그 줄은 P-60을 가리킴; P-60 AC-04를 줄 기준 (a) 한 줄 6개 (b) 두 줄 항목 (c) 두 줄 항목 2개로 다시 씀",
+    "Fix 1 R-2: P-22 '건너뛴 클립의 기준 시각' — FinishAll이 아직 시작 안 한 보스 클립을 건너뛰면 그 프레임 = 클립 0초(bgm_boss 페이드인, 2페이즈 교차, 격파 페이드아웃 3.0, 5층 예약 +4.30), 보스 바 끝 상태; P-24 5층·P-26 예약 요청에 같은 기준; P-22 AC-08 (a) 깨어남 전 I (b) 격파 전 I(1.50 f 0.50, 3.00 곡 없음, 4.30 bgm_moss_a, 창은 예약을 취소하지 않음)",
+    "Fix 1 R-3: 거부 사유 줄 한도 30 → 27자(U = 1의 8 up 글자 × 27 = 216 ≤ 220 up); R-4: F-022 커서 안내 위치를 P-60 열(클릭은 보드로 넘김)로; R-5: F-028 카메라·결정표의 안전 영역을 P-60 사각형(보스 바 줄·태그 열·기술/도구 줄을 뺀 영역, 로그·파티 패널·가이드 열 밑 칸은 안)으로 정정; R-6: §1.1 잘림을 위 −원점 y / 아래 360+원점 y−H(홀수면 위가 1 up 더)로; R-7: P-60 '지역명' 문구 정정; R-8: F-003 AC-12 고정물 (b) 모두 Wall (c) 모두 Grass (d) Grass 위 자는 야생 → 보임·Rest 거부",
+    "Fix 1 R-9: F-016 AC-17[Core] — 옆 잠든 야생·보이는 깨어 있는 야생 Rest 거부 문구가 정확히 '적이 깨어 있거나 바로 옆에 있어서 쉴 수 없다.', 모든 RejectReason 문구 ≤ 27자; 구현 소유 SPIRITDEPTHS-059(Texts.cs 변경과 시험)",
+    "Fix 1 grep: P-AC·F-AC 참조 미정의 0, AC 번호 순서 이상 0; '지역명'·'보드 밖'·'HUD 뒤'·'HUD에 가리지'·'30자'·'같은 만큼'·'최근 5줄'·'로그 줄 6개' 잔여 0"
   ],
   "priority": "high",
   "result": {
     "review": "fail"
   },
   "retry_count": 1,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-071",
   "title": "기획 정리 3: 연출 명세 N-1~N-13·다른 문서 후속(§14.2)·055/054 잔여",
   "verification": [

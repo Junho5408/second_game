@@ -1,7 +1,8 @@
 {
   "acceptance_criteria": [
     "Items (1)-(5) implemented; each new/changed test fails when its rule or premise is broken (break-the-fix evidence)",
-    "verify_core passes; the new tour pose renders in the CI screenshots job"
+    "verify_core passes; the new tour pose renders in the CI screenshots job",
+    "(review 062 W-9) TransitionDirector.StartDefeat ends any leftover boss banner (Banner.EndNow for boss kinds) so it never overlaps the P-23 defeat big line; fix the wrong 'under the curtain' comment in R2_HeroDefeatTwoSecondsAfterTheBossDefeat and make that test assert no banner shows after StartDefeat"
   ],
   "agent": "developer",
   "base_commit": null,
@@ -16,7 +17,9 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/",
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardPoses.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/Systems/ShotPose.cs",
-    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Systems/ShotTour.cs"
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Systems/ShotTour.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Screens/TransitionDirector.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Screens/Wp3FixTests.cs"
   ],
   "notes": [],
   "priority": "high",

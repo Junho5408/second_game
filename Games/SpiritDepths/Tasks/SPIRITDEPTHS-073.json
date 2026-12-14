@@ -1,0 +1,36 @@
+{
+  "acceptance_criteria": [
+    "Items (1)-(5) implemented; each new/changed test fails when its rule or premise is broken (break-the-fix evidence)",
+    "verify_core passes; the new tour pose renders in the CI screenshots job"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-062",
+    "SPIRITDEPTHS-063"
+  ],
+  "description": "Follow-ups from review SPIRITDEPTHS-063 (out of 063's data scope). After 062 and 063 are merged: (1) ArtDataTests asserts MediaValidator.MissingInSet(Art, creature_clips) is empty (063 AC1); (2) extend the CONTENT §14 element-colour test to clip sprites; (3) HpBarFaintTests.P15_AC05 runs on clip-less art (FxRig.Start(Kill, clipLessArt: true)) with a premise assertion that no faint clip exists; (4) the P-06 AC-01/02 idle test runs on clip-less/default idle with a premise assertion; (5) a ShotTour pose showing every species and both bosses on the attack strike frame and faint last frame so CI screenshots cover 063 AC2 (P-17 AC-05).",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardPoses.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Systems/ShotPose.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Systems/ShotTour.cs"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-073",
+  "title": "063 후속 시험 보강: 클립 세트 완비·클립 색 규칙·전 종 투어 장면·대체 경로 시험 전제",
+  "verification": [
+    "core-tests",
+    "review",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build"
+  ]
+}

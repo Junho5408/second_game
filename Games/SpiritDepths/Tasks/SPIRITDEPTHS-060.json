@@ -2,7 +2,8 @@
   "acceptance_criteria": [
     "Every WP2 P-xx acceptance criterion implemented with a test that fails without it",
     "Old creatures.json without animation sets still renders (fallback) and validates",
-    "Synth output deterministic; SynthTests extended"
+    "Synth output deterministic; SynthTests extended",
+    "Review 059 W-2: InputRouter.ShowNotice stairs hint (arrivedAtStairs and steppedOnStairs) is not shown when the same result has RunEnded (R-031 ②); PlayMode test where the hero dies during the arrival step asserts Notices.Current is not the stairs hint"
   ],
   "agent": "developer",
   "base_commit": null,

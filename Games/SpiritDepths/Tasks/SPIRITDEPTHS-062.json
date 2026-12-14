@@ -5,7 +5,8 @@
     "No input accepted during a transition beyond the buffered command rule",
     "(from 063) ArtDataTests.DS31_NoSpriteOutsideTheRequiredList also accepts every id in MediaValidator.Sets(Db) (AD-76/DS-33) and still fails on a stray sprite id; passes with the current creatures.json and with 063's clip sprites",
     "(from 063) PlayMode tests that assume clip-less shipped art (CreatureClipTests.P17_AC02, HpBarFaintTests.P17_TheCastFallbackOutline, ImpactTests.P08_AC02_TheLungeCurve and any other) use an injected clip-less art library, so they pass both with and without 063's creature clips",
-    "(from 063) P-02: the code 1 ap run hop is applied only to creatures without a run picture; test both cases"
+    "(from 063) P-02: the code 1 ap run hop is applied only to creatures without a run picture; test both cases",
+    "(from 061 review F-3) P-66 AC-03: a PlayMode test builds SoundBoard.FromResources (shipped Audio/sfx + Audio/music), plays/prewarms every MediaValidator.MusicPlan track, bgm_boss and both playlists (bgm_moss, bgm_kiln), and every SfxCatalogue id; asserts non-null clips with the expected loop sample counts and ends with LogAssert.NoUnexpectedReceived(); passes with 061's data"
   ],
   "agent": "developer",
   "base_commit": null,

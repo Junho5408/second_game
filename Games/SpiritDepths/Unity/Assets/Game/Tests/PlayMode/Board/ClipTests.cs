@@ -1,5 +1,8 @@
+using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using SpiritDepths.Core.Commands;
+using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
@@ -7,6 +10,7 @@ using SpiritDepths.Core.Testing;
 using SpiritDepths.Core.Util;
 using SpiritDepths.Runtime.Gameplay;
 using SpiritDepths.Runtime.Systems;
+using SpiritDepths.Runtime.UI;
 using SpiritDepths.Tests.PlayMode.Systems;
 using UnityEngine;
 
@@ -31,6 +35,17 @@ namespace SpiritDepths.Tests.PlayMode.Board
             return list;
         }
 
+        /// <summary>
+        /// CODING_CONVENTION §4 "연출이 규칙을 바꾸지 않음" (review 058 W-3): the same scenario built without the app, the same commands
+        /// submitted straight to Core → the same fingerprint as the played session.
+        /// </summary>
+        private static void AssertRulesUnchanged(GameSession played, Func<ContentDb, ScenarioBuilder> scenario, ContentDb db, params Command[] commands)
+        {
+            GameSession bare = scenario(db).Build();
+            foreach (Command c in commands) bare.Submit(c);
+            Assert.AreEqual(bare.Fingerprint(), played.Fingerprint(), "the presentation did not change the rules");
+        }
+
         /// <summary>P-02 AC-01/02: the hero's step, the allies' follow and a seen wild's move are one 0.10 s move clip (0.05 s fast);
         /// at 0.05 s every mover is half way (±1 ap).</summary>
         [TestCase(false)]
@@ -38,33 +53,38 @@ namespace SpiritDepths.Tests.PlayMode.Board
         public void P02_AC01_AC02_AllMovesOfAStepAreOneClip(bool fast)
         {
             GameApp app = AppRig.Boot();
-            var b = new ScenarioBuilder(AppRig.Db(app));
-            b.RoomKnown(11, 5);
-            b.Hero("sparknut", 5, 3, 3);
-            b.Put("clodpup", 3, Side.Ally, 2, 3);
-            b.Put("clodpup", 3, Side.Ally, 1, 3);
-            b.Put("frostcap", 1, Side.Wild, 10, 3).Ai(WildAiState.Hunting).Next(0.5);
-            GameSession s = AppRig.Attach(app, b);
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(11, 5);
+                b.Hero("sparknut", 5, 3, 3);
+                b.Put("clodpup", 3, Side.Ally, 1, 2);   // distance 3 after the hero's step → follows (R-016 ⑤)
+                b.Put("clodpup", 3, Side.Ally, 1, 4);
+                b.Put("frostcap", 1, Side.Wild, 10, 3).Ai(WildAiState.Hunting).Next(0.5);
+                return b;
+            }
+            GameSession s = AppRig.Attach(app, Scenario(AppRig.Db(app)));
             app.Services.Fx.Fast = fast;
             float len = fast ? 0.05f : 0.10f;
             var clips = new List<Clip>();
             app.Services.Player.ClipStarted += c => clips.Add(c);
             app.ProcessFrame(InputFrame.Key(GameKey.D), 0f);
             List<CreatureMovedEvent> moved = Moves(s.LastResult);
-            Assert.GreaterOrEqual(moved.Count, 2, "premise: more than the hero moved");
             var movers = new HashSet<int>();
             foreach (CreatureMovedEvent m in moved) movers.Add(m.Id);
-            Assert.AreEqual(moved.Count, movers.Count, "premise: each creature moved once");
+            Assert.AreEqual(4, moved.Count, "premise: hero + 2 allies + the wild moved");
+            Assert.AreEqual(4, movers.Count, "premise: each once");
+            foreach (int id in movers) Assert.IsTrue(app.Services.Board.IsCreatureShown(id), "premise: creature " + id + " is shown");
             int moveClips = 0;
             foreach (Clip c in clips)
                 if (c.Kind == "move") moveClips++;
             Assert.AreEqual(1, moveClips, "one move clip");
+            Assert.AreEqual("move", app.Services.Player.Current?.Kind);
             Assert.AreEqual(len, app.Services.Player.ClipLength, 1e-4f);
 
             app.ProcessFrame(InputFrame.None, len / 2f);
             foreach (CreatureMovedEvent m in moved)
             {
-                if (!app.Services.Board.IsCreatureShown(m.Id)) continue;
                 Vector2 at = app.Services.Board.SpriteCenter(m.Id);
                 Vector3 from = BoardView.CellCenter(m.From), to = BoardView.CellCenter(m.To);
                 Assert.AreEqual((from.x + to.x) / 2f, at.x, Ap, "creature " + m.Id + " half way (x)");
@@ -72,6 +92,135 @@ namespace SpiritDepths.Tests.PlayMode.Board
             }
             app.ProcessFrame(InputFrame.None, len / 2f + 0.001f);
             Assert.IsFalse(app.IsPlaying, "the clip ended");
+            AssertRulesUnchanged(s, Scenario, AppRig.Db(app), Command.Move(Dir.E, true));
+        }
+
+        /// <summary>P-02 AC-03: a hasted wild that moves twice in one step gives two move clips of 0.10 s, one after the other.</summary>
+        [Test]
+        public void P02_AC03_ASecondMoveOfTheSameCreatureIsANewClip()
+        {
+            GameApp app = AppRig.Boot();
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(13, 3);
+                b.Hero("sparknut", 5, 1, 2);
+                b.Put("clodpup", 1, Side.Wild, 8, 2).Ai(WildAiState.Hunting).Status("hasted", 10).Next(0.25);   // in sight (d 7)
+                return b;
+            }
+            GameSession s = AppRig.Attach(app, Scenario(AppRig.Db(app)));
+            var starts = new List<(string kind, float seconds, int frame)>();
+            int frame = 0;
+            app.Services.Player.ClipStarted += c => starts.Add((c.Kind, c.Seconds, frame));
+            app.ProcessFrame(InputFrame.Key(GameKey.Space), 0f);
+            int wildMoves = 0, wildId = 0;
+            foreach (CreatureMovedEvent m in Moves(s.LastResult))
+            {
+                if (m.Id == s.World.Hero.Id) continue;
+                wildId = m.Id;
+                wildMoves++;
+            }
+            Assert.AreEqual(2, wildMoves, "premise: the hasted wild moved twice in the step");
+            for (frame = 1; frame <= 40 && app.IsPlaying; frame++) app.ProcessFrame(InputFrame.None, 0.01f);
+            var moves = starts.FindAll(x => x.kind == "move");
+            Assert.AreEqual(2, moves.Count, "two move clips");
+            Assert.AreEqual(0.10f, moves[0].seconds, 1e-4f);
+            Assert.AreEqual(0.10f, moves[1].seconds, 1e-4f);
+            Assert.GreaterOrEqual(moves[1].frame - moves[0].frame, 10, "the second starts when the first ended (0.10 s later)");
+            Assert.LessOrEqual(moves[1].frame - moves[0].frame, 11);
+            AssertRulesUnchanged(s, Scenario, AppRig.Db(app), Command.Wait());
+        }
+
+        /// <summary>P-02 AC-05: a step with only a burn tick HpChanged is not blocking (0 s Busy); its number shows for 1.0 s after.</summary>
+        [Test]
+        public void P02_AC05_ABurnTickIsAZeroSecondOverlay()
+        {
+            GameApp app = AppRig.Boot();
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(6, 3);
+                b.Hero("sparknut", 5, 2, 2).Status("burn", 3);
+                return b;
+            }
+            GameSession s = AppRig.Attach(app, Scenario(AppRig.Db(app)));
+            BoardView board = app.Services.Board;
+            int shown = board.NumbersShown;
+            app.ProcessFrame(InputFrame.Key(GameKey.Space), 0f);
+            bool burn = false;
+            foreach (GameEvent e in s.LastResult.Events)
+            {
+                if (e is HpChangedEvent h && h.Delta < 0) burn = true;
+                Assert.IsFalse(e is CreatureMovedEvent || e is AttackResolvedEvent, "premise: nothing else blocking (" + e.Kind + ")");
+            }
+            Assert.IsTrue(burn, "premise: the burn ticked");
+            Assert.IsFalse(app.IsPlaying, "0 s Busy: input ready on the same frame");
+            Assert.AreEqual(shown + 1, board.NumbersShown, "the number appeared");
+            app.ProcessFrame(InputFrame.None, 0.98f);
+            Assert.Greater(board.FloatingNumberCount, 0, "still shown at 0.98 s");
+            app.ProcessFrame(InputFrame.None, 0.04f);
+            Assert.AreEqual(0, board.FloatingNumberCount, "gone after 1.0 s");
+            AssertRulesUnchanged(s, Scenario, AppRig.Db(app), Command.Wait());
+        }
+
+        private static ScenarioBuilder Duel(ContentDb db, int wildHp, int wildX)
+        {
+            var b = new ScenarioBuilder(db);
+            b.RoomKnown(9, 3);
+            b.Hero("sparknut", 5, 4, 2);
+            PutSpec w = b.Put("clodpup", 1, Side.Wild, wildX, 2).Ai(WildAiState.Hunting).Next(100);
+            if (wildHp > 0) w.Hp(wildHp);
+            else w.Stats(200, null, null, null);
+            b.Roll(1, 100, 1, 100, 1, 100);
+            return b;
+        }
+
+        /// <summary>P-03 AC-02: a key pressed during the attack clip does not bring the damage number forward — it appears on the
+        /// frame the clip time first reaches the 0.10 s impact.</summary>
+        [Test]
+        public void P03_AC02_TheNumberWaitsForTheImpact()
+        {
+            GameApp app = AppRig.Boot();
+            GameSession s = AppRig.Attach(app, Duel(AppRig.Db(app), 0, 5));
+            BoardView board = app.Services.Board;
+            int shown = board.NumbersShown;
+            app.ProcessFrame(InputFrame.Key(GameKey.D), 0f);
+            Assert.AreEqual("melee", app.Services.Player.Current?.Kind, "premise: the attack clip");
+            app.ProcessFrame(InputFrame.None, 0.05f);
+            app.ProcessFrame(InputFrame.Key(GameKey.D), 0f);   // a key during the clip (buffered)
+            Assert.AreEqual(shown, board.NumbersShown, "no number at the key press");
+            app.ProcessFrame(InputFrame.None, 0.04f);
+            Assert.AreEqual(shown, board.NumbersShown, "none at 0.09 s");
+            Assert.AreEqual("melee", app.Services.Player.Current?.Kind);
+            app.ProcessFrame(InputFrame.None, 0.01f);
+            Assert.AreEqual(shown + 1, board.NumbersShown, "the number at 0.10 s");
+            Assert.AreEqual(new Pos(5, 2), board.LastNumberCell, "on the target's cell");
+        }
+
+        /// <summary>P-03 AC-04 (F-027 AC-05 for an attack clip): the bag key ends the playback on that frame (Busy false) and the
+        /// board equals the rules state.</summary>
+        [Test]
+        public void P03_AC04_TheBagKeyDuringAnAttackFinishesItAndTheBoardIsTheState()
+        {
+            GameApp app = AppRig.Boot();
+            GameSession s = AppRig.Attach(app, Duel(AppRig.Db(app), 0, 5));
+            int shown = app.Services.Board.NumbersShown;
+            app.ProcessFrame(InputFrame.Key(GameKey.D), 0f);
+            app.ProcessFrame(InputFrame.None, 0.05f);
+            Assert.AreEqual("melee", app.Services.Player.Current?.Kind, "premise: in the attack clip");
+            app.ProcessFrame(InputFrame.Key(GameKey.I), 0f);
+            Assert.IsFalse(app.IsPlaying, "Busy false on that frame");
+            Assert.IsTrue(app.Services.Windows.Get(WindowId.Bag).IsOpen, "the bag opened");
+            foreach (Creature c in s.World.Creatures)
+            {
+                if (!app.Services.Board.IsCreatureShown(c.Id)) continue;
+                Vector3 cell = BoardView.CellCenter(c.Pos);
+                Vector3 at = app.Services.Board.CreaturePosition(c.Id).Value;
+                Assert.AreEqual(cell.x, at.x, 1e-4f, "creature " + c.Id + " drawn on its rules cell (x)");
+                Assert.AreEqual(cell.y, at.y, 1e-4f, "creature " + c.Id + " drawn on its rules cell (y)");
+            }
+            Assert.AreEqual(shown + 1, app.Services.Board.NumbersShown, "the hit was played out (its number shown) when the playback ended");
+            AssertRulesUnchanged(s, db => Duel(db, 0, 5), AppRig.Db(app), Command.Move(Dir.E, true));
         }
 
         /// <summary>P-02 AC-06: a creature without a run animation is 1 ap up at progress 0.5, not raised at 0.1 and 0.9.</summary>
@@ -79,10 +228,14 @@ namespace SpiritDepths.Tests.PlayMode.Board
         public void P02_AC06_TheHop()
         {
             GameApp app = AppRig.Boot();
-            var b = new ScenarioBuilder(AppRig.Db(app));
-            b.RoomKnown(6, 3);
-            b.Hero("sparknut", 5, 1, 2);
-            GameSession s = AppRig.Attach(app, b);
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(6, 3);
+                b.Hero("sparknut", 5, 1, 2);
+                return b;
+            }
+            GameSession s = AppRig.Attach(app, Scenario(AppRig.Db(app)));
             int id = s.World.Hero.Id;
             float LiftAt(float seconds)
             {
@@ -97,6 +250,8 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(Ap, LiftAt(0.05f), 1e-4f, "0.5: 1 ap up");
             app.ProcessFrame(InputFrame.None, 0.04f);
             Assert.AreEqual(0f, LiftAt(0.09f), 1e-4f, "0.9: not raised");
+            app.ProcessFrame(InputFrame.None, 0.5f);
+            AssertRulesUnchanged(s, Scenario, AppRig.Db(app), Command.Move(Dir.E, true));
         }
 
         /// <summary>P-02 AC-04: hero move → wild attack → other wild move plays as move, melee, move (in event order).</summary>
@@ -145,10 +300,14 @@ namespace SpiritDepths.Tests.PlayMode.Board
         public void P05_AC01_FacingFollowsHorizontalMovesOnly()
         {
             GameApp app = AppRig.Boot();
-            var b = new ScenarioBuilder(AppRig.Db(app));
-            b.RoomKnown(6, 4);
-            b.Hero("sparknut", 5, 3, 3);
-            GameSession s = AppRig.Attach(app, b);
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(6, 4);
+                b.Hero("sparknut", 5, 3, 3);
+                return b;
+            }
+            GameSession s = AppRig.Attach(app, Scenario(AppRig.Db(app)));
             int id = s.World.Hero.Id;
             Assert.AreEqual(false, app.Services.Board.IsFacingLeft(id), "the party starts facing right");
             app.ProcessFrame(InputFrame.Key(GameKey.A), 0f);
@@ -158,6 +317,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             app.ProcessFrame(InputFrame.Key(GameKey.W), 0f);
             app.ProcessFrame(InputFrame.None, 0.2f);
             Assert.AreEqual(true, app.Services.Board.IsFlipped(id), "north keeps the facing");
+            AssertRulesUnchanged(s, Scenario, AppRig.Db(app), Command.Move(Dir.W, true), Command.Move(Dir.N, true));
         }
 
         /// <summary>P-05 AC-02: hero (5,5) attacks a wild at (6,4) → faces right on the attack clip's first frame.</summary>
@@ -165,27 +325,49 @@ namespace SpiritDepths.Tests.PlayMode.Board
         public void P05_AC02_AttackFacesTheTarget()
         {
             GameApp app = AppRig.Boot();
-            var b = new ScenarioBuilder(AppRig.Db(app));
-            b.RoomKnown(9, 7);
-            b.Hero("sparknut", 5, 5, 5);
-            b.Put("clodpup", 1, Side.Wild, 6, 4).Stats(200, null, null, null).Ai(WildAiState.Hunting).Next(100);
-            b.Roll(1, 100, 1, 100);
-            GameSession s = AppRig.Attach(app, b);
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(9, 7);
+                b.Hero("sparknut", 5, 5, 5);
+                b.Put("clodpup", 1, Side.Wild, 6, 4).Stats(200, null, null, null).Ai(WildAiState.Hunting).Next(100);
+                b.Roll(1, 100, 1, 100);
+                return b;
+            }
+            GameSession s = AppRig.Attach(app, Scenario(AppRig.Db(app)));
             int id = s.World.Hero.Id;
             app.Services.Board.SetFacing(id, true);
-            Clip first = null;
-            bool rightAtStart = false;
-            app.Services.Player.ClipStarted += c =>
-            {
-                if (first != null || c.Kind != "melee") return;
-                first = c;
-                rightAtStart = app.Services.Board.IsFacingLeft(id) == false;
-            };
-            app.ProcessFrame(InputFrame.Key(GameKey.Num9), 0f);
-            app.ProcessFrame(InputFrame.None, 0.01f);
-            Assert.IsNotNull(first, "premise: an attack clip");
-            Assert.IsTrue(rightAtStart || app.Services.Board.IsFacingLeft(id) == false, "facing right");
+            app.ProcessFrame(InputFrame.Key(GameKey.Num9), 0f);   // the attack clip begins on this frame (clip time 0)
+            Assert.AreEqual("melee", app.Services.Player.Current?.Kind, "premise: the attack clip");
+            Assert.AreEqual(0f, app.Services.Player.ClipTime, 1e-5f, "its first frame");
+            Assert.AreEqual(false, app.Services.Board.IsFacingLeft(id), "facing right on the first frame");
             Assert.AreEqual(false, app.Services.Board.IsFlipped(id));
+            app.ProcessFrame(InputFrame.None, 0.5f);
+            AssertRulesUnchanged(s, Scenario, AppRig.Db(app), Command.Move(Dir.NE, true));
+        }
+
+        /// <summary>Review 058 R-6 (P-05 with a killing blow): the hero kills a wild to its west — it turns left on the first frame,
+        /// the lunge goes west and the damage number appears on the wild's cell (the post-step World no longer has the wild).</summary>
+        [Test]
+        public void R6_AKillingBlowFacesLungesAndNumbersAtTheTarget()
+        {
+            GameApp app = AppRig.Boot();
+            GameSession s = AppRig.Attach(app, Duel(AppRig.Db(app), 1, 3));
+            int id = s.World.Hero.Id;
+            BoardView board = app.Services.Board;
+            Assert.AreEqual(false, board.IsFacingLeft(id), "premise: the hero faces right");
+            app.ProcessFrame(InputFrame.Key(GameKey.A), 0f);
+            Assert.AreEqual(1, s.World.Creatures.Count, "premise: the wild fell in this step (only the hero is left)");
+            Assert.AreEqual("melee", app.Services.Player.Current?.Kind, "premise: the attack clip");
+            Assert.AreEqual(true, board.IsFacingLeft(id), "faces the target (west)");
+            app.ProcessFrame(InputFrame.None, 0.05f);
+            Vector3 drawn = board.CreaturePosition(id).Value;
+            Vector2 rest = board.SpriteCenter(id);
+            Assert.Less(drawn.x, rest.x - 1e-4f, "the lunge points west");
+            app.ProcessFrame(InputFrame.None, 0.05f);
+            Assert.AreEqual(new Pos(3, 2), board.LastNumberCell, "the number on the target's cell");
+            app.ProcessFrame(InputFrame.None, 1f);
+            AssertRulesUnchanged(s, db => Duel(db, 1, 3), AppRig.Db(app), Command.Move(Dir.W, true));
         }
 
         /// <summary>P-05 AC-03: a boss is never drawn flipped, whatever its facing.</summary>

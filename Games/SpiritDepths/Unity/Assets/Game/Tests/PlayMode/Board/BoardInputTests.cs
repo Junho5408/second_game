@@ -117,7 +117,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
         {
             GameApp app = AppRig.Boot();
             GameSession s = Corridor(app);
-            app.ProcessFrame(InputFrame.Click(new Pos(15, 2)), 0f);
+            AppRig.ClickCell(app, new Pos(15, 2));   // down, then up (R-1)
             Assert.AreEqual(SessionState.AutoActive, s.State, "Travel started");
             Assert.AreEqual(new Pos(2, 2), s.World.Hero.Pos, "the first step is immediate (no path preview)");
             Assert.IsTrue(app.Services.Router.AutoPhase);
@@ -144,10 +144,10 @@ namespace SpiritDepths.Tests.PlayMode.Board
         {
             GameApp app = AppRig.Boot();
             GameSession s = Corridor(app);
-            app.ProcessFrame(InputFrame.Click(new Pos(15, 2)), 0f);
+            AppRig.ClickCell(app, new Pos(15, 2));   // down, then up (R-1)
             app.ProcessFrame(InputFrame.Empty, 1f);
             Pos at = s.World.Hero.Pos;
-            app.ProcessFrame(InputFrame.Click(new Pos(1, 1)), 0f);
+            AppRig.ClickCell(app, new Pos(1, 1));   // down, then up (R-1)
             Assert.AreEqual(SessionState.AwaitingCommand, s.State);
             Assert.AreEqual(at, s.World.Hero.Pos);
             app.ProcessFrame(InputFrame.Empty, 1f);
@@ -160,7 +160,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             // Review F2: InputReader reports keys without a GameKey, clicks outside the map and clicks on UI only as AnyPress.
             GameApp app = AppRig.Boot();
             GameSession s = Corridor(app);
-            app.ProcessFrame(InputFrame.Click(new Pos(15, 2)), 0f);
+            AppRig.ClickCell(app, new Pos(15, 2));   // down, then up (R-1)
             app.ProcessFrame(InputFrame.Empty, 1f);
             Assert.AreEqual(SessionState.AutoActive, s.State);
             Pos at = s.World.Hero.Pos;
@@ -225,7 +225,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
         {
             GameApp app = AppRig.Boot();
             GameSession s = Corridor(app);
-            app.ProcessFrame(InputFrame.Click(new Pos(15, 2)), 0f);
+            AppRig.ClickCell(app, new Pos(15, 2));   // down, then up (R-1)
             for (int i = 0; i < 40 && s.State == SessionState.AutoActive; i++) app.ProcessFrame(InputFrame.Empty, 1f);
             Assert.AreEqual(new Pos(15, 2), s.World.Hero.Pos);
             Assert.AreEqual(GameTime.FromTurns(14), s.World.Now, "same as F-023 AC-01 in Core");

@@ -47,7 +47,8 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>Remembered cells are drawn at this brightness (percent).</summary>
         public const int RememberedPercent = 45;
 
-        public const float NumberSeconds = 0.7f, NumberRise = 0.6f;
+        /// <summary>A floating number lives 1.0 s (P-02 AC-05, the P-13 lifetime; 060 replaces the drawing with P-13's model).</summary>
+        public const float NumberSeconds = 1.0f, NumberRise = 0.6f;
 
         private static readonly Color32 PartyOutline = new Color32(0xF4, 0xF1, 0xE8, 0xFF);
         private static readonly Color DimItem = new Color(0.55f, 0.55f, 0.6f, 1f);
@@ -102,6 +103,12 @@ namespace SpiritDepths.Runtime.Gameplay
         public int ShownItemCount => _itemsShown;
 
         public int FloatingNumberCount => _numbers.Count;
+
+        /// <summary>Tests: the cell of the last floating number shown (P-05 / R-6), none yet → null.</summary>
+        public Pos? LastNumberCell { get; private set; }
+
+        /// <summary>Tests: floating numbers shown so far (P-03 AC-02: the frame a number appears).</summary>
+        public int NumbersShown { get; private set; }
 
         /// <summary>World position of a cell's centre.</summary>
         public static Vector3 CellCenter(Pos p) => new Vector3(p.X + 0.5f, -p.Y - 0.5f, 0f);
@@ -354,6 +361,8 @@ namespace SpiritDepths.Runtime.Gameplay
         {
             if (string.IsNullOrEmpty(text)) return;
             if (creatureId != 0 && !_actors.ContainsKey(creatureId)) return;
+            LastNumberCell = cell;
+            NumbersShown++;
             var go = new GameObject("Number " + text);
             go.transform.SetParent(_root, false);
             Vector3 start = CellCenter(cell) + new Vector3(0f, 0.35f, 0f);

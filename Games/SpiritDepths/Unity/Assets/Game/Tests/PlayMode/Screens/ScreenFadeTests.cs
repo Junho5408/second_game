@@ -156,6 +156,60 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual(1f, changes[0].alpha, 1e-4f, "AC-03: on the black frame");
         }
 
+        /// <summary>P-01 AC-03 (review 058 R-5): result → starter ("다시 하기", 0.30 / 0 / 0.40) changes the screen only on the
+        /// black frame, 0.30 s after the click.</summary>
+        [Test]
+        public void P01_AC03_ResultToStarterChangesOnBlack()
+        {
+            GameApp app = AppRig.Boot();
+            if (!AppRig.ScreensInstalled(app)) Assert.Ignore("screens not installed");
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(6, 3);
+            b.Hero("sparknut", 5, 1, 2);
+            AppRig.Attach(app, b);
+            ScreenFlow flow = Flow(app);
+            flow.ShowResult();
+            app.Services.Ui.Refresh();
+            var changes = Record(app);
+            Assert.IsTrue(app.Services.Ui.Click(UiNames.BtnRetry));
+            app.ProcessFrame(InputFrame.None, 0.29f);
+            Assert.AreEqual(ScreenId.Result, flow.Current, "still the result at 0.29 s");
+            Assert.AreEqual(0, changes.Count);
+            app.ProcessFrame(InputFrame.None, 0.02f);
+            Assert.AreEqual(ScreenId.Starter, flow.Current, "the starter at 0.30 s");
+            Assert.AreEqual(1, changes.Count);
+            Assert.AreEqual(1f, changes[0].alpha, 1e-4f, "changed on the black frame");
+            app.ProcessFrame(InputFrame.None, 0.20f);
+            Assert.AreEqual(0.25f, app.Services.Fader.Alpha, 0.02f, "fading in over 0.40 s");
+        }
+
+        /// <summary>P-01 AC-03 (review 058 R-5): game → title ("저장하고 타이틀로", 0.30 / 0.10 / 0.80) changes on the black frame.</summary>
+        [Test]
+        public void P01_AC03_GameToTitleChangesOnBlack()
+        {
+            GameApp app = AppRig.Boot();
+            if (!AppRig.ScreensInstalled(app) || !app.Services.Windows.IsRegistered(WindowId.EscMenu)) Assert.Ignore("menus not installed");
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(6, 3);
+            b.Hero("sparknut", 5, 1, 2);
+            AppRig.Attach(app, b);
+            ScreenFlow flow = Flow(app);
+            Assert.AreEqual(ScreenId.Game, flow.Current);
+            app.ProcessFrame(InputFrame.Key(GameKey.Escape), 0f);
+            app.Services.Ui.Refresh();
+            var changes = Record(app);
+            Assert.IsTrue(app.Services.Ui.Click(EscMenuWindow.BtnTitle));
+            app.ProcessFrame(InputFrame.None, 0.29f);
+            Assert.AreEqual(ScreenId.Game, flow.Current, "still the game at 0.29 s");
+            Assert.AreEqual(0, changes.Count);
+            app.ProcessFrame(InputFrame.None, 0.02f);
+            Assert.AreEqual(ScreenId.Title, flow.Current, "the title at 0.30 s");
+            Assert.AreEqual(1, changes.Count);
+            Assert.AreEqual(1f, changes[0].alpha, 1e-4f, "changed on the black frame");
+            app.ProcessFrame(InputFrame.None, 0.09f);
+            Assert.AreEqual(1f, app.Services.Fader.Alpha, 1e-4f, "held black 0.10 s");
+        }
+
         /// <summary>Review 057 N-1: on the title (no session) the settings window takes ↓/↑, ← → and Enter, and Esc closes it.</summary>
         [Test]
         public void N1_TitleSettingsTakeArrowsEnterAndEsc()

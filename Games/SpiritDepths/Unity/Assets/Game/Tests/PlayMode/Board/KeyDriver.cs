@@ -57,9 +57,21 @@ namespace SpiritDepths.Tests.PlayMode.Board
                                   _app.Services.Router.Walker.Repeating || (s != null && s.State == SessionState.AutoActive)));
         }
 
-        /// <summary>A left click on a cell in one frame (held keys stay held).</summary>
-        public void Click(Pos cell) => Run(new InputFrame(KeySet.Empty, _held, KeySet.Empty, Vector2.zero, cell, true, false, true, cell, null, false,
-            0f, true));
+        /// <summary>A left click on a cell in the real input order (review 058 R-1 / W-4): the button goes down on one frame
+        /// (<see cref="LeftDown"/>) and up on the next (<see cref="LeftUp"/>, which carries the click cell). Held keys stay held.</summary>
+        public void Click(Pos cell)
+        {
+            LeftDown(cell);
+            LeftUp(cell);
+        }
+
+        /// <summary>The left button goes down over <paramref name="cell"/> (a press, no click cell).</summary>
+        public void LeftDown(Pos cell) =>
+            Run(new InputFrame(KeySet.Empty, _held, KeySet.Empty, Vector2.zero, cell, true, true, false, null, null, false, 0f, true));
+
+        /// <summary>The left button goes up over <paramref name="cell"/> (the click cell; not a press).</summary>
+        public void LeftUp(Pos cell) =>
+            Run(new InputFrame(KeySet.Empty, _held, KeySet.Empty, Vector2.zero, cell, false, false, true, cell, null, false, 0f, false));
 
         public void Frame(KeySet pressed, KeySet released)
         {

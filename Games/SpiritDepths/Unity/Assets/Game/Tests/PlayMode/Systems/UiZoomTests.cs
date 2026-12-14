@@ -60,6 +60,13 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             Assert.AreEqual(new Rect(0f, 28f * u, (v.x - 34) * u, (v.y - 60) * u), UiZoom.BoardSafeArea(w, h));
         }
 
+        /// <summary>IC-21h / review 057 R-22r: the old <c>UiLayout.BoardSafeArea</c> only forwards to UiZoom until 067 removes it
+        /// (kept here, not in GP/Board, so 067 can delete both together).</summary>
+        [TestCase(1280, 720)]
+        [TestCase(1024, 768)]
+        public void IC21h_UiLayoutSafeAreaForwardsToUiZoom(int w, int h) =>
+            Assert.AreEqual(UiZoom.BoardSafeArea(w, h), SpiritDepths.Runtime.UI.UiLayout.BoardSafeArea(w, h));
+
         /// <summary>P-52: Body 8, Small 7 (8 at U 1), Title 10, Banner 16 up × U.</summary>
         [Test]
         public void P52_FontSizesAreWholeUpTimesU()

@@ -95,8 +95,36 @@ namespace SpiritDepths.Runtime.Gameplay
 
         // ------------------------------------------------------------------ step 3
 
-        /// <summary>GameApp frame step 3 (see class remarks).</summary>
+        /// <summary>
+        /// GameApp frame step 3 (see class remarks).
+        /// <para>Left clicks (review 058 R-1): the click cell comes on the frame the button goes <b>up</b>, but "the press" of
+        /// 3a–3f is the frame it went <b>down</b>. A press consumed there (dropped by 3a/3b/3c, used to stop an automatic action in
+        /// 3d, opening a window in 3f) makes its release no input at all; a press a window used (3e) still gives the window its
+        /// release, but that release never becomes a command (3i).</para>
+        /// </summary>
         public void Process(InputFrame frame, float dt)
+        {
+            bool release = frame.LeftUp && !frame.LeftDown;
+            if (release && _leftPress == PressUse.Consumed) frame = frame.WithoutLeftRelease();
+            _clickToWindowsOnly = release && _leftPress == PressUse.Window;
+            PressUse use = ProcessCore(frame, dt);
+            if (frame.LeftDown) _leftPress = frame.LeftUp ? PressUse.Free : use;
+            else if (frame.LeftUp) _leftPress = PressUse.Free;
+            _clickToWindowsOnly = false;
+        }
+
+        /// <summary>What a frame's left press was used for (R-1).</summary>
+        private enum PressUse
+        {
+            Free,
+            Window,
+            Consumed,
+        }
+
+        private PressUse _leftPress;
+        private bool _clickToWindowsOnly;
+
+        private PressUse ProcessCore(InputFrame frame, float dt)
         {
             GameSession session = _s.Host?.Session;
             TrackSession(session);
@@ -107,19 +135,19 @@ namespace SpiritDepths.Runtime.Gameplay
                 _s.Player.Stage.HandleInput(frame);
                 DropIfAny(BufferDrop.ScreenChange);
                 Walker.Stop();
-                return;
+                return PressUse.Consumed;
             }
             // b. the fader.
-            if (_s.Fader != null && _s.Fader.Alpha >= 0.5f) return;
+            if (_s.Fader != null && _s.Fader.Alpha >= 0.5f) return PressUse.Consumed;
 
             // c. run-end gate. With no session at all (title, starter) the open windows still get their keys first — the title's
             //    settings window closes with Esc and moves with the arrows (review 057 N-1); a session whose run ended drops all.
             if (RunEndLocked)
             {
-                if (session == null) HandleWindows(frame);
+                bool used = session == null && HandleWindows(frame);
                 DropIfAny(BufferDrop.RunEnded);
                 Walker.Stop();
-                return;
+                return used ? PressUse.Window : PressUse.Consumed;
             }
 
             bool windowInput = TryWindowInput(frame, out WindowId id, out object arg);
@@ -129,19 +157,19 @@ namespace SpiritDepths.Runtime.Gameplay
             {
                 Walker.Stop();
                 StopAutoIfActive();
-                if (!windowInput) return;
+                if (!windowInput) return PressUse.Consumed;
             }
             else
             {
                 // e. open windows and the cursor (the idle cursor takes skill keys only at the input-ready moment).
-                if (HandleWindows(frame)) return;
+                if (HandleWindows(frame)) return PressUse.Window;
             }
 
             // f. window-opening input.
             if (windowInput)
             {
                 if (OnGameScreen && InputMapper.AcceptsGameInput(session.State)) OpenWindowPath(id, arg);
-                return;
+                return PressUse.Consumed;
             }
 
             // g. zoom (068), h. next target (059): not commands, never buffered.
@@ -150,18 +178,19 @@ namespace SpiritDepths.Runtime.Gameplay
             if (!OnGameScreen || !InputMapper.AcceptsGameInput(session.State))
             {
                 Walker.Stop();
-                return;
+                return PressUse.Consumed;
             }
             KeyMap keys = Keys;
             if (NonDirectionPress(frame, keys)) Walker.Stop();
             Walker.Update(frame, keys, HoldToWalk, dt);
-            RawInput? raw = CommandInput(frame, keys);
+            RawInput? raw = CommandInput(_clickToWindowsOnly ? frame.WithoutLeftRelease() : frame, keys);
             if (raw.HasValue)
             {
                 Submit(raw.Value, false);
-                return;
+                return PressUse.Free;
             }
             if (Walker.TryTakeFirst(out Dir first)) Submit(RawInput.OfAction(HoldWalker.ActionOf(first)), true);
+            return PressUse.Free;
         }
 
         /// <summary>

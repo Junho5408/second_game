@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.Testing;
+using SpiritDepths.Core.Util;
 using SpiritDepths.Runtime.Systems;
 
 namespace SpiritDepths.Tests.PlayMode.Systems
@@ -65,6 +66,14 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             bool ok = app.Services.Ui.Click(name);
             Settle(app);
             return ok;
+        }
+
+        /// <summary>A board click in the real input order (review 058 R-1 / W-4): <c>InputFrame.LeftPress</c> on one frame,
+        /// <c>InputFrame.LeftRelease</c> (the click cell) on the next, each <paramref name="dt"/> seconds.</summary>
+        public static void ClickCell(GameApp app, Pos cell, float dt = 0f)
+        {
+            app.ProcessFrame(InputFrame.LeftPress(cell), dt);
+            app.ProcessFrame(InputFrame.LeftRelease(cell), dt);
         }
 
         /// <summary>Core commands sent so far through the router and the windows (IC-21d <c>OnSubmitted</c>).</summary>

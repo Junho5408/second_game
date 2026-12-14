@@ -34,6 +34,7 @@ namespace SpiritDepths.Runtime.Gameplay
         private readonly FxSettings _fx;
         private readonly Queue<StepResult> _queue = new Queue<StepResult>();
         private StepResult _step;
+        private readonly Dictionary<int, Pos> _targetCells = new Dictionary<int, Pos>();
         private IReadOnlyList<Clip> _clips;
         private int _clipIndex;
         private Clip _clip;
@@ -240,6 +241,14 @@ namespace SpiritDepths.Runtime.Gameplay
                     }
                     break;
                 case "melee":
+                    // The cells are taken now, as drawn (review 058 R-6): a target the rules removed in this step (a killing blow)
+                    // is still on the board until its faint clip, but no longer in the post-step World.
+                    _targetCells.Clear();
+                    foreach (GameEvent e in c.Events)
+                    {
+                        if (e is AttackResolvedEvent ar && !_targetCells.ContainsKey(ar.TargetId))
+                            _targetCells[ar.TargetId] = DrawnCell(ar.TargetId, w) ?? DrawnCell(ar.UserId, w) ?? new Pos(0, 0);
+                    }
                     foreach (GameEvent e in c.Events)
                     {
                         if (!(e is AttackResolvedEvent a)) continue;
@@ -341,24 +350,43 @@ namespace SpiritDepths.Runtime.Gameplay
 
         private void FaceTowards(int id, Pos target, World w)
         {
-            Creature self = w?.Get(id);
-            Vector2 at = _board.SpriteCenter(id);
-            int selfX = self != null ? self.Pos.X : Mathf.FloorToInt(at.x);
-            if (target.X != selfX) _board.SetFacing(id, target.X < selfX);
+            Pos? self = DrawnCell(id, w);
+            if (!self.HasValue) return;
+            if (target.X != self.Value.X) _board.SetFacing(id, target.X < self.Value.X);
         }
 
-        private static Pos TargetCell(AttackResolvedEvent a, World w)
+        /// <summary>
+        /// The cell a creature is drawn on now (review 058 R-6): its board sprite while shown (also after the rules removed it in
+        /// this step), else this step's <c>CreatureFainted</c> cell, else its World cell; unknown → null.
+        /// </summary>
+        private Pos? DrawnCell(int id, World w)
         {
-            Creature target = w?.Get(a.TargetId);
-            if (target != null) return target.Pos;
-            Creature user = w?.Get(a.UserId);
-            return user != null ? user.Pos : new Pos(0, 0);
+            if (_board != null && _board.IsCreatureShown(id))
+            {
+                Vector2 c = _board.SpriteCenter(id);
+                return new Pos(Mathf.FloorToInt(c.x), Mathf.FloorToInt(-c.y));
+            }
+            if (_step != null)
+            {
+                foreach (GameEvent e in _step.Events)
+                {
+                    if (e is CreatureFaintedEvent f && f.Id == id) return f.Cell;
+                }
+            }
+            Creature cr = w?.Get(id);
+            return cr != null ? cr.Pos : (Pos?)null;
+        }
+
+        /// <summary>The attack's target cell as taken when its clip began (<see cref="DrawnCell"/>); the user's cell as a fallback.</summary>
+        private Pos TargetCell(AttackResolvedEvent a, World w)
+        {
+            if (_targetCells.TryGetValue(a.TargetId, out Pos p)) return p;
+            return DrawnCell(a.TargetId, w) ?? DrawnCell(a.UserId, w) ?? new Pos(0, 0);
         }
 
         private void ShowAttackNumber(AttackResolvedEvent a, World w)
         {
-            Creature target = w?.Get(a.TargetId);
-            Pos cell = target != null ? target.Pos : TargetCell(a, w);
+            Pos cell = TargetCell(a, w);
             if (!a.Hit)
             {
                 _board.ShowNumber(cell, "-", WeakColour, 1.2f, a.TargetId);

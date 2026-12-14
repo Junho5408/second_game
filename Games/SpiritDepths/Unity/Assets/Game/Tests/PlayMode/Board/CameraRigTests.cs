@@ -55,7 +55,6 @@ namespace SpiritDepths.Tests.PlayMode.Board
         public void T028_SafeAreaIsTheP60RectangleInsideTheScreen(int w, int h)
         {
             Rect safe = UiZoom.BoardSafeArea(w, h);
-            Assert.AreEqual(safe, UiLayout.BoardSafeArea(w, h), "UiLayout.BoardSafeArea is UiZoom's now (IC-21a)");
             Assert.IsTrue(safe.xMin >= 0f && safe.yMin >= 0f && safe.xMax <= w && safe.yMax <= h, safe + " at " + w + "x" + h);
             int u = UiZoom.U(w, h);
             Vector2Int v = UiZoom.Virtual(w, h);

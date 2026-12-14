@@ -425,24 +425,113 @@ namespace SpiritDepths.Tests.PlayMode.Board
             b.Put("clodpup", 1, Side.Wild, 2, 2).Ai(WildAiState.Hunting).Next(0.5);
             b.Roll(1, 100, 1, 100, 1, 100, 1, 100);
             GameSession s = AppRig.Attach(app, b);
-            var d = new KeyDriver(app, false, 0.05f);
             UiItem bag = app.Services.Ui.Find(UiNames.HudBtnBag);
-            d.Tap(GameKey.Space);
-            if (s.State != SessionState.RunEnded) Assert.Inconclusive("premise: the wild's hit ends the run (state " + s.State + ")");
-            Assert.IsTrue(app.IsPlaying, "the attack clip plays");
+            Assert.IsNotNull(bag, "premise: the HUD bag button");
+            EventPlayer player = app.Services.Player;
+
+            app.ProcessFrame(InputFrame.Key(GameKey.Space), 0f);   // Wait → the wild's hit ends the run
+            Assert.AreEqual(SessionState.RunEnded, s.State, "premise: the wild's hit ends the run");
+            Assert.AreEqual("melee", player.Current?.Kind, "premise: the wild's attack clip plays");
             int c = AppRig.Commands(app);
-            int finished = app.Services.Player.StepsFinished;
-            d.Down(GameKey.I);
+            int finished = player.StepsFinished;
+
+            app.ProcessFrame(InputFrame.None, 0.05f);
+            Assert.AreEqual(0.05f, player.ClipTime, 1e-4f);
+            app.ProcessFrame(InputFrame.Key(GameKey.I), 0f);   // I at 0.05 s
             Assert.IsTrue(app.IsPlaying, "I did not finish the playback (Busy stays true)");
-            app.Services.Ui.Press(bag);   // runs at frame step 1 of the next frame
-            d.Up(GameKey.I);
-            Assert.IsTrue(app.IsPlaying, "the HUD bag button did not finish it either");
-            Assert.AreEqual(finished, app.Services.Player.StepsFinished, "not finished early");
-            d.Down(GameKey.Escape);
+            Assert.AreEqual("melee", player.Current?.Kind);
+            Assert.AreEqual(0.05f, player.ClipTime, 1e-4f);
+            app.Services.Ui.Press(bag);                          // R-4r: the HUD bag button (runs at frame step 1)
+            app.ProcessFrame(InputFrame.None, 0.05f);
+            Assert.AreEqual("melee", player.Current?.Kind, "the HUD bag button did not finish it");
+            Assert.AreEqual(0.10f, player.ClipTime, 1e-4f);
+            app.ProcessFrame(InputFrame.Key(GameKey.Escape), 0f); // Esc at 0.10 s
+            Assert.IsTrue(app.IsPlaying, "Esc did not finish the playback");
+            Assert.AreEqual("melee", player.Current?.Kind);
+            Assert.AreEqual(0.10f, player.ClipTime, 1e-4f);
+            Assert.AreEqual(finished, player.StepsFinished, "the run-ending step was not finished early");
             foreach (WindowId id in new[] { WindowId.Bag, WindowId.EscMenu, WindowId.Party, WindowId.Log })
                 Assert.IsFalse(app.Services.Windows.IsRegistered(id) && app.Services.Windows.Get(id).IsOpen, id + " stayed closed");
             Assert.AreEqual(c, AppRig.Commands(app), "no command");
             Assert.IsFalse(app.Services.Router.RequestWindow(WindowId.Bag), "the window path is shut after the run ended");
+
+            app.ProcessFrame(InputFrame.None, 0.09f);
+            Assert.AreEqual("melee", player.Current?.Kind, "0.19 s: still the attack clip");
+            app.ProcessFrame(InputFrame.None, 0.02f);
+            Assert.AreNotEqual("melee", player.Current?.Kind, "the attack clip ended at 0.20 s");
+        }
+
+        /// <summary>
+        /// Review 058 R-1 (F-023 AC-09, F-027 2): a real click during Travel — the button goes down on one frame (it stops Travel)
+        /// and up on a later one (the click cell). The release is no input: no command and nothing buffered, while the stop's
+        /// playback runs and after it.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void R1_AClickDuringTravelOnlyStopsIt(bool releaseAfterThePlayback)
+        {
+            GameApp app = AppRig.Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(15, 3);
+            b.Hero("sparknut", 5, 1, 2);
+            GameSession s = AppRig.Attach(app, b);
+            var d = new KeyDriver(app, false);
+            d.Click(new Pos(15, 2));
+            Assert.AreEqual(SessionState.AutoActive, s.State, "premise: Travel started by a two-frame click");
+            Command travel = app.Services.Router.LastIssued;
+            for (int i = 0; i < 400 && s.World.Hero.Pos.X < 3; i++) d.Idle(d.Dt);
+            int c = AppRig.Commands(app);
+
+            d.LeftDown(new Pos(1, 1));
+            Assert.AreEqual(SessionState.AwaitingCommand, s.State, "the press stopped Travel");
+            Assert.AreEqual(AutoStopReason.Interrupted, s.LastResult.AutoStop);
+            Pos at = s.World.Hero.Pos;
+            GameTime t = s.World.Now;
+            if (releaseAfterThePlayback)
+            {
+                d.Idle(0.5f);
+                Assert.IsFalse(app.IsPlaying, "premise: the playback is over before the release");
+                Assert.IsFalse(app.Services.Router.AutoPhase);
+            }
+            d.LeftUp(new Pos(1, 1));
+            Assert.AreEqual(c, AppRig.Commands(app), "the release is no command");
+            Assert.IsFalse(app.Services.Router.Buffer.HasValue, "and not buffered");
+            d.Settle();
+            Assert.AreEqual(c, AppRig.Commands(app), "no command afterwards");
+            Assert.IsFalse(app.Services.Router.Buffer.HasValue);
+            Assert.AreSame(travel, app.Services.Router.LastIssued, "the last command is still the Travel");
+            Assert.AreEqual(at, s.World.Hero.Pos);
+            Assert.AreEqual(t, s.World.Now);
+
+            d.Click(new Pos(1, 1));
+            Assert.AreEqual(c + 1, AppRig.Commands(app), "a new click afterwards works again");
+        }
+
+        /// <summary>Review 058 R-1 (P-01 AC-04): a press at fader alpha ≥ 0.5 released below 0.5 is not a click.</summary>
+        [Test]
+        public void R1_APressUnderTheFaderIsNoClickWhenReleasedLater()
+        {
+            GameApp app = AppRig.Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(9, 3);
+            b.Hero("sparknut", 5, 1, 2);
+            GameSession s = AppRig.Attach(app, b);
+            var fader = app.Services.Fader;
+            int c = AppRig.Commands(app);
+            fader.FadeOut(1f, null);
+            app.ProcessFrame(InputFrame.None, 0.8f);
+            Assert.AreEqual(0.64f, fader.Alpha, 0.01f, "premise: alpha 0.64");
+            app.ProcessFrame(InputFrame.LeftPress(new Pos(3, 2)), 0f);
+            fader.SetBlack();
+            fader.FadeIn(1f);
+            app.ProcessFrame(InputFrame.None, 0.4f);
+            Assert.AreEqual(0.36f, fader.Alpha, 0.01f, "premise: alpha 0.36");
+            app.ProcessFrame(InputFrame.LeftRelease(new Pos(3, 2)), 0f);
+            Assert.AreEqual(c, AppRig.Commands(app), "no command");
+            Assert.IsFalse(app.Services.Router.Buffer.HasValue);
+            Assert.AreEqual(GameTime.Zero, s.World.Now);
+            AppRig.ClickCell(app, new Pos(3, 2));
+            Assert.AreEqual(c + 1, AppRig.Commands(app), "a whole click at alpha 0.36 works");
         }
 
         /// <summary>R-4r: the HUD bag button takes the router's window path — during a move clip it finishes the playback and opens the

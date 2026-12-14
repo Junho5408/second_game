@@ -103,6 +103,20 @@ namespace SpiritDepths.Runtime.Systems
         public static InputFrame Click(Pos cell) =>
             new InputFrame(KeySet.Empty, KeySet.Empty, KeySet.Empty, Vector2.zero, cell, true, false, true, cell, null, false, 0f, true);
 
+        /// <summary>The frame the left button goes down over a board cell (real input order, review 058 R-1 / W-4): a press
+        /// (<see cref="AnyPress"/>), no click yet.</summary>
+        public static InputFrame LeftPress(Pos cell) =>
+            new InputFrame(KeySet.Empty, KeySet.Empty, KeySet.Empty, Vector2.zero, cell, true, true, false, null, null, false, 0f, true);
+
+        /// <summary>The frame the left button goes up over the same cell: the click (<see cref="ClickCell"/>), not a press.</summary>
+        public static InputFrame LeftRelease(Pos cell) =>
+            new InputFrame(KeySet.Empty, KeySet.Empty, KeySet.Empty, Vector2.zero, cell, false, false, true, cell, null, false, 0f, false);
+
+        /// <summary>This frame without its left release and click (InputRouter: the release of a consumed press, review 058 R-1).</summary>
+        internal InputFrame WithoutLeftRelease() =>
+            new InputFrame(Pressed, Held, Released, Mouse, HoverCell, LeftDown, LeftHeld, false, null, RightClickCell, RightClick, WheelDelta,
+                AnyPress);
+
         /// <summary>A right click on a board cell (info panel).</summary>
         public static InputFrame RightClickAt(Pos cell) =>
             new InputFrame(KeySet.Empty, KeySet.Empty, KeySet.Empty, Vector2.zero, cell, false, false, false, null, cell, true, 0f, true);

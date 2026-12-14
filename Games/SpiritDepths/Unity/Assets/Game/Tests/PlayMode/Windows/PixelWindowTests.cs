@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
@@ -6,6 +7,7 @@ using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Testing;
 using SpiritDepths.Core.Util;
+using SpiritDepths.Runtime.Gameplay;
 using SpiritDepths.Runtime.Systems;
 using SpiritDepths.Runtime.UI;
 using SpiritDepths.Tests.PlayMode.Systems;
@@ -132,6 +134,13 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             ClickAt(app, new Vector2(6, 6));
             Assert.IsNotNull(Find(app, LearnChoiceWindow.PanelName), "still open");
             Assert.AreEqual(SessionState.AwaitingLearnChoice, s.State);
+            Assert.AreEqual(0, AppRig.Commands(app), "the outside click sent nothing");
+            var bare = new ScenarioBuilder(AppRig.Db(app));   // review 067 W-5: CODING_CONVENTION §4 rules-unchanged check
+            bare.RoomKnown(8, 5);
+            PutSpec h2 = bare.Hero("hearthtail", 8, 2, 2).Moves("spark_flick", "cinder_nip", "hearth_glow");
+            GameSession core = bare.Build();
+            core.Testing.GiveExp(h2.Id, 45);
+            Assert.AreEqual(core.Fingerprint(), s.Fingerprint(), "the presentation did not change the rules");
         }
 
         /// <summary>
@@ -270,6 +279,101 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.IsTrue(wall == null || wall == "(closed)", "a wall: no line (" + wall + ")");
         }
 
+        /// <summary>
+        /// F-028 AC-20 / P-58 AC-01, the rows the first test does not cover (review 067 F-14 a), with no wild in sight: the own cell's
+        /// item "줍기", an adjacent ally "자리 바꾸기", an adjacent item "가서 줍기", a far item "가서 줍기", far stairs "가서 내려가기".
+        /// </summary>
+        [Test]
+        public void P58_AC01_TheRowsWithoutAVisibleWild()
+        {
+            GameApp app = Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(9, 3);
+            b.Hero("sparknut", 1, 1, 2);
+            b.Put("clodpup", 1, Side.Ally, 1, 1);
+            b.Item(1, 2, "dew_heal");
+            b.Item(2, 2, "glow_fruit");
+            b.Item(5, 2, "glow_fruit");
+            b.Stairs(8, 2);
+            GameSession s = AppRig.Attach(app, b);
+            Assert.AreEqual(0, StepAlerts.VisibleWilds(s.World).Count, "premise: no wild in sight");
+            Assert.AreEqual(ClickLine.PickUp, LineAt(app, new Pos(1, 2)), "own cell item");
+            Assert.AreEqual(ClickLine.Swap, LineAt(app, new Pos(1, 1)), "adjacent ally");
+            Assert.AreEqual(ClickLine.GoPickUp, LineAt(app, new Pos(2, 2)), "adjacent item, no wild in sight");
+            Assert.AreEqual(ClickLine.GoPickUp, LineAt(app, new Pos(5, 2)), "far item");
+            Assert.AreEqual(ClickLine.TravelDescend, LineAt(app, new Pos(8, 2)), "far stairs");
+            Assert.AreEqual(0, AppRig.Commands(app));
+        }
+
+        /// <summary>
+        /// F-028 AC-20 / P-58 AC-01 (review 067 F-14 a), with a wild in sight: the own cell's stairs "내려가기", an adjacent wild
+        /// "공격하기", an adjacent item "이동하기" (no pick-up by stepping, R-031 ① c), a far item still "가서 줍기".
+        /// </summary>
+        [Test]
+        public void P58_AC01_TheRowsWithAVisibleWild()
+        {
+            GameApp app = Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(9, 3);
+            b.Stairs(1, 2);
+            b.Hero("sparknut", 1, 1, 2);
+            b.Put("clodpup", 1, Side.Wild, 2, 1).Ai(WildAiState.Sleeping).Next(100);
+            b.Item(2, 2, "glow_fruit");
+            b.Item(6, 2, "glow_fruit");
+            GameSession s = AppRig.Attach(app, b);
+            Assert.AreEqual(1, StepAlerts.VisibleWilds(s.World).Count, "premise: a wild in sight");
+            Assert.AreEqual(ClickLine.Descend, LineAt(app, new Pos(1, 2)), "own cell stairs");
+            Assert.AreEqual(ClickLine.Attack, LineAt(app, new Pos(2, 1)), "adjacent wild");
+            Assert.AreEqual(ClickLine.Move, LineAt(app, new Pos(2, 2)), "adjacent item with a wild in sight");
+            Assert.AreEqual(ClickLine.GoPickUp, LineAt(app, new Pos(6, 2)), "far item even with a wild in sight");
+            Assert.AreEqual(0, AppRig.Commands(app));
+        }
+
+        /// <summary>
+        /// Review 067 W-4: an unseen remembered cell is judged by what the party remembers — an item lying there unseen (never remembered)
+        /// gives "여기로 가기", not "가서 줍기" (no hidden state leaks); the board and the info panel agree.
+        /// </summary>
+        [Test]
+        public void W4_AnUnseenCellUsesTheRememberedItem()
+        {
+            GameApp app = Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(20, 1);
+            b.Hero("sparknut", 1, 1, 1);
+            b.Item(18, 1, "glow_fruit");
+            GameSession s = AppRig.Attach(app, b);
+            var far = new Pos(18, 1);
+            Assert.IsFalse(s.World.IsPartyVisible(far), "premise: out of sight");
+            Assert.IsTrue(s.World.Floor.IsRemembered(far), "premise: a remembered cell");
+            Assert.IsNull(s.World.Floor.RememberedTopItem[s.World.Floor.Grid.Index(far)], "premise: the item was never seen");
+            Assert.IsNotNull(s.World.Floor.PileAt(far), "premise: but it lies there");
+            Assert.AreEqual(ClickLine.Travel, LineAt(app, far), "what the party knows: an empty cell");
+        }
+
+        /// <summary>Review 067 F-16 d (P-50): the info panel's "클릭하면" line items sit on the U grid (x, y, width, height multiples of U).</summary>
+        [TestCase(1280, 720)]
+        [TestCase(1920, 1080)]
+        public void F16_TheClickLineIsOnTheUGrid(int w, int h)
+        {
+            GameApp app = AppRig.Boot();
+            app.Services.Ui.ScreenSize = new Vector2Int(w, h);
+            AppRig.Attach(app, Ac14(AppRig.Db(app)));
+            WinRig.Frame(app, InputFrame.RightClickAt(new Pos(6, 2)));
+            int u = UiZoom.U(w, h);
+            foreach (string name in new[] { InfoPanel.ClickPrefixName, InfoPanel.ClickActionName, InfoPanel.ClickRuleName, InfoPanel.PanelName })
+            {
+                Rect r = Find(app, name).Rect;
+                foreach (float v in new[] { r.x, r.y, r.width, r.height })
+                    Assert.AreEqual(0f, Mathf.Abs(v / u - Mathf.Round(v / u)), 1e-3f, name + " " + r + " on the " + u + " px grid");
+            }
+            Assert.Greater(Find(app, InfoPanel.ClickActionName).Rect.x, Find(app, InfoPanel.ClickPrefixName).Rect.x);
+            // the measured prefix width (font dependent) is rounded up to whole up before it places the action
+            Assert.AreEqual(62, InfoPanel.OnGrid(61, 2));
+            Assert.AreEqual(64, InfoPanel.OnGrid(64, 2));
+            Assert.AreEqual(99, InfoPanel.OnGrid(97, 3));
+            Assert.AreEqual(5, InfoPanel.OnGrid(5, 0));
+        }
+
         /// <summary>P-58 AC-03: the line is fixed while the panel is open; after the wild became adjacent, reopening says "공격하기".</summary>
         [Test]
         public void P58_AC03_TheLineIsTakenWhenThePanelOpens()
@@ -380,6 +484,44 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Rect col = UiLayout.Hud(W, H)[UiNames.HudGuide];
             Assert.IsTrue(col.Contains(toast.Rect.center), "in the guide column");
             Assert.IsFalse(app.Services.Ui.HitTest(toast.Rect.center), "clicks pass to the board");
+
+            // review 067 F-14 b: a board click while the toast shows sends the same command as without it (F-021 AC-07)
+            app.Services.Player.FinishAll();
+            WinRig.Idle(app);
+            Assert.IsNotNull(Find(app, GuideToastLayer.Name), "premise: the toast still shows");
+            var cell = new Pos(3, 2);
+            Command expectedCommand = InputMapper.ClickCommand(s.World, s.World.Hero.Pos, cell);
+            Assert.IsNotNull(expectedCommand, "premise: the cell has a click command");
+            int before = AppRig.Commands(app);
+            AppRig.ClickCell(app, cell);
+            AppRig.Settle(app);
+            Assert.AreEqual(before + 1, AppRig.Commands(app), "the click went to the board");
+            Assert.AreEqual(expectedCommand.ToString(), app.Services.Router.LastIssued.ToString(), "the same command as without the toast");
+            var bare = new ScenarioBuilder(AppRig.Db(app));   // W-5: the rules-unchanged check
+            bare.RoomKnown(9, 5);
+            bare.Floor(3);
+            bare.Hero("sparknut", 1, 2, 2);
+            bare.Put("clodpup", 1, Side.Wild, 7, 3).Ai(WildAiState.Sleeping).Next(100);
+            bare.Item(5, 1, "glow_fruit");
+            AssertRulesUnchanged(s, bare, Command.Wait(), expectedCommand);
+        }
+
+        /// <summary>P-60 AC-07 / CONTENT §16.7 (review 067 F-14 b): on floor 7 the floor mark's tooltip is "가마 광맥 7층".</summary>
+        [Test]
+        public void P60_AC07_TheFloorSevenTooltip()
+        {
+            GameApp app = Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(9, 5);
+            b.Floor(7);
+            b.Hero("sparknut", 1, 2, 2);
+            AppRig.Attach(app, b);
+            TooltipLayer tip = Layer<TooltipLayer>(app);
+            Vector2 floor = UiLayout.Hud(W, H)[UiNames.HudFloor].center;
+            app.ProcessFrame(Mouse(floor), 0f);
+            app.ProcessFrame(Mouse(floor), 0.6f);
+            Assert.AreEqual("가마 광맥 7층", tip.Shown);
+            Assert.AreEqual("7", Find(app, UiNames.HudFloorNumber).Text);
         }
 
         // ------------------------------------------------------------------ P-62
@@ -393,9 +535,59 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             app.Services.Windows.Open(WindowId.Settings);
             WinRig.Idle(app);
             int soft = app.Services.Sound.PlayCount(UiSounds.Soft), click = app.Services.Sound.PlayCount(UiSounds.Click);
+            Assert.AreEqual(string.Empty, Find(app, SettingsWindow.BtnSfxDown).Sound, "the −/+ buttons have no press sound of their own");
+            Assert.AreEqual(string.Empty, Find(app, SettingsWindow.BtnSfxUp).Sound);
+            Assert.AreEqual(UiSounds.Soft, Find(app, SettingsWindow.BtnBgmDown).Sound, "premise: other volume buttons keep theirs");
             Assert.IsTrue(app.Services.Ui.Click(SettingsWindow.BtnSfxDown));
             Assert.AreEqual(soft + 1, app.Services.Sound.PlayCount(UiSounds.Soft), "one preview");
             Assert.AreEqual(click, app.Services.Sound.PlayCount(UiSounds.Click));
+        }
+
+        /// <summary>The last request of <paramref name="id"/>.</summary>
+        private static SfxRequest LastRequest(GameApp app, string id)
+        {
+            IReadOnlyList<SfxRequest> all = app.Services.Sound.Requests;
+            for (int i = all.Count - 1; i >= 0; i--)
+            {
+                if (all[i].Id == id) return all[i];
+            }
+            Assert.Fail("no " + id + " request");
+            return default;
+        }
+
+        /// <summary>
+        /// P-62 (review 067 F-7): ← / → on the effects volume row play exactly one <c>sfx_ui_soft</c> each, already at the new volume —
+        /// the gains of two previews (70 then 60) are in the ratio (70 / 60)² of the volume curve, not (80 / 70)².
+        /// </summary>
+        [Test]
+        public void P62_TheSfxRowKeysPreviewOnceAtTheNewVolume()
+        {
+            GameApp app = Boot();
+            AppRig.Attach(app, BagRoom(AppRig.Db(app)));
+            SettingsWindow settings = WinRig.Ctx(app).Settings;
+            settings.Open(null);
+            WinRig.Idle(app);
+            WinRig.Key(app, GameKey.Down);
+            Assert.AreEqual(SettingsWindow.RowSfx, settings.Selected, "premise: the effects row");
+            Assert.AreEqual(80, app.Services.Sound.SfxVolume, "premise: the default volume");
+            app.Services.Sound.Tick(0.1f);   // past the same-id filter of earlier sounds
+            int soft = app.Services.Sound.PlayCount(UiSounds.Soft);
+            WinRig.Key(app, GameKey.Left);
+            Assert.AreEqual(70, app.Services.Sound.SfxVolume);
+            Assert.AreEqual(soft + 1, app.Services.Sound.PlayCount(UiSounds.Soft), "← : one preview");
+            float g70 = LastRequest(app, UiSounds.Soft).Gain;
+            app.Services.Sound.Tick(0.1f);
+            WinRig.Key(app, GameKey.Left);
+            Assert.AreEqual(60, app.Services.Sound.SfxVolume);
+            Assert.AreEqual(soft + 2, app.Services.Sound.PlayCount(UiSounds.Soft), "← again: one more");
+            float g60 = LastRequest(app, UiSounds.Soft).Gain;
+            Assert.Greater(g60, 0f, "premise: the soft sound has a recipe");
+            Assert.AreEqual(70f * 70f / (60f * 60f), g70 / g60, 1e-3f, "each preview at the volume just set");
+            app.Services.Sound.Tick(0.1f);
+            WinRig.Key(app, GameKey.Right);
+            Assert.AreEqual(70, app.Services.Sound.SfxVolume);
+            Assert.AreEqual(soft + 3, app.Services.Sound.PlayCount(UiSounds.Soft), "→ : one preview");
+            Assert.AreEqual(g70, LastRequest(app, UiSounds.Soft).Gain, 1e-5f);
         }
 
         // ------------------------------------------------------------------ F-027 AC-13

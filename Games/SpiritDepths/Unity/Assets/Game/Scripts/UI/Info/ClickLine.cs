@@ -55,10 +55,21 @@ namespace SpiritDepths.Runtime.UI
             return a == null ? null : Prefix + " " + a;
         }
 
+        /// <summary>
+        /// Whether the party knows of an item on <paramref name="cell"/> (review 067 W-4): a visible cell → its real pile; an unseen
+        /// remembered cell → the remembered top item (the board and the info panel show the same; a pile that appeared out of sight does
+        /// not leak). Never seen → false.
+        /// </summary>
         private static bool HasItems(World w, Pos cell)
         {
-            ItemPile p = w.Floor?.PileAt(cell);
-            return p != null && p.Top != null;
+            FloorState f = w.Floor;
+            if (f == null || !f.Grid.InBounds(cell)) return false;
+            if (w.IsPartyVisible(cell))
+            {
+                ItemPile p = f.PileAt(cell);
+                return p != null && p.Top != null;
+            }
+            return f.IsRemembered(cell) && f.RememberedTopItem[f.Grid.Index(cell)] != null;
         }
     }
 }

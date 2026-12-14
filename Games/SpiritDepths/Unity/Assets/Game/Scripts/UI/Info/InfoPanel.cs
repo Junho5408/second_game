@@ -170,6 +170,13 @@ namespace SpiritDepths.Runtime.UI
             }
         }
 
+        /// <summary>A measured width in pixels rounded up to whole up (P-50): ceil(px / u) × u; u &lt; 1 counts as 1.</summary>
+        public static int OnGrid(int px, int u)
+        {
+            if (u < 1) u = 1;
+            return (px + u - 1) / u * u;
+        }
+
         public static string MatchupName(Matchup m) => m == Matchup.Strong ? "유리" : m == Matchup.Weak ? "불리" : "보통";
 
         protected override void Make(List<UiItem> items, int w, int h, bool enabled)
@@ -194,7 +201,8 @@ namespace SpiritDepths.Runtime.UI
                 items.Add(icon);
                 int px = UiZoom.FontPx(UiFont.Small, u);
                 float tx = lx + 11 * u;
-                int pw = TextMeasure.Width(ClickLine.Prefix, px, Ctx.S.Ui != null ? Ctx.S.Ui.Font : null);
+                // P-50 (review 067 F-16 d): the measured prefix width is rounded up to whole up, so the action starts on the U grid
+                int pw = OnGrid(TextMeasure.Width(ClickLine.Prefix, px, Ctx.S.Ui != null ? Ctx.S.Ui.Font : null), u);
                 UiItem pre = UiItems.Label(ClickPrefixName, new Rect(tx, ly, pw + 2 * u, 12 * u), ClickLine.Prefix, UiStyles.Small);
                 pre.TextColor = UiPalette.DimText;
                 items.Add(pre);

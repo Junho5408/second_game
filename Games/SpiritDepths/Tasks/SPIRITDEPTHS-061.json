@@ -15,14 +15,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Audio/"
   ],
   "notes": [
-    "Data: sfx.json 78 catalogue sounds (no legacy sfx_move/sfx_item), music.json 8 tracks + playlists bgm_moss/bgm_kiln; MediaValidator clean (DS31_MediaValidatorReportsNoErrors passes). verify_core: 3496 pass / 7 fail, all 7 in AudioDataTests (DS32_ExactlyTheElevenRequiredSounds, DS32_ThreeTracksForTheContent, DS32_SoundSpotChecks (sfx_move), DS32_RegionTracksUseTheirOwnInstruments (bgm_moss track), DS32_TrackTempoLengthAndLevel x3) - they pin the old 11 sounds / 3 eight-bar tracks and need a rewrite by developer/qa. A proposed replacement (P-38 AC-04, §9.3 columns, P-66 AC-01/AC-02, motif, finale = boss +2) passes with this data: full suite 3513/3513 in a scratch copy. P-66 AC-03 (PlayMode synthesis of every track) also needs a test outside Audio/. Until 062 lands, region music (bgm_moss/bgm_kiln now playlists) is silent in the pre-062 SoundBoard.PlayMusic."
+    "Data: sfx.json 78 catalogue sounds (no legacy sfx_move/sfx_item), music.json 8 tracks + playlists bgm_moss/bgm_kiln; MediaValidator clean (DS31_MediaValidatorReportsNoErrors passes). verify_core: 3496 pass / 7 fail, all 7 in AudioDataTests (DS32_ExactlyTheElevenRequiredSounds, DS32_ThreeTracksForTheContent, DS32_SoundSpotChecks (sfx_move), DS32_RegionTracksUseTheirOwnInstruments (bgm_moss track), DS32_TrackTempoLengthAndLevel x3) - they pin the old 11 sounds / 3 eight-bar tracks and need a rewrite by developer/qa. A proposed replacement (P-38 AC-04, §9.3 columns, P-66 AC-01/AC-02, motif, finale = boss +2) passes with this data: full suite 3513/3513 in a scratch copy. P-66 AC-03 (PlayMode synthesis of every track) also needs a test outside Audio/. Until 062 lands, region music (bgm_moss/bgm_kiln now playlists) is silent in the pre-062 SoundBoard.PlayMusic.",
+    "review CHANGES_REQUESTED: F-1 sfx_alarm row rhythm + decaying tail (§9.3); F-2 status_bad tail (rec.); F-3 P-66 AC-03 PlayMode test belongs to 062/qa (orchestration). Reports/review/SPIRITDEPTHS-061.md"
   ],
   "priority": "medium",
   "result": {
-    "core-tests": "fail(7, out of scope: Tests/EditMode/Core/MediaData/AudioDataTests.cs asserts the pre-061 data)"
+    "core-tests": "fail(7, out of scope: Tests/EditMode/Core/MediaData/AudioDataTests.cs asserts the pre-061 data)",
+    "review": "fail"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-061",
   "title": "사운드 콘텐츠: 효과음 카탈로그 전체·타이틀 테마·지역 음악 확장·보스 징글",
   "verification": [

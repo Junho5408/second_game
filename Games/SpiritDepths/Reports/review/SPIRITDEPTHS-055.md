@@ -1,11 +1,75 @@
 # Review SPIRITDEPTHS-055: Feel overhaul design A (input and turn-rhythm rules, screen texts)
 
+## Round 2 (re-review after fix round 1)
+
+- Reviewer: code-reviewer
+- Reviewed: `git diff 0fc5a58 HEAD` (fix commit 31a8208, status commit f5d1e66). It changes the 4 design docs and the agent's own task file.
+- Orchestrator ruling: R-8 option (a), adopt minimal key rebinding. The rejection of the right-click action menu is accepted. The attack-target marker shape belongs to PRESENTATION_SPECS (task 056), so its absence here is not a finding.
+
+### RESULT: CHANGES_REQUESTED
+
+The fix round is thorough. All of R-1 to R-8 and W-1 to W-7 and W-9 are resolved. W-8 is only partly resolved. I checked the independent checker's results against the docs and agree with every item, severities included. Two of the new problems are medium. Each is a direct contradiction between a rule and another rule or an AC, so the implementer has to guess (checklist item 9). Both are one-sentence fixes. The low items can be fixed in the same pass.
+
+### Verification (round 2)
+
+| Command | Result |
+|---|---|
+| `check_scope.py SpiritDepths SPIRITDEPTHS-055` | OK |
+| `verify_core.sh SpiritDepths` | PASS (3322/3322, docs-only change) |
+| `check_meta.py Games/SpiritDepths/Unity` | OK |
+
+### Round-1 items
+
+| Item | Status | Note (verified myself) |
+|---|---|---|
+| R-1 | resolved | F-023 condition 2 is now a state and ignores visibility. "인접해짐/인접해질" appears nowhere in the docs. R-010 (나) refuses Rest when any wild is adjacent, and its rationale is at GAME_RULES:238. F-016 AC-16 and F-028 AC-25 were added. |
+| R-2 | resolved | R-031 ② gives the order: arrival stop, then PickUp, then the descend check with (a) to (c) (GAME_RULES:532-535). BagFull still descends. F-028 AC-24 covers this. |
+| R-3 | resolved | The buffer holds raw input. Commands are resolved from session state at the input-ready frame (FEATURE_SPECS:688). AC-22 covers this. |
+| R-4 | resolved | (a) A window key during an auto action stops it and opens the window. (b) Input during the final step is ignored. (c) The exception list exists (FEATURE_SPECS:689-694). AC-23 and AC-24 cover these. See N-2. |
+| R-5 | resolved | A key-timing block was added and is referenced by the buffer ACs. |
+| R-6 | resolved | Playback, then the banner, then the selection window (FEATURE_SPECS:833). AC-07 was extended. The learn-prompt party is generic, which is acceptable. |
+| R-7 | resolved | The attack target is the preferred default for F-022 and F4. The marker rule and the camera pan are in. AC-21 was extended. See N-5. |
+| R-8 | resolved (option a) | F-027 5 now has the key table, capture, swap, clear, cancel, reset, the profile, a fallback, and rebound direction keys. AC-25 to AC-27 were added. No stale "out of scope" text remains. See N-3 and N-4. |
+| W-1 to W-7, W-9 | resolved | Checked against the diff. |
+| W-8 | partial | The max(1, auto + offset) formula and the kept offset are in. The same edit introduced N-1. |
+
+### Required fixes (medium)
+
+**N-1. The zoom "ignore" rule contradicts F-027 AC-15, and as written a player cannot zoom in again.**
+- Location: FEATURE_SPECS.md:719 (F-027 8, "바꿔도 확대 단계가 그대로인 입력(자동 1에서 조정 0 → −1)은 무시한다") and :744 (AC-15, "휠 위 → 조정값 0, 단계 1").
+- Problem: at auto 1 with a saved offset of −1, a wheel-up moves the offset from −1 to 0. The stage stays 1, so the rule says to ignore the input. AC-15 says to apply it. If the rule is followed literally, the offset is stuck at −1 on that screen. The player has to scroll up twice to reach stage 2, and the first scroll is always ignored. That is a deadlock.
+- Impact: the implementer has to choose between the rule and the AC. Either the code fails the AC, or the game ships the deadlock.
+- Fix: narrow the ignore rule. For example: "a decrease is ignored when auto + offset ≤ 1 (the stage would stay 1); an increase at offset +1, or a decrease at offset −1, is ignored". Every other change is applied even if the stage does not change. Keep AC-15 as written.
+
+**N-2. Window keys during the final boss's defeat banner (the run has ended), and during a banner that a pending selection follows.**
+- Location: FEATURE_SPECS.md:690 (F-027 2, exception list, "보스 배너(F-029 5)는 예외가 아니다"), :838 (F-029 7, "그 앞의 격파 배너 동안의 입력도 … 버린다"), :753 (F-027 AC-24, "F-029 AC-08·09의 연출 동안 I·Esc → 창·메뉴가 열리지 않는다").
+- Problem: (1) By F-027 2, I or Esc during the 벼락종게 defeat banner ends the banner and opens the bag or menu on a run that has already ended. F-029 7 drops input during that banner, but it is worded as a buffer rule, and window keys are never buffered. AC-24 counts the AC-09 staging, which includes that banner, as locked. The documents give two different answers. (2) The 둔덕어미 banner when LearnPending follows: F-029 5 says the selection window opens after the banner. F-024 says keys go to the selection window while a selection is pending. F-027 2 says a window key ends the banner and "opens the window". Which window opens is not stated.
+- Impact: the behaviour at the victory moment is undefined, and a bag could open on an ended run. Whether the selection window can be bypassed is also undefined.
+- Fix: in F-027 2, add the final boss's defeat banner (the run has ended) to the exception list, or reword "승리 화면 연출" to include that banner. Add one sentence: "a window key during a banner followed by a pending selection ends the banner and opens only the selection window". Add one sentence to AC-07 (I during the 둔덕어미 defeat banner with LearnPending, so the learn window opens and the bag does not) and one sentence to AC-09 (I during the 벼락종게 defeat banner, so nothing opens).
+
+### Warnings (low; fix in the same pass)
+
+- **N-3** FEATURE_SPECS.md:590/602 and CONTENT §16.7:811: the action name "기다리기·발밑 줍기" contains "·", which the key-table note defines as the separator between actions. Rename the action (e.g. "기다리기/발밑 줍기"), or say that only " · " with spaces separates actions.
+- **N-4** FEATURE_SPECS.md:707-713 (F-027 5): (1) The set of keys that capture accepts is undefined: modifier keys alone, CapsLock, OS keys, punctuation. (2) Whether modifiers are ignored (does Shift+Z count as Z?) is not stated. The only explicit case is Shift+'.'. (3) Numpad 0 and numpad Enter are listed as fixed keys, but no function is given for them. (4) Typo: "나중에 는 동작" should read "나중에 생기는 동작". Fix: one sentence each.
+- **N-5** FEATURE_SPECS.md:809 (F-028 AC-21): the sub-cases run in sequence with no reset. After Q, A is hit and awake. The later sub-cases ("Tab으로 B → 1", and "고른 대상이 없을 때 F4 → A") then start from an unclear state, and after the earlier Tabs the "no chosen target" state cannot be reached. Mark each sub-case as starting from the original setup.
+- **N-6** FEATURE_SPECS.md:863-864 (decision table): the input-stairs-step row is missing F-028 AC-24 and AC-26, and the input-click-enemy-attack row is missing AC-25.
+- **N-7** CONTENT_SPECS.md:689 (tip 4) and :424 (G12): the player texts do not mention that Rest is refused when a wild is adjacent (R-010 (나)). This is acceptable as a simplification. Optionally add "바로 옆에 적이 없으면", or note that it is intentional so that QA does not file it.
+- **N-8** GAME_RULES.md:242 (R-010 rationale): "주인공 옆 칸은 … 늘 보이므로(R-004)" is not stated in R-004. The AD-58 door case suggests an adjacent creature can be unseen. The rules themselves stay unambiguous because (나) and condition 2 ignore visibility. Soften the claim, or state the adjacency visibility in R-004.
+
+### Orchestrator follow-ups (unchanged from round 1)
+- Record the R-8 (a) outcome in DECISIONS. Correct task 067: its item list still has input-keymap-rebind, and its title or description still mentions a right-click menu.
+
+---
+
+## Round 1 (history)
+
+
 - Reviewer: code-reviewer
 - Base: 2cffac9, reviewed commits c43cbf6 and 68e7544
 - Changed: GAME_DESIGN.md, GAME_RULES.md (R-003, R-010, R-019, R-028, R-030, new R-031), FEATURE_SPECS.md (F-001, F-016, F-018, F-019, F-020, F-023, F-024, new F-027 to F-029, decision table, architect section), CONTENT_SPECS.md (§12 G02/G12, §14, new §16)
 - PRESENTATION_SPECS.md is written by the parallel task 056. Its absence here is not a finding.
 
-## RESULT: CHANGES_REQUESTED
+### RESULT (round 1): CHANGES_REQUESTED
 
 The work is large and mostly well built. Every `input-*` item and every screens/audio-11 item has a row in the decision table. Core and Runtime changes are separated for the architect. F-024 AC-04 was rewritten. The Korean texts are original, follow the particle rule (no 이/가 or 을/를 after variables) and fit the 32/24-character limits (I checked them with a script). Most Core ACs are concrete. Rest with sleeping wilds, Move-with-pickup and Approach each have setups, times and event orders.
 

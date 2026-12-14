@@ -20,14 +20,15 @@
     "설계 문서 4종 갱신(c43cbf6): R-031, F-024 재작성(AC-04 입력 버퍼), F-027~F-029 신설, 결정표·architect용 Core/Runtime 구분, CONTENT §16 연출 문구",
     "review CHANGES_REQUESTED: R-1..R-8 (Reports/review/SPIRITDEPTHS-055.md)",
     "Fix round 1: review CHANGES_REQUESTED R-1..R-7 and W-1..W-9 per Reports/review/SPIRITDEPTHS-055.md; Orchestrator ruling R-8: option (a) — adopt minimal key rebinding (user asked to apply all recommendations); right-click action menu rejection accepted (info panel '클릭하면' line).",
-    "fix round 1: R-1~R-7, R-8(a) 최소 키 다시 정하기, W-1~W-9 반영"
+    "fix round 1: R-1~R-7, R-8(a) 최소 키 다시 정하기, W-1~W-9 반영",
+    "re-review round 2 CHANGES_REQUESTED: R-1..R-8, W-1..W-7, W-9 resolved; N-1 (zoom ignore rule vs AC-15) and N-2 (window keys during final-boss defeat banner / banner before pending selection) medium; N-3..N-8 low; W-8 partial (see N-1)"
   ],
   "priority": "high",
   "result": {
     "review": "fail"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-055",
   "title": "느낌 개편 기획 A: 입력·턴 리듬 규칙 변경과 연출용 콘텐츠 문구",
   "verification": [

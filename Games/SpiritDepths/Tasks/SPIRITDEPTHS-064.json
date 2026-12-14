@@ -2,7 +2,9 @@
   "acceptance_criteria": [
     "Every WP4 P-xx acceptance criterion implemented with a test that fails without it",
     "Every Core event listed in the SFX catalogue plays its sound (PlayMode test enumerates the catalogue)",
-    "Missing fx sprites fall back gracefully until art task B"
+    "Missing fx sprites fall back gracefully until art task B",
+    "(review 073 W-4) merge the duplicate clip-less art helpers FxRig.ClipLessArtWith/BootWithArt (Tests/PlayMode/Board/FxRig.cs) and ShippedArt.ClipLess/BootClipLess (Tests/PlayMode/Systems/ShippedArt.cs) into one helper; all callers updated, behaviour unchanged",
+    "(062/073 lessons) any new ShotTour scene that holds clips sets ShotPose.HoldsClips and finishes its own playback first; new BoardPoses scenes (e.g. tall_grass) go through ShotTour.PreparePose in their tests"
   ],
   "agent": "developer",
   "base_commit": null,
@@ -23,7 +25,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-064",
   "title": "연출 WP4: 이벤트 가시화(상태이상·Zz/!·투사체·텔레포트·성장·문/함정/비밀·아이템 드롭)와 효과음 연결",
   "verification": [

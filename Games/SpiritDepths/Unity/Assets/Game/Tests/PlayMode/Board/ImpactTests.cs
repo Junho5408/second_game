@@ -37,6 +37,17 @@ namespace SpiritDepths.Tests.PlayMode.Board
             return b;
         }
 
+        /// <summary><see cref="Duel(ContentDb, int[])"/> with the hero above the clodpup: hero (5,1), clodpup (5,2).</summary>
+        private static ScenarioBuilder DuelFromAbove(ContentDb db)
+        {
+            var b = new ScenarioBuilder(db);
+            b.RoomKnown(9, 3);
+            b.Hero("sparknut", 5, 5, 1);
+            b.Put("clodpup", 1, Side.Wild, 5, 2).Stats(200, null, null, null).Moves().Ai(WildAiState.Hunting).Next(100);
+            b.Roll(1, 100, 1, 100);
+            return b;
+        }
+
         private static int WildId(FxRig rig)
         {
             foreach (Creature c in rig.Session.World.Creatures)
@@ -215,21 +226,27 @@ namespace SpiritDepths.Tests.PlayMode.Board
 
         // ------------------------------------------------------------------ P-09
 
-        /// <summary>P-09 AC-01: a normal hit is white from the impact to 0.04 s after it and back to the picture at 0.06 s.</summary>
+        /// <summary>P-09 AC-01: a normal hit is white from the impact to 0.04 s after it and back to the picture at 0.06 s — on the
+        /// board too (review 060 M-4: <see cref="BoardView.ComposeRegion"/>). The hero bumps from the row above, so the target (the
+        /// lower row, P-49) is drawn over the hero's lunge.</summary>
         [Test]
         public void P09_AC01_AWhiteFlashOf0_05s()
         {
-            FxRig rig = FxRig.Start(db => Duel(db));
+            FxRig rig = FxRig.Start(db => DuelFromAbove(db));
             int wild = WildId(rig);
-            rig.Press(GameKey.D);
+            rig.Press(GameKey.S);
             rig.Frame(0.05f);
             Assert.IsFalse(rig.Board.IsWhite(wild));
+            Assert.IsTrue(DrawnAsPicture(rig, wild), "drawn: the picture before the impact");
             rig.Frame(0.05f);
             Assert.IsTrue(rig.Board.IsWhite(wild), "white at the impact");
+            Assert.IsTrue(DrawnWhite(rig, wild), "drawn: every opaque pixel #FFFFFF at the impact");
             rig.Frame(0.04f);
             Assert.IsTrue(rig.Board.IsWhite(wild), "white at +0.04 s");
+            Assert.IsTrue(DrawnWhite(rig, wild), "drawn: white at +0.04 s");
             rig.Frame(0.02f);
             Assert.IsFalse(rig.Board.IsWhite(wild), "the picture again at +0.06 s");
+            Assert.IsTrue(DrawnAsPicture(rig, wild), "drawn: the normal picture at +0.06 s");
             rig.Settle();
             rig.AssertRulesUnchanged();
         }
@@ -243,7 +260,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             {
                 var b = new ScenarioBuilder(db);
                 b.RoomKnown(9, 3);
-                b.Hero("sparknut", 5, 4, 2).Moves("cinder_nip");
+                b.Hero("sparknut", 5, 5, 1).Moves("cinder_nip");   // above the target: the target is drawn over the hero (P-49)
                 b.Put("frostcap", 1, Side.Wild, 5, 2).Stats(200, null, null, null).Moves().Ai(WildAiState.Hunting).Next(100);
                 b.Roll(1, 100, 100);
                 return b;
@@ -256,17 +273,106 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.IsTrue(a.Hit && a.Effectiveness > 100, "premise: a strong hit");
             rig.Frame(0.10f);
             Assert.IsTrue(rig.Board.IsWhite(wild), "+0.00 white");
+            Assert.IsTrue(DrawnWhite(rig, wild), "drawn: +0.00 white");
             rig.Frame(0.02f);
             Assert.IsTrue(rig.Board.IsWhite(wild), "+0.02 white");
             rig.Frame(0.05f);
             Assert.IsFalse(rig.Board.IsWhite(wild), "+0.07 the picture");
+            Assert.IsTrue(DrawnAsPicture(rig, wild), "drawn: +0.07 the picture");
             rig.Frame(0.04f);
             Assert.IsTrue(rig.Board.IsWhite(wild), "+0.11 white again");
+            Assert.IsTrue(DrawnWhite(rig, wild), "drawn: +0.11 white again");
             rig.Frame(0.04f);
             Assert.IsFalse(rig.Board.IsWhite(wild), "+0.15 the picture");
+            Assert.IsTrue(DrawnAsPicture(rig, wild), "drawn: +0.15 the picture");
             rig.Settle();
             rig.AssertRulesUnchanged();
         }
+
+        /// <summary>
+        /// Review 060 M-4: <see cref="BoardView.ComposeRegion"/> (AD-78) of a creature at rest is its picture — every fully opaque
+        /// texel of its sprite at its ap position — and, while <see cref="BoardView.Flash"/> runs, the same texels are #FFFFFF.
+        /// </summary>
+        [Test]
+        public void P09_ComposeRegionDrawsTheCreatureAndItsWhiteFlash()
+        {
+            FxRig rig = FxRig.Start(db => Duel(db));
+            int wild = WildId(rig);
+            rig.Frame(0f);
+            Assert.IsTrue(DrawnAsPicture(rig, wild), "the picture at rest");
+            Assert.IsFalse(DrawnWhite(rig, wild), "not white at rest");
+            rig.Board.Flash(wild, BoardView.HitFlashSeconds);
+            Assert.IsTrue(rig.Board.IsWhite(wild), "premise: flashing");
+            Assert.IsTrue(DrawnWhite(rig, wild), "white while flashing");
+            Assert.IsFalse(DrawnAsPicture(rig, wild), "not the picture while flashing");
+            rig.Frame(0f);   // a flash started between frames is not aged by the next one (fresh)
+            Assert.IsTrue(DrawnWhite(rig, wild), "still white");
+            rig.Frame(BoardView.HitFlashSeconds + 0.01f);
+            Assert.IsTrue(DrawnAsPicture(rig, wild), "the picture after the flash");
+        }
+
+        /// <summary>How far (ap) the drawn picture may be off its rest rectangle: the flinch and lunge offsets (P-08).</summary>
+        private const int Slack = 2;
+
+        /// <summary>The creature's rest picture rectangle (16×16 ap, centred on <see cref="BoardView.SpriteCenter"/>) grown by
+        /// <see cref="Slack"/> on every side.</summary>
+        private static RectInt PictureArea(BoardView b, int id)
+        {
+            Vector2 c = b.SpriteCenter(id);
+            return new RectInt(Mathf.RoundToInt(c.x * 16f) - 8 - Slack, Mathf.RoundToInt(c.y * 16f) - 8 - Slack, 16 + 2 * Slack, 16 + 2 * Slack);
+        }
+
+        /// <summary>
+        /// At some offset within <see cref="Slack"/> and facing either way, every fully opaque texel of <paramref name="sprite"/> (16×16)
+        /// meets <paramref name="match"/> at its pixel of the composed board. Particles are cleared and the attack target marker
+        /// (P-57, drawn over its creature's corners) is hidden first — the next frame shows the marker again.
+        /// </summary>
+        private static bool DrawnSo(FxRig rig, int id, Sprite sprite, Func<Color32, Color32, bool> match)
+        {
+            rig.Board.Particles.Clear();
+            rig.Board.SetTargetMarker(rig.App.Services.Router.Target.Id, true);
+            uint[] tex = SpriteBank.PixelsOf(sprite, out int w, out int h);
+            Assert.IsNotNull(tex, "premise: the sprite is readable");
+            Assert.AreEqual(16, w, "premise: a 16×16 creature");
+            Assert.AreEqual(16, h);
+            RectInt area = PictureArea(rig.Board, id);
+            Color32[] px = rig.Board.ComposeRegion(area);
+            for (int oy = 0; oy <= 2 * Slack; oy++)
+            {
+                for (int ox = 0; ox <= 2 * Slack; ox++)
+                {
+                    for (int flip = 0; flip < 2; flip++)
+                    {
+                        bool all = true;
+                        int opaque = 0;
+                        for (int ty = 0; ty < h && all; ty++)
+                        {
+                            for (int tx = 0; tx < w && all; tx++)
+                            {
+                                Color32 t = SpriteBank.Unpack(tex[ty * w + tx]);
+                                if (t.a < 255) continue;
+                                opaque++;
+                                // texels: top row first; the composition: bottom row first
+                                int x = ox + (flip == 1 ? w - 1 - tx : tx), y = oy + h - 1 - ty;
+                                if (!match(px[y * area.width + x], t)) all = false;
+                            }
+                        }
+                        if (all && opaque > 0) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static bool Same(Color32 a, Color32 b) => a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
+
+        /// <summary>Drawn white: every opaque texel of the creature's picture is #FFFFFF on the board.</summary>
+        private static bool DrawnWhite(FxRig rig, int id) =>
+            DrawnSo(rig, id, rig.Board.CreatureSprite(id), (p, t) => Same(p, new Color32(255, 255, 255, 255)));
+
+        /// <summary>Drawn as the picture: the board shows the sprite's own colour at every opaque texel, and they are not all white.</summary>
+        private static bool DrawnAsPicture(FxRig rig, int id) =>
+            DrawnSo(rig, id, rig.Board.CreatureSprite(id), (p, t) => Same(p, t)) && !DrawnWhite(rig, id);
 
         // ------------------------------------------------------------------ P-10
 

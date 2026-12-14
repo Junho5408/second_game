@@ -790,7 +790,9 @@ namespace SpiritDepths.Runtime.Gameplay
         private void ApplyActorSprite(Actor a)
         {
             if (a.SpeciesId == null) return;
-            Sprite s = ClipSprite(a) ?? _sprites.Get(BaseKey(a), a.Frame);
+            // UnityEngine.Object: compare with != null (a destroyed sprite is "null" only to Unity's operator, not to ??).
+            Sprite s = ClipSprite(a);
+            if (s == null) s = _sprites.Get(BaseKey(a), a.Frame);
             if (s == null)
             {
                 Color32 fill = World != null && a.ElementId != null && World.Content.TryGetElement(a.ElementId, out ElementDef e)

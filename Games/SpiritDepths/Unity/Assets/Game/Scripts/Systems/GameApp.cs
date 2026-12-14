@@ -329,14 +329,25 @@ namespace SpiritDepths.Runtime.Systems
             s.Board.SetMarkedIds(session != null && session.State != SessionState.RunEnded ? s.Router.Target.Id : null, AimTarget(w));
         }
 
-        /// <summary>The visible creature under the aim cursor (CursorMode.Aim); none → null.</summary>
+        /// <summary>
+        /// P-14 "조준 대상(커서 조준·마우스를 올린 생물)": the shown creature under the aim cursor (CursorMode.Aim); else, while no
+        /// modal window is open, the shown, not fainting creature the party sees under the mouse — the hover cell of
+        /// <see cref="SpiritDepths.Runtime.UI.InfoTooltipLayer.HoverCell"/>, the tooltip's own source (review 060 M-2); none → null.
+        /// </summary>
         private int? AimTarget(World w)
         {
-            if (w == null) return null;
-            if (!(Services.Windows?.Get(WindowId.Cursor) is SpiritDepths.Runtime.UI.CursorWindow cursor)) return null;
-            if (cursor.Mode != SpiritDepths.Runtime.UI.CursorMode.Aim) return null;
-            Creature c = w.CreatureAt(cursor.Cell);
-            return c != null && Services.Board.IsCreatureShown(c.Id) ? c.Id : (int?)null;
+            if (w?.Floor == null) return null;
+            var cursor = Services.Windows?.Get(WindowId.Cursor) as SpiritDepths.Runtime.UI.CursorWindow;
+            if (cursor != null && cursor.Mode == SpiritDepths.Runtime.UI.CursorMode.Aim)
+            {
+                Creature aimed = w.CreatureAt(cursor.Cell);
+                if (aimed != null && Services.Board.IsCreatureShown(aimed.Id)) return aimed.Id;
+            }
+            if (Services.Windows != null && Services.Windows.AnyModalOpen) return null;
+            SpiritDepths.Core.Util.Pos? hover = cursor?.Context?.Tooltip?.HoverCell;
+            if (!hover.HasValue || !w.Floor.Grid.InBounds(hover.Value) || !w.IsPartyVisible(hover.Value)) return null;
+            Creature c = w.CreatureAt(hover.Value);
+            return c != null && Services.Board.IsCreatureShown(c.Id) && !Services.Board.IsFainting(c.Id) ? c.Id : (int?)null;
         }
 
         /// <summary>Frame step 6 camera: screen size → snap on a new floor (or when asked), else follow the hero's sprite centre → Tick.</summary>

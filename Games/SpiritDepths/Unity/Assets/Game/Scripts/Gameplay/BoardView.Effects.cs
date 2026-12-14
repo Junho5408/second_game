@@ -141,6 +141,9 @@ namespace SpiritDepths.Runtime.Gameplay
         public string CurrentClip(int creatureId) =>
             _actors.TryGetValue(creatureId, out Actor a) ? a.ClipName ?? "idle" : null;
 
+        /// <summary>P-15: the creature's body is fainting (no bar, tooltip or aim target any more).</summary>
+        public bool IsFainting(int creatureId) => _actors.TryGetValue(creatureId, out Actor a) && a.Fainting;
+
         /// <summary>P-09: the creature is drawn as its white silhouette now.</summary>
         public bool IsWhite(int creatureId) => _actors.TryGetValue(creatureId, out Actor a) && FlashOn(a);
 
@@ -345,8 +348,17 @@ namespace SpiritDepths.Runtime.Gameplay
         private Sprite DecorateSprite(Actor a, Sprite s)
         {
             if (s == null) return null;
-            if (a.ClipName == "faint" && !HasClip(a, "faint")) s = _sprites.Squash(s, SquashPercent(a)) ?? s;
-            if (FlashOn(a)) s = _sprites.Silhouette(s) ?? s;
+            // UnityEngine.Object results: explicit != null, never ?? (review 060 L-2).
+            if (a.ClipName == "faint" && !HasClip(a, "faint"))
+            {
+                Sprite squashed = _sprites.Squash(s, SquashPercent(a));
+                if (squashed != null) s = squashed;
+            }
+            if (FlashOn(a))
+            {
+                Sprite white = _sprites.Silhouette(s);
+                if (white != null) s = white;
+            }
             return s;
         }
 

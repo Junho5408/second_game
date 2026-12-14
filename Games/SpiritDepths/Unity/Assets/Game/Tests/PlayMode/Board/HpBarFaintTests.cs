@@ -117,6 +117,41 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(before, s.Fingerprint());
         }
 
+        /// <summary>P-14 "조준 대상(… 마우스를 올린 생물)" (review 060 M-2): a full-HP wild under the mouse (the tooltip's hover source)
+        /// gets the 14×2 bar; the mouse on an empty cell or off the board → none again.</summary>
+        [Test]
+        public void P14_TheHoveredCreatureGetsTheBigBar()
+        {
+            GameApp app = AppRig.Boot();
+            GameSession s = AppRig.Attach(app, Bars(AppRig.Db(app), 0, out PutSpec a, out PutSpec b));
+            if (!(app.Services.Windows.Get(WindowId.Cursor) is CursorWindow cursor)) { Assert.Ignore("windows not installed"); return; }
+            Pos? hover = null;
+            cursor.Context.Tooltip.HoverSource = () => hover;
+            string before = s.Fingerprint();
+            app.ProcessFrame(InputFrame.None, 0f);
+            Assert.AreEqual(a.Id, app.Services.Router.Target.Id, "premise: A is the attack target");
+            Assert.IsFalse(app.Services.Board.HpBar(b.Id).Shown, "B: no bar before the hover");
+            hover = s.World.Get(b.Id).Pos;
+            app.ProcessFrame(InputFrame.None, 0f);
+            HpBarView bar = app.Services.Board.HpBar(b.Id);
+            Assert.IsTrue(bar.Shown, "B under the mouse: a bar at full HP");
+            Assert.AreEqual(14, bar.WidthAp);
+            Assert.AreEqual(2, bar.HeightAp);
+            Assert.AreEqual(14, bar.FillAp);
+            Assert.IsTrue(app.Services.Board.HpBar(a.Id).Shown, "A keeps its attack target bar");
+            hover = new Pos(s.World.Get(b.Id).Pos.X, s.World.Get(b.Id).Pos.Y - 1);
+            Assert.IsNull(s.World.CreatureAt(hover.Value), "premise: an empty cell");
+            app.ProcessFrame(InputFrame.None, 0f);
+            Assert.IsFalse(app.Services.Board.HpBar(b.Id).Shown, "the mouse moved away: none again");
+            hover = s.World.Get(b.Id).Pos;
+            app.ProcessFrame(InputFrame.None, 0f);
+            Assert.IsTrue(app.Services.Board.HpBar(b.Id).Shown, "back on B");
+            hover = null;
+            app.ProcessFrame(InputFrame.None, 0f);
+            Assert.IsFalse(app.Services.Board.HpBar(b.Id).Shown, "the mouse left the board: none");
+            Assert.AreEqual(before, s.Fingerprint());
+        }
+
         /// <summary>Hero sparknut Lv5 (ATK given) next to a wild sparknut Lv1 (max 24, DEF 20) that waits; hit 1, V 100.</summary>
         private static ScenarioBuilder Hit(ContentDb db, int atk)
         {

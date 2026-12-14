@@ -43,6 +43,10 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>The board cell under the mouse this frame, or null (see class remarks). Never null itself.</summary>
         public Func<Pos?> HoverSource { get; set; }
 
+        /// <summary>The hovered board cell now (<see cref="HoverSource"/>), or null. GameApp reads it for the P-14 hover bar
+        /// (review 060 M-2), so the bar and the tooltip follow one source.</summary>
+        public Pos? HoverCell => HoverSource != null ? HoverSource() : null;
+
         /// <summary>The tooltip text shown now, or null.</summary>
         public string Shown => _items.Count > 0 ? _text : null;
 

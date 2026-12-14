@@ -15,15 +15,16 @@
   "notes": [
     "runs on 061's branch (worktree-agent-a0f8ff193a58ec80d) right after 061's data commit; reviewed together with 061",
     "AudioDataTests rewritten for 061 data: 19 tests (was 10 cases), verify_core 3513/3513; break-the-data check on a scratch copy: 49 mutations, each fails its matching test",
-    "review: CHANGES_REQUESTED — F-1 decay-tail test too weak (sfx_alarm / level_up mutation pass); fix after 061 F-1 data fix. F-2 _Part naming"
+    "review: CHANGES_REQUESTED — F-1 decay-tail test too weak (sfx_alarm / level_up mutation pass); fix after 061 F-1 data fix. F-2 _Part naming",
+    "fix round 1 after 061 data fix (9d1d313): F-1 structural+render tail test, F-2 _Part naming"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-072",
   "title": "사운드 데이터 시험 갱신: AudioDataTests를 §9.3 카탈로그·P-66 음악 계획 기준으로 교체",
   "verification": [

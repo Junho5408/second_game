@@ -1,0 +1,31 @@
+{
+  "acceptance_criteria": [
+    "MediaValidator reports one P-40 error per tile id whose picture has a baked edge line (same definition as Autotile.HasBakedEdge); synthetic tests for present/absent",
+    "Shipped tiles.json passes (DS31_MediaValidatorReportsNoErrors stays green)"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-069",
+    "SPIRITDEPTHS-076"
+  ],
+  "description": "066 review E-2: P-40 AC-01 (no baked grid/edge lines in shipped tiles.json) has no owner, because 069 is data only. Add a MediaValidator rule using Autotile.HasBakedEdge (or the same definition) over every tile in tiles.json, plus Core tests. Runs after 069 ships tiles without baked edges.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Media/MediaValidator.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Media/MediaValidatorTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/ArtDataTests.cs"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-079",
+  "title": "066 후속: P-40 AC-01 타일 굳은 가장자리 데이터 검사(MediaValidator 규칙)",
+  "verification": [
+    "core-tests",
+    "review",
+    "unity-editmode"
+  ]
+}

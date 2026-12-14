@@ -6,6 +6,7 @@ using SpiritDepths.Core.Map;
 using SpiritDepths.Core.Media;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Util;
+using SpiritDepths.Runtime.Fx;
 using SpiritDepths.Runtime.Systems;
 using UnityEngine;
 
@@ -27,7 +28,7 @@ namespace SpiritDepths.Runtime.Gameplay
     /// creatures already on screen, so playback never reveals what the party cannot see. Plain class: GameApp calls
     /// <see cref="Tick"/>; <see cref="Destroy"/> releases the terrain texture (sprites belong to the SpriteBank).</para>
     /// </summary>
-    public sealed class BoardView
+    public sealed partial class BoardView
     {
         public const int CellPixels = 16;
         /// <summary>P-06 default idle: frame order [0, 0, 0, 1] at 2 steps per second (one cycle 2.0 s).</summary>
@@ -47,9 +48,6 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>Remembered cells are drawn at this brightness (percent).</summary>
         public const int RememberedPercent = 45;
 
-        /// <summary>A floating number lives 1.0 s (P-02 AC-05, the P-13 lifetime; 060 replaces the drawing with P-13's model).</summary>
-        public const float NumberSeconds = 1.0f, NumberRise = 0.6f;
-
         private static readonly Color32 PartyOutline = new Color32(0xF4, 0xF1, 0xE8, 0xFF);
         private static readonly Color DimItem = new Color(0.55f, 0.55f, 0.6f, 1f);
 
@@ -59,7 +57,6 @@ namespace SpiritDepths.Runtime.Gameplay
         private readonly Dictionary<int, Actor> _actors = new Dictionary<int, Actor>();
         private readonly List<Actor> _actorPool = new List<Actor>();
         private readonly List<SpriteRenderer> _items = new List<SpriteRenderer>();
-        private readonly List<FloatingNumber> _numbers = new List<FloatingNumber>();
         private readonly Dictionary<string, uint[]> _tilePixels = new Dictionary<string, uint[]>(StringComparer.Ordinal);
         private readonly HashSet<int> _seen = new HashSet<int>();
         private readonly Color32[] _block = new Color32[CellPixels * CellPixels];
@@ -72,7 +69,8 @@ namespace SpiritDepths.Runtime.Gameplay
         private byte[] _variants = new byte[0];
         private int _itemsShown;
 
-        public BoardView(Transform parent, SpriteBank sprites)
+        /// <param name="random">Presentation randomness (particles, shake, dodge side); null → a private FxRandom(1).</param>
+        public BoardView(Transform parent, SpriteBank sprites, FxRandom random = null)
         {
             _sprites = sprites ?? new SpriteBank(null);
             var root = new GameObject("Board");
@@ -82,6 +80,10 @@ namespace SpiritDepths.Runtime.Gameplay
             terrain.transform.SetParent(_root, false);
             _terrain = terrain.AddComponent<SpriteRenderer>();
             _terrain.sortingOrder = BoardLayers.Terrain;
+            FxRandom = random ?? new FxRandom(1UL);
+            Text = new FloatingTextLayer(_root, _sprites);
+            Particles = new ParticlePool(_root, _sprites, FxRandom);
+            Shake = new ShakeState();
         }
 
         /// <summary>The world of the last <see cref="SyncFromWorld"/> (null = nothing drawn).</summary>
@@ -102,12 +104,13 @@ namespace SpiritDepths.Runtime.Gameplay
 
         public int ShownItemCount => _itemsShown;
 
-        public int FloatingNumberCount => _numbers.Count;
+        /// <summary>Live floating texts (P-13 model, <see cref="Text"/>).</summary>
+        public int FloatingNumberCount => Text.Count;
 
-        /// <summary>Tests: the cell of the last floating number shown (P-05 / R-6), none yet → null.</summary>
+        /// <summary>Tests: the cell of the last floating text shown (P-05 / R-6), none yet → null.</summary>
         public Pos? LastNumberCell { get; private set; }
 
-        /// <summary>Tests: floating numbers shown so far (P-03 AC-02: the frame a number appears).</summary>
+        /// <summary>Tests: floating texts shown so far (P-03 AC-02: the frame a number appears).</summary>
         public int NumbersShown { get; private set; }
 
         /// <summary>World position of a cell's centre.</summary>
@@ -170,9 +173,23 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>Tests: whether the shown creature's renderer is flipped (P-05 AC-03: never for a boss).</summary>
         public bool? IsFlipped(int creatureId) => _actors.TryGetValue(creatureId, out Actor a) ? a.Renderer.flipX : (bool?)null;
 
-        /// <summary>One idle cycle in seconds (P-06): steps / fps — the default idle [0, 0, 0, 1] at 2 fps = 2.0 s (IC-20a clip data
-        /// is 060's; until then every creature uses the default).</summary>
-        public float IdleCycle(int creatureId) => DefaultIdle.Length / IdleFps;
+        /// <summary>One idle cycle in seconds (P-06, IC-21g): the idle picture's <see cref="PixelSprite.CycleSeconds"/> (steps / fps,
+        /// IC-20a) — the default idle [0, 0, 0, 1] at 2 fps = 2.0 s; no picture → the default.</summary>
+        public float IdleCycle(int creatureId)
+        {
+            PixelSprite idle = IdleSprite(creatureId);
+            return idle != null ? (float)idle.CycleSeconds : DefaultIdle.Length / IdleFps;
+        }
+
+        /// <summary>The creature's idle picture data (phase 2 picture for a boss in phase 2); not shown / no art → null.</summary>
+        private PixelSprite IdleSprite(int creatureId)
+        {
+            if (!_actors.TryGetValue(creatureId, out Actor a) || a.SpeciesId == null) return null;
+            return _sprites.Library.TryGet(BaseKey(a), out PixelSprite s) ? s : null;
+        }
+
+        private string BaseKey(Actor a) =>
+            a.Boss && a.Phase >= 2 && _sprites.Has(SpriteKeys.CreaturePhase2(a.SpeciesId)) ? SpriteKeys.CreaturePhase2(a.SpeciesId) : SpriteKeys.Creature(a.SpeciesId);
 
         /// <summary>P-06 start phase (seconds): frac(id × 0.6180340) × <see cref="IdleCycle"/>.</summary>
         public float IdlePhase(int creatureId)
@@ -230,6 +247,7 @@ namespace SpiritDepths.Runtime.Gameplay
             {
                 PrepareTerrain(f, w.Run.Seed);
                 _resetFacing = true;   // P-05: a new floor starts from the initial facing
+                ClearOverlays();       // §1.5: overlay effects end when the board draws a new floor
             }
             _terrain.enabled = true;
             PaintTerrain(w);
@@ -239,38 +257,29 @@ namespace SpiritDepths.Runtime.Gameplay
 
         public void Tick(float dt)
         {
-            if (dt < 0f) dt = 0f;
+            if (dt < 0f || float.IsNaN(dt)) dt = 0f;
             _markerClock += dt;
             foreach (Actor a in _actors.Values)
             {
                 a.IdleTime += dt;
+                TickActorEffects(a, dt);
                 int frame = IdleFrameAt(a);
                 if (frame != a.Frame)
                 {
                     a.Frame = frame;
                     a.FrameChanges++;
-                    ApplyActorSprite(a);
                 }
                 if (a.Bumping)
                 {
                     if (a.BumpFresh) a.BumpFresh = false;
                     else a.BumpTime += dt;
                     if (a.BumpTime + 1e-5f >= 2f * BumpHalfSeconds) a.Bumping = false;
-                    ApplyTransform(a);
                 }
+                ApplyActorSprite(a);
+                ApplyTransform(a);
+                UpdateBar(a, dt);
             }
-            for (int i = _numbers.Count - 1; i >= 0; i--)
-            {
-                FloatingNumber n = _numbers[i];
-                n.Age += dt;
-                if (n.Age >= NumberSeconds)
-                {
-                    UnityEngine.Object.Destroy(n.Go);
-                    _numbers.RemoveAt(i);
-                    continue;
-                }
-                n.Go.transform.localPosition = n.Start + new Vector3(0f, NumberRise * n.Age / NumberSeconds, 0f);
-            }
+            TickBoardEffects(dt);
         }
 
         // ------------------------------------------------------------------ playback (EventPlayer)
@@ -312,27 +321,45 @@ namespace SpiritDepths.Runtime.Gameplay
             }
         }
 
-        /// <summary>The attacker leans towards the target and back (t 0..1; 1 = back at rest).</summary>
+        /// <summary>
+        /// P-08 melee lunge at progress <paramref name="t"/> (0..1 of the 0.20 s clip; 1 = back at rest), whole ap towards the target
+        /// (diagonal: each axis round(v × 0.707)). No attack picture: 0 → −2 ap (0–0.05 s), −2 → +5 (0.05–0.10, the impact), +5 → 0
+        /// (0.10–0.20), each OutQuad. With an attack picture (P-17) only 0 → +2 → 0 — the picture does the motion.
+        /// </summary>
         public void Lunge(int userId, Pos target, float t)
         {
             if (!_actors.TryGetValue(userId, out Actor a)) return;
-            Vector3 dir = CellCenter(target) - a.Rest;
-            if (dir.sqrMagnitude > 1e-6f) dir.Normalize();
-            float k = t >= 1f ? 0f : Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI) * 0.3f;
-            a.Lunge = dir * k;
+            Vector3 c = CellCenter(target) - a.Rest;
+            int sx = Math.Abs(c.x) < 0.25f ? 0 : Math.Sign(c.x), sy = Math.Abs(c.y) < 0.25f ? 0 : Math.Sign(c.y);
+            float v = LungeAp(t, HasClip(a, "attack"));
+            bool diagonal = sx != 0 && sy != 0;
+            float axis = diagonal ? Mathf.Round(v * 0.707f) : Mathf.Round(v);
+            a.Lunge = new Vector3(sx * axis / CellPixels, sy * axis / CellPixels, 0f);
             ApplyTransform(a);
         }
 
-        private static void ApplyTransform(Actor a)
+        /// <summary>P-08 lunge value (ap, towards the target) at progress t of the clip; see <see cref="Lunge"/>.</summary>
+        public static float LungeAp(float t, bool withAttackPicture)
         {
-            Vector3 p = a.Pos + a.Lunge;
+            if (t >= 1f || t <= 0f) return 0f;
+            EaseKind q = EaseKind.OutQuad;
+            if (withAttackPicture)
+                return t < 0.5f ? 2f * Ease.Apply(q, t / 0.5f) : 2f - 2f * Ease.Apply(q, (t - 0.5f) / 0.5f);
+            if (t < 0.25f) return -2f * Ease.Apply(q, t / 0.25f);
+            if (t < 0.5f) return -2f + 7f * Ease.Apply(q, (t - 0.25f) / 0.25f);
+            return 5f - 5f * Ease.Apply(q, (t - 0.5f) / 0.5f);
+        }
+
+        private void ApplyTransform(Actor a)
+        {
+            Vector3 p = a.Pos + a.Lunge + EffectOffset(a);
             if (a.Moving && a.MoveT >= 0.25f && a.MoveT < 0.75f) p.y += HopHeight;
             if (a.Bumping)
             {
                 float t = a.BumpTime;
                 float k = t <= BumpHalfSeconds
-                    ? Fx.Ease.Apply(Fx.EaseKind.OutQuad, t / BumpHalfSeconds)
-                    : 1f - Fx.Ease.Apply(Fx.EaseKind.InQuad, (t - BumpHalfSeconds) / BumpHalfSeconds);
+                    ? Ease.Apply(EaseKind.OutQuad, t / BumpHalfSeconds)
+                    : 1f - Ease.Apply(EaseKind.InQuad, (t - BumpHalfSeconds) / BumpHalfSeconds);
                 p.x += a.BumpDir.x * k;
                 p.y += a.BumpDir.y * k;
             }
@@ -341,8 +368,9 @@ namespace SpiritDepths.Runtime.Gameplay
 
         private int IdleFrameAt(Actor a)
         {
-            float cycle = IdleCycle(a.Id);
-            if (cycle <= 0f) return 0;
+            PixelSprite idle = a.SpeciesId != null && _sprites.Library.TryGet(BaseKey(a), out PixelSprite s) ? s : null;
+            if (idle != null) return idle.FrameAt(a.IdleTime, IdlePhase(a.Id));
+            float cycle = DefaultIdle.Length / IdleFps;
             double pos = (IdlePhase(a.Id) + (double)a.IdleTime) % cycle;
             int step = (int)Math.Floor(pos * IdleFps + 1e-6);
             if (step < 0) step = 0;
@@ -356,32 +384,14 @@ namespace SpiritDepths.Runtime.Gameplay
             if (_actors.TryGetValue(id, out Actor a)) Release(a);
         }
 
-        /// <summary>A rising number over a cell (effects order). Only over creatures on screen when <paramref name="creatureId"/>
-        /// is given.</summary>
+        /// <summary>
+        /// Compatibility (058 callers): a floating text over a shown creature (<paramref name="creatureId"/> 0 → over the cell). The
+        /// scale picks the P-13 size (≥ 2 Big, ≤ 1.2 Small, else Normal). New code uses <see cref="ShowText"/>.
+        /// </summary>
         public void ShowNumber(Pos cell, string text, Color color, float scale, int creatureId = 0)
         {
-            if (string.IsNullOrEmpty(text)) return;
-            if (creatureId != 0 && !_actors.ContainsKey(creatureId)) return;
-            LastNumberCell = cell;
-            NumbersShown++;
-            var go = new GameObject("Number " + text);
-            go.transform.SetParent(_root, false);
-            Vector3 start = CellCenter(cell) + new Vector3(0f, 0.35f, 0f);
-            go.transform.localPosition = start;
-            float step = (PixelFont.Width + 1) / (float)SpriteBank.PixelsPerUnit * scale;
-            float x0 = -(text.Length - 1) * step / 2f;
-            for (int i = 0; i < text.Length; i++)
-            {
-                var g = new GameObject("g");
-                g.transform.SetParent(go.transform, false);
-                g.transform.localPosition = new Vector3(x0 + i * step, 0f, 0f);
-                g.transform.localScale = new Vector3(scale, scale, 1f);
-                SpriteRenderer sr = g.AddComponent<SpriteRenderer>();
-                sr.sprite = _sprites.GlyphSprite(text[i]);
-                sr.color = color;
-                sr.sortingOrder = BoardLayers.Effect;
-            }
-            _numbers.Add(new FloatingNumber { Go = go, Start = start });
+            FloatSize size = scale >= 2f ? FloatSize.Big : scale <= 1.2f ? FloatSize.Small : FloatSize.Normal;
+            ShowText(creatureId, cell, text, color, size);
         }
 
         // ------------------------------------------------------------------ attack target marker (059, F-028 "보드 표시", P-57)
@@ -436,9 +446,9 @@ namespace SpiritDepths.Runtime.Gameplay
             float age = _markerClock - _markerSince;
             int g;
             if (age < MarkerCloseSeconds)
-                g = Mathf.RoundToInt(MarkerGapNew - (MarkerGapNew - MarkerGapMin) * Fx.Ease.Apply(Fx.EaseKind.OutQuad, age / MarkerCloseSeconds));
+                g = Mathf.RoundToInt(MarkerGapNew - (MarkerGapNew - MarkerGapMin) * Ease.Apply(EaseKind.OutQuad, age / MarkerCloseSeconds));
             else
-                g = MarkerGapMin + Mathf.RoundToInt((MarkerGapMax - MarkerGapMin) * Fx.Ease.Pulse(age - MarkerCloseSeconds, MarkerPulseSeconds));
+                g = MarkerGapMin + Mathf.RoundToInt((MarkerGapMax - MarkerGapMin) * Ease.Pulse(age - MarkerCloseSeconds, MarkerPulseSeconds));
             Vector2 c = a.Pos;
             float half = ((a.Boss ? 2 * CellPixels : CellPixels) / 2f + g) / CellPixels;
             for (int i = 0; i < 4; i++)
@@ -755,6 +765,9 @@ namespace SpiritDepths.Runtime.Gameplay
                 a.Rest = CellCenter(c.Pos);
                 a.Pos = a.Rest;
                 a.Lunge = Vector3.zero;
+                a.Lifted = false;
+                a.Fainting = false;
+                SyncBarHp(a, c.Hp, c.MaxHp);
                 if (fresh || _resetFacing) SetFacing(c.Id, !party && (c.Id & 1) == 1);
                 else a.Renderer.flipX = a.FaceLeft && !a.Boss;
                 ApplyTransform(a);
@@ -777,10 +790,7 @@ namespace SpiritDepths.Runtime.Gameplay
         private void ApplyActorSprite(Actor a)
         {
             if (a.SpeciesId == null) return;
-            string key = a.Boss && a.Phase >= 2 && _sprites.Has(SpriteKeys.CreaturePhase2(a.SpeciesId))
-                ? SpriteKeys.CreaturePhase2(a.SpeciesId)
-                : SpriteKeys.Creature(a.SpeciesId);
-            Sprite s = _sprites.Get(key, a.Frame);
+            Sprite s = ClipSprite(a) ?? _sprites.Get(BaseKey(a), a.Frame);
             if (s == null)
             {
                 Color32 fill = World != null && a.ElementId != null && World.Content.TryGetElement(a.ElementId, out ElementDef e)
@@ -789,7 +799,8 @@ namespace SpiritDepths.Runtime.Gameplay
                 char letter = a.SpeciesId.Length > 0 ? char.ToUpperInvariant(a.SpeciesId[0]) : '?';
                 s = _sprites.Placeholder(a.Boss ? 32 : 14, fill, letter, a.Party ? PartyOutline : (Color32?)null);
             }
-            a.Renderer.sprite = s;
+            a.BaseSprite = s;
+            a.Renderer.sprite = DecorateSprite(a, s);
         }
 
         private Actor Acquire(int id)
@@ -813,6 +824,7 @@ namespace SpiritDepths.Runtime.Gameplay
             a.Frame = 0;
             a.Bumping = false;
             a.Lunge = Vector3.zero;
+            ResetEffects(a);
             _actors.Add(id, a);
             return a;
         }
@@ -822,6 +834,8 @@ namespace SpiritDepths.Runtime.Gameplay
             _actors.Remove(a.Id);
             a.Moving = false;
             a.SpeciesId = null;
+            ResetEffects(a);
+            HideBar(a);
             a.Go.SetActive(false);
             _actorPool.Add(a);
         }
@@ -939,6 +953,7 @@ namespace SpiritDepths.Runtime.Gameplay
             _itemsShown = 0;
             _terrain.enabled = false;
             _floor = null;
+            ClearOverlays();
         }
 
         private sealed class Actor
@@ -963,13 +978,28 @@ namespace SpiritDepths.Runtime.Gameplay
             public bool Bumping, BumpFresh;
             public float BumpTime;
             public Vector2 BumpDir;
-        }
 
-        private sealed class FloatingNumber
-        {
-            public GameObject Go;
-            public Vector3 Start;
-            public float Age;
+            // 060 effects (BoardView.Effects.cs)
+            public Sprite BaseSprite;
+            public string ClipName;
+            public float ClipTime, ClipSeconds;
+            public bool ClipFresh, ClipHeld;
+            public float[] FlashWindows;
+            public float FlashTime;
+            public bool FlashFresh;
+            public Vector2 FlinchAp;
+            public float FlinchTime = -1f;
+            public bool FlinchFresh;
+            public Vector2 DodgeAp;
+            public float DodgeTime = -1f;
+            public bool DodgeFresh;
+            public bool Lifted;
+            public bool Fainting;
+            public int BarHp = -1, BarMax;
+            public int LostHp;
+            public float LostTime = -1f;
+            public bool LostFresh;
+            public SpriteRenderer BarBack, BarFill, BarLost;
         }
     }
 }

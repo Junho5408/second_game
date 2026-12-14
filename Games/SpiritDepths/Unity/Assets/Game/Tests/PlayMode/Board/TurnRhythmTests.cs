@@ -431,7 +431,11 @@ namespace SpiritDepths.Tests.PlayMode.Board
 
             app.ProcessFrame(InputFrame.Key(GameKey.Space), 0f);   // Wait → the wild's hit ends the run
             Assert.AreEqual(SessionState.RunEnded, s.State, "premise: the wild's hit ends the run");
-            Assert.AreEqual("melee", player.Current?.Kind, "premise: the wild's attack clip plays");
+            // 060 rewrite: the clip kind follows the move shape (the wild's move may be a bolt) — any combat clip.
+            Assert.IsTrue(player.Current != null && ClipPlanner.IsCombat(player.Current.Kind), "premise: the wild's attack clip plays");
+            string kind = player.Current.Kind;
+            float length = player.ClipLength;
+            Assert.Greater(length, 0.12f, "premise: the attack clip is longer than the inputs below");
             int c = AppRig.Commands(app);
             int finished = player.StepsFinished;
 
@@ -439,15 +443,15 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(0.05f, player.ClipTime, 1e-4f);
             app.ProcessFrame(InputFrame.Key(GameKey.I), 0f);   // I at 0.05 s
             Assert.IsTrue(app.IsPlaying, "I did not finish the playback (Busy stays true)");
-            Assert.AreEqual("melee", player.Current?.Kind);
+            Assert.AreEqual(kind, player.Current?.Kind);
             Assert.AreEqual(0.05f, player.ClipTime, 1e-4f);
             app.Services.Ui.Press(bag);                          // R-4r: the HUD bag button (runs at frame step 1)
             app.ProcessFrame(InputFrame.None, 0.05f);
-            Assert.AreEqual("melee", player.Current?.Kind, "the HUD bag button did not finish it");
+            Assert.AreEqual(kind, player.Current?.Kind, "the HUD bag button did not finish it");
             Assert.AreEqual(0.10f, player.ClipTime, 1e-4f);
             app.ProcessFrame(InputFrame.Key(GameKey.Escape), 0f); // Esc at 0.10 s
             Assert.IsTrue(app.IsPlaying, "Esc did not finish the playback");
-            Assert.AreEqual("melee", player.Current?.Kind);
+            Assert.AreEqual(kind, player.Current?.Kind);
             Assert.AreEqual(0.10f, player.ClipTime, 1e-4f);
             Assert.AreEqual(finished, player.StepsFinished, "the run-ending step was not finished early");
             foreach (WindowId id in new[] { WindowId.Bag, WindowId.EscMenu, WindowId.Party, WindowId.Log })
@@ -455,10 +459,10 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(c, AppRig.Commands(app), "no command");
             Assert.IsFalse(app.Services.Router.RequestWindow(WindowId.Bag), "the window path is shut after the run ended");
 
-            app.ProcessFrame(InputFrame.None, 0.09f);
-            Assert.AreEqual("melee", player.Current?.Kind, "0.19 s: still the attack clip");
+            app.ProcessFrame(InputFrame.None, length - 0.11f);
+            Assert.AreEqual(kind, player.Current?.Kind, "0.01 s before its end: still the attack clip");
             app.ProcessFrame(InputFrame.None, 0.02f);
-            Assert.AreNotEqual("melee", player.Current?.Kind, "the attack clip ended at 0.20 s");
+            Assert.AreNotEqual(kind, player.Current?.Kind, "the attack clip ended at its length");
         }
 
         /// <summary>

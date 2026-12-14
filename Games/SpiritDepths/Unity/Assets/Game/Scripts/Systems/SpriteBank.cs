@@ -211,6 +211,103 @@ namespace SpiritDepths.Runtime.Systems
             return sprite;
         }
 
+        /// <summary>
+        /// 060: a white pattern sprite (rows top first, '#' = white, other = transparent), PPU 16, centred pivot — particle shapes
+        /// (P-10) and the 1×1 pixel of HP bars, tints and particles. Cached by <paramref name="name"/> (one texture each).
+        /// </summary>
+        public Sprite Pattern(string name, int w, int h, string rows)
+        {
+            string cacheKey = "pattern:" + name;
+            if (_cache.TryGetValue(cacheKey, out Sprite cached)) return cached;
+            var px = new uint[w * h];
+            for (int i = 0; i < px.Length; i++) px[i] = rows != null && i < rows.Length && rows[i] == '#' ? 0xFFFFFFFFu : 0u;
+            Sprite sprite = Make(cacheKey, w, h, px);
+            _cache.Add(cacheKey, sprite);
+            return sprite;
+        }
+
+        /// <summary>
+        /// 060 (P-09): the same picture with every non-transparent pixel white (#FFFFFF, alpha kept), cached per source sprite. null
+        /// or a sprite without a readable texture → null.
+        /// </summary>
+        public Sprite Silhouette(Sprite source)
+        {
+            if (source == null) return null;
+            if (_derived.TryGetValue(source, out Dictionary<int, Sprite> map) && map.TryGetValue(-1, out Sprite done)) return done;
+            uint[] px = PixelsOf(source, out int w, out int h);
+            if (px == null) return null;
+            for (int i = 0; i < px.Length; i++)
+            {
+                if ((px[i] & 0xFF) != 0) px[i] = 0xFFFFFF00u | (px[i] & 0xFF);
+            }
+            return Remember(source, -1, Make(source.name + "#white", w, h, px));
+        }
+
+        /// <summary>
+        /// 060 (P-15 generated faint): the picture squashed to <paramref name="percent"/>% height, bottom fixed, rows dropped nearest
+        /// neighbour (same width and canvas; the top becomes transparent). Cached per source and percent. 100 → the source.
+        /// </summary>
+        public Sprite Squash(Sprite source, int percent)
+        {
+            if (source == null) return null;
+            if (percent >= 100) return source;
+            if (_derived.TryGetValue(source, out Dictionary<int, Sprite> map) && map.TryGetValue(percent, out Sprite done)) return done;
+            uint[] px = PixelsOf(source, out int w, out int h);
+            if (px == null) return null;
+            int nh = Math.Max(1, (int)Math.Round(h * percent / 100.0));
+            var outPx = new uint[w * h];
+            for (int y = 0; y < nh; y++)
+            {
+                // Destination row (from the top of the squashed body) ← nearest source row.
+                int src = Math.Min(h - 1, (int)Math.Floor((y + 0.5) * h / nh));
+                int dst = h - nh + y;
+                Array.Copy(px, src * w, outPx, dst * w, w);
+            }
+            return Remember(source, percent, Make(source.name + "#squash" + percent, w, h, outPx));
+        }
+
+        private readonly Dictionary<Sprite, Dictionary<int, Sprite>> _derived = new Dictionary<Sprite, Dictionary<int, Sprite>>();
+
+        private Sprite Remember(Sprite source, int key, Sprite made)
+        {
+            if (!_derived.TryGetValue(source, out Dictionary<int, Sprite> map))
+            {
+                map = new Dictionary<int, Sprite>();
+                _derived.Add(source, map);
+            }
+            map[key] = made;
+            return made;
+        }
+
+        /// <summary>RGBA (top row first) of a sprite's rect in its texture; null when unreadable.</summary>
+        public static uint[] PixelsOf(Sprite s, out int w, out int h)
+        {
+            w = 0;
+            h = 0;
+            if (s == null || s.texture == null) return null;
+            Rect r = s.rect;
+            w = Mathf.RoundToInt(r.width);
+            h = Mathf.RoundToInt(r.height);
+            int x0 = Mathf.RoundToInt(r.x), y0 = Mathf.RoundToInt(r.y);
+            Color32[] all;
+            try
+            {
+                all = s.texture.GetPixels32();
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+            int tw = s.texture.width;
+            var px = new uint[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                int srcRow = y0 + (h - 1 - y);   // textures are bottom row first
+                for (int x = 0; x < w; x++) px[y * w + x] = Pack(all[srcRow * tw + x0 + x]);
+            }
+            return px;
+        }
+
         /// <summary>"#RRGGBB" → Color32; invalid or null → light grey.</summary>
         public static Color32 ColorOf(string hex)
         {
@@ -239,6 +336,7 @@ namespace SpiritDepths.Runtime.Systems
             }
             _owned.Clear();
             _cache.Clear();
+            _derived.Clear();
         }
 
         private void NoteMissing(string key)

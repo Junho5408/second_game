@@ -13,9 +13,11 @@ namespace SpiritDepths.Runtime.Gameplay
     /// <item>Stored (<see cref="OnResult"/>): the result of the running automatic Travel / Approach has an AutoStopped with reason 1–6
     /// (F-023 conditions) or Interrupted → <see cref="Pending"/> = that same command (same destination / target). Arrived, NoStep (7),
     /// TargetLost, a run end and an Approach that ended with its attack (no stop event) store nothing; Rest never does.</item>
-    /// <item>Cleared: a new Travel / Approach is issued (<see cref="OnIssued"/>, also the resend itself); a <c>Move</c> that changed
-    /// the hero's cell (step, swap); FloorEntered; RunEnded; <see cref="Clear"/> (title, AttachHost).</item>
-    /// <item>Kept: a basic attack (Move, same cell), skills, items, Wait, Rest, Search, windows, rejected commands.</item>
+    /// <item>Cleared: a new Travel / Approach that Core <b>accepted</b> (<see cref="OnResult"/> — QA 059 BUG-059-1: a rejected one
+    /// (Icebound, NoPath, NoTarget …) changes no cell and keeps the slot); R's own resend (the router clears the slot before it sends,
+    /// QA 059 §4); a <c>Move</c> that changed the hero's cell (step, swap); FloorEntered; RunEnded; <see cref="Clear"/> (title,
+    /// AttachHost).</item>
+    /// <item>Kept: a basic attack (Move, same cell), skills, items, Wait, Rest, Search, windows, rejected new commands.</item>
     /// </list>
     /// </summary>
     public sealed class ResumeSlot
@@ -23,18 +25,16 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>The command R sends; none → null.</summary>
         public Command Pending { get; private set; }
 
-        /// <summary>Right before a command goes to Core: a new Travel (any form) or Approach empties the slot.</summary>
-        public void OnIssued(Command c)
-        {
-            if (c != null && (c.Kind == CommandKind.Travel || c.Kind == CommandKind.Approach)) Pending = null;
-        }
-
         /// <summary>
-        /// Every result that went through the router (see class remarks). <paramref name="autoCommand"/> = the Travel / Approach that
-        /// started the automatic action this result belongs to (null when none); <paramref name="issued"/> = the command sent for this
-        /// result (null for Continue / StopAuto); <paramref name="heroBefore"/> = the hero's cell before it; <paramref name="after"/>
-        /// = the world after it.
+        /// Just before a command goes to Core (IC-21d). Since 060 (QA 059 BUG-059-1) this empties nothing: the slot is emptied by
+        /// <see cref="OnResult"/> when Core <b>accepted</b> a Travel / Approach, never before Core judged it. Kept so the router's
+        /// order (IC-21d "Execute") stays as written; <see cref="LastIssued"/> is for tests.
         /// </summary>
+        public void OnIssued(Command c) => LastIssued = c;
+
+        /// <summary>The command of the last <see cref="OnIssued"/> (tests).</summary>
+        public Command LastIssued { get; private set; }
+
         public void OnResult(Command autoCommand, Command issued, StepResult r, Pos heroBefore, World after)
         {
             if (r == null) return;
@@ -50,6 +50,10 @@ namespace SpiritDepths.Runtime.Gameplay
                 if (e is AutoStoppedEvent a) stop = a.Reason;
             }
             if (issued != null && issued.Kind == CommandKind.Move && r.Accepted && after?.Hero != null && after.Hero.Pos != heroBefore)
+                Pending = null;
+            // BUG-059-1: an accepted new Travel / Approach empties the slot; a rejected one keeps it. A stop in this same result
+            // stores the command again just below.
+            if (issued != null && (issued.Kind == CommandKind.Travel || issued.Kind == CommandKind.Approach) && r.Accepted)
                 Pending = null;
             if (autoCommand != null && (autoCommand.Kind == CommandKind.Travel || autoCommand.Kind == CommandKind.Approach) &&
                 stop.HasValue && Stores(stop.Value))

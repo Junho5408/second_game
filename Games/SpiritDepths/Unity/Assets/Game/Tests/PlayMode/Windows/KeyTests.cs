@@ -246,11 +246,13 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             b.Item(1, 1, "glow_fruit");
             b.Stairs(3, 1);
             AppRig.Attach(app, b);
-            ExpectOnce(app, "sfx_item", () => WinRig.Key(app, GameKey.G));
-            ExpectOnce(app, "sfx_move", () => WinRig.Key(app, GameKey.D));
+            // 060 rewrite: catalogue ids (IC-21f, §9.2 rows 29·4·31) — pickup sfx_pickup, hero step sfx_step, eating sfx_use_fruit; the
+            // legacy sfx_item / sfx_move still sound through SoundBoard.Resolve.
+            ExpectOnce(app, "sfx_pickup", () => WinRig.Key(app, GameKey.G));
+            ExpectOnce(app, "sfx_step", () => WinRig.Key(app, GameKey.D));
             // A refused command with a reason line sounds (a quiet wall bump does not — P-04 AC-01, see F027_4_WallBumpIsQuiet_P04_AC01).
             ExpectOnce(app, "sfx_reject", () => WinRig.Key(app, GameKey.Period));   // (2,1) is not the stairs → NotOnStairs
-            ExpectOnce(app, "sfx_item", () =>
+            ExpectOnce(app, "sfx_use_fruit", () =>
             {
                 WinRig.OpenItemMenu(app, WinRig.SlotOf(app.Services.Host.Session.World, "glow_fruit"));
                 WinRig.Key(app, GameKey.Alpha1);   // 먹기

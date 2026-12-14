@@ -13,7 +13,8 @@ using SessionSettings = SpiritDepths.Core.Session.Settings;
 namespace SpiritDepths.Tests.PlayMode.Systems
 {
     /// <summary>
-    /// Sound only listens (ARCHITECTURE §5, F-024 AC-06) and maps events to effects per the IC-18 table, once per step.
+    /// Sound only listens (ARCHITECTURE §5, F-024 AC-06) and maps events to effects per the §9.2 table (IC-21f <c>SfxTable</c>), once
+    /// per clip and 0.04 s (060 rewrote the IC-18 tests: <c>SfxFor</c> → <c>SfxTable.For</c>, <c>BeginStep</c> → per clip).
     /// </summary>
     public class SoundBoardTests
     {
@@ -59,45 +60,53 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             Assert.AreEqual(55, board.SfxVolume);
         }
 
+        /// <summary>060 rewrite of IC18_EventToSoundTable: the same events through <see cref="SfxTable.For"/> (catalogue ids, §9.2).</summary>
         [Test]
-        public void IC18_EventToSoundTable()
+        public void IC21f_EventToSoundTable()
         {
             GameApp app = AppRig.Boot();
             World w = Room(app, out int hero).World;
             var t = GameTime.Zero;
-            Assert.AreEqual("sfx_move", SoundBoard.SfxFor(new CreatureMovedEvent(t, hero, new Pos(1, 2), new Pos(2, 2), MoveKind.Step), w));
-            Assert.IsNull(SoundBoard.SfxFor(new CreatureMovedEvent(t, hero + 1, new Pos(1, 2), new Pos(2, 2), MoveKind.Step), w), "not the hero");
-            Assert.IsNull(SoundBoard.SfxFor(new CreatureMovedEvent(t, hero, new Pos(1, 2), new Pos(2, 2), MoveKind.Teleport), w), "not a step");
-            Assert.AreEqual("sfx_hit", SoundBoard.SfxFor(new AttackResolvedEvent(t, 1, 2, "tackle", true, false, 5, 100, 10), w));
-            Assert.AreEqual("sfx_hit_strong", SoundBoard.SfxFor(new AttackResolvedEvent(t, 1, 2, "tackle", true, false, 5, 150, 10), w));
-            Assert.AreEqual("sfx_miss", SoundBoard.SfxFor(new AttackResolvedEvent(t, 1, 2, "tackle", false, false, 0, 150, 10), w));
-            Assert.AreEqual("sfx_reject", SoundBoard.SfxFor(new CommandRejectedEvent(t, Command.Wait(), RejectReason.RunEnded), w));
-            Assert.AreEqual("sfx_level_up", SoundBoard.SfxFor(new LeveledUpEvent(t, hero, 2, 3), w));
-            Assert.AreEqual("sfx_evolve", SoundBoard.SfxFor(new EvolvedEvent(t, hero, "sparknut", "hearthtail"), w));
-            Assert.AreEqual("sfx_recruit_ok", SoundBoard.SfxFor(new RecruitAttemptedEvent(t, 5, 30, true, 3), w));
-            Assert.AreEqual("sfx_recruit_fail", SoundBoard.SfxFor(new RecruitAttemptedEvent(t, 5, 30, false, 3), w));
-            Assert.AreEqual("sfx_item", SoundBoard.SfxFor(new ItemPickedUpEvent(t, "glow_fruit", 1, 0), w));
-            Assert.AreEqual("sfx_item", SoundBoard.SfxFor(new ItemUsedEvent(t, hero, "glow_fruit", null), w));
-            Assert.AreEqual("sfx_stairs", SoundBoard.SfxFor(new FloorEnteredEvent(t, 2, "moss", false, new Pos(1, 1)), w));
-            Assert.IsNull(SoundBoard.SfxFor(new VisionChangedEvent(t), w));
+            var ctx = new SfxContext { HeroId = hero, CreatureShown = _ => true };
+            string One(GameEvent e)
+            {
+                var cues = SfxTable.For(e, w, ctx);
+                return cues.Count == 0 ? null : cues[0].Id;
+            }
+            Assert.AreEqual("sfx_step", One(new CreatureMovedEvent(t, hero, new Pos(1, 2), new Pos(2, 2), MoveKind.Step)));
+            Assert.IsNull(One(new CreatureMovedEvent(t, hero + 1, new Pos(1, 2), new Pos(2, 2), MoveKind.Step)), "not the hero");
+            Assert.IsNull(One(new CreatureMovedEvent(t, hero, new Pos(1, 2), new Pos(2, 2), MoveKind.Teleport)), "not a step");
+            Assert.AreEqual("sfx_hit", One(new AttackResolvedEvent(t, 1, 2, "tackle", true, false, 5, 100, 10)));
+            Assert.AreEqual("sfx_hit_strong", One(new AttackResolvedEvent(t, 1, 2, "tackle", true, false, 5, 150, 10)));
+            Assert.AreEqual("sfx_hit_weak", One(new AttackResolvedEvent(t, 1, 2, "tackle", true, false, 5, 50, 10)));
+            Assert.AreEqual("sfx_block", One(new AttackResolvedEvent(t, 1, 2, "tackle", true, false, 0, 100, 10)));
+            Assert.AreEqual("sfx_miss", One(new AttackResolvedEvent(t, 1, 2, "tackle", false, false, 0, 150, 10)));
+            Assert.AreEqual("sfx_reject", One(new CommandRejectedEvent(t, Command.Wait(), RejectReason.RunEnded)));
+            Assert.AreEqual("sfx_level_up", One(new LeveledUpEvent(t, hero, 2, 3)));
+            Assert.AreEqual("sfx_evolve", One(new EvolvedEvent(t, hero, "sparknut", "hearthtail")));
+            Assert.AreEqual("sfx_recruit_ok", One(new RecruitAttemptedEvent(t, 5, 30, true, 3)));
+            Assert.AreEqual("sfx_recruit_fail", One(new RecruitAttemptedEvent(t, 5, 30, false, 3)));
+            Assert.AreEqual("sfx_pickup", One(new ItemPickedUpEvent(t, "glow_fruit", 1, 0)));
+            Assert.AreEqual("sfx_use_fruit", One(new ItemUsedEvent(t, hero, "glow_fruit", null)));
+            Assert.AreEqual("sfx_stairs", One(new FloorEnteredEvent(t, 2, "moss", false, new Pos(1, 1))));
+            Assert.IsNull(One(new VisionChangedEvent(t)));
         }
 
+        /// <summary>060 rewrite of F024_AC07_Part_SameEffectOncePerStep: once per clip id (IC-21f) and the 0.04 s filter (P-18 AC-04).</summary>
         [Test]
-        public void F024_AC07_Part_SameEffectOncePerStep()
+        public void F024_AC07_Part_SameEffectOncePerClip()
         {
-            // _Part: the counting rule only; AC-07 as a whole (every listed event in play) is P15's.
             // Volume 0: requests are counted, no AudioClip is synthesised (keeps the batch-mode CI editor away from audio).
             _go = new GameObject("SoundTest");
             var board = new SoundBoard(_go, AudioLibrary.Parse(Sfx, null));
             board.SetVolumes(0, 0);
-            var e = new CommandRejectedEvent(GameTime.Zero, Command.Wait(), RejectReason.RunEnded);
-            board.BeginStep();
-            board.OnEvent(e, null);
-            board.OnEvent(e, null);
-            Assert.AreEqual(1, board.PlayCount("sfx_reject"));
-            board.BeginStep();
-            board.OnEvent(e, null);
-            Assert.AreEqual(2, board.PlayCount("sfx_reject"));
+            var cue = new SfxCue("sfx_reject", SfxGrade.Ui);
+            board.Play(cue, 1);
+            board.Play(cue, 1);
+            Assert.AreEqual(1, board.PlayCount("sfx_reject"), "same clip: once");
+            board.Tick(0.05f);
+            board.Play(cue, 2);
+            Assert.AreEqual(2, board.PlayCount("sfx_reject"), "next clip 0.05 s later: again");
             board.Destroy();
         }
 
@@ -106,11 +115,14 @@ namespace SpiritDepths.Tests.PlayMode.Systems
         {
             _go = new GameObject("SoundTest");
             var empty = new SoundBoard(_go, null);   // no sound data at all
-            empty.BeginStep();
-            Assert.DoesNotThrow(() => empty.OnEvent(new CommandRejectedEvent(GameTime.Zero, Command.Wait(), RejectReason.RunEnded), null));
+            var cue = new SfxCue("sfx_reject", SfxGrade.Ui);
+            Assert.DoesNotThrow(() => empty.Play(cue, 1));
+            Assert.AreEqual(1, empty.PlayCount("sfx_reject"), "the request is recorded even without data");
+            Assert.DoesNotThrow(() => empty.OnEvent(new FloorEnteredEvent(GameTime.Zero, 2, "moss", false, new Pos(1, 1)), null));
             Assert.DoesNotThrow(() => empty.PlayMusic("bgm_moss"));
             var none = new SoundBoard(null, AudioLibrary.Parse(Sfx, null));   // no AudioSource at all
-            Assert.DoesNotThrow(() => none.OnEvent(new CommandRejectedEvent(GameTime.Zero, Command.Wait(), RejectReason.RunEnded), null));
+            Assert.DoesNotThrow(() => none.Play(cue, 1));
+            Assert.DoesNotThrow(() => none.Tick(0.1f));
             empty.Destroy();
             none.Destroy();
         }
@@ -140,7 +152,7 @@ namespace SpiritDepths.Tests.PlayMode.Systems
 
             foreach (SoundRun r in new[] { on, zero, none })
             {
-                Assert.Greater(r.MoveRequests, 0, r.Condition + ": hero steps asked for sfx_move");
+                Assert.Greater(r.MoveRequests, 0, r.Condition + ": hero steps asked for sfx_step (060: catalogue id, played as sfx_move)");
             }
             Assert.Greater(on.Clips, 0, "sound on: a clip was really synthesised from the inline recipe");
             Assert.Greater(on.OneShots, 0, "sound on: PlayOneShot was really called");
@@ -193,7 +205,7 @@ namespace SpiritDepths.Tests.PlayMode.Systems
                 Pos = s.World.Hero.Pos.ToString(),
                 Hp = s.World.Hero.Hp,
                 Quarters = s.World.Now.Quarters,
-                MoveRequests = sound.PlayCount("sfx_move"),
+                MoveRequests = sound.PlayCount("sfx_step"),
                 Clips = sound.ClipCount,
                 OneShots = sound.OneShots,
             };

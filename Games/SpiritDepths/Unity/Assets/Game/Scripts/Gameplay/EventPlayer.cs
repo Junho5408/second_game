@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using SpiritDepths.Core.Commands;
+using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Util;
 using SpiritDepths.Runtime.Fx;
+using SpiritDepths.Runtime.Systems;
 using UnityEngine;
 
 namespace SpiritDepths.Runtime.Gameplay
@@ -16,19 +19,34 @@ namespace SpiritDepths.Runtime.Gameplay
     /// play in order. Blocking clips hold the queue for their length (fast setting × 0.5, at least 1/60 s); Overlay clips start and
     /// let the next clip start in the same frame; Stage clips are handed to <see cref="Stage"/> (none before 062 → 0 s). Input never
     /// cuts a clip (P-03): only <see cref="FinishAll"/> — window-opening input and screen changes — ends everything at once.</para>
-    /// <para>058 board work: the move clip moves all movers together (Linear, 1 ap hop, P-02) and turns them (P-05); the melee clip
-    /// turns the attacker, lunges and shows the numbers at the impact (0.10 s); HP changes outside an attack show their number at the
-    /// clip start (0 s, P-02); a faint hides the creature at its end; a floor arrival redraws the board. Time = Tick(dt) ×
-    /// <see cref="FxSettings.TimeScale"/> only.</para>
+    /// <para>058 board work: the move clip moves all movers together (Linear, 1 ap hop, P-02) and turns them (P-05); a floor arrival
+    /// redraws the board. Time = Tick(dt) × <see cref="FxSettings.TimeScale"/> only.</para>
+    /// <para>060 (P-08 … P-17): at a combat clip's impact every target reacts in the same frame — the P-13 text, the P-09 white
+    /// flash, P-10 sparks, the P-08 flinch / dodge, the P-14 bar, the P-11 shakes and the P-12 hero flash (with <see cref="Impact"/>
+    /// for the sounds); status words come 0.10 s later (impact + 0.10 × the speed factor, at the latest at the clip end). The user
+    /// plays its P-17 attack / cast clip. HP changes outside an attack show at the clip start. Faints squash and flash (P-15) and leave
+    /// a ghost at the clip end. Growth words (level up, evolve, recruit, new move) show at their clip start. A visible Icebound
+    /// rejection shakes 1 ap.</para>
     /// </summary>
     public sealed class EventPlayer
     {
         /// <summary>P-02 move clip: every mover of a step together.</summary>
         public const float MoveSeconds = 0.10f;
 
-        private static readonly Color StrongColour = new Color(1f, 0.86f, 0.25f, 1f);
-        private static readonly Color WeakColour = new Color(0.62f, 0.62f, 0.62f, 1f);
-        private static readonly Color HealColour = new Color(0.45f, 0.9f, 0.45f, 1f);
+        /// <summary>P-08: status words come 0.10 s after the impact.</summary>
+        public const float StatusDelay = 0.10f;
+
+        /// <summary>P-13 words (closed list).</summary>
+        public const string MissWord = FloatTexts.MissWord, ImmuneWord = FloatTexts.ImmuneWord, LevelUpWord = FloatTexts.LevelUpWord,
+                            EvolveWord = FloatTexts.EvolveWord, RecruitWord = FloatTexts.RecruitWord, RecruitFailWord = FloatTexts.RecruitFailWord,
+                            NewMoveWord = FloatTexts.NewMoveWord;
+
+        /// <summary>P-11 shakes (ap, seconds).</summary>
+        public const float PartyStrongShake = 1f, PartyStrongShakeSeconds = 0.15f, HeroHurtShake = 2f, HeroHurtShakeSeconds = 0.25f,
+                           HeroFaintShake = 2f, HeroFaintShakeSeconds = 0.40f, IceboundShake = 1f, IceboundShakeSeconds = 0.30f;
+
+        /// <summary>P-12: the hero faint flash peak (the severity cap) and every hurt flash's fade.</summary>
+        public const float HeroFaintFlash = 0.35f, HurtFadeSeconds = 0.8f;
 
         private readonly BoardView _board;
         private readonly FxSettings _fx;
@@ -41,6 +59,9 @@ namespace SpiritDepths.Runtime.Gameplay
         private float _clipTime, _clipLength;
         private bool _impactDone, _stageBegun;
         private int _serial;
+        private ClipVisibility _vis;
+        private Pos? _userCell;
+        private readonly List<KeyValuePair<float, GameEvent>> _later = new List<KeyValuePair<float, GameEvent>>();
 
         public EventPlayer(BoardView board, FxSettings fx)
         {
@@ -101,6 +122,12 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>Length of <see cref="Current"/> under the speed setting (tests).</summary>
         public float ClipLength => _clipLength;
 
+        /// <summary>The board's visibility when the playing step started (§1.6) — sounds use it (ClipSounds); none → all.</summary>
+        public ClipVisibility StepVisibility => _vis ?? ClipVisibility.All();
+
+        /// <summary>060: the P-12 screen flash the hero's hurt / faint flashes go to (AppServices.Flash); null → none.</summary>
+        public ScreenFlash Flash { get; set; }
+
         /// <summary>Queues a step (null ignored). Its clips are planned when it starts.</summary>
         public void Enqueue(StepResult r)
         {
@@ -119,7 +146,8 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>
         /// Window-opening input and screen changes only (F-027 2): every queued step to its end now — clips not started yet still raise
         /// <see cref="ClipStarted"/>/<see cref="Impact"/> once and the steps' <see cref="StepFinished"/> follow in order. A Stage clip
-        /// gets <see cref="IStageClipHost.FinishNow"/>. <see cref="Finishing"/> is true meanwhile.
+        /// gets <see cref="IStageClipHost.FinishNow"/>. <see cref="Finishing"/> is true meanwhile. The creatures' motion effects end too
+        /// (<see cref="BoardView.EndMotionEffects"/>); texts, particles and ghosts live on (§1.5).
         /// </summary>
         public void FinishAll()
         {
@@ -128,6 +156,7 @@ namespace SpiritDepths.Runtime.Gameplay
             try
             {
                 Advance(float.PositiveInfinity);
+                _board?.EndMotionEffects();
             }
             finally
             {
@@ -145,6 +174,8 @@ namespace SpiritDepths.Runtime.Gameplay
             _clipTime = 0f;
             _clipLength = 0f;
             _stageBegun = false;
+            _later.Clear();
+            _vis = null;
             _board?.EndMoves();
         }
 
@@ -198,7 +229,7 @@ namespace SpiritDepths.Runtime.Gameplay
                     _clipTime = 0f;
                     _impactDone = false;
                     _stageBegun = false;
-                    _clipLength = c.Class == ClipClass.Blocking ? _fx.BlockingSeconds(c.Seconds) : 0f;
+                    _clipLength = LengthOf(c);
                     if (c.Class == ClipClass.Stage && Stage != null)
                     {
                         Stage.Begin(c, _step);
@@ -218,11 +249,17 @@ namespace SpiritDepths.Runtime.Gameplay
                 _step = _queue.Dequeue();
                 World w = WorldSource?.Invoke();
                 ClipVisibility vis = _board != null ? _board.Visibility() : ClipVisibility.All();
+                _vis = vis;
                 _clips = ClipPlanner.Plan(_step, w, vis);
                 _clipIndex = 0;
                 StepStarted?.Invoke(_step);
             }
         }
+
+        private float LengthOf(Clip c) => c.Class == ClipClass.Blocking ? _fx.BlockingSeconds(c.Seconds) : 0f;
+
+        /// <summary>Clip seconds → played seconds (the fast setting's factor) for times inside a clip.</summary>
+        private float Scaled(Clip c, float seconds) => c.Seconds > 0f ? seconds * (LengthOf(c) / c.Seconds) : 0f;
 
         private void BeginClip(Clip c)
         {
@@ -230,6 +267,8 @@ namespace SpiritDepths.Runtime.Gameplay
             for (int i = 0; i < c.Events.Count; i++) EventStarted?.Invoke(c.Events[i]);
             if (_board == null) return;
             World w = WorldSource?.Invoke();
+            float length = LengthOf(c);
+            _later.Clear();
             switch (c.Kind)
             {
                 case "move":
@@ -238,25 +277,26 @@ namespace SpiritDepths.Runtime.Gameplay
                         if (!(e is CreatureMovedEvent m) || (m.How != MoveKind.Step && m.How != MoveKind.Swap)) continue;
                         if (m.To.X != m.From.X) _board.SetFacing(m.Id, m.To.X < m.From.X);
                         _board.BeginMove(m.Id, m.From, m.To);
+                        if (length > 0f) _board.PlayCreatureClip(m.Id, "run", length);
                     }
                     break;
-                case "melee":
-                    // The cells are taken now, as drawn (review 058 R-6): a target the rules removed in this step (a killing blow)
-                    // is still on the board until its faint clip, but no longer in the post-step World.
-                    _targetCells.Clear();
+                case "faint":
                     foreach (GameEvent e in c.Events)
                     {
-                        if (e is AttackResolvedEvent ar && !_targetCells.ContainsKey(ar.TargetId))
-                            _targetCells[ar.TargetId] = DrawnCell(ar.TargetId, w) ?? DrawnCell(ar.UserId, w) ?? new Pos(0, 0);
+                        if (!(e is CreatureFaintedEvent f) || !_board.IsCreatureShown(f.Id)) continue;
+                        if (length > 0f) _board.BeginFaint(f.Id, length);
+                        if (f.Side == Side.Hero)
+                        {
+                            _board.Shake.Add(HeroFaintShake, HeroFaintShakeSeconds);
+                            Flash?.Flash(FxColors.HurtRed, HeroFaintFlash, HurtFadeSeconds);
+                        }
                     }
-                    foreach (GameEvent e in c.Events)
-                    {
-                        if (!(e is AttackResolvedEvent a)) continue;
-                        FaceTowards(a.UserId, TargetCell(a, w), w);
-                        break;
-                    }
+                    break;
+                default:
+                    if (ClipPlanner.IsCombat(c.Kind)) BeginCombat(c, w, length);
                     break;
             }
+            bool combat = ClipPlanner.IsCombat(c.Kind);
             for (int i = 0; i < c.Events.Count; i++)
             {
                 switch (c.Events[i])
@@ -265,16 +305,66 @@ namespace SpiritDepths.Runtime.Gameplay
                         _board.SyncFromWorld(w);
                         break;
                     case CreatureRemovedEvent removed:
-                        _board.HideCreature(removed.Id);
+                        // A fainted creature leaves at its faint clip's end (P-15 ghost), not when the removal is read.
+                        if (!(c.Kind == "faint" && removed.Reason == RemovalReason.Fainted)) _board.HideCreature(removed.Id);
                         break;
-                    case HpChangedEvent h when c.Kind != "melee":
+                    case HpChangedEvent h when !combat:
                         ShowHp(h, w);
+                        break;
+                    case StatusAppliedEvent _ when !combat:
+                    case StatusResistedEvent _ when !combat:
+                        ShowFloat(c.Events[i], w, false);
                         break;
                     case CreatureMovedEvent t when t.How == MoveKind.Teleport || t.How == MoveKind.Place:
                         if (t.To.X != t.From.X) _board.SetFacing(t.Id, t.To.X < t.From.X);
                         break;
+                    case LeveledUpEvent _:
+                    case EvolvedEvent _:
+                    case RecruitAttemptedEvent _:
+                    case MoveLearnedEvent _:
+                        ShowFloat(c.Events[i], w, false);
+                        break;
+                    case CommandRejectedEvent rj when rj.Reason == RejectReason.Icebound:
+                        // P-11: only visible rejections reach the player (quiet ones are never enqueued, F-027 4).
+                        _board.Shake.Add(IceboundShake, IceboundShakeSeconds);
+                        break;
                 }
             }
+        }
+
+        /// <summary>Combat clip start: target cells as drawn, the user turns, and its P-17 attack / cast clip starts.</summary>
+        private void BeginCombat(Clip c, World w, float length)
+        {
+            // The cells are taken now, as drawn (review 058 R-6): a target the rules removed in this step (a killing blow)
+            // is still on the board until its faint clip, but no longer in the post-step World.
+            _targetCells.Clear();
+            MoveUsedEvent used = FirstUse(c);
+            AttackResolvedEvent first = FirstAttack(c);
+            int userId = used != null ? used.UserId : first != null ? first.UserId : 0;
+            _userCell = userId != 0 ? DrawnCell(userId, w) : null;
+            foreach (GameEvent e in c.Events)
+            {
+                if (e is AttackResolvedEvent ar && !_targetCells.ContainsKey(ar.TargetId))
+                    _targetCells[ar.TargetId] = DrawnCell(ar.TargetId, w) ?? DrawnCell(ar.UserId, w) ?? new Pos(0, 0);
+            }
+            if (first != null) FaceTowards(first.UserId, TargetCell(first, w), w);
+            else if (used != null && used.TargetCell.HasValue) FaceTowards(used.UserId, used.TargetCell.Value, w);
+            if (userId == 0 || length <= 0f) return;
+            if (c.Kind == "melee")
+            {
+                _board.PlayCreatureClip(userId, "attack", length);
+                return;
+            }
+            float cast;
+            switch (c.Kind)
+            {
+                case "bolt": cast = ClipPlanner.BoltCast; break;
+                case "beam": cast = ClipPlanner.BeamCast; break;
+                case "burst": cast = ClipPlanner.BurstCast; break;
+                case "summon": cast = ClipPlanner.SummonCast; break;
+                default: cast = ClipPlanner.SelfCast; break;
+            }
+            _board.PlayCreatureClip(userId, "cast", Scaled(c, cast));
         }
 
         private void Progress(float t)
@@ -282,15 +372,37 @@ namespace SpiritDepths.Runtime.Gameplay
             Clip c = _clip;
             if (c == null) return;
             if (!_impactDone && c.ImpactAt >= 0f && _clipTime + 1e-5f >= ImpactTime(c)) FireImpact(c);
+            FireLater(_clipTime);
             if (_board == null) return;
             switch (c.Kind)
             {
                 case "move":
                     _board.SetMoveProgress(t);
+                    foreach (GameEvent e in c.Events)
+                    {
+                        if (e is CreatureMovedEvent m && (m.How == MoveKind.Step || m.How == MoveKind.Swap)) _board.SetClipTime(m.Id, _clipTime);
+                    }
                     break;
                 case "melee":
                     AttackResolvedEvent a = FirstAttack(c);
-                    if (a != null) _board.Lunge(a.UserId, TargetCell(a, WorldSource?.Invoke()), t);
+                    if (a != null)
+                    {
+                        _board.Lunge(a.UserId, TargetCell(a, WorldSource?.Invoke()), t);
+                        _board.SetClipTime(a.UserId, _clipTime);
+                    }
+                    break;
+                case "faint":
+                    foreach (GameEvent e in c.Events)
+                    {
+                        if (e is CreatureFaintedEvent f) _board.SetClipTime(f.Id, _clipTime);
+                    }
+                    break;
+                default:
+                    if (ClipPlanner.IsCombat(c.Kind))
+                    {
+                        int user = UserOf(c);
+                        if (user != 0) _board.SetClipTime(user, _clipTime);
+                    }
                     break;
             }
         }
@@ -304,20 +416,36 @@ namespace SpiritDepths.Runtime.Gameplay
             _stageBegun = false;
             if (c == null) return;
             if (!_impactDone && c.ImpactAt >= 0f) FireImpact(c);
+            FireLater(float.PositiveInfinity);
             if (_board == null) return;
             switch (c.Kind)
             {
                 case "move":
                     _board.EndMoves();
+                    foreach (GameEvent e in c.Events)
+                    {
+                        if (e is CreatureMovedEvent m && (m.How == MoveKind.Step || m.How == MoveKind.Swap)) _board.PlayCreatureClip(m.Id, "idle", 0f);
+                    }
                     break;
                 case "melee":
                     AttackResolvedEvent a = FirstAttack(c);
-                    if (a != null) _board.Lunge(a.UserId, TargetCell(a, WorldSource?.Invoke()), 1f);
+                    if (a != null)
+                    {
+                        _board.Lunge(a.UserId, TargetCell(a, WorldSource?.Invoke()), 1f);
+                        _board.PlayCreatureClip(a.UserId, "idle", 0f);
+                    }
                     break;
                 case "faint":
                     foreach (GameEvent e in c.Events)
                     {
-                        if (e is CreatureFaintedEvent f) _board.HideCreature(f.Id);
+                        if (e is CreatureFaintedEvent f) _board.EndFaint(f.Id);
+                    }
+                    break;
+                default:
+                    if (ClipPlanner.IsCombat(c.Kind))
+                    {
+                        int user = UserOf(c);
+                        if (user != 0) _board.PlayCreatureClip(user, "idle", 0f);
                     }
                     break;
             }
@@ -328,15 +456,193 @@ namespace SpiritDepths.Runtime.Gameplay
         private void FireImpact(Clip c)
         {
             _impactDone = true;
-            if (_board != null && c.Kind == "melee")
+            if (_board != null && ClipPlanner.IsCombat(c.Kind)) ImpactEffects(c, WorldSource?.Invoke());
+            Impact?.Invoke(c);
+        }
+
+        /// <summary>Status words queued for impact + 0.10 s (clip time); <paramref name="now"/> = ∞ fires them all (clip end).</summary>
+        private void FireLater(float now)
+        {
+            if (_later.Count == 0) return;
+            World w = WorldSource?.Invoke();
+            for (int i = 0; i < _later.Count;)
             {
-                World w = WorldSource?.Invoke();
-                foreach (GameEvent e in c.Events)
+                if (_later[i].Key > now + 1e-5f)
                 {
-                    if (e is AttackResolvedEvent a) ShowAttackNumber(a, w);
+                    i++;
+                    continue;
+                }
+                GameEvent e = _later[i].Value;
+                _later.RemoveAt(i);
+                ShowFloat(e, w, true);   // P-08: above the clip's damage number
+            }
+        }
+
+        // ------------------------------------------------------------------ impact (P-08 … P-12, P-16)
+
+        private void ImpactEffects(Clip c, World w)
+        {
+            MoveUsedEvent used = FirstUse(c);
+            MoveDef def = used != null && w != null && w.Content.TryGetMove(used.MoveId, out MoveDef d) ? d : null;
+            Color32 light = def == null || def.IsBump ? _board.ElementLight(null) : _board.ElementLight(def.ElementId);
+            if (used != null && (c.Kind == "burst" || c.Kind == "beam") && used.Area != null)
+            {
+                var cells = new List<Pos>();
+                foreach (Pos p in used.Area)
+                {
+                    if (StepVisibility.CellVisible(p)) cells.Add(p);
+                }
+                _board.TintCells(cells, light, BoardView.TintPeak, BoardView.TintSeconds);
+            }
+            if (used != null && _board.IsCreatureShown(used.UserId))
+            {
+                switch (used.MoveId)
+                {
+                    case "mound_quake":
+                    case "bell_storm":
+                        _board.Shake.Add(3f, 0.60f);
+                        break;
+                    case "molten_rain":
+                        _board.Shake.Add(2f, 0.30f);
+                        break;
+                    case "burrow_call":
+                        _board.Shake.Add(1f, 0.30f);
+                        break;
                 }
             }
-            Impact?.Invoke(c);
+            var attacked = new HashSet<int>();
+            foreach (GameEvent e in c.Events)
+            {
+                if (!(e is AttackResolvedEvent a)) continue;
+                attacked.Add(a.TargetId);
+                AttackImpact(a, c, w, light);
+            }
+            float later = ImpactTime(c) + Scaled(c, StatusDelay);
+            foreach (GameEvent e in c.Events)
+            {
+                switch (e)
+                {
+                    case HpChangedEvent h when !(h.Cause == HpCause.Attack && attacked.Contains(h.Id)):
+                        ShowHp(h, w);
+                        break;
+                    case StatusAppliedEvent _:
+                    case StatusResistedEvent _:
+                        _later.Add(new KeyValuePair<float, GameEvent>(later, e));
+                        break;
+                }
+            }
+        }
+
+        private void AttackImpact(AttackResolvedEvent a, Clip c, World w, Color32 light)
+        {
+            if (!_board.IsCreatureShown(a.TargetId)) return;
+            Pos target = TargetCell(a, w);
+            Pos from = _userCell ?? DrawnCell(a.UserId, w) ?? target;
+            FloatTexts.TryFor(a, w, out FloatSpec text);
+            if (!a.Hit)
+            {
+                _board.ShowText(a.TargetId, target, text.Text, text.Colour, text.Size);
+                _board.Dodge(a.TargetId, from);
+                return;
+            }
+            int max = MaxHpOf(a.TargetId, c, w);
+            _board.SetHp(a.TargetId, a.HpAfter, max);
+            Vector2 centre = _board.SpriteCenter(a.TargetId);
+            float arc = ArcDegrees(from, target);
+            if (a.Damage <= 0)
+            {
+                _board.ShowText(a.TargetId, target, text.Text, text.Colour, text.Size);
+                _board.Particles.Burst(ParticleSpec.Spark.WithColor(FxColors.Weak).WithArc(arc, 100f), centre, 2);
+                return;
+            }
+            _board.ShowText(a.TargetId, target, text.Text, text.Colour, text.Size);
+            int matchup = a.Effectiveness > 100 ? 1 : a.Effectiveness < 100 ? -1 : 0;
+            if (matchup > 0) _board.FlashStrong(a.TargetId);
+            else _board.Flash(a.TargetId, BoardView.HitFlashSeconds);
+            int sparks = ParticlePool.HitSparkCount(a.Damage, max > 0 ? max : a.Damage, a.Effectiveness);
+            _board.Particles.Burst(ParticleSpec.Spark.WithColor(light).WithArc(arc, 100f), centre, sparks);
+            _board.Flinch(a.TargetId, from);
+            Side side = SideOf(a.TargetId, w);
+            if (side != Side.Wild && matchup > 0) _board.Shake.Add(PartyStrongShake, PartyStrongShakeSeconds);
+            if (side == Side.Hero) HeroHurt(a.Damage, a.HpAfter, max);
+        }
+
+        /// <summary>P-12 (hero only): the red flash s × FlashScale over 0.8 s and, at s ≥ 0.25, the 2 ap shake. A fainting blow → none (the faint has its own).</summary>
+        private void HeroHurt(int lost, int hpAfter, int max)
+        {
+            if (hpAfter <= 0 || max <= 0) return;
+            float s = ScreenFlash.HurtSeverity(lost, hpAfter, max);
+            if (s <= 0f) return;
+            Flash?.Flash(FxColors.HurtRed, s, HurtFadeSeconds);
+            if (s >= 0.25f) _board.Shake.Add(HeroHurtShake, HeroHurtShakeSeconds);
+        }
+
+        /// <summary>The P-10 fan centre: the attack direction (attacker → target) in degrees, 0 = east, 90 = up; same cell → up.</summary>
+        private static float ArcDegrees(Pos from, Pos to)
+        {
+            int dx = to.X - from.X, dy = from.Y - to.Y;   // world y is up, rows go down
+            if (dx == 0 && dy == 0) return 90f;
+            return Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
+        }
+
+        private static int MaxHpOf(int id, Clip c, World w)
+        {
+            foreach (GameEvent e in c.Events)
+            {
+                if (e is HpChangedEvent h && h.Id == id && h.MaxHp > 0) return h.MaxHp;
+            }
+            Creature cr = w?.Get(id);
+            return cr != null ? cr.MaxHp : 0;
+        }
+
+        private Side SideOf(int id, World w)
+        {
+            Creature c = w?.Get(id);
+            if (c != null) return c.Side;
+            if (_step != null)
+            {
+                foreach (GameEvent e in _step.Events)
+                {
+                    if (e is CreatureFaintedEvent f && f.Id == id) return f.Side;
+                }
+            }
+            return Side.Wild;
+        }
+
+        // ------------------------------------------------------------------ texts (P-13)
+
+        private void ShowHp(HpChangedEvent h, World w)
+        {
+            if (h.Delta == 0 || !_board.IsCreatureShown(h.Id)) return;
+            _board.SetHp(h.Id, h.HpAfter, h.MaxHp);
+            ShowFloat(h, w, false);
+            if (h.Delta < 0 && SideOf(h.Id, w) == Side.Hero) HeroHurt(-h.Delta, h.HpAfter, h.MaxHp);
+        }
+
+        /// <summary>The event's P-13 text (<see cref="FloatTexts"/>) over its creature, if the board shows it.</summary>
+        private void ShowFloat(GameEvent e, World w, bool above)
+        {
+            if (!FloatTexts.TryFor(e, w, out FloatSpec f) || !_board.IsCreatureShown(f.CreatureId)) return;
+            _board.ShowText(f.CreatureId, DrawnCell(f.CreatureId, w ?? WorldSource?.Invoke()) ?? new Pos(0, 0), f.Text, f.Colour, f.Size, above);
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        private static MoveUsedEvent FirstUse(Clip c)
+        {
+            foreach (GameEvent e in c.Events)
+            {
+                if (e is MoveUsedEvent u) return u;
+            }
+            return null;
+        }
+
+        private static int UserOf(Clip c)
+        {
+            MoveUsedEvent u = FirstUse(c);
+            if (u != null) return u.UserId;
+            AttackResolvedEvent a = FirstAttack(c);
+            return a != null ? a.UserId : 0;
         }
 
         private static AttackResolvedEvent FirstAttack(Clip c)
@@ -382,30 +688,6 @@ namespace SpiritDepths.Runtime.Gameplay
         {
             if (_targetCells.TryGetValue(a.TargetId, out Pos p)) return p;
             return DrawnCell(a.TargetId, w) ?? DrawnCell(a.UserId, w) ?? new Pos(0, 0);
-        }
-
-        private void ShowAttackNumber(AttackResolvedEvent a, World w)
-        {
-            Pos cell = TargetCell(a, w);
-            if (!a.Hit)
-            {
-                _board.ShowNumber(cell, "-", WeakColour, 1.2f, a.TargetId);
-                return;
-            }
-            string text = a.Damage.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            if (a.Effectiveness > 100) _board.ShowNumber(cell, text, StrongColour, 2f, a.TargetId);
-            else if (a.Effectiveness < 100) _board.ShowNumber(cell, text, WeakColour, 1.1f, a.TargetId);
-            else _board.ShowNumber(cell, text, Color.white, 1.5f, a.TargetId);
-        }
-
-        private void ShowHp(HpChangedEvent h, World w)
-        {
-            if (h.Delta == 0) return;
-            Creature c = w?.Get(h.Id);
-            if (c == null) return;
-            string n = Math.Abs(h.Delta).ToString(System.Globalization.CultureInfo.InvariantCulture);
-            if (h.Delta > 0) _board.ShowNumber(c.Pos, "+" + n, HealColour, 1.5f, h.Id);
-            else _board.ShowNumber(c.Pos, n, Color.white, 1.5f, h.Id);
         }
     }
 }

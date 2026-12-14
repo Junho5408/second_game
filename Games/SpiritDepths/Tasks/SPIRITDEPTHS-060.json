@@ -7,7 +7,7 @@
     "QA 059 BUG-059-1: a rejected new Travel/Approach (e.g. Icebound) keeps the stored ResumeSlot (F-028: a rejected command leaves the slot as it is — Orchestrator ruling, design over IC-21d OnIssued wording); the slot is emptied only by an accepted Travel/Approach/resume; PlayMode test per Reports/qa/SPIRITDEPTHS-059.md §4 repro"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "b02ae7b42576881903b6939687553f5b03d5f3f4",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-058",
@@ -25,7 +25,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-060",
   "title": "연출 WP2: 타격감(임팩트 훅·피격 번쩍임·파티클·흔들림·떠오르는 숫자·HP바·기절·광역 묶음·사운드 풀/피치)",
   "verification": [

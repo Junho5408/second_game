@@ -38,6 +38,7 @@ namespace SpiritDepths.Runtime.Systems
         private static GameApp s_current;
 
         private TemporaryEntryLayer _temporary;
+        private ClipSounds _clipSounds;
         private bool _quitHooked;
         private object _cameraFloor;
 
@@ -100,15 +101,18 @@ namespace SpiritDepths.Runtime.Systems
             // 1. the pending OnGUI press — dropped while the input is blocked (P-01 AC-04).
             if (s.Router.UiBlocked) s.Ui.Press(null);
             else s.Ui.RunPendingPress();
-            // 2. fader time.
+            // 2. fader and screen flash time.
             s.Fader.Tick(dt);
+            s.Flash?.Tick(dt);
             // 3. this frame's input.
             s.Router.Process(frame, dt);
             // 4. playback (StepFinished → OnStepFinished).
             s.Player.Tick(dt);
             // 5. the input-ready moment: Continue, the buffered input or a hold-walk repeat.
             s.Router.AfterPlayback(frame);
-            // 6. board, attack target + its marker (059), camera, sound, UI.
+            // 6. board (+ particles, floating texts, shake — 060), attack target + its marker (059) and the marked HP bars (060),
+            //    camera, sound, UI.
+            if (CameraRig != null) s.Board.Text.Zoom = CameraRig.Zoom;
             s.Board.Tick(dt);
             UpdateTargetMarker();
             UpdateCamera(dt, false);
@@ -200,19 +204,22 @@ namespace SpiritDepths.Runtime.Systems
             s.Fader.SetBlack();   // P-01: the app starts black; ShowTitle fades in (no screens → cleared below)
             ui.Register(s.Fader);
             s.Windows = new WindowHost(ui);
-            s.Board = new BoardView(transform, s.Sprites);
+            s.Board = new BoardView(transform, s.Sprites, s.FxRandom);
             s.Player = new EventPlayer(s.Board, s.Fx) { WorldSource = () => s.Host?.Session?.World };
+            s.InstallBoardEffects();
+            _clipSounds = new ClipSounds(s.Player, () => Services?.Sound, () => Services?.Host?.Session?.World);
             s.Player.StepStarted += OnStepStarted;
             s.Player.EventStarted += OnEventStarted;
             s.Player.StepFinished += OnStepFinished;
             s.Router = new InputRouter(s);
-            CameraRig = new CameraRig(EnsureCamera());
+            CameraRig = new CameraRig(EnsureCamera()) { Shake = s.Board.Shake };
             s.Camera = CameraRig;
             s.Board.ViewCamera = CameraRig.Camera;
 
             _temporary = new TemporaryEntryLayer(s);
             ui.Register(_temporary);
             s.ShotPoses.Add(new ShotPose(BoardPose, PrepareBoardPose));
+            BoardPoses.Register(s);
 
             AppWiring.Install(s);
 
@@ -265,13 +272,13 @@ namespace SpiritDepths.Runtime.Systems
 
         // ------------------------------------------------------------------ playback hooks
 
-        private void OnStepStarted(StepResult r)
-        {
-            Services.Sound.BeginStep();
-            Services.RaiseStepPlayed(r);
-        }
+        private void OnStepStarted(StepResult r) => Services.RaiseStepPlayed(r);
 
-        private void OnEventStarted(GameEvent e) => Services.Sound.OnEvent(e, Services.Host?.Session?.World);
+        /// <summary>Music only (060): effects go through <see cref="ClipSounds"/> (IC-21f); a floor arrival switches the music.</summary>
+        private void OnEventStarted(GameEvent e)
+        {
+            if (e.Kind == EventKind.FloorEntered) Services.Sound.OnEvent(e, Services.Host?.Session?.World);
+        }
 
         private void OnStepFinished(StepResult r)
         {
@@ -318,6 +325,18 @@ namespace SpiritDepths.Runtime.Systems
                           (s.Player != null && s.Player.StageActive) ||
                           (s.Fader != null && s.Fader.Alpha >= 0.5f);
             s.Board.SetTargetMarker(s.Router.Target.Id, hidden);
+            // P-14 AC-03 / AC-06: the attack target and the aimed creature get the 14×2 bar, even at full HP.
+            s.Board.SetMarkedIds(session != null && session.State != SessionState.RunEnded ? s.Router.Target.Id : null, AimTarget(w));
+        }
+
+        /// <summary>The visible creature under the aim cursor (CursorMode.Aim); none → null.</summary>
+        private int? AimTarget(World w)
+        {
+            if (w == null) return null;
+            if (!(Services.Windows?.Get(WindowId.Cursor) is SpiritDepths.Runtime.UI.CursorWindow cursor)) return null;
+            if (cursor.Mode != SpiritDepths.Runtime.UI.CursorMode.Aim) return null;
+            Creature c = w.CreatureAt(cursor.Cell);
+            return c != null && Services.Board.IsCreatureShown(c.Id) ? c.Id : (int?)null;
         }
 
         /// <summary>Frame step 6 camera: screen size → snap on a new floor (or when asked), else follow the hero's sprite centre → Tick.</summary>
@@ -371,6 +390,7 @@ namespace SpiritDepths.Runtime.Systems
             if (s == null) return;
             if (s.Player != null)
             {
+                _clipSounds?.Detach();
                 s.Player.StepStarted -= OnStepStarted;
                 s.Player.EventStarted -= OnEventStarted;
                 s.Player.StepFinished -= OnStepFinished;

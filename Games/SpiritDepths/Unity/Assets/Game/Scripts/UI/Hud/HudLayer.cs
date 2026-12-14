@@ -33,6 +33,9 @@ namespace SpiritDepths.Runtime.UI
     /// </summary>
     public sealed class HudLayer : IUiLayer
     {
+        /// <summary>P-19: the coloured HUD log line items, top (oldest) to bottom (newest).</summary>
+        public static string LogLineName(int index) => "hud-log-line-" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
         public const string WaitText = "기다리기";
         public const string RestText = "쉬기";
         public const string SearchText = "찾기";
@@ -139,8 +142,24 @@ namespace SpiritDepths.Runtime.UI
             _items.Add(UiItems.Button(UiNames.HudBtnMenu, r[UiNames.HudBtnMenu], MenuText, UiStyles.BarButton, () => Open(WindowId.EscMenu),
                 free && Registered(WindowId.EscMenu)));
 
-            _items.Add(UiItems.Button(UiNames.HudLog, r[UiNames.HudLog], HudTexts.LogText(session, UiLayout.HudLogLines, _s.Notices), UiStyles.Log,
-                () => Open(WindowId.Log), free));
+            // P-19 (060): the log button keeps the whole text (click → log window; its own text is transparent) and every line is
+            // drawn over it in its category colour (click-through labels "hud-log-line-<i>", top to bottom).
+            Rect logRect = r[UiNames.HudLog];
+            IReadOnlyList<HudLogLine> lines = HudTexts.LogLines(session, UiLayout.HudLogLines, _s.Notices);
+            UiItem log = UiItems.Button(UiNames.HudLog, logRect, HudTexts.LogText(session, UiLayout.HudLogLines, _s.Notices), UiStyles.Log,
+                () => Open(WindowId.Log), free);
+            log.TextColor = new Color32(0, 0, 0, 0);
+            _items.Add(log);
+            float padX = UiLayout.Px(8, w, h), padY = UiLayout.Px(5, w, h);
+            float lineH = Mathf.Max(1f, (logRect.height - 2f * padY) / UiLayout.HudLogLines);
+            for (int i = 0; i < lines.Count; i++)
+            {
+                var lr = new Rect(logRect.x + padX, logRect.y + padY + i * lineH, Mathf.Max(1f, logRect.width - 2f * padX), lineH);
+                UiItem line = UiItems.Label(LogLineName(i), lr, lines[i].Text, UiStyles.Small);
+                line.TextColor = lines[i].Colour;
+                line.ClickThrough = true;
+                _items.Add(line);
+            }
         }
 
         /// <summary>One member card: portrait (button → party window), "name Lv", HP bar, status icons, knot. No member → "빈 자리".</summary>

@@ -1,0 +1,329 @@
+using System;
+using System.Collections.Generic;
+using SpiritDepths.Core.Util;
+using SpiritDepths.Runtime.Systems;
+using UnityEngine;
+
+namespace SpiritDepths.Runtime.Fx
+{
+    /// <summary>One live particle as tests see it (IC-21b). Position in world units, velocity in ap per second.</summary>
+    public readonly struct ParticleView
+    {
+        public ParticleView(string kind, Vector2 position, Vector2 velocity, float alpha, int sizeAp, bool ambient, Pos? sourceCell)
+        {
+            Kind = kind;
+            Position = position;
+            Velocity = velocity;
+            Alpha = alpha;
+            SizeAp = sizeAp;
+            Ambient = ambient;
+            SourceCell = sourceCell;
+        }
+
+        public string Kind { get; }
+        public Vector2 Position { get; }
+        public Vector2 Velocity { get; }
+        public float Alpha { get; }
+        public int SizeAp { get; }
+        public bool Ambient { get; }
+        public Pos? SourceCell { get; }
+    }
+
+    /// <summary>
+    /// P-10 particles on the board (IC-21b, 060): SpriteRenderers in world space (<c>BoardLayers.Effect</c>), pooled. Caps (§1.7):
+    /// <see cref="CombatCap"/> combat/status, <see cref="AmbientCap"/> ambient — over the cap the oldest of that group goes. Direction,
+    /// speed, size and life come from <see cref="FxRandom"/> (never a Core roll). A burst made during a frame's playback is not aged by
+    /// the same frame's <see cref="Tick"/> (its first view is the start state).
+    /// </summary>
+    public sealed class ParticlePool
+    {
+        public const int CombatCap = 96, AmbientCap = 48;
+        public const int SortingOrder = 700;   // BoardLayers.Effect (Gameplay) — kept here so Fx needs no Gameplay reference
+
+        private const float Ap = 1f / 16f;
+
+        private readonly Transform _parent;
+        private readonly SpriteBank _sprites;
+        private readonly FxRandom _random;
+        private readonly List<Particle> _live = new List<Particle>();
+        private readonly List<SpriteRenderer> _free = new List<SpriteRenderer>();
+        private readonly List<ParticleView> _views = new List<ParticleView>();
+        private bool _viewsDirty = true;
+
+        public ParticlePool(Transform parent, SpriteBank sprites, FxRandom random)
+        {
+            _parent = parent;
+            _sprites = sprites ?? new SpriteBank(null);
+            _random = random ?? new FxRandom(1UL);
+        }
+
+        public int CombatCount { get; private set; }
+
+        public int AmbientCount { get; private set; }
+
+        /// <summary>Particles made so far (also those a cap removed later) — P-47 AC-01 "생성 수".</summary>
+        public int CombatSpawned { get; private set; }
+
+        public int AmbientSpawned { get; private set; }
+
+        /// <summary>Live particles (tests: start velocity, kind, count).</summary>
+        public IReadOnlyList<ParticleView> Live
+        {
+            get
+            {
+                if (_viewsDirty)
+                {
+                    _views.Clear();
+                    foreach (Particle p in _live)
+                        _views.Add(new ParticleView(p.Spec.Kind, p.Pos, p.Vel, p.Alpha, p.Size, p.Ambient, p.Source));
+                    _viewsDirty = false;
+                }
+                return _views;
+            }
+        }
+
+        /// <summary>How many live particles of a kind (tests).</summary>
+        public int CountOf(string kind)
+        {
+            int n = 0;
+            foreach (Particle p in _live)
+            {
+                if (string.Equals(p.Spec.Kind, kind, StringComparison.Ordinal)) n++;
+            }
+            return n;
+        }
+
+        /// <summary>Spawned so far per kind (tests, P-15 AC-02).</summary>
+        public int SpawnedOf(string kind) => _spawnedByKind.TryGetValue(kind, out int n) ? n : 0;
+
+        private readonly Dictionary<string, int> _spawnedByKind = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// <paramref name="count"/> particles of <paramref name="spec"/> at <paramref name="worldPos"/>; directions in the spec's fan.
+        /// Over the cap the oldest of the same group (combat / ambient) is removed. spec null or count ≤ 0 → nothing.
+        /// </summary>
+        public void Burst(ParticleSpec spec, Vector2 worldPos, int count, bool ambient = false, Pos? sourceCell = null)
+        {
+            if (spec == null || count <= 0) return;
+            for (int i = 0; i < count; i++)
+            {
+                float speed = _random.Range(spec.SpeedMin, spec.SpeedMax);
+                float half = spec.ArcWidthDeg / 2f;
+                float deg = spec.ArcCenterDeg + (half > 0f ? _random.Range(-half, half) : 0f);
+                float rad = deg * Mathf.PI / 180f;
+                int size = spec.SmallChance > 0f && _random.Range(0f, 1f) < spec.SmallChance ? spec.SmallSizeAp : spec.SizeAp;
+                float life = _random.Range(spec.LifeMin, spec.LifeMax);
+                Color32 colour = spec.AltColor.HasValue && (i & 1) == 1 ? spec.AltColor.Value : spec.Color;
+                var p = new Particle
+                {
+                    Spec = spec,
+                    Pos = worldPos,
+                    Origin = worldPos,
+                    Vel = new Vector2(Mathf.Cos(rad) * speed, Mathf.Sin(rad) * speed),
+                    Size = size,
+                    StartSize = size,
+                    Life = life > 0f ? life : 0.01f,
+                    Colour = colour,
+                    Ambient = ambient,
+                    Source = sourceCell,
+                    Fresh = true,
+                    Alpha = 1f,
+                };
+                p.Renderer = Take();
+                _live.Add(p);
+                if (ambient)
+                {
+                    AmbientCount++;
+                    AmbientSpawned++;
+                }
+                else
+                {
+                    CombatCount++;
+                    CombatSpawned++;
+                }
+                _spawnedByKind[spec.Kind] = SpawnedOf(spec.Kind) + 1;
+                Draw(p);
+                Trim(ambient);
+            }
+            _viewsDirty = true;
+        }
+
+        /// <summary>066: ambient particles that came from <paramref name="cell"/> fade out over <paramref name="seconds"/> (P-47 0.20 s).</summary>
+        public void FadeCell(Pos cell, float seconds)
+        {
+            foreach (Particle p in _live)
+            {
+                if (!p.Ambient || !p.Source.HasValue || p.Source.Value != cell || p.FadeOut > 0f) continue;
+                p.FadeOut = seconds > 0f ? seconds : 1e-4f;
+                p.FadeLeft = p.FadeOut;
+            }
+        }
+
+        /// <summary>
+        /// P-10 hit sparks: n = clamp(round(9 × √(damage / maxHp)), 2, 9), round half up; matchup &gt; 100 → +3 (≤ 12), &lt; 100 → −1
+        /// (≥ 2). damage ≤ 0 or maxHp ≤ 0 → 2.
+        /// </summary>
+        public static int HitSparkCount(int damage, int maxHp, int matchup)
+        {
+            int n = 2;
+            if (damage > 0 && maxHp > 0)
+            {
+                double v = 9.0 * Math.Sqrt(damage / (double)maxHp);
+                n = (int)Math.Floor(v + 0.5 + 1e-9);
+                n = Math.Max(2, Math.Min(9, n));
+            }
+            if (matchup > 100) n = Math.Min(12, n + 3);
+            else if (matchup < 100) n = Math.Max(2, n - 1);
+            return n;
+        }
+
+        public void Tick(float dt)
+        {
+            if (dt < 0f || float.IsNaN(dt)) dt = 0f;
+            for (int i = _live.Count - 1; i >= 0; i--)
+            {
+                Particle p = _live[i];
+                if (p.Fresh)
+                {
+                    p.Fresh = false;
+                    continue;
+                }
+                p.Age += dt;
+                if (p.FadeOut > 0f) p.FadeLeft -= dt;
+                if (p.Age >= p.Life || (p.FadeOut > 0f && p.FadeLeft <= 0f))
+                {
+                    RemoveAt(i);
+                    continue;
+                }
+                p.Vel += p.Spec.Gravity * dt;
+                p.Origin += p.Vel * (dt * Ap);
+                float sway = p.Spec.SwayAp > 0f ? p.Spec.SwayAp * Mathf.Sin(2f * Mathf.PI * p.Spec.SwayHz * p.Age) * Ap : 0f;
+                p.Pos = new Vector2(p.Origin.x + sway, p.Origin.y);
+                float u = p.Age / p.Life;
+                p.Alpha = AlphaOf(p.Spec, u, p.Age);
+                if (p.FadeOut > 0f) p.Alpha *= Mathf.Clamp01(p.FadeLeft / p.FadeOut);
+                p.Size = SizeOf(p.Spec, p.StartSize, u);
+                if (p.Size <= 0)
+                {
+                    RemoveAt(i);
+                    continue;
+                }
+                Draw(p);
+            }
+            _viewsDirty = true;
+        }
+
+        /// <summary>Floor change / screen change: every particle goes.</summary>
+        public void Clear()
+        {
+            for (int i = _live.Count - 1; i >= 0; i--) RemoveAt(i);
+            _viewsDirty = true;
+        }
+
+        private static float AlphaOf(ParticleSpec s, float u, float age)
+        {
+            float a;
+            switch (s.Fade)
+            {
+                case ParticleFade.Linear: a = 1f - u; break;
+                case ParticleFade.LateHalf: a = u < 0.5f ? 1f : Mathf.Clamp01((1f - u) / 0.5f); break;
+                default: a = 1f; break;
+            }
+            if (s.PulsePeriod > 0f) a *= s.PulseMinAlpha + (1f - s.PulseMinAlpha) * Ease.Pulse(age, s.PulsePeriod);
+            return Mathf.Clamp01(a);
+        }
+
+        private static int SizeOf(ParticleSpec s, int start, float u)
+        {
+            switch (s.Fade)
+            {
+                case ParticleFade.SizeSteps:
+                    // 2 → 1 → 0 in thirds of the life (a 1 ap spark: 1 → 1 → 0).
+                    if (u < 1f / 3f) return start;
+                    return u < 2f / 3f ? Math.Max(1, start - 1) : 0;
+                case ParticleFade.CrossToDot:
+                    return u < 0.5f ? start : u < 0.8f ? 1 : 0;
+                default:
+                    return start;
+            }
+        }
+
+        private void Draw(Particle p)
+        {
+            SpriteRenderer r = p.Renderer;
+            if (r == null) return;
+            bool shaped = p.Size >= 3 && p.Spec.Shape != ParticleShape.Square;
+            if (!shaped) r.sprite = _sprites.Pattern("px1", 1, 1, "#");
+            else if (p.Spec.Shape == ParticleShape.Heart3) r.sprite = _sprites.Pattern("heart3", 3, 3, "#.####.#.");
+            else r.sprite = _sprites.Pattern("cross3", 3, 3, ".#.###.#.");
+            float scale = shaped ? 1f : p.Size;
+            r.transform.localPosition = new Vector3(p.Pos.x, p.Pos.y, 0f);
+            r.transform.localScale = new Vector3(scale, scale, 1f);
+            r.color = new Color(p.Colour.r / 255f, p.Colour.g / 255f, p.Colour.b / 255f, p.Alpha);
+        }
+
+        private void Trim(bool ambient)
+        {
+            int cap = ambient ? AmbientCap : CombatCap;
+            while ((ambient ? AmbientCount : CombatCount) > cap)
+            {
+                int oldest = -1;
+                for (int i = 0; i < _live.Count; i++)
+                {
+                    if (_live[i].Ambient == ambient)
+                    {
+                        oldest = i;
+                        break;
+                    }
+                }
+                if (oldest < 0) return;
+                RemoveAt(oldest);
+            }
+        }
+
+        private void RemoveAt(int i)
+        {
+            Particle p = _live[i];
+            _live.RemoveAt(i);
+            if (p.Ambient) AmbientCount--;
+            else CombatCount--;
+            if (p.Renderer != null)
+            {
+                p.Renderer.gameObject.SetActive(false);
+                _free.Add(p.Renderer);
+            }
+            _viewsDirty = true;
+        }
+
+        private SpriteRenderer Take()
+        {
+            if (_free.Count > 0)
+            {
+                SpriteRenderer r = _free[_free.Count - 1];
+                _free.RemoveAt(_free.Count - 1);
+                if (r != null)
+                {
+                    r.gameObject.SetActive(true);
+                    return r;
+                }
+            }
+            var go = new GameObject("Particle");
+            if (_parent != null) go.transform.SetParent(_parent, false);
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sortingOrder = SortingOrder;
+            return sr;
+        }
+
+        private sealed class Particle
+        {
+            public ParticleSpec Spec;
+            public Vector2 Pos, Origin, Vel;
+            public int Size, StartSize;
+            public float Life, Age, Alpha, FadeOut, FadeLeft;
+            public Color32 Colour;
+            public bool Ambient, Fresh;
+            public Pos? Source;
+            public SpriteRenderer Renderer;
+        }
+    }
+}

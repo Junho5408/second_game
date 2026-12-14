@@ -394,15 +394,17 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             for (int i = 0; i < 10; i++) Click(app, SettingsWindow.BtnSfxDown);
             Assert.AreEqual(0, app.Services.Host.Profile.Settings.SfxVolume);
             Assert.IsTrue(Click(app, SettingsWindow.BtnClose));
-            int requests = sound.PlayCount("sfx_move"), shots = sound.OneShots;
+            // 060 rewrite: the hero step asks for the catalogue id sfx_step (played as the legacy sfx_move, IC-21f Resolve).
+            int requests = sound.PlayCount("sfx_step"), shots = sound.OneShots;
             WinRig.Key(app, GameKey.D);
-            Assert.AreEqual(requests + 1, sound.PlayCount("sfx_move"), "the step asked for its effect");
+            Assert.AreEqual(requests + 1, sound.PlayCount("sfx_step"), "the step asked for its effect");
             Assert.AreEqual(shots, sound.OneShots, "effects at volume 0 are silent");
 
             settings.Open(null);
             WinRig.Idle(app);
             Assert.IsTrue(Click(app, SettingsWindow.BtnSfxUp));
             Assert.IsTrue(Click(app, SettingsWindow.BtnClose));
+            app.Services.Sound.Tick(0.1f);   // 060: past the 0.04 s same-id filter (P-18 AC-04) of the first step's request
             WinRig.Key(app, GameKey.D);
             Assert.AreEqual(shots + 1, sound.OneShots, "raised → the effect plays");
         }

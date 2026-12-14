@@ -214,11 +214,18 @@ namespace SpiritDepths.Runtime.Gameplay
             }
         }
 
+        /// <summary>060 (P-11): the board's shake; its whole-ap <see cref="ShakeState.Offset"/> is added when the camera is written.</summary>
+        public ShakeState Shake { get; set; }
+
+        /// <summary>The shake offset added now (whole ap; none → zero).</summary>
+        public Vector2Int ShakeOffset => Shake != null ? Shake.Offset : Vector2Int.zero;
+
         private void Write()
         {
             if (Camera == null) return;
             Vector2 p = PixelPosition;
-            Camera.transform.position = new Vector3(p.x, p.y, -10f);
+            Vector2Int shake = ShakeOffset;
+            Camera.transform.position = new Vector3(p.x + shake.x / (float)BoardView.CellPixels, p.y + shake.y / (float)BoardView.CellPixels, -10f);
         }
     }
 }

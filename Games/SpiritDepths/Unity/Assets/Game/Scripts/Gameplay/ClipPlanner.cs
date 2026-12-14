@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
+using SpiritDepths.Core.Util;
 
 namespace SpiritDepths.Runtime.Gameplay
 {
@@ -22,11 +24,91 @@ namespace SpiritDepths.Runtime.Gameplay
     /// run end …) closes the move clip and is a 0 s "instant" clip until its task adds the real one (060·062·064). A HP change that is
     /// not part of an attack is a 0 s Overlay clip (number only, P-02).</item>
     /// </list>
+    /// 060 rules (P-08, P-15, P-16, PRESENTATION §1.9):
+    /// <list type="bullet">
+    /// <item>The attack clip's kind follows the move's shape: melee 0.20 s (impact 0.10); "bolt" 0.08 + clamp(distance / 12, 0.06,
+    /// 0.30) + 0.08 (impact on arrival); "beam" 0.08 + 0.05 + 0.10 (impact 0.13); "burst" 0.10 + 0.06 × radius + 0.10 (impact at the
+    /// ring's end); "self" (Self and Ally shapes) 0.15 (+ the ally orb clamp(distance / 12, 0, 0.30)) + 0.10; "summon" 0.20 + 0.10.
+    /// Distances are Chebyshev cells from the user to the target (the first attacked creature, else the aimed cell). A self / ally /
+    /// summon move also takes the HP, status and spawn events that follow it.</item>
+    /// <item>Consecutive faints — with their <c>CreatureRemoved(Fainted)</c> and the overlay events between them — are one 0.30 s
+    /// Blocking "faint" clip (P-15 AC-04), when one of them is shown.</item>
+    /// </list>
     /// Every event lands in exactly one clip, in step order.
     /// </summary>
     public static class ClipPlanner
     {
         public const float MeleeSeconds = 0.20f, MeleeImpact = 0.10f, FaintSeconds = 0.30f;
+
+        /// <summary>§1.9 timings (060): cast, flight / ring, finish.</summary>
+        public const float BoltCast = 0.08f, BoltEnd = 0.08f, FlightMin = 0.06f, FlightMax = 0.30f, CellsPerSecond = 12f;
+        public const float BeamCast = 0.08f, BeamExtend = 0.05f, BeamEnd = 0.10f;
+        public const float BurstCast = 0.10f, BurstRingPerCell = 0.06f, BurstEnd = 0.10f;
+        public const float SelfCast = 0.15f, SelfEnd = 0.10f, OrbMax = 0.30f;
+        public const float SummonCast = 0.20f, SummonEnd = 0.10f;
+
+        /// <summary>The clip kind of a move shape: Melee → "melee", Bolt → "bolt", Beam → "beam", Burst → "burst", Self/Ally → "self",
+        /// Summon → "summon".</summary>
+        public static string KindOf(MoveShape shape)
+        {
+            switch (shape)
+            {
+                case MoveShape.Bolt: return "bolt";
+                case MoveShape.Beam: return "beam";
+                case MoveShape.Burst: return "burst";
+                case MoveShape.Self:
+                case MoveShape.Ally: return "self";
+                case MoveShape.Summon: return "summon";
+                default: return "melee";
+            }
+        }
+
+        /// <summary>True for the attack / skill clip kinds (melee, bolt, beam, burst, self, summon).</summary>
+        public static bool IsCombat(string kind) =>
+            kind == "melee" || kind == "bolt" || kind == "beam" || kind == "burst" || kind == "self" || kind == "summon";
+
+        /// <summary>
+        /// §1.9 length and impact moment of a combat clip kind. <paramref name="distance"/> = Chebyshev cells to the target (bolt, ally
+        /// orb), <paramref name="radius"/> = the burst radius (move range). An ally orb flies only when <paramref name="ally"/>.
+        /// </summary>
+        public static void Timing(string kind, int distance, int radius, bool ally, out float seconds, out float impact)
+        {
+            switch (kind)
+            {
+                case "bolt":
+                {
+                    float flight = Clamp(Math.Max(0, distance) / CellsPerSecond, FlightMin, FlightMax);
+                    impact = BoltCast + flight;
+                    seconds = impact + BoltEnd;
+                    return;
+                }
+                case "beam":
+                    impact = BeamCast + BeamExtend;
+                    seconds = impact + BeamEnd;
+                    return;
+                case "burst":
+                    impact = BurstCast + BurstRingPerCell * Math.Max(0, radius);
+                    seconds = impact + BurstEnd;
+                    return;
+                case "self":
+                {
+                    float orb = ally ? Clamp(Math.Max(0, distance) / CellsPerSecond, 0f, OrbMax) : 0f;
+                    impact = SelfCast + orb;
+                    seconds = impact + SelfEnd;
+                    return;
+                }
+                case "summon":
+                    impact = SummonCast;
+                    seconds = impact + SummonEnd;
+                    return;
+                default:
+                    impact = MeleeImpact;
+                    seconds = MeleeSeconds;
+                    return;
+            }
+        }
+
+        private static float Clamp(float v, float lo, float hi) => v < lo ? lo : v > hi ? hi : v;
 
         public static IReadOnlyList<Clip> Plan(StepResult r, World w, ClipVisibility vis)
         {
@@ -37,6 +119,12 @@ namespace SpiritDepths.Runtime.Gameplay
             var moved = new HashSet<int>();
             Builder attack = null;
             var targets = new HashSet<int>();
+            Builder faint = null;
+            var faintCells = new Dictionary<int, Pos>();
+            for (int i = 0; i < r.Events.Count; i++)
+            {
+                if (r.Events[i] is CreatureFaintedEvent cf && !faintCells.ContainsKey(cf.Id)) faintCells[cf.Id] = cf.Cell;
+            }
 
             void Close()
             {
@@ -44,6 +132,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 moved.Clear();
                 attack = null;
                 targets.Clear();
+                faint = null;
             }
 
             Builder Last()
@@ -61,6 +150,7 @@ namespace SpiritDepths.Runtime.Gameplay
                     case CreatureMovedEvent m when m.How == MoveKind.Step || m.How == MoveKind.Swap:
                         attack = null;
                         targets.Clear();
+                        faint = null;
                         if (!vis.CreatureShown(m.Id))
                         {
                             (move ?? Last()).Events.Add(e);
@@ -78,41 +168,64 @@ namespace SpiritDepths.Runtime.Gameplay
                         break;
 
                     case MoveUsedEvent u:
+                    {
                         Close();
-                        attack = new Builder(ClipClass.Blocking, "melee", 0f, -1f) { UserId = u.UserId };
+                        MoveDef def = w != null && u.MoveId != null && w.Content.TryGetMove(u.MoveId, out MoveDef d) ? d : null;
+                        string kind = def != null ? KindOf(def.Shape) : "melee";
+                        attack = new Builder(ClipClass.Blocking, kind, 0f, -1f)
+                        {
+                            UserId = u.UserId,
+                            Radius = def != null ? def.Range : 0,
+                            Ally = def != null && def.Shape == MoveShape.Ally,
+                            Aim = u.TargetCell,
+                            UserCell = CellOf(w, u.UserId, faintCells),
+                        };
                         attack.Events.Add(e);
+                        if (kind != "melee" && vis.CreatureShown(u.UserId)) attack.Shown = true;
                         clips.Add(attack);
                         break;
+                    }
 
                     case AttackResolvedEvent a:
                         if (attack == null || attack.UserId != a.UserId)
                         {
                             Close();
-                            attack = new Builder(ClipClass.Blocking, "melee", 0f, -1f) { UserId = a.UserId };
+                            attack = new Builder(ClipClass.Blocking, "melee", 0f, -1f) { UserId = a.UserId, UserCell = CellOf(w, a.UserId, faintCells) };
                             clips.Add(attack);
                         }
                         attack.Events.Add(e);
                         attack.Attacks++;
+                        if (!attack.Target.HasValue) attack.Target = CellOf(w, a.TargetId, faintCells);
                         targets.Add(a.TargetId);
                         if (vis.CreatureShown(a.UserId) || vis.CreatureShown(a.TargetId)) attack.Shown = true;
                         break;
 
-                    case HpChangedEvent h when attack != null && targets.Contains(h.Id):
+                    case HpChangedEvent h when attack != null && (targets.Contains(h.Id) || attack.TakesAll):
                         attack.Events.Add(e);
                         break;
 
-                    case StatusAppliedEvent s when attack != null && targets.Contains(s.Id):
+                    case StatusAppliedEvent s when attack != null && (targets.Contains(s.Id) || attack.TakesAll):
                         attack.Events.Add(e);
                         break;
 
-                    case StatusResistedEvent s when attack != null && targets.Contains(s.Id):
+                    case StatusResistedEvent s when attack != null && (targets.Contains(s.Id) || attack.TakesAll):
                         attack.Events.Add(e);
+                        break;
+
+                    case StatusRemovedEvent _ when attack != null && attack.TakesAll:
+                    case CreatureSpawnedEvent _ when attack != null && attack.TakesAll:
+                        attack.Events.Add(e);
+                        break;
+
+                    case CreatureRemovedEvent rm when rm.Reason == RemovalReason.Fainted && faint != null:
+                        faint.Events.Add(e);
                         break;
 
                     case HpChangedEvent _:
                         attack = null;
                         targets.Clear();
                         if (move != null) move.Events.Add(e);
+                        else if (faint != null) faint.Events.Add(e);
                         else
                         {
                             var hp = new Builder(ClipClass.Overlay, "instant", 0f, -1f);
@@ -122,17 +235,20 @@ namespace SpiritDepths.Runtime.Gameplay
                         break;
 
                     case CreatureFaintedEvent f:
-                        Close();
-                        var faint = new Builder(ClipClass.Blocking, "faint", vis.CreatureShown(f.Id) ? FaintSeconds : 0f, -1f);
+                        if (faint == null)
+                        {
+                            Close();
+                            faint = new Builder(ClipClass.Blocking, "faint", 0f, -1f);
+                            clips.Add(faint);
+                        }
                         faint.Events.Add(e);
-                        faint.Shown = true;
-                        clips.Add(faint);
+                        if (vis.CreatureShown(f.Id)) faint.Shown = true;
                         break;
 
                     default:
                         if (IsSilent(e.Kind))
                         {
-                            (move ?? attack ?? Last()).Events.Add(e);
+                            (move ?? attack ?? faint ?? Last()).Events.Add(e);
                         }
                         else if (ClosesMoveClip(e))
                         {
@@ -144,6 +260,10 @@ namespace SpiritDepths.Runtime.Gameplay
                         else if (move != null)
                         {
                             move.Events.Add(e);
+                        }
+                        else if (faint != null)
+                        {
+                            faint.Events.Add(e);
                         }
                         else
                         {
@@ -213,6 +333,14 @@ namespace SpiritDepths.Runtime.Gameplay
             }
         }
 
+        /// <summary>A creature's cell for timing: its World cell, else its faint cell in this step; unknown → null.</summary>
+        private static Pos? CellOf(World w, int id, Dictionary<int, Pos> faintCells)
+        {
+            Creature c = w?.Get(id);
+            if (c != null) return c.Pos;
+            return faintCells.TryGetValue(id, out Pos p) ? p : (Pos?)null;
+        }
+
         private sealed class Builder
         {
             public readonly ClipClass Class;
@@ -223,6 +351,12 @@ namespace SpiritDepths.Runtime.Gameplay
             public int UserId;
             public int Attacks;
             public bool Shown;
+            public int Radius;
+            public bool Ally;
+            public Pos? Aim, Target, UserCell;
+
+            /// <summary>Self / ally / summon clips take every HP, status and spawn event after the move.</summary>
+            public bool TakesAll => Kind == "self" || Kind == "summon";
 
             public Builder(ClipClass cls, string kind, float seconds, float impact)
             {
@@ -234,14 +368,16 @@ namespace SpiritDepths.Runtime.Gameplay
 
             public Clip Build()
             {
-                if (Kind == "melee")
-                {
-                    if (Attacks == 0) return new Clip(ClipClass.Blocking, "instant", 0f, -1f, Events.AsReadOnly());
-                    return Shown
-                        ? new Clip(ClipClass.Blocking, "melee", MeleeSeconds, MeleeImpact, Events.AsReadOnly())
-                        : new Clip(ClipClass.Blocking, "melee", 0f, -1f, Events.AsReadOnly());
-                }
-                return new Clip(Class, Kind, Seconds, Impact, Events.AsReadOnly());
+                if (Kind == "faint") return new Clip(ClipClass.Blocking, "faint", Shown ? FaintSeconds : 0f, -1f, Events.AsReadOnly());
+                if (!IsCombat(Kind)) return new Clip(Class, Kind, Seconds, Impact, Events.AsReadOnly());
+                if (Kind == "melee" && Attacks == 0) return new Clip(ClipClass.Blocking, "instant", 0f, -1f, Events.AsReadOnly());
+                if (!Shown) return new Clip(ClipClass.Blocking, Kind, 0f, -1f, Events.AsReadOnly());
+                Pos? to = Target ?? Aim;
+                int distance = UserCell.HasValue && to.HasValue
+                    ? Math.Max(Math.Abs(UserCell.Value.X - to.Value.X), Math.Abs(UserCell.Value.Y - to.Value.Y))
+                    : 0;
+                Timing(Kind, distance, Radius, Ally, out float seconds, out float impact);
+                return new Clip(ClipClass.Blocking, Kind, seconds, impact, Events.AsReadOnly());
             }
         }
     }

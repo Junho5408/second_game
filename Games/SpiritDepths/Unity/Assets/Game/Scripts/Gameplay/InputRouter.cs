@@ -6,6 +6,7 @@ using SpiritDepths.Core.Rules.Movement;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Util;
+using SpiritDepths.Runtime.Fx;
 using SpiritDepths.Runtime.Systems;
 using SpiritDepths.Runtime.UI;
 
@@ -37,6 +38,9 @@ namespace SpiritDepths.Runtime.Gameplay
     /// </summary>
     public sealed class InputRouter
     {
+        /// <summary>P-13: the hero wait text.</summary>
+        public const string WaitDots = "...";
+
         private readonly AppServices _s;
         private readonly Dictionary<StepResult, HashSet<int>> _before = new Dictionary<StepResult, HashSet<int>>();
         private HashSet<int> _wildsSnapshot;
@@ -345,10 +349,12 @@ namespace SpiritDepths.Runtime.Gameplay
                 _s.Notices.Show(line, true);
                 return;
             }
+            // Review 059 W-2: a result that ended the run (the hero fainted during the arrival step) never shows the hint.
+            bool ended = HasEvent(r, EventKind.RunEnded);
             bool arrivedAtStairs = auto != null && auto.Kind == CommandKind.Travel && auto.ThenDescend &&
-                                   StoppedAs(r, AutoStopReason.Arrived) && !HasEvent(r, EventKind.FloorEntered);
+                                   StoppedAs(r, AutoStopReason.Arrived) && !HasEvent(r, EventKind.FloorEntered) && !ended;
             bool steppedOnStairs = fresh != null && fresh.Kind == CommandKind.Move && w.Hero.Pos != heroBefore &&
-                                   InputMapper.OnStairs(w, w.Hero.Pos) && !HasEvent(r, EventKind.FloorEntered);
+                                   InputMapper.OnStairs(w, w.Hero.Pos) && !HasEvent(r, EventKind.FloorEntered) && !ended;
             if (arrivedAtStairs || steppedOnStairs) _s.Notices.Show(Keys.Format(StairsHintText), false);
         }
 
@@ -464,6 +470,9 @@ namespace SpiritDepths.Runtime.Gameplay
             AutoPhase = false;
             AutoCommand = null;
             _s.Player?.FinishAll();
+            // 060 (§1.5): a screen change ends every overlay effect and the screen flash.
+            _s.Board?.ClearOverlays();
+            _s.Flash?.Clear();
             Target.Forget();
             Resume.Clear();
             _s.Notices.Clear();
@@ -640,10 +649,13 @@ namespace SpiritDepths.Runtime.Gameplay
                     }
                     case KeyAction.Resume:
                     {
-                        // F-028 R: nothing pending → nothing (no sound, no line); else the same command again — its rejection
-                        // shows the reason line (never quiet) and the slot stays empty; a new stop stores it again.
+                        // F-028 R: nothing pending → nothing (no sound, no line); else the same command again. R's own resend empties
+                        // the slot (QA 059 §4: "R's own resend still empties the slot") — its rejection shows the reason line (never
+                        // quiet) and the slot stays empty; a new stop stores it again. A *new* rejected Travel / Approach keeps the slot
+                        // (BUG-059-1, ResumeSlot.OnResult).
                         Command pending = Resume.Pending;
                         if (pending == null) return;
+                        Resume.Clear();
                         _resumeSend = true;
                         try
                         {
@@ -688,6 +700,8 @@ namespace SpiritDepths.Runtime.Gameplay
                 _walkStep = r;
                 _walkHeroBefore = heroBefore;
             }
+            // P-13: an accepted hero wait shows "..." over the hero (#F4F1E8, Normal).
+            if (c.Kind == CommandKind.Wait && r.Accepted && w.Hero != null) _s.Board?.ShowText(w.Hero.Id, w.Hero.Pos, WaitDots, FxColors.WaitDots, FloatSize.Normal);
             _s.Player.Enqueue(r);
             _s.Player.Tick(0f);
         }

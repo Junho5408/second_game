@@ -62,6 +62,44 @@ namespace SpiritDepths.Runtime.Systems
         /// <summary>The screen fader (P-01, IC-21b): every screen change goes through <c>Fader.Transition</c>.</summary>
         public ScreenFader Fader { get; internal set; }
 
+        /// <summary>060 (P-12, IC-21b): the screen flash overlay (Order 700). Created at boot before the installs.</summary>
+        public ScreenFlash Flash { get; internal set; }
+
+        /// <summary>060: the board's particles (owned by <see cref="Board"/>); no board → null.</summary>
+        public ParticlePool Particles => Board?.Particles;
+
+        /// <summary>060: the board's floating texts (owned by <see cref="Board"/>); no board → null.</summary>
+        public FloatingTextLayer FloatingText => Board?.Text;
+
+        /// <summary>060: the board's shake (owned by <see cref="Board"/>); no board → null.</summary>
+        public ShakeState Shake => Board?.Shake;
+
+        /// <summary>060: the IMGUI layer drawing the P-13 words (Order 150).</summary>
+        public FloatingWordLayer Words { get; private set; }
+
+        /// <summary>
+        /// Boot (060, the assembly point — ARCHITECTURE §15.2): the screen flash and the word layer are registered with the UI, the board
+        /// reads <see cref="Fx"/> and the player sends hurt flashes to <see cref="Flash"/>. Needs <see cref="Board"/> and <see cref="Player"/>.
+        /// </summary>
+        internal void InstallBoardEffects()
+        {
+            Flash = new ScreenFlash(Fx);
+            Ui?.Register(Flash);
+            if (Board != null)
+            {
+                Board.FxOptions = Fx;
+                Words = new FloatingWordLayer(Board.Text, Board.WorldToGui);
+                if (Ui != null)
+                {
+                    UiRoot ui = Ui;
+                    Words.FontSource = () => ui.Font;
+                    ui.Register(Words);
+                }
+            }
+            if (Player != null) Player.Flash = Flash;
+            if (Sound != null) Sound.Random = FxRandom;
+        }
+
         /// <summary>The key table in use (IC-21e). AppSettings.Apply sets it from the profile; tests may replace it. Never null after boot.</summary>
         public KeyMap Keys { get; set; }
 

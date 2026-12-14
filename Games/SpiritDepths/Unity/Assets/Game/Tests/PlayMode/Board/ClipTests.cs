@@ -8,6 +8,7 @@ using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Testing;
 using SpiritDepths.Core.Util;
+using SpiritDepths.Runtime.Fx;
 using SpiritDepths.Runtime.Gameplay;
 using SpiritDepths.Runtime.Systems;
 using SpiritDepths.Runtime.UI;
@@ -155,7 +156,14 @@ namespace SpiritDepths.Tests.PlayMode.Board
             }
             Assert.IsTrue(burn, "premise: the burn ticked");
             Assert.IsFalse(app.IsPlaying, "0 s Busy: input ready on the same frame");
-            Assert.AreEqual(shown + 1, board.NumbersShown, "the number appeared");
+            // 060 rewrite: the accepted wait also shows the hero's "..." (P-13), so two texts — the burn number is one of them.
+            Assert.AreEqual(shown + 2, board.NumbersShown, "the wait dots and the burn number appeared");
+            bool burnNumber = false;
+            foreach (FloatingText t in board.Text.Items)
+            {
+                if (t.Text != "..." && t.Color.Equals(FxColors.Burn)) burnNumber = true;
+            }
+            Assert.IsTrue(burnNumber, "the burn number (#FF9A3C, P-13)");
             app.ProcessFrame(InputFrame.None, 0.98f);
             Assert.Greater(board.FloatingNumberCount, 0, "still shown at 0.98 s");
             app.ProcessFrame(InputFrame.None, 0.04f);
@@ -274,14 +282,16 @@ namespace SpiritDepths.Tests.PlayMode.Board
             }
             GameSession s = AppRig.Attach(app, Scenario(AppRig.Db(app)));
             var kinds = new List<string>();
+            // 060 rewrite: an attack clip's kind follows the move shape (melee, bolt, …) — any combat clip counts as "attack".
             app.Services.Player.ClipStarted += c =>
             {
-                if (c.Kind == "move" || c.Kind == "melee") kinds.Add(c.Kind);
+                if (c.Kind == "move") kinds.Add(c.Kind);
+                else if (ClipPlanner.IsCombat(c.Kind)) kinds.Add("attack");
             };
             app.ProcessFrame(InputFrame.Key(GameKey.D), 0f);
             Assert.AreEqual(new Pos(3, 2), s.World.Hero.Pos, "premise: the hero moved");
             for (int i = 0; i < 100 && app.IsPlaying; i++) app.ProcessFrame(InputFrame.None, 0.01f);
-            Assert.AreEqual(new[] { "move", "melee", "move" }, kinds.ToArray(), "move, attack, move — in order");
+            Assert.AreEqual(new[] { "move", "attack", "move" }, kinds.ToArray(), "move, attack, move — in order");
             AssertRulesUnchanged(s, Scenario, AppRig.Db(app), Command.Move(Dir.E, true));   // review 058 W-1r
         }
 
@@ -370,11 +380,14 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(1, s.World.Creatures.Count, "premise: the wild fell in this step (only the hero is left)");
             Assert.AreEqual("melee", app.Services.Player.Current?.Kind, "premise: the attack clip");
             Assert.AreEqual(true, board.IsFacingLeft(id), "faces the target (west)");
+            // 060 rewrite (P-08 AC-02 curve): at 0.05 s the attacker is pulled back 2 ap (east), at the 0.10 s impact 5 ap west.
             app.ProcessFrame(InputFrame.None, 0.05f);
             Vector3 drawn = board.CreaturePosition(id).Value;
             Vector2 rest = board.SpriteCenter(id);
-            Assert.Less(drawn.x, rest.x - 1e-4f, "the lunge points west");
+            Assert.Greater(drawn.x, rest.x + 1e-4f, "pulled back away from the target first");
             app.ProcessFrame(InputFrame.None, 0.05f);
+            drawn = board.CreaturePosition(id).Value;
+            Assert.Less(drawn.x, rest.x - 1e-4f, "the lunge points west");
             Assert.AreEqual(new Pos(3, 2), board.LastNumberCell, "the number on the target's cell");
             app.ProcessFrame(InputFrame.None, 1f);
             AssertRulesUnchanged(s, db => Duel(db, 1, 3), AppRig.Db(app), Command.Move(Dir.W, true));

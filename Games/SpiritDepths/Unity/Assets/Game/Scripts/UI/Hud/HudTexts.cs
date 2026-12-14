@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
@@ -157,30 +158,97 @@ namespace SpiritDepths.Runtime.UI
         }
 
         /// <summary>
-        /// The HUD log (F-024 "로그 최근 4줄"): the last <paramref name="lines"/> lines of <c>World.Log</c> and, as the newest line, the
-        /// Runtime notice of <paramref name="notices"/> (059, IC-21d — a rejection's reason line is not stored in the world, R-029; the
-        /// router puts it there unless the rejection was quiet, F-027 4, and also shows the icebound-ally line and the stairs hint).
-        /// No notice board → only the world's lines.
+        /// The HUD log (F-024 "로그 최근 4줄") as text: the lines of <see cref="LogLines"/> joined with '\n' (merged repeats "×n",
+        /// P-19 — display only). No session → empty.
         /// </summary>
         public static string LogText(GameSession session, int lines, NoticeBoard notices = null)
         {
-            if (session == null || lines <= 0) return string.Empty;
-            IReadOnlyList<LogLine> log = session.World.Log.Lines;
-            string notice = notices?.Current;
-            int fromWorld = notice != null ? lines - 1 : lines;
+            IReadOnlyList<HudLogLine> list = LogLines(session, lines, notices);
             var sb = new StringBuilder();
-            for (int i = System.Math.Max(0, log.Count - fromWorld); i < log.Count; i++)
+            for (int i = 0; i < list.Count; i++)
             {
-                if (sb.Length > 0) sb.Append('\n');
-                sb.Append(log[i].Text);
-            }
-            if (notice != null)
-            {
-                if (sb.Length > 0) sb.Append('\n');
-                sb.Append(notice);
+                if (i > 0) sb.Append('\n');
+                sb.Append(list[i].Text);
             }
             return sb.ToString();
         }
+
+        /// <summary>P-19 repeat suffix: " ×n".</summary>
+        public const string RepeatMark = " \u00D7";
+
+        /// <summary>
+        /// The HUD log lines (F-024, P-19, 060): <c>World.Log</c> with consecutive identical texts merged into one "<c>text ×n</c>"
+        /// line (display only — the log keeps every line), the last <paramref name="lines"/> of them, and as the newest line the
+        /// Runtime notice of <paramref name="notices"/> (059, IC-21d: reject reason → Reject colour, other notices → System colour).
+        /// Each line carries its P-19 category colour.
+        /// </summary>
+        public static IReadOnlyList<HudLogLine> LogLines(GameSession session, int lines, NoticeBoard notices = null)
+        {
+            if (session == null || lines <= 0) return new List<HudLogLine>();
+            IReadOnlyList<LogLine> log = session.World.Log.Lines;
+            var texts = new string[log.Count];
+            var cats = new LogCategory[log.Count];
+            for (int i = 0; i < log.Count; i++)
+            {
+                texts[i] = log[i].Text;
+                cats[i] = log[i].Category;
+            }
+            return MergeLines(texts, cats, lines, notices?.Current, notices != null && notices.IsReject);
+        }
+
+        /// <summary>
+        /// The pure part of <see cref="LogLines"/>: stored lines (<paramref name="texts"/> oldest first, <paramref name="categories"/> the
+        /// same length) merged — consecutive identical texts become one "<c>text ×n</c>" line with the newest one's category — the
+        /// last <paramref name="lines"/> display lines, then <paramref name="notice"/> (if any) as the newest line (Reject colour when
+        /// <paramref name="noticeIsReject"/>, else System). Null lists → empty.
+        /// </summary>
+        public static IReadOnlyList<HudLogLine> MergeLines(IReadOnlyList<string> texts, IReadOnlyList<LogCategory> categories, int lines,
+                                                           string notice = null, bool noticeIsReject = false)
+        {
+            var result = new List<HudLogLine>();
+            if (texts == null || categories == null || lines <= 0) return result;
+            int count = Math.Min(texts.Count, categories.Count);
+            int fromWorld = notice != null ? lines - 1 : lines;
+            // Merge from the newest backwards until enough display lines are found.
+            var merged = new List<HudLogLine>();
+            int i = count - 1;
+            while (i >= 0 && merged.Count < fromWorld)
+            {
+                string line = texts[i];
+                int n = 1;
+                while (i - n >= 0 && string.Equals(texts[i - n], line, StringComparison.Ordinal)) n++;
+                string text = n > 1 ? line + RepeatMark + n.ToString(CultureInfo.InvariantCulture) : line;
+                merged.Add(new HudLogLine(text, LogColour(categories[i]), categories[i]));
+                i -= n;
+            }
+            for (int k = merged.Count - 1; k >= 0; k--) result.Add(merged[k]);
+            if (notice != null)
+            {
+                LogCategory c = noticeIsReject ? LogCategory.Reject : LogCategory.System;
+                result.Add(new HudLogLine(notice, LogColour(c), c));
+            }
+            return result;
+        }
+
+        /// <summary>P-19 category colours.</summary>
+        public static UnityEngine.Color32 LogColour(LogCategory c)
+        {
+            switch (c)
+            {
+                case LogCategory.Combat: return Hex(0xF2E6D8);
+                case LogCategory.Status: return Hex(0xFFB060);
+                case LogCategory.Growth: return Hex(0xB6F27A);
+                case LogCategory.Party: return Hex(0x7FE0C8);
+                case LogCategory.Item: return Hex(0xFFE27A);
+                case LogCategory.Trap: return Hex(0xFF9A3C);
+                case LogCategory.Floor: return Hex(0xC9B8FF);
+                case LogCategory.Boss: return Hex(0xFF6B5A);
+                case LogCategory.Reject: return Hex(0xFF8A7A);
+                default: return Hex(0xC8D0E0);
+            }
+        }
+
+        private static UnityEngine.Color32 Hex(uint rgb) => new UnityEngine.Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 0xFF);
 
         /// <summary>The reason line of a rejected step (its Reject LogLine, else <c>Texts.Reject</c>); accepted / null → null.</summary>
         public static string RejectLine(StepResult r)
@@ -200,5 +268,22 @@ namespace SpiritDepths.Runtime.UI
         private static float Clamp01(float v) => v < 0f ? 0f : (v > 1f ? 1f : v);
 
         private static string Num(int v) => v.ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>One HUD log line (P-19): its text (merged repeats "×n"), colour and category.</summary>
+    public readonly struct HudLogLine
+    {
+        public HudLogLine(string text, UnityEngine.Color32 colour, LogCategory category)
+        {
+            Text = text;
+            Colour = colour;
+            Category = category;
+        }
+
+        public string Text { get; }
+        public UnityEngine.Color32 Colour { get; }
+        public LogCategory Category { get; }
+
+        public override string ToString() => Category + ": " + Text;
     }
 }

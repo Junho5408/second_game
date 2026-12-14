@@ -6,7 +6,8 @@ namespace SpiritDepths.Runtime.Systems
 {
     /// <summary>
     /// A 3×5 pixel font for code-drawn marks: the letter on placeholder sprites ("속성 색 사각형 + 글자", ARCHITECTURE §9) and the
-    /// floating damage digits. Digits, A–Z, '+', '-', '?'. Rows top first, '#' = lit.
+    /// floating damage digits. Digits, A–Z, '+', '-', '?' and (060, P-13 "...") '.'. Rows top first, '#' = lit. (IC-21h's
+    /// `Width(string)` cannot sit next to the `Width` constant in C# — not added; see the 060 report.)
     /// </summary>
     public static class PixelFont
     {
@@ -25,6 +26,7 @@ namespace SpiritDepths.Runtime.Systems
             { 'U', "#.##.##.##.####" }, { 'V', "#.##.##.##.#.#." }, { 'W', "#.##.########.#" }, { 'X', "#.##.#.#.#.##.#" },
             { 'Y', "#.##.#.#..#..#." }, { 'Z', "###..#.#.#..###" },
             { '+', "....#.###.#...." }, { '-', "......###......" }, { '?', "##...#.#.....#." },
+            { '.', ".............#." },
         });
 
         /// <summary>15 cells (row-major, top first) for the upper-cased character; unknown → '?'.</summary>

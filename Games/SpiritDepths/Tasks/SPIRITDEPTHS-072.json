@@ -18,15 +18,17 @@
     "review: CHANGES_REQUESTED — F-1 decay-tail test too weak (sfx_alarm / level_up mutation pass); fix after 061 F-1 data fix. F-2 _Part naming",
     "fix round 1 after 061 data fix (9d1d313): F-1 structural+render tail test, F-2 _Part naming",
     "fix round 1: F-1 tail test = loudest last-ending layer decays or is low-passed noise (unless echo) + last 10% peak <= 0.5 x peak (worst now sfx_cast_fire 0.162); probes: old flat sfx_alarm, last-layer decay removed (block, light_up), checker's level_up mutation, map_reveal without echo, status_burn without lowpass all fail it. F-2 P66_AC01_Part_PlannedTracks / _Part_TempoLengthLevel. verify_core 3513/0",
-    "re-review: APPROVED_WITH_WARNINGS (F-1/F-2 resolved; W-1 low: contrived flat-beeps+tiny-tick recipe passes tail test). verify_core 3513/0"
+    "re-review: APPROVED_WITH_WARNINGS (F-1/F-2 resolved; W-1 low: contrived flat-beeps+tiny-tick recipe passes tail test). verify_core 3513/0",
+    "https://github.com/Junho5408/second_game/actions/runs/49359941895 — 4023/4030 pass, 7 skipped (pre-existing), 0 fail; Windows build ok"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
-    "review": "pass"
+    "review": "pass",
+    "unity-editmode": "pass"
   },
   "retry_count": 1,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-072",
   "title": "사운드 데이터 시험 갱신: AudioDataTests를 §9.3 카탈로그·P-66 음악 계획 기준으로 교체",
   "verification": [

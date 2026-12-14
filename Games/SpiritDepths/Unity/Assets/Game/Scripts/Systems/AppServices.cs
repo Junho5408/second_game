@@ -123,6 +123,19 @@ namespace SpiritDepths.Runtime.Systems
             if (Sound != null) Sound.Random = FxRandom;
         }
 
+        /// <summary>067 (P-52): the pixel-font number sprites of the HUD (released by GameApp). Never null.</summary>
+        public PixelTextCache PixelText { get; } = new PixelTextCache();
+
+        /// <summary>
+        /// 067: this frame's input as <see cref="GameApp.ProcessFrame"/> got it (set first thing in the frame) — the HUD reads the mouse
+        /// (tooltips P-53, long presses, hover outlines P-54) and the pressed keys (key-press look P-53) from it while it builds. A frame
+        /// from a test factory without a mouse position has <c>Mouse</c> (0, 0): nothing of the HUD is there.
+        /// </summary>
+        public InputFrame Frame { get; internal set; }
+
+        /// <summary>067 (P-59): the pixel hardware cursor (GameApp frame step 6); null before the screens install.</summary>
+        public SpiritDepths.Runtime.UI.CursorSprites PixelCursor { get; set; }
+
         /// <summary>The key table in use (IC-21e). AppSettings.Apply sets it from the profile; tests may replace it. Never null after boot.</summary>
         public KeyMap Keys { get; set; }
 

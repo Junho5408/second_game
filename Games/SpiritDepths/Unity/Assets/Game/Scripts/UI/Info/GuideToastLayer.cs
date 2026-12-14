@@ -95,7 +95,7 @@ namespace SpiritDepths.Runtime.UI
                 _bh = screenHeight;
                 _items.Clear();
                 Rect r = WindowLayout.Toast(screenWidth, screenHeight);
-                UiItem toast = UiItems.Panel(Name, r, TextOf(id), UiStyles.Modal);
+                UiItem toast = UiItems.Panel(Name, r, TextOf(id), UiStyles.Toast);   // 067 P-51 toast chrome, 7 up text
                 toast.ClickThrough = true;   // P-60 / F-021 AC-07: a click under the toast reaches the board (review 057 R-22r)
                 _items.Add(toast);
             }

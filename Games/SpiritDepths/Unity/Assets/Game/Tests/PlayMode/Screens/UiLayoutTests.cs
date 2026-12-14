@@ -72,18 +72,22 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreNotEqual(UiLayout.Hud(1024, 720)["hud-log"].y, UiLayout.Hud(1024, 768)["hud-log"].y);
             Assert.AreNotEqual(UiLayout.Hud(1920, 1080)["hud-floor"].x, UiLayout.Hud(1280, 720)["hud-floor"].x);
             Rect bar = UiLayout.Hud(1024, 768)["hud-bar"];
-            Assert.AreEqual(1024f - bar.xMax, bar.x, 1f, "the bar is centred");
+            Assert.AreEqual(1024f - 4f * 2f, bar.xMax, "067 (P-60): the skills + toolbar row is anchored 4 up from the right edge");
         }
 
         [Test]
-        public void IC18_UiLayoutScaleEqualsUiRootScale()
+        public void P50_AC02_EveryHudRectangleIsAMultipleOfU()
         {
-            foreach (int[] s in Sizes) Assert.AreEqual(UiRoot.Scale(s[0], s[1]), UiLayout.Scale(s[0], s[1]), s[0] + "x" + s[1]);
-            Assert.AreEqual(UiRoot.Scale(640, 360), UiLayout.Scale(640, 360), "clamped at 0.75");
-            Assert.AreEqual(UiRoot.Scale(0, 0), UiLayout.Scale(0, 0));
-            Assert.AreEqual(1.5f, UiLayout.Scale(1920, 1080));
-            Assert.AreEqual(0.8f, UiLayout.Scale(1024, 768), 1e-6);
-            Assert.AreEqual(0.75f, UiLayout.Scale(800, 600));
+            foreach (int[] size in new[] { new[] { 1280, 720 }, new[] { 1920, 1080 } })
+            {
+                int u = UiZoom.U(size[0], size[1]);
+                foreach (KeyValuePair<string, Rect> e in UiLayout.Hud(size[0], size[1]))
+                {
+                    Rect r = e.Value;
+                    foreach (float v in new[] { r.x, r.y, r.width, r.height })
+                        Assert.AreEqual(0f, v % u, e.Key + " " + r + " at " + size[0] + "x" + size[1] + " (U " + u + ")");
+                }
+            }
         }
 
         [Test]
@@ -93,7 +97,10 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual("hud-party", UiLayout.ParentOf("hud-member-2"));
             Assert.AreEqual("hud-moves", UiLayout.ParentOf("hud-move-1"));
             Assert.AreEqual("hud-bar", UiLayout.ParentOf("hud-moves"));
-            Assert.AreEqual("hud-bar", UiLayout.ParentOf("hud-mode"));
+            Assert.AreEqual("hud-light", UiLayout.ParentOf("hud-mode"), "067 P-54: the mode icon is in the light row");
+            Assert.AreEqual("hud-party", UiLayout.ParentOf("hud-light"));
+            Assert.AreEqual("hud-member-0", UiLayout.ParentOf("hud-exp"), "067 P-54: the hero card's experience bar");
+            Assert.AreEqual("hud-tags", UiLayout.ParentOf("hud-tag-danger"));
             Assert.AreEqual("hud-bar", UiLayout.ParentOf("hud-btn-wait"));
             Assert.IsNull(UiLayout.ParentOf("hud-party"));
             Assert.IsNull(UiLayout.ParentOf("hud-bar"));

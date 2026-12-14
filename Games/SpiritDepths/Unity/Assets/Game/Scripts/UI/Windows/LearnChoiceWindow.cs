@@ -54,7 +54,7 @@ namespace SpiritDepths.Runtime.UI
 
         protected override bool CanOpen(object arg) => false;
 
-        public override bool HandleInput(InputFrame f)
+        protected override bool HandleWindowInput(InputFrame f)
         {
             LearnRequest p = Pending;
             if (p == null) return false;

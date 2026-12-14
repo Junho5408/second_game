@@ -79,24 +79,36 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             StringAssert.Contains("Lv 1", m0.Text);
             StringAssert.Contains("흙강아지", Find(app, "hud-member-1").Text);
             Assert.AreEqual(HudTexts.EmptySlot, Find(app, "hud-member-2").Text);
-            Assert.IsNotNull(FindInside(app, m0.Rect, it => it.Kind == UiItemKind.Label && it.Text == "HP 24/24"), "HP bar text (불씨톨 Lv 1 HP 24, R-005)");
-            Assert.IsNotNull(FindInside(app, m0.Rect, it => it.Kind == UiItemKind.Bar && Mathf.Approximately(it.Fill, 1f)), "HP bar");
+            // 067 P-52 / P-54: the HP value is a pixel number over a 64×4 up bar (FillHp sprite, full width at 24/24).
+            int u = UiZoom.U(app.Services.Ui.ScreenSize.x, app.Services.Ui.ScreenSize.y);
+            UiItem hp0 = Find(app, UiNames.HudHp(0));
+            Assert.AreEqual("24/24", hp0.Text, "HP number (불씨톨 Lv 1 HP 24, R-005)");
+            Assert.IsTrue(app.Services.PixelText.Owns(hp0.Sprite), "the HP number is a pixel-font picture");
+            Sprite hpFill = app.Services.Swatches.Solid(UiPalette.FillHp);
+            Assert.IsNotNull(FindInside(app, m0.Rect, it => it.Kind == UiItemKind.Icon && it.Sprite == hpFill && Mathf.Approximately(it.Rect.width, 64 * u)), "HP bar");
             Assert.IsNotNull(FindInside(app, m0.Rect, it => it.Kind == UiItemKind.Icon && it.SpriteKey == SpriteKeys.Creature("sparknut")), "portrait");
-            Assert.IsNotNull(FindInside(app, m0.Rect, it => it.Kind == UiItemKind.Icon && it.SpriteKey == SpriteKeys.StatusIcon("soaked")), "status icon");
+            // P-55: the status icon appears at 2× for 0.10 s (it may stick out of the card then) — found by name.
+            Assert.AreEqual(SpriteKeys.StatusIcon("soaked"), Find(app, UiNames.HudStatus(0, 0)).SpriteKey, "status icon");
 
-            // Light 80 ≤ balance.lightDim (150) → "희미함", yellow fill (F-024).
+            // Light 80 ≤ balance.lightDim (150) → "희미함", yellow fill (F-024). 067 P-54: a clear holder row (Text / Fill = the rule
+            // values) with a lamp, a 64×4 up track + fill and a 3-digit pixel number.
             UiItem light = Find(app, "hud-light");
-            Assert.AreEqual(UiItemKind.Bar, light.Kind);
+            Assert.AreEqual(UiItemKind.Panel, light.Kind);
+            Assert.AreEqual(UiStyles.Clear, light.Style);
             Assert.AreEqual(80f / 500f, light.Fill, 1e-5f);
-            Assert.AreEqual(UiStyles.BarFrame, light.Style);
-            Assert.IsNotNull(FindInside(app, light.Rect, it => it.Kind == UiItemKind.Panel && it.Style == UiStyles.FillLightDim), "yellow fill");
-            Assert.IsNotNull(FindInside(app, light.Rect, it => it.Kind == UiItemKind.Label && it.Text == "빛 80/500 · 희미함"));
+            Sprite dim = app.Services.Swatches.Solid(UiPalette.FillLightDim);
+            Assert.IsNotNull(FindInside(app, light.Rect, it => it.Kind == UiItemKind.Icon && it.Sprite == dim), "yellow fill");
+            Assert.AreEqual("빛 80/500 · 희미함", light.Text);
+            Assert.AreEqual(" 80", Find(app, UiNames.HudLightNumber).Text);
 
             UiItem exp = Find(app, "hud-exp");
             Assert.AreEqual(0f, exp.Fill);
-            Assert.IsNotNull(FindInside(app, exp.Rect, it => it.Kind == UiItemKind.Label && it.Text == "경험치 0/10"), "need(1) = 10 (R-012)");
+            Assert.AreEqual("경험치 0/10", exp.Text, "need(1) = 10 (R-012)");
+            Assert.IsTrue(Inside(exp.Rect, m0.Rect), "P-54: the experience bar is on the hero card");
             StringAssert.Contains("1층", Find(app, "hud-floor").Text);
+            Assert.AreEqual("1", Find(app, UiNames.HudFloorNumber).Text, "P-52: the floor number is a pixel number");
             Assert.AreEqual("시각 0", Find(app, "hud-time").Text);
+            Assert.AreEqual("0", Find(app, UiNames.HudTimeNumber).Text);
 
             UiItem move1 = Find(app, "hud-move-1");
             Assert.AreEqual(UiItemKind.Button, move1.Kind);
@@ -119,14 +131,17 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             PartyRoom(app, 500);
             UiItem light = Find(app, "hud-light");
             Assert.AreEqual(1f, light.Fill);
-            Assert.IsNotNull(FindInside(app, light.Rect, it => it.Kind == UiItemKind.Panel && it.Style == UiStyles.FillLight));
+            Sprite full = app.Services.Swatches.Solid(UiPalette.FillLight);
+            Sprite dim = app.Services.Swatches.Solid(UiPalette.FillLightDim);
+            Sprite red = app.Services.Swatches.Solid(UiPalette.TrackDanger);
+            Assert.IsNotNull(FindInside(app, light.Rect, it => it.Kind == UiItemKind.Icon && it.Sprite == full));
 
             PartyRoom(app, 0);
             light = Find(app, "hud-light");
             Assert.AreEqual(0f, light.Fill);
-            Assert.AreEqual(UiStyles.BarFrameDanger, light.Style, "0 → red track");
-            Assert.IsNull(FindInside(app, light.Rect, it => it.Kind == UiItemKind.Panel), "nothing to fill");
-            Assert.IsNotNull(FindInside(app, light.Rect, it => it.Kind == UiItemKind.Label && it.Text.Contains("꺼져감")));
+            Assert.IsNotNull(FindInside(app, light.Rect, it => it.Kind == UiItemKind.Icon && it.Sprite == red), "0 → red track");
+            Assert.IsNull(FindInside(app, light.Rect, it => it.Kind == UiItemKind.Icon && (it.Sprite == full || it.Sprite == dim)), "nothing to fill");
+            StringAssert.Contains("꺼져감", light.Text);
         }
 
         [TestCase(1920, 1080)]
@@ -143,6 +158,8 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             foreach (KeyValuePair<string, Rect> e in UiLayout.Hud(w, h))
             {
                 if (e.Key == "hud-boss") continue;   // P15 draws the boss bar
+                if (e.Key == UiNames.HudGuide || e.Key == UiNames.HudBusy) continue;   // P-60: the guide column / busy row are areas, not items
+                if (e.Key.StartsWith(UiNames.HudTagPrefix, System.StringComparison.Ordinal)) continue;   // P-57: a tag only while it applies
                 UiItem it = Find(app, e.Key);
                 Assert.IsNotNull(it, e.Key);
                 Assert.AreEqual(e.Value, it.Rect, e.Key + " uses UiLayout.Hud as is at " + w + "x" + h);
@@ -428,7 +445,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
         [TestCase(1024, 768)]
         public void R4_TheFullLogPageFitsItsBodyAndKeepsTheNewestLines(int w, int h)
         {
-            Assert.GreaterOrEqual(UiLayout.LogLineHeight(w, h), 1.4f * UiRoot.FontSizeFor(w, h), "line height at " + w + "x" + h);
+            Assert.GreaterOrEqual(UiLayout.LogLineHeight(w, h), 1.4f * UiZoom.FontPx(UiFont.Body, UiZoom.U(w, h)), "line height at " + w + "x" + h);
             GameApp app = AppRig.Boot();
             GameSession s = LongLog(app);
             app.Services.Ui.ScreenSize = new Vector2Int(w, h);
@@ -441,7 +458,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual(UiStyles.LogBody, body.Style);
             Assert.LessOrEqual(window.PageLines * UiLayout.LogLineHeight(w, h) + 2 * UiLayout.LogBodyPadding, body.Rect.height);
             var skin = new UiSkin();
-            GUIStyle style = skin.Get(UiItemKind.Label, UiStyles.LogBody, null, UiRoot.FontSizeFor(w, h));
+            GUIStyle style = skin.Get(UiItemKind.Label, UiStyles.LogBody, null, UiZoom.FontPx(UiFont.Body, UiZoom.U(w, h)));
             Assert.AreEqual(TextAnchor.LowerLeft, style.alignment, "overflow goes off the top (oldest lines)");
             Assert.IsFalse(style.wordWrap, "one log line = one text line");
             skin.Release();
@@ -457,6 +474,8 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             b.Hero("sparknut", 1, 1, 1).Cooldown("spark_flick", 1.5);
             GameSession s = AppRig.Attach(app, b);
             StringAssert.Contains("재사용까지 2턴", Find(app, "hud-move-1").Text);
+            Assert.AreEqual("2", Find(app, UiNames.HudMoveTurns(1)).Text, "P-53: the turns left as a 2 up pixel number over the cover");
+            Assert.IsNotNull(Find(app, UiNames.HudMoveCover(1)));
             app.ProcessFrame(InputFrame.Key(GameKey.Space), 0f);
             app.Services.Player.FinishAll();
             app.ProcessFrame(InputFrame.Empty, 0f);
@@ -466,6 +485,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             app.Services.Player.FinishAll();
             app.ProcessFrame(InputFrame.Empty, 0f);
             StringAssert.DoesNotContain("재사용까지", Find(app, "hud-move-1").Text, "ready again");
+            Assert.IsNull(Find(app, UiNames.HudMoveTurns(1)), "no cover number when ready");
             StringAssert.Contains("위력 " + s.World.Content.Move("spark_flick").Power, Find(app, "hud-move-1").Text);
         }
 
@@ -482,9 +502,10 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             b.Put("clodpup", 1, Side.Ally, 2, 1);
             AppRig.Attach(app, b);
             UiItem m0 = Find(app, "hud-member-0");
-            Assert.IsNotNull(FindInside(app, m0.Rect, it => it.Kind == UiItemKind.Label && it.Text == "매듭: " + db.Item("sturdy_knot").Name));
-            Assert.IsNull(FindInside(app, Find(app, "hud-member-1").Rect, it => it.Kind == UiItemKind.Label && it.Text != null && it.Text.StartsWith("매듭")),
-                "no knot → no knot line");
+            // 067 P-54: the knot is an 8×8 icon on the card whose tooltip is the knot line.
+            Assert.IsNotNull(FindInside(app, m0.Rect, it => it.Kind == UiItemKind.Icon && it.Tooltip == "매듭: " + db.Item("sturdy_knot").Name));
+            Assert.IsNull(FindInside(app, Find(app, "hud-member-1").Rect, it => it.Tooltip != null && it.Tooltip.StartsWith("매듭")),
+                "no knot → no knot icon");
             StringAssert.StartsWith("모드: 싸워", Find(app, "hud-mode").Text);
 
             GameSession run = ScenarioBuilder.FromNewRun(db, 3, "puddlit").Build();

@@ -14,7 +14,9 @@ namespace SpiritDepths.Runtime.Systems
     public sealed class UiSounds
     {
         public const string Click = "sfx_ui_click", Soft = "sfx_ui_soft", Select = "sfx_ui_select", Confirm = "sfx_ui_confirm",
-                            Open = "sfx_ui_open", Close = "sfx_ui_close";
+                            Open = "sfx_ui_open", Close = "sfx_ui_close",
+                            // 067 (P-53): a skill's cooldown reached 0
+                            Ready = "sfx_ui_ready";
 
         private readonly Dictionary<WindowId, bool> _open = new Dictionary<WindowId, bool>();
         private readonly WindowId[] _ids;

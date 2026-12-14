@@ -40,7 +40,7 @@ namespace SpiritDepths.Runtime.UI
             Selected = arg is int i && i >= 0 && i < BagState.Slots ? i : 0;
         }
 
-        public override bool HandleInput(InputFrame f)
+        protected override bool HandleWindowInput(InputFrame f)
         {
             if (!IsOpen) return false;
             if (f.Pressed.Has(GameKey.Escape) || Keys.Pressed(f, KeyAction.Bag))
@@ -75,38 +75,76 @@ namespace SpiritDepths.Runtime.UI
             Ctx.ItemMenu?.Open(slot);
         }
 
+        /// <summary>
+        /// P-56: window chrome; 4×4 slots 24×24 up (slot chrome, the selected one with a 1 up #FFE9A8 border) holding the item picture
+        /// 16×16 up and, for a count above 1, a pixel-font count at the lower right; the slot's name is its tooltip (its Text stays as
+        /// data, transparent). On the right a 140 up description panel: name (title 10 up), description (body 8 up), what can be done
+        /// (7 up dim). A slot click is <c>sfx_ui_soft</c>.
+        /// </summary>
         protected override void Make(List<UiItem> items, int w, int h, bool enabled)
         {
             World world = Ctx.World;
             WindowLayout.BagRects r = WindowLayout.Bag(w, h);
+            int u = UiZoom.U(w, h);
             BagState bag = world.Bag;
             int used = BagState.Slots - bag.FreeSlots;
             items.Add(UiItems.Panel(PanelName, r.Panel, null, UiStyles.Modal));
             items.Add(UiItems.Label(null, r.Title, WindowTexts.BagTitle + "  (" + WindowTexts.Num(used) + "/" + WindowTexts.Num(BagState.Slots) + ")",
-                UiStyles.SubHeading));
-            int icon = WindowLayout.Px(32, w, h), inset = WindowLayout.Px(6, w, h);
+                UiStyles.Title));
             for (int i = 0; i < BagState.Slots; i++)
             {
                 Rect cell = r.Slots[i];
                 ItemStack s = bag[i];
-                string text = s == null ? WindowTexts.BagEmptySlot : WindowTexts.ItemName(world, s.ItemId) + "\n×" + WindowTexts.Num(s.Count);
+                string name = s == null ? null : WindowTexts.ItemName(world, s.ItemId);
+                string text = s == null ? WindowTexts.BagEmptySlot : name + "\n×" + WindowTexts.Num(s.Count);
                 int slot = i;
-                items.Add(UiItems.Button(SlotName(i), cell, text, i == Selected ? UiStyles.Primary : UiStyles.Default,
-                    () => OpenMenu(slot), enabled).WithSound(UiSounds.Soft));
+                UiItem b = UiItems.Button(SlotName(i), cell, text, i == Selected ? UiStyles.SlotButtonSelected : UiStyles.SlotButton,
+                    () => OpenMenu(slot), enabled).WithSound(UiSounds.Soft);
+                b.TextColor = new Color32(0, 0, 0, 0);
+                b.Tooltip = name;
+                items.Add(b);
                 if (s != null)
                 {
                     // AD-62: the board's own picture (assigned dew colour, charm paper + glyph); the key stays as the fallback.
-                    UiItem it = UiItems.Icon(null, new Rect(cell.x + inset, cell.y + inset, icon, icon), ItemIcons.Key(world, s.ItemId));
+                    UiItem it = UiItems.Icon(null, new Rect(cell.x + 4 * u, cell.y + 4 * u, 16 * u, 16 * u), ItemIcons.Key(world, s.ItemId));
                     it.Sprite = Ctx.S.Board?.ItemSprite(world, s.ItemId);
+                    it.ClickThrough = true;
                     items.Add(it);
+                    if (s.Count > 1)
+                    {
+                        string n = WindowTexts.Num(s.Count);
+                        Vector2Int sz = PixelTextCache.SizeUp(n);
+                        UiItem num = UiItems.Icon(CountName(i), new Rect(cell.xMax - (sz.x + 1) * u, cell.yMax - (sz.y + 1) * u, sz.x * u, sz.y * u), null);
+                        num.Sprite = Ctx.S.PixelText.Get(n, UiPalette.BodyText);
+                        num.Text = n;
+                        num.ClickThrough = true;
+                        items.Add(num);
+                    }
                 }
             }
             ItemStack sel = bag[Selected];
+            Rect d = r.Detail;
+            items.Add(UiItems.Panel(null, d, null, UiStyles.Slot));
+            string title = sel == null ? string.Empty : WindowTexts.ItemName(world, sel.ItemId) + " ×" + WindowTexts.Num(sel.Count);
+            items.Add(UiItems.Label(TitleName, new Rect(d.x + 3 * u, d.y + 2 * u, d.width - 6 * u, 12 * u), title, UiStyles.Title));
             string detail = sel == null
                 ? string.Empty
                 : WindowTexts.ItemName(world, sel.ItemId) + " ×" + WindowTexts.Num(sel.Count) + "\n" + WindowTexts.ItemDescription(world, sel.ItemId);
-            items.Add(UiItems.Label(DetailName, r.Detail, detail, UiStyles.Body));
-            items.Add(UiItems.Label(HintName, r.Hint, WindowTexts.BagHint, UiStyles.Subtle));
+            UiItem body = UiItems.Label(DetailName, new Rect(d.x + 3 * u, d.y + 15 * u, d.width - 6 * u, d.height - 18 * u),
+                sel == null ? string.Empty : WindowTexts.ItemDescription(world, sel.ItemId), UiStyles.Body);
+            body.Tooltip = null;
+            items.Add(body);
+            DetailText = detail;
+            items.Add(UiItems.Label(HintName, r.Hint, WindowTexts.BagHint, UiStyles.Dim));
         }
+
+        /// <summary>The selected slot's name, count and description (the description panel's whole text, tests).</summary>
+        public string DetailText { get; private set; }
+
+        /// <summary>Description panel title (name × count).</summary>
+        public const string TitleName = "bag-detail-title";
+
+        /// <summary>Slot i's pixel-font count.</summary>
+        public static string CountName(int i) => SlotName(i) + "-n";
     }
 }

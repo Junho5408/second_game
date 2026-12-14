@@ -7,7 +7,7 @@ namespace SpiritDepths.Runtime.Systems
     {
         /// <summary>
         /// P15 windows install (IC-18, AD-32): marker "windows"; the shared <see cref="WindowContext"/>; the windows bag, item
-        /// menu, party, release confirm, item choice, learn choice, Esc menu, settings, info panel and cursor (registered with
+        /// menu, party, release confirm, item choice, learn choice, Esc menu, settings, key settings (067), info panel and cursor (registered with
         /// <see cref="AppServices.Windows"/> — the full log <see cref="WindowId.Log"/> is P14's); the layers hover tooltip, guide
         /// notices and boss bar; every screen change closes the windows and drops the
         /// queued guides; ShotTour scenes "bag" and "info"; the saved fullscreen choice once (when the app updates by itself).
@@ -24,6 +24,7 @@ namespace SpiritDepths.Runtime.Systems
             ctx.LearnChoice = AddWindow(s, ctx, new LearnChoiceWindow(ctx));
             ctx.EscMenu = AddWindow(s, ctx, new EscMenuWindow(ctx));
             ctx.Settings = AddWindow(s, ctx, new SettingsWindow(ctx));
+            AddWindow(s, ctx, new KeyBindWindow(ctx));   // 067 P-67
             ctx.Info = AddWindow(s, ctx, new InfoPanel(ctx));
             ctx.Cursor = AddWindow(s, ctx, new CursorWindow(ctx));
             ctx.Tooltip = new InfoTooltipLayer(ctx);

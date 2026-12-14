@@ -23,6 +23,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             {
                 WindowId.Bag, WindowId.ItemMenu, WindowId.Party, WindowId.ItemChoice, WindowId.LearnChoice, WindowId.ReleaseConfirm,
                 WindowId.EscMenu, WindowId.Settings, WindowId.Info, WindowId.Cursor,
+                WindowId.KeyBind,   // 067 (P-67): the key settings window
             };
             foreach (WindowId id in p15)
             {
@@ -35,6 +36,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.IsNotNull(ctx.Tooltip);
             Assert.IsNotNull(ctx.Toast);
             Assert.IsNotNull(ctx.BossBar);
+            Assert.IsNotNull(s.Windows.Get(WindowId.KeyBind) as KeyBindWindow, "P-67");
         }
     }
 }

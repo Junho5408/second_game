@@ -1,12 +1,13 @@
 using System.Collections.Generic;
+using SpiritDepths.Runtime.Systems;
 using UnityEngine;
 
 namespace SpiritDepths.Runtime.UI
 {
     /// <summary>
-    /// Pure layout of the P15 windows (pixels, top-left origin), in the style of P14's <see cref="UiLayout"/>: every length is a
-    /// 1280×720 reference length × <see cref="UiLayout.Scale"/> (<see cref="UiLayout.Px"/>), panels are centred and clamped to
-    /// the screen, children are computed from the parent's rounded values.
+    /// Pure layout of the P15 windows (pixels, top-left origin), in the style of P14's <see cref="UiLayout"/>. 067 (P-50): every
+    /// length is whole UI pixels (up) × U, so every rectangle is a multiple of U; panels are centred on the virtual screen and clamped
+    /// to it.
     /// </summary>
     public static class WindowLayout
     {
@@ -60,104 +61,103 @@ namespace SpiritDepths.Runtime.UI
         public const int BagColumns = 4;
 
         /// <summary>
-        /// A centred list window of <paramref name="rows"/> rows (reference row 40, gap 6) under a title (34) and an optional
-        /// description of <paramref name="descLines"/> lines (22 each), with a hint line at the bottom. Width
-        /// <paramref name="refWidth"/> (reference px), clamped to the screen.
+        /// A centred list window of <paramref name="rows"/> rows (20 up, gap 3) under a title (14 up) and an optional description of
+        /// <paramref name="descLines"/> lines (11 up each), with a hint line (13 up) at the bottom, 8 up inside the frame. Width
+        /// <paramref name="refWidth"/> / 2 up (old reference px), clamped to the virtual screen. 067 (P-50): all whole up × U.
         /// </summary>
         public static ListRects List(int width, int height, int rows, int descLines, int refWidth = 560)
         {
-            int inset = Px(16, width, height), titleH = Px(34, width, height), rowH = Px(40, width, height), gap = Px(6, width, height);
-            int descH = descLines > 0 ? descLines * Px(22, width, height) + gap : 0;
-            int hintH = Px(26, width, height);
-            int pw = Mathf.Min(Px(refWidth, width, height), Mathf.Max(1, width - 2 * inset));
+            int u = UiZoom.U(width, height);
+            Vector2Int v = UiZoom.Virtual(width, height);
+            const int inset = 8, titleH = 14, rowH = 20, gap = 3, hintH = 13;
+            int descH = descLines > 0 ? descLines * 11 + gap : 0;
+            int pw = Mathf.Min(Mathf.Max(1, refWidth / 2), Mathf.Max(1, v.x - 2 * inset));
             int ph = inset + titleH + gap + descH + Mathf.Max(0, rows) * (rowH + gap) + hintH + inset;
-            ph = Mathf.Min(ph, Mathf.Max(1, height - 2 * inset));
-            int px = (Mathf.Max(1, width) - pw) / 2, py = (Mathf.Max(1, height) - ph) / 2;
-            var panel = new Rect(px, py, pw, ph);
-            float x = px + inset, w = pw - 2 * inset;
-            var title = new Rect(x, py + inset, w, titleH);
-            float y = title.yMax + gap;
-            var desc = new Rect(x, y, w, Mathf.Max(0, descH - gap));
+            ph = Mathf.Min(ph, Mathf.Max(1, v.y - 2 * inset));
+            int px = (v.x - pw) / 2, py = (v.y - ph) / 2;
+            Rect panel = UiLayout.Up(px, py, pw, ph, u);
+            int x = px + inset, w = pw - 2 * inset;
+            Rect title = UiLayout.Up(x, py + inset, w, titleH, u);
+            int y = py + inset + titleH + gap;
+            Rect desc = UiLayout.Up(x, y, w, Mathf.Max(0, descH - gap), u);
             y += descH;
             var list = new List<Rect>(rows);
-            for (int i = 0; i < rows; i++) list.Add(new Rect(x, y + i * (rowH + gap), w, rowH));
-            var hint = new Rect(x, py + ph - inset - hintH, w, hintH);
+            for (int i = 0; i < rows; i++) list.Add(UiLayout.Up(x, y + i * (rowH + gap), w, rowH, u));
+            Rect hint = UiLayout.Up(x, py + ph - inset - hintH, w, hintH, u);
             return new ListRects(panel, title, desc, list.AsReadOnly(), hint);
         }
 
-        /// <summary>The bag: 4×4 slots of 120×72 (gap 8) under the title, then two detail lines and the hint.</summary>
+        /// <summary>P-56: bag slot size and gap (up).</summary>
+        public const int BagSlotUp = 24, BagGapUp = 1, BagInfoUp = 140;
+
+        /// <summary>
+        /// The bag (P-56): 4×4 slots of 24×24 up, 1 up apart, under the title; the 140 up description panel on the right of the grid;
+        /// the hint line under both. 8 up inside the window frame.
+        /// </summary>
         public static BagRects Bag(int width, int height)
         {
-            int inset = Px(16, width, height), titleH = Px(34, width, height), gap = Px(8, width, height);
-            int cw = Px(120, width, height), ch = Px(72, width, height);
-            int detailH = Px(52, width, height), hintH = Px(26, width, height);
-            int gridW = BagColumns * cw + (BagColumns - 1) * gap, gridH = BagColumns * ch + (BagColumns - 1) * gap;
-            int pw = gridW + 2 * inset, ph = inset + titleH + gap + gridH + gap + detailH + hintH + inset;
-            int px = (Mathf.Max(1, width) - pw) / 2, py = Mathf.Max(0, (Mathf.Max(1, height) - ph) / 2);
-            var panel = new Rect(px, py, pw, ph);
-            var title = new Rect(px + inset, py + inset, gridW, titleH);
-            float gy = title.yMax + gap;
+            int u = UiZoom.U(width, height);
+            Vector2Int v = UiZoom.Virtual(width, height);
+            const int inset = 8, titleH = 14, gap = 4, hintH = 11, side = 6;
+            int grid = BagColumns * BagSlotUp + (BagColumns - 1) * BagGapUp;
+            int pw = inset + grid + side + BagInfoUp + inset;
+            int ph = inset + titleH + gap + grid + gap + hintH + inset;
+            int px = (v.x - pw) / 2, py = Mathf.Max(0, (v.y - ph) / 2);
+            Rect panel = UiLayout.Up(px, py, pw, ph, u);
+            Rect title = UiLayout.Up(px + inset, py + inset, pw - 2 * inset, titleH, u);
+            int gy = py + inset + titleH + gap;
             var slots = new List<Rect>(BagColumns * BagColumns);
             for (int i = 0; i < BagColumns * BagColumns; i++)
             {
                 int row = i / BagColumns, col = i % BagColumns;
-                slots.Add(new Rect(px + inset + col * (cw + gap), gy + row * (ch + gap), cw, ch));
+                slots.Add(UiLayout.Up(px + inset + col * (BagSlotUp + BagGapUp), gy + row * (BagSlotUp + BagGapUp), BagSlotUp, BagSlotUp, u));
             }
-            var detail = new Rect(px + inset, gy + gridH + gap, gridW, detailH);
-            var hint = new Rect(px + inset, detail.yMax, gridW, hintH);
+            Rect detail = UiLayout.Up(px + inset + grid + side, gy, BagInfoUp, grid, u);
+            Rect hint = UiLayout.Up(px + inset, gy + grid + gap, pw - 2 * inset, hintH, u);
             return new BagRects(panel, title, slots.AsReadOnly(), detail, hint);
         }
 
-        /// <summary>The info panel (F-020): right side under the floor/time boxes, above the bottom bar.</summary>
+        /// <summary>The info panel (F-020): right side, left of the P-57 tag column, under the floor / time marks, above the toolbar
+        /// (190 up wide).</summary>
         public static Rect Info(int width, int height)
         {
-            IReadOnlyDictionary<string, Rect> hud = UiLayout.Hud(width, height);
-            int m = Px(8, width, height), pw = Px(380, width, height);
-            Rect time = hud[UiNames.HudTime];
-            Rect bar = hud[UiNames.HudBar];
-            float top = time.yMax + m, bottom = bar.yMin - m;
-            return new Rect(width - m - pw, top, pw, Mathf.Max(Px(120, width, height), bottom - top));
+            int u = UiZoom.U(width, height);
+            Vector2Int v = UiZoom.Virtual(width, height);
+            const int pw = 190;
+            int top = 34, bottom = v.y - 32;
+            return UiLayout.Up(Mathf.Max(0, v.x - 34 - pw), top, pw, Mathf.Max(60, bottom - top), u);
         }
 
         /// <summary>
-        /// The free left column outside <see cref="UiLayout.BoardSafeArea"/> (review 017 R-8): under the experience bar, above
-        /// the HUD log, as wide as the party panel. Panels placed here never cover the board area the camera keeps the hero in,
-        /// so the guide toast and the cursor hint do not take board clicks or hover (F-021 "입력을 막지 않음").
+        /// The P-60 guide toast / cursor hint column (4, 28, 200, H − 134 − 9n) up — click-through (F-021 AC-07): panels here take no
+        /// board click, hover or wheel.
         /// </summary>
-        public static Rect SideColumn(int width, int height)
-        {
-            IReadOnlyDictionary<string, Rect> hud = UiLayout.Hud(width, height);
-            int gap = Px(UiLayout.SafeAreaGap, width, height);
-            Rect party = hud[UiNames.HudParty], exp = hud[UiNames.HudExp], log = hud[UiNames.HudLog];
-            float top = exp.yMax + gap, bottom = log.yMin - gap;
-            return new Rect(party.x, top, party.width, Mathf.Max(0f, bottom - top));
-        }
+        public static Rect SideColumn(int width, int height) => UiLayout.Hud(width, height)[UiNames.HudGuide];
 
-        /// <summary>The guide toast (F-021): top of the side column (<see cref="SideColumn"/>).</summary>
+        /// <summary>The guide toast (F-021): top of the side column, at most 60 up (4 lines × 9 + padding fit in 42).</summary>
         public static Rect Toast(int width, int height)
         {
-            Rect col = SideColumn(width, height);
-            float th = Mathf.Min(Px(150, width, height), col.height * 0.5f);
-            return new Rect(col.x, col.y, col.width, th);
+            int u = UiZoom.U(width, height);
+            RectInt col = UiLayout.HudUp(width, height)[UiNames.HudGuide];
+            return UiLayout.Up(col.x, col.y, col.width, Mathf.Min(60, col.height / 2), u);
         }
 
         /// <summary>The cursor hint (F-022, F-026 throw): in the side column under the toast slot.</summary>
         public static Rect CursorHint(int width, int height)
         {
-            Rect col = SideColumn(width, height);
-            Rect toast = Toast(width, height);
-            float gap = Px(8, width, height);
-            float top = toast.yMax + gap;
-            float hh = Mathf.Min(Px(130, width, height), Mathf.Max(0f, col.yMax - top));
-            return new Rect(col.x, top, col.width, hh);
+            int u = UiZoom.U(width, height);
+            RectInt col = UiLayout.HudUp(width, height)[UiNames.HudGuide];
+            int top = col.y + Mathf.Min(60, col.height / 2) + 4;
+            int hh = Mathf.Min(60, Mathf.Max(0, col.y + col.height - top));
+            return UiLayout.Up(col.x, top, col.width, hh, u);
         }
 
-        /// <summary>The boss phase flash line, under the boss bar slot (shown ≤ 1.5 s, F-018 AC-14).</summary>
+        /// <summary>The boss phase flash line, under the boss bar row (shown ≤ 1.5 s, F-018 AC-14).</summary>
         public static Rect BossPhase(int width, int height)
         {
-            Rect boss = UiLayout.Hud(width, height)[UiNames.HudBoss];
-            int h = Px(26, width, height);
-            return new Rect(boss.x, boss.yMax + Px(2, width, height), boss.width, h);
+            int u = UiZoom.U(width, height);
+            RectInt boss = UiLayout.HudUp(width, height)[UiNames.HudBoss];
+            return UiLayout.Up(boss.x, boss.y + boss.height + 1, boss.width, 12, u);
         }
 
         /// <summary>Two buttons side by side inside <paramref name="row"/> (confirm dialogs).</summary>

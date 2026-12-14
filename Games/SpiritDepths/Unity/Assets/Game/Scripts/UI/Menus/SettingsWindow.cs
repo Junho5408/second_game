@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SpiritDepths.Core.Media;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Runtime.Systems;
 using UnityEngine;
@@ -30,11 +31,17 @@ namespace SpiritDepths.Runtime.UI
         public const string BtnGuides = "btn-set-guides";
         public const string BtnGuidesReset = "btn-set-guides-reset";
         public const string BtnClose = "btn-set-close";
+        /// <summary>067: hold-to-walk (F-027 3), screen effects (보통 / 약하게 / 끄기), grid, and the P-67 key settings.</summary>
+        public const string BtnHoldWalk = "btn-set-hold-walk", BtnScreenFx = "btn-set-screen-fx", BtnGrid = "btn-set-grid", BtnKeys = "btn-set-keys";
         public const string HintName = "settings-hint";
         public const int VolumeStep = 10;
-        public const int RowCount = 7;
+        /// <summary>067 row order: bgm, sfx, speed, hold-to-walk, screen effects, grid, fullscreen, guides, guides reset, key settings, close.</summary>
+        public const int RowBgm = 0, RowSfx = 1, RowSpeed = 2, RowHoldWalk = 3, RowScreenFx = 4, RowGrid = 5, RowFullscreen = 6, RowGuides = 7,
+                         RowGuidesReset = 8, RowKeys = 9, RowClose = 10;
+        public const int RowCount = 11;
 
         private int _selected;
+        private int _u = 1;
         private string _message;
 
         public SettingsWindow(WindowContext ctx) : base(ctx)
@@ -51,7 +58,7 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>Applies the full-screen setting (default <c>Screen.fullScreen = value</c>). Never null.</summary>
         public Action<bool> FullscreenApplier { get; set; }
 
-        /// <summary>The selected row 0..6.</summary>
+        /// <summary>The selected row 0..10 (Row* constants).</summary>
         public int Selected => _selected;
 
         private SessionSettings Current => Ctx.Host?.Profile?.Settings ?? SessionSettings.Default;
@@ -65,7 +72,7 @@ namespace SpiritDepths.Runtime.UI
             _message = null;
         }
 
-        public override bool HandleInput(InputFrame f)
+        protected override bool HandleWindowInput(InputFrame f)
         {
             if (!IsOpen) return false;
             if (f.Pressed.Has(GameKey.Escape))
@@ -88,17 +95,23 @@ namespace SpiritDepths.Runtime.UI
             return true;
         }
 
-        /// <summary>←/→ on a row: volumes ∓/± 10, toggles flip.</summary>
+        /// <summary>←/→ on a row: volumes ∓/± 10, screen effects step, toggles flip.</summary>
         public void Adjust(int row, int dir)
         {
             SessionSettings s = Current;
             switch (row)
             {
-                case 0: Apply(s.WithBasics(Step(s.BgmVolume, dir), s.SfxVolume, s.FastMoves, s.Fullscreen)); break;
-                case 1: Apply(s.WithBasics(s.BgmVolume, Step(s.SfxVolume, dir), s.FastMoves, s.Fullscreen)); break;
-                case 2:
-                case 3:
-                case 4: Press(row); break;   // toggles; ←/→ never reset the guides or close the window (review 017 W-1)
+                case RowBgm: Apply(s.WithBasics(Step(s.BgmVolume, dir), s.SfxVolume, s.FastMoves, s.Fullscreen)); break;
+                case RowSfx:
+                    Apply(s.WithBasics(s.BgmVolume, Step(s.SfxVolume, dir), s.FastMoves, s.Fullscreen));
+                    Ctx.S.Sound?.Play(new SfxCue(UiSounds.Soft, SfxGrade.Ui), 0);   // P-62: a preview at the new volume
+                    break;
+                case RowScreenFx: Apply(s.WithScreenFx(StepFx(s.ScreenFx, dir))); break;
+                case RowSpeed:
+                case RowHoldWalk:
+                case RowGrid:
+                case RowFullscreen:
+                case RowGuides: Press(row); break;   // toggles; ←/→ never reset the guides or close the window (review 017 W-1)
             }
         }
 
@@ -109,21 +122,33 @@ namespace SpiritDepths.Runtime.UI
             GameHost host = Ctx.Host;
             switch (row)
             {
-                case 2: Apply(s.WithBasics(s.BgmVolume, s.SfxVolume, !s.FastMoves, s.Fullscreen)); break;
-                case 3: Apply(s.WithBasics(s.BgmVolume, s.SfxVolume, s.FastMoves, !s.Fullscreen)); break;
-                case 4:
+                case RowSpeed: Apply(s.WithBasics(s.BgmVolume, s.SfxVolume, !s.FastMoves, s.Fullscreen)); break;
+                case RowHoldWalk: Apply(s.WithHoldToWalk(!s.HoldToWalk)); break;
+                case RowScreenFx: Apply(s.WithScreenFx(StepFx(s.ScreenFx, +1))); break;
+                case RowGrid: Apply(s.WithGrid(!s.Grid)); break;
+                case RowFullscreen: Apply(s.WithBasics(s.BgmVolume, s.SfxVolume, s.FastMoves, !s.Fullscreen)); break;
+                case RowGuides:
                     if (host != null) host.SetGuidesEnabled(!host.Profile.GuidesEnabled);
                     _message = null;
                     Changed();
                     break;
-                case 5:
+                case RowGuidesReset:
                     if (host != null) host.ResetGuides();
                     _message = WindowTexts.GuidesWereReset;
                     Changed();
                     break;
-                case 6: Close(); break;
+                case RowKeys: Ctx.S.Windows?.Open(WindowId.KeyBind); break;   // P-67: the key settings (over this window)
+                case RowClose: Close(); break;
             }
         }
+
+        private static ScreenFxLevel StepFx(ScreenFxLevel v, int dir)
+        {
+            int n = ((int)v + (dir >= 0 ? 1 : 2)) % 3;
+            return (ScreenFxLevel)n;
+        }
+
+        private static string FxText(ScreenFxLevel v) => v == ScreenFxLevel.Weak ? WindowTexts.FxWeak : v == ScreenFxLevel.Off ? WindowTexts.FxOff : WindowTexts.FxNormal;
 
         /// <summary>
         /// Applies the saved fullscreen choice once (review 017 W-4: <c>GameApp.ApplySettings</c> applies volumes and move speed
@@ -159,25 +184,34 @@ namespace SpiritDepths.Runtime.UI
             SessionSettings s = Current;
             bool guides = Ctx.Host != null && Ctx.Host.Profile.GuidesEnabled;
             WindowLayout.ListRects r = WindowLayout.List(w, h, RowCount, 0, 600);
+            int u = UiZoom.U(w, h);
+            _u = u;
             items.Add(UiItems.Panel(PanelName, r.Panel, null, UiStyles.Modal));
-            items.Add(UiItems.Label(null, r.Title, WindowTexts.SettingsTitle, UiStyles.SubHeading));
-            int gap = WindowLayout.Px(6, w, h), small = WindowLayout.Px(56, w, h);
-            Volume(items, r.Rows[0], 0, WindowTexts.SettingsBgm, s.BgmVolume, BtnBgmDown, BtnBgmUp, gap, small, enabled);
-            Volume(items, r.Rows[1], 1, WindowTexts.SettingsSfx, s.SfxVolume, BtnSfxDown, BtnSfxUp, gap, small, enabled);
-            Toggle(items, r.Rows[2], 2, WindowTexts.SettingsSpeed, s.FastMoves ? WindowTexts.SpeedFast : WindowTexts.SpeedNormal, BtnSpeed, enabled);
-            Toggle(items, r.Rows[3], 3, WindowTexts.SettingsFullscreen, s.Fullscreen ? WindowTexts.On : WindowTexts.Off, BtnFullscreen, enabled);
-            Toggle(items, r.Rows[4], 4, WindowTexts.SettingsGuides, guides ? WindowTexts.On : WindowTexts.Off, BtnGuides, enabled);
-            items.Add(UiItems.Button(BtnGuidesReset, r.Rows[5], WindowTexts.SettingsGuidesReset, _selected == 5 ? UiStyles.Primary : UiStyles.Default,
-                () => Press(5), enabled).WithSound(UiSounds.Soft));
-            items.Add(UiItems.Button(BtnClose, r.Rows[6], WindowTexts.SettingsClose, _selected == 6 ? UiStyles.Primary : UiStyles.Default,
-                () => Press(6), enabled).WithSound(UiSounds.Soft));
-            items.Add(UiItems.Label(HintName, r.Hint, _message ?? WindowTexts.SettingsHint, UiStyles.Subtle));
+            items.Add(UiItems.Label(null, r.Title, WindowTexts.SettingsTitle, UiStyles.Title));
+            int gap = 3 * u, small = 20 * u;
+            Volume(items, r.Rows[RowBgm], RowBgm, WindowTexts.SettingsBgm, s.BgmVolume, BtnBgmDown, BtnBgmUp, gap, small, enabled);
+            Volume(items, r.Rows[RowSfx], RowSfx, WindowTexts.SettingsSfx, s.SfxVolume, BtnSfxDown, BtnSfxUp, gap, small, enabled);
+            Toggle(items, r.Rows[RowSpeed], RowSpeed, WindowTexts.SettingsSpeed, s.FastMoves ? WindowTexts.SpeedFast : WindowTexts.SpeedNormal, BtnSpeed, enabled);
+            Toggle(items, r.Rows[RowHoldWalk], RowHoldWalk, WindowTexts.SettingsHoldWalk, s.HoldToWalk ? WindowTexts.On : WindowTexts.Off, BtnHoldWalk, enabled);
+            Toggle(items, r.Rows[RowScreenFx], RowScreenFx, WindowTexts.SettingsScreenFx, FxText(s.ScreenFx), BtnScreenFx, enabled);
+            Toggle(items, r.Rows[RowGrid], RowGrid, WindowTexts.SettingsGrid, s.Grid ? WindowTexts.On : WindowTexts.Off, BtnGrid, enabled);
+            Toggle(items, r.Rows[RowFullscreen], RowFullscreen, WindowTexts.SettingsFullscreen, s.Fullscreen ? WindowTexts.On : WindowTexts.Off, BtnFullscreen, enabled);
+            Toggle(items, r.Rows[RowGuides], RowGuides, WindowTexts.SettingsGuides, guides ? WindowTexts.On : WindowTexts.Off, BtnGuides, enabled);
+            items.Add(UiItems.Button(BtnGuidesReset, r.Rows[RowGuidesReset], WindowTexts.SettingsGuidesReset, Sel(RowGuidesReset),
+                () => Press(RowGuidesReset), enabled).WithSound(UiSounds.Soft));
+            items.Add(UiItems.Button(BtnKeys, r.Rows[RowKeys], WindowTexts.SettingsKeys, Sel(RowKeys), () => Press(RowKeys), enabled && Ctx.S.Windows != null &&
+                Ctx.S.Windows.IsRegistered(WindowId.KeyBind)).WithSound(UiSounds.Soft));
+            items.Add(UiItems.Button(BtnClose, r.Rows[RowClose], WindowTexts.SettingsClose, Sel(RowClose), () => Press(RowClose), enabled).WithSound(UiSounds.Soft));
+            items.Add(UiItems.Label(HintName, r.Hint, _message ?? WindowTexts.SettingsHint, UiStyles.Dim));
         }
+
+        /// <summary>The selected row's button looks pressed (P-51 button-down piece) — the keyboard selection.</summary>
+        private int Sel(int row) => _selected == row ? UiStyles.ButtonDown : UiStyles.Default;
 
         private void Volume(List<UiItem> items, Rect row, int index, string label, int value, string down, string up, int gap, int small, bool enabled)
         {
             float labelW = row.width - 2 * small - 2 * gap - small * 1.5f;
-            items.Add(UiItems.Label(null, new Rect(row.x, row.y, labelW, row.height), label, index == _selected ? UiStyles.Warning : UiStyles.Body));
+            items.Add(UiItems.Label(null, new Rect(row.x, row.y, labelW, row.height), label, index == _selected ? UiStyles.Title : UiStyles.Body));
             float x = row.x + labelW + gap;
             items.Add(UiItems.Button(down, new Rect(x, row.y, small, row.height), "−", UiStyles.Default, () => Adjust(index, -1), enabled && value > 0).WithSound(UiSounds.Soft));
             x += small + gap;
@@ -189,8 +223,8 @@ namespace SpiritDepths.Runtime.UI
 
         private void Toggle(List<UiItem> items, Rect row, int index, string label, string value, string name, bool enabled)
         {
-            float labelW = row.width * 0.55f;
-            items.Add(UiItems.Label(null, new Rect(row.x, row.y, labelW, row.height), label, index == _selected ? UiStyles.Warning : UiStyles.Body));
+            float labelW = Mathf.Round(row.width * 0.55f / _u) * _u;
+            items.Add(UiItems.Label(null, new Rect(row.x, row.y, labelW, row.height), label, index == _selected ? UiStyles.Title : UiStyles.Body));
             items.Add(UiItems.Button(name, new Rect(row.x + labelW, row.y, row.width - labelW, row.height), value, UiStyles.Default,
                 () => Press(index), enabled).WithSound(UiSounds.Soft));
         }

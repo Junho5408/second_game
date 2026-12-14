@@ -92,6 +92,11 @@ namespace SpiritDepths.Runtime.UI
 
         public override bool IsModal => Mode != CursorMode.None;
 
+        /// <summary>067: the aiming cursor takes board clicks — no outside-click Esc, no scrim (P-51 is for windows).</summary>
+        protected override bool OutsideClickIsEsc => false;
+
+        protected override bool DimsBehind => false;
+
         public override bool Visible => Mode != CursorMode.None && Ctx.AwaitingCommand;
 
         /// <summary>Aim: move slot 1..3; Throw / Ribbon: bag slot; otherwise −1.</summary>
@@ -235,7 +240,7 @@ namespace SpiritDepths.Runtime.UI
 
         // ------------------------------------------------------------------ input
 
-        public override bool HandleInput(InputFrame f)
+        protected override bool HandleWindowInput(InputFrame f)
         {
             KeyMap keys = Keys;
             if (Mode == CursorMode.None)

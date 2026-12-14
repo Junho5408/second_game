@@ -106,6 +106,69 @@ namespace SpiritDepths.Runtime.UI
             return s;
         }
 
+        // ---- 067 (P-53, P-57, P-60, P-61): CONTENT §16.7 tooltip / tag lines — the keys bound now (F-027 5) ----
+        public const string TipWait = "기다리기 ({키:기다리기/발밑 줍기}) · 길게: 쉬기", TipRest = "쉬기 ({키:쉬기})", TipSearch = "찾기 ({키:찾기})",
+                            TipBag = "가방 ({키:가방})", TipMenu = "메뉴 (Esc)", TipParty = "파티 ({키:파티 창})", TipLog = "로그 ({키:로그})",
+                            TipStairs = "내려가기 ({키:내려가기})", TipResume = "이어 가기 ({키:이어 가기})", BusyText = "아무 키: 멈추기";
+
+        /// <summary>The toolbar button's §16.7 tooltip with the bound keys.</summary>
+        public static string ToolTip(string buttonName, KeyMap keys)
+        {
+            keys = keys ?? KeyMap.Default();
+            switch (buttonName)
+            {
+                case UiNames.HudBtnWait: return keys.Format(TipWait);
+                case UiNames.HudBtnRest: return keys.Format(TipRest);
+                case UiNames.HudBtnSearch: return keys.Format(TipSearch);
+                case UiNames.HudBtnBag: return keys.Format(TipBag);
+                case UiNames.HudBtnMenu: return TipMenu;
+                default: return null;
+            }
+        }
+
+        /// <summary>"{기술 이름} ({키:기술 n}) · 우클릭: 정보"; empty slot → null.</summary>
+        public static string MoveTip(World w, Creature hero, int slot, KeyMap keys)
+        {
+            string id = MoveId(hero, slot);
+            if (id == null || !w.Content.TryGetMove(id, out MoveDef m)) return null;
+            return (keys ?? KeyMap.Default()).Format(m.Name + " ({키:기술 " + Num(slot) + "}) · 우클릭: 정보");
+        }
+
+        /// <summary>The skill info panel (P-53: power, range, cooldown — moved out of the slot).</summary>
+        public static string MoveInfo(World w, Creature hero, int slot)
+        {
+            string id = MoveId(hero, slot);
+            if (id == null || !w.Content.TryGetMove(id, out MoveDef m)) return null;
+            string s = m.Name + "\n위력 " + Num(m.Power) + " · 거리 " + Num(m.Range);
+            int wait = CooldownTurns(w, hero, id);
+            return wait > 0 ? s + "\n재사용까지 " + Num(wait) + "턴" : s;
+        }
+
+        public static string DangerTip(int n, KeyMap keys) => (keys ?? KeyMap.Default()).Format("보이는 적 " + Num(n) + " ({키:공격 대상 바꾸기})");
+
+        public static string AttackTip(string name, KeyMap keys) => (keys ?? KeyMap.Default()).Format("공격: " + name + " ({키:다가가 공격})");
+
+        public static string LootTip(string name, KeyMap keys) => (keys ?? KeyMap.Default()).Format("줍기: " + name + " ({키:줍기})");
+
+        /// <summary>P-60 floor mark tooltip "{지역 이름} {N}층" (no region → "{N}층").</summary>
+        public static string FloorTip(World w)
+        {
+            FloorState f = w.Floor;
+            if (f == null) return null;
+            string region = f.RegionId != null && w.Content.TryGetRegion(f.RegionId, out RegionDef r) ? r.Name : null;
+            return region != null ? region + " " + Num(f.Number) + "층" : Num(f.Number) + "층";
+        }
+
+        /// <summary>P-55 status tooltip: the name, then "남은 n턴" or "남은 행동 n번" (unknown remaining → the name only).</summary>
+        public static string StatusTip(string name, int remaining, bool countsActions)
+        {
+            if (remaining <= 0) return name;
+            return name + "\n" + (countsActions ? "남은 행동 " + Num(remaining) + "번" : "남은 " + Num(remaining) + "턴");
+        }
+
+        /// <summary>The time as the HUD pixel number (P-52): "12.5".</summary>
+        public static string TimeNumber(World w) => w.Now.ToString();
+
         public static string TimeText(World w) => "시각 " + w.Now;
 
         /// <summary>

@@ -132,7 +132,9 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             UiItem found = null;
             foreach (UiItem it in app.Services.Ui.Items)
             {
-                if (it != null && it.Visible && it.Kind == UiItemKind.Icon && cell.Rect.Contains(it.Rect.center)) found = it;
+                // 067 (P-56): the count is a pixel-number Icon in the slot's corner — not the item picture.
+                if (it != null && it.Visible && it.Kind == UiItemKind.Icon && it.Name != BagWindow.CountName(slot) && cell.Rect.Contains(it.Rect.center))
+                    found = it;
             }
             return found;
         }

@@ -74,18 +74,36 @@ namespace SpiritDepths.Runtime.UI
                 _text = text;
                 _rect = r;
                 _items.Clear();
-                // Labels only (review 017 R-8): a Label is not hit by UiRoot.HitTest, so the tooltip never takes the board's
-                // hover or clicks even when it is clamped over the mouse. A 1 px shadow copy keeps it readable on any tile.
-                _items.Add(UiItems.Label(null, r, text, UiStyles.BarTextShadow));
-                _items.Add(UiItems.Label(Name, r, text, UiStyles.BarText));
+                // 067 (P-53): the toast chrome and the tooltip fade. Click-through (review 017 R-8): the tooltip never takes the board's
+                // hover or clicks even when it is clamped over the mouse.
+                UiItem back = UiItems.Panel(null, r, null, UiStyles.Toast);
+                back.ClickThrough = true;
+                _items.Add(back);
+                int u = UiZoom.U(screenWidth, screenHeight);
+                UiItem label = UiItems.Label(Name, new Rect(r.x + 3 * u, r.y, r.width - 6 * u, r.height), text, UiStyles.Small);
+                label.ClickThrough = true;
+                _items.Add(label);
             }
-            UiItems.AddAll(into, _items);
+            // P-53 fade 0 → 1 over 0.10 s from the delay; the items exist from the delay's frame on (alpha 0 there, F-020 AC-05).
+            float alpha = Mathf.Clamp01((now - _since - Delay) / TooltipLayer.Fade);
+            if (alpha >= 1f)
+            {
+                UiItems.AddAll(into, _items);
+                return;
+            }
+            foreach (UiItem i in _items)
+            {
+                UiItem copy = i.Copy();
+                copy.Alpha *= alpha;
+                into.Add(copy);
+            }
         }
 
         /// <summary>Right of and above the cell on screen (clamped); no camera → top-left of the board area.</summary>
         private Rect Place(Pos cell, int w, int h)
         {
-            int tw = WindowLayout.Px(240, w, h), th = WindowLayout.Px(30, w, h), off = WindowLayout.Px(12, w, h);
+            int u = UiZoom.U(w, h);
+            int tw = 120 * u, th = 15 * u, off = 6 * u;
             Camera cam = _ctx.S.Board != null ? _ctx.S.Board.ViewCamera : null;
             Vector2 p;
             if (cam != null)
@@ -99,7 +117,7 @@ namespace SpiritDepths.Runtime.UI
                 p = new Vector2(safe.x, safe.y);
             }
             float x = Mathf.Clamp(p.x, 0f, Mathf.Max(0f, w - tw)), y = Mathf.Clamp(p.y, 0f, Mathf.Max(0f, h - th));
-            return new Rect(Mathf.Round(x), Mathf.Round(y), tw, th);
+            return new Rect(Mathf.Round(x / u) * u, Mathf.Round(y / u) * u, tw, th);
         }
 
         private Pos? DefaultHover()

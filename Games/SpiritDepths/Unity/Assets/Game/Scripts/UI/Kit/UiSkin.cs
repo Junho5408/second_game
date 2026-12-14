@@ -5,20 +5,23 @@ using UnityEngine;
 namespace SpiritDepths.Runtime.UI
 {
     /// <summary>
-    /// The code-built IMGUI skin (AD-32, IC-18 <see cref="IUiSkin"/>): <see cref="UiStyles"/> numbers → GUIStyles with generated
-    /// textures (<see cref="UiPalette"/>; 4×4 with a 1 px border, 9-slice border 1, point filter). Built without <c>GUI.skin</c>
-    /// (like Origami's WorkshopSkin), so <see cref="Get"/> also works outside OnGUI — the tests call it directly.
+    /// The code-built IMGUI skin (AD-32, IC-18 <see cref="IUiSkin"/>), 067 (P-51, P-52): <see cref="UiStyles"/> numbers → GUIStyles
+    /// whose backgrounds are the <see cref="UiChrome"/> pieces upscaled ×U (nearest, point filter) with a 9-slice border of the piece
+    /// border × U — the same pixels <see cref="NineSlice.Compose"/> computes. Built without <c>GUI.skin</c>, so <see cref="Get"/> also
+    /// works outside OnGUI — the tests call it directly.
+    /// <para>U comes from <c>fontSize</c>: UiRoot passes the P-52 body size 8 up × U (<see cref="UiZoom.FontPx"/>), so U =
+    /// max(1, fontSize / 8). Every style then has its fixed size: body 8 up, small 7 up (8 at U = 1), title 10 up, banner 16 up
+    /// (<see cref="FontOf"/>); no bold, no fractional multipliers.</para>
     /// <para>Lifetime (CODING_CONVENTION §3): textures and styles are created on the first <see cref="Get"/> and cached in this
     /// instance (key = kind, style, font size; a different font clears the style cache); <see cref="Release"/> destroys the
-    /// textures and empties both caches (UiRoot calls it on OnDestroy and when the skin is replaced). After a release the next
-    /// <see cref="Get"/> builds again. No static state.</para>
-    /// <para>Font sizes: <c>fontSize</c> is UiRoot's already scaled size (W3-02); styles apply only their own multipliers.</para>
+    /// textures and empties both caches. After a release the next <see cref="Get"/> builds again. No static state.</para>
     /// </summary>
     public sealed class UiSkin : IUiSkin
     {
         private readonly Dictionary<int, GUIStyle> _styles = new Dictionary<int, GUIStyle>();
         private readonly Dictionary<string, Texture2D> _textures = new Dictionary<string, Texture2D>(System.StringComparer.Ordinal);
         private Font _font;
+        private int _u = 1;
 
         /// <summary>Textures created and not yet released (tests).</summary>
         public int TextureCount => _textures.Count;
@@ -29,6 +32,37 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>Times <see cref="Release"/> ran (tests).</summary>
         public int Releases { get; private set; }
 
+        /// <summary>The P-52 text size class of a style (kind + style number).</summary>
+        public static UiFont FontOf(UiItemKind kind, int style)
+        {
+            switch (kind)
+            {
+                case UiItemKind.Label:
+                    switch (style)
+                    {
+                        case UiStyles.Heading: case UiStyles.Banner: return UiFont.Banner;
+                        case UiStyles.SubHeading: case UiStyles.Title: return UiFont.Title;
+                        case UiStyles.Subtle: case UiStyles.BarText: case UiStyles.BarTextShadow: case UiStyles.Small: case UiStyles.SmallRight:
+                        case UiStyles.LogBody: case UiStyles.Dim: case UiStyles.SmallBody: case UiStyles.SmallCentered:
+                            return UiFont.Small;
+                        default: return UiFont.Body;
+                    }
+                case UiItemKind.Panel:
+                    switch (style)
+                    {
+                        case UiStyles.Sheet: case UiStyles.Toast: case UiStyles.CardEmpty: return UiFont.Small;
+                        default: return UiFont.Body;
+                    }
+                case UiItemKind.Button:
+                    switch (style)
+                    {
+                        case UiStyles.Log: case UiStyles.Move: case UiStyles.KeyCell: return UiFont.Small;
+                        default: return UiFont.Body;
+                    }
+                default: return UiFont.Small;
+            }
+        }
+
         public GUIStyle Get(UiItemKind kind, int style, Font font, int fontSize)
         {
             if (kind == UiItemKind.Icon) return null;
@@ -38,10 +72,11 @@ namespace SpiritDepths.Runtime.UI
                 _styles.Clear();
                 _font = f;
             }
-            int size = Mathf.Clamp(fontSize, 6, 200);
+            int size = Mathf.Clamp(fontSize, 6, 400);
             int key = ((int)kind * 100 + Mathf.Clamp(style, 0, 99)) * 1000 + size;
             if (_styles.TryGetValue(key, out GUIStyle cached)) return cached;
-            GUIStyle made = Make(kind, style, size);
+            _u = Mathf.Max(1, size / 8);
+            GUIStyle made = Make(kind, style);
             _styles[key] = made;
             return made;
         }
@@ -58,196 +93,227 @@ namespace SpiritDepths.Runtime.UI
             Releases++;
         }
 
-        /// <summary>The generated texture with that name (tests); none → null.</summary>
+        /// <summary>The generated texture with that name (tests); none → null. Chrome textures are named "&lt;piece&gt;[-hover][-tint]@U".</summary>
         public Texture2D TextureNamed(string name) => name != null && _textures.TryGetValue(name, out Texture2D t) ? t : null;
 
         // ------------------------------------------------------------------ styles
 
-        private GUIStyle Make(UiItemKind kind, int style, int fs)
+        private GUIStyle Make(UiItemKind kind, int style)
         {
             switch (kind)
             {
-                case UiItemKind.Panel: return PanelStyle(style, fs);
-                case UiItemKind.Label: return LabelStyle(style, fs);
-                case UiItemKind.Button: return ButtonStyle(style, fs);
-                case UiItemKind.Bar: return BarStyle(style, fs);
+                case UiItemKind.Panel: return PanelStyle(style);
+                case UiItemKind.Label: return LabelStyle(style);
+                case UiItemKind.Button: return ButtonStyle(style);
+                case UiItemKind.Bar: return BarStyle(style);
                 default: return null;
             }
         }
 
-        private GUIStyle PanelStyle(int style, int fs)
+        private int Px(UiItemKind kind, int style) => UiZoom.FontPx(FontOf(kind, style), _u);
+
+        private int Up(int up) => up * _u;
+
+        private GUIStyle PanelStyle(int style)
         {
+            int fs = Px(UiItemKind.Panel, style);
             switch (style)
             {
                 case UiStyles.Backdrop: return Plain(fs, Solid("backdrop", UiPalette.Backdrop), TextAnchor.MiddleCenter);
                 case UiStyles.Veil: return Plain(fs, Solid("veil", UiPalette.Veil), TextAnchor.MiddleCenter);
+                case UiStyles.Scrim: return Plain(fs, Solid("scrim", UiPalette.Scrim), TextAnchor.MiddleCenter);
+                case UiStyles.Shadow: return Plain(fs, Solid("shadow", UiPalette.Scrim), TextAnchor.MiddleCenter);
+                case UiStyles.Clear: return Plain(fs, null, TextAnchor.UpperLeft);
                 case UiStyles.Card:
                 {
-                    GUIStyle s = Base(fs, UiPalette.Text, TextAnchor.UpperLeft, Bordered("card", UiPalette.Card, UiPalette.CardBorder));
-                    s.padding = new RectOffset(Mathf.RoundToInt(fs * 3.9f), 6, 3, 3);
-                    s.wordWrap = false;
+                    GUIStyle s = Chrome(fs, UiPalette.BodyText, TextAnchor.UpperLeft, ChromePiece.Window);
+                    s.padding = new RectOffset(Up(26), Up(3), Up(3), Up(3));
                     return s;
                 }
                 case UiStyles.CardEmpty:
-                    return Base(Scaled(fs, 0.85f), UiPalette.TextDim, TextAnchor.MiddleCenter, Bordered("card-empty", UiPalette.Panel, UiPalette.PanelBorder));
+                    return Chrome(fs, UiPalette.DimText, TextAnchor.MiddleCenter, ChromePiece.Window);
                 case UiStyles.Modal:
                 {
-                    GUIStyle s = Base(fs, UiPalette.Text, TextAnchor.UpperCenter, Bordered("modal", UiPalette.ModalFill, UiPalette.Gold));
-                    s.padding = new RectOffset(18, 18, 16, 16);
+                    GUIStyle s = Chrome(fs, UiPalette.BodyText, TextAnchor.UpperCenter, ChromePiece.Window);
+                    s.padding = new RectOffset(Up(8), Up(8), Up(8), Up(8));
                     s.wordWrap = true;
                     return s;
                 }
-                case UiStyles.Info: return Base(fs, UiPalette.Text, TextAnchor.MiddleCenter, Bordered("panel", UiPalette.Panel, UiPalette.PanelBorder));
+                case UiStyles.Info: return Chrome(fs, UiPalette.BodyText, TextAnchor.MiddleCenter, ChromePiece.Window);
                 case UiStyles.Sheet:
                 {
-                    GUIStyle s = Base(Scaled(fs, 0.9f), UiPalette.Text, TextAnchor.UpperLeft, Bordered("panel", UiPalette.Panel, UiPalette.PanelBorder));
-                    s.padding = new RectOffset(14, 14, 10, 10);
+                    GUIStyle s = Chrome(fs, UiPalette.BodyText, TextAnchor.UpperLeft, ChromePiece.Window);
+                    s.padding = new RectOffset(Up(7), Up(7), Up(6), Up(6));
                     s.wordWrap = true;
                     return s;
                 }
+                case UiStyles.Slot: return Chrome(fs, UiPalette.BodyText, TextAnchor.MiddleCenter, ChromePiece.Slot);
+                case UiStyles.SlotSelected: return Chrome(fs, UiPalette.BodyText, TextAnchor.MiddleCenter, ChromePiece.Slot, true);
+                case UiStyles.Toast:
+                {
+                    GUIStyle s = Chrome(fs, UiPalette.BodyText, TextAnchor.UpperLeft, ChromePiece.Toast);
+                    s.padding = new RectOffset(Up(3), Up(3), Up(3), Up(3));
+                    s.wordWrap = true;
+                    return s;
+                }
+                case UiStyles.TagDanger: return Chrome(fs, UiPalette.BodyText, TextAnchor.MiddleCenter, ChromePiece.Tag, false, UiPalette.TagDanger);
+                case UiStyles.TagAttack: return Chrome(fs, UiPalette.BodyText, TextAnchor.MiddleCenter, ChromePiece.Tag, false, UiPalette.TagAttack);
+                case UiStyles.TagLoot: return Chrome(fs, UiPalette.BodyText, TextAnchor.MiddleCenter, ChromePiece.Tag, false, UiPalette.TagLoot);
+                case UiStyles.TagStairs: return Chrome(fs, UiPalette.BodyText, TextAnchor.MiddleCenter, ChromePiece.Tag, false, UiPalette.TagStairs);
+                case UiStyles.TagResume: return Chrome(fs, UiPalette.BodyText, TextAnchor.MiddleCenter, ChromePiece.Tag, false, UiPalette.TagResume);
                 case UiStyles.FillHp: return Plain(fs, Solid("fill-hp", UiPalette.FillHp), TextAnchor.MiddleCenter);
                 case UiStyles.FillHpLow: return Plain(fs, Solid("fill-hp-low", UiPalette.FillHpLow), TextAnchor.MiddleCenter);
                 case UiStyles.FillLight: return Plain(fs, Solid("fill-light", UiPalette.FillLight), TextAnchor.MiddleCenter);
                 case UiStyles.FillLightDim: return Plain(fs, Solid("fill-light-dim", UiPalette.FillLightDim), TextAnchor.MiddleCenter);
                 case UiStyles.FillExp: return Plain(fs, Solid("fill-exp", UiPalette.FillExp), TextAnchor.MiddleCenter);
                 case UiStyles.FillDanger: return Plain(fs, Solid("fill-danger", UiPalette.FillDanger), TextAnchor.MiddleCenter);
-                default: return Base(fs, UiPalette.Text, TextAnchor.UpperLeft, Bordered("panel", UiPalette.Panel, UiPalette.PanelBorder));
+                default: return Chrome(fs, UiPalette.BodyText, TextAnchor.UpperLeft, ChromePiece.Window);
             }
         }
 
-        private GUIStyle LabelStyle(int style, int fs)
+        private GUIStyle LabelStyle(int style)
         {
+            int fs = Px(UiItemKind.Label, style);
             switch (style)
             {
-                case UiStyles.Heading:
+                case UiStyles.Heading: case UiStyles.Banner: return Base(fs, UiPalette.TitleText, TextAnchor.MiddleCenter, null);
+                case UiStyles.SubHeading: return Base(fs, UiPalette.TitleText, TextAnchor.MiddleCenter, null);
+                case UiStyles.Title: return Base(fs, UiPalette.TitleText, TextAnchor.UpperLeft, null);
+                case UiStyles.Subtle: return Base(fs, UiPalette.DimText, TextAnchor.MiddleCenter, null);
+                case UiStyles.Dim:
                 {
-                    GUIStyle s = Base(Scaled(fs, 2.2f), UiPalette.Gold, TextAnchor.MiddleCenter, null);
-                    s.fontStyle = FontStyle.Bold;
-                    return s;
-                }
-                case UiStyles.SubHeading: return Base(Scaled(fs, 1.25f), UiPalette.Gold, TextAnchor.MiddleCenter, null);
-                case UiStyles.Subtle: return Base(Scaled(fs, 0.85f), UiPalette.TextSubtle, TextAnchor.MiddleCenter, null);
-                case UiStyles.Centered:
-                {
-                    GUIStyle s = Base(fs, UiPalette.Text, TextAnchor.MiddleCenter, null);
+                    GUIStyle s = Base(fs, UiPalette.DimText, TextAnchor.MiddleLeft, null);
                     s.wordWrap = true;
                     return s;
                 }
+                case UiStyles.Centered:
+                {
+                    GUIStyle s = Base(fs, UiPalette.BodyText, TextAnchor.MiddleCenter, null);
+                    s.wordWrap = true;
+                    return s;
+                }
+                case UiStyles.SmallCentered: return Base(fs, UiPalette.BodyText, TextAnchor.MiddleCenter, null);
                 case UiStyles.BarText:
                 {
-                    GUIStyle s = Base(Scaled(fs, 0.78f), UiPalette.BarText, TextAnchor.MiddleCenter, null);
-                    s.padding = new RectOffset(2, 2, 0, 0);
-                    s.fontStyle = FontStyle.Bold;
+                    GUIStyle s = Base(fs, UiPalette.BarText, TextAnchor.MiddleCenter, null);
+                    s.padding = new RectOffset(Up(1), Up(1), 0, 0);
                     return s;
                 }
                 case UiStyles.BarTextShadow:
                 {
-                    // Same text as BarText, its content rectangle moved 1 px right and 1 px down (padding 3/1, 2/0 instead of 2/2, 0/0).
-                    GUIStyle s = Base(Scaled(fs, 0.78f), UiPalette.BarTextShadow, TextAnchor.MiddleCenter, null);
-                    s.padding = new RectOffset(3, 1, 2, 0);
-                    s.fontStyle = FontStyle.Bold;
+                    // Same text as BarText, its content rectangle moved 1 up right and down.
+                    GUIStyle s = Base(fs, UiPalette.BarTextShadow, TextAnchor.MiddleCenter, null);
+                    s.padding = new RectOffset(Up(2), 0, Up(1) * 2, 0);
                     return s;
                 }
-                case UiStyles.Body:
+                case UiStyles.Body: case UiStyles.SmallBody:
                 {
-                    GUIStyle s = Base(fs, UiPalette.Text, TextAnchor.UpperLeft, null);
+                    GUIStyle s = Base(fs, UiPalette.BodyText, TextAnchor.UpperLeft, null);
                     s.wordWrap = true;
                     return s;
                 }
                 case UiStyles.Warning:
                 {
-                    GUIStyle s = Base(fs, UiPalette.TextWarning, TextAnchor.MiddleCenter, null);
+                    GUIStyle s = Base(fs, UiPalette.WarnText, TextAnchor.MiddleCenter, null);
                     s.wordWrap = true;
                     return s;
                 }
                 case UiStyles.LogBody:
                 {
-                    GUIStyle s = Base(fs, UiPalette.Text, TextAnchor.LowerLeft, null);
-                    s.padding = new RectOffset(4, 4, UiLayout.LogBodyPadding, UiLayout.LogBodyPadding);
-                    s.wordWrap = false;
+                    GUIStyle s = Base(fs, UiPalette.BodyText, TextAnchor.LowerLeft, null);
+                    s.padding = new RectOffset(Up(2), Up(2), UiLayout.LogBodyPadding, UiLayout.LogBodyPadding);
                     return s;
                 }
-                case UiStyles.Small:
-                {
-                    GUIStyle s = Base(Scaled(fs, 0.78f), UiPalette.TextSubtle, TextAnchor.MiddleLeft, null);
-                    s.padding = new RectOffset(2, 2, 0, 0);
-                    return s;
-                }
-                case UiStyles.SmallRight:
-                {
-                    GUIStyle s = Base(Scaled(fs, 0.78f), UiPalette.TextSubtle, TextAnchor.MiddleRight, null);
-                    s.padding = new RectOffset(2, 2, 0, 0);
-                    return s;
-                }
-                default: return Base(fs, UiPalette.Text, TextAnchor.MiddleLeft, null);
+                case UiStyles.Small: return Base(fs, UiPalette.BodyText, TextAnchor.MiddleLeft, null);
+                case UiStyles.SmallRight: return Base(fs, UiPalette.DimText, TextAnchor.MiddleRight, null);
+                default: return Base(fs, UiPalette.BodyText, TextAnchor.MiddleLeft, null);
             }
         }
 
-        private GUIStyle ButtonStyle(int style, int fs)
+        private GUIStyle ButtonStyle(int style)
         {
+            int fs = Px(UiItemKind.Button, style);
             switch (style)
             {
-                case UiStyles.Primary:
-                {
-                    GUIStyle s = Interactive(Scaled(fs, 1.12f), TextAnchor.MiddleCenter, "primary", UiPalette.PrimaryFill, UiPalette.PrimaryHover, UiPalette.Gold);
-                    s.fontStyle = FontStyle.Bold;
-                    return s;
-                }
                 case UiStyles.Move:
                 {
-                    GUIStyle s = Interactive(Scaled(fs, 0.82f), TextAnchor.UpperLeft, "button", UiPalette.Button, UiPalette.ButtonHover, UiPalette.ButtonBorder);
-                    s.padding = new RectOffset(Mathf.RoundToInt(fs * 1.6f), 4, 3, 2);
-                    s.wordWrap = false;
+                    GUIStyle s = Interactive(fs, TextAnchor.UpperLeft, ChromePiece.Slot);
+                    s.padding = new RectOffset(Up(2), Up(1), Up(1), Up(1));
                     return s;
                 }
-                case UiStyles.Portrait:
-                    return Interactive(fs, TextAnchor.MiddleCenter, "portrait", UiPalette.Track, UiPalette.ButtonActive, UiPalette.PanelBorder);
+                case UiStyles.Portrait: return Interactive(fs, TextAnchor.MiddleCenter, ChromePiece.Slot);
                 case UiStyles.Log:
                 {
-                    GUIStyle s = Interactive(Scaled(fs, 0.88f), TextAnchor.UpperLeft, "log", UiPalette.LogFill, UiPalette.LogHover, UiPalette.LogBorder);
-                    s.padding = new RectOffset(8, 8, 5, 5);
-                    s.wordWrap = false;
-                    s.hover.textColor = UiPalette.Text;
-                    s.active.textColor = UiPalette.Text;
+                    // P-60: no box — the log's pixels without text are the board's (AC-03), also on hover.
+                    GUIStyle s = Base(fs, UiPalette.BodyText, TextAnchor.UpperLeft, null);
+                    s.padding = new RectOffset(0, 0, 0, 0);
                     return s;
                 }
-                case UiStyles.BarButton:
+                case UiStyles.Tool: return Interactive(fs, TextAnchor.MiddleCenter, ChromePiece.Button);
+                case UiStyles.SlotButton: return Interactive(fs, TextAnchor.MiddleCenter, ChromePiece.Slot);
+                case UiStyles.SlotButtonSelected:
                 {
-                    GUIStyle s = Interactive(fs, TextAnchor.MiddleCenter, "button", UiPalette.Button, UiPalette.ButtonHover, UiPalette.ButtonBorder);
-                    s.padding = new RectOffset(UiStyles.BarButtonPadding, UiStyles.BarButtonPadding, 4, 4);
-                    s.wordWrap = false;
+                    GUIStyle s = Interactive(fs, TextAnchor.MiddleCenter, ChromePiece.Slot);
+                    s.normal.background = Piece(ChromePiece.Slot, true, null);
                     return s;
                 }
-                default: return Interactive(fs, TextAnchor.MiddleCenter, "button", UiPalette.Button, UiPalette.ButtonHover, UiPalette.ButtonBorder);
+                case UiStyles.KeyCell: return Interactive(fs, TextAnchor.MiddleCenter, ChromePiece.Slot);
+                case UiStyles.ClearButton:
+                {
+                    GUIStyle s = Base(fs, UiPalette.BodyText, TextAnchor.MiddleCenter, null);
+                    s.padding = new RectOffset(0, 0, 0, 0);
+                    return s;
+                }
+                case UiStyles.ButtonDown:
+                {
+                    GUIStyle s = Interactive(fs, TextAnchor.MiddleCenter, ChromePiece.ButtonDown);
+                    s.contentOffset = new Vector2(0f, Up(1));
+                    return s;
+                }
+                default:
+                {
+                    GUIStyle s = Interactive(fs, TextAnchor.MiddleCenter, ChromePiece.Button);
+                    if (style == UiStyles.BarButton) s.padding = new RectOffset(Up(2), Up(2), Up(1), Up(1));
+                    return s;
+                }
             }
         }
 
-        private GUIStyle BarStyle(int style, int fs)
+        private GUIStyle BarStyle(int style)
         {
-            if (style == UiStyles.BarFrameDanger)
-                return Plain(fs, Bordered("track-danger", UiPalette.TrackDanger, UiPalette.Danger), TextAnchor.MiddleCenter);
-            return Plain(fs, Bordered("track", UiPalette.Track, UiPalette.PanelBorder), TextAnchor.MiddleCenter);
+            int fs = Px(UiItemKind.Bar, style);
+            GUIStyle s = Chrome(fs, UiPalette.BodyText, TextAnchor.MiddleCenter, ChromePiece.Bar);
+            if (style == UiStyles.BarFrameDanger) s.normal.background = Piece(ChromePiece.Bar, false, new Color32(0xFF, 0x6B, 0x5A, 0xFF));
+            s.padding = new RectOffset(0, 0, 0, 0);
+            return s;
         }
 
-        /// <summary>Button style: normal / hover (gold text) / active background, 1 px border in <paramref name="border"/>.</summary>
-        private GUIStyle Interactive(int fs, TextAnchor anchor, string name, Color fill, Color hover, Color border)
+        /// <summary>Button style (P-51): normal = the piece, hover = the piece with the 1 up #FFE9A8 α0.6 ring, active = the pressed
+        /// piece with the content 1 up lower; text colour body; disabled buttons are drawn by UiRoot with GUI.enabled false.</summary>
+        private GUIStyle Interactive(int fs, TextAnchor anchor, ChromePiece piece)
         {
-            GUIStyle s = Base(fs, UiPalette.Text, anchor, Bordered(name, fill, border));
-            Texture2D hov = Bordered(name + "-hover", hover, border);
-            Texture2D act = Bordered(name + "-active", UiPalette.ButtonActive, UiPalette.Gold);
+            GUIStyle s = Chrome(fs, UiPalette.BodyText, anchor, piece);
+            Texture2D hov = Piece(piece, true, null);
+            Texture2D act = Piece(piece == ChromePiece.Button ? ChromePiece.ButtonDown : piece, false, null);
             s.hover.background = hov;
-            s.hover.textColor = UiPalette.Gold;
             s.active.background = act;
-            s.active.textColor = UiPalette.Gold;
             s.focused.background = hov;
-            s.focused.textColor = UiPalette.Text;
-            s.wordWrap = true;
+            s.onNormal.background = act;
+            s.padding = new RectOffset(Up(2), Up(2), Up(1), Up(1));
+            return s;
+        }
+
+        private GUIStyle Chrome(int fs, Color text, TextAnchor anchor, ChromePiece piece, bool hover = false, Color32? tint = null)
+        {
+            GUIStyle s = Base(fs, text, anchor, Piece(piece, hover, tint));
+            int b = UiChrome.Border(piece) * _u;
+            s.border = new RectOffset(b, b, b, b);
             return s;
         }
 
         private GUIStyle Plain(int fs, Texture2D background, TextAnchor anchor)
         {
-            GUIStyle s = Base(fs, UiPalette.Text, anchor, background);
+            GUIStyle s = Base(fs, UiPalette.BodyText, anchor, background);
             s.padding = new RectOffset(0, 0, 0, 0);
             return s;
         }
@@ -258,11 +324,12 @@ namespace SpiritDepths.Runtime.UI
             {
                 fontSize = fs,
                 alignment = anchor,
-                padding = new RectOffset(8, 8, 4, 4),
+                padding = new RectOffset(Up(4), Up(4), Up(2), Up(2)),
                 border = new RectOffset(1, 1, 1, 1),
                 richText = false,
                 wordWrap = false,
                 clipping = TextClipping.Clip,
+                fontStyle = FontStyle.Normal,
             };
             if (_font != null) s.font = _font;
             s.normal.background = background;
@@ -273,21 +340,17 @@ namespace SpiritDepths.Runtime.UI
             return s;
         }
 
-        private static int Scaled(int fs, float factor) => Mathf.Max(6, Mathf.RoundToInt(fs * factor));
-
         // ------------------------------------------------------------------ textures
 
-        /// <summary>4×4 texture: 1 px <paramref name="border"/> frame around <paramref name="fill"/> (9-slice border 1). Cached by name.</summary>
-        private Texture2D Bordered(string name, Color fill, Color border)
+        /// <summary>The chrome piece upscaled ×U (point filter). Cached by name "&lt;piece&gt;[-hover][-RRGGBB]@U".</summary>
+        private Texture2D Piece(ChromePiece piece, bool hover, Color32? tint)
         {
+            string name = piece.ToString().ToLowerInvariant() + (hover ? "-hover" : "") +
+                          (tint.HasValue ? "-" + tint.Value.r.ToString("X2") + tint.Value.g.ToString("X2") + tint.Value.b.ToString("X2") : "") + "@" + _u;
             if (_textures.TryGetValue(name, out Texture2D t) && t != null) return t;
-            const int n = 4;
-            var px = new Color32[n * n];
-            for (int y = 0; y < n; y++)
-            {
-                for (int x = 0; x < n; x++) px[y * n + x] = x == 0 || y == 0 || x == n - 1 || y == n - 1 ? border : fill;
-            }
-            return Store(name, n, px);
+            int n = UiChrome.Size(piece);
+            Color32[] up = NineSlice.Upscale(UiChrome.Pixels(piece, hover, tint), n, _u);
+            return Store(name, n * _u, FlipRows(up, n * _u));
         }
 
         /// <summary>2×2 single-colour texture. Cached by name.</summary>
@@ -296,6 +359,14 @@ namespace SpiritDepths.Runtime.UI
             if (_textures.TryGetValue(name, out Texture2D t) && t != null) return t;
             Color32 c = fill;
             return Store(name, 2, new[] { c, c, c, c });
+        }
+
+        /// <summary>Top-first rows → bottom-first rows (Texture2D order).</summary>
+        private static Color32[] FlipRows(Color32[] px, int n)
+        {
+            var o = new Color32[px.Length];
+            for (int y = 0; y < n; y++) System.Array.Copy(px, y * n, o, (n - 1 - y) * n, n);
+            return o;
         }
 
         private Texture2D Store(string name, int n, Color32[] px)

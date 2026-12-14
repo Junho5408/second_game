@@ -76,7 +76,17 @@ namespace SpiritDepths.Runtime.Systems
         /// </summary>
         public string Sound;
 
+        /// <summary>
+        /// 067 (P-53): the hover tooltip text (CONTENT §16.7 line, key names already filled by <c>KeyMap.Format</c>); null = none. The
+        /// tooltip layer shows it after 0.50 s of the mouse over the item's rectangle (also for Icons and Panels — not for Labels, which
+        /// take no hover).
+        /// </summary>
+        public string Tooltip;
+
         /// <summary>064: sets <see cref="Sound"/> and returns this item (builder style).</summary>
+        /// <summary>067: colour multiplied into the draw colour (an Icon's tint — the white outline sprite drawn #FFE9A8); null = none.</summary>
+        public Color32? Tint;
+
         public UiItem WithSound(string sfxId)
         {
             Sound = sfxId;

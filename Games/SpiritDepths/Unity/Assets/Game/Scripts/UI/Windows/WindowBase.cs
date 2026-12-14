@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Runtime.Systems;
+using UnityEngine;
 
 namespace SpiritDepths.Runtime.UI
 {
@@ -55,6 +56,7 @@ namespace SpiritDepths.Runtime.UI
         {
             if (!CanOpen(arg)) return;
             Opened = true;
+            _modal.Reset();
             OnOpen(arg);
             Changed();
         }
@@ -67,7 +69,31 @@ namespace SpiritDepths.Runtime.UI
             Changed();
         }
 
-        public abstract bool HandleInput(InputFrame f);
+        /// <summary>
+        /// IWindow input (WindowHost, top window first). 067 (P-51): for a window with <see cref="OutsideClickIsEsc"/>, a left click whose
+        /// press and release are both outside the window frame (the first named Panel, <see cref="FrameRect"/>) is handed to the window as
+        /// an Esc press — "창 바깥 클릭 = 그 창의 Esc와 같다"; a choice window that Esc does not close stays as it is. A click needs a real
+        /// mouse position (the board-cell test frames with the mouse at (0, 0) are not outside clicks).
+        /// </summary>
+        public bool HandleInput(InputFrame f)
+        {
+            if (IsOpen && OutsideClickIsEsc && _modal.OutsideClick(f, FrameRect)) f = InputFrame.Key(GameKey.Escape);
+            return HandleWindowInput(f);
+        }
+
+        /// <summary>The window's own input handling (see <see cref="HandleInput"/>).</summary>
+        protected abstract bool HandleWindowInput(InputFrame f);
+
+        /// <summary>067 (P-51): an outside click acts as Esc (default: modal windows). The aiming cursor takes board clicks → false.</summary>
+        protected virtual bool OutsideClickIsEsc => IsModal;
+
+        /// <summary>067 (P-51): the full-screen #000000 α0.5 scrim behind the window and its 2 up shadow (default: modal windows).</summary>
+        protected virtual bool DimsBehind => IsModal;
+
+        /// <summary>067: the window frame (the first named Panel of the last build; none → null).</summary>
+        public Rect? FrameRect { get; private set; }
+
+        private readonly ModalChrome _modal = new ModalChrome();
 
         /// <summary>Marks the shown state as changed (next Build rebuilds).</summary>
         protected void Changed() => _version++;
@@ -104,6 +130,12 @@ namespace SpiritDepths.Runtime.UI
                 _bCovered = covered;
                 _items.Clear();
                 Make(_items, screenWidth, screenHeight, !covered);
+                FrameRect = null;
+                for (int i = 0; i < _items.Count && !FrameRect.HasValue; i++)
+                {
+                    if (_items[i].Kind == UiItemKind.Panel && _items[i].Name != null) FrameRect = _items[i].Rect;
+                }
+                if (DimsBehind) ModalChrome.AddUnder(_items, FrameRect, screenWidth, screenHeight);   // P-51
                 Rebuilds++;
             }
             UiItems.AddAll(into, _items);

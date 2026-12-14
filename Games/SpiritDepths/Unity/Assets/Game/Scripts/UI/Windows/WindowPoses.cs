@@ -14,6 +14,8 @@ namespace SpiritDepths.Runtime.UI
     /// <item>"bag": a known 9×7 room, 불씨톨 Lv 5 at (4,3), the bag holding 회복 이슬 ×2 (unidentified), 지도 부적 (unidentified),
     /// 빛열매, 단단 매듭 and 인연 리본; the bag window open on slot 0.</item>
     /// <item>"info": the same room with a hunting 흙강아지 Lv 3 at (6,3); the info panel open on it.</item>
+    /// <item>"keybind" (067, P-67 AC-05): the same room, the settings window and over it the key settings screen with the `쉬기` key 1 cell
+    /// capturing.</item>
     /// </list>
     /// The real save store is never touched.
     /// </summary>
@@ -21,6 +23,7 @@ namespace SpiritDepths.Runtime.UI
     {
         public const string Bag = "bag";
         public const string Info = "info";
+        public const string KeyBind = "keybind";
 
         /// <summary>Seed of the fixed scenes.</summary>
         public const uint Seed = 1;
@@ -31,6 +34,7 @@ namespace SpiritDepths.Runtime.UI
             // so the bag of the previous scene would stay open in the next one (review 017 W-3).
             s.ShotPoses.Add(new ShotPose(Bag, app => PrepareBag(app, ctx)));
             s.ShotPoses.Add(new ShotPose(Info, app => PrepareInfo(app, ctx)));
+            s.ShotPoses.Add(new ShotPose(KeyBind, app => PrepareKeyBind(app, ctx)));
         }
 
         private static void PrepareBag(GameApp app, WindowContext ctx)
@@ -58,6 +62,18 @@ namespace SpiritDepths.Runtime.UI
             b.Put("clodpup", 3, Side.Wild, 6, 3).Ai(WildAiState.Hunting);
             app.AttachHost(GameHost.Attach(b.Build(), new MemorySaveStore()));
             app.Services.Windows.Open(WindowId.Info, new SpiritDepths.Core.Util.Pos(6, 3));
+            app.Services.Ui.Refresh();
+        }
+
+        private static void PrepareKeyBind(GameApp app, WindowContext ctx)
+        {
+            ctx.CloseAll();
+            ContentDb db = app.Services.Content;
+            if (db == null) return;
+            app.AttachHost(GameHost.Attach(Room(db).Build(), new MemorySaveStore()));
+            app.Services.Windows.Open(WindowId.Settings);
+            app.Services.Windows.Open(WindowId.KeyBind);
+            if (app.Services.Windows.Get(WindowId.KeyBind) is KeyBindWindow k) k.BeginCapture(KeyAction.Rest, 0);
             app.Services.Ui.Refresh();
         }
 

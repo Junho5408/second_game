@@ -35,7 +35,7 @@ namespace SpiritDepths.Runtime.Systems
         public void Build(int screenWidth, int screenHeight, IList<UiItem> into)
         {
             World w = _s.Host.Session.World;
-            int size = UiRoot.FontSizeFor(screenWidth, screenHeight);
+            int size = UiZoom.FontPx(UiFont.Body, UiZoom.U(screenWidth, screenHeight));
             float line = size * 1.6f;
             into.Add(new UiItem
             {

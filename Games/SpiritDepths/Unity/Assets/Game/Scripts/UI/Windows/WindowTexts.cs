@@ -71,6 +71,12 @@ namespace SpiritDepths.Runtime.UI
         public const string SettingsGuides = "상황 가이드";
         public const string SettingsGuidesReset = "가이드 다시 보기 (초기화)";
         public const string SettingsClose = "닫기";
+        // 067: the rows added for F-027 3 (hold-to-walk), the screen effects, the grid and the P-67 key settings
+        public const string SettingsHoldWalk = "누르고 있으면 계속 걷기";
+        public const string SettingsScreenFx = "화면 효과";
+        public const string FxNormal = "보통", FxWeak = "약하게", FxOff = "끄기";
+        public const string SettingsGrid = "격자";
+        public const string SettingsKeys = "키 설정";
         public const string SpeedNormal = "보통";
         public const string SpeedFast = "빠르게";
         public const string On = "켜짐";

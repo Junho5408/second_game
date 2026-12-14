@@ -373,17 +373,23 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Rect toast = WindowLayout.Toast(width, height);
             IReadOnlyDictionary<string, Rect> hud = UiLayout.Hud(width, height);
             Assert.IsTrue(toast.xMin >= 0f && toast.yMin >= 0f && toast.xMax <= width && toast.yMax <= height, "inside the screen " + toast);
-            Assert.GreaterOrEqual(toast.yMin, hud[UiNames.HudExp].yMax, "under the experience bar");
-            Assert.LessOrEqual(toast.yMax, hud[UiNames.HudLog].yMin, "above the log");
-            Assert.GreaterOrEqual(toast.xMin, hud[UiNames.HudParty].xMin, "in the left column");
-            Assert.LessOrEqual(toast.xMax, hud[UiNames.HudParty].xMax, "in the left column");
+            // 067 (P-60): the toast is at the top of the guide column (4, 28, 200, H − 134 − 9n) up.
+            Rect column = hud[UiNames.HudGuide];
+            Assert.GreaterOrEqual(toast.yMin, column.yMin, "in the guide column");
+            Assert.LessOrEqual(toast.yMax, column.yMax, "in the guide column");
+            Assert.AreEqual(column.xMin, toast.xMin, "in the guide column");
+            Assert.LessOrEqual(toast.xMax, column.xMax, "in the guide column");
             // P-60 (review 057 R-22r, rewritten — was "not over the board area"): the safe area reaches the left column, so the toast
             // lies over the board; it passes clicks instead (ClickThrough — asserted on the live item below and in ClickRun).
-            foreach (KeyValuePair<string, Rect> e in hud) Assert.IsFalse(toast.Overlaps(e.Value), "not over " + e.Key);
+            foreach (KeyValuePair<string, Rect> e in hud)
+            {
+                if (e.Key != UiNames.HudGuide) Assert.IsFalse(toast.Overlaps(e.Value), "not over " + e.Key);
+            }
 
-            int fontSize = UiRoot.FontSizeFor(width, height);
+            int fontSize = UiZoom.FontPx(UiFont.Body, UiZoom.U(width, height));
             var skin = new UiSkin();
-            GUIStyle style = skin.Get(UiItemKind.Panel, UiStyles.Modal, null, fontSize);   // the toast's panel style (GuideToastLayer)
+            GUIStyle style = skin.Get(UiItemKind.Panel, UiStyles.Toast, null, fontSize);   // the toast's panel style (GuideToastLayer, 067)
+            fontSize = style.fontSize;   // 067: the toast text is the small size (7 up)
             Assert.IsTrue(style.wordWrap, "premise: the toast wraps its text");
             float textW = toast.width - style.padding.horizontal, textH = toast.height - style.padding.vertical;
             skin.Release();

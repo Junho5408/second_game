@@ -229,17 +229,18 @@ namespace SpiritDepths.Tests.PlayMode.Systems
         }
 
         [Test]
-        public void W3_02_FontSizeFollowsTheScreenScale()
+        public void W3_02_P52_FontSizeIsTheBodySizeTimesTheUiZoom()
         {
-            Assert.AreEqual(16, UiRoot.BaseFontSize);
-            Assert.AreEqual(16, UiRoot.FontSizeFor(1280, 720));
-            Assert.AreEqual(24, UiRoot.FontSizeFor(1920, 1080));
-            Assert.AreEqual(13, UiRoot.FontSizeFor(1024, 720), "min(0.8, 1) = 0.8 → 12.8");
-            Assert.AreEqual(12, UiRoot.FontSizeFor(640, 360), "scale clamped at 0.75");
-            Assert.AreEqual(0.75f, UiRoot.Scale(0, 0));
+            // 067 (P-50 / P-52, spec change): the continuous scale is gone — the body size is 8 up × U.
             UiRoot ui = NewRoot();
+            ui.ScreenSize = new Vector2Int(1280, 720);
+            Assert.AreEqual(16, ui.FontSize);
             ui.ScreenSize = new Vector2Int(1920, 1080);
             Assert.AreEqual(24, ui.FontSize);
+            ui.ScreenSize = new Vector2Int(1024, 720);
+            Assert.AreEqual(16, ui.FontSize, "U = 2 (was 13 at the 0.8 scale)");
+            ui.ScreenSize = new Vector2Int(800, 600);
+            Assert.AreEqual(8, ui.FontSize, "U = 1");
         }
 
         [Test]

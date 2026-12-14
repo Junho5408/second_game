@@ -106,6 +106,8 @@ namespace SpiritDepths.Runtime.Systems
             if (s.Sound != null && s.Sound.TakePrewarmStall() && dt > StallFrameSeconds) dt = StallFrameSeconds;
             FramesProcessed++;
             s.FxTime += dt * s.Fx.TimeScale;
+            s.Frame = frame;   // 067: the HUD reads the mouse and the pressed keys while it builds
+            s.Ui.Now = s.FxTime;   // 067 P-51: the pressed look's clock
 
             // 1. the pending OnGUI press — dropped while the input is blocked (P-01 AC-04).
             if (s.Router.UiBlocked) s.Ui.Press(null);
@@ -133,6 +135,7 @@ namespace SpiritDepths.Runtime.Systems
             s.Sound.Tick(dt);
             s.Ui.Refresh();
             _uiSounds.PollWindows(s.Windows, s.Sound);   // 064 P-62: window open / close
+            s.PixelCursor?.Update(s, frame);   // 067 P-59: the pixel cursor follows the mode / the hovered cell
         }
 
         /// <summary>
@@ -435,6 +438,8 @@ namespace SpiritDepths.Runtime.Systems
             s.Board?.Destroy();
             s.Fader?.Release();
             s.Swatches.Release();
+            s.PixelText.Release();
+            s.PixelCursor?.Release();
             s.Sprites?.Destroy();
             s.Sound?.Destroy();
         }

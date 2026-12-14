@@ -6,7 +6,7 @@
     "Pending follow-ups (051 W-2 convention exception, 052 W-1/W-2, §11 timings) applied"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "4adaeb8dcb5662921d17ba3c5d7e0be6c6bf066f",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-055",
@@ -16,11 +16,13 @@
   "file_scope": [
     "Games/SpiritDepths/Docs/tech/"
   ],
-  "notes": [],
+  "notes": [
+    "Contract sync 12 written (IC-19/20/21, DS-21/33/34, ARCH §14.5/§15, AD-70..80). Recommended file_scope table for 058-070 in ARCHITECTURE §14.5 (deps: 060 += 059, 069 += 063)."
+  ],
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-057",
   "title": "계약 동기화 12: 연출 레이어 아키텍처(Fx·트윈·이벤트 재생·사운드·아트 스키마·픽셀 UI)",
   "verification": [

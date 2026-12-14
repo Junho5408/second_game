@@ -24,7 +24,8 @@
   "notes": [
     "WP2 impact feel implemented (commits 862a52f, c5760d9). verify_core PASS 3503; PlayMode stand-in harness (not committed) 425 pass / 0 fail / 4 skip (66 new). Break-the-fix: 13 mutants (W-2, BUG-059-1, ShowAbove, hit flash, spark count, dedupe, per-clip filter, shake scale, marked bar, warn volume, pushed E, motes, faint ghost) all caught. Unity items pending CI.",
     "review CHANGES_REQUESTED: H-1 CursorMode CS0104 in HpBarFaintTests, H-2 run clip playback/P-02 AC-07, M-1..M-5 (see Reports/review/SPIRITDEPTHS-060.md)",
-    "fix round 1: review CHANGES_REQUESTED (H-1,H-2,M-1..M-5,L-1..L-4) — all to be fixed; M-3 implement (no deferral); L-4 fix to P-10"
+    "fix round 1: review CHANGES_REQUESTED (H-1,H-2,M-1..M-5,L-1..L-4) — all to be fixed; M-3 implement (no deferral); L-4 fix to P-10",
+    "fix round 1: H-1 CursorMode alias; H-2 run frames by clip/run-table fps + per-creature run clock carried across move clips (EndRun, 0.05 s); M-1 self/summon clips take only their own same-time effects, hidden combat clips show events at start; M-2 hover creature gets the 14x2 bar (InfoTooltipLayer.HoverCell); M-3 P-16 burst ring (SetBurstRing/BurstRingRadius) + P-17 cast-fallback outline (SpriteBank.OutlineOf, CastOutlineShown); M-4 P-09 drawn-pixel asserts via ComposeRegion + direct test; M-5 accepted Travel/Approach empties ResumeSlot test; L-1 Travel-arrival run-end hint test; L-2 no ?? on sprites; L-3 allowlisted asserts; L-4 drips 1x2, leaves sideways, AtFloor defined; PixelFont.TextWidth. verify_core PASS (3503), stand-in PlayMode 448/0/4, 26 break-the-fix mutations all killed. Contract sync for architect: PixelFont.TextWidth, IC-21g hover bar, IC-21d OnResult clear, new BoardView members (EndRun, RunClock, RunFrame, RunContinueSeconds, IsFainting, SetBurstRing, HideBurstRing, BurstRing*, CastOutlineShown/Colour), SpriteBank.OutlineOf, ParticleShape.Tall, ParticleSpec.BothSides/HeightOf, ParticleView.HeightAp, InfoTooltipLayer.HoverCell."
   ],
   "priority": "high",
   "result": {
@@ -32,7 +33,7 @@
     "review": "fail"
   },
   "retry_count": 1,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-060",
   "title": "연출 WP2: 타격감(임팩트 훅·피격 번쩍임·파티클·흔들림·떠오르는 숫자·HP바·기절·광역 묶음·사운드 풀/피치)",
   "verification": [

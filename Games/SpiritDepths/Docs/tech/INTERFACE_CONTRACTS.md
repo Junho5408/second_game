@@ -39,9 +39,9 @@
 | IC-16 | 기준 봇·밸런스 | `Core/Bot/` | P11 |
 | IC-17 | 미디어(픽셀아트·합성) | `Core/Media/` | P12 |
 | IC-18 | Runtime 계약(앱·시험 접점·설치·IMGUI 항목 모델·배치·ShotTour) | `Scripts/` | P12, P14, P15 |
-| IC-19 | 입력 규칙 Core 변경(밟아서 줍기·계단 Travel·`Approach`·쉬기·프로필 설정·문구) — 계약 동기화 12 | `Core/Commands/`, `Core/Events/`, `Core/Session/` | 059 |
+| IC-19 | 입력 규칙 Core 변경(밟아서 줍기·계단 Travel·`Approach`·쉬기·프로필 설정·문구·공격 대상 순서) — 계약 동기화 12 | `Core/Commands/`, `Core/Events/`, `Core/Session/`, `Core/Save/ProfileCodec`, `Core/Query/Targeting` | 058(`Move(d, pickup)` 표면·IC-19d), 059(나머지) |
 | IC-20 | 미디어 확장(클립·크기 등급·세트 규칙·지역 조각·소리 감쇠/필터/에코·곡 목록) — 계약 동기화 12 | `Core/Media/` | 060, 064, 066 |
-| IC-21 | 연출 층 Runtime(Fx·클립 재생·입력 버퍼·키 표·소리·보드 층·픽셀 UI·화면 전환·설정 적용) — 계약 동기화 12 | `Scripts/` | 058~068 |
+| IC-21 | 연출 층 Runtime(Fx·클립 재생·입력 버퍼·키 표·공격 대상·이어 가기·알림 줄·소리·보드 층·픽셀 UI·화면 전환·설정 적용) — 계약 동기화 12 | `Scripts/` | 058~068 |
 
 ---
 
@@ -2207,7 +2207,7 @@ public sealed class SessionTestHooks                             // session.Test
 
 ### IC-14a 호스트 골격 (`SpiritDepths.Core.Session`, P04)
 
-> **계약 동기화 12(SPIRITDEPTHS-057)**: `Settings`의 새 값(누르고 걷기·확대 조정·화면 효과·격자·키 표)과 `With…`, `Profile.RegionStoriesSeen`, `GameHost.MarkRegionStorySeen`, `ResetGuides`가 지역 이야기 기록도 비움 — **IC-19d**, 코덱은 DS-21.
+> **계약 동기화 12(SPIRITDEPTHS-057)**: `Settings`의 새 값(누르고 걷기·확대 조정·화면 효과·격자·키 표)과 `With…`, `Profile.RegionStoriesSeen`, `GameHost.MarkRegionStorySeen`, `ResetGuides`가 지역 이야기 기록도 비움 — **IC-19d**(058), 코덱은 DS-21.
 
 시그니처·동작은 승인된 P04 구현(SPIRITDEPTHS-006, 리뷰 006 "계약 갱신 필요" 1~7)에서 옮겼다(SPIRITDEPTHS-022).
 
@@ -3456,6 +3456,7 @@ public static class WindowTexts { /* 창 문구 상수·조사 도우미(ItemNam
   | Order | 층 | 모달 | 비고 |
   |---|---|---|---|
   | 100 | P14 화면(타이틀·스타터·게임·결과) | — | |
+  | 150 | `FloatingWordLayer`(060, 계약 동기화 12) | — | 보드 위 떠오르는 낱말(IMGUI, P-13) — 화면 위, HUD 아래 |
   | 200 | P14 `HudLayer` | — | |
   | 210 | P15 `BossBarLayer` | — | HUD 위, 창 아래(`hud-boss` 사각형은 P14 예약) |
   | 300 | `BagWindow`·`PartyWindow`·`InfoPanel` | 정보 패널만 아님 | |
@@ -3465,7 +3466,8 @@ public static class WindowTexts { /* 창 문구 상수·조사 도우미(ItemNam
   | 450 | `SettingsWindow`·`ItemChoiceWindow`·`LearnChoiceWindow`·`ReleaseConfirmWindow` | 예 | Esc 메뉴 위의 설정, 행동 메뉴 위의 확인 |
   | 460 | `KeyBindWindow`(067, 계약 동기화 12) | 예 | 설정 위 |
   | 500 | `GuideToastLayer` | — | 입력을 받지 않음 |
-  | 600 | `Banner`(062, 계약 동기화 12) | — | 입력을 막는 배너는 IC-21d 3a |
+  | 600 | `Banner`(062, 계약 동기화 12) | — | 무대 배너(`BlocksInput`)는 IC-21d 3a |
+  | 700 | `ScreenFlash`(060, 계약 동기화 12) | — | P-12 화면 번쩍임 덮개 |
   | 890 | `ScreenFader`(058, 계약 동기화 12) | — | 모든 화면 전환(P-01) |
   | 900 | P12 오류 화면 | — | |
 
@@ -3491,6 +3493,7 @@ public static class WindowTexts { /* 창 문구 상수·조사 도우미(ItemNam
 > 출처: GAME_RULES 명령표·R-010·R-031 ①~④, FEATURE_SPECS F-023·F-027·F-028·"architect가 정할 것" 1~6, CONTENT §12·§16.7 (모두 SPIRITDEPTHS-055).
 > **바뀌지 않는 것**: 기준 봇(`Move(dir)`·`Travel(cell)`만 씀)·Sim·**런 세이브 형식(`saveVersion` 1)**·`RejectReason` 값·기존 명령의 동작과 `ToString`. 자동 행동은 지금처럼 저장하지 않는다(ARCHITECTURE §4.5) — 그래서 `Approach`의 대상 Id는 세션의 private 자동 행동 상태에만 둔다(세이브 영향 없음, AD-72).
 > 구현·시험: SPIRITDEPTHS-059 (Core + `InputMapper` 연결). 059의 Core 시험은 `Tests/EditMode/Core/Session/`·`Commands/`에 둔다.
+> **058이 먼저 만드는 Core 표면(AD-81, 리뷰 057 R-11)**: 058의 Runtime이 컴파일되려면 필요한 것만 — IC-19a의 `Command.Pickup`·`Move(Dir, bool)`·`ToString` "Move + Pickup" 행(세션 동작은 바뀌지 않음: 058 동안 `Move(d, true)`는 `Move(d)`와 같은 결과), IC-19d 전부(`ScreenFxLevel`·새 `Settings` 값·`Profile.RegionStoriesSeen`·`GameHost.MarkRegionStorySeen`/`ResetGuides`·DS-21 코덱). 058의 Core 시험은 `Tests/EditMode/Core/Commands/`(새)·`Save/ProfileCodecTests.cs`·`Session/GameHostTests.cs`·`Session/SettingsTests.cs`(새). 나머지(IC-19a의 `Travel(cell, thenDescend)`·`Approach`, IC-19b·c·e·g)는 059.
 
 ### IC-19a 명령 (IC-04에 더함)
 
@@ -3504,10 +3507,10 @@ public enum CommandKind
 public sealed class Command
 {
     // 기존 멤버 그대로(IC-04). 더하는 것:
-    public bool Pickup { get; }               // Move만 의미: 들어선 칸 줍기(R-031 ①). 다른 종류·Move(d) → false
+    public bool Pickup { get; }               // 058. Move만 의미: 들어선 칸 줍기(R-031 ① — 세션 동작은 059). 다른 종류·Move(d) → false
     public bool ThenDescend { get; }          // Travel만 의미: 도착하면 내려가기(R-031 ②). 다른 종류·Travel(cell) → false
     public static Command Move(Dir d);                        // = Move(d, false). 봇·시험·창이 쓰던 의미 그대로
-    public static Command Move(Dir d, bool pickup);           // 플레이어의 이동 입력(키·클릭·버퍼·누르고 걷기)은 언제나 pickup = true(InputMapper)
+    public static Command Move(Dir d, bool pickup);           // 058. 플레이어의 이동 입력(키·클릭·버퍼·누르고 걷기)은 언제나 pickup = true(InputMapper)
     public static Command Travel(Pos cell);                   // = Travel(cell, false)
     public static Command Travel(Pos cell, bool thenDescend); // 계단 클릭(F-028 4)
     public static Command Approach(int wildId);               // CreatureId = wildId. 쓰지 않는 필드는 IC-04 규칙(−1·null·None)
@@ -3540,16 +3543,16 @@ public enum AutoStopReason
 1. **`Move(dir, pickup: true)`** — 이동 자체는 `Move(dir)`와 같다(공격·자리 바꾸기·거부 사유·시각 모두 같음). 주인공이 그 걸음으로 **칸에 들어섰으면** 세션이 private `pendingStepPickup`(그 칸)을 적어 두고, 턴 엔진이 **주인공의 다음 명령을 요청하는 시점**(같은 `Submit` 안, `Finish` 전)에 R-031 ①의 조건 (a)~(d)를 판정한다. 모두 참이면 그 자리에서 `PickUp` 처리기를 그대로 실행하고(시각 1.0, 이어서 엔진 진행 — 이벤트는 같은 `StepResult`에 이어 붙음), 하나라도 거짓이면 **아무 일도 없다**(거부 이벤트·로그 없음). `pendingStepPickup`은 그 `Submit`이 끝나면 지운다(저장하지 않음 — 걸음 하나 안에서만 산다). 공격·자리 바꾸기·거부된 걸음은 들어선 칸이 없으므로 줍기도 없다. `Travel`의 중간 칸은 줍지 않는다(지금 그대로).
 2. **`Travel(cell, thenDescend)`** — 시작 검사·걸음·멈춤은 `Travel(cell)`과 같다. 더하는 것:
    - 주인공이 이미 그 칸(내려가는 계단) 위면 → 자동 행동 없이 바로 `Descend` 처리(= `Command.Descend()`와 같은 결과·이벤트).
-   - **도착 처리 순서(R-031 ②)**: 걸음 뒤 멈춤 판정이 `Arrived`이면 ① `AutoStopped(Arrived)`(지금 그대로) → ② 그 칸에 아이템이 있으면 도착 `PickUp`(R-031 ②의 조건 — 가방이 차면 BagFull 거부 이벤트·줄, 거부여도 ③으로 감) → ③ `ThenDescend`이고 **보이는 야생 없음 · 런이 끝나지 않음 · 선택 대기 없음**(세션 상태 `AwaitingCommand`)이고 그 칸이 내려가는 계단이면 `Descend`. ②·③은 같은 `Continue()` 결과에 이어 붙는다. 다른 사유로 멈추면 줍기·내려가기 없음(이어 가기는 Runtime `ResumeSlot`, IC-21).
+   - **도착 처리 순서(R-031 ②)**: 걸음 뒤 멈춤 판정이 `Arrived`이면 ① `AutoStopped(Arrived)`(지금 그대로) → ② 그 칸에 아이템이 있으면 도착 `PickUp`(R-031 ②의 조건 — 가방이 차면 BagFull 거부 이벤트·줄, 거부여도 ③으로 감) → ③ `ThenDescend`이고 **보이는 야생 없음 · 런이 끝나지 않음 · 선택 대기 없음**(세션 상태 `AwaitingCommand`)이고 그 칸이 내려가는 계단이면 `Descend`. ②·③은 **그 `Arrived` 걸음을 낸 호출의 결과**에 이어 붙는다 — 첫 걸음에 도착하면(인접한 계단 클릭, F-028 규칙 4 — 리뷰 057 R-15) `Submit`의 결과, 그 뒤 걸음이면 `Continue()`의 결과. 다른 사유로 멈추면 줍기·내려가기 없음(이어 가기는 Runtime `ResumeSlot`, IC-21d).
    - `ThenDescend`인데 목적지가 내려가는 계단이 아니면 `Travel(cell)`과 같다(③ 없음).
 3. **`Approach(wildId)`** — 새 자동 행동 종류(Travel·Rest와 같은 `AutoActive` 상태, `Continue`·`StopAuto`·`RunAuto` 그대로).
-   - 시작 검사 순서: 대상이 **파티가 지금 보는 살아 있는 야생**이 아님 → `NoTarget` → 대상이 이미 인접(체비쇼프 1, 대각 이동 규칙 R-002 포함) → 자동 행동 없이 **기본 공격 한 번**(= `Move(그 방향)`의 공격과 같은 이벤트·시각 1.0; 꽁꽁이면 `Icebound`) → 주인공 꽁꽁(첫 걸음이 필요) → `Icebound` → 대상 칸까지 경로 없음(기억 지도 + 대상 칸을 목표로) → `NoPath` → 첫 걸음 실행, 멈출 조건이 없으면 `AutoActive`.
+   - 시작 검사 순서: 대상이 **파티가 지금 보는 살아 있는 야생**이 아님 → `NoTarget` → 대상이 이미 인접(체비쇼프 1, 대각 이동 규칙 R-002 포함) → 자동 행동 없이 **기본 공격 한 번** — `Move(그 방향)`의 공격 경로를 그대로 탄다(같은 이벤트·시각 1.0·거부 사유). **꽁꽁(Icebound)은 이 공격을 막지 않는다**(R-003·R-031 ③·F-028 AC-18(e) — `MovementRules`도 꽁꽁인 주인공의 기본 공격을 허용, 리뷰 057 R-1) → 주인공 꽁꽁이고 첫 걸음이 필요 → `Icebound`(꽁꽁은 **걷는 첫 걸음만** 거부) → 대상 칸까지 경로 없음(기억 지도 + 대상 칸을 목표로) → `NoPath` → 첫 걸음 실행, 멈출 조건이 없으면 `AutoActive`.
    - 걸음마다(`Continue`) 판정 순서: F-023 조건 1~6(**조건 2 "야생 인접"은 대상을 뺀다**) → **A 대상 잃음**(대상이 보이지 않음·층에 없음·쓰러짐·동료가 됨 → `AutoStopped(TargetLost)` + 로그 한 줄) → 대상 인접이면 기본 공격 한 번을 실행하고 자동 행동 끝(**`AutoStopped` 이벤트 없음**, `StepResult.AutoStop` = null) → 7(다음 걸음 없음 → `NoStep`) → 대상의 **지금 칸**을 목표로 한 걸음.
    - 대상 Id는 private 자동 행동 상태(`Automation`)에만 있다. 저장 직전 `StopAuto()`(ARCHITECTURE §4.5)라 세이브에 나타나지 않는다.
-4. **`Rest`** — 시작 거부 `EnemyInSight`: (a) 보이는 야생 중 AI 상태가 `Sleeping`이 아닌 것이 있거나 (b) 보이는 야생이 주인공에 인접(잠들어 있어도). 진행 중 끝 사유 판정 순서: F-023 조건 1~6 → **`AwakeWild`**(보이는 야생 중 `Sleeping`이 아닌 것이 생김 — 로그 한 줄) → `RestFull` → `RestLimit`(200턴). 문구 `Texts.Reject(EnemyInSight)`는 CONTENT §16.7(071 NEW-1이 길이를 다듬을 수 있음 — 문구는 CONTENT가 출처, Core는 그대로 옮김).
+4. **`Rest`** — 시작 거부 `EnemyInSight`: (a) 보이는 야생 중 AI 상태가 `Sleeping`이 아닌 것이 있거나 (b) 보이는 야생이 주인공에 인접(잠들어 있어도 — 주인공 옆 여덟 칸은 늘 보인다, R-004). 진행 중 끝 사유 판정 순서: F-023 조건 1~6 → **`AwakeWild`**(보이는 야생 중 `Sleeping`이 아닌 것이 생김 — 로그 한 줄) → `RestFull` → `RestLimit`(200턴). 문구 `Texts.Reject(EnemyInSight)` = CONTENT §16.7 "적이 깨어 있거나 바로 옆에 있어서 쉴 수 없다."(SPIRITDEPTHS-071 — F-016 AC-17, 059가 `Texts.cs`를 바꿈).
 5. **`StepResult` 표**(IC-09c "StepResult.Events 구성")는 그대로다. `Approach`가 공격으로 끝난 결과는 "받아들여짐" 행이고 `AutoStop` = null, `State` = 진행 후 상태.
 
-### IC-19d 프로필·설정 (IC-14a·DS-21에 더함)
+### IC-19d 프로필·설정 (IC-14a·DS-21에 더함 — **058**, AD-81)
 
 ```csharp
 public enum ScreenFxLevel { Normal, Weak, Off }                  // PRESENTATION §1.8 "화면 효과" (Core는 해석하지 않음 — 저장만)
@@ -3583,6 +3586,7 @@ public sealed partial class GameHost
 ### IC-19e 문구와 키 자리 표시
 
 - 새·바뀐 Core 문구(`Texts`): 멈춤 사유 `TargetLost`·`AwakeWild` 줄, `EnemyInSight` 거부 줄 — CONTENT §16.7 "로그 줄" 그대로.
+- **거부 사유 줄은 27자 이하**(CONTENT §16 "길이", 071): 059가 `Texts.Reject`의 모든 `RejectReason` 값과 Runtime의 꽁꽁 동료 줄(IC-21d 알림 줄 규칙)을 시험한다(Core 쪽은 dotnet, Runtime 줄은 PlayMode). 글자 수 = `string.Length`(한글 한 글자 = 1, 띄어쓰기·문장 부호 포함).
 - 가이드 문구 G01·G02·G05·G09·G12(CONTENT §12)는 **데이터(`guides.json`)에 `{키:동작}` 자리 표시를 그대로 둔다**. Core(`GuideTracker`·`ContentLoader`)는 자리 표시를 해석하지 않는다. 화면에 낼 때 Runtime `KeyMap.Format`(IC-21e)이 지금 묶인 키 이름으로 바꾼다 — 키 표는 Runtime이 알고 Core는 몰라도 되기 때문(AD-74). `guides.json` 갱신은 059 범위(데이터 한 파일, 문구 = CONTENT §12).
 - Core 로그 줄에는 키 이름이 없다(CONTENT §16.7 "로그 줄"은 키를 쓰지 않음). 키 이름이 든 안내 줄(이어 가기 태그·툴팁·팁)은 모두 Runtime 문구다.
 
@@ -3591,7 +3595,20 @@ public sealed partial class GameHost
 - 위 1~4의 각 분기(조건 (a)~(d) 각각 거짓, 도착 줍기 BagFull 뒤 내려가기, 보이는 야생이 있어 내려가지 않음, 이미 계단 위, Approach 시작 거부 3종·인접 즉시 공격·대상 잃음·조건 2 제외·공격으로 끝남(AutoStopped 없음), Rest 거부 (a)·(b), AwakeWild 순서) — FEATURE_SPECS F-023·F-027·F-028의 [Core] AC 이름을 시험 이름에 쓴다.
 - `ToString` 표(위)와 기존 형식 불변, `Command.Move(d)`의 `Pickup == false`.
 - `ProfileCodec`: 옛 프로필(새 키 없음) → 기본값 + 기록 보존, 새 키 왕복, 잘못된 새 키 → 그 값만 기본(기록 보존), `keys` 모양 오류 → `Keys == null`.
+- 리뷰 057 수정으로 더한 059 시험: **꽁꽁인 주인공의 `Approach`가 인접 야생을 공격**(거부 없음, 시각 1.0 — R-1), **인접한 계단 `Travel(cell, descend)`가 `Submit` 결과 안에서 도착 → 줍기 → `Descend`**(R-15), `Targeting.Wilds`의 같은 거리·다른 hp% 동률 순서(R-3), 거부 줄 27자(IC-19e).
+- 058 시험(IC-19 머리의 058 몫): `Command.Move(d, true).ToString() == "Move(E,pickup)"` 형식, `Move(d).Pickup == false`, `ProfileCodec`(아래 줄), `MarkRegionStorySeen`·`ResetGuides`.
 - 봇·Sim 불변 확인: `verify_core.sh` + Sim 전체 1회(시간을 완료 보고에, ARCHITECTURE §11).
+
+### IC-19g 공격 대상 순서 공개 (059 — `Core/Query/Targeting`, IC-15에 더함)
+
+```csharp
+public static class Targeting
+{
+    public static IReadOnlyList<TargetCandidate> Wilds(World w);   // 파티 시야의 살아 있는 야생(보스·소환물 포함)을 F-022 야생 순서(거리 → hp% 오름차순 → Id)로.
+                                                                   // 기존 internal VisibleWilds + SortWilds를 그대로 씀(새 순서 규칙 없음). 주인공·층 없음 → 빈 목록. 읽기 전용
+}
+```
+- Runtime `AttackTarget`(IC-21d)이 이 목록 하나로 기본 대상·Tab 순서를 정한다 — 순서 규칙이 Core와 Runtime에 두 번 있지 않다.
 
 ---
 
@@ -3608,7 +3625,9 @@ public sealed class PixelSprite
     // 기존 멤버 그대로. 더하는 것:
     public int Fps { get; }                          // JSON "fps"(1..30), 없으면 0 = 쓰는 쪽 기본값
     public IReadOnlyList<int> Sequence { get; }      // JSON "seq"(1..8개, 각 0..프레임 수−1), 없으면 null = 0, 1, …, n−1
-    public int FrameAt(double seconds, double phaseSeconds = 0);   // 반복 재생의 그 순간 프레임 번호(Sequence·Fps 적용, Fps 0 → 2). 음수 시간 → 0번
+    public int FrameAt(double seconds, double phaseSeconds = 0);   // 반복 재생의 그 순간 프레임 번호(Sequence·Fps 적용, Fps 0 → 2). 음수 시간 → 0번.
+                                                     //   **Sequence가 null이면**: 장 수 2 → 기본 대기 [0, 0, 0, 1](P-06 — 2 fps에서 한 바퀴 2.0초, 프레임 1은 0.5초), 그 밖 → 0, 1, …, n−1 (리뷰 057 R-20)
+    public double CycleSeconds { get; }              // 한 바퀴 = (Sequence 또는 위 기본 단계 수) / (Fps 0이면 2). 기본 대기 2장 → 2.0 — BoardView.IdleCycle이 이 값
 }
 public sealed class PixelArtLibrary
 {
@@ -3644,7 +3663,16 @@ public static class Autotile                         // 066 새 파일. 순수 �
 }
 ```
 
-**크기 등급(`ClassOf`, 해석기 한도 — DS-30)**: `illust_*` → Illustration(w ≤ 192, h ≤ 108), `title_layer_*` → TitleLayer(w = 480, 60 ≤ h ≤ 360, 360 % h == 0), `title_logo` → TitleLogo(w ≤ 240, h ≤ 64), 그 밖 → Default(w, h ≤ 64). 한도 밖 → `MediaException`(지금 크기 오류와 같은 경로).
+```csharp
+public sealed class SpriteBank   // Runtime Systems — IC-17에 더함(064, 리뷰 057 W-3)
+{
+    public static readonly IReadOnlyList<string> ArtFiles;           // 그대로: "creatures", "tiles", "items", "ui" — 반드시 읽음
+    public static readonly IReadOnlyList<string> OptionalArtFiles;   // 064: "fx", "title" — Resources에 있으면 읽고(같은 해석·검증), 없으면 건너뜀(오류 아님)
+}
+```
+- 데이터 시험 도우미 `Tests/EditMode/Core/MediaData/MediaDataFiles`(064)도 같은 두 목록을 쓴다: 선택 파일이 있으면 `ReadArt`로 읽어 `Validate`에 넣는다. 시험(064): 임시 `fx.json`(세트 일부만)을 넣은 파일 목록 → 세트 규칙 오류가 난다(선택 파일이 실제로 검증됨), 파일 없음 → 오류 없음.
+
+**크기 등급(`ClassOf`, 해석기 한도 — DS-30)**: `illust_*` → Illustration(w ≤ 192, h ≤ 108), `title_layer_*` → TitleLayer(w = 480, 60 ≤ h ≤ 360, 360 % h == 0 — **권장 60~90**, 세로로 이어 붙임, 리뷰 057 W-8), `title_logo` → TitleLogo(w ≤ 240, h ≤ 64), 그 밖 → Default(w, h ≤ 64). 한도 밖 → `MediaException`(지금 크기 오류와 같은 경로).
 
 ### IC-20b 검증 (`MediaValidator`, 060·064)
 
@@ -3655,7 +3683,8 @@ public static class MediaValidator
     public const int CreatureFramesMin = 2, CreatureFramesMax = 4;    // 060: 기본 그림(= idle) 2..4장 (지금 정확히 2 → 범위로)
     public static readonly IReadOnlyList<string> LegacySounds;        // 060: 지금의 11개(sfx_move·sfx_item 포함)
     public static readonly IReadOnlyList<string> SfxCatalogue;        // 060: PRESENTATION §9.3 표의 78개(표 순)
-    public static readonly IReadOnlyList<string> MusicPlan;           // 060: P-66 표 8곡
+    public static readonly IReadOnlyList<string> MusicPlan;           // 060: 계획 세트의 곡 7개(`bgm_title`·`bgm_moss_a`·`bgm_moss_b`·`bgm_kiln_a`·`bgm_kiln_b`·`bgm_boss_finale`·`bgm_victory` — 지금 있는 `bgm_boss`는 뺌)
+    public static readonly IReadOnlyList<string> MusicPlaylists;      // 060: 계획 세트의 곡 목록 2개(`bgm_moss`·`bgm_kiln`). 세트 = MusicPlan + MusicPlaylists(리뷰 057 W-6)
     public static IReadOnlyList<MediaSet> Sets(ContentDb content);    // 060 틀 + 생물 클립 세트, 064 나머지 세트(DS-33)
     public static IReadOnlyList<string> MissingInSet(PixelArtLibrary art, MediaSet set);   // 그 세트에서 없는 id(정의 순)
 }
@@ -3666,14 +3695,14 @@ public sealed class MediaSet { public string Name { get; }  public IReadOnlyList
 2. **있는 그림의 모양 규칙**(세트가 완전하든 아니든, 그 id가 있으면): DS-33 표의 크기·장 수·fps 범위. 생물 클립은 P-17 표(DS-33), 크기는 그 기본 그림과 같아야 한다.
 3. **지역 쌍 동형 금지(P-45 AC-01, P-44 AC-04)**: 두 지역 세트가 모두 완전하면, 같은 역할의 조각 쌍(`tile_moss_<n>` ↔ `tile_kiln_<n>`, `water_moss` ↔ `water_kiln`)마다 "팔레트 글자를 1:1로 바꿔 같은 행이 되는" 경우가 있으면 오류(픽셀이 같으면 당연히 동형).
 4. **소리(060)**: `LegacySounds`가 모두 있거나 `SfxCatalogue`가 모두 있어야 한다(둘 다 아니면 없는 id를 오류로). 카탈로그가 완전하면 레거시 id는 없어도 된다.
-5. **음악(060)**: `RequiredMusic(content)`의 각 id는 곡 **또는 곡 목록(playlist)**으로 있어야 한다. `MusicPlan`은 세트 규칙(전부/전무 — 지금 있는 `bgm_boss`는 계획 세트에 들어도 "있음"으로 셈하므로, 계획 세트 = `bgm_boss`를 뺀 7곡 + 곡 목록 `bgm_moss`·`bgm_kiln`). 계획 세트가 완전하면 P-66 길이 범위(DS-34)를 검사한다.
+5. **음악(060)**: `RequiredMusic(content)`의 각 id는 곡 **또는 곡 목록(playlist)**으로 있어야 한다. 계획 세트(`MusicPlan` 7곡 + `MusicPlaylists` 2개)는 세트 규칙(전부/전무). 계획 세트가 완전하면 P-66 길이 범위(DS-34)를 그 7곡과 **`bgm_boss`**(40~60초)에 검사한다 — `bgm_boss`는 지금도 있어 세트 판정에서는 빼지만 길이 검사에는 넣는다.
 
 ### IC-20c 소리·음악 (060)
 
 ```csharp
 public sealed class SoundLayer   // 더함
 {
-    public double Decay { get; }      // JSON "decay": 지수 감쇠 시간 상수 τ초(0.01..3.0), 없음 0 = 끔. attack 뒤 진폭 × e^(−(t − attack)/τ)
+    public double Decay { get; }      // JSON "decay": 지수 감쇠 시간 상수 τ초(0.01..3.0), 없음 0 = 끔. t = 층 시작부터 초, t ≥ attack에서 진폭 × e^(−(t − attack)/τ) (DS-34와 같은 식)
     public double Lowpass { get; }    // JSON "lowpass": 한 극 저역 통과 차단 Hz(50..8000), 없음 0 = 끔. 그 층 출력에 적용(잡음 꼬리용)
 }
 public sealed class EchoSpec { public double Delay { get; } public int Taps { get; } public double Feedback { get; } }   // delay 0.04..0.20초, taps 1..3, feedback 0..0.6
@@ -3715,26 +3744,31 @@ public static class Synth          // 더함 — 같은 입력이면 같은 샘�
 
 ## IC-21 연출 층 Runtime 계약 (`SpiritDepths.Runtime.*`, SPIRITDEPTHS-058~068 — 계약 동기화 12)
 
-> 출처: PRESENTATION_SPECS(P-01~P-67, §1, §9, §10), FEATURE_SPECS F-024·F-027·F-028·F-029(SPIRITDEPTHS-055). 구조 설명은 ARCHITECTURE §15, 작업·파일 나눔은 §14.5.
+> 출처: PRESENTATION_SPECS(P-01~P-67, §1, §9, §10, §14.1 1~29), FEATURE_SPECS F-021·F-024·F-027·F-028·F-029(SPIRITDEPTHS-055·071). 구조 설명은 ARCHITECTURE §15, 작업·파일 나눔은 §14.5.
 > 아래 시그니처는 **작업 사이의 접점**만 고정한다. 접점이 아닌 private 도우미·문구 상수는 구현 재량(지금 관례).
 > 시간은 모두 **연출 초**: `GameApp.ProcessFrame(frame, dt)`의 dt만 더한 값(`Time.*`를 읽지 않음 — CODING_CONVENTION §3). 그래서 PlayMode 시험이 dt로 모든 연출 시간을 정확히 조절한다. 허용 오차는 PRESENTATION §0.1(±1/60초).
+> **1회차 수정(리뷰 057 R-1~R-23·W-1~W-10, 071 최종 반영)**: 기획 문서가 출처다. 이 절이 FEATURE·GAME_RULES·CONTENT·PRESENTATION과 다르면 이 절이 틀린 것이다 — 구현자는 멈추고 보고한다.
 
 ### IC-21a IC-18에서 대체되는 것 (계약 동기화 12)
 
 | IC-18의 옛 계약 | 대체 | 작업 |
 |---|---|---|
-| 프레임 순서 2·3단계(입력이 오면 재생 중이면 `FinishAll`) | IC-21d 새 프레임 순서(입력 버퍼, `FinishAll`은 창을 여는 입력·화면 전환만) | 058 |
+| 프레임 순서 2·3단계(입력이 오면 재생 중이면 `FinishAll`) | IC-21d 새 프레임 순서(입력 막음 판정 하나, 런 종료 문, 입력 버퍼, `FinishAll`은 창을 여는 입력·화면 전환만) | 058 |
 | `EventPlayer.NormalMoveSeconds 0.12`·`FastMoveSeconds 0.06`·`AttackSeconds 0.2`·`HitPoint 0.6`·`HpSeconds`·`FaintSeconds`·`MoveSeconds` setter | IC-21c 클립 모델(`ClipPlanner`, PRESENTATION §1.9 시간표), `Fast` 속성 | 058(이동), 060(공격 등) |
 | `InputMapper.TryWindow`의 고정 창 키(I·P·L·Esc·X), `Map`의 고정 키(R = 쉬기, Q/E/Z/C 대각), `ClickCommand` | IC-21e `KeyMap`(F-024 키 표 29동작) + IC-21d `InputMapper.Resolve`(F-028 클릭 규칙 1~6) | 058(키 표·누르고 걷기), 059(클릭 규칙·새 명령) |
+| **창·커서의 고정 키**(`CursorWindow`의 `Alpha1..3`·`Tab`·방향 키, `LogWindow`의 `L`, `BagWindow`의 `I`, `PartyWindow`의 `P` 등 — 리뷰 057 R-7) | 창·커서 `HandleInput`은 **`Services.Keys`로 동작을 찾는다**(`KeyMap.Pressed`, IC-21e): 창 닫기 = 그 창을 여는 동작의 키, 커서 방향 이동 = 이동 동작 여덟의 키 + 숫자패드, "다음 후보" = `NextTarget` 동작의 키, 기술 조준 확정 = 그 기술 동작(`Skill1..3`)의 키. **고정으로 남는 것**: Esc, Enter·숫자패드 Enter(확정), 숫자패드 1~9(방향), Backspace·Delete, 마우스(F-027 5). 시험(058, `GP/Windows/KeyTests`): `Services.Keys`에서 `Log` 칸 1을 K로, `NextTarget` 칸 1을 V로 바꾼 뒤 K → 로그 창 열림, 다시 K → 닫힘, L → 아무 일 없음, 조준 중 V → 다음 후보, Tab → 아무 일 없음 | 058 |
 | `InputReader`의 고정 키 목록, `InputFrame.KeyBits`(누른 키만) | IC-21d `GameKey` 확장 + `KeySet` 눌림·누르고 있음·뗌, 마우스 누름/뗌 | 058 |
 | `SoundBoard.BeginStep`의 "단계당 한 번" 거름, `SfxFor` | IC-21f 클립당 한 번 + 0.04초 거름, `SfxTable.For`(PRESENTATION §9.2) | 060(틀·전투), 064(전체 표) |
-| `SoundBoard.MusicFor`·`PlayMusic` 즉시 바꿈 | IC-21f `MusicDirector`(페이드·교차·낮춤·곡 목록) | 062 |
-| AD-64 HUD 기술 버튼의 `Player.FinishAll()` | 버튼도 날 입력: 입력 가능 시점이면 바로, 아니면 버퍼(IC-21d). 조준을 여는 경우는 창 열기와 같이 `FinishAll` | 058 |
-| `UiRoot.Scale`·`FontSizeFor`(1280×720 기준 소수 배율), `UiLayout.Scale` | IC-21h 정수 UI 줌 `UiZoom.U`(P-50). 옛 함수는 067이 지운다(호출자를 모두 바꾼 뒤) | 058(함수), 067(전환) |
+| `SoundBoard.MusicFor`·`PlayMusic` 즉시 바꿈 | IC-21f `MusicDirector`(페이드·교차·낮춤·곡 목록·예약)·`SoundBoard.Prewarm` | 062 |
+| AD-64 HUD 기술 버튼의 `Player.FinishAll()`, 상시 커서의 기술 키 1~3 가로채기(재생 중에도) | 기술 키·기술 버튼은 **날 입력**: 입력 가능 시점이면 바로 `CursorWindow.TrySkill`, 아니면 버퍼(IC-21d `Execute`). 조준은 입력 가능 시점에 열린다(`FinishAll` 없음 — F-027 2, 리뷰 057 R-13). 커서의 기술 키 가로채기는 `Player.InputReady`일 때만 | 058 |
+| `LearnChoiceWindow`·`ItemChoiceWindow`의 `IsOpen => Pending != null` | `IsOpen => Pending != null && Ctx.ChoiceAllowed` — `WindowContext.ChoiceAllowed` = `!Player.Blocking`(058) `&& !Banner.HoldsChoice`(062가 더함). 선택 창은 그 걸음의 재생(성장 연출 포함)과 보스 배너가 끝난 다음 프레임에 열린다(P-22, F-029 5·AC-07) | 058, 062 |
+| `HudTexts.LogText`의 `RejectLine(session.LastResult)` | IC-21d `NoticeBoard`(로그 자리 한 줄: 거부 사유 줄·꽁꽁 동료 줄·계단 도착 안내) | 059 |
+| `UiLayout.BoardSafeArea`(HUD 패널을 피하는 사각형)와 `CameraRig`의 `UiLayout` 참조, `GP/Board/CameraRigTests` T028(HUD가 안전 영역과 겹치지 않음) | IC-21h `UiZoom.BoardSafeArea`(P-60 사각형 하나 (0, 28, W − 34, H − 60) up). 058이 `CameraRig`를 `UiZoom`으로 바꾸고 `UiLayout.BoardSafeArea`는 `UiZoom.BoardSafeArea`를 부르게 하며(호출자 `InfoTooltipLayer`·`InfoTests`는 그대로 통과), T028을 "주인공 칸 중심 = 안전 영역 중심(P-07 AC-02)"과 "보스 바가 보여도 목표 불변(P-60 AC-05)"으로 **다시 쓴다** — 로그·파티 패널은 P-60이 겹침을 허용하므로 HUD 겹침 단언은 지운다(HUD 배치는 067의 P-60 AC-01이 단언) | 058 |
+| `UiRoot.Scale`·`FontSizeFor`(1280×720 기준 소수 배율), `UiLayout.Scale` | IC-21h 정수 UI 줌 `UiZoom.U`(P-50, 071 식). 옛 함수는 067이 지운다(호출자를 모두 바꾼 뒤) | 058(함수), 067(전환) |
 | `BoardView.Order*` 상수 6개, `RememberedPercent`, `AnimFrameSeconds`, `NumberSeconds/NumberRise`, `FloorVariantCount 2`·`FloorVariants`(Cosmetic 흐름) | IC-21g `BoardLayers` 11층, 부드러운 안개, 클립 프레임, 떠오르는 글자(P-13), `Autotile.CellHash` 변형(IC-20a) | 058(층 상수), 060, 066 |
-| `CameraRig.Follow`(즉시·가장자리 자름) | IC-21g 지수 따라가기·흔들림·확대·둘러보기, **가장자리 자름 없음**(P-07) | 058, 060, 068 |
+| `CameraRig.Follow`(즉시·가장자리 자름) | IC-21g 지수 따라가기(목표 = 주인공 **그림** 위치)·흔들림·보기 덮어쓰기·확대·둘러보기, **가장자리 자름 없음**(P-07) | 058, 059(보기), 060, 068 |
 | 설정 창 7줄(`RowCount = 7`) | 11줄(PRESENTATION §1.8) + 키 설정 화면(P-67) | 067 |
-| ShotTour 장면 목록 | IC-21j(새 장면 8개) | 060·062·064·066·067 |
+| ShotTour 장면 목록 | IC-21j(새 장면 8개) | 060·062·064·066·067·068 |
 
 옛 멤버를 지우는 작업은 그 멤버의 모든 호출자·시험을 같은 커밋에서 바꾼다(지울 수 없으면 `[Obsolete]` 없이 남겨 두고 완료 보고에 적는다).
 
@@ -3762,24 +3796,55 @@ public sealed class FxRandom                                                    
 public sealed class FxSettings                                                         // 058. 연출 설정의 한곳(AppServices.Fx). 설정 적용(IC-21k)이 씀
 {
     public bool Fast { get; set; }                       // 이동 연출 속도 빠름(막음 클립 ×0.5, 최소 1/60)
-    public ScreenFxLevel ScreenFx { get; set; }          // Core 열거형(IC-19d). 흔들림 ×1/×0.5/0, 번쩍임 ×1/×0.6/×0.3
+    public ScreenFxLevel ScreenFx { get; set; }          // Core 열거형(IC-19d — 058이 Core에 만든다, AD-81). 흔들림 ×1/×0.5/0, 번쩍임 ×1/×0.6/×0.3
     public float ShakeScale { get; }  public float FlashScale { get; }
     public float TimeScale { get; set; } = 1f;           // 시험 전용(F-027 "버퍼 시험 키 타이밍" — 클립을 늘릴 때). 연출 dt에 곱함
 }
-public sealed class ScreenFader : IUiLayer                                             // 058. Order 890(모든 화면·창·알림·배너 위, P12 오류 화면 900 아래)
+public sealed class ScreenFader : IUiLayer                                             // 058. Order 890(모든 화면·창·알림·배너·번쩍임 위, P12 오류 화면 900 아래)
 {
     public float Alpha { get; }  public bool Busy { get; }
-    public void FadeOut(float seconds, Action atBlack);   // 0 → 1, 끝 프레임에 atBlack 한 번
-    public void FadeIn(float seconds);                    // 1 → 0
-    public void Transition(float outSeconds, Action atBlack, float inSeconds);   // P-01: 모든 화면 전환의 한 길(ScreenFlow가 부름)
-    public void Tick(float dt);                           // GameApp 프레임 6단계
+    public bool FadeOut(float seconds, Action atBlack);   // 0 → 1, 끝 프레임에 atBlack 한 번. Busy면 무시하고 false
+    public bool FadeIn(float seconds);                    // 1 → 0. Busy면 무시하고 false
+    public bool Transition(float outSeconds, Action atBlack, float inSeconds);   // P-01: 모든 화면 전환의 한 길(ScreenFlow가 부름).
+                                                          // **Busy인 동안 온 요청은 무시하고 false**(P-01 AC-06: "타이틀로" 두 번 → 전환 한 번)
+    public void Tick(float dt);                           // GameApp 프레임 **2단계**
 }
+public sealed class ScreenFlash : IUiLayer                                             // 060. P-12 화면 번쩍임 덮개 하나. Order 700(배너 600 위, 페이더 890 아래). AppServices.Flash
+{
+    public float Alpha { get; }  public Color32 Color { get; }   // 시험: 지금 덮개 알파·색(P-12 AC-01·AC-04)
+    public void Flash(Color32 color, float peak, float fadeSeconds);
+        // 최고 알파 = peak × FxSettings.FlashScale. 그 값이 지금 Alpha 이상이면 (색·알파·사라짐)을 새 것으로, 아니면 무시("더 큰 쪽", P-12).
+        // 알파는 fadeSeconds 동안 선형으로 0. peak × 배수 ≤ 0 → 무시
+    public static float HurtSeverity(int lost, int remaining, int maxHp);   // P-12: s = min(0.35, 0.6·p·(1 − q/2)), p = lost/max, q = remaining/max. s < 0.05 → 0
+    public void Tick(float dt);  public void Clear();     // Tick은 프레임 2단계, Clear는 화면 바뀜
+}
+public enum ParticleShape { Square, Cross3, Heart3 }
+public enum ParticleFade { Linear, LateHalf, SizeSteps, CrossToDot, AtFloor }        // P-10 "사라짐" 열: 알파 선형 / 후반 50% 알파 / 크기 2→1→0 / 십자→점→없음 / 바닥에서
+public sealed class ParticleSpec                                                       // 060. 불변. P-10 표 8종 + P-47 주변 4종이 정적 필드(Spark, Puff, Mote, Sparkle, Drip, Ember, Leaf, Heart, Spore, WallDrip, KilnEmber, VentDust)
+{
+    public string Kind { get; }                          // "spark"·"puff"·… (시험·로그용)
+    public ParticleShape Shape { get; }  public int SizeAp { get; }  public int SmallSizeAp { get; }  public float SmallChance { get; }   // spark: 2 ap 60%·1 ap 40%
+    public Color32 Color { get; }  public Color32? AltColor { get; }                  // ember: #FF9A3C·#FFD84A 번갈아
+    public float SpeedMin { get; }  public float SpeedMax { get; }                     // ap/초
+    public float ArcCenterDeg { get; }  public float ArcWidthDeg { get; }              // 처음 방향 부채꼴(0 = 동, 90 = 위). 360 = 모든 방향
+    public Vector2 Gravity { get; }                                                    // ap/초² (위 +)
+    public float SwayAp { get; }  public float SwayHz { get; }                         // mote ±3 ap 1.5 Hz
+    public float LifeMin { get; }  public float LifeMax { get; }
+    public ParticleFade Fade { get; }
+    public float PulsePeriod { get; }  public float PulseMinAlpha { get; }             // 0 = 끔. 포자: 알파 0.5 ↔ 1, Ease.Pulse(1.0초)(P-47)
+    public ParticleSpec WithColor(Color32 c);  public ParticleSpec WithArc(float centerDeg, float widthDeg);   // 피격 불티 100° 부채꼴(P-10)
+}
+public readonly struct ParticleView { public string Kind { get; }  public Vector2 Position { get; }  public Vector2 Velocity { get; }  public float Alpha { get; }  public int SizeAp { get; }  public bool Ambient { get; }  public Pos? SourceCell { get; } }
 public sealed class ParticlePool                                                       // 060. 보드 월드 공간 SpriteRenderer 풀(BoardLayers.Effect)
 {
-    public const int CombatCap = 96, AmbientCap = 48;    // PRESENTATION §1.7 — 넘으면 가장 오래된 것부터 지움
+    public const int CombatCap = 96, AmbientCap = 48;    // PRESENTATION §1.7 — 넘으면 그 종류에서 가장 오래된 것부터 지움
     public ParticlePool(Transform parent, SpriteBank sprites, FxRandom random);
     public int CombatCount { get; }  public int AmbientCount { get; }
-    public void Burst(ParticleSpec spec, Vector2 worldPos, int count, bool ambient = false);   // spec = 색·크기(ap)·수명·속도·중력 — P-10 표의 이름 있는 스펙은 정적 필드
+    public int CombatSpawned { get; }  public int AmbientSpawned { get; }   // 만든 수 누적(상한으로 지운 것 포함) — P-47 AC-01 "생성 수"
+    public IReadOnlyList<ParticleView> Live { get; }                        // 시험: P-10 AC-02 처음 속도 방향 등
+    public void Burst(ParticleSpec spec, Vector2 worldPos, int count, bool ambient = false, Pos? sourceCell = null);
+    public void FadeCell(Pos cell, float seconds);       // 066: 그 칸에서 난 주변 입자(SourceCell == cell)를 seconds 동안 사라지게(P-47 0.20초)
+    public static int HitSparkCount(int damage, int maxHp, int matchup);   // P-10: clamp(round(9·√(피해/최대HP)), 2, 9), 유리 +3(≤ 12)·불리 −1(≥ 2), 반올림 0.5 올림
     public void Tick(float dt);  public void Clear();   // Clear = 층 바뀜·화면 바뀜(§1.5)
 }
 public sealed class ShakeState                                                         // 060. 순수(시험): P-11
@@ -3788,23 +3853,46 @@ public sealed class ShakeState                                                  
     public Vector2Int Offset { get; }                     // 정수 ap, 1/30초마다 다시 뽑음(FxRandom), 크기 × FxSettings.ShakeScale
     public void Tick(float dt, FxRandom random, float scale);
 }
-public sealed class FloatingTextLayer                                                  // 060. P-13: 보드 위 PixelFont 글자(BoardLayers.AboveFog)
+public enum FloatSize { Small, Normal, Big, Word }
+public sealed class FloatingText { public int CreatureId { get; }  public Pos Cell { get; }  public string Text { get; }  public Color32 Color { get; }  public FloatSize Size { get; }
+                                   public Vector2 World { get; } /* 지금 아래 가운데 월드 위치(쌓기·떠오름 적용) */  public float Age { get; }  public float End { get; }  public float Alpha { get; } }
+public sealed class FloatingTextLayer                                                  // 060. P-13 모델 + 숫자 그리기
 {
-    public const float Life = 1.0f, RiseAp = 16f;  public const int MaxPerCreature = 4;
-    public void Show(int creatureId, Pos cell, string text, Color32 color, bool big = false);   // 보이는 생물만(§1.6). 같은 생물은 위로 쌓고 5번째부터 가장 오래된 것을 지움
+    public const float Life = 1.0f, RiseAp = 16f, FadeSeconds = 0.5f, PushedEnd = 0.70f, StackGapAp = 2f;  public const int MaxPerCreature = 4;
+    public void Show(int creatureId, Pos cell, Vector2 spriteTopWorld, string text, Color32 color, FloatSize size);
+        // 보이는 생물만(§1.6 — 부르는 쪽이 거름). 같은 생물(없으면 같은 칸)은 위로 쌓고 E = min(E, 지금 + 0.70), 5번째부터 가장 오래된 것을 지움(P-13)
+    public IReadOnlyList<FloatingText> Items { get; }    // 시험: P-13 AC-01~07은 이 모델로 단언(글자 픽셀이 아님)
     public int Count { get; }  public void Tick(float dt);  public void Clear();
 }
-public sealed class Banner : IUiLayer                                                  // 062. P-22: Order 600(알림 500 위, 페이더 890 아래)
+public sealed class FloatingWordLayer : IUiLayer                                       // 060. P-13 **낱말**(Size == Word)의 그리기 길 — IMGUI 글(리뷰 057 R-9)
 {
-    public bool Showing { get; }  public string Kind { get; }   // "boss_wake"·"boss_phase"·"boss_defeat"·"defeat"·"victory" 등(P-22 표 이름)
-    public void Show(BannerSpec spec);                   // spec = 문구·색·길이(PRESENTATION P-22 표)·입력을 받는가(BlocksInput)
-    public void EndNow();                                // N-2: 창을 여는 입력이 보스 배너(입력을 받는 배너)를 끝낼 때. 입력을 받지 않는 배너(F-029 5 마지막 보스·패배·승리)에는 부르지 않는다
-    public void Tick(float dt);
+    public const int Order = 150;                        // 화면 100 위, HUD 200 아래(HUD·창이 낱말을 덮음). 카드·무대 동안은 페이더가 덮음
+    public FloatingWordLayer(FloatingTextLayer model, Func<Vector2, Vector2?> worldToGui);   // worldToGui = BoardView.WorldToGui(카메라가 없으면 null → 그 낱말은 그리지 않음)
+    // Build: Items 중 Word마다 UiItem(Label) 하나 — Text, TextColor = 색, Alpha = 알파, FontPx = max(8, 7 × Z), Outline = true(1 화면 픽셀 #1B1426, 8방향),
+    //   Rect = 글 폭(TextMeasure, IC-21h) × FontPx, 아래 가운데 = worldToGui(World). 글꼴 = UiRoot.Font(KoreanFont, 없으면 IMGUI 기본 글꼴 — CI에서도 모델·항목은 같음)
 }
+public sealed class Banner : IUiLayer                                                  // 062. P-22: Order 600(알림 500 위, 번쩍임 700·페이더 890 아래). AppServices.Banner
+{
+    public bool Showing { get; }  public string Kind { get; }  public float Elapsed { get; }   // Kind = "boss_wake"·"boss_phase"·"boss_defeat"·"boss_final"·"defeat"(P-22 표 행)
+    public bool BlocksInput { get; }                     // 지금 큰 배너가 **무대 배너**(BannerSpec.Stage — 벼락종게 격파·패배)이면 참. 보스 배너(깨어남·2페이즈·둔덕어미 격파)는 거짓
+    public bool HoldsChoice { get; }                     // 보스 배너가 대기 중이거나 보이는 중이면 참. 배너가 끝난(알파 0) 프레임에도 참이고 **다음 Tick에서 거짓**
+                                                         //   → 선택 창은 배너가 끝난 다음 프레임에 열린다(P-22 AC-05). EndNow → 바로 거짓
+    public void QueueBoss(BannerSpec spec);              // 062: StepFinished에서(아래 IC-21i). 다음 Tick 프레임이 배너 0초(그 프레임 dt는 더하지 않음). 이미 큰 배너가 보이면 그것은 0.20초 동안 사라짐
+    public void Show(BannerSpec spec);                   // 즉시 0초(무대 배너 — TransitionDirector)
+    public void Notify(BannerSpec small);                // 작은 알림 배너(새 동료·진화): 줄을 서서 앞의 것이 사라진 뒤
+    public IReadOnlyList<BannerLine> Lines { get; }      // 시험: 보이는 줄마다 (문구, 알파, 색, 큰 줄 여부)
+    public void EndNow();                                // **보스 배너만** 그 프레임에 지움(사라짐 연출 없음) + 대기 중 보스 배너 취소. 무대 배너·작은 알림은 그대로(P-22 1)
+    public void Clear();                                 // 화면 바뀜: 모두 지움
+    public void Tick(float dt);                          // 프레임 2단계
+}
+public sealed class BannerSpec { public string Kind;  public string Title;  public IReadOnlyList<string> Lines;  public Color32 TitleTop, TitleBottom, LineColor, Tint;
+                                 public float In, Hold, Out;  public bool Stage;  public bool Small; }   // 값 = P-22 표, 문구 = CONTENT §16.4·§16.5
 ```
 - **연출 시계(058)**: `AppServices.FxTime`(double, 초) = `ProcessFrame`마다 `dt × FxSettings.TimeScale`를 더한 값(앱 시작 0). 바쁨 표시 각도(P-61)·타이틀 팁(P-63)처럼 "앱 시간"이 필요한 곳은 이것을 읽는다. `WindowContext.Clock`의 기본값도 058부터 `() => (float)S.FxTime`(시험이 바꾸는 길은 그대로).
-- 모든 Fx 객체는 `AppServices`가 소유한다: `Fx`(FxSettings), `FxRandom`, `Fader`(058), `Particles`·`FloatingText`·`Shake`(060, 보드 쪽은 `BoardView`가 들고 `AppServices`는 참조만), `Banner`(062). 생성 순서는 `GameApp.Boot` → `AppWiring.Install` 전(설치 파일이 쓸 수 있게).
-- 겹침(N) 연출 객체(입자·떠오르는 글자·물결·사라짐)는 입력으로 끊기지 않고, 층 바뀜(보드가 새 층을 그리는 프레임)·화면 바뀜에만 `Clear()`된다(PRESENTATION §1.5).
+- 모든 Fx 객체는 `AppServices`가 소유한다: `Fx`(FxSettings), `FxRandom`, `Fader`(058), `Flash`(060), `Particles`·`FloatingText`·`Shake`(060, 보드 쪽은 `BoardView`가 들고 `AppServices`는 참조만), `Banner`(062). 생성 순서는 `GameApp.Boot` → `AppWiring.Install` 전(설치 파일이 쓸 수 있게).
+- 겹침(N) 연출 객체(입자·떠오르는 글자·물결·사라짐·작은 알림)는 입력으로 끊기지 않고, 층 바뀜(보드가 새 층을 그리는 프레임)·화면 바뀜에만 `Clear()`된다(PRESENTATION §1.5). **예외는 보스 배너 하나**: 창을 여는 입력의 `FinishAll` 뒤 `Banner.EndNow()`가 지운다(P-22 1).
+- **떠오르는 숫자(Small·Normal·Big)와 "..."**는 `PixelFont` 그림(보드 `BoardLayers.AboveFog`, 월드 공간)으로 그린다: 글꼴 한 칸 = 화면 픽셀 Small Z, Normal floor(1.5Z), Big 2Z, 외곽선 1 화면 픽셀 #1B1426(P-13 AC-04). 060이 `PixelFont`에 `.`·`+`를 더한다(067이 나머지 문장 부호). **낱말(Word)**은 픽셀 글꼴에 없는 한국어라 `FloatingWordLayer`(IMGUI)로 그린다 — 미리 그린 낱말 그림은 없다(P-13).
+- **번쩍임 호출자**: 060 피해 번쩍임(P-12, 주인공만, 공격이면 `Impact`·아니면 `HpChanged` 클립 시작), 062 보스 페이즈 전환·보스 격파(P-24), 064 진화·영입·되살아남·순간이동·지도 부적(P-32·P-33). 색·최고 알파·사라짐은 P-12 표.
 
 ### IC-21c 재생: 클립 모델 (`Scripts/Gameplay/`)
 
@@ -3813,7 +3901,7 @@ public enum ClipClass { Blocking, Overlay, Stage }          // 058. PRESENTATION
 public sealed class Clip                                    // 058. 한 단계 결과를 나눈 재생 단위(불변)
 {
     public ClipClass Class { get; }  public string Kind { get; }      // Kind = "move"·"melee"·"bolt"·"beam"·"burst"·"self"·"summon"·"faint"·"teleport"·"throw"·"recruit"·"evolve"·
-                                                                      //   "revive"·"release"·"boss_wake"·"boss_phase"·"boss_defeat"·"trap"·"floor"·"defeat"·"victory"·"instant"(PRESENTATION §1.9 행 이름)
+                                                                      //   "levelup"·"revive"·"release"·"boss_wake"·"boss_phase"·"boss_defeat"·"trap"·"floor"·"defeat"·"victory"·"instant"(PRESENTATION §1.9 행 이름)
     public float Seconds { get; }                           // 보통 속도 길이. 빠름이면 Blocking만 ×0.5(최소 1/60) — EventPlayer가 적용
     public float ImpactAt { get; }                          // 타격 순간(초, 클립 시작부터). 타격이 없으면 −1. melee 0.10, bolt = 발사 + 비행, burst = 퍼짐 끝 등(§1.9)
     public IReadOnlyList<GameEvent> Events { get; }         // 이 클립이 맡은 이벤트(시간순). 모든 이벤트는 정확히 한 클립에 든다
@@ -3834,36 +3922,48 @@ public sealed class EventPlayer                             // IC-18 대체(058)
     public EventPlayer(BoardView board, FxSettings fx);
     public Func<World> WorldSource { get; set; }
     public event Action<StepResult> StepStarted;            // 단계 시작(HUD·GuideToast — 지금처럼 AppServices.StepPlayed)
-    public event Action<Clip> ClipStarted;                  // 060부터: 소리(타격 없는 소리)·보드 클립 시작
-    public event Action<Clip> Impact;                       // 060: 타격 순간(소리·떠오르는 숫자·하얀 번쩍임·입자가 함께, P-08). ImpactAt < 0이면 없음
+    public event Action<Clip> ClipStarted;                  // 060부터: 소리(타격 없는 소리)·보드 클립 시작. **보스 곡 요청·보스 바도 여기서**(062 — 아래 "건너뛴 클립")
+    public event Action<Clip> Impact;                       // 060: 타격 순간(소리·떠오르는 숫자·하얀 번쩍임·입자·화면 번쩍임이 함께, P-08). ImpactAt < 0이면 없음
     public event Action<GameEvent> EventStarted;            // 호환: 클립 시작 때 그 클립의 이벤트마다(기존 구독자). 소리는 ClipStarted/Impact로 옮긴다(060)
-    public event Action<StepResult> StepFinished;           // 단계의 마지막 Blocking/Stage 클립이 끝난 프레임(보드 동기화·RunEnded → 결과 흐름)
+    public event Action<StepResult> StepFinished;           // 단계의 모든 Blocking/Stage 클립이 끝난 프레임(보드 동기화·버림 판정·보스 배너 대기·RunEnded → 결과 흐름)
     public bool Busy { get; }                               // 클립(겹침 포함)이 돌거나 대기 단계가 있음
     public bool Blocking { get; }                           // Blocking·Stage 클립이 돌거나 대기 단계가 있음 — **입력 가능 시점 = !Blocking**(F-027 2), 바쁨 표시(P-61)
     public bool InputReady { get; }                         // = !Blocking
+    public bool Finishing { get; }                          // FinishAll 호출 안에서만 참 — ClipStarted 구독자가 애니메이션 대신 끝 상태로 놓을 때(보스 바 P-22 AC-08)
     public Clip Current { get; }                            // 지금 Blocking/Stage 클립, 없음 null
+    public bool StageActive { get; }                        // 지금 Stage 클립이 Stage 호스트에서 돌고 있음
     public int StepsFinished { get; }
     public void Enqueue(StepResult r);                      // null 무시. 클립 계획은 그 단계가 시작될 때(앞 단계 동기화 뒤의 보드 기준)
     public void Tick(float dt);                             // dt × FxSettings.TimeScale. 길이 0 클립은 그 호출 안에서 끝남
-    public void FinishAll();                                // **창을 여는 입력·화면 전환에서만**(F-027 2): 대기 단계까지 모두 끝까지 — 모든 클립이 ClipStarted·Impact를 한 번씩 거침(소리 거름 적용), 겹침 연출도 끝남
+    public void FinishAll();                                // **창을 여는 입력·화면 전환에서만**(F-027 2): 대기 단계까지 모두 끝까지 — 시작하지 않은 클립도 모두 ClipStarted·Impact를
+                                                            //   한 번씩 거치고(소리 거름 적용) StepFinished가 차례로 난다. 겹침 연출도 끝남. Stage 클립에는 `Stage.FinishNow()`
+                                                            //   (라우터는 무대가 입력을 막는 동안 FinishAll을 부르지 않는다 — 화면 전환만 부름)
     public void Clear();                                    // 재생 없이 버림(AttachHost·새 런)
     public IStageClipHost Stage { get; set; }               // 062: 무대 클립(층 이동 카드·패배·승리)을 넘겨받는 곳. null이면 무대 클립 길이 0(062 전)
 }
 public interface IStageClipHost                             // 062가 구현(UI/Screens TransitionDirector). EventPlayer는 무대 클립을 여기에 넘기고 Done을 기다린다
 {
-    void Begin(Clip clip, StepResult step);  bool Done { get; }  void Tick(float dt);  void FinishNow();   // FinishNow = FinishAll 경로(입력을 받지 않는 무대는 FinishAll이 오지 않는다 — 라우터가 막음)
+    void Begin(Clip clip, StepResult step);
+    bool Done { get; }
+    bool BlocksInput { get; }                               // 무대가 도는 동안 참(층 카드·지역 이야기·패배·승리 — F-027 2 "입력을 받지 않는 화면")
+    bool HandleInput(InputFrame f);                         // 그 무대의 고정 입력만: 지역 이야기 "계속"(Enter·Space·왼쪽 클릭, 안내가 나타나는 1.60초부터 — 페이더 알파와 무관, P-01 예외·F-029 4).
+                                                            //   먹었으면 true. 그 밖의 입력은 false(라우터가 버림)
+    void Tick(float dt);
+    void FinishNow();                                       // 화면 전환이 부르는 FinishAll 경로에서만(입력은 무대를 끝내지 않는다 — F-027 2)
 }
 ```
-**클립 나누기 규칙(058이 이동·즉시, 060이 전투·기절·광역·생물 클립, 062가 무대, 064가 나머지)**:
+**클립 나누기 규칙(058이 이동·즉시, 060이 전투·기절·광역·생물 클립, 062가 무대·보스, 064가 나머지)**:
 1. 한 단계의 이벤트를 차례로 읽으며, 보이지 않는 대상의 이벤트(§1.6)와 연출 없는 이벤트(VisionChanged·LogLine·ExpGained 등, PRESENTATION §9.2 "없음")는 앞 클립에 붙인다(길이 0 기여).
 2. **이동 클립(P-02)**: 연속된 `CreatureMoved(Step|Swap)`(사이의 연출 없는 이벤트 포함)는 **하나의 0.10초 막음 클립**이다 — 주인공·동료·야생이 함께 움직인다. 같은 생물이 두 번 나오면(빠른 종 0.5 이동) 두 번째부터 다음 이동 클립.
 3. 공격·기술·광역(P-08·P-16): `MoveUsed` + 그 기술의 `AttackResolved`·`HpChanged`·`StatusApplied`… = 한 클립, 타격 순간에 모든 대상이 함께 맞는다. 길이·타격 순간은 §1.9 표.
-4. `FloorEntered` → 무대 클립 "floor"(062, P-20). `RunEnded(Defeat)` → "defeat"(P-23), `BossDefeated` + 마지막 보스 → "victory"(P-25) 앞의 배너 — 무대.
-5. 그 밖 이벤트별 클립과 겹침 연출은 PRESENTATION 해당 P-xx(§9.2 표 순서대로 064가 채움). 해당 규칙이 아직 없는 이벤트는 "instant"(길이 0).
+4. `FloorEntered` → 무대 클립 "floor"(062, P-20). `RunEnded(Defeat)` → "defeat"(P-23). `BossDefeated` + 마지막 보스 → "victory"(P-25 — 그 앞의 벼락종게 격파 배너도 이 무대 안, `BannerSpec.Stage`).
+5. 보스 깨어남·2페이즈·격파(P-24)는 막음 클립 "boss_wake"·"boss_phase"·"boss_defeat"(062). **보스 배너(P-22)는 클립이 아니다** — 단계 재생이 끝난 다음 프레임에 `Banner`가 띄운다(IC-21i).
+6. 그 밖 이벤트별 클립과 겹침 연출은 PRESENTATION 해당 P-xx(§9.2 표 순서대로 064가 채움). 해당 규칙이 아직 없는 이벤트는 "instant"(길이 0).
 - **입력이 클립을 자르지 않는다**(P-03). 버퍼가 찬 동안의 재생 배율은 1×(F-027 2, PRESENTATION P-03).
 - 단계 끝 `BoardView.SyncFromWorld`는 지금처럼(연출이 틀려도 최종 화면 = 규칙).
+- **건너뛴 클립의 기준 시각(P-22 AC-08, 062)**: 보스 곡 요청(깨어남 `bgm_boss` 페이드인 0.50, 10층 2페이즈 `bgm_boss_finale` 기본 교차, 격파 페이드아웃 3.0과 5층 예약 +4.30)과 보스 바 상태는 **그 보스 클립의 `ClipStarted`**에서 한다. `FinishAll`이 시작하지 않은 보스 클립을 건너뛰면 그 클립의 `ClipStarted`가 FinishAll 프레임에 나므로 그 프레임이 0초가 된다. 보스 바는 `Player.Finishing`이면 내려오는 0.25초 없이 끝 상태(2페이즈를 건너뛰었으면 2페이즈 초상, 붉은 깜빡임 없음).
 
-### IC-21d 입력: 키·프레임·버퍼·라우터 (058, 059가 매핑을 바꿈)
+### IC-21d 입력: 키·프레임·버퍼·라우터 (058, 059가 매핑·대상·이어 가기를 더함)
 
 ```csharp
 public enum GameKey                                         // Systems. 058이 F-027 5의 키를 모두 덧붙인다. 프로필에는 **이름**(Enum.ToString)으로 저장 — 값 순서는 계약 아님
@@ -3881,9 +3981,10 @@ public readonly struct InputFrame                           // IC-18 대체(058)
 {
     public KeySet Pressed { get; }   public KeySet Held { get; }   public KeySet Released { get; }   // 이 프레임에 눌림 / 누르고 있음(눌림 포함) / 뗌
     public Vector2 Mouse { get; }                           // GUI 좌표(왼쪽 위 원점, 화면 픽셀). 커서 그림·툴팁·끌기
-    public Pos? HoverCell { get; }                          // 마우스 아래 보드 칸(UI 위면 null — UiRoot.HitTest)
+    public Pos? HoverCell { get; }                          // 마우스 아래 보드 칸(클릭을 받는 UI 위면 null — UiRoot.HitTest, ClickThrough 항목은 건너뜀)
     public bool LeftDown { get; }  public bool LeftHeld { get; }  public bool LeftUp { get; }
-    public Pos? ClickCell { get; }                          // **왼쪽 단추를 뗀 프레임**이고 누른 뒤 끈 거리가 P-65 끌기 문턱 미만일 때만(F-027 8 "끈 채 떼기는 클릭 아님")
+    public Pos? ClickCell { get; }                          // **왼쪽 단추를 뗀 프레임**이고 누른 곳에서 끈 거리가 **8 × Z 화면 픽셀 이하**(반 칸 — P-65 "반 칸 넘게 끌면 둘러보기",
+                                                            //   그래서 정확히 반 칸은 클릭, 리뷰 057 W-4)일 때만. 넘으면 끌기(068)이고 클릭 아님(F-027 8)
     public Pos? RightClickCell { get; }  public bool RightClick { get; }
     public float WheelDelta { get; }
     public bool AnyPress { get; }                           // 어떤 키 눌림·마우스 누름(뗌 아님) — 자동 행동 멈춤
@@ -3916,60 +4017,111 @@ public static class StepAlerts                              // Gameplay(058). �
     public static bool DiscardsBuffer(StepResult r, IReadOnlyCollection<int> wildsVisibleBefore, World after);
         // ① 새 야생이 파티 시야에(before에 없던 보이는 야생) · ⑤ LearnChoiceRequired·ItemChoiceRequired·Evolved·LeveledUp·동료 CreatureFainted · ⑥ TrapRevealed·TrapTriggered → true.
         // ②③④(인접·피해·빛 경계)만이면 false. 층 도착·런 종료·선택 대기는 라우터가 따로 버린다
-    public static bool StopsHoldWalk(StepResult r, IReadOnlyCollection<int> wildsVisibleBefore, World after);   // F-027 3 표(②·③·④ 포함, 거부 포함)
+    public static bool StopsHoldWalk(StepResult r, IReadOnlyCollection<int> wildsVisibleBefore, World after, Pos heroBefore);
+        // F-027 3 "반복이 멈추는 때" 중 걸음 결과로 정해지는 것: 거부(사유 무관), 주인공 칸 그대로, 멈춤 사건 ①~⑥, 내려가는 계단 칸에 들어섬, 층 도착·런 종료, 줍기 거부(BagFull)
+    public static bool WildAhead(World w, Dir d);           // 주인공 칸 + d 칸에 **파티가 보는** 야생이 있음 — 반복 걸음을 내기 직전에 본다(F-027 3 "다음에 갈 칸에 보이는 야생", 리뷰 057 R-14)
 }
 public sealed class HoldWalker                              // Gameplay(058). F-027 3: 조합 대기 0.06초, 두 키 대각, 반복
 {
     public const float ComboWait = 0.06f;
-    public void Update(InputFrame f, KeyMap keys, bool enabled, float dt);   // enabled = Settings.HoldToWalk
-    public bool TryTakeDirection(out Dir dir, out bool isRepeat);            // 정해진 방향 하나(입력 가능 시점에 라우터가 꺼냄). 합이 0이면 나오지 않음
-    public void Stop();                                     // 멈춤 사건·창·화면 전환 → 반복 끝(계속 누르고만 있는 키로는 다시 걷지 않음)
+    public void Update(InputFrame f, KeyMap keys, bool enabled, float dt);   // enabled = Settings.HoldToWalk. 방향 키 = 이동 동작 여덟의 키 + 숫자패드 1~9(5 제외)
+    public bool TryTakeDirection(out Dir dir, out bool isRepeat);            // 정해진 방향 하나(라우터가 꺼냄). 합이 0이면 나오지 않음
+    public void Stop();                                     // 반복 끝 + 조합 대기 버림. 그 뒤 **계속 누르고만 있는 키로는 다시 걷지 않는다**(방향 키를 새로 눌러야 함)
     public bool Repeating { get; }
 }
-public sealed class InputRouter                             // Gameplay(058). GameApp 프레임 2~5단계의 유일한 구현(아래 프레임 순서)
+public sealed class InputRouter                             // Gameplay(058; 059가 대상·이어 가기·알림을 더함). GameApp 프레임 1·3·4·5단계의 입력 판단 한곳
 {
     public InputRouter(AppServices services);
     public InputBuffer Buffer { get; }  public HoldWalker Walker { get; }
-    public bool AutoPhase { get; }                          // F-027 2 "자동 행동 중": 자동 행동 명령을 낸 순간 ~ 그 자동 행동이 끝난 걸음의 재생이 끝날 때
-    public void Process(InputFrame frame, float dt);        // GameApp.ProcessFrame이 부름
-    public bool SubmitRaw(RawInput input);                  // HUD 명령 버튼·시험: 입력 가능 시점이면 바로 실행, 아니면 버퍼. 실행했으면 true
+    public AttackTarget Target { get; }  public ResumeSlot Resume { get; }   // 059
+    public bool AutoPhase { get; }                          // F-027 2 "자동 행동 중": 자동 행동 명령(Travel·계단 클릭·Approach·Rest)이 받아들여져 AutoActive가 된 순간 ~ 그 자동 행동이 끝난 걸음의 재생이 끝날 때
+    public bool UiBlocked { get; }                          // **입력 막음 판정 하나**(리뷰 057 R-12): Fader.Alpha ≥ 0.5 || (Player.StageActive && Player.Stage.BlocksInput) || Banner.BlocksInput.
+                                                            //   1단계 `RunPendingPress`와 3단계 `Process`가 모두 이것을 본다
+    public bool RunEndLocked { get; }                       // 세션 상태가 RunEnded(런 종료 걸음이 들어온 순간부터 — §1.5). 세션 없음도 참
+    public void Process(InputFrame frame, float dt);        // GameApp.ProcessFrame 3단계(아래)
+    public bool SubmitRaw(RawInput input);                  // HUD 명령 버튼·태그·시험. 3단계와 같은 판단을 같은 차례로: ① UiBlocked·RunEndLocked → 버림(false)
+                                                            //   ② AutoPhase → 누름으로 보고 멈추기만(3b, false) ③ AcceptsGameInput 아님 → false ④ InputReady면 Execute(true), 아니면 Buffer.Put(false)
+    public void OnSubmitted(Command issued, StepResult r);  // 059: Core에 명령을 낸 **모든** 길(Execute, 5단계 Continue, WindowContext.Submit)이 결과마다 부른다 —
+                                                            //   Notices·Resume·Target 갱신, 카메라 돌아감(IC-21g), AutoPhase 시작. 058에는 AutoPhase만
 }
 public static class InputMapper                             // Gameplay. 순수 — 날 입력 → Core 명령(입력 가능 시점의 World로)
 {
     public static bool AcceptsGameInput(SessionState state);                   // 그대로(AD-41)
-    public static Command Resolve(RawInput input, MapContext ctx);             // 058: 이동(Move(d, pickup: true))·기다리기/발밑 줍기·쉬기·줍기·찾기·기술·내려가기·파티 명령·집중·확대(명령 아님 → null).
-                                                                               // 059: F-028 클릭 규칙 1~6(Move·Travel·Travel(stairs, true)·Approach·살펴보기), 다가가 공격(Q)·대상 바꾸기(Tab)·이어 가기(R)
+    public static Command Resolve(RawInput input, MapContext ctx);             // 058: 이동 Move(d, pickup: true)·기다리기/발밑 줍기(F-028 Space 규칙)·쉬기·줍기·찾기·내려가기·파티 명령·확대(명령 아님 → null).
+                                                                               //   기술(`Skill1..3`)·집중(`Focus`)·`NextTarget`·`Resume`은 Resolve가 아니라 라우터가 처리(null).
+                                                                               // 059: F-028 클릭 규칙 1~6(Move·Travel·Travel(stairs, true)·Approach·PickUp·Descend), Q(공격 대상 → Move(방향, pickup) 또는 Approach, 없으면 null)
     public static bool IsWindowAction(KeyAction a);                            // 가방·파티 창·로그·살펴보기 — 창을 여는 동작(F-027 2). Esc·오른쪽 클릭은 고정
     public static bool IsSilentReject(Command c, RejectReason r, World w);     // F-027 4 조용한 거부(벽 부딪힘·모르는 칸/벽 칸 클릭) → 줄·소리 없음, P-04 몸짓만
     public static bool OnStairs(World w, Pos p);
 }
-public sealed class MapContext { public World World;  public KeyMap Keys; /* 059가 더함: */ public AttackTarget Target;  public ResumeSlot Resume; }   // 058은 World·Keys만(059 타입이 아직 없음), 059가 두 필드와 채우는 곳(InputRouter)을 더함
-public sealed class AttackTarget                            // Gameplay(059). F-028 "공격 대상": Q·F4·조준이 먼저 고르는 야생, Tab으로 바꿈
-{
-    public int? Id { get; }  public void Refresh(World w);  public void Next(World w);   // 보이는 야생 중 가까운 순(동률 Id 순), 잃으면 null
-}
-public sealed class ResumeSlot                              // Gameplay(059). F-028 이어 가기(R): 멈춘 Travel/Approach 명령 하나(Runtime에만 — Core·세이브 아님)
-{
-    public Command Pending { get; }                         // null = 없음. 멈춤(Interrupted·조건 1~7·TargetLost) 뒤 기억, 도착·새 명령·층 이동·런 끝에 지움
-    public void OnStep(Command issued, StepResult r);  public void Clear();
-}
+public sealed class MapContext { public World World;  public KeyMap Keys;  public AttackTarget Target; /* 059 */ }   // 058은 World·Keys만 채움
 ```
 
-**새 프레임 순서(`GameApp.ProcessFrame`, IC-18 프레임 순서 대체 — 058)**:
-1. `Ui.RunPendingPress()` — HUD **명령** 버튼(`hud-btn-wait`·`-rest`·`-search`·기술 칸)은 `InputRouter.SubmitRaw(Button)`로 간다(바로 `Submit`하지 않음). 창 버튼은 지금처럼.
-2. `Fader.Tick(dt)`·`Banner.Tick(dt)`(062) — 무대·배너 시간.
-3. `InputRouter.Process(frame, dt)`:
-   a. **입력을 받지 않는 화면**(층 이동 카드·지역 이야기(넘기는 키만, F-029 4)·패배 연출·마지막 보스 격파 배너·승리 연출 — `IStageClipHost`/`Banner`가 `BlocksInput`) → 그 화면의 고정 키만, 나머지 무시, 버퍼 `Drop(ScreenChange)`.
-   b. `AutoPhase`이면: 눌림이 있으면 — 세션이 `AutoActive`면 `Host.StopAuto()` 결과를 재생, 아니면 아무 일 없음. 창을 여는 입력이면 이어서 d. 그 밖의 입력은 실행·버퍼 모두 없음(F-023 AC-09, F-027 2).
-   c. 열린 창·커서가 있으면 `Windows.HandleInput(frame)`(지금 3단계 — 커서의 기술 키 1~3 먼저, AD-60 ①). 먹으면 끝.
-   d. **창을 여는 입력**(`IsWindowAction`·Esc·오른쪽 클릭): 버퍼 `Drop(WindowKey)` → `Player.FinishAll()`(보스 배너면 `Banner.EndNow()` — N-2) → 선택 대기 중이면 그 선택 창만(다른 창 열지 않음 — 선택 창은 `Pending`을 따라 스스로 열림) → 아니면 `Windows.Open`.
-   e. 확대·축소·끌기(068, `CameraRig`) — 명령 아님, 버퍼 아님.
-   f. 그 밖의 명령 입력(키 동작·보드 클릭·HUD 명령 버튼 — 날 입력)과 `HoldWalker`가 정한 방향: `AcceptsGameInput`이 아니면 버림. `Player.InputReady`면 `InputMapper.Resolve` → `Host.Submit` → `Player.Enqueue`(+ 조용한 거부면 줄·소리 없음), 아니면 `Buffer.Put`.
-4. `Player.Tick(dt)`. 단계가 끝날 때(`StepFinished`)마다 버림 판정: `StepAlerts.DiscardsBuffer` → `Drop(StopEvent)`, `FloorEntered` → `Drop(FloorArrival)`, `RunEnded` → `Drop(RunEnded)`, 선택 대기 상태 → `Drop(ChoiceWindow)`. 누르고 걷기는 `StopsHoldWalk`이면 `Walker.Stop()`.
-5. `Player.InputReady`가 된 프레임: ① 세션 `AutoActive`이고 입력이 없던 프레임 → `Host.Continue()` 재생(다음 걸음) ② 아니면 버퍼가 있으면 꺼내 `Resolve`·`Submit` ③ 아니면 `HoldWalker` 반복 걸음.
-6. `Board.Tick(dt)` → `Particles/FloatingText/Shake.Tick` → `Sound.Tick(dt)` → `CameraRig.Tick(dt)` → `Ui.Refresh()`.
-- 화면 전환(`ScreenFlow`)은 버퍼 `Drop(ScreenChange)` + `Walker.Stop()` + `Player.FinishAll()`(겹침 연출 `Clear`)을 부른다.
-- `WindowContext.Submit`(IC-18, 창 버튼의 명령 길)은 그대로 두되 첫 줄의 `Player.FinishAll`은 남긴다 — 창이 열려 있다는 것은 이미 창을 여는 입력이 `FinishAll`을 했다는 뜻이라 동작이 같다.
+```csharp
+public sealed class AttackTarget                            // Gameplay(059). F-028 "공격 대상"(리뷰 057 R-3)
+{
+    public int? Id { get; }                                 // 지금 공격 대상. 보이는 야생이 하나도 없을 때만 null
+    public int? ChosenId { get; }                           // 고른 대상(Tab·위험 태그·NextTarget 동작) — 없음 null
+    public void Refresh(World w);
+        // ① ChosenId가 보이지 않음·층에 없음·HP 0·동료(Side ≠ Wild) → 잊음(ChosenId = null)
+        // ② Id = ChosenId ?? (World.LastHeroTargetId가 파티가 보는 살아 있는 야생이면 그것) ?? Targeting.Wilds(w)[0].CreatureId ?? null(F-022 기본 대상 규칙과 같음)
+    public void Next(World w);                              // Targeting.Wilds(w) 목록(거리 → hp% → 생성 순)에서 지금 Id의 다음 것(끝 → 처음, Id가 목록에 없으면 [0]) → ChosenId·Id. 보이는 야생 없음 → 아무 일 없음
+    public void Forget();                                   // 층 도착(FloorEntered)·런 종료·AttachHost·타이틀로
+}
+public sealed class ResumeSlot                              // Gameplay(059). F-028 "이어 가기"(리뷰 057 R-2) — Runtime에만(Core·세이브 아님)
+{
+    public Command Pending { get; }                         // null = 없음
+    public void OnIssued(Command c);                        // 명령을 Core에 내기 직전: 새 Travel·Travel(…, descend)·Approach(이어 가기 실행 포함) → 비움
+    public void OnResult(Command autoCommand, Command issued, StepResult r, Pos heroBefore, World after);
+        // 넣기: autoCommand(지금 자동 행동을 시작한 Travel·Travel(descend)·Approach)의 결과가 AutoStopped(사유 1~6 = NewWildSeen·WildAdjacent·PartyHurt·LightBand·GrowthOrChoice·TrapEvent, 또는 Interrupted)
+        //   → Pending = autoCommand(같은 목적지·같은 대상). Arrived·NoStep(7)·TargetLost·RunEnded·Approach의 공격으로 끝남 → 넣지 않음. Rest는 넣지 않음(이어 가기 없음).
+        // 비우기: issued가 Move이고 주인공 칸이 바뀜(빈 칸 이동·자리 바꾸기) · FloorEntered · RunEnded.
+        // 그대로: 기본 공격(주인공 칸 그대로인 Move)·기술·아이템·Wait·Rest·Search·창 사용·거부된 명령(R 제외 — 아래)
+    public void Clear();                                    // 타이틀로 나감·이어하기(AttachHost)
+}
+public sealed class NoticeBoard                             // Systems(059). AppServices.Notices — 로그 자리의 Runtime 한 줄(리뷰 057 R-6)
+{
+    public string Current { get; }  public bool IsReject { get; }  public int Version { get; }   // Current null = 없음
+    public void Show(string text, bool reject);             // 로그 자리의 가장 새 항목으로 한 줄(그 걸음의 Core 로그 줄들 뒤). 소리는 부르는 쪽 — 거부 줄은 지금처럼 sfx_reject, 계단 안내는 소리 없음
+    public void Clear();                                    // 다음 명령을 Core에 낼 때(OnIssued 앞)·층 도착·화면 바뀜
+}
+```
+```csharp
+public sealed class CursorWindow                            // UI/Cursor — 058이 TrySkill을, 059가 선호 대상을 더함(리뷰 057 R-8·R-13)
+{
+    public bool TrySkill(int slot, int? preferredId = null);   // 058: 지금 기술 키 1~3 처리(AD-60 ①)를 공개 — 자기·대상 없는 기술은 바로 명령, 대상이 필요하면 BeginAim. 쓸 수 없으면 false(지금 사유 줄)
+    public bool BeginAim(int slot, int? preferredId = null);   // 059: preferredId가 그 기술의 후보(Targeting.ForMove)에 있으면 그것을 기본 대상, 아니면 지금 F-022 규칙(Ordered[0]) — F-028 "조준·집중과 같은 대상"
+    public void BeginFocus(int? preferredId = null);           // 059: 같은 규칙(F4). 커서 모드 안의 F4는 지금처럼
+}
+```
+- 라우터는 `Skill1..3` → `TrySkill(slot, Target.Id)`, `Focus` → `BeginFocus(Target.Id)`로 부른다(059가 `Target.Id`를 넘김, 058은 null). 커서 안에서 다음 후보·확정 키는 IC-21a R-7 행.
+- **`Targeting.Wilds(World)`**(059가 Core에 공개 — IC-19g): 파티 시야의 살아 있는 야생을 F-022 야생 순서(거리 → hp% 오름차순 → Id)로. `AttackTarget`은 순서를 따로 구현하지 않는다(중복 없음).
+- **R(이어 가기, 059)**: `Resume.Pending`이 null이면 아무 일도 없다(소리·줄 없음). 아니면 그 명령을 그대로 Core에 낸다(`OnIssued`가 비움). **거부되면** 사유 줄을 `Notices.Show(…, reject: true)`로 보이고(조용한 거부 판정을 하지 않음) 슬롯은 빈 채로 둔다. 다시 멈추면 `OnResult`가 다시 넣는다.
+- **알림 줄 규칙(059, `OnSubmitted`)**:
+  1. 거부된 결과이고 `IsSilentReject`가 아니면: 명령이 `Move`이고 사유가 `Blocked`이고 대상 칸에 **꽁꽁(Icebound)인 동료**가 있으면 CONTENT §16.7 "꽁꽁 언 동료와는 자리를 바꿀 수 없어요."(일반 사유 줄을 대신함, `sfx_reject`는 그대로), 아니면 지금의 사유 줄(`HudTexts.RejectLine` — 그 걸음의 Reject 분류 로그 줄, 없으면 `Texts.Reject`).
+  2. **계단 도착 안내**(F-028, CONTENT §16.7 "계단이에요. {키:내려가기} 키로 내려가요." → `Keys.Format`): (a) `Travel(…, descend)` 자동 행동의 결과가 `AutoStopped(Arrived)`이고 같은 결과에 `FloorEntered`가 없음, (b) 받아들여진 `Move`(키·클릭·자리 바꾸기·누르고 걷기 포함)로 주인공 칸이 바뀌었고 새 칸이 내려가는 계단. Travel·Approach의 중간 걸음에는 내지 않는다. 같은 계단에 다시 들어서면 다시 낸다. 소리 없음.
+- 058 동안의 거부 줄은 지금 길(`HudTexts.RejectLine(LastResult)`) 그대로이고, 059가 `NoticeBoard`로 옮기며 `HudTexts.LogText`는 `World.Log` + `Notices.Current`(가장 새 항목)를 낸다. 로그 줄바꿈·보이는 항목 고르기는 067(IC-21h `LogLayout`).
+
+**새 프레임 순서(`GameApp.ProcessFrame`, IC-18 프레임 순서 대체 — 058이 틀, 059·060·062·068이 표시한 곳을 채움)**:
+1. `Ui.RunPendingPress()` — **`Router.UiBlocked`이면 대기 누름을 실행하지 않고 버린다**(P-01 AC-04). HUD **명령** 버튼(`hud-btn-wait`·`-rest`·`-search`·기술 칸·태그)은 `Router.SubmitRaw`로 간다(바로 `Submit`하지 않음). 창·화면 버튼(결과 화면의 "타이틀로" 등)은 지금처럼 `OnClick`.
+2. `Fader.Tick(dt)` → `Flash.Tick(dt)`(060) → `Banner.Tick(dt)`(062) — 페이더·덮개·배너 시간.
+3. `Router.Process(frame, dt)` — 위에서부터 처음 맞는 것 하나만:
+   a. **무대 입력**: `Player.StageActive && Player.Stage.BlocksInput`이거나 `Banner.BlocksInput` → `Player.Stage?.HandleInput(frame)`(지역 이야기 "계속"만, 페이더 알파와 무관), 그 밖의 입력은 모두 버림. `Buffer.Drop(ScreenChange)`, `Walker.Stop()`. 끝.
+   b. **페이더**: `Fader.Alpha ≥ 0.5` → 모든 입력을 버림(버퍼에도 넣지 않음, P-01). 끝.
+   c. **런 종료 문**(리뷰 057 R-4, §1.5, F-027 2): `RunEndLocked` → 창을 여는 입력·게임 입력 모두 무시 — `FinishAll` 없음, 창 없음, 버퍼 없음(`Buffer.Drop(RunEnded)`), `Walker.Stop()`. 끝. 런 종료 걸음 앞의 클립(마지막 공격 등)도 제 길이대로 끝나고 그 뒤 무대(P-23·P-25)가 이어진다.
+   d. **자동 행동 중**(`AutoPhase`): 누름(`AnyPress`)이 있으면 `Walker.Stop()`(이 누름은 조합 대기를 시작하지 않는다) → 세션이 `AutoActive`면 `Host.StopAuto()` 결과를 `OnSubmitted`·재생, 아니면(이미 끝난 걸음 재생 중) 아무 일 없음. 그 누름이 창을 여는 입력이면 이어서 f, 아니면 끝(실행·버퍼 모두 없음 — F-023 AC-09, F-027 2·3).
+   e. **열린 창·커서**: `Windows.HandleInput(frame)`(창·커서 키는 `Services.Keys`로 — IC-21a). 상시 커서의 기술 키 가로채기는 **`Player.InputReady`일 때만**(아니면 그 키는 g로 내려가 버퍼). 먹으면 끝.
+   f. **창을 여는 입력**(`IsWindowAction`·Esc·오른쪽 클릭): `Buffer.Drop(WindowKey)` → `Walker.Stop()` → `Player.FinishAll()`(그 안에서 남은 단계의 `StepFinished` → 보스 배너 대기) → `Banner.EndNow()`(062 — 보이는·대기 중인 보스 배너를 지움) → **선택 대기**(`Session.Pending != null`)면 그 선택 창만(이제 `ChoiceAllowed`가 참이라 같은 프레임 `Refresh`에서 열림), 누른 키의 창은 열지 않고 그 입력은 버림 → 아니면 `Windows.Open`(누른 키의 창). P-22 1~3.
+   g. **확대·축소·끌기**(068, `CameraRig`) — 명령 아님, 버퍼 아님.
+   h. **대상 바꾸기**(`NextTarget` 동작, 059): 명령·버퍼가 아니라 즉시 `Target.Next(world)` + 카메라 보기(IC-21g `LookAt` 규칙). `AcceptsGameInput`이 아니면 버림.
+   i. **명령 입력**(키 동작·보드 클릭 — 날 입력)과 `Walker`가 정한 첫 방향: `AcceptsGameInput`이 아니면 버림. `Player.InputReady`면 `Execute(raw)`, 아니면 `Buffer.Put(raw)`(마지막이 이김). 방향 키가 아닌 입력은 `Walker.Stop()`.
+4. `Player.Tick(dt)`. 단계가 끝날 때(`StepFinished`)마다: 버림 판정 `StepAlerts.DiscardsBuffer` → `Drop(StopEvent)`, `FloorEntered` → `Drop(FloorArrival)`·`Target.Forget()`·`Notices.Clear()`, `RunEnded` → `Drop(RunEnded)`, 선택 대기 상태 → `Drop(ChoiceWindow)`. 누르고 걷기는 `StopsHoldWalk`이면 `Walker.Stop()`. 보스 배너 대기(062, IC-21i).
+5. `Player.InputReady`가 된 프레임(그리고 1~4에서 막히지 않았을 때): ① 세션 `AutoActive`이고 이 프레임에 누름이 없었음 → `Host.Continue()` → `OnSubmitted`·재생(다음 걸음) ② 아니면 버퍼가 있으면 꺼내 `Execute` ③ 아니면 `Walker` 반복 걸음 — **`StepAlerts.WildAhead(world, dir)`이면 `Walker.Stop()`하고 아무것도 내지 않음**(F-027 3, AC-08), 아니면 `Execute(Action(Move<dir>))`(→ `Move(dir, pickup: true)`). 조합 대기로 정해진 첫 방향도 같은 날 입력(`RawKind.Action`, 이동 동작 여덟 중 하나)이다.
+6. `Board.Tick(dt)` → `Particles/FloatingText/Shake.Tick` → `Target.Refresh` + 보드 표시(059) → `CameraRig.Tick(dt)`(목표 = 주인공 그림 위치, IC-21g) → `Sound.Tick(dt)` → `Ui.Refresh()`.
+- **`Execute(raw)`**(라우터 private — 3i·5②·`SubmitRaw`의 한 길): `Skill1..3` 동작·기술 칸 버튼 → `Windows.Cursor.TrySkill(slot, Target.Id)`(자기 기술이면 바로 명령, 대상이 필요하면 조준을 연다 — 입력 가능 시점이므로 `FinishAll` 없음, R-13). `Focus` → `Windows.Cursor.BeginFocus(Target.Id)`. `Resume` → 위 R 규칙(059). 그 밖 → `InputMapper.Resolve` → null이면 끝, 아니면 `Notices.Clear()`·`Resume.OnIssued` → `Host.Submit` → `OnSubmitted` → `Player.Enqueue`(조용한 거부면 줄·소리 없음).
+- **화면 전환**(`ScreenFlow`): `Buffer.Drop(ScreenChange)` + `Walker.Stop()` + `Player.FinishAll()` + `Banner.Clear()` + `Flash.Clear()` + 겹침 연출 `Clear` + `Music.CancelScheduled()`(062).
+- `WindowContext.Submit`(IC-18, 창 버튼의 명령 길)은 그대로 두되 첫 줄의 `Player.FinishAll`은 남기고, 결과마다 `Router.OnSubmitted`를 부른다(059) — 창이 열려 있다는 것은 이미 창을 여는 입력이 `FinishAll`을 했다는 뜻이라 동작이 같다.
+- **누르고 걷기 시험(058)**: F-027 AC-06~09·AC-21, AC-08(반복이 다음 칸의 보이는 야생 앞에서 멈추고 다시 누르면 공격 1번), AC-23(b)(Travel 마지막 걸음 재생 중 D → 명령 0개, 다시 걷지 않음).
 
 ### IC-21e 키 표 (`Scripts/Systems/KeyMap.cs`, 058 — 화면은 067)
 
@@ -3989,6 +4141,7 @@ public sealed class KeyMap                                   // 불변. AppServi
     public IReadOnlyDictionary<string, IReadOnlyList<string>> ToSettings();   // 29동작 전부, 빈 칸 null — Settings.WithKeys로 저장
     public GameKey? Get(KeyAction action, int slot);         // slot 0·1
     public bool TryAction(GameKey key, out KeyAction action);   // 묶인 키 → 동작(고정 키는 여기 없음 — InputRouter가 따로 처리)
+    public bool Pressed(InputFrame f, KeyAction action);     // 그 동작의 칸 1·2 키 중 하나가 이 프레임에 눌림 — 창·커서·라우터가 쓰는 한 길(IC-21a R-7 행)
     public KeyMap Assign(KeyAction action, int slot, GameKey? key);   // F-027 5 맞바꿈 규칙. key null = 칸 비우기. 묶을 수 없는 키 → ArgumentException
     public static bool IsBindable(GameKey key);  public static bool IsFixed(GameKey key);
     public static string Id(KeyAction action);               // 프로필 Id: "move_n","move_s","move_w","move_e","move_nw","move_ne","move_sw","move_se","wait","rest","pickup","approach",
@@ -3997,11 +4150,11 @@ public sealed class KeyMap                                   // 불변. AppServi
     public static string DisplayName(KeyAction action);      // F-024 동작 이름("북으로" … "기다리기/발밑 줍기" … "기술 1" … "확대") — {키:동작}의 "동작"
     public static string KeyName(GameKey key);               // CONTENT §16 표기(글자 대문자 한 글자, 숫자, Space, Enter, Tab, ↑ ↓ ← →, F1, 문장 부호 그대로, Page Up …)
     public string KeyLabel(KeyAction action);                // 칸 1, 비었으면 칸 2, 둘 다 비면 "키 없음"(F-027 5)
-    public string Format(string text);                       // "{키:<DisplayName>}"를 KeyLabel로 바꿈. 모르는 동작 이름 → 자리 표시를 그대로 두고 경고 한 번(067 시험이 guides.json·문구 전부를 검사)
+    public string Format(string text);                       // "{키:<DisplayName>}"를 KeyLabel로 바꿈. 모르는 동작 이름 → 자리 표시를 그대로 두고 경고 한 번
 }
 ```
 - 프로필의 키 이름 = `GameKey` 이름 문자열(`"W"`, `"Up"`, `"Period"`). Core는 모양만 검사한다(IC-19d, DS-21).
-- 키 이름을 보이는 모든 문구(툴팁·태그·팁·가이드·안내 줄)는 `Services.Keys.Format(…)`을 거친다(F-027 5).
+- 키 이름을 보이는 모든 문구(툴팁·태그·팁·가이드·안내 줄·알림 줄)는 `Services.Keys.Format(…)`을 거친다(F-027 5). **059**가 가이드 알림(`GuideToastLayer`)·커서 안내·계단 안내에 적용하고 "화면에 `{키:`가 한 번도 나오지 않음"을 시험한다(guides.json 전부를 기본 키 표로 Format → `{키:` 없음, 리뷰 057 W-9). 067은 툴팁·태그·키 설정 화면에 적용하고 문구 전부를 같은 방법으로 검사한다.
 
 ### IC-21f 소리 (`SoundBoard`·`SfxTable`·`MusicDirector`, 060·062·064)
 
@@ -4014,37 +4167,58 @@ public static class SfxTable                                // IC-18 `SoundBoard
     public static IReadOnlyList<SfxCue> For(GameEvent e, World w, SfxContext ctx);   // ctx = 그 클립의 보임(§1.6)·주인공 Id·발 밑 지형(발소리 P-38)·이어하기 여부 등. 없음 → 빈 목록
     public static bool IsAudible(SfxCue cue, bool sourceVisible, bool partyInvolved); // V = 보이거나 파티원 관련, H·A·U = 늘
 }
-public sealed class SoundBoard                              // IC-18 대체 부분만. 생성자·FromResources·Unavailable·ForceUnavailable·SetVolumes·BgmVolume·SfxVolume·ClipCount·Destroy는 그대로
+public sealed class SoundBoard                              // IC-18 대체 부분만. 생성자(라이브러리 주입 — 시험이 짧은 AudioLibrary를 넣음)·FromResources·Unavailable·ForceUnavailable·SetVolumes·BgmVolume·SfxVolume·ClipCount·Destroy는 그대로
 {
     public const int Voices = 8;                            // AudioSource 풀(효과음). 넘치면 가장 오래된 것을 멈추고 씀
     public const float DedupeSeconds = 0.04f;               // 같은 id가 0.04초 안 → 버림(P-18)
-    public double Clock { get; }                            // 논리 시계(§1.10): Tick(dt)의 합
+    public double Clock { get; }                            // 논리 시계(§1.10): Tick(dt)의 합. Tick 맨 처음에 더한다
     public void Play(SfxCue cue, int clipId);               // 거름: 같은 clipId 안에서 같은 id는 한 번(IC-18의 "단계당 한 번" 대체), 0.04초 거름, 볼륨 0·자료 없음이어도 **요청 기록은 남김**
-    public IReadOnlyList<SfxRequest> Requests { get; }      // 시험: 거름을 지난 요청(id, 논리 시각, 피치, 출력 이득 = f × d × (설정/100)², 볼륨 배수). 최근 256개
+    public IReadOnlyList<SfxRequest> Requests { get; }      // 시험: 거름을 지난 요청(id, 논리 시각, 피치, 이득, 볼륨 배수). 최근 256개.
+                                                            //   **효과음 이득 = 레시피 volume × cue.VolumeScale × (SfxVolume/100)²**(P-18 4). f·d는 음악에만(리뷰 057 W-2)
     public int PlayCount(string sfxId);                     // 그대로(거름을 지난 요청 수)
     public int OneShots { get; }                            // 그대로(실제 재생 호출 수)
     public string Resolve(string sfxId);                    // 060: 데이터에 없으면 레거시 대체(sfx_step*·sfx_swap → sfx_move, sfx_pickup → sfx_item, sfx_hit_weak·sfx_block → sfx_hit, 그 밖 null = 무음)
+    public void Prewarm(IEnumerable<string> trackIds);      // 062: 곡(곡 목록이면 그 곡들)의 AudioClip을 지금 합성해 둠(이미 있으면 아무것도). 부르는 곳은 아래 "곡 합성 시점"뿐
+    public int LateRenders { get; }                         // 062: Prewarm 밖에서 곡을 합성한 횟수(첫 재생 때 없어서 동기 합성). 시험 구조 예산(IC-21l ⑥)
     public MusicDirector Music { get; }                     // 062
-    public void Tick(float dt);
+    public void Tick(float dt);                             // Clock += dt → Music.Tick → 지난 예약·대기 소리
+}
+public enum MusicCueKind { Cut, FadeIn, FadeOut, Crossfade }
+public readonly struct MusicCue                             // 062. P-26 곡선(모두 Linear, 리뷰 057 R-19)
+{
+    public MusicCueKind Kind { get; }  public float Seconds { get; }
+    public static MusicCue Cut();                           // 이전 곡 즉시 멈춤, 새 곡 위치 0·f 1
+    public static MusicCue FadeIn(float seconds);           // 이전 곡이 있으면 즉시 멈춤. 새 곡 위치 0에서 f 0 → 1을 seconds
+    public static MusicCue FadeOut(float seconds);          // 지금 곡의 **지금 f에서** 0까지 seconds, 0이 되면 곡 없음(id 무시)
+    public static MusicCue Crossfade();                     // 기본 교차: 이전 곡 지금 f → 0을 0.60초(페이드인 중이었으면 그 순간 f에서), 새 곡은 요청 + 0.40초에 위치 0에서 f 0 → 1을 0.60초.
+                                                            //   이전 곡이 없으면 새 곡을 요청 + 0.40초에 같은 곡선으로
 }
 public sealed class MusicDirector                           // 062. P-26 음악 전환 — 모두 논리 값(§1.10)
 {
     public string CurrentTrack { get; }                     // 지금 곡 id(곡 목록이면 그 안의 곡), 없음 null
     public string CurrentRequest { get; }                   // 요청한 id(곡 또는 곡 목록 — 예 "bgm_moss")
     public double Position { get; }                         // 곡 안 논리 위치(초). 곡 끝을 넘친 시간은 다음 곡 위치로(§1.10)
-    public float FadeGain { get; }  public float DuckGain { get; }
-    public void Request(string trackOrPlaylistId, MusicCue cue);   // cue = Cut / Crossfade(기본 0.6초, 새 곡 +0.4초 시작) / FadeOutThen(초) — P-26 표. 같은 요청 → 계속
-    public void Stop(float fadeSeconds);                    // 0 → 바로
+    public float FadeGain { get; }  public float DuckGain { get; }   // f·d. 출력 = f × d × (BgmVolume/100)²(곡 volume은 합성에 들어 있음)
+    public void Request(string trackOrPlaylistId, MusicCue cue);
+        // 같은 프레임의 요청은 **마지막 하나만** 쓴다(그 프레임의 Sound.Tick에서 적용 — 그 Tick의 Clock이 곡선의 0초). 다른 프레임의 요청은 차례로, 뒤 요청이 그 순간의 f에서 이어받는다(P-26 AC-07, P-24 AC-05).
+        // 지금 곡(또는 곡 목록)과 같은 id를 FadeIn·Crossfade로 다시 요청 → 끊지 않고 계속(f가 1 미만이면 그 cue 길이로 1까지)
+        // FadeIn·Crossfade(다른 곡 시작) 요청은 예약을 취소한다
+    public void Schedule(string trackOrPlaylistId, MusicCue cue, double delaySeconds);   // 예약 하나(새 예약은 앞 예약을 바꿈): 적용 시각 = 이 프레임의 Clock + delay. 그 시각 이후 첫 Tick에서 Request와 같이 적용
+    public (string Id, double At)? Scheduled { get; }      // 시험
+    public void CancelScheduled();                          // 층 이동 카드 시작(TransitionDirector)·화면 전환 시작(ScreenFlow)이 부름. 창 열기는 취소하지 않음(P-22 AC-08 (b))
+    public void Stop(float fadeSeconds);                    // = Request(null, FadeOut(s)), 0 → 바로
     public void Duck(float gain, float seconds);            // sfx_descend_deep 등이 부름(P-26)
     public static string RegionRequest(World w, ContentDb db, bool bossEngaged, bool finalePhase);   // 지역 곡 id(곡 목록)·bgm_boss·bgm_boss_finale(P-26). IC-18 MusicFor 대체
     public void Tick(float dt);
 }
 ```
-- 곡 목록(`AudioLibrary.TryGetPlaylist`)은 차례로 돌고 끝에서 처음으로(P-66 "A·B는 이어 붙어도 자연스럽게").
+- 곡 목록(`AudioLibrary.TryGetPlaylist`)은 차례로 돌고 끝에서 처음으로(P-66 "A·B는 이어 붙어도 자연스럽게"). 층을 내려가도 같은 지역이면 곡과 위치를 이어 간다.
 - 타이틀·정령 선택·패배 결과 = `bgm_title`, 승리 = `bgm_victory`(P-26·P-66). 곡이 데이터에 없으면 멈춤(오류 아님 — 061 전).
 - 소리 장치 없음·음량 0이어도 논리 값과 `Requests`는 같다(§1.10, F-024 AC-06).
+- **AudioSource 넘겨받기(W-10, 062)**: 음악 `AudioSource` 2개(A·B, 교차용). 곡 하나를 트는 소스는 그 곡의 AudioClip을 `loop = true`로 튼다(단일 곡 반복). **곡 목록**이면 `loop = false`이고, 논리 위치가 곡 길이를 넘는 프레임(§1.10 곡 끝)에 같은 소스의 clip을 다음 곡으로 바꾸고 `timeSamples = round(넘친 시간 × 샘플률)`로 맞춘 뒤 `Play`. 소스의 실제 위치와 논리 `Position`의 차가 **0.10초를 넘으면** 소스를 논리 위치로 옮긴다(멈칫 뒤 다시 맞춤). 이것이 CODING_CONVENTION §3 "연출 시간은 dt 합" 규칙의 유일한 예외다: 소리 장치의 재생 위치를 **읽기만** 하고 논리 값은 바꾸지 않는다.
+- **곡 합성 시점(R-23, 062)**: 곡은 아래에서만 합성한다 — ① `GameApp.Boot` 끝: `bgm_title` ② 층 이동 카드의 페이더가 검은 동안(`atBlack`, P-20): 도착 층이 쓸 곡 — 그 지역 곡 목록의 곡들, 보스 층이면 `bgm_boss`, 10층이면 `bgm_boss_finale`·`bgm_victory` ③ 이어하기 카드의 검은 동안: 같은 규칙. 그 밖에 아직 합성되지 않은 곡이 요청되면 동기 합성하고 `LateRenders`를 올리며 경고 한 줄(실패 아님 — 시험은 정상 흐름에서 0을 단언).
 
-### IC-21g 보드·카메라 (058 상수, 060·064 효과, 066 층 개편, 068 확대)
+### IC-21g 보드·카메라 (058 상수·따라가기, 059 표시·보기, 060·064 효과, 066 층 개편, 068 확대)
 
 ```csharp
 public static class BoardLayers                             // 058. PRESENTATION §1.4 11단계 → SpriteRenderer.sortingOrder 띠(같은 단계 안은 띠 안의 값)
@@ -4057,10 +4231,17 @@ public sealed class BoardView                               // IC-18에 더함
     public FloatingTextLayer Text { get; }  public ParticlePool Particles { get; }  public ShakeState Shake { get; }   // 060
     public bool ShowGrid { get; set; }                      // 064가 속성만 만든다(값 보관), 066이 그림(P-40). 설정 적용이 씀
     public void SetFacing(int creatureId, bool faceLeft);   // 058. P-05: flipX, 보스는 뒤집지 않음
-    public float IdlePhase(int creatureId);                 // 058. P-06: frac(id × 0.618034) × 그 생물 idle 길이
+    public float IdleCycle(int creatureId);                 // 058. 그 생물 idle 한 바퀴(초) = 단계 수 / fps. 기본 대기(2장, seq·fps 없음) = [0,0,0,1] ÷ 2 fps = **2.0초**(P-06, 리뷰 057 R-20)
+    public float IdlePhase(int creatureId);                 // 058. P-06: frac(id × 0.6180340) × IdleCycle(id)
+    public Vector2 SpriteCenter(int creatureId);            // 058. 그 생물 그림의 **지금** 중심(이동 클립 중이면 움직이는 위치, 들어올림 제외) — 카메라 목표(P-07 AC-05)·공격 대상 표시
+    public Vector2? WorldToGui(Vector2 world);              // 060. 보드 카메라로 GUI 좌표(왼쪽 위 원점)로. 카메라 없음 → null(FloatingWordLayer)
     public void PlayCreatureClip(int creatureId, string clip, float seconds);   // 060. P-17 클립(없으면 대체 표현), "idle"로 돌아감
     public void Flash(int creatureId, float seconds);       // 060. P-09 하얀 번쩍임
+    public void SetMarkedIds(int? attackTargetId, int? aimTargetId);   // 060. P-14: 이 둘에도 HP 바를 보인다(PRESENTATION P-14 AC-06). 프레임 6단계에서 059의 Target.Id·커서 조준 대상으로 채움
     public int HpBarsShown { get; }                         // 060. P-14 12×1 ap
+    public void SetTargetMarker(int? creatureId, bool hidden);   // 059. F-028 "보드 표시": 코드로 그린 네 모서리 괄호 #FFB070(P-57), BoardLayers.Cursor, SpriteCenter를 따라감.
+                                                            //   hidden = 조준·살펴보기 커서 모드, 카드·무대, 열린 창(상시 커서 제외)
+    public int? TargetMarkerId { get; }                     // 059. 시험: 보이는 표시의 대상(숨김이면 null)
     public CellShade ShadeAt(Pos p);                        // 그대로(규칙 음영). 066 이후 그림은 부드러운 안개(P-42)지만 이 값은 같음
     public float FogAlphaAt(Pos p);                         // 066. 칸 가운데의 지금 안개 알파(0 보임·0.55 기억·0.6 지도만·1 모름, 0.15초 전환) — 시험
     public string TilePieceAt(Pos p, int layer);            // 066. 그 칸에 그린 조각 id(바탕·앞 덮개 — P-43 AC 시험), 없으면 null
@@ -4069,33 +4250,67 @@ public sealed class BoardView                               // IC-18에 더함
 }
 public sealed class CameraRig                               // IC-18 대체 부분
 {
-    public const float FollowK = 18f, TeleportK = 6f, ArrivalPanK = 5f;   // 058(따라가기·텔레포트), 062(도착 팬 — 한 칸 북쪽에서)
-    public Vector2 Target { get; }  public Vector2 Position { get; }       // 월드 단위. Position은 Ease.Exp로 Target을 따라감, 쓸 때 화면 픽셀에 맞춤
-    public void SetTarget(Vector2 focus, float k = FollowK);              // 가장자리 자름 없음(P-07), 안전 영역 (0, 28, W − 34, H − 60) up 가운데
-    public void Snap(Vector2 focus);                                       // 층 바뀜·AttachHost
+    public const float FollowK = 18f, TeleportK = 6f, ArrivalPanK = 5f, ReturnK = 6f, LookK = 6f;   // 058(따라가기·텔레포트), 062(도착 팬 — 한 칸 북쪽에서), 059(보기·돌아감 — P-57·P-65)
+    public Vector2 Target { get; }  public Vector2 Position { get; }       // 월드 단위. Position은 Ease.Exp로 Target을 따라감, 쓸 때 화면 픽셀에 맞춤(P-07 AC-03)
+    public void Follow(Vector2 heroSpriteCenter);           // 058. 프레임 6단계마다 BoardView.SpriteCenter(주인공)로 — 보기·둘러보기 중이 아니면 Target = 그 점을 안전 영역 가운데에 둔 카메라 위치(P-07)
+    public void SetTarget(Vector2 focus, float k = FollowK);              // 가장자리 자름 없음(P-07), 안전 영역 = UiZoom.BoardSafeArea(IC-21h)의 가운데
+    public void Snap(Vector2 focus);                                       // 층 바뀜·AttachHost·화면 크기 바뀜(P-07 엣지)
+    public bool Looking { get; }                                           // 059: 보기 덮어쓰기(Tab·위험 태그 P-57, 둘러보기 P-65) 중 — 그동안 Follow는 Target을 바꾸지 않음
+    public bool CellInSafeArea(Pos cell);                                  // 059: 그 칸이 안전 영역 사각형 안에 다 들어옴(F-028 "카메라")
+    public void LookAt(Vector2 focus, float k = LookK);                    // 059: Looking = 참, Target = focus를 가운데에(P-57). 부르는 쪽: Tab·위험 태그 뒤 대상 칸이 CellInSafeArea가 아닐 때만
+    public void ReturnToHero();                                            // 059: Looking = 거짓, k = ReturnK로 주인공에게(P-65 돌아감). InputRouter.OnSubmitted(명령이 Core로 나감)·자동 행동 걸음 시작이 부름
     public void Tick(float dt);                                            // 따라가기 + Shake 더하기(060) + 확대 전환(068)
     public int Zoom { get; }                                               // Z = ZoomFor(H) + Settings.ZoomOffset(068, P-65 범위로 자름)
-    public static int ZoomFor(int screenHeight);                           // 그대로: max(1, round(h / 360)) — **반올림은 MidpointRounding.AwayFromZero**(UiZoom과 같음)
-    public void Pan(Vector2 deltaWorld);  public void EndPan();            // 068 끌기 둘러보기(P-65 한계)
+    public static int ZoomFor(int screenHeight);                           // **그대로**: max(1, Mathf.RoundToInt(h / 360f)) — `Mathf.RoundToInt`는 0.5에서 짝수로(900 px → 2). UiZoom.U와 무관(리뷰 057 W-1)
+    public void Pan(Vector2 deltaWorld);  public void EndPan();            // 068 끌기 둘러보기(P-65 한계) — Looking을 쓰고 돌아감은 ReturnToHero
 }
 ```
+- **안개 텍스처(P-42, 066 — 리뷰 057 R-21)**: 층마다 텍스처 하나, **점 = 8×8 ap, 칸마다 2×2 점**(점 중심 = 칸 안 4·12 ap), 크기 (2W + 2)×(2H + 2) — 가장자리 한 점 띠는 지도 밖 = 모름(알파 1)이라 바깥과 이어진다. 쌍선형으로 그리므로 칸 가운데(8 ap)는 그 칸 네 점의 평균 = 그 칸 상태의 알파(기억 0.55 정확). 벽 면 규칙(아래 칸과 더 어두운 쪽)은 점 값에 적용. 바뀐 칸의 점만 0.15초 동안 다시 쓴다(IC-21l ④).
+- **카메라 시험**: 058 = P-07 AC-01~05(AC-05: 이동 클립 0.05초에 목표 x = 출발 칸 중심 + 0.5칸), T028 다시 쓰기(IC-21a). 059 = P-57 AC-02(위험 태그 클릭으로 안전 영역 밖 대상 → `LookAt`, 이어서 Space → 돌아감), F-028 Tab 카메라. 068 = P-65 AC-04(같은 돌아감 곡선).
 
-### IC-21h 픽셀 UI (058 `UiZoom`, 067 나머지)
+### IC-21h 픽셀 UI (058 `UiZoom`·`UiItem` 필드, 067 나머지)
 
 ```csharp
-public static class UiZoom                                  // Systems(058 — 062 카드가 먼저 씀). P-50 순수 함수
+public static class UiZoom                                  // Systems(058 — 062 카드가 먼저 씀). P-50 순수 함수(SPIRITDEPTHS-071 식, 리뷰 057 R-10)
 {
-    public static int U(int width, int height);             // b = max(1, round(h/360)) (AwayFromZero), width / b < 480이면 b − 1, 최소 1
-    public static Vector2Int Virtual(int width, int height);   // (width / U, height / U) up(내림)
-    public static RectInt Frame(int width, int height);     // 전체 화면 틀(480×360 up)의 화면 픽셀 사각형 — 가운데. **가상 높이 < 360(N-1)일 때의 규칙은 071 결정을 따르는 한 곳**:
-                                                            //   071 전 기본 = 틀을 위아래 가운데에 두고 넘치는 줄은 잘림(배경은 화면 전체). 071이 다른 규칙(예: 틀 배율 U − 1)을 정하면 이 함수만 바꾼다
+    public const int FrameW = 480, FrameH = 360, MinH = 344, SafeTop = 8, SafeBottom = 352;
+    public static int U(int width, int height);             // max(1, min(floor(w / 480), floor(h / 344))) — **보드 줌 Z와 따로 계산**(Z는 CameraRig.ZoomFor)
+    public static Vector2Int Virtual(int width, int height);   // 가상 화면 (floor(w / U), floor(h / U)) up
+    public static Vector2Int FrameOrigin(int width, int height);   // 전체 화면 틀(480×360 up)의 왼쪽 위 up = (floor((Vw − 480) / 2), floor((Vh − 360) / 2)) — **음의 몫도 내림**(Vh 345 → −8)
+    public static RectInt Frame(int width, int height);     // 그 틀의 화면 픽셀 사각형 (ox·U, oy·U, 480·U, 360·U). 지원하는 크기(Vh ≥ 344)에서 위아래 최대 8 up가 화면 밖(잘림) —
+                                                            //   그래서 틀 안의 글자·단추·그림 블록은 틀 y 8~352 up 안에 둔다(SafeTop·SafeBottom). 배경은 화면 전체
+    public static Rect BoardSafeArea(int width, int height);   // P-60 보드 안전 영역 (0, 28, Vw − 34, Vh − 60) up → 화면 픽셀(GUI 좌표, × U). 1280×720 → 가운데 가상 (303, 178)
     public static int FontPx(UiFont font, int u);           // P-52: Body 8·Small 7·Title 10·Banner 16 up × U, 단 U = 1이면 Small = 8 — 글꼴 크기(화면 픽셀)
 }
 public enum UiFont { Body, Small, Title, Banner }
+```
+- 예(P-50 표와 같음): 1280×720 → U 2, 가상 640×360, 틀 원점 (80, 0). 1920×1080 → U 3(min(4, 3)), 가상 640×360. 1600×900 → U 2, 가상 800×450, 원점 (160, 45). 1024×720 → U 2, 가상 512×360, 원점 (16, 0). 1280×688 → U 2, 가상 640×344, 원점 (80, −8). 1280×687 → U 1, 가상 1280×687. 480×344 미만(지원 밖)도 U = 1. 058이 P-50 표의 13개 크기를 모두 시험한다(`GP/Systems/UiZoomTests`).
+
+```csharp
+public sealed class UiItem                                  // Systems. 058이 덧붙임(기본값이면 지금 그리기와 같음)
+{
+    public float Alpha = 1f;                                // 그리기 알파 곱(HUD 숨김 P-60, 배너, 떠오르는 낱말)
+    public Color32? TextColor;                              // null = 스킨 색
+    public int FontPx;                                      // 0 = 스킨 크기
+    public bool Outline;                                    // 1 화면 픽셀 8방향 외곽선 #1B1426(P-13·P-22) — UiRoot.OnGUI가 같은 글을 8번 비켜 그린 뒤 본 글
+    public bool ClickThrough;                               // UiRoot.HitTest가 건너뜀: 클릭·올려 두기·휠이 밑의 보드로(P-60 가이드 알림·커서 안내 열, 바쁨 표시 — F-021 AC-07)
+}
 public sealed class UiRoot                                  // 067이 바꿈
 {
     public int Zoom { get; }                                // = UiZoom.U(ScreenSize) — 모든 레이어가 up × Zoom으로 사각형을 만든다
     // UiItem.Rect는 지금처럼 화면 픽셀. 067 뒤 HUD·창 레이어는 정수 up × U로만 만든다(P-50 AC-02)
+}
+public static class TextMeasure                             // Systems(060이 만듦 — FloatingWordLayer, 067 로그가 씀). 글 폭(화면 픽셀) — OnGUI 밖(Build)에서 쓴다
+{
+    public static int Width(string text, int fontPx, Font font);   // font가 있으면 Font.RequestCharactersInTexture + GetCharacterInfo의 advance 합.
+                                                                    // font null·글자 정보 없음 → 결정적 추정: 한글·CJK = fontPx, 띄어쓰기 = ceil(fontPx × 0.3), 그 밖 = ceil(fontPx × 0.55)
+}
+public static class LogLayout                               // UI/Hud(067). P-60 로그 줄바꿈 — 순수(측정 함수를 받음)
+{
+    public static IReadOnlyList<string> Wrap(string entry, int widthPx, Func<string, int> measure);   // 띄어쓰기에서 줄바꿈, 띄어쓰기 없이 넘는 덩어리만 글자 사이에서
+    public static IReadOnlyList<LogLine> Visible(IReadOnlyList<string> entriesOldestFirst, int maxLines, int widthPx, Func<string, int> measure);
+        // 가장 새 항목부터 위로: 다음 항목이 남은 줄에 통째로 들어가지 않으면 그것과 더 오래된 것은 안 보임. 가장 새 항목 하나가 maxLines보다 길면 그 마지막 maxLines줄.
+        // LogLine = (글, 항목 번호, 가장 새 항목인가 → 알파 1.0 / 0.85). maxLines = 5, 가상 높이 < 300 up이면 3
 }
 public static class NineSlice                               // UI/Kit(067). IMGUI 9-slice: GUI.DrawTextureWithTexCoords로 조각 9개를 정수 픽셀에(테두리 폭 × U)
 {
@@ -4105,8 +4320,9 @@ public static class NineSlice                               // UI/Kit(067). IMGU
 public static class UiChrome                                // UI/Kit(067). P-51 조각 id → 테두리 폭(ap): window 5, button/button_down/button_off 3, slot 3, tag 3, toast 3, bar 2.
 {                                                           // 그림이 없으면 P-51 색표로 코드가 그린 텍스처(대체 표현 — AC는 대체에서도 통과)
     public static int Border(string chromeId);
+    public static Texture2D Piece(string chromeId);         // **실제로 그리는** 텍스처(그림이 있으면 그것, 없으면 대체) — NineSlice.Compose 시험이 이것의 픽셀을 씀(리뷰 057 W-7, P-51 AC-03)
 }
-public static class PixelFont                               // Systems — 060이 쓰고 067이 넓힘. 3×5, 1 up 자간, 그림자(P-52)
+public static class PixelFont                               // Systems — 060이 `.`·`+`를, 067이 나머지를 넓힘. 3×5, 1 up 자간, 그림자(P-52)
 {
     public static bool[] Glyph(char c);  public static bool Has(char c);   // 067: `/ : . % ( ) ! ? + - ×`와 숫자·라틴 대문자
     public static int Width(string s);                      // up(자간 포함)
@@ -4117,23 +4333,32 @@ public sealed class CursorSprites                           // UI/Kit(067). P-59
     public void Update(AppServices s, InputFrame f);        // 조준 중 → aim, 끌기 → grab, 보이는 야생 칸 위(F-028 3) → attack, 그 밖 point
 }
 ```
-- **HUD·창의 새 동작(067)**: 도구 막대·키 누름 0.10초 표시·길게 누르기(기다리기 0.5초 → `Rest`, 기술 칸 0.5초 → 기술 정보)·툴팁(0.50초, 0.25초 안 재진입 즉시)·상태 아이콘·가방 칸·태그 다섯(위험·공격·전리품·이어 가기·계단 — `AttackTarget`·`ResumeSlot` 읽기)·바쁨 표시(`Player.Blocking || router.AutoPhase`, P-61 각도 = 연출 시계 × 12단계)·정보 패널 "클릭하면" 줄(P-58)·모달 바깥 클릭 = 그 창의 Esc(P-51)·장막 알파 0.5. **오른쪽 클릭 행동 메뉴는 만들지 않는다**(055 결정 — "클릭하면" 줄로 대체).
+- **HUD·창의 새 동작(067)**: P-60 배치(파티 패널 왼쪽 아래, 그 위 로그 5줄·상자 없음, 가이드 알림·커서 안내 열 왼쪽 위, 보스 바 줄 위 가운데, 층 표지·시각 오른쪽 위, 기술·도구 줄 오른쪽 아래, 태그 열 오른쪽, 바쁨 표시 파티 패널 오른쪽 — 사각형은 P-60 표 식 그대로), 도구 막대·키 누름 0.10초 표시·길게 누르기(기다리기 0.5초 → `Rest`, 기술 칸 0.5초 → 기술 정보)·툴팁(0.50초, 0.25초 안 재진입 즉시)·상태 아이콘·가방 칸·태그 다섯(위험·공격·전리품·이어 가기·계단 — `Router.Target`·`Router.Resume` 읽기, 클릭은 `Router.SubmitRaw`(위험 = `NextTarget`, 공격 = `Approach`, 전리품 = `PickUp`, 계단 = `Descend`, 이어 가기 = `Resume`))·바쁨 표시(`Player.Blocking || Router.AutoPhase`, P-61 각도 = 연출 시계 × 12단계)·정보 패널 "클릭하면" 줄(P-58)·모달 바깥 클릭 = 그 창의 Esc(P-51)·장막 알파 0.5. **오른쪽 클릭 행동 메뉴는 만들지 않는다**(055 결정 — "클릭하면" 줄로 대체).
+- **클릭을 넘기는 HUD 요소(067)**: 가이드 알림·커서 안내 열과 바쁨 표시의 항목은 `ClickThrough = true`(P-60, F-021 AC-07 — 알림이 떠 있어도 그 밑 칸 클릭은 같은 명령). 로그(클릭 → 로그 창, 휠 → 굴림)·파티 패널·층 표지(툴팁)·기술·도구 줄·태그 열은 지금처럼 자기 동작.
+- **층 표지 툴팁(067)**: CONTENT §16.7 "층 표지" 줄 "{지역 이름} {N}층"(P-60 AC-07).
+- **로그(067)**: 항목 = `HudTexts.LogText`의 항목들(059 뒤 `World.Log` + `Notices.Current`). 220 up 너비, 글자 7 up(U = 1이면 8 up), 줄 높이 9 up, `LogLayout.Visible`로 고른 줄만. 측정은 `TextMeasure.Width(…, UiZoom.FontPx(Small, U), UiRoot.Font)`(P-60 AC-04).
+- **무대 동안의 HUD(062가 값, 067이 새 요소에도 적용)**: `AppServices.HudAlpha`(float, 기본 1). 062 `TransitionDirector`의 "defeat"가 0.40~1.90초에 장막과 같은 곡선으로 1 → 0, 결과 화면을 떠날 때 1로. HUD 레이어(`HudLayer`·`BossBarLayer`·바쁨 표시·태그·도구 막대·로그·알림 열)는 모든 항목의 `Alpha`에 곱하고, 0이면 항목을 내지 않는다(P-60 AC-06). 층 이동 카드 동안 HUD는 그대로(페이더 아래). 벼락종게 격파 배너 동안도 그대로.
 - 길게 누르기의 `Rest`는 날 입력 `Button("hud-btn-wait-hold")`으로 `InputRouter.SubmitRaw` — 버퍼 규칙을 따른다.
 - **설정 창(067)**: `RowCount = 11` — 배경음, 효과음, 이동 연출 속도, 누르고 있으면 계속 걷기, 화면 효과, 격자, 전체 화면, 가이드, 가이드 초기화, 키 설정(단추 → `KeyBindWindow`), 닫기(PRESENTATION §1.8 순서는 067 재량, 이름 상수는 `SettingsWindow.Btn*`에 더함).
-- **키 설정 화면(067, P-67)**: `WindowId.KeyBind`(덧붙임) — `KeyBindWindow : WindowBase`, Order 460(설정 450 위), 모달. 29줄 × 칸 2, 잡기 상태 하나(`Capturing` = (동작, 칸) 또는 null), F-027 5의 잡기·맞바꿈·Backspace/Delete·Esc·기본값으로 — 바뀔 때마다 `GameHost.UpdateSettings(Profile.Settings.WithKeys(map.ToSettings()))` 후 `Services.Keys` 교체.
+- **키 설정 화면(067, P-67)**: `WindowId.KeyBind`(덧붙임) — `KeyBindWindow : WindowBase`, Order 460(설정 450 위), 모달. 29줄 × 칸 2, 잡기 상태 하나(`Capturing` = (동작, 칸) 또는 null), F-027 5의 잡기·맞바꿈·Backspace/Delete·Esc·기본값으로 — 바뀔 때마다 `GameHost.UpdateSettings(Profile.Settings.WithKeys(map.ToSettings()))` 후 `AppSettings.Apply`(IC-21k). F-027 AC-25·AC-27.
 
 ### IC-21i 화면 전환·큰 순간 (062, 068)
 
-- `ScreenFlow`의 모든 화면 바꿈은 `Fader.Transition`(P-01)을 거친다(058). 전환 중 입력은 IC-21d 3a.
-- `TransitionDirector : IStageClipHost`(062, `UI/Screens/`): 무대 클립 "floor"(P-20 층 이동 카드 1.70/2.20초 — 어두워짐 시작에 `sfx_stairs`, 검은 동안 `Board.SyncFromWorld`·`CameraRig.Snap`, 처음 지역이면 지역 이야기 카드(`GameHost.MarkRegionStorySeen`), 밝아짐 뒤 도착 팬 `ArrivalPanK`), "defeat"(P-23 4.16초 → 결과 카드), "victory"(P-25 6.70초 → 승리 화면). 문구는 CONTENT §16.3~§16.6(Runtime 문구, 키 이름은 `KeyMap.Format`).
-- 보스 깨어남·2페이즈·격파 배너는 `Banner`(062, P-22·P-24). 보스 배너 중 창을 여는 입력 → `Banner.EndNow()` → 선택 대기가 있으면 그 선택 창만(N-2 — 071이 다른 순서를 정해도 바꿀 곳은 IC-21d 3d 한 곳).
+- `ScreenFlow`의 모든 화면 바꿈은 `Fader.Transition`(P-01)을 거친다(058). 전환 중 입력은 IC-21d 3a·3b, 전환 요청 중복은 `Transition`이 false로 버림.
+- `TransitionDirector : IStageClipHost`(062, `UI/Screens/`): 무대 클립 "floor"(P-20 층 이동 카드 1.70/2.20초 — 시작에 `Music.CancelScheduled()`, 어두워짐 시작에 `sfx_stairs`, 검은 동안 `Board.SyncFromWorld`·`CameraRig.Snap`·`Sound.Prewarm`(IC-21f), 처음 지역이면 지역 이야기 카드(`GameHost.MarkRegionStorySeen`, "계속" = `HandleInput`), 밝아짐 뒤 도착 팬 `ArrivalPanK`), "defeat"(P-23 4.16초 → 결과 카드, `HudAlpha` 곡선), "victory"(벼락종게 격파 배너 `Banner.Show(Stage)` 2.30초 → P-25 6.70초 → 승리 화면). 문구는 CONTENT §16.3~§16.6(Runtime 문구, 키 이름은 `KeyMap.Format`).
+- **보스 배너 순서(062, P-22·F-029 5, 리뷰 057 R-5)**:
+  1. `StepFinished(r)`에서 `BossBanners.For(r, world, content)` — 그 걸음의 보스 사건 중 격파 > 2페이즈 > 깨어남 하나(벼락종게 격파는 무대가 맡으므로 null) — 가 있으면 `Banner.QueueBoss(spec)`. 그 프레임의 다음 프레임 2단계가 배너 0초(= 그 걸음의 재생·성장 연출이 모두 끝난 다음 프레임, P-22 AC-01).
+  2. 선택 창은 `ChoiceAllowed`(= `!Player.Blocking && !Banner.HoldsChoice`)일 때만 열린다 → 배너가 끝난 다음 프레임(P-22 AC-05). 배너 동안의 게임 입력은 버퍼 규칙대로(배너는 막지 않음, P-22 AC-04) — 그 걸음이 선택 대기를 남겼으면 4단계에서 이미 `Drop(ChoiceWindow)`(P-22 AC-06 (b)).
+  3. 배너 동안·배너 시작 전(그 걸음 재생 중)의 창을 여는 입력 → IC-21d 3f(`FinishAll` → `Banner.EndNow()` → 선택 창만 또는 누른 키의 창). 창을 닫아도 배너는 다시 나오지 않는다(P-22 AC-06·07).
+  4. 보스 곡·보스 바·화면 번쩍임은 보스 **클립**의 `ClipStarted`에서(IC-21c "건너뛴 클립"). 5층 격파 → `Music.Stop(3.0)` + `Music.Schedule("bgm_moss", FadeIn(2.0), 4.30)`(곡 목록의 첫 곡 = `bgm_moss_a`, P-24 AC-06).
+- 시험(062): P-22 AC-01~08, F-029 AC-07·AC-09, P-26 AC-01~07, P-24, F-027 AC-24·P-03 AC-05·AC-06(무대와 함께 — 런 종료 문 자체는 058이 먼저 시험), P-01 AC-06(058).
 - 타이틀(P-63)·두 단계 정령 고르기(P-64)·확대/둘러보기(P-65)는 068. 타이틀 그림은 `title.json`(DS-33)이 없으면 대체 표현.
 
 ### IC-21j ShotTour 장면 (PRESENTATION §0.4)
 
 | 장면 | 등록 작업 | 등록 파일 |
 |---|---|---|
-| `creature_clips` | 060 | `Scripts/Gameplay/` 안의 internal 장면 등록(예 `BoardPoses.cs`) — `ShotPoses`에 Add |
+| `creature_clips` | 060 | `Scripts/Gameplay/BoardPoses.cs`(internal 장면 등록 — `ShotPoses`에 Add) |
 | `card_floor`, `card_story`, `victory`, `result`(패배 끝 상태로 바꿈) | 062 | `UI/Screens/ScreenPoses.cs` |
 | `tall_grass` | 064 | `Scripts/Gameplay/BoardPoses.cs` |
 | `floor3`, `floor7` | 066 | `Scripts/Gameplay/BoardPoses.cs` |
@@ -4141,14 +4366,25 @@ public sealed class CursorSprites                           // UI/Kit(067). P-59
 | `title`·`starter`(상태 시각 바꿈) | 068 | `UI/Screens/ScreenPoses.cs` |
 - 장면의 시각 대기(예 "어두워짐 시작 뒤 0.80초")는 `Prepare`가 `GameApp.ProcessFrame(InputFrame.None, dt)`를 그만큼 돌려 만든다(ShotTour는 그 뒤 프레임을 기다려 찍음 — 기존 규칙).
 
-### IC-21k 설정 적용 (IC-18 "설정 적용" 대체 — 058이 틀, 059·064·068이 단계, 067이 창)
+### IC-21k 설정 적용 (IC-18 "설정 적용" 대체 — 058이 틀과 대부분, 064·068이 단계, 067이 창)
 
-`AppSettings.Apply(AppServices s, Settings x)`(Systems, 058이 만들고 **그 값을 쓰는 기능의 작업이 단계를 더한다**: 058 음량·`Fast`, 059 `HoldToWalk`·`Keys`·`ScreenFx`(Core 값이 059에 생기므로), 064 `Grid`(`BoardView.ShowGrid` 속성과 함께), 068 `ZoomOffset`) 하나가 적용의 유일한 길이다 — `GameApp`(Boot·AttachHost)과 설정 창·키 설정 화면이 모두 이것을 부른다(IC-18의 "공개 다시 적용 경로 없음"을 대체):
-`Sound.SetVolumes(x.BgmVolume, x.SfxVolume)` → `Fx.Fast = x.FastMoves` → `Fx.ScreenFx = x.ScreenFx` → `Board.ShowGrid = x.Grid`(064가 속성과 이 단계를 함께 더함 — 066·067 병렬 전에 있어야 하므로) → `Keys = KeyMap.FromSettings(x.Keys)` → `Router.Walker` 켜기 = `x.HoldToWalk` → `CameraRig` 확대 조정 = `x.ZoomOffset`(068 전에는 값만 보관) → 전체 화면은 지금처럼 바뀌었을 때만(`SettingsWindow.FullscreenApplier`).
+`AppSettings.Apply(AppServices s, Settings x)`(Systems) 하나가 적용의 유일한 길이다 — `GameApp`(Boot·AttachHost)과 설정 창·키 설정 화면이 모두 이것을 부른다(IC-18의 "공개 다시 적용 경로 없음"을 대체). 순서:
+`Sound.SetVolumes(x.BgmVolume, x.SfxVolume)` → `Fx.Fast = x.FastMoves` → `Fx.ScreenFx = x.ScreenFx` → `Keys = KeyMap.FromSettings(x.Keys)` → `Router.Walker` 켜기 = `x.HoldToWalk` → `Board.ShowGrid = x.Grid`(064가 속성과 이 단계를 함께 더함 — 066·067 병렬 전에 있어야 하므로) → `CameraRig` 확대 조정 = `x.ZoomOffset`(058은 값만 보관, 068이 Z에 반영) → 전체 화면은 지금처럼 바뀌었을 때만(`SettingsWindow.FullscreenApplier`).
+- **누가**: 058 = 틀 + 음량·`Fast`·`ScreenFx`·`Keys`·`HoldToWalk`·`ZoomOffset` 보관(새 `Settings` 값이 058의 Core 변경으로 생기므로 — AD-81), 064 = `Grid`, 068 = `ZoomOffset`의 Z 반영. 067 = 창이 부름.
 
 ### IC-21l 프레임 예산 (PRESENTATION §1.7)
 
-- 목표: 1920×1080, 모든 연출 켬, 사용자 PC 60 fps(프레임 16.6 ms). CI는 시간을 단언하지 않는다(공유 기계) — 대신 **구조 예산**을 PlayMode 시험이 단언한다: ① 입자 ≤ 96 + 48 ② 떠오르는 글자 ≤ 생물마다 4 ③ 정상 상태(이동만 반복 300프레임)에서 `SpriteBank.TextureCount` 불변(프레임마다 텍스처를 만들지 않음) ④ 안개 텍스처는 층마다 하나, 바뀐 점만 다시 씀 ⑤ `SoundBoard` AudioSource 수 = Voices + 음악 2. 300프레임 평균 `ProcessFrame` 시간은 로그로만 남긴다(060·066 시험, 실패 조건 아님).
+- 목표: 1920×1080, 모든 연출 켬, 사용자 PC 60 fps(프레임 16.6 ms). CI는 시간을 단언하지 않는다(공유 기계) — 대신 **구조 예산**을 PlayMode 시험이 단언한다: ① 입자 ≤ 96 + 48 ② 떠오르는 글자 ≤ 생물마다 4 ③ 정상 상태(이동만 반복 300프레임)에서 `SpriteBank.TextureCount` 불변(프레임마다 텍스처를 만들지 않음) ④ 안개 텍스처는 층마다 하나, 바뀐 점만 다시 씀 ⑤ `SoundBoard` AudioSource 수 = Voices + 음악 2 ⑥ **곡 합성은 IC-21f의 합성 시점에서만**: 새 런 → 1층 → 2층 → 이어하기 흐름(시험용 짧은 AudioLibrary 주입)에서 `LateRenders == 0`(062). 300프레임 평균 `ProcessFrame` 시간은 로그로만 남긴다(060·066 시험, 실패 조건 아님).
+
+### IC-21m 작업별 필수 시험 (리뷰 057 체크리스트 8 — AC 이름을 시험 이름에)
+
+| 작업 | 이 계약이 새로 묶는 시험(그 밖 AC는 task 파일) |
+|---|---|
+| 058 | P-01 AC-04·06(`UiBlocked`, `Transition` 중복), F-027 AC-02~09·21·23(b)·24의 런 종료 부분·P-03 AC-06 (a)의 창 키 무시(런 종료 문 — 무대 없이: Busy 계속 참, 창 없음, 명령 0), 창·커서 다시 정한 키(IC-21a R-7 행), HUD 버튼 Travel 중 클릭 → Interrupted 뒤 명령 0개(`SubmitRaw`), 기술 키 재생 중 → 버퍼 → 입력 가능 시점에 조준(R-13), `UiZoom` 13크기, T028 다시 쓰기, P-07 AC-01~05, P-06 AC-01~03, Core `Command.Move(d, true)`·DS-21 코덱 |
+| 059 | IC-19f 전부, F-028 AC 전부(클릭 규칙, Q·Tab — 같은 거리·다른 hp% 동률 시험 포함, 고른 대상 잊음(층 도착·런 종료·시야 밖·동료됨), 이어 가기 넣기·비우기·유지 F-028 AC-22·AC-25, R 거부 줄, 계단 안내 F-028 AC-23·AC-26, 조준·F4 선호 대상 AC-21 (d)(e), 보드 표시, Tab 카메라), F-027 AC-10·AC-11(꽁꽁 동료 줄), 가이드 `{키:` 없음(W-9), 거부 줄 ≤ 27자(IC-19e) |
+| 060 | P-08~P-19(P-10 AC-02 부채꼴, P-12 AC-01~05 `ScreenFlash`, P-13 AC-01~07 모델, P-14 AC-06 표시 대상 HP 바), IC-20a·c 시험 |
+| 062 | IC-21i 목록, 곡 합성 시점(`LateRenders == 0`) |
+| 064·066·067·068 | 각 P-xx의 AC(§15.5 표), 066 = P-42 AC-01·02(안개 점), P-47 AC-01~03(`AmbientSpawned`·`FadeCell`), 067 = P-60 AC-01~07, W-3 선택 파일 검증(064) |
 
 ---
 

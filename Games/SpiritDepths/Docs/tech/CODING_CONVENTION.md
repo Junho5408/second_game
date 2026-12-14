@@ -7,7 +7,7 @@
 > **계약 동기화 7(SPIRITDEPTHS-039)**: §1.4 믿을 수 없는 입력(저장 파일) 처리 규칙(P10, AD-54), §2 W-03 "목록에 없는 것은 금지"와 `Assert.IsInstanceOf` 대체(리뷰 037 W-5 — SPIRITDEPTHS-038이 고침).
 > **계약 동기화 8(SPIRITDEPTHS-042)**: §1.4 믿을 수 없는 입력 규칙에 "디코드된 저장도 바로 시작하지 않는다"(AD-57)와 "복원 중 규칙 실행 금지의 유일한 예외"를, §2에 Sim 시험의 분류별 시간 예산(AD-59)을 더했다.
 > **계약 동기화 9(SPIRITDEPTHS-046)**: §3 이미 있는 Runtime 이름이 `UnityEngine` 이름과 부딪힐 때의 별칭 규칙(`CursorMode`, 빌드 보고 017 BUG-1, CI 47705269419)과 금지 이름 목록 확장, UI 관례에 화면 버튼의 모달 게이팅(AD-65)·아이콘 그림(`UiItem.Sprite`, AD-62), Unity 객체에 `??`·`?.` 금지(리뷰 046 W-6), §4 PlayMode 시험의 선제 별칭(리뷰 017 W4-2).
-> **계약 동기화 12(SPIRITDEPTHS-057)**: §2에 dotnet 전용 Sim 실행 세트 도우미 예외(SPIRITDEPTHS-051, DECISIONS 2026-12-12), §3에 연출 층 규칙(연출 시계·연출 무작위·`Fx` 네임스페이스·풀·설정 적용 한 길·키 표·조용한 거부), §4에 픽셀 단언 규칙(CPU 합성 — 그래픽 장치 없는 CI), §5에 세트 규칙·파일 소유(DS-33).
+> **계약 동기화 12(SPIRITDEPTHS-057)**: §2에 dotnet 전용 Sim 실행 세트 도우미 예외(SPIRITDEPTHS-051, DECISIONS 2026-12-12), §3에 연출 층 규칙(연출 시계·연출 무작위·`Fx` 네임스페이스·풀·설정 적용 한 길·키 표·조용한 거부), §4에 픽셀 단언 규칙(CPU 합성 — 그래픽 장치 없는 CI), §5에 세트 규칙·파일 소유(DS-33). **1회차 수정(리뷰 057)**: §3에 음악 다시 맞춤 예외(W-10), 입력 판정·`OnSubmitted`·창 키·알림 줄·곡 합성·`UiZoom` 규칙, §4에 P-60 배치 시험.
 
 ## 1. Core (`Assets/Game/Core/`)
 
@@ -127,22 +127,27 @@
 
 - **연출 층(계약 동기화 12, ARCHITECTURE §15, IC-21)**:
   - 네임스페이스 `SpiritDepths.Runtime.Fx`(폴더 `Scripts/Fx/`) — 보드·화면 어디서나 쓰는 연출 부품(이징·트윈·페이더·입자 풀·흔들림·떠오르는 글자·배너). 타입 이름 `Fx`는 금지(네임스페이스 조각, AD-20).
-  - **연출 시간 = `ProcessFrame`의 dt의 합**. `Time.time`·`Time.unscaledTime`·`Time.realtimeSinceStartup`·`AudioSettings.dspTime`·`AudioSource.time`을 연출·소리 판정에 쓰지 않는다(시험이 dt로 조절 — PRESENTATION §1.10). 예외는 지금처럼 `ShotTour`와 `WindowContext.Clock` 기본값(그 시계도 058부터 연출 시계를 넣는다).
+  - **연출 시간 = `ProcessFrame`의 dt의 합**. `Time.time`·`Time.unscaledTime`·`Time.realtimeSinceStartup`·`AudioSettings.dspTime`·`AudioSource.time`을 연출·소리 판정에 쓰지 않는다(시험이 dt로 조절 — PRESENTATION §1.10). 예외는 지금처럼 `ShotTour`와 `WindowContext.Clock` 기본값(그 시계도 058부터 연출 시계를 넣는다), 그리고 **`MusicDirector`의 다시 맞춤 하나**: 음악 소스의 실제 재생 위치(`timeSamples`)를 읽어 논리 위치와 0.10초 넘게 어긋나면 소스를 논리 위치로 옮긴다 — 논리 값(`Position`·f·d)은 이 읽기로 바뀌지 않는다(IC-21f, 리뷰 057 W-10).
   - **연출 무작위는 `FxRandom`(AppServices 하나, 시드 1)만** — `UnityEngine.Random`·`System.Random`·Core 진행 흐름(`Seeds`) 금지(PRESENTATION §1.7). 타일 변형·장식은 `Autotile.CellHash`(같은 층·칸이면 언제나 같음).
   - 프레임마다 할당하지 않는다: 입자·떠오르는 글자·AudioSource는 풀, 문자열은 바뀔 때만, 텍스처는 층·화면 크기가 바뀔 때만 만든다(IC-21l 구조 예산).
-  - 재생은 Core를 부르지 않는다(지금 규칙). 명령은 `InputRouter` 한 길(HUD 명령 버튼 포함 — 버퍼 규칙), 창 버튼은 `WindowContext.Submit`.
+  - 재생은 Core를 부르지 않는다(지금 규칙). 명령은 `InputRouter` 한 길(HUD 명령 버튼·태그·기술 키 포함 — `SubmitRaw`·버퍼 규칙), 창 버튼은 `WindowContext.Submit`. Core에 명령을 낸 모든 길은 결과를 `InputRouter.OnSubmitted`에 넘긴다(알림 줄·이어 가기·공격 대상·카메라가 한 곳에서 갱신 — IC-21d).
+  - 입력을 버릴지 정하는 판정은 `InputRouter.UiBlocked`·`RunEndLocked` 둘뿐이다(페이더·무대·런 종료). 창·HUD·화면이 따로 페이더 알파나 세션 상태를 보고 입력을 거르지 않는다.
+  - 창·커서의 키는 `Services.Keys.Pressed(frame, KeyAction.…)`로 찾는다. 고정 키(Esc·Enter·숫자패드 Enter·숫자패드 1~9·Backspace·Delete·마우스)만 `GameKey`로 직접 본다(F-027 5).
+  - 로그 자리의 Runtime 줄(거부·꽁꽁 동료·계단 안내)은 `Services.Notices` 하나로 낸다 — HUD가 따로 거부 줄을 만들지 않는다(AD-82).
   - 설정 적용은 `AppSettings.Apply` 한 길(IC-21k). 설정 창이 `SoundBoard`·`EventPlayer`를 직접 만지지 않는다.
   - 키 이름을 보이는 문구는 반드시 `Services.Keys.Format`/`KeyLabel`을 거친다(고정 문자열 "Z 키" 금지 — F-027 5). 새 동작 이름은 `KeyMap.DisplayName`과 CONTENT §16 표기가 같아야 한다.
   - 조용한 거부(F-027 4)는 `InputMapper.IsSilentReject` 하나로 판정한다(로그·소리·태그가 같은 판정을 씀).
   - 보이는 것만 연출(PRESENTATION §1.6): 보드 연출·V 등급 소리는 재생 시작 때의 `ClipVisibility`로만 정한다 — `World`의 숨은 정보(미확인 종류, 시야 밖 생물)를 보고 그림·소리를 고르지 않는다.
   - `Cursor.SetCursor`를 부르는 곳은 `CursorSprites` 하나(067). `UnityEngine.Cursor`와 이름이 겹치는 Runtime 타입을 만들지 않는다.
+  - 곡 합성(`Synth.RenderLoop`)은 `SoundBoard.Prewarm`의 정해진 시점에서만 부른다(AD-84). 시험은 짧은 `AudioLibrary`를 `SoundBoard` 생성자에 넣어 합성 시간을 줄인다.
+  - 보드 안전 영역·UI 배율은 `UiZoom` 함수만 쓴다(`UiLayout`에 같은 식을 다시 쓰지 않음, AD-79).
 
 ## 4. PlayMode 시험 (`Assets/Game/Tests/PlayMode/`)
 
 - 네임스페이스 `SpiritDepths.Tests.PlayMode.<폴더>`. 앱은 `GameApp.Boot(AppOptions.ForTests(store))`(MemorySaveStore, 자동 Update 끔)로 만들고 `TearDown`에서 `GameApp.Shutdown()`. 입력은 `GameApp.Current.ProcessFrame(frame, dt)`(`InputFrame.Key(GameKey…)`·`Click(cell)`·`Empty`, IC-18)로 넣고, 연출은 `EventPlayer.FinishAll()`로 건너뛴다(실시간 대기 최소화). 런 상태는 `ScenarioBuilder` → `GameHost.Attach` → `GameApp.AttachHost`(IC-18). `Boot`·`AttachHost`·`Ui.Click`은 끝에 `Ui.Refresh()`를 부르므로 바로 `Find`한다. 다른 경로로 상태를 바꿨으면 `ProcessFrame(InputFrame.Empty, 0f)` 한 번 뒤 단언.
 - **실제 저장 폴더(`persistentDataPath`)를 읽거나 쓰지 않는다.** `FileSaveStore` 시험은 임시 폴더를 만들고 `TearDown`에서 지운다.
 - 화면 상태는 `Services.Ui.Find(name)`·`Click(name)`·`UiItem.Text`로 단언한다. 배치 모드 에디터는 `OnGUI`를 부르지 않으므로 `OnGuiPasses`나 화면 픽셀에 기대지 않는다.
-- 화면 배치 시험(F-024 AC-02)은 `UiLayout.Hud(w, h)`를 1920×1080·1280×720·1024×720·1280×800·1024×768에서 불러 화면 안·최상위 겹침 없음·자식 ⊂ 부모를 검사한다(`Screen.SetResolution`은 배치 모드에서 효과가 없으므로 쓰지 않음, AD-25).
+- 화면 배치 시험(F-024 AC-02)은 `UiLayout.Hud(w, h)`를 1920×1080·1280×720·1024×720·1280×800·1024×768에서 불러 화면 안·최상위 겹침 없음·자식 ⊂ 부모를 검사한다(`Screen.SetResolution`은 배치 모드에서 효과가 없으므로 쓰지 않음, AD-25). **067부터는 P-60 AC-01**(P-60 표의 사각형끼리 겹치지 않고 화면 안 — 로그·파티 패널과 보드 안전 영역의 겹침은 허용)으로 바뀐다.
 - 게임 상태 단언은 Core `World`에서 읽는다(화면 픽셀로 규칙을 확인하지 않음). 실제 그림·한글 확인은 ShotTour 캡처를 리뷰어가 본다.
 - **`CursorMode`를 쓰는 시험(리뷰 017 W4-2)**: §3 별칭 규칙을 따른다. 지금 `using UnityEngine;` 없이 `CursorMode`를 쓰는 `Windows/CursorTests.cs`·`KeyTests.cs`·`BagWindowTests.cs`·`PartyWindowTests.cs`는 그대로 컴파일되지만, `using UnityEngine;`을 더하는 작업은 같은 커밋에 `using CursorMode = SpiritDepths.Runtime.UI.CursorMode;`를 더한다(미리 더해 두어도 된다). dotnet은 PlayMode 시험을 컴파일하지 않으므로 이 실수는 Unity CI에서만 드러난다.
 

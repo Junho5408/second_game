@@ -12,7 +12,7 @@
 > **계약 동기화 9(SPIRITDEPTHS-046)**: 엔진 포화 SPIRITDEPTHS-041(리뷰 041 "계약 갱신 필요" 5, AD-66)에서 DS-20 값 범위 `nextCreatureId`·`creatures[].id`·DECK `draws`·`refills`(동결 쌍)·`creatures[].hp`(≤ 2^30)·`perm` 줄, "nextCreatureId 상한" 근거, "알려진 한계" 표의 처리 열(041 완료)을 고쳤다. 밸런스 기획 SPIRITDEPTHS-043(리뷰 043 W-6)에서 예시 값(DS-2 불씨톨 HP 24·DEF 5, DS-8 1층·sleepPct, DS-10 `room_nest` wilds 1, DS-11 시작 가방·1~4층 보장·열매 가중치, DS-14 `regenPct` 6·`lightDim` 150·`wakePct` 10, glow_fruit 200)과 DS-8 덱 합 규칙의 근거(`ContentValidator.NestAndVaultWilds` = 4 유지)를 맞췄다 — 데이터 파일 자체는 SPIRITDEPTHS-044. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
 > **계약 동기화 10(SPIRITDEPTHS-050)**: DS-14에 기준 봇이 읽는 `balance.json` 키(`lightDim`·`searchRadius`·`stabPct`)를 적었다(045·049). DS-14 예시의 `lightDim` 150은 계약 동기화 9에서 이미 고쳐져 있어 확인만 했다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다 — 봇은 저장되는 값(`now`, 층 도착 시각)만 읽고 새 저장 필드를 만들지 않는다.
 > **계약 동기화 11(SPIRITDEPTHS-052)**: 병합된 SPIRITDEPTHS-047(리뷰 047 "계약 갱신 필요" 6, 리뷰 041 W-7)에서 DS-14·DS-16에 검증 규칙 `recruitMin <= recruitMax`를, 같은 047의 AI hp% 자르기(`AiActions.HpPct`)로 DS-20 `creatures[].hp` 줄과 "알려진 한계" 표의 `hp` 줄을 닫았다. 저장 형식(`saveVersion` 1)은 바뀌지 않았다.
-> **계약 동기화 12(SPIRITDEPTHS-057)**: 연출 개편(058~070)과 입력 규칙(055 → 059)에서 DS-21에 새 설정 키·`regionStoriesSeen`(`profileVersion` 1 유지, 덧붙인 키는 선택 — AD-73), DS-30에 `fps`·`seq`·크기 등급, DS-31에 idle 2~4장, DS-32에 바뀐 한도, 새 DS-33(연출 그림 세트·파일 소유·세트 규칙)·DS-34(소리 감쇠·필터·에코·곡 목록·필수 목록)를 더했다. 리뷰 052 W-1: DS-20 hp% 문장을 코드대로(영입은 자르지 않은 long). **런 세이브 형식(DS-20)은 바뀌지 않는다.**
+> **계약 동기화 12(SPIRITDEPTHS-057)**: 연출 개편(058~070)과 입력 규칙(055 → 059)에서 DS-21에 새 설정 키·`regionStoriesSeen`(`profileVersion` 1 유지, 덧붙인 키는 선택 — AD-73), DS-30에 `fps`·`seq`·크기 등급, DS-31에 idle 2~4장, DS-32에 바뀐 한도, 새 DS-33(연출 그림 세트·파일 소유·세트 규칙)·DS-34(소리 감쇠·필터·에코·곡 목록·필수 목록)를 더했다. **1회차 수정(리뷰 057)**: DS-21 구현 작업 059 → 058(AD-81)·인코딩 예외(`keys`) 명시와 예(W-5), DS-33 선택 파일 읽기(W-3)·큰 그림 쓰는 법(W-8), DS-34 감쇠 식 하나·계획 세트 7곡 + 곡 목록 2개(W-6). 리뷰 052 W-1: DS-20 hp% 문장을 코드대로(영입은 자르지 않은 long). **런 세이브 형식(DS-20)은 바뀌지 않는다.**
 
 ## DS-0 공통 규칙 (모든 콘텐츠 파일)
 
@@ -523,7 +523,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
   "settings": { "bgmVolume": 80, "sfxVolume": 80, "fastMoves": false, "fullscreen": false } }
 ```
 - `recent` 최대 10, 새 것 먼저. result에 `"abandon"`(포기) 포함. `guidesSeen`은 G 번호 순. `winsByStarter`는 스타터 순서(sparknut, puddlit, frostbun)로 세 종 항상(0 포함), 그 뒤에 `Profile.WinsByStarter`의 그 밖의 Id 전부(0 포함 — 디코드가 남긴 0도 다시 씀)를 서수 순(P10 `ProfileCodec`). `seed`는 0..4294967295.
-- **계약 동기화 12(SPIRITDEPTHS-059가 구현 — IC-19d, AD-73)**: `profileVersion`은 **1 그대로**이고 아래 키를 덧붙인다(모두 선택). 인코딩은 언제나 모두 쓴다(키 순서: 위 예시의 키들 → `regionStoriesSeen`은 `guidesEnabled` 바로 뒤, 설정의 새 키는 `fullscreen` 뒤 이 순서).
+- **계약 동기화 12(SPIRITDEPTHS-058이 구현 — IC-19d, AD-73·AD-81)**: `profileVersion`은 **1 그대로**이고 아래 키를 덧붙인다(모두 선택 — 읽을 때). **인코딩 규칙(리뷰 057 W-5)**: 인코더는 새 키를 **`keys` 하나만 빼고 언제나** 쓴다 — `regionStoriesSeen`(빈 목록이어도 `[]`)과 `holdToWalk`·`zoomOffset`·`screenFx`·`grid`(기본값이어도). `keys`는 `Settings.Keys`가 null이 아닐 때만 쓰고, null이면 키 자체를 쓰지 않는다("기본 키 표" = 키 없음). 키 순서: 위 예시의 키들 → `regionStoriesSeen`은 `guidesEnabled` 바로 뒤, 설정의 새 키는 `fullscreen` 뒤 이 순서.
   ```json
   "guidesSeen": ["G01"], "guidesEnabled": true, "regionStoriesSeen": ["moss"],
   "settings": { "bgmVolume": 80, "sfxVolume": 80, "fastMoves": false, "fullscreen": false,
@@ -533,6 +533,9 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
   - 새 키가 **없으면 기본값**(`holdToWalk` true, `zoomOffset` 0, `screenFx` "normal", `grid` false, `keys` 없음 = 기본 키 표, `regionStoriesSeen` 빈 목록) — 옛 프로필은 기록·설정을 그대로 읽는다.
   - 새 키의 값이 잘못되면 **그 값만 기본값**이고 프로필의 나머지(기록 포함)는 그대로 읽는다(옛 키의 "읽기 실패 → 새 프로필" 규칙은 옛 키에만): `holdToWalk`·`grid` 불리언 아님, `zoomOffset` 정수 −1..1 밖, `screenFx`가 `"normal"`·`"weak"`·`"off"` 아님, `regionStoriesSeen` 문자열 배열 아님(중복은 처음 것만), `keys`가 객체가 아니거나 어떤 값이 "길이 2, 원소는 문자열 또는 null"이 아님 → `keys` 없음.
   - `keys`의 뜻 검사(모르는 동작·키, 고정 키, 한 키가 두 칸)는 Core가 하지 않는다 — Runtime `KeyMap.FromSettings`가 표 전체를 기본으로 읽는다(F-027 5, IC-21e). 인코딩은 `Settings.Keys`가 null이 아닐 때만 쓰고 동작 Id를 서수 순으로.
+  - 예 1 — 기본 키 표(`Settings.Keys == null`), 지역 이야기 본 적 없음:
+    `"guidesEnabled": true, "regionStoriesSeen": [], "settings": { "bgmVolume": 80, "sfxVolume": 80, "fastMoves": false, "fullscreen": false, "holdToWalk": true, "zoomOffset": 0, "screenFx": "normal", "grid": false } }` (`keys` 없음)
+  - 예 2 — 키를 다시 정함(`Settings.Keys` 29동작): `…, "grid": false, "keys": { "approach": ["Q", null], "bag": ["I", null], …, "rest": ["V", null], … } }` (29동작 전부, 동작 Id 서수 순, 빈 칸 null)
   - 다운그레이드(새 프로필을 옛 빌드가 읽음)는 지원하지 않는다.
 - `profileVersion` ≠ 1이거나 읽기 실패 → 새 프로필로 시작(기록 파일은 덮어씀 — v1 범위). 읽기 실패 = JSON 아님·키 없음·종류가 다름·같은 스타터 두 번·음수(횟수·승리·층)·음량 0..100 밖·`result`가 없거나 `"none"`·`level` < 1·`seed` 범위 밖. `recent`가 10보다 길면 오류가 아니라 앞(새 것) 10개만 읽는다(IC-14b "ProfileCodec 규칙").
 
@@ -615,7 +618,9 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 | `title.json` (**새**, 선택 파일) | 타이틀 세트 | 070 |
 
 - **선택 파일**: `SpriteBank`·데이터 시험은 `creatures`·`tiles`·`items`·`ui`를 반드시 읽고, `fx`·`title`은 **있으면** 읽는다(없으면 그 세트는 "모두 없음"). 새 파일과 `.meta`는 그 파일을 처음 만드는 콘텐츠 작업이 `gen_meta.py`로 만든다(064가 빈 파일을 만들지 않는다).
+- **선택 파일을 읽는 곳**(리뷰 057 W-3, 064): `SpriteBank.OptionalArtFiles` = {`fx`, `title`}와 데이터 시험 도우미 `MediaDataFiles`가 같은 목록을 쓴다 — 있으면 `ArtFiles`와 같은 해석·검증, 없으면 건너뜀(IC-20a).
 - 파일 형식은 DS-30 그대로 + 선택 필드 `fps`(1..30)·`seq`(1..8개, 각 0..장 수−1). 장 수 1~4(그대로). 크기 한도는 id의 크기 등급(IC-20a): 기본 ≤ 64×64, `illust_*` ≤ 192×108, `title_layer_*` 너비 480·높이 60..360이며 360의 약수, `title_logo` ≤ 240×64.
+- **큰 그림 쓰는 법(리뷰 057 W-8)**: 타이틀 층은 **높이 60~90(권장 — 60·72·90 중 하나)**로 그리고 Runtime이 세로로 이어 붙인다(360 ÷ 높이 번). 지역 그림(192×108)·타이틀 층은 DS-30 행 문자열 그대로 손으로 쓴다(형식 변경 없음). 콘텐츠 작업이 결정적 생성 스크립트를 쓰고 싶으면 **커밋하지 않는 임시 도구**로 쓰고 결과 JSON만 커밋한다(그 작업 범위 밖에 파일을 만들지 않음) — 데이터 형식은 하나뿐이다.
 
 **세트 규칙**(`MediaValidator.Sets`, AD-76): 세트마다 **id가 모두 있거나 모두 없어야** 한다. 콘텐츠 작업은 자기 세트를 한 커밋에 다 채운다. 세트가 일부만 있으면 데이터 시험(`ArtDataTests`)이 실패한다.
 
@@ -662,7 +667,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 ```
 | 필드 | 규칙 |
 |---|---|
-| `decay` (층) | 지수 감쇠 시간 상수 τ초 0.01..3.0 (attack 뒤 × e^(−t/τ)) |
+| `decay` (층) | 지수 감쇠 시간 상수 τ초 0.01..3.0 — t = 층 시작부터 초, t ≥ attack에서 진폭 × e^(−(t − attack)/τ) (IC-20c와 같은 식) |
 | `lowpass` (층) | 한 극 저역 통과 차단 Hz 50..8000 |
 | `echo` (소리) | `delay` 0.04..0.20초, `taps` 1..3, `feedback` 0..0.6 |
 | `pitch` (소리) | [최소, 최대] 0.5..2.0, 최소 ≤ 최대 — 재생마다 흔들림(PRESENTATION §9.3 "피치" 열, "—" = 쓰지 않음) |
@@ -683,5 +688,5 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 
 **필수 목록**(`MediaValidator`, IC-20b):
 - 효과음: `LegacySounds` 11개(DS-32 지금 목록)가 모두 있거나, `SfxCatalogue` = PRESENTATION §9.3 표의 **78개**(표 순서: `sfx_step` … `sfx_ui_toast`)가 모두 있어야 한다. 카탈로그를 다 채우면 옛 `sfx_move`·`sfx_item`은 지워도 된다(이름 바꿈 → `sfx_step`·`sfx_pickup`). 061 전에는 Runtime이 없는 카탈로그 id를 레거시 소리로 대체한다(`SoundBoard.Resolve`).
-- 음악: `RequiredMusic(content)`(지역 `music`·`bossMusic` — 곡 또는 곡 목록). 계획 세트 = `bgm_title`, `bgm_moss_a`, `bgm_moss_b`, `bgm_kiln_a`, `bgm_kiln_b`, `bgm_boss_finale`, `bgm_victory` + 곡 목록 `bgm_moss`·`bgm_kiln` — 모두 있거나 모두 없음. 계획이 완전하면 길이 검사(마디 × 박 × 60 / bpm): `bgm_title`·지역 4곡 60~90초, `bgm_boss`·`bgm_boss_finale` 40~60초, `bgm_victory` 20~30초(P-66 AC-01). 계획 전에는 지금 `bgm_moss`·`bgm_kiln`(곡)이 그대로 쓰인다.
+- 음악: `RequiredMusic(content)`(지역 `music`·`bossMusic` — 곡 또는 곡 목록). 계획 세트 = `MusicPlan` 7곡(`bgm_title`, `bgm_moss_a`, `bgm_moss_b`, `bgm_kiln_a`, `bgm_kiln_b`, `bgm_boss_finale`, `bgm_victory`) + `MusicPlaylists` 2개(`bgm_moss`·`bgm_kiln`) — 모두 있거나 모두 없음(지금 있는 `bgm_boss`는 세트 판정에서 뺌). 계획이 완전하면 길이 검사(마디 × 박 × 60 / bpm)를 그 7곡과 `bgm_boss`에: `bgm_title`·지역 4곡 60~90초, `bgm_boss`·`bgm_boss_finale` 40~60초, `bgm_victory` 20~30초(P-66 AC-01). 계획 전에는 지금 `bgm_moss`·`bgm_kiln`(곡)이 그대로 쓰인다.
 - 미확인 아이템 종류에 따라 다른 소리를 쓰지 않는다(그대로, CONTENT §14).

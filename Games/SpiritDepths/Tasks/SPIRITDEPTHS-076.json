@@ -1,0 +1,35 @@
+{
+  "acceptance_criteria": [
+    "A public, add-only factory in Core/Testing builds a StepResult from given events (accepted, chosen state); covered by a Core test",
+    "SfxCatalogueTests no longer uses reflection (grep BindingFlags under Tests/PlayMode finds nothing); its played-table tests still pass",
+    "MediaValidator: the IC-20b 3 summary is the doc comment of CheckRegionPairs; IsReplacedTile has its own one-line summary; no behaviour change",
+    "Completion report lists the new public member for the next contract sync"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-064",
+    "SPIRITDEPTHS-067"
+  ],
+  "description": "064 re-review R2-W1: SfxCatalogueTests builds StepResult through NonPublic reflection, breaking AD-21 (PlayMode has no internal access). Add a public test factory in Core/Testing (e.g. SessionTestHooks.StepOf(params GameEvent[]) or the smallest equivalent) and switch the helper to it. R2-W2: move MediaValidator.IsReplacedTile so the IC-20b 3 doc comment sits on CheckRegionPairs again.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Testing/SessionTestHooks.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Media/MediaValidator.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Systems/SfxCatalogueTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Testing/"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-076",
+  "title": "064 후속: PlayMode 걸음 결과 공개 시험 팩토리·MediaValidator 문서 주석",
+  "verification": [
+    "core-tests",
+    "review",
+    "unity-compile",
+    "unity-playmode"
+  ]
+}

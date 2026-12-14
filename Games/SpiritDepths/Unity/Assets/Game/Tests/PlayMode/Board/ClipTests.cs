@@ -462,61 +462,20 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 pictures.Add(SpriteKeys.Creature(sp.Id));
                 pictures.Add(SpriteKeys.CreaturePhase2(sp.Id));
             }
-            var drop = new HashSet<string>(StringComparer.Ordinal);
-            foreach (MediaSet set in MediaValidator.Sets(db))
+            return FxRig.ClipLessArtWith(db, sprite =>
             {
-                foreach (string id in set.Ids) drop.Add(id);
-            }
-            var files = new List<KeyValuePair<string, string>>();
-            foreach (string name in SpriteBank.ArtFiles)
-            {
-                var asset = Resources.Load<TextAsset>(SpriteBank.ResourcesFolder + name);
-                if (asset == null) continue;
-                JsonValue root = JsonReader.Parse(asset.text);
-                var members = new List<KeyValuePair<string, JsonValue>>();
-                foreach (KeyValuePair<string, JsonValue> m in root.Members)
+                if (!pictures.Contains(sprite["id"].AsString)) return sprite;
+                var fields = new List<KeyValuePair<string, JsonValue>>();
+                foreach (KeyValuePair<string, JsonValue> f in sprite.Members)
                 {
-                    if (m.Key != "sprites")
-                    {
-                        members.Add(m);
-                        continue;
-                    }
-                    var kept = new List<JsonValue>();
-                    foreach (JsonValue sprite in m.Value.Items)
-                    {
-                        string id = sprite["id"].AsString;
-                        if (drop.Contains(id)) continue;
-                        if (!pictures.Contains(id))
-                        {
-                            kept.Add(sprite);
-                            continue;
-                        }
-                        var fields = new List<KeyValuePair<string, JsonValue>>();
-                        foreach (KeyValuePair<string, JsonValue> f in sprite.Members)
-                        {
-                            if (f.Key != "fps" && f.Key != "seq") fields.Add(f);
-                        }
-                        kept.Add(JsonValue.MakeObject(fields));
-                    }
-                    members.Add(new KeyValuePair<string, JsonValue>(m.Key, JsonValue.MakeArray(kept)));
+                    if (f.Key != "fps" && f.Key != "seq") fields.Add(f);
                 }
-                files.Add(new KeyValuePair<string, string>(name + ".json", JsonWriter.Write(JsonValue.MakeObject(members))));
-            }
-            return PixelArtLibrary.ParseNamed(files);
+                return JsonValue.MakeObject(fields);
+            });
         }
 
         /// <summary>An app booted (boot fade settled) with <see cref="DefaultIdleArt"/>.</summary>
-        private static GameApp BootDefaultIdle()
-        {
-            GameApp probe = AppRig.Boot();
-            PixelArtLibrary art = DefaultIdleArt(AppRig.Db(probe));
-            GameApp.Shutdown();
-            AppOptions options = AppOptions.ForTests();
-            options.Art = art;
-            GameApp app = GameApp.Boot(options);
-            AppRig.Settle(app);
-            return app;
-        }
+        private static GameApp BootDefaultIdle() => FxRig.BootWithArt(DefaultIdleArt);
 
         /// <summary>P-06 AC-01 + AC-02: ids 1 and 2 never change idle frame on the same frame over 4 s (240 frames at 60 fps), and
         /// frame 1 is shown 0.5 s (±1 frame) of each 2.0 s cycle. Both ACs are about the default idle: 073 runs the test on

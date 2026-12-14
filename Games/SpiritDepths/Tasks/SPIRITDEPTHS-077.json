@@ -4,7 +4,8 @@
     "W-2: when fx_sparkle exists ParticlePool draws it, frame by age over the particle life (0 cross, 1 reduced cross, 2 dot), tinted with the use colour; when fx_heart exists it draws it tinted (#FF9EC8 or the WithColor value); with clipLessArt the code patterns stay. fx_spike shows frame 1 at peak height. PlayMode tests cover art and fallback paths",
     "W-6: the 5x5 z icon sits with its bottom on EmoAnchor like the other emo icons (no overlap with the picture top); test",
     "W-4/W-5: ArtDataTests pins the fx set as complete on shipped art (MissingInSet empty); PlayMode tests tell the art path from the fallback for icebound and the emo icons",
-    "Completion report lists new public members for the next contract sync"
+    "Completion report lists new public members for the next contract sync",
+    "066 re-review W2-1: a moving creature is sorted by the row its picture's feet are in (set during the move, copied to its overlays), so walking north into a visible tall-grass cell is covered by that row's leaves progressively, not all at once at step end. PlayMode test on the last frames of the move clip (ComposeRegion through BoardLayers.Effect shows leaf colour over the creature's bottom rows). Optional W2-2: derive WaterFrameCells from WaterSheetAp."
   ],
   "agent": "developer",
   "base_commit": null,
@@ -21,7 +22,8 @@
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.Terrain.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.Moments.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/",
-    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/ArtDataTests.cs"
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/ArtDataTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.cs"
   ],
   "notes": [],
   "priority": "medium",

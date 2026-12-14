@@ -29,7 +29,7 @@ namespace SpiritDepths.Tests.Media
         };
 
         /// <summary>id → (size, frames, recolor-capable). Built from the content like P13 will.</summary>
-        private static Dictionary<string, int[]> RequiredSprites(ContentDb db)
+        internal static Dictionary<string, int[]> RequiredSprites(ContentDb db)
         {
             var d = new Dictionary<string, int[]>(StringComparer.Ordinal);
             foreach (SpeciesDef s in db.SpeciesList)
@@ -255,7 +255,7 @@ namespace SpiritDepths.Tests.Media
         {
             ContentDb db = TestContent.Db;
             IReadOnlyList<MediaSet> sets = MediaValidator.Sets(db);
-            Assert.AreEqual(1, sets.Count, "060 defines the creature clip set; 064 adds the rest");
+            Assert.AreEqual(6, sets.Count, "060 defines the creature clip set; 064 adds fx, two regions, ui_chrome and title (MediaSetsTests)");
             Assert.AreEqual("creature_clips", sets[0].Name);
             var pictures = new List<string>();
             foreach (string id in MediaValidator.RequiredSpriteIds(db))

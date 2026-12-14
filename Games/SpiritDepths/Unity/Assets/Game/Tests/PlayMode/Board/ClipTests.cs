@@ -462,7 +462,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 pictures.Add(SpriteKeys.Creature(sp.Id));
                 pictures.Add(SpriteKeys.CreaturePhase2(sp.Id));
             }
-            return FxRig.ClipLessArtWith(db, sprite =>
+            return ShippedArt.ClipLess(db, sprite =>
             {
                 if (!pictures.Contains(sprite["id"].AsString)) return sprite;
                 var fields = new List<KeyValuePair<string, JsonValue>>();
@@ -475,7 +475,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
         }
 
         /// <summary>An app booted (boot fade settled) with <see cref="DefaultIdleArt"/>.</summary>
-        private static GameApp BootDefaultIdle() => FxRig.BootWithArt(DefaultIdleArt);
+        private static GameApp BootDefaultIdle() => ShippedArt.BootWith(DefaultIdleArt);
 
         /// <summary>P-06 AC-01 + AC-02: ids 1 and 2 never change idle frame on the same frame over 4 s (240 frames at 60 fps), and
         /// frame 1 is shown 0.5 s (±1 frame) of each 2.0 s cycle. Both ACs are about the default idle: 073 runs the test on

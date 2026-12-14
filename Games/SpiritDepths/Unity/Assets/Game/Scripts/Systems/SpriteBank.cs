@@ -19,6 +19,12 @@ namespace SpiritDepths.Runtime.Systems
 
         public static readonly IReadOnlyList<string> ArtFiles = Array.AsReadOnly(new[] { "creatures", "tiles", "items", "ui" });
 
+        /// <summary>
+        /// IC-20a (064): DS-33 optional art files — loaded like <see cref="ArtFiles"/> when present, skipped silently when absent
+        /// (065 makes "fx", 070 "title"). <see cref="LoadedFiles"/> counts only files that were found.
+        /// </summary>
+        public static readonly IReadOnlyList<string> OptionalArtFiles = Array.AsReadOnly(new[] { "fx", "title" });
+
         private static readonly Color32 Outline = new Color32(0x1B, 0x14, 0x26, 0xFF);
 
         private readonly Dictionary<string, Sprite> _cache = new Dictionary<string, Sprite>(StringComparer.Ordinal);
@@ -37,6 +43,11 @@ namespace SpiritDepths.Runtime.Systems
         {
             var files = new List<KeyValuePair<string, string>>();
             foreach (string name in ArtFiles)
+            {
+                var asset = Resources.Load<TextAsset>(ResourcesFolder + name);
+                if (asset != null) files.Add(new KeyValuePair<string, string>(name + ".json", asset.text));
+            }
+            foreach (string name in OptionalArtFiles)
             {
                 var asset = Resources.Load<TextAsset>(ResourcesFolder + name);
                 if (asset != null) files.Add(new KeyValuePair<string, string>(name + ".json", asset.text));

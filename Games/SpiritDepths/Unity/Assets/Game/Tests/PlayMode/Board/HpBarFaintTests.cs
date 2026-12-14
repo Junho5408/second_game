@@ -434,12 +434,12 @@ namespace SpiritDepths.Tests.PlayMode.Board
         }
 
         /// <summary>
-        /// 073 fix round 1 (review 073 F-1): the clip-less shipped art (<see cref="FxRig.ClipLessArtWith"/>) with a <b>full-height</b>
+        /// 073 fix round 1 (review 073 F-1): the clip-less shipped art (<see cref="ShippedArt.ClipLess"/>) with a <b>full-height</b>
         /// creature_clodpup — two 16×16 frames whose 16 rows are all opaque (outline k, body n / N; no fps, seq or faint clip), the
         /// literal case of P-15 AC-05 (16 ap → 12 ap). The shipped clodpup spans 13–14 rows, where 70, 75 and 80 % land within 1 ap
         /// of one another, so its heights cannot tell the ratio.
         /// </summary>
-        private static PixelArtLibrary FullHeightClodpupArt(ContentDb db) => FxRig.ClipLessArtWith(db, sprite =>
+        private static PixelArtLibrary FullHeightClodpupArt(ContentDb db) => ShippedArt.ClipLess(db, sprite =>
             sprite["id"].AsString != "creature_clodpup" ? sprite : JsonReader.Parse(
                 "{\"id\": \"creature_clodpup\", \"w\": 16, \"h\": 16, \"frames\": [" + SolidFrame('n') + ", " + SolidFrame('N') + "]}"));
 

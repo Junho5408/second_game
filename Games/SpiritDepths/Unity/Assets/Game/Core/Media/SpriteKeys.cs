@@ -60,6 +60,74 @@ namespace SpiritDepths.Core.Media
 
         public static string Ui(string name) => "ui_" + Req(name);
 
+        // ------------------------------------------------------------------ 064: DS-33 presentation sets (IC-20a)
+
+        /// <summary>
+        /// DS-33 region piece names (61, table order) — <c>tile_&lt;palette&gt;_&lt;name&gt;</c>: floor variant 2, floor decorations,
+        /// spring stone, wall faces, wall tops (4-bit N=1 E=2 S=4 W=8 + alt), eaves (16×6), doors and the lintel (16×4), wall decorations,
+        /// grass variants, front leaves (16×8, 2 frames) and shores (4-bit).
+        /// </summary>
+        public static readonly IReadOnlyList<string> TileNames3D = Array.AsReadOnly(BuildTileNames3D());
+
+        private static string[] BuildTileNames3D()
+        {
+            var n = new List<string> { "floor_2", "floor_deco_0", "floor_deco_1", "floor_deco_2", "floor_deco_3", "spring_stone",
+                "face_single", "face_left", "face_right", "face_mid", "face_mid_alt" };
+            for (int i = 0; i < 16; i++) n.Add("top_" + i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            n.Add("top_0_alt");
+            n.AddRange(new[] { "eave_single", "eave_left", "eave_right", "eave_mid",
+                "door_front_closed", "door_front_half", "door_front_open", "door_side_closed", "door_side_half", "door_side_open", "door_lintel",
+                "wall_deco_0", "wall_deco_1", "grass_tall_1", "grass_short_1", "grass_front_0", "grass_front_1" });
+            for (int i = 0; i < 16; i++) n.Add("shore_" + i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return n.ToArray();
+        }
+
+        /// <summary>DS-33 flowing-water sheet of a region palette (32×32): "water_" + palette.</summary>
+        public static string WaterSheet(string palette) => "water_" + Req(palette);
+
+        /// <summary>DS-33 region illustration (192×108): "illust_" + region id.</summary>
+        public static string RegionIllust(string regionId) => "illust_" + Req(regionId);
+
+        /// <summary>DS-33 / P-30 emotion icons and the other effect ids of the "fx" set.</summary>
+        public const string EmoZ = "emo_z", EmoAlert = "emo_alert", EmoLost = "emo_lost", FxStatusIcebound = "fx_status_icebound",
+                            FxStatusIceboundBoss = "fx_status_icebound_boss", FxSparkle = "fx_sparkle", FxHeart = "fx_heart", FxSpike = "fx_spike",
+                            IllustSpringRestored = "illust_spring_restored";
+
+        /// <summary>The five orb elements of <see cref="FxOrb"/> (plain has none).</summary>
+        public static readonly IReadOnlyList<string> OrbElements = Array.AsReadOnly(new[] { "water", "fire", "ice", "earth", "electric" });
+
+        /// <summary>DS-33 "fx" set (14 ids, table order).</summary>
+        public static readonly IReadOnlyList<string> FxIds = Array.AsReadOnly(new[]
+        {
+            EmoZ, EmoAlert, EmoLost, "fx_orb_water", "fx_orb_fire", "fx_orb_ice", "fx_orb_earth", "fx_orb_electric",
+            FxStatusIcebound, FxStatusIceboundBoss, FxSparkle, FxHeart, FxSpike, IllustSpringRestored,
+        });
+
+        /// <summary>P-31 bolt orb (4×4, 2 frames): "fx_orb_" + element id.</summary>
+        public static string FxOrb(string elementId) => "fx_orb_" + Req(elementId);
+
+        /// <summary>P-61 busy indicator and the P-59 cursors (DS-33 "ui_chrome").</summary>
+        public const string Busy = "ui_busy", CursorPoint = "cursor_point", CursorAim = "cursor_aim", CursorAttack = "cursor_attack", CursorGrab = "cursor_grab";
+
+        /// <summary>DS-33 "ui_chrome" set (37 ids, table order): 8 frame pieces, 5 tools, 19 icons, the busy seed and 4 cursors.</summary>
+        public static readonly IReadOnlyList<string> UiChromeIds = Array.AsReadOnly(new[]
+        {
+            "ui_frame_window", "ui_frame_button", "ui_frame_button_down", "ui_frame_button_off", "ui_frame_slot", "ui_frame_tag",
+            "ui_frame_toast", "ui_frame_bar",
+            "ui_tool_wait", "ui_tool_rest", "ui_tool_search", "ui_tool_bag", "ui_tool_menu",
+            "ui_icon_light", "ui_icon_mode_follow", "ui_icon_mode_fight", "ui_icon_mode_hold", "ui_icon_focus", "ui_icon_region_moss",
+            "ui_icon_region_kiln", "ui_icon_boss", "ui_icon_danger", "ui_icon_resume", "ui_mouse_left", "icon_knot_sturdy",
+            "icon_knot_nimble", "icon_knot_resonance", "ui_icon_title_new", "ui_icon_title_continue", "ui_icon_title_delete",
+            "ui_icon_title_records", "ui_icon_title_settings",
+            Busy, CursorPoint, CursorAim, CursorAttack, CursorGrab,
+        });
+
+        /// <summary>DS-33 "title" set (6 ids): four background layers, the logo and the light seed.</summary>
+        public static readonly IReadOnlyList<string> TitleIds = Array.AsReadOnly(new[]
+        {
+            "title_layer_0", "title_layer_1", "title_layer_2", "title_layer_3", "title_logo", "title_seed",
+        });
+
         private static string Req(string s) => s ?? throw new ArgumentNullException(nameof(s));
     }
 }

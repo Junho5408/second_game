@@ -114,7 +114,9 @@ namespace SpiritDepths.Tests.PlayMode.Screens
         }
 
         /// <summary>R-2: the moundmother falls (the region music is scheduled), then about 2 s later the hero falls → the defeat start
-        /// cancels the schedule; bgm_moss_a never starts before bgm_title.</summary>
+        /// cancels the schedule; bgm_moss_a never starts before bgm_title. Review 062 W-9 (073): the first step's defeat banner
+        /// (3.30 s) still runs when the hero falls; the defeat start ends it on that frame, so no boss banner shows over the P-23
+        /// curtain and big line (the banner layer draws above the curtain) nor over the result screen.</summary>
         [Test]
         public void R2_HeroDefeatTwoSecondsAfterTheBossDefeat()
         {
@@ -137,10 +139,14 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.IsFalse(rig.S.Player.Blocking);
             rig.Press(GameKey.Space);
             Assert.AreEqual(RunResult.Defeat, rig.Session.World.Run.Result, "premise: the pup's hit ends the run in the second step");
+            Assert.IsTrue(rig.S.Banner.Showing, "premise: the first step's boss banner still runs when the hero falls");
+            Assert.AreEqual(BossBanners.DefeatKind, rig.S.Banner.Kind, "premise: it is the moundmother's defeat banner");
             rig.RunUntil(() => rig.Director.DefeatActive, 400);
             Assert.IsNull(rig.Music.Scheduled, "the defeat start cancelled the schedule");
+            Assert.IsFalse(rig.S.Banner.Showing || rig.S.Banner.Queued, "W-9: the defeat start ended the boss banner on its frame");
+            Assert.AreEqual(0, rig.S.Banner.Lines.Count, "W-9: no banner line is drawn over the curtain");
             rig.AssertRulesUnchanged();
-            AssertNoMossNoBanner(rig, starts, 8.0f, false);   // the first step's defeat banner may run on under the curtain, not over the result screen
+            AssertNoMossNoBanner(rig, starts, 8.0f);   // no boss banner on any frame of the defeat stage or the result screen
         }
 
         /// <summary>R-3: phase 2 and the hero's defeat in one step → no phase banner, through the result screen.</summary>

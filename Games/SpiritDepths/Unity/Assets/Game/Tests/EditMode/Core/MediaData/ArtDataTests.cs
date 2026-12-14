@@ -51,6 +51,25 @@ namespace SpiritDepths.Tests.MediaData
             Assert.AreEqual(ids.Count, have.Count, "sprite ids are unique");
         }
 
+        /// <summary>
+        /// P-17 AC-01 / 063 AC-1 (073 from review 063): the shipped art has the whole DS-33 "creature_clips" set — run, attack, cast
+        /// and faint for each of the 17 creature pictures (16 species + creature_bellcrab_p2) = 68 ids. The set rule (AD-76) alone
+        /// accepts an empty set; this test pins that 063 filled it.
+        /// </summary>
+        [Test]
+        public void P17_AC01_TheCreatureClipSetIsComplete()
+        {
+            MediaSet clips = null;
+            foreach (MediaSet set in MediaValidator.Sets(Db))
+            {
+                if (set.Name == MediaValidator.CreatureClipsSet) clips = set;
+            }
+            Assert.IsNotNull(clips, "the DS-33 creature_clips set");
+            Assert.AreEqual(68, clips.Ids.Count, "17 pictures × 4 clips (run, attack, cast, faint)");
+            IReadOnlyList<string> missing = MediaValidator.MissingInSet(Art, clips);
+            Assert.IsEmpty(missing, "missing clips: " + string.Join(", ", missing));
+        }
+
         /// <summary>The stray-id check itself: a sprite id outside DS-31 and every DS-33 set is reported; set ids are not.</summary>
         [Test]
         public void DS31_TheStrayCheckReportsAnIdOutsideTheListsAndSets()
@@ -125,20 +144,31 @@ namespace SpiritDepths.Tests.MediaData
             }
         }
 
+        /// <summary>
+        /// CONTENT §14 "속성 색을 몸 주색으로": in every frame of every creature picture the most frequent non-outline colour is the
+        /// element colour — the idle picture and (073, from review 063) each of its P-17 clips (run, attack, cast, faint; the set is
+        /// complete, <see cref="P17_AC01_TheCreatureClipSetIsComplete"/>). Phase 2 of the bell crab and its clips are fire.
+        /// </summary>
         [Test]
         public void CONTENT14_BodyColourIsTheElementColour()
         {
             foreach (SpeciesDef sp in Db.SpeciesList)
             {
                 string element = sp.BossPhases.Count > 0 ? sp.BossPhases[0].ElementId : sp.ElementId;
-                AssertMainColour(SpriteKeys.Creature(sp.Id), element);
+                AssertPictureColours(SpriteKeys.Creature(sp.Id), element);
             }
             // phase 2 of the bell crab turns fire (CONTENT §2.2, §10.2)
             SpeciesDef crab = Db.Species("bellcrab");
             Assert.AreEqual("electric", crab.BossPhases[0].ElementId);
             Assert.AreEqual("fire", crab.BossPhases[1].ElementId);
-            AssertMainColour(SpriteKeys.CreaturePhase2("bellcrab"), "fire");
+            AssertPictureColours(SpriteKeys.CreaturePhase2("bellcrab"), "fire");
             CollectionAssert.AreNotEqual(Sprite("creature_bellcrab").Frames[0], Sprite("creature_bellcrab_p2").Frames[0]);
+        }
+
+        /// <summary>The idle picture <paramref name="baseKey"/> and each of its clips (all must exist) keep the element colour.</summary>
+        private static void AssertPictureColours(string baseKey, string elementId)
+        {
+            foreach (string clip in SpriteKeys.ClipNames) AssertMainColour(SpriteKeys.CreatureClip(baseKey, clip), elementId);
         }
 
         [Test]

@@ -4,6 +4,8 @@ using NUnit.Framework;
 using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Json;
+using SpiritDepths.Core.Media;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Testing;
@@ -431,28 +433,52 @@ namespace SpiritDepths.Tests.PlayMode.Board
             rig.AssertRulesUnchanged();
         }
 
-        /// <summary>P-15 AC-05: a creature with a two-frame picture (no faint clip) is drawn 75 % high at 0.15 s (16 → 12 ap for a
-        /// full-height picture: rows dropped, bottom fixed), 50 % at 0.25 s.</summary>
+        /// <summary>
+        /// 073 fix round 1 (review 073 F-1): the clip-less shipped art (<see cref="FxRig.ClipLessArtWith"/>) with a <b>full-height</b>
+        /// creature_clodpup — two 16×16 frames whose 16 rows are all opaque (outline k, body n / N; no fps, seq or faint clip), the
+        /// literal case of P-15 AC-05 (16 ap → 12 ap). The shipped clodpup spans 13–14 rows, where 70, 75 and 80 % land within 1 ap
+        /// of one another, so its heights cannot tell the ratio.
+        /// </summary>
+        private static PixelArtLibrary FullHeightClodpupArt(ContentDb db) => FxRig.ClipLessArtWith(db, sprite =>
+            sprite["id"].AsString != "creature_clodpup" ? sprite : JsonReader.Parse(
+                "{\"id\": \"creature_clodpup\", \"w\": 16, \"h\": 16, \"frames\": [" + SolidFrame('n') + ", " + SolidFrame('N') + "]}"));
+
+        /// <summary>A 16×16 frame with every row opaque: an outline ring of k around a body of <paramref name="body"/>.</summary>
+        private static string SolidFrame(char body)
+        {
+            var rows = new List<string>();
+            for (int y = 0; y < 16; y++) rows.Add("\"" + (y == 0 || y == 15 ? new string('k', 16) : "k" + new string(body, 14) + "k") + "\"");
+            return "[" + string.Join(", ", rows) + "]";
+        }
+
+        /// <summary>P-15 AC-05: a creature with a two-frame picture (no faint clip) is drawn 75 % high at 0.15 s — 16 → 12 ap for a
+        /// full-height picture (rows dropped, bottom fixed) — and 50 % (8 ap) at 0.25 s. 073: no faint clip whatever the shipped art
+        /// has (premise), and a full-height picture (<see cref="FullHeightClodpupArt"/>) so the heights are exact (delta 0: 70 % → 11,
+        /// 80 % → 13, 45 % → 7, 55 % → 9 all fail).</summary>
         [Test]
         public void P15_AC05_TheGeneratedSquash()
         {
-            FxRig rig = FxRig.Start(Kill);
+            FxRig rig = FxRig.Start(Kill, art: FullHeightClodpupArt);
+            Assert.IsTrue(rig.App.Services.Sprites.Library.TryGet("creature_clodpup", out PixelSprite idle), "premise: the clodpup picture");
+            Assert.AreEqual(2, idle.Frames.Count, "premise: a two-frame picture");
+            Assert.AreEqual(16, idle.Height, "premise: 16 ap high");
+            Assert.IsFalse(rig.App.Services.Sprites.Library.TryGet("creature_clodpup_faint", out _), "premise: no faint clip");
             PlayToFaint(rig, out int id, out _);
-            int full = rig.Board.DrawnHeightAp(id);
-            Assert.Greater(full, 0, "premise: a readable picture");
+            Assert.AreEqual("creature_clodpup", rig.Board.ShownPictureKey(id), "premise: the fainting creature is the clodpup");
+            Assert.AreEqual(16, rig.Board.DrawnHeightAp(id), "premise: the full-height picture at the faint start");
             float t = rig.Player.ClipTime;
             while (t < 0.15f - 1e-4f)
             {
                 rig.Frame(0.01f);
                 t += 0.01f;
             }
-            Assert.AreEqual(Mathf.RoundToInt(full * 0.75f), rig.Board.DrawnHeightAp(id), 1, "0.15 s: 75 %");
+            Assert.AreEqual(12, rig.Board.DrawnHeightAp(id), "0.15 s: 75 % (16 → 12 ap)");
             while (t < 0.25f - 1e-4f)
             {
                 rig.Frame(0.01f);
                 t += 0.01f;
             }
-            Assert.AreEqual(Mathf.RoundToInt(full * 0.5f), rig.Board.DrawnHeightAp(id), 1, "0.25 s: 50 %");
+            Assert.AreEqual(8, rig.Board.DrawnHeightAp(id), "0.25 s: 50 % (16 → 8 ap)");
             rig.Settle();
             rig.AssertRulesUnchanged();
         }

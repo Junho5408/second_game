@@ -4,6 +4,8 @@ using NUnit.Framework;
 using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Json;
+using SpiritDepths.Core.Media;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.Testing;
 using SpiritDepths.Runtime.Fx;
@@ -35,13 +37,70 @@ namespace SpiritDepths.Tests.PlayMode.Board
 
         /// <summary>Boots the app and attaches the scenario (built once for the app, again for the rules check).
         /// <paramref name="clipLessArt"/>: the shipped art without the DS-33 creature clips (<see cref="ShippedArt.ClipLess"/> — tests
-        /// of the clip fallbacks, 062 from 063).</summary>
-        public static FxRig Start(Func<ContentDb, ScenarioBuilder> scenario, Action<FxSettings> fx = null, bool clipLessArt = false)
+        /// of the clip fallbacks, 062 from 063). <paramref name="art"/> (073): an art library made from the content (e.g.
+        /// <see cref="ClipLessArtWith"/>); it wins over <paramref name="clipLessArt"/>.</summary>
+        public static FxRig Start(Func<ContentDb, ScenarioBuilder> scenario, Action<FxSettings> fx = null, bool clipLessArt = false,
+            Func<ContentDb, PixelArtLibrary> art = null)
         {
-            GameApp app = clipLessArt ? ShippedArt.BootClipLess() : AppRig.Boot();
+            GameApp app = art != null ? BootWithArt(art) : clipLessArt ? ShippedArt.BootClipLess() : AppRig.Boot();
             GameSession s = AppRig.Attach(app, scenario(AppRig.Db(app)));
             fx?.Invoke(app.Services.Fx);   // after the attach (the profile settings are applied there)
             return new FxRig(app, s, scenario);
+        }
+
+        /// <summary>073: an app booted (boot fade settled) with the art library <paramref name="art"/> makes from the content.</summary>
+        public static GameApp BootWithArt(Func<ContentDb, PixelArtLibrary> art)
+        {
+            if (art == null) throw new ArgumentNullException(nameof(art));
+            GameApp probe = AppRig.Boot();
+            PixelArtLibrary library = art(AppRig.Db(probe));
+            GameApp.Shutdown();
+            AppOptions options = AppOptions.ForTests();
+            options.Art = library;
+            GameApp app = GameApp.Boot(options);
+            AppRig.Settle(app);
+            return app;
+        }
+
+        /// <summary>
+        /// 073: the shipped art files (Resources "Art/…") without the DS-33 set ids (as <see cref="ShippedArt.ClipLess"/>), each
+        /// other sprite passed through <paramref name="edit"/> (its JSON object → the object to keep; null = drop it).
+        /// </summary>
+        public static PixelArtLibrary ClipLessArtWith(ContentDb db, Func<JsonValue, JsonValue> edit)
+        {
+            if (db == null) throw new ArgumentNullException(nameof(db));
+            if (edit == null) throw new ArgumentNullException(nameof(edit));
+            var drop = new HashSet<string>(StringComparer.Ordinal);
+            foreach (MediaSet set in MediaValidator.Sets(db))
+            {
+                foreach (string id in set.Ids) drop.Add(id);
+            }
+            var files = new List<KeyValuePair<string, string>>();
+            foreach (string name in SpriteBank.ArtFiles)
+            {
+                var asset = UnityEngine.Resources.Load<UnityEngine.TextAsset>(SpriteBank.ResourcesFolder + name);
+                if (asset == null) continue;
+                JsonValue root = JsonReader.Parse(asset.text);
+                var members = new List<KeyValuePair<string, JsonValue>>();
+                foreach (KeyValuePair<string, JsonValue> m in root.Members)
+                {
+                    if (m.Key != "sprites")
+                    {
+                        members.Add(m);
+                        continue;
+                    }
+                    var kept = new List<JsonValue>();
+                    foreach (JsonValue sprite in m.Value.Items)
+                    {
+                        if (drop.Contains(sprite["id"].AsString)) continue;
+                        JsonValue edited = edit(sprite);
+                        if (edited != null) kept.Add(edited);
+                    }
+                    members.Add(new KeyValuePair<string, JsonValue>(m.Key, JsonValue.MakeArray(kept)));
+                }
+                files.Add(new KeyValuePair<string, string>(name + ".json", JsonWriter.Write(JsonValue.MakeObject(members))));
+            }
+            return PixelArtLibrary.ParseNamed(files);
         }
 
         public ContentDb Db => AppRig.Db(App);

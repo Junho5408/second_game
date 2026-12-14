@@ -320,7 +320,8 @@ namespace SpiritDepths.Tests.PlayMode.Board
         }
 
         /// <summary>P-17 AC-05 set-up (the eye check is 063's): the "creature_clips" scene holds five sparknut at idle, run, attack,
-        /// cast and faint.</summary>
+        /// cast and faint. 073: set up through the tour's own steps (<see cref="ShotTour.PreparePose"/>) — its FinishAll used to end
+        /// the held clips, so the CI shot showed five idles (<see cref="ShotPose.HoldsClips"/>).</summary>
         [Test]
         public void P17_AC05_TheCreatureClipsScene()
         {
@@ -331,7 +332,8 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 if (p.Name == "creature_clips") pose = p;
             }
             Assert.IsNotNull(pose, "the scene is registered");
-            pose.Prepare(app);
+            Assert.IsTrue(pose.HoldsClips, "the tour keeps the held clips");
+            ShotTour.PreparePose(app, pose);
             GameSession s = app.Services.Host.Session;
             var clips = new List<string>();
             foreach (Creature c in s.World.Creatures)
@@ -346,6 +348,75 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 if (c.Side == Side.Wild) clips.Add(app.Services.Board.CurrentClip(c.Id));
             }
             CollectionAssert.AreEqual(new[] { "idle", "run", "attack", "cast", "faint" }, clips, "held across frames");
+        }
+
+        /// <summary>
+        /// P-17 AC-05 / 063 AC-2 for every picture (073, review 063 W-1 — the eye check of the CI screenshot is the reviewer's): the
+        /// "creature_clips_all" scene draws each of the 17 creature pictures (16 species + 벼락종게 2페이즈) twice — once on its attack
+        /// strike frame (attack frame 1) and once on its faint last frame — facing right, held after the tour's set-up
+        /// (<see cref="ShotTour.PreparePose"/>) and across frames — and every picture lies inside the 1280×720 board safe area
+        /// around the hero (P-60, Z = 2), so the CI shot shows all of them. Holding still changes no rule state.
+        /// </summary>
+        [Test]
+        public void P17_AC05_EveryPictureOnItsStrikeAndFaintFrames()
+        {
+            GameApp app = AppRig.Boot();
+            ShotPose pose = null;
+            foreach (ShotPose p in app.Services.ShotPoses)
+            {
+                if (p.Name == "creature_clips_all") pose = p;
+            }
+            Assert.IsNotNull(pose, "the scene is registered");
+            ShotTour.PreparePose(app, pose);   // the tour's set-up, then frames while it waits for the shot
+            GameSession s = app.Services.Host.Session;
+            string before = s.Fingerprint();
+            for (int i = 0; i < 10; i++) app.ProcessFrame(InputFrame.None, 0.1f);
+
+            SpriteBank bank = app.Services.Sprites;
+            BoardView board = app.Services.Board;
+            var expected = new List<string>();
+            foreach (SpeciesDef sp in AppRig.Db(app).SpeciesList) expected.Add(SpriteKeys.Creature(sp.Id));
+            expected.Add(SpriteKeys.CreaturePhase2("bellcrab"));
+            Assert.AreEqual(17, expected.Count, "premise: 16 species + the bell crab's phase 2");
+
+            int zoom = CameraRig.ZoomFor(720);
+            Rect safe = UiZoom.BoardSafeArea(1280, 720);
+            Pos hero = s.World.Hero.Pos;
+            var strikes = new List<string>();
+            var faints = new List<string>();
+            foreach (Creature c in s.World.Creatures)
+            {
+                if (c.Side != Side.Wild) continue;
+                string key = board.ShownPictureKey(c.Id);
+                Assert.IsNotNull(key, c.SpeciesId + " #" + c.Id + " is drawn (in sight)");
+                string clip = board.CurrentClip(c.Id);
+                string clipKey = SpriteKeys.CreatureClip(key, clip);
+                Assert.IsTrue(bank.Library.TryGet(clipKey, out PixelSprite picture), "premise: the shipped art has " + clipKey);
+                int frame;
+                if (clip == "attack")
+                {
+                    frame = 1;
+                    strikes.Add(key);
+                }
+                else
+                {
+                    Assert.AreEqual("faint", clip, key + " #" + c.Id + " plays attack or faint");
+                    frame = picture.Frames.Count - 1;
+                    faints.Add(key);
+                }
+                Assert.IsTrue(SamePixels(bank.Get(clipKey, frame), board.CreatureSprite(c.Id)), clipKey + " frame " + frame + " is drawn (#" + c.Id + ")");
+                Assert.AreEqual(false, board.IsFacingLeft(c.Id), key + " faces right");
+
+                // The picture's screen rectangle (camera on the hero at the safe-area centre) stays in the safe area.
+                float half = picture.Width * zoom / 2f;
+                float cx = safe.center.x + (c.Pos.X - hero.X) * BoardView.CellPixels * zoom;
+                float cy = safe.center.y + (c.Pos.Y - hero.Y) * BoardView.CellPixels * zoom;
+                Assert.IsTrue(cx - half >= safe.xMin && cx + half <= safe.xMax && cy - half >= safe.yMin && cy + half <= safe.yMax,
+                    key + " " + clip + " at " + c.Pos + " is inside the 1280×720 safe area");
+            }
+            CollectionAssert.AreEquivalent(expected, strikes, "each picture once on its strike frame");
+            CollectionAssert.AreEquivalent(expected, faints, "each picture once on its faint last frame");
+            Assert.AreEqual(before, s.Fingerprint(), "holding the clips changed no rule state");
         }
 
         /// <summary>IC-21l ③: 300 frames of moving only (no new art) create no texture; IC-21l ① particles stay within 96 + 48.</summary>

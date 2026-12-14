@@ -15,6 +15,12 @@ namespace SpiritDepths.Runtime.Systems
         /// (P-20 AC-07 shots card_floor / card_story).</summary>
         public bool KeepsStage;
 
+        /// <summary>073: the scene holds creature clips still (<c>BoardView.HoldCreatureClip</c>, BoardPoses "creature_clips" /
+        /// "creature_clips_all") — the tour does not finish the playback after <see cref="Prepare"/>, because
+        /// <c>EventPlayer.FinishAll</c> ends every creature clip (P-03). Such a Prepare finishes its own playback before it holds the
+        /// clips. The fader still settles and the app clock runs (held clips do not advance).</summary>
+        public bool HoldsClips;
+
         public ShotPose()
         {
         }

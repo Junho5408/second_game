@@ -574,6 +574,10 @@ namespace SpiritDepths.Runtime.UI
             _mode = Mode.Defeat;
             _dt = 0f;
             _s.Sound?.Music.CancelScheduled();   // the run is over: no region music (a boss defeat earlier — review 062 R-2)
+            // Review 062 W-9 (073): a boss banner of an earlier step that still runs (e.g. 둔덕어미 격파, 3.30 s) would draw above the
+            // curtain (Banner order 600) over the P-23 big line from 0.60 s. It ends here without a fade; small notifies stay until
+            // the result screen's change clears them, and a stage banner cannot be up (a run-ending step shows no boss banner, R-3).
+            _s.Banner?.EndNow();
             World w = _s.Host?.Session?.World;
             _cause = CauseText(step, w);
             _encourage = EncourageText(w);

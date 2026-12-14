@@ -23,15 +23,20 @@
     "review: CHANGES_REQUESTED (Reports/review/SPIRITDEPTHS-066.md) — R-1..R-9 required; E-1..E-4 need Orchestrator decisions",
     "fix round 1: R-1..R-9, W-1..W-6; rulings E-1 alpha halo kept, E-3 per-row front cover, E-4 unknown below = wall (DECISIONS)",
     "fix round 1: R-1..R-9, E-4, W-1..W-6 fixed with tests; verify_core PASS 3592/3592; stand-in harness 636/0/4; break-the-fix 17 mutations all fail the new tests",
-    "review round 2: APPROVED_WITH_WARNINGS (R-1..R-9, E-4, W-1..W-6 resolved; W2-1 leaves pop at end of north move into grass, W2-2 water frame width) — Unity CI needed"
+    "review round 2: APPROVED_WITH_WARNINGS (R-1..R-9, E-4, W-1..W-6 resolved; W2-1 leaves pop at end of north move into grass, W2-2 water frame width) — Unity CI needed",
+    "https://github.com/Junho5408/second_game/actions/runs/49420899518 4219/4226 passed, 7 skipped (known)"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
-    "review": "pass"
+    "review": "pass",
+    "unity-build": "pass",
+    "unity-compile": "pass",
+    "unity-editmode": "pass",
+    "unity-playmode": "pass"
   },
   "retry_count": 1,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-066",
   "title": "연출 WP5: 보드 비주얼 개편(레이어 분리·격자선 제거·벽 그림자·소프트 포그·3/4 솟은 벽·문·흐르는 물·지역 타일셋·장식·주변 입자·빛 헤일로)",
   "verification": [

@@ -262,11 +262,23 @@ namespace SpiritDepths.Core.Session
             WriteProfile();
         }
 
-        /// <summary>Forget the seen guides (F-021) and save the profile.</summary>
+        /// <summary>Forget the seen guides (F-021) and the seen region stories (055 "가이드 초기화", IC-19d), then save the profile.</summary>
         public void ResetGuides()
         {
             Profile.ClearGuidesSeen();
+            Profile.ClearRegionStoriesSeen();
             WriteProfile();
+        }
+
+        /// <summary>
+        /// The region story card of <paramref name="regionId"/> was shown (F-029 4, IC-19d): the first time it is recorded and the
+        /// profile is saved → true. null or already recorded → false (nothing saved).
+        /// </summary>
+        public bool MarkRegionStorySeen(string regionId)
+        {
+            if (regionId == null || !Profile.MarkRegionStorySeen(regionId)) return false;
+            WriteProfile();
+            return true;
         }
 
         // ---- private ----

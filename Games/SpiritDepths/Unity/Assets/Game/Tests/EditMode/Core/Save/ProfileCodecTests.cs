@@ -6,13 +6,17 @@ using SpiritDepths.Tests.Support;
 
 namespace SpiritDepths.Tests.Save
 {
-    /// <summary>DS-21 profile codec: canonical text, round trip, and "unreadable → new profile".</summary>
+    /// <summary>
+    /// DS-21 profile codec: canonical text, round trip, and "unreadable → new profile". Contract sync 12 (058, AD-73): the new
+    /// profile text now always carries <c>regionStoriesSeen</c> and the four new settings (DS-21 encoding rule, example 1).
+    /// </summary>
     public class ProfileCodecTests
     {
         private const string NewProfileText =
             "{\"profileVersion\":1,\"totalRuns\":0,\"wins\":0,\"winsByStarter\":[[\"sparknut\",0],[\"puddlit\",0],[\"frostbun\",0]]," +
-            "\"bestFloor\":0,\"recent\":[],\"guidesSeen\":[],\"guidesEnabled\":true," +
-            "\"settings\":{\"bgmVolume\":80,\"sfxVolume\":80,\"fastMoves\":false,\"fullscreen\":false}}";
+            "\"bestFloor\":0,\"recent\":[],\"guidesSeen\":[],\"guidesEnabled\":true,\"regionStoriesSeen\":[]," +
+            "\"settings\":{\"bgmVolume\":80,\"sfxVolume\":80,\"fastMoves\":false,\"fullscreen\":false," +
+            "\"holdToWalk\":true,\"zoomOffset\":0,\"screenFx\":\"normal\",\"grid\":false}}";
 
         /// <summary>The DS-21 example.</summary>
         private const string Ds21Example =
@@ -172,6 +176,120 @@ namespace SpiritDepths.Tests.Save
         public void DS21_NullProfileThrows()
         {
             Assert.Throws<System.ArgumentNullException>(() => ProfileCodec.Encode(null));
+        }
+
+        // ------------------------------------------------------------------ contract sync 12 (IC-19d, AD-73 — SPIRITDEPTHS-058)
+
+        /// <summary>The pre-058 text of <see cref="Full"/> (no new keys).</summary>
+        private const string OldFullText =
+            "{\"profileVersion\":1,\"totalRuns\":2,\"wins\":1,\"winsByStarter\":[[\"sparknut\",1],[\"puddlit\",0],[\"frostbun\",0]]," +
+            "\"bestFloor\":5,\"recent\":[{\"result\":\"victory\",\"floor\":10,\"starter\":\"sparknut\",\"hero\":\"hearthtail\",\"level\":14," +
+            "\"time\":\"2981.5\",\"allies\":[],\"cause\":null,\"seed\":1234}],\"guidesSeen\":[\"G01\"],\"guidesEnabled\":false," +
+            "\"settings\":{\"bgmVolume\":30,\"sfxVolume\":60,\"fastMoves\":true,\"fullscreen\":true}}";
+
+        [Test]
+        public void DS21_OldProfileWithoutTheNewKeysLoadsWithDefaultsAndKeepsTheRecords()
+        {
+            Profile p = ProfileCodec.Decode(OldFullText);
+            Assert.AreEqual(2, p.TotalRuns, "records kept");
+            Assert.AreEqual(1, p.Recent.Count);
+            CollectionAssert.AreEqual(new[] { "G01" }, p.GuidesSeen);
+            Assert.AreEqual(30, p.Settings.BgmVolume);
+            Assert.IsTrue(p.Settings.Fullscreen);
+            Assert.IsTrue(p.Settings.HoldToWalk);
+            Assert.AreEqual(0, p.Settings.ZoomOffset);
+            Assert.AreEqual(ScreenFxLevel.Normal, p.Settings.ScreenFx);
+            Assert.IsFalse(p.Settings.Grid);
+            Assert.IsNull(p.Settings.Keys);
+            CollectionAssert.IsEmpty(p.RegionStoriesSeen);
+        }
+
+        [Test]
+        public void DS21_NewKeysRoundTripInTheContractOrder()
+        {
+            Profile p = Full();
+            p.MarkRegionStorySeen("moss");
+            p.MarkRegionStorySeen("kiln");
+            var keys = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IReadOnlyList<string>>
+            {
+                { "rest", new[] { "V", null } }, { "move_n", new[] { "W", "Up" } }, { "bag", new string[] { null, null } },
+            };
+            p.Settings = p.Settings.WithHoldToWalk(false).WithZoomOffset(-1).WithScreenFx(ScreenFxLevel.Weak).WithGrid(true).WithKeys(keys);
+            string text = ProfileCodec.Encode(p);
+            StringAssert.Contains("\"guidesEnabled\":false,\"regionStoriesSeen\":[\"moss\",\"kiln\"],\"settings\":", text, "first-seen order");
+            StringAssert.Contains("\"fullscreen\":true,\"holdToWalk\":false,\"zoomOffset\":-1,\"screenFx\":\"weak\",\"grid\":true," +
+                                  "\"keys\":{\"bag\":[null,null],\"move_n\":[\"W\",\"Up\"],\"rest\":[\"V\",null]}}", text, "ordinal action ids");
+            Profile back = ProfileCodec.Decode(text);
+            Assert.AreEqual(text, ProfileCodec.Encode(back));
+            CollectionAssert.AreEqual(new[] { "moss", "kiln" }, back.RegionStoriesSeen);
+            Assert.IsFalse(back.Settings.HoldToWalk);
+            Assert.AreEqual(-1, back.Settings.ZoomOffset);
+            Assert.AreEqual(ScreenFxLevel.Weak, back.Settings.ScreenFx);
+            Assert.IsTrue(back.Settings.Grid);
+            Assert.AreEqual("V", back.Settings.Keys["rest"][0]);
+            Assert.IsNull(back.Settings.Keys["bag"][1]);
+            Assert.AreEqual(3, back.Settings.Keys.Count);
+            Assert.AreEqual(ScreenFxLevel.Off, ProfileCodec.Decode(JsonEdit.Set(text, "settings.screenFx", "'off'")).Settings.ScreenFx);
+            Assert.AreEqual(ScreenFxLevel.Normal, ProfileCodec.Decode(JsonEdit.Set(text, "settings.screenFx", "'normal'")).Settings.ScreenFx);
+        }
+
+        [Test]
+        public void DS21_DefaultKeyTableWritesNoKeysEntry()
+        {
+            string text = ProfileCodec.Encode(Full());
+            StringAssert.DoesNotContain("\"keys\"", text, "Settings.Keys == null → no keys entry (DS-21 example 1)");
+            StringAssert.Contains("\"regionStoriesSeen\":[]", text, "an empty list is still written");
+        }
+
+        [TestCase("settings.holdToWalk", "'yes'")]
+        [TestCase("settings.holdToWalk", "1")]
+        [TestCase("settings.zoomOffset", "2")]
+        [TestCase("settings.zoomOffset", "-2")]
+        [TestCase("settings.zoomOffset", "0.5")]
+        [TestCase("settings.zoomOffset", "'1'")]
+        [TestCase("settings.screenFx", "'loud'")]
+        [TestCase("settings.screenFx", "1")]
+        [TestCase("settings.grid", "null")]
+        [TestCase("regionStoriesSeen", "'moss'")]
+        [TestCase("regionStoriesSeen", "['moss',3]")]
+        [TestCase("settings.keys", "[]")]
+        [TestCase("settings.keys", "{'rest':['V']}")]
+        [TestCase("settings.keys", "{'rest':['V',null,null]}")]
+        [TestCase("settings.keys", "{'rest':['V',3]}")]
+        [TestCase("settings.keys", "{'rest':'V'}")]
+        public void DS21_ABadNewValueFallsBackToItsDefaultOnly(string path, string raw)
+        {
+            Profile full = Full();
+            full.MarkRegionStorySeen("moss");
+            full.Settings = full.Settings.WithHoldToWalk(false).WithZoomOffset(1).WithScreenFx(ScreenFxLevel.Off).WithGrid(true)
+                .WithKeys(new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IReadOnlyList<string>> { { "rest", new[] { "V", null } } });
+            Profile p = ProfileCodec.Decode(JsonEdit.Set(ProfileCodec.Encode(full), path, raw));
+            Assert.AreEqual(12, p.TotalRuns, path + ": the records are kept");
+            Assert.AreEqual(3, p.Recent.Count, path);
+            Assert.AreEqual(100, p.Settings.SfxVolume, path + ": the old settings are kept");
+            Assert.AreEqual(path == "settings.holdToWalk" ? true : false, p.Settings.HoldToWalk, path);
+            Assert.AreEqual(path == "settings.zoomOffset" ? 0 : 1, p.Settings.ZoomOffset, path);
+            Assert.AreEqual(path == "settings.screenFx" ? ScreenFxLevel.Normal : ScreenFxLevel.Off, p.Settings.ScreenFx, path);
+            Assert.AreEqual(path != "settings.grid", p.Settings.Grid, path);
+            if (path == "settings.keys") Assert.IsNull(p.Settings.Keys, raw + " → no keys (default table)");
+            else Assert.AreEqual("V", p.Settings.Keys["rest"][0], path);
+            if (path == "regionStoriesSeen") CollectionAssert.IsEmpty(p.RegionStoriesSeen, raw);
+            else CollectionAssert.AreEqual(new[] { "moss" }, p.RegionStoriesSeen, path);
+        }
+
+        [Test]
+        public void DS21_DuplicateRegionIdsAreReadOnce()
+        {
+            string text = JsonEdit.Set(ProfileCodec.Encode(Full()), "regionStoriesSeen", "['moss','kiln','moss']");
+            CollectionAssert.AreEqual(new[] { "moss", "kiln" }, ProfileCodec.Decode(text).RegionStoriesSeen);
+        }
+
+        [Test]
+        public void DS21_OldKeyErrorsStillGiveANewProfile()
+        {
+            string text = ProfileCodec.Encode(Full());
+            Assert.AreEqual(NewProfileText, ProfileCodec.Encode(ProfileCodec.Decode(JsonEdit.Set(text, "settings.fullscreen", "'no'"))),
+                "the old keys keep the 읽기 실패 → 새 프로필 rule");
         }
     }
 }

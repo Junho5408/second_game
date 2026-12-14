@@ -17,6 +17,7 @@ namespace SpiritDepths.Core.Session
         private readonly Dictionary<string, int> _winsByStarter = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly List<RunRecord> _recent = new List<RunRecord>();
         private readonly List<string> _guidesSeen = new List<string>();
+        private readonly List<string> _regionStoriesSeen = new List<string>();
 
         /// <summary>A new profile: no runs, guides on, <c>Settings.Default</c>.</summary>
         public Profile()
@@ -24,6 +25,7 @@ namespace SpiritDepths.Core.Session
             WinsByStarter = new ReadOnlyDictionary<string, int>(_winsByStarter);
             Recent = _recent.AsReadOnly();
             GuidesSeen = _guidesSeen.AsReadOnly();
+            RegionStoriesSeen = _regionStoriesSeen.AsReadOnly();
             GuidesEnabled = true;
             Settings = Settings.Default;
         }
@@ -44,6 +46,9 @@ namespace SpiritDepths.Core.Session
         public IReadOnlyList<string> GuidesSeen { get; }
 
         public bool GuidesEnabled { get; internal set; }
+
+        /// <summary>Region ids whose story card was shown (F-029 4), in the order first seen (IC-19d, DS-21 <c>regionStoriesSeen</c>).</summary>
+        public IReadOnlyList<string> RegionStoriesSeen { get; }
 
         public Settings Settings { get; internal set; }
 
@@ -79,5 +84,19 @@ namespace SpiritDepths.Core.Session
         }
 
         internal void ClearGuidesSeen() => _guidesSeen.Clear();
+
+        /// <summary>Appends a region id once (first-seen order). True when it was new; null → ArgumentNullException.</summary>
+        internal bool MarkRegionStorySeen(string regionId)
+        {
+            if (regionId == null) throw new ArgumentNullException(nameof(regionId));
+            for (int i = 0; i < _regionStoriesSeen.Count; i++)
+            {
+                if (string.Equals(_regionStoriesSeen[i], regionId, StringComparison.Ordinal)) return false;
+            }
+            _regionStoriesSeen.Add(regionId);
+            return true;
+        }
+
+        internal void ClearRegionStoriesSeen() => _regionStoriesSeen.Clear();
     }
 }

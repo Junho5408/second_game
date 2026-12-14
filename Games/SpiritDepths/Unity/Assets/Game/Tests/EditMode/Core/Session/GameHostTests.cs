@@ -236,6 +236,50 @@ namespace SpiritDepths.Tests.Session
         }
 
         [Test]
+        public void IC19d_MarkRegionStorySeenRecordsOnceAndSaves()
+        {
+            var store = new MemorySaveStore();
+            var h = new GameHost(SessionFixtures.Db, store, SessionFixtures.Rules());
+            h.Persistence = new FakePersistence();
+            store.WriteProfile("before");
+            Assert.IsTrue(h.MarkRegionStorySeen("moss"), "first time");
+            Assert.AreEqual("profile:0", store.ReadProfile(), "the profile was written");
+            store.WriteProfile("marker");
+            Assert.IsFalse(h.MarkRegionStorySeen("moss"), "already recorded");
+            Assert.IsFalse(h.MarkRegionStorySeen(null));
+            Assert.AreEqual("marker", store.ReadProfile(), "no write when nothing changed");
+            Assert.IsTrue(h.MarkRegionStorySeen("kiln"));
+            CollectionAssert.AreEqual(new[] { "moss", "kiln" }, h.Profile.RegionStoriesSeen);
+        }
+
+        [Test]
+        public void IC19d_ResetGuidesAlsoForgetsTheRegionStories()
+        {
+            var store = new MemorySaveStore();
+            var h = new GameHost(SessionFixtures.Db, store, SessionFixtures.Rules());
+            h.Persistence = new FakePersistence();
+            h.Profile.MarkGuideSeen("G01");
+            h.MarkRegionStorySeen("moss");
+            store.WriteProfile("before");
+            h.ResetGuides();
+            CollectionAssert.IsEmpty(h.Profile.GuidesSeen);
+            CollectionAssert.IsEmpty(h.Profile.RegionStoriesSeen, "055 가이드 초기화");
+            Assert.AreNotEqual("before", store.ReadProfile(), "saved");
+        }
+
+        [Test]
+        public void IC19d_UpdateSettingsKeepsTheNewValues()
+        {
+            var store = new MemorySaveStore();
+            var h = new GameHost(SessionFixtures.Db, store, SessionFixtures.Rules());
+            h.UpdateSettings(Settings.Default.WithHoldToWalk(false).WithZoomOffset(1).WithScreenFx(ScreenFxLevel.Weak).WithGrid(true));
+            Assert.IsFalse(h.Profile.Settings.HoldToWalk);
+            Assert.AreEqual(1, h.Profile.Settings.ZoomOffset);
+            Assert.AreEqual(ScreenFxLevel.Weak, h.Profile.Settings.ScreenFx);
+            Assert.IsTrue(h.Profile.Settings.Grid);
+        }
+
+        [Test]
         public void IC14a_ProfileKeepsTenRecentRunsAndOrderedGuides()
         {
             var p = new Profile();

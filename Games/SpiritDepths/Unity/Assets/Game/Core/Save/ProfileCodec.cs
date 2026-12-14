@@ -13,6 +13,11 @@ namespace SpiritDepths.Core.Save
     /// <para>Decoding never fails: null/empty text, malformed JSON, <c>profileVersion</c> ≠ <see cref="Version"/> or any
     /// shape/range error (missing key, wrong kind, negative count, volume outside 0..100, unknown result) → a new
     /// <see cref="Profile"/> (DS-21 "읽기 실패 → 새 프로필"; the host overwrites the file on its next profile write).</para>
+    /// <para>Contract sync 12 (DS-21, AD-73, IC-19d): <c>profileVersion</c> stays 1. The encoder always writes
+    /// <c>regionStoriesSeen</c> (after <c>guidesEnabled</c>) and the settings <c>holdToWalk</c>, <c>zoomOffset</c>, <c>screenFx</c>,
+    /// <c>grid</c> (after <c>fullscreen</c>); <c>keys</c> only when <c>Settings.Keys</c> is not null. When reading, these keys are
+    /// optional: missing → default, a bad value → that value's default only (the records are kept). The meaning of <c>keys</c> is
+    /// Runtime's <c>KeyMap</c>.</para>
     /// </summary>
     public static class ProfileCodec
     {
@@ -49,7 +54,20 @@ namespace SpiritDepths.Core.Save
             var guides = new List<JsonValue>();
             for (int i = 0; i < p.GuidesSeen.Count; i++) guides.Add(JsonValue.MakeString(p.GuidesSeen[i]));
 
+            var stories = new List<JsonValue>();
+            for (int i = 0; i < p.RegionStoriesSeen.Count; i++) stories.Add(JsonValue.MakeString(p.RegionStoriesSeen[i]));
+
             Settings s = p.Settings;
+            JsonObjectBuilder settings = new JsonObjectBuilder()
+                .Add("bgmVolume", s.BgmVolume)
+                .Add("sfxVolume", s.SfxVolume)
+                .Add("fastMoves", s.FastMoves)
+                .Add("fullscreen", s.Fullscreen)
+                .Add("holdToWalk", s.HoldToWalk)
+                .Add("zoomOffset", s.ZoomOffset)
+                .Add("screenFx", ScreenFxName(s.ScreenFx))
+                .Add("grid", s.Grid);
+            if (s.Keys != null) settings.Add("keys", KeysJson(s.Keys));
             return JsonWriter.Write(new JsonObjectBuilder()
                 .Add("profileVersion", Version)
                 .Add("totalRuns", p.TotalRuns)
@@ -59,13 +77,36 @@ namespace SpiritDepths.Core.Save
                 .Add("recent", JsonValue.MakeArray(recent))
                 .Add("guidesSeen", JsonValue.MakeArray(guides))
                 .Add("guidesEnabled", p.GuidesEnabled)
-                .Add("settings", new JsonObjectBuilder()
-                    .Add("bgmVolume", s.BgmVolume)
-                    .Add("sfxVolume", s.SfxVolume)
-                    .Add("fastMoves", s.FastMoves)
-                    .Add("fullscreen", s.Fullscreen)
-                    .Build())
+                .Add("regionStoriesSeen", JsonValue.MakeArray(stories))
+                .Add("settings", settings.Build())
                 .Build());
+        }
+
+        /// <summary>DS-21 <c>screenFx</c> text: "normal", "weak", "off".</summary>
+        private static string ScreenFxName(ScreenFxLevel level)
+        {
+            switch (level)
+            {
+                case ScreenFxLevel.Weak: return "weak";
+                case ScreenFxLevel.Off: return "off";
+                default: return "normal";
+            }
+        }
+
+        /// <summary>DS-21 <c>keys</c>: action ids in ordinal order, each a 2-slot array of key names (null = empty slot).</summary>
+        private static JsonValue KeysJson(IReadOnlyDictionary<string, IReadOnlyList<string>> keys)
+        {
+            var ids = new List<string>(keys.Keys);
+            ids.Sort(StringComparer.Ordinal);
+            var b = new JsonObjectBuilder();
+            for (int i = 0; i < ids.Count; i++)
+            {
+                IReadOnlyList<string> slots = keys[ids[i]];
+                var items = new List<JsonValue>();
+                for (int k = 0; k < slots.Count; k++) items.Add(slots[k] == null ? JsonValue.MakeNull() : JsonValue.MakeString(slots[k]));
+                b.Add(ids[i], JsonValue.MakeArray(items));
+            }
+            return b.Build();
         }
 
         /// <summary>The stored profile, or a new one when the text is null, unreadable or of another version.</summary>
@@ -142,10 +183,89 @@ namespace SpiritDepths.Core.Save
             for (int i = 0; i < guides.Count; i++) p.MarkGuideSeen(SaveJson.AsStr(guides[i], root, "guidesSeen"));
             p.GuidesEnabled = SaveJson.Bool(root, "guidesEnabled");
 
+            ReadRegionStories(root["regionStoriesSeen"], p);
+
             JsonValue s = SaveJson.Obj(root, "settings");
-            p.Settings = new Settings(SaveJson.Int(s, "bgmVolume"), SaveJson.Int(s, "sfxVolume"),
-                                      SaveJson.Bool(s, "fastMoves"), SaveJson.Bool(s, "fullscreen"));
+            Settings settings = new Settings(SaveJson.Int(s, "bgmVolume"), SaveJson.Int(s, "sfxVolume"),
+                                             SaveJson.Bool(s, "fastMoves"), SaveJson.Bool(s, "fullscreen"));
+            p.Settings = ReadAddedSettings(s, settings);
             return p;
+        }
+
+        // ---- keys added by contract sync 12 (DS-21, AD-73): optional; a bad value falls back to its default only ----
+
+        /// <summary>A string array → the ids in first-seen order (duplicates once); absent or anything else → none.</summary>
+        private static void ReadRegionStories(JsonValue v, Profile p)
+        {
+            if (v == null || v.Kind != JsonKind.Array) return;
+            IReadOnlyList<JsonValue> items = v.Items;
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i].Kind != JsonKind.String) return;
+            }
+            for (int i = 0; i < items.Count; i++) p.MarkRegionStorySeen(items[i].AsString);
+        }
+
+        private static Settings ReadAddedSettings(JsonValue s, Settings settings)
+        {
+            JsonValue hold = s["holdToWalk"];
+            if (hold != null && hold.Kind == JsonKind.Bool) settings = settings.WithHoldToWalk(hold.AsBool);
+            JsonValue zoom = s["zoomOffset"];
+            if (TryInt(zoom, out int offset) && offset >= Settings.MinZoomOffset && offset <= Settings.MaxZoomOffset)
+                settings = settings.WithZoomOffset(offset);
+            JsonValue fx = s["screenFx"];
+            if (fx != null && fx.Kind == JsonKind.String)
+            {
+                switch (fx.AsString)
+                {
+                    case "normal": settings = settings.WithScreenFx(ScreenFxLevel.Normal); break;
+                    case "weak": settings = settings.WithScreenFx(ScreenFxLevel.Weak); break;
+                    case "off": settings = settings.WithScreenFx(ScreenFxLevel.Off); break;
+                }
+            }
+            JsonValue grid = s["grid"];
+            if (grid != null && grid.Kind == JsonKind.Bool) settings = settings.WithGrid(grid.AsBool);
+            IReadOnlyDictionary<string, IReadOnlyList<string>> keys = ReadKeys(s["keys"]);
+            if (keys != null) settings = settings.WithKeys(keys);
+            return settings;
+        }
+
+        private static bool TryInt(JsonValue v, out int value)
+        {
+            value = 0;
+            if (v == null || v.Kind != JsonKind.Number) return false;
+            try
+            {
+                value = v.AsInt;
+                return true;
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>An object whose every value is "length 2, each a string or null" → the table; anything else → null (default keys).</summary>
+        private static IReadOnlyDictionary<string, IReadOnlyList<string>> ReadKeys(JsonValue v)
+        {
+            if (v == null || v.Kind != JsonKind.Object) return null;
+            var keys = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+            IReadOnlyList<KeyValuePair<string, JsonValue>> members = v.Members;
+            for (int i = 0; i < members.Count; i++)
+            {
+                JsonValue slots = members[i].Value;
+                if (slots.Kind != JsonKind.Array || slots.Items.Count != Settings.KeySlots) return null;
+                var names = new string[Settings.KeySlots];
+                for (int k = 0; k < Settings.KeySlots; k++)
+                {
+                    JsonValue name = slots.Items[k];
+                    if (name.Kind == JsonKind.Null) names[k] = null;
+                    else if (name.Kind == JsonKind.String) names[k] = name.AsString;
+                    else return null;
+                }
+                keys[members[i].Key] = Array.AsReadOnly(names);
+            }
+            return keys;
         }
 
         private static RunRecord ReadRecord(JsonValue r)

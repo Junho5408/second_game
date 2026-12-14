@@ -17,9 +17,11 @@ namespace SpiritDepths.Core.Commands
         private const int Unused = -1;
 
         private Command(CommandKind kind, Dir dir = Dir.N, int slot = Unused, Pos? cell = null, int bagSlot = Unused,
-            TargetRef target = default, int creatureId = Unused, PartyMode mode = PartyMode.Follow, ChoiceRef choice = default)
+            TargetRef target = default, int creatureId = Unused, PartyMode mode = PartyMode.Follow, ChoiceRef choice = default,
+            bool pickup = false)
         {
             Kind = kind;
+            Pickup = pickup;
             Dir = dir;
             Slot = slot;
             Cell = cell;
@@ -56,7 +58,18 @@ namespace SpiritDepths.Core.Commands
         /// <summary>ChooseItemTarget.</summary>
         public ChoiceRef Choice { get; }
 
+        /// <summary>
+        /// Move only (IC-19a, AD-81): the player's move input also picks up the entered cell (R-031 ① — the session behaviour is
+        /// SPIRITDEPTHS-059; until then <c>Move(d, true)</c> plays exactly like <c>Move(d)</c>). False for every other kind and for
+        /// <see cref="Move(Dir)"/>.
+        /// </summary>
+        public bool Pickup { get; }
+
+        /// <summary>= <c>Move(d, false)</c>: the meaning bots, tests and windows always used.</summary>
         public static Command Move(Dir d) => new Command(CommandKind.Move, dir: d);
+
+        /// <summary>The player's move input (keys, clicks, buffer, hold-to-walk) is always <c>pickup = true</c> (InputMapper, IC-19a).</summary>
+        public static Command Move(Dir d, bool pickup) => new Command(CommandKind.Move, dir: d, pickup: pickup);
 
         public static Command UseMove(int slot, Pos? target = null) => new Command(CommandKind.UseMove, slot: slot, cell: target);
 
@@ -95,7 +108,7 @@ namespace SpiritDepths.Core.Commands
             new Command(CommandKind.LearnChoice, slot: slotOrSkip, creatureId: memberId);
 
         /// <summary>
-        /// Log / failure message form: "Move(E)", "UseMove(1)", "UseMove(1,(4,2))", "UseItem(3,#5)", "Throw(3,(4,2))",
+        /// Log / failure message form: "Move(E)", "Move(E,pickup)" (IC-19a — only when <see cref="Pickup"/>), "UseMove(1)", "UseMove(1,(4,2))", "UseItem(3,#5)", "Throw(3,(4,2))",
         /// "Equip(3,#1)", "Travel((4,2))", "SetPartyMode(Fight)", "LearnChoice(#1,0)", "Wait()".
         /// </summary>
         public override string ToString()
@@ -103,7 +116,7 @@ namespace SpiritDepths.Core.Commands
             switch (Kind)
             {
                 case CommandKind.Move:
-                    return "Move(" + Dir + ")";
+                    return Pickup ? "Move(" + Dir + ",pickup)" : "Move(" + Dir + ")";
                 case CommandKind.UseMove:
                     return Cell.HasValue ? "UseMove(" + I(Slot) + "," + Cell.Value + ")" : "UseMove(" + I(Slot) + ")";
                 case CommandKind.UseItem:

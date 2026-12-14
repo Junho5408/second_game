@@ -136,7 +136,7 @@ namespace SpiritDepths.Runtime.UI
             {
                 int number = i + 1;
                 items.Add(UiItems.Button(RowName(number), r.Rows[i], WindowTexts.Num(number) + "  " + CandidateText(world, p.Candidates[i]),
-                    i == _selected ? UiStyles.Primary : UiStyles.Default, () => Choose(number), enabled));
+                    i == _selected ? UiStyles.Primary : UiStyles.Default, () => Choose(number), enabled).WithSound(UiSounds.Soft));
             }
             items.Add(UiItems.Label(HintName, r.Hint, _warned ? WindowTexts.MustChoose : WindowTexts.ChoiceHint,
                 _warned ? UiStyles.Warning : UiStyles.Subtle));

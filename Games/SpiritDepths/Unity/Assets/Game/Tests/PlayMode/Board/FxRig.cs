@@ -26,6 +26,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
         public readonly GameSession Session;
         public readonly List<Command> Issued = new List<Command>();
         private readonly Func<ContentDb, ScenarioBuilder> _scenario;
+        private readonly List<Action<GameSession>> _replay = new List<Action<GameSession>>();
 
         private FxRig(GameApp app, GameSession s, Func<ContentDb, ScenarioBuilder> scenario)
         {
@@ -58,7 +59,32 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Command before = App.Services.Router.LastIssued;
             App.ProcessFrame(InputFrame.Key(key), dt);
             Command after = App.Services.Router.LastIssued;
-            if (after != null && !ReferenceEquals(before, after)) Issued.Add(after);
+            if (after != null && !ReferenceEquals(before, after))
+            {
+                Issued.Add(after);
+                _replay.Add(bare => bare.Submit(after));
+            }
+        }
+
+        /// <summary>064: a step made outside a command (the session's test hooks — GiveExp, …): played now and replayed in the same
+        /// order by <see cref="AssertRulesUnchanged"/>.</summary>
+        public StepResult Outside(Func<GameSession, StepResult> step)
+        {
+            StepResult r = step(Session);
+            _replay.Add(bare => step(bare));
+            Player.Enqueue(r);
+            return r;
+        }
+
+        /// <summary>064: a command sent straight to the session (bypassing the router — e.g. the hooks' commands), played and replayed.</summary>
+        public StepResult Submit(Command c)
+        {
+            StepResult r = Session.Submit(c);
+            Issued.Add(c);
+            _replay.Add(bare => bare.Submit(c));
+            App.Services.Router.OnSubmitted(c, r);
+            Player.Enqueue(r);
+            return r;
         }
 
         public void Frame(float dt) => App.ProcessFrame(InputFrame.None, dt);
@@ -78,7 +104,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
         public void AssertRulesUnchanged()
         {
             GameSession bare = _scenario(Db).Build();
-            foreach (Command c in Issued) bare.Submit(c);
+            foreach (Action<GameSession> step in _replay) step(bare);
             Assert.AreEqual(bare.Fingerprint(), Session.Fingerprint(), "the presentation did not change the rules");
         }
 

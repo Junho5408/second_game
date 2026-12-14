@@ -139,9 +139,9 @@ namespace SpiritDepths.Runtime.UI
                 string current = member != null && slot <= member.MoveSlots.Count ? member.MoveSlots[slot - 1] : null;
                 int s = slot;
                 items.Add(UiItems.Button(RowName(slot), r.Rows[slot - 1], WindowTexts.Num(slot) + "  잊기: " + MoveLine(world.Content, current),
-                    UiStyles.Default, () => Choose(s), enabled));
+                    UiStyles.Default, () => Choose(s), enabled).WithSound(UiSounds.Soft));
             }
-            items.Add(UiItems.Button(BtnSkip, r.Rows[3], "4  " + WindowTexts.LearnSkip + " (N)", UiStyles.Default, () => Choose(Command.LearnSkip), enabled));
+            items.Add(UiItems.Button(BtnSkip, r.Rows[3], "4  " + WindowTexts.LearnSkip + " (N)", UiStyles.Default, () => Choose(Command.LearnSkip), enabled).WithSound(UiSounds.Soft));
             items.Add(UiItems.Label(HintName, r.Hint, _warned ? WindowTexts.LearnMustChoose : WindowTexts.LearnHint,
                 _warned ? UiStyles.Warning : UiStyles.Subtle));
         }

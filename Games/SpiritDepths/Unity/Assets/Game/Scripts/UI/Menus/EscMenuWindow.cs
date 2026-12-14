@@ -143,7 +143,7 @@ namespace SpiritDepths.Runtime.UI
             {
                 int number = i + 1;
                 items.Add(UiItems.Button(Names[i], r.Rows[i], WindowTexts.Num(number) + "  " + Labels[i], i == _selected ? UiStyles.Primary : UiStyles.Default,
-                    () => Choose(number), enabled));
+                    () => Choose(number), enabled).WithSound(UiSounds.Soft));
             }
             items.Add(UiItems.Label(null, r.Hint, "숫자 키·방향키+Enter·클릭 · Esc 닫기", UiStyles.Subtle));
         }

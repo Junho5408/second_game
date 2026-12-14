@@ -195,6 +195,10 @@ namespace SpiritDepths.Runtime.Systems
             return null;
         }
 
+        /// <summary>064 (P-62): called after a button's OnClick ran (<see cref="Click"/>, <see cref="RunPendingPress"/> — the one press
+        /// path), with that button; GameApp requests its <see cref="UiItem.Sound"/>. Disabled buttons never get here.</summary>
+        public Action<UiItem> PressSound { get; set; }
+
         /// <summary>Runs the OnClick of the visible, enabled Button with that name (upper layer first), then <see cref="Refresh"/>.
         /// No such button → false.</summary>
         public bool Click(string name)
@@ -206,6 +210,7 @@ namespace SpiritDepths.Runtime.Systems
                 if (it == null || !it.Visible || it.Kind != UiItemKind.Button || !string.Equals(it.Name, name, StringComparison.Ordinal)) continue;
                 if (!it.Enabled) return false;
                 it.OnClick?.Invoke();
+                PressSound?.Invoke(it);   // 064 P-62
                 Refresh();
                 return true;
             }
@@ -242,6 +247,7 @@ namespace SpiritDepths.Runtime.Systems
             }
             if (target == null || !target.Visible || !target.Enabled || target.Kind != UiItemKind.Button) return false;
             target.OnClick?.Invoke();
+            PressSound?.Invoke(target);   // 064 P-62
             Refresh();
             return true;
         }

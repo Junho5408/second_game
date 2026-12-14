@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
+using SpiritDepths.Core.Util;
 using SpiritDepths.Runtime.Systems;
 
 namespace SpiritDepths.Runtime.Gameplay
@@ -35,8 +37,13 @@ namespace SpiritDepths.Runtime.Gameplay
             _player.Impact -= OnImpact;
         }
 
-        /// <summary>The cues one clip asks for at its start (<paramref name="impact"/> false) or at its impact (true) — tests.</summary>
-        public static IReadOnlyList<SfxCue> CuesFor(Clip c, World w, ClipVisibility vis, bool impact)
+        /// <summary>The cues one clip asks for at its start (<paramref name="impact"/> false) or at its impact (true) — tests. 064: a
+        /// clip without an impact moment plays its impact cues at its start; <paramref name="step"/> (the step the clip belongs to) feeds
+        /// the once-per-step rules of <see cref="SfxTable"/> (null → each event on its own).</summary>
+        public static IReadOnlyList<SfxCue> CuesFor(Clip c, World w, ClipVisibility vis, bool impact) => CuesFor(c, w, vis, impact, null);
+
+        /// <summary><see cref="CuesFor(Clip, World, ClipVisibility, bool)"/> with the clip's step (064).</summary>
+        public static IReadOnlyList<SfxCue> CuesFor(Clip c, World w, ClipVisibility vis, bool impact, StepResult step)
         {
             var list = new List<SfxCue>();
             if (c == null) return list;
@@ -45,12 +52,16 @@ namespace SpiritDepths.Runtime.Gameplay
                 CreatureShown = vis != null ? (Func<int, bool>)vis.CreatureShown : null,
                 HeroId = w?.Hero != null ? w.Hero.Id : 0,
                 InAttackClip = ClipPlanner.IsCombat(c.Kind) && c.ImpactAt >= 0f,
+                InThrowClip = c.Kind == "throw" && c.ImpactAt >= 0f,
+                CellShown = vis != null ? (Func<Pos, bool>)vis.CellVisible : null,
+                Step = step,
             };
+            bool noImpact = c.ImpactAt < 0f;
             foreach (GameEvent e in c.Events)
             {
                 foreach (SfxCue cue in SfxTable.For(e, w, ctx))
                 {
-                    if (cue.AtImpact == impact) list.Add(cue);
+                    if ((noImpact ? false : cue.AtImpact) == impact) list.Add(cue);
                 }
             }
             return list;
@@ -64,7 +75,7 @@ namespace SpiritDepths.Runtime.Gameplay
         {
             SoundBoard sound = _sound?.Invoke();
             if (sound == null || c == null || c.Class == ClipClass.Stage) return;   // 062: a stage's sounds are its host's (P-20, P-23)
-            foreach (SfxCue cue in CuesFor(c, _world?.Invoke(), _player.StepVisibility, impact)) sound.Play(cue, c.Id);
+            foreach (SfxCue cue in CuesFor(c, _world?.Invoke(), _player.StepVisibility, impact, _player.PlayingStep)) sound.Play(cue, c.Id);
         }
     }
 }

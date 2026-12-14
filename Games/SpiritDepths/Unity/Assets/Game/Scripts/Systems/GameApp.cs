@@ -40,6 +40,8 @@ namespace SpiritDepths.Runtime.Systems
         private TemporaryEntryLayer _temporary;
         private ClipSounds _clipSounds;
         private BossMoments _bossMoments;
+        private readonly UiSounds _uiSounds = new UiSounds();
+        private bool _restLatch;
         private bool _quitHooked;
         private object _cameraFloor;
 
@@ -124,11 +126,25 @@ namespace SpiritDepths.Runtime.Systems
             // 6. board (+ particles, floating texts, shake — 060), attack target + its marker (059) and the marked HP bars (060),
             //    camera, sound, UI.
             if (CameraRig != null) s.Board.Text.Zoom = CameraRig.Zoom;
+            UpdateResting(s);
             s.Board.Tick(dt);
             UpdateTargetMarker();
             UpdateCamera(dt, false);
             s.Sound.Tick(dt);
             s.Ui.Refresh();
+            _uiSounds.PollWindows(s.Windows, s.Sound);   // 064 P-62: window open / close
+        }
+
+        /// <summary>
+        /// 064 P-30 AC-04: the hero rests while the router's automatic command is a Rest — and until the playback of its last step has
+        /// finished (the input-ready moment), so the "z" stop with the rest's last step, not with its submission.
+        /// </summary>
+        private void UpdateResting(AppServices s)
+        {
+            Command auto = s.Router?.AutoCommand;
+            if (auto != null && auto.Kind == CommandKind.Rest) _restLatch = true;
+            else if (s.Player == null || s.Player.InputReady) _restLatch = false;
+            s.Board?.SetResting(_restLatch);
         }
 
         /// <summary>
@@ -210,6 +226,7 @@ namespace SpiritDepths.Runtime.Systems
 
             s.Sprites = options.Art != null ? new SpriteBank(options.Art) : SpriteBank.FromResources();
             ui.IconSource = key => s.Sprites.Get(key);
+            ui.PressSound = it => UiSounds.PlayPress(Services?.Sound, it);   // 064 P-62
             s.Sound = options.Audio != null ? new SoundBoard(gameObject, options.Audio) : SoundBoard.FromResources(gameObject);
             s.Sound.SynthesizeMusic = options.MusicSynthesis;
             s.Fader = new ScreenFader();

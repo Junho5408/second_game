@@ -707,6 +707,24 @@ namespace SpiritDepths.Runtime.Gameplay
             Send(c, w, walk);
         }
 
+        /// <summary>P-34 수색 (064): an accepted <c>Search</c> (found or not) — the hero's cast pose 0.20 s, the pulse over the visible cells
+        /// within balance.searchRadius and <c>sfx_search</c> (§9.2: not an event sound).</summary>
+        public const float SearchCastSeconds = 0.20f;
+
+        private void SearchPulse(Pos hero, World w)
+        {
+            BoardView board = _s.Board;
+            if (board != null && w?.Hero != null)
+            {
+                int radius = w.Content.Balance.Get("searchRadius");
+                board.BeginSearch(hero, radius, w.IsPartyVisible);
+                board.PlayPose(w.Hero.Id, "cast", SearchCastSeconds);
+            }
+            _s.Sound?.Play(new SfxCue(SfxSearch, SfxGrade.Hero), 0);
+        }
+
+        public const string SfxSearch = "sfx_search";
+
         private void Send(Command c, World w, bool walk)
         {
             Pos heroBefore = w.Hero.Pos;
@@ -731,6 +749,7 @@ namespace SpiritDepths.Runtime.Gameplay
             }
             // P-13: an accepted hero wait shows "..." over the hero (#F4F1E8, Normal).
             if (c.Kind == CommandKind.Wait && r.Accepted && w.Hero != null) _s.Board?.ShowText(w.Hero.Id, w.Hero.Pos, WaitDots, FxColors.WaitDots, FloatSize.Normal);
+            if (c.Kind == CommandKind.Search && r.Accepted) SearchPulse(heroBefore, w);
             _s.Player.Enqueue(r);
             _s.Player.Tick(0f);
         }

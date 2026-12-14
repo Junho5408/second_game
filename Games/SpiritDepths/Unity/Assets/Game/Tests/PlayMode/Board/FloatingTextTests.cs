@@ -278,12 +278,17 @@ namespace SpiritDepths.Tests.PlayMode.Board
             {
                 Assert.AreEqual(0, texts, "no text");
                 int other = 0;
+                string others = "";
                 for (int i = req0; i < rig.Sound.Requests.Count; i++)
                 {
-                    if (rig.Sound.Requests[i].Id != "sfx_step" && rig.Sound.Requests[i].Id != "sfx_wait") other++;
+                    // 064: a guide toast (row 48, sfx_ui_*) is not the status's sound.
+                    string rid = rig.Sound.Requests[i].Id;
+                    if (rid == "sfx_step" || rid == "sfx_wait" || rid.StartsWith("sfx_ui_", System.StringComparison.Ordinal)) continue;
+                    other++;
+                    others += " " + rig.Sound.Requests[i].Id;
                 }
                 Assert.AreEqual(0, rig.RequestsOf("sfx_resist", req0), "no resist sound");
-                Assert.AreEqual(0, other, "no effect request for the resisted status");
+                Assert.AreEqual(0, other, "no effect request for the resisted status:" + others);
                 Assert.AreEqual(particles0, rig.Board.Particles.CombatSpawned + rig.Board.Particles.AmbientSpawned, "no particle");
             }
             rig.Settle();

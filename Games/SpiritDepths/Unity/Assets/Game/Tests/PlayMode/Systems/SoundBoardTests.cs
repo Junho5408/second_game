@@ -75,7 +75,8 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             }
             Assert.AreEqual("sfx_step", One(new CreatureMovedEvent(t, hero, new Pos(1, 2), new Pos(2, 2), MoveKind.Step)));
             Assert.IsNull(One(new CreatureMovedEvent(t, hero + 1, new Pos(1, 2), new Pos(2, 2), MoveKind.Step)), "not the hero");
-            Assert.IsNull(One(new CreatureMovedEvent(t, hero, new Pos(1, 2), new Pos(2, 2), MoveKind.Teleport)), "not a step");
+            // 064: a teleport is not a footstep — it has its own row (16, sfx_teleport).
+            Assert.AreEqual("sfx_teleport", One(new CreatureMovedEvent(t, hero, new Pos(1, 2), new Pos(2, 2), MoveKind.Teleport)), "not a step");
             Assert.AreEqual("sfx_hit", One(new AttackResolvedEvent(t, 1, 2, "tackle", true, false, 5, 100, 10)));
             Assert.AreEqual("sfx_hit_strong", One(new AttackResolvedEvent(t, 1, 2, "tackle", true, false, 5, 150, 10)));
             Assert.AreEqual("sfx_hit_weak", One(new AttackResolvedEvent(t, 1, 2, "tackle", true, false, 5, 50, 10)));

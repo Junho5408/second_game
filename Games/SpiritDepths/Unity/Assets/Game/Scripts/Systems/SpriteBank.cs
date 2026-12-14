@@ -304,6 +304,41 @@ namespace SpiritDepths.Runtime.Systems
             return Remember(source, percent, Make(source.name + "#squash" + percent, w, h, outPx));
         }
 
+        /// <summary>
+        /// 064 (P-29 tint): a white mask of the picture's pixels that are not the outline colour #1B1426 ("외곽선 제외"), cached per source
+        /// sprite. Drawn over the picture in a tint colour at the tint strength it mixes the body towards that colour. null or unreadable → null.
+        /// </summary>
+        public Sprite TintMask(Sprite source)
+        {
+            if (source == null) return null;
+            if (_derived.TryGetValue(source, out Dictionary<int, Sprite> map) && map.TryGetValue(-3, out Sprite done)) return done;
+            uint[] px = PixelsOf(source, out int w, out int h);
+            if (px == null) return null;
+            uint outline = Pack(Outline);
+            for (int i = 0; i < px.Length; i++)
+            {
+                bool body = (px[i] & 0xFF) != 0 && (px[i] | 0xFFu) != outline;
+                px[i] = body ? 0xFFFFFFFFu : 0u;
+            }
+            return Remember(source, -3, Make(source.name + "#tintmask", w, h, px));
+        }
+
+        /// <summary>
+        /// 064: a sprite from RGBA pixels (top row first), centred pivot, PPU 16, cached by <paramref name="name"/> — terrain pieces of
+        /// the board overlays (door phases, cross-fades, front leaves) and code-drawn fallbacks. The first call with a name makes it;
+        /// later calls return the cached sprite whatever the pixels. null pixels or a wrong length → null.
+        /// </summary>
+        public Sprite FromPixels(string name, int w, int h, uint[] rgbaTopFirst)
+        {
+            if (name == null || w <= 0 || h <= 0) return null;
+            string cacheKey = "pixels:" + name;
+            if (_cache.TryGetValue(cacheKey, out Sprite cached)) return cached;
+            if (rgbaTopFirst == null || rgbaTopFirst.Length != w * h) return null;
+            Sprite sprite = Make(cacheKey, w, h, rgbaTopFirst);
+            _cache.Add(cacheKey, sprite);
+            return sprite;
+        }
+
         private readonly Dictionary<Sprite, Dictionary<int, Sprite>> _derived = new Dictionary<Sprite, Dictionary<int, Sprite>>();
 
         private Sprite Remember(Sprite source, int key, Sprite made)

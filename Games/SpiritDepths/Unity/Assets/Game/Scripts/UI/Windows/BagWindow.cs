@@ -92,7 +92,7 @@ namespace SpiritDepths.Runtime.UI
                 string text = s == null ? WindowTexts.BagEmptySlot : WindowTexts.ItemName(world, s.ItemId) + "\n×" + WindowTexts.Num(s.Count);
                 int slot = i;
                 items.Add(UiItems.Button(SlotName(i), cell, text, i == Selected ? UiStyles.Primary : UiStyles.Default,
-                    () => OpenMenu(slot), enabled));
+                    () => OpenMenu(slot), enabled).WithSound(UiSounds.Soft));
                 if (s != null)
                 {
                     // AD-62: the board's own picture (assigned dew colour, charm paper + glyph); the key stays as the fallback.

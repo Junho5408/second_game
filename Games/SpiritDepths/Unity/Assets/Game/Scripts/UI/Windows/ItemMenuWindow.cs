@@ -199,7 +199,7 @@ namespace SpiritDepths.Runtime.UI
                 int number = i + 1;
                 // A grey line stays clickable as a disabled button: IMGUI draws it grey; the reason is part of its text.
                 items.Add(UiItems.Button(RowName(number), r.Rows[i], text, i == _selected ? UiStyles.Primary : UiStyles.Default,
-                    () => Choose(number), enabled && a.Enabled));
+                    () => Choose(number), enabled && a.Enabled).WithSound(UiSounds.Soft));
             }
             items.Add(UiItems.Label(HintName, r.Hint, _message ?? WindowTexts.MenuHint, _message != null ? UiStyles.Warning : UiStyles.Subtle));
         }

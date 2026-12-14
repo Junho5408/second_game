@@ -28,7 +28,7 @@ namespace SpiritDepths.Runtime.Gameplay
     /// a ghost at the clip end. Growth words (level up, evolve, recruit, new move) show at their clip start. A visible Icebound
     /// rejection shakes 1 ap.</para>
     /// </summary>
-    public sealed class EventPlayer
+    public sealed partial class EventPlayer
     {
         /// <summary>P-02 move clip: every mover of a step together.</summary>
         public const float MoveSeconds = 0.10f;
@@ -315,7 +315,12 @@ namespace SpiritDepths.Runtime.Gameplay
                     BeginBoss(c, w);
                     break;
                 default:
-                    if (ClipPlanner.IsCombat(c.Kind)) BeginCombat(c, w, length);
+                    if (ClipPlanner.IsCombat(c.Kind))
+                    {
+                        BeginCombat(c, w, length);
+                        BeginFlights(c, w, length);   // 064 P-31
+                    }
+                    else BeginMoment(c, w, length);   // 064 WP4 clips
                     break;
             }
             // A combat clip shows its HP / status events at the impact; one without an impact (nothing of it is shown) shows them at its
@@ -328,21 +333,32 @@ namespace SpiritDepths.Runtime.Gameplay
                     case FloorEnteredEvent _:
                         if (Stage == null) _board.SyncFromWorld(w);   // 062: the floor card syncs on its black frame (P-20)
                         break;
+                    case CreatureRemovedEvent dispelled when dispelled.Reason == RemovalReason.SummonDispelled:
+                        _board.FadeOut(dispelled.Id, DispelFadeSeconds, true);   // 064 P-32: fade 0.30 s, 5 earth puffs
+                        break;
+                    case CreatureRemovedEvent released when released.Reason == RemovalReason.Released && c.Kind == "release" && length > 0f:
+                        break;   // 064 P-32: the released ally leaves at its clip's end (EndMoment)
                     case CreatureRemovedEvent removed:
                         // A fainted creature leaves at its faint clip's end (P-15 ghost), not when the removal is read.
                         if (!((c.Kind == "faint" || c.Kind == "boss_defeat") && removed.Reason == RemovalReason.Fainted)) _board.HideCreature(removed.Id);
                         break;
+                    case HpChangedEvent _ when c.Kind == "trap" && c.Class == ClipClass.Blocking && c.ImpactAt >= 0f:
+                        break;   // 064 P-35: the spike's HP shows at its impact (ImpactMoment)
                     case HpChangedEvent h when !combat:
                         ShowHp(h, w);
                         break;
                     case StatusAppliedEvent _ when !combat:
+                        ShowFloat(c.Events[i], w, false);
+                        StatusVisual(c.Events[i]);   // 064 P-29
+                        break;
                     case StatusResistedEvent _ when !combat:
                         ShowFloat(c.Events[i], w, false);
                         break;
                     case CreatureMovedEvent t when t.How == MoveKind.Teleport || t.How == MoveKind.Place:
                         if (t.To.X != t.From.X) _board.SetFacing(t.Id, t.To.X < t.From.X);
                         break;
-                    case LeveledUpEvent _:
+                    case EvolvedEvent _ when c.Kind == "evolve" && length > 0f:
+                        break;   // 064 P-33: "진화!" at the species swap (0.90 s)
                     case EvolvedEvent _:
                     case RecruitAttemptedEvent _:
                     case MoveLearnedEvent _:
@@ -353,6 +369,7 @@ namespace SpiritDepths.Runtime.Gameplay
                         _board.Shake.Add(IceboundShake, IceboundShakeSeconds);
                         break;
                 }
+                EventVisual(c.Events[i], c, w);   // 064 WP4 board work (level-up: once per creature per step)
             }
         }
 
@@ -481,6 +498,7 @@ namespace SpiritDepths.Runtime.Gameplay
             FireCues(_clipTime);
             if (_board == null) return;
             if (c.Kind == "burst") UpdateBurstRing(c);
+            ProgressMoment(c);   // 064 P-31 flights
             switch (c.Kind)
             {
                 case "move":
@@ -559,6 +577,7 @@ namespace SpiritDepths.Runtime.Gameplay
                     }
                     break;
             }
+            EndMoment(c, WorldSource?.Invoke());   // 064 WP4 clip ends
         }
 
         /// <summary>
@@ -589,6 +608,7 @@ namespace SpiritDepths.Runtime.Gameplay
             _impactDone = true;
             if (_board != null && c.Kind == "burst") _board.HideBurstRing();
             if (_board != null && ClipPlanner.IsCombat(c.Kind)) ImpactEffects(c, WorldSource?.Invoke());
+            if (_board != null) ImpactMoment(c, WorldSource?.Invoke());   // 064
             Impact?.Invoke(c);
         }
 
@@ -607,6 +627,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 GameEvent e = _later[i].Value;
                 _later.RemoveAt(i);
                 ShowFloat(e, w, true);   // P-08: above the clip's damage number
+                StatusVisual(e);   // 064 P-29: the display starts with its word
             }
         }
 

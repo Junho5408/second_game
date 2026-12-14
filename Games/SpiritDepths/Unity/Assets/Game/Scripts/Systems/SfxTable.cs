@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Map;
+using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
+using SpiritDepths.Core.Util;
 
 namespace SpiritDepths.Runtime.Systems
 {
@@ -56,19 +59,31 @@ namespace SpiritDepths.Runtime.Systems
         /// <summary>The event belongs to an attack / skill clip (melee, bolt, beam, burst, self, summon).</summary>
         public bool InAttackClip;
 
+        /// <summary>064: the event belongs to a throw clip (its landing and shatter sound at the impact = the landing).</summary>
+        public bool InThrowClip;
+
         /// <summary>The step is the arrival of a continued run (no FloorEntered sound, §9.2 row 2).</summary>
         public bool Resumed;
 
+        /// <summary>064: cell → in party vision when the step started (§1.6, cell rows of §9.2). null → every cell counts as seen.</summary>
+        public Func<Pos, bool> CellShown;
+
+        /// <summary>064: the whole step the event belongs to (once-per-step rules: level up per creature, the alert, the trampled
+        /// grass under a footstep). null → each event on its own.</summary>
+        public StepResult Step;
+
         internal bool Shown(int id) => CreatureShown == null || CreatureShown(id);
+
+        internal bool Seen(Pos p) => CellShown == null || CellShown(p);
     }
 
     /// <summary>
-    /// PRESENTATION §9.2 event → effects — the only implementation (IC-21f; replaces IC-18 <c>SoundBoard.SfxFor</c>). 060 rows: 8
-    /// (MoveUsed), 9 (AttackResolved, at the impact), 10 (HpChanged + the P-12 hero warning), 12 (StatusResisted), 15 (fainted), 46
-    /// (CommandRejected) and, so the 11 legacy sounds keep playing, 2 (FloorEntered), 4 (hero step / swap — terrain footsteps P-38 are
-    /// 064's: every hero step is <c>sfx_step</c>), 20 (level up), 24 (evolve), 25 (recruit), 29 (pickup), 31 (item use). 064 adds the
-    /// rest. Catalogue ids are returned even while the data has only the legacy sounds — <see cref="SoundBoard.Resolve"/> picks the
-    /// fallback. Only audible cues are returned (<see cref="IsAudible"/>).
+    /// PRESENTATION §9.2 event → effects — the only implementation (IC-21f; replaces IC-18 <c>SoundBoard.SfxFor</c>). All 49 rows (060
+    /// rows 8, 9, 10, 12, 15, 46; 062 rows 18 boss wake, 43, 44; 064 the rest, P-38): rows without a sound return nothing. Three rows
+    /// play elsewhere: 22 / 35 (the choice window's <c>sfx_ui_open</c>, P-62 — GameApp's window sounds) and 45 (<c>sfx_run_lost</c>, the
+    /// defeat stage, P-23). Catalogue ids are returned even while the data has only the legacy sounds — <see cref="SoundBoard.Resolve"/>
+    /// picks the fallback. Only audible cues are returned (<see cref="IsAudible"/>; V rows: the creature or cell was shown when the step
+    /// started, or a party member is involved).
     /// </summary>
     public static class SfxTable
     {
@@ -103,8 +118,8 @@ namespace SpiritDepths.Runtime.Systems
                         if (f.IsBoss || RegionStarts(w, f)) Add(list, new SfxCue("sfx_descend_deep", SfxGrade.Always), true, false);
                     }
                     break;
-                case CreatureMovedEvent m when m.Id == ctx.HeroId:
-                    if (m.How == MoveKind.Step) Add(list, new SfxCue("sfx_step", SfxGrade.Hero), true, true);
+                case CreatureMovedEvent m when m.Id == ctx.HeroId && (m.How == MoveKind.Step || m.How == MoveKind.Swap):
+                    if (m.How == MoveKind.Step) Add(list, new SfxCue(StepSound(w, m.To, ctx.Step), SfxGrade.Hero), true, true);
                     else if (m.How == MoveKind.Swap) Add(list, new SfxCue("sfx_swap", SfxGrade.Hero), true, true);
                     break;
                 case MoveUsedEvent u:
@@ -131,7 +146,7 @@ namespace SpiritDepths.Runtime.Systems
                     Add(list, new SfxCue(Faint, SfxGrade.Visible, pitch: boss ? BossFaintPitch : 0f), ctx.Shown(f.Id), f.Side != Side.Wild);
                     break;
                 }
-                case LeveledUpEvent _:
+                case LeveledUpEvent lu when FirstLevelUp(lu, ctx.Step):
                     Add(list, new SfxCue("sfx_level_up", SfxGrade.Hero), true, true);
                     break;
                 case EvolvedEvent _:
@@ -164,6 +179,88 @@ namespace SpiritDepths.Runtime.Systems
                 case BossDefeatedEvent _:
                     Add(list, new SfxCue(BossSlain, SfxGrade.Always, delay: BossSlainDelay), true, true);   // 062 P-24: 0.30 s into the clip
                     break;
+                // ---- 064 rows (§9.2)
+                case CreatureSpawnedEvent sp:
+                    Add(list, new SfxCue(sp.Reason == SpawnReason.Summon ? "sfx_summon" : "sfx_spawn", SfxGrade.Visible), ctx.Seen(sp.Cell),
+                        sp.Side != Side.Wild);
+                    break;
+                case CreatureMovedEvent t when t.How == MoveKind.Teleport:
+                    Add(list, new SfxCue("sfx_teleport", SfxGrade.Visible), ctx.Seen(t.From) || ctx.Seen(t.To), IsParty(w, t.Id, ctx));
+                    break;
+                case DoorChangedEvent d:
+                    Add(list, new SfxCue(d.Open ? "sfx_door_open" : "sfx_door_close", SfxGrade.Visible), ctx.Seen(d.Cell), false);
+                    break;
+                case TileChangedEvent tc when tc.NewTile == Tile.SpringDry || tc.NewTile == Tile.StairsDown:
+                    Add(list, new SfxCue(tc.NewTile == Tile.SpringDry ? "sfx_spring" : "sfx_stairs_appear", SfxGrade.Visible), ctx.Seen(tc.Cell), false);
+                    break;
+                case StatusAppliedEvent sa:
+                {
+                    string id = StatusSound(sa.StatusId);
+                    if (id == null) break;
+                    Add(list, new SfxCue(id, SfxGrade.Visible, sa.Restarted ? RestartedVolume : 1f, atImpact: ctx.InAttackClip,
+                        delay: ctx.InAttackClip ? StatusDelay : 0f), ctx.Shown(sa.Id), IsParty(w, sa.Id, ctx));
+                    break;
+                }
+                case StatusRemovedEvent sr when IsParty(w, sr.Id, ctx):
+                    Add(list, new SfxCue("sfx_status_off", SfxGrade.Hero), true, true);
+                    break;
+                case CreatureRevivedEvent rv:
+                    Add(list, new SfxCue("sfx_revive", SfxGrade.Visible), ctx.Shown(rv.Id), IsParty(w, rv.Id, ctx));
+                    break;
+                case CreatureRemovedEvent rm when rm.Reason == RemovalReason.SummonDispelled:
+                    Add(list, new SfxCue("sfx_dispel", SfxGrade.Visible), ctx.Shown(rm.Id), false);
+                    break;
+                case AiStateChangedEvent ai when IsAlert(ai, w, ctx) && FirstAlert(ai, w, ctx):
+                    Add(list, new SfxCue("sfx_alert", SfxGrade.Visible), true, false);
+                    break;
+                case MoveLearnedEvent _:
+                    Add(list, new SfxCue("sfx_learn", SfxGrade.Hero), true, true);
+                    break;
+                case AllyReleasedEvent _:
+                    Add(list, new SfxCue("sfx_release", SfxGrade.Hero), true, true);
+                    break;
+                case PartyModeChangedEvent _:
+                case FocusChangedEvent _:
+                    Add(list, new SfxCue("sfx_ui_soft", SfxGrade.Ui), true, true);
+                    break;
+                case ItemPlacedEvent ip when ip.Reason != PlaceReason.Thrown:
+                    Add(list, LandCue(w, ip.Cell, false, DropLandDelay), ctx.Seen(ip.Cell), false);
+                    break;
+                case ItemThrownEvent th:
+                    Add(list, new SfxCue("sfx_throw", SfxGrade.Hero), true, true);
+                    Add(list, LandCue(w, th.Landing, true, 0f), true, true);
+                    break;
+                case ItemShatteredEvent sh:
+                    Add(list, new SfxCue("sfx_shatter", SfxGrade.Visible, atImpact: ctx.InThrowClip), ctx.Seen(sh.Center), false);
+                    break;
+                case ItemIdentifiedEvent idf:
+                    Add(list, new SfxCue("sfx_identify", SfxGrade.Hero, idf.ByElimination ? EliminationVolume : 1f), true, true);
+                    break;
+                case KnotChangedEvent _:
+                    Add(list, new SfxCue("sfx_knot", SfxGrade.Hero), true, true);
+                    break;
+                case LightChangedEvent lc when lc.Crossed:
+                    Add(list, new SfxCue(lc.Band == LightBand.Out ? "sfx_light_out" : lc.Band == LightBand.Dim ? "sfx_light_dim" : "sfx_light_up",
+                        SfxGrade.Hero), true, true);
+                    break;
+                case TrapTriggeredEvent tt:
+                    Add(list, new SfxCue("sfx_trap", SfxGrade.Visible), ctx.Seen(tt.Cell), IsParty(w, tt.CreatureId, ctx));
+                    break;
+                case TrapRevealedEvent tr when tr.Reason != RevealReason.Trigger:
+                    Add(list, new SfxCue("sfx_secret", SfxGrade.Visible), ctx.Seen(tr.Cell), false);
+                    break;
+                case SecretDoorRevealedEvent sd:
+                    Add(list, new SfxCue("sfx_secret", SfxGrade.Visible), ctx.Seen(sd.Cell), false);
+                    break;
+                case MapRevealedEvent _:
+                    Add(list, new SfxCue("sfx_map_reveal", SfxGrade.Hero), true, true);
+                    break;
+                case AlarmRaisedEvent _:
+                    Add(list, new SfxCue("sfx_alarm", SfxGrade.Always), true, true);
+                    break;
+                case GuideTriggeredEvent _:
+                    Add(list, new SfxCue("sfx_ui_toast", SfxGrade.Ui), true, true);
+                    break;
                 case CommandRejectedEvent _:
                     // Quiet rejections (F-027 4) never reach the player: the router does not enqueue them.
                     Add(list, new SfxCue("sfx_reject", SfxGrade.Ui), true, true);
@@ -192,6 +289,91 @@ namespace SpiritDepths.Runtime.Systems
             if (q > 1f) q = 1f;
             float s = Math.Min(MaxSeverity, 0.6f * p * (1f - q / 2f));
             return s < MinSeverity ? 0f : s;
+        }
+
+        /// <summary>064: a restarted status sounds at × 0.6 (§9.2 row 11); an item known by elimination × 0.6 (row 34).</summary>
+        public const float RestartedVolume = 0.6f, EliminationVolume = 0.6f;
+
+        /// <summary>064 (P-36): a dropped item lands 0.27 s after its drop starts; a landing on water is <c>sfx_step_water</c> at pitch 1.2.</summary>
+        public const float DropLandDelay = 0.27f, WaterLandPitch = 1.2f;
+
+        /// <summary>P-29 table: the sound of a status being applied; unknown → null.</summary>
+        public static string StatusSound(string statusId)
+        {
+            switch (statusId)
+            {
+                case "burn": return "sfx_status_burn";
+                case "icebound": return "sfx_status_ice";
+                case "soaked": return "sfx_status_soak";
+                case "asleep": return "sfx_status_sleep";
+                case "dazed":
+                case "slowed":
+                case "scared": return "sfx_status_bad";
+                case "empowered":
+                case "guarded":
+                case "hasted":
+                case "regrowth": return "sfx_status_good";
+                default: return null;
+            }
+        }
+
+        /// <summary>
+        /// P-38 footsteps by the arrival tile: short grass <c>sfx_step_grass</c>, tall grass <c>sfx_step_trample</c> (also when this step
+        /// trampled it to short grass — <paramref name="step"/> has the TileChanged), water <c>sfx_step_water</c>, ash <c>sfx_step_ash</c>,
+        /// anything else (floor, door, stairs, springs) <c>sfx_step</c>.
+        /// </summary>
+        public static string StepSound(World w, Pos to, StepResult step)
+        {
+            if (step != null)
+            {
+                foreach (GameEvent e in step.Events)
+                {
+                    if (e is TileChangedEvent tc && tc.Cell == to && tc.NewTile == Tile.ShortGrass) return "sfx_step_trample";
+                }
+            }
+            if (w?.Floor == null || !w.Floor.Grid.InBounds(to)) return "sfx_step";
+            switch (w.Floor.Grid[to])
+            {
+                case Tile.ShortGrass: return "sfx_step_grass";
+                case Tile.TallGrass: return "sfx_step_trample";
+                case Tile.Water: return "sfx_step_water";
+                case Tile.Ash: return "sfx_step_ash";
+                default: return "sfx_step";
+            }
+        }
+
+        private static SfxCue LandCue(World w, Pos cell, bool atImpact, float delay)
+        {
+            bool water = w?.Floor != null && w.Floor.Grid.InBounds(cell) && w.Floor.Grid[cell] == Tile.Water;
+            return water
+                ? new SfxCue("sfx_step_water", SfxGrade.Visible, 1f, WaterLandPitch, atImpact, delay)
+                : new SfxCue("sfx_item_land", SfxGrade.Visible, 1f, 0f, atImpact, delay);
+        }
+
+        /// <summary>§9.2 row 18: a wild turning to Hunting from another state, shown when the step started; a boss's first wake roars instead.</summary>
+        private static bool IsAlert(AiStateChangedEvent ai, World w, SfxContext ctx) =>
+            ai.To == WildAiState.Hunting && ai.From != WildAiState.Hunting && ctx.Shown(ai.Id) && !SpiritDepths.Runtime.Gameplay.ClipPlanner.IsBossWake(ai, w);
+
+        /// <summary>At most one alert per step: this is the step's first audible alert.</summary>
+        private static bool FirstAlert(AiStateChangedEvent ai, World w, SfxContext ctx)
+        {
+            if (ctx.Step == null) return true;
+            foreach (GameEvent e in ctx.Step.Events)
+            {
+                if (e is AiStateChangedEvent other && IsAlert(other, w, ctx)) return ReferenceEquals(other, ai);
+            }
+            return true;
+        }
+
+        /// <summary>§9.2 row 20 / P-33 AC-04: one level-up sound per creature per step.</summary>
+        private static bool FirstLevelUp(LeveledUpEvent lu, StepResult step)
+        {
+            if (step == null) return true;
+            foreach (GameEvent e in step.Events)
+            {
+                if (e is LeveledUpEvent other && other.Id == lu.Id) return ReferenceEquals(other, lu);
+            }
+            return true;
         }
 
         /// <summary>§9.2 row 9: miss, 0 damage (block), strong, weak, normal.</summary>

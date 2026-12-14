@@ -61,6 +61,8 @@ namespace SpiritDepths.Runtime.Gameplay
         private int _serial;
         private ClipVisibility _vis;
         private Pos? _userCell;
+        private int _ringMax = -1;          // P-16 burst ring: the move's radius in this burst clip; none → -1
+        private Color32 _ringColour;
         private readonly List<KeyValuePair<float, GameEvent>> _later = new List<KeyValuePair<float, GameEvent>>();
 
         public EventPlayer(BoardView board, FxSettings fx)
@@ -174,6 +176,7 @@ namespace SpiritDepths.Runtime.Gameplay
             _clipTime = 0f;
             _clipLength = 0f;
             _stageBegun = false;
+            _ringMax = -1;
             _later.Clear();
             _vis = null;
             _board?.EndMoves();
@@ -351,7 +354,14 @@ namespace SpiritDepths.Runtime.Gameplay
             }
             if (first != null) FaceTowards(first.UserId, TargetCell(first, w), w);
             else if (used != null && used.TargetCell.HasValue) FaceTowards(used.UserId, used.TargetCell.Value, w);
+            _ringMax = -1;
             if (userId == 0 || length <= 0f) return;
+            if (c.Kind == "burst" && used != null && _userCell.HasValue)
+            {
+                MoveDef def = w != null && w.Content.TryGetMove(used.MoveId, out MoveDef d) ? d : null;
+                _ringMax = def != null ? Math.Max(0, def.Range) : 0;
+                _ringColour = _board.ElementLight(def?.ElementId);
+            }
             if (c.Kind == "melee")
             {
                 _board.PlayCreatureClip(userId, "attack", length);
@@ -376,6 +386,7 @@ namespace SpiritDepths.Runtime.Gameplay
             if (!_impactDone && c.ImpactAt >= 0f && _clipTime + 1e-5f >= ImpactTime(c)) FireImpact(c);
             FireLater(_clipTime);
             if (_board == null) return;
+            if (c.Kind == "burst") UpdateBurstRing(c);
             switch (c.Kind)
             {
                 case "move":
@@ -419,7 +430,9 @@ namespace SpiritDepths.Runtime.Gameplay
             if (c == null) return;
             if (!_impactDone && c.ImpactAt >= 0f) FireImpact(c);
             FireLater(float.PositiveInfinity);
+            _ringMax = -1;
             if (_board == null) return;
+            if (c.Kind == "burst") _board.HideBurstRing();
             switch (c.Kind)
             {
                 case "move":
@@ -453,11 +466,33 @@ namespace SpiritDepths.Runtime.Gameplay
             }
         }
 
+        /// <summary>
+        /// P-16 퍼짐 고리 (review 060 M-3): from the end of the cast (0.10 s) the ring around the user's cell shows radius 1, then one
+        /// more cell every 0.06 s (both × the fast factor) up to the move's radius; it ends at the impact (고리 끝 = 타격 순간).
+        /// </summary>
+        private void UpdateBurstRing(Clip c)
+        {
+            if (_ringMax < 0 || _impactDone || !_userCell.HasValue)
+            {
+                _board.HideBurstRing();
+                return;
+            }
+            float since = _clipTime - Scaled(c, ClipPlanner.BurstCast), per = Scaled(c, ClipPlanner.BurstRingPerCell);
+            if (since < -1e-5f || per <= 0f)
+            {
+                _board.HideBurstRing();
+                return;
+            }
+            int radius = Math.Min(_ringMax, (int)Math.Floor(Math.Max(0f, since) / per + 1e-4f) + 1);
+            _board.SetBurstRing(_userCell.Value, radius, _ringColour);
+        }
+
         private float ImpactTime(Clip c) => c.Seconds > 0f ? c.ImpactAt * (_clipLength / c.Seconds) : 0f;
 
         private void FireImpact(Clip c)
         {
             _impactDone = true;
+            if (_board != null && c.Kind == "burst") _board.HideBurstRing();
             if (_board != null && ClipPlanner.IsCombat(c.Kind)) ImpactEffects(c, WorldSource?.Invoke());
             Impact?.Invoke(c);
         }

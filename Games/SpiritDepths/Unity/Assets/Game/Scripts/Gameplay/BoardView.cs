@@ -165,6 +165,7 @@ namespace SpiritDepths.Runtime.Gameplay
             if (!_actors.TryGetValue(creatureId, out Actor a)) return;
             a.FaceLeft = faceLeft;
             a.Renderer.flipX = faceLeft && !a.Boss;
+            DrawOutline(a);
         }
 
         /// <summary>Tests: whether a shown creature faces left (the remembered facing; bosses are drawn unflipped); not shown → null.</summary>
@@ -803,6 +804,7 @@ namespace SpiritDepths.Runtime.Gameplay
             }
             a.BaseSprite = s;
             a.Renderer.sprite = DecorateSprite(a, s);
+            DrawOutline(a);
         }
 
         private Actor Acquire(int id)
@@ -997,6 +999,7 @@ namespace SpiritDepths.Runtime.Gameplay
             public float DodgeTime = -1f;
             public bool DodgeFresh;
             public bool Lifted;
+            public SpriteRenderer Outline;   // P-16 / P-17 cast fallback outline (child of Go), made on first use
             public bool Fainting;
             public int BarHp = -1, BarMax;
             public int LostHp;

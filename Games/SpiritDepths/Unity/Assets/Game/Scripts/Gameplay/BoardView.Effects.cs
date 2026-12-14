@@ -461,7 +461,115 @@ namespace SpiritDepths.Runtime.Gameplay
         {
             if (!_actors.TryGetValue(creatureId, out Actor a)) return;
             a.Lifted = lifted;
+            DrawOutline(a);
             ApplyTransform(a);
+        }
+
+        /// <summary>P-16 / P-17 cast fallback (review 060 M-3): the creature is lifted and drawn with its 1 ap outline now.</summary>
+        public bool CastOutlineShown(int creatureId) =>
+            _actors.TryGetValue(creatureId, out Actor a) && a.Outline != null && a.Outline.enabled && a.Outline.gameObject.activeInHierarchy;
+
+        /// <summary>The cast-fallback outline's colour (the creature's light element colour, §1.3); not shown → null.</summary>
+        public Color32? CastOutlineColour(int creatureId) =>
+            CastOutlineShown(creatureId) ? (Color32)_actors[creatureId].Outline.color : (Color32?)null;
+
+        /// <summary>
+        /// P-17 대체 표현 "cast = idle 0번 장 + 1 ap 떠오름 + 속성 밝은 색 외곽선 1 ap" (also P-16's burst cast): while the creature is
+        /// <see cref="Actor.Lifted"/> a child renderer draws <see cref="SpriteBank.OutlineOf"/> of the picture in the creature's light
+        /// element colour (<see cref="ElementLight"/>), facing and sorting with the body; otherwise it is off. Assumption: "속성" is the
+        /// creature's element (the move's element colours the P-16 tint and ring).
+        /// </summary>
+        private void DrawOutline(Actor a)
+        {
+            bool on = a.Lifted && a.SpeciesId != null && a.Renderer.sprite != null;
+            Sprite outline = on ? _sprites.OutlineOf(a.Renderer.sprite) : null;
+            if (outline == null)
+            {
+                if (a.Outline != null) a.Outline.enabled = false;
+                return;
+            }
+            if (a.Outline == null)
+            {
+                var go = new GameObject("Outline");
+                go.transform.SetParent(a.Go.transform, false);
+                a.Outline = go.AddComponent<SpriteRenderer>();
+            }
+            a.Outline.sprite = outline;
+            a.Outline.flipX = a.Renderer.flipX;
+            a.Outline.sortingOrder = a.Renderer.sortingOrder;
+            Color32 c = ElementLight(a.ElementId);
+            a.Outline.color = new Color(c.r / 255f, c.g / 255f, c.b / 255f, 1f);
+            a.Outline.enabled = true;
+        }
+
+        // ------------------------------------------------------------------ P-16 burst ring
+
+        private readonly SpriteRenderer[] _ringSides = new SpriteRenderer[4];
+        private Pos _ringCentre;
+        private int _ringRadius = -1;
+        private Color32 _ringColour;
+
+        /// <summary>The burst ring's Chebyshev radius in cells now (0 = the border of the centre cell); none → -1.</summary>
+        public int BurstRingRadius => _ringRadius;
+
+        /// <summary>The burst ring's centre cell; none → null.</summary>
+        public Pos? BurstRingCentre => _ringRadius >= 0 ? _ringCentre : (Pos?)null;
+
+        /// <summary>The burst ring's colour (the move's light element colour); meaningful while <see cref="BurstRingRadius"/> ≥ 0.</summary>
+        public Color32 BurstRingColour => _ringColour;
+
+        /// <summary>
+        /// P-16 퍼짐 고리 (review 060 M-3): a 1 ap border in <paramref name="colour"/> along the outer edge of the cells at Chebyshev
+        /// distance ≤ <paramref name="radius"/> from <paramref name="centre"/> (a square of 2r + 1 cells); drawn on the ground (under
+        /// the creatures, over the P-16 tints). <paramref name="radius"/> &lt; 0 → hidden. The EventPlayer grows it one cell per
+        /// 0.06 s (× the fast factor) and hides it at the impact.
+        /// </summary>
+        public void SetBurstRing(Pos centre, int radius, Color32 colour)
+        {
+            if (radius < 0)
+            {
+                HideBurstRing();
+                return;
+            }
+            _ringCentre = centre;
+            _ringRadius = radius;
+            _ringColour = colour;
+            float x0 = centre.X - radius, x1 = centre.X + radius + 1f;          // world x of the square's left / right edge
+            float yTop = -(centre.Y - radius), yBottom = -(centre.Y + radius + 1f);   // world y (rows go down)
+            float ap = 1f / CellPixels, width = x1 - x0, height = yTop - yBottom;
+            var c = new Color(colour.r / 255f, colour.g / 255f, colour.b / 255f, 1f);
+            PlaceRing(0, (x0 + x1) / 2f, yTop - ap / 2f, width, ap, c);            // top
+            PlaceRing(1, (x0 + x1) / 2f, yBottom + ap / 2f, width, ap, c);         // bottom
+            PlaceRing(2, x0 + ap / 2f, (yTop + yBottom) / 2f, ap, height - 2f * ap, c);   // left (between top and bottom)
+            PlaceRing(3, x1 - ap / 2f, (yTop + yBottom) / 2f, ap, height - 2f * ap, c);   // right
+        }
+
+        /// <summary>Hides the burst ring (impact, clip end, FinishAll, a new floor).</summary>
+        public void HideBurstRing()
+        {
+            _ringRadius = -1;
+            foreach (SpriteRenderer r in _ringSides)
+            {
+                if (r != null) r.gameObject.SetActive(false);
+            }
+        }
+
+        private void PlaceRing(int i, float x, float y, float width, float height, Color c)
+        {
+            SpriteRenderer r = _ringSides[i];
+            if (r == null)
+            {
+                var go = new GameObject("BurstRing");
+                go.transform.SetParent(_root, false);
+                r = go.AddComponent<SpriteRenderer>();
+                r.sprite = Pixel();
+                r.sortingOrder = BoardLayers.Decal + 60;
+                _ringSides[i] = r;
+            }
+            r.gameObject.SetActive(true);
+            r.transform.localPosition = new Vector3(x, y, 0f);
+            r.transform.localScale = new Vector3(width * CellPixels, height * CellPixels, 1f);
+            r.color = c;
         }
 
         // ------------------------------------------------------------------ P-13 texts
@@ -868,6 +976,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 ApplyActorSprite(a);
                 ApplyTransform(a);
             }
+            HideBurstRing();
         }
 
         /// <summary>§1.5: overlay effects end when the board draws a new floor or the screen changes.</summary>
@@ -884,6 +993,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 _tintPool.Add(t.Renderer);
             }
             _tints.Clear();
+            HideBurstRing();
         }
 
         // ------------------------------------------------------------------ composition (tests, CODING_CONVENTION §4)

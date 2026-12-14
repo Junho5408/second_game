@@ -244,6 +244,33 @@ namespace SpiritDepths.Runtime.Systems
         }
 
         /// <summary>
+        /// 060 (P-16 / P-17 cast fallback, review 060 M-3): a 1 px outline of the picture — a canvas 1 px larger on every side, white
+        /// (#FFFFFF, opaque) on each transparent pixel whose left, right, upper or lower neighbour is part of the picture, transparent
+        /// elsewhere (the body itself stays clear, so the outline can be drawn over or under it). Same centre as the source when
+        /// both use the centre pivot. Cached per source sprite. null or a sprite without a readable texture → null.
+        /// </summary>
+        public Sprite OutlineOf(Sprite source)
+        {
+            if (source == null) return null;
+            if (_derived.TryGetValue(source, out Dictionary<int, Sprite> map) && map.TryGetValue(-2, out Sprite done)) return done;
+            uint[] px = PixelsOf(source, out int w, out int h);
+            if (px == null) return null;
+            int ow = w + 2, oh = h + 2;
+            var outPx = new uint[ow * oh];
+            bool Solid(int x, int y) => x >= 0 && y >= 0 && x < w && y < h && (px[y * w + x] & 0xFF) != 0;
+            for (int y = 0; y < oh; y++)
+            {
+                for (int x = 0; x < ow; x++)
+                {
+                    int sx = x - 1, sy = y - 1;
+                    if (Solid(sx, sy)) continue;
+                    if (Solid(sx - 1, sy) || Solid(sx + 1, sy) || Solid(sx, sy - 1) || Solid(sx, sy + 1)) outPx[y * ow + x] = 0xFFFFFFFFu;
+                }
+            }
+            return Remember(source, -2, Make(source.name + "#outline", ow, oh, outPx));
+        }
+
+        /// <summary>
         /// 060 (P-15 generated faint): the picture squashed to <paramref name="percent"/>% height, bottom fixed, rows dropped nearest
         /// neighbour (same width and canvas; the top becomes transparent). Cached per source and percent. 100 → the source.
         /// </summary>

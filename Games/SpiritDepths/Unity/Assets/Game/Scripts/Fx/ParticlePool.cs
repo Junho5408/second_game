@@ -6,11 +6,18 @@ using UnityEngine;
 
 namespace SpiritDepths.Runtime.Fx
 {
-    /// <summary>One live particle as tests see it (IC-21b). Position in world units, velocity in ap per second.</summary>
+    /// <summary>One live particle as tests see it (IC-21b). Position in world units, velocity in ap per second; size = width,
+    /// <see cref="HeightAp"/> its height (a drip is 1×2 ap, review 060 L-4).</summary>
     public readonly struct ParticleView
     {
         public ParticleView(string kind, Vector2 position, Vector2 velocity, float alpha, int sizeAp, bool ambient, Pos? sourceCell)
+            : this(kind, position, velocity, alpha, sizeAp, sizeAp, ambient, sourceCell)
         {
+        }
+
+        public ParticleView(string kind, Vector2 position, Vector2 velocity, float alpha, int sizeAp, int heightAp, bool ambient, Pos? sourceCell)
+        {
+            HeightAp = heightAp;
             Kind = kind;
             Position = position;
             Velocity = velocity;
@@ -25,6 +32,7 @@ namespace SpiritDepths.Runtime.Fx
         public Vector2 Velocity { get; }
         public float Alpha { get; }
         public int SizeAp { get; }
+        public int HeightAp { get; }
         public bool Ambient { get; }
         public Pos? SourceCell { get; }
     }
@@ -75,7 +83,7 @@ namespace SpiritDepths.Runtime.Fx
                 {
                     _views.Clear();
                     foreach (Particle p in _live)
-                        _views.Add(new ParticleView(p.Spec.Kind, p.Pos, p.Vel, p.Alpha, p.Size, p.Ambient, p.Source));
+                        _views.Add(new ParticleView(p.Spec.Kind, p.Pos, p.Vel, p.Alpha, p.Size, p.Spec.HeightOf(p.Size), p.Ambient, p.Source));
                     _viewsDirty = false;
                 }
                 return _views;
@@ -110,6 +118,7 @@ namespace SpiritDepths.Runtime.Fx
                 float speed = _random.Range(spec.SpeedMin, spec.SpeedMax);
                 float half = spec.ArcWidthDeg / 2f;
                 float deg = spec.ArcCenterDeg + (half > 0f ? _random.Range(-half, half) : 0f);
+                if (spec.BothSides && _random.Range(0f, 1f) < 0.5f) deg = 180f - deg;   // leaf: east or west fan
                 float rad = deg * Mathf.PI / 180f;
                 int size = spec.SmallChance > 0f && _random.Range(0f, 1f) < spec.SmallChance ? spec.SmallSizeAp : spec.SizeAp;
                 float life = _random.Range(spec.LifeMin, spec.LifeMax);
@@ -227,6 +236,7 @@ namespace SpiritDepths.Runtime.Fx
             {
                 case ParticleFade.Linear: a = 1f - u; break;
                 case ParticleFade.LateHalf: a = u < 0.5f ? 1f : Mathf.Clamp01((1f - u) / 0.5f); break;
+                case ParticleFade.AtFloor: a = 1f; break;   // full until it lands; Tick removes it when its life (the fall) ends
                 default: a = 1f; break;
             }
             if (s.PulsePeriod > 0f) a *= s.PulseMinAlpha + (1f - s.PulseMinAlpha) * Ease.Pulse(age, s.PulsePeriod);
@@ -252,13 +262,13 @@ namespace SpiritDepths.Runtime.Fx
         {
             SpriteRenderer r = p.Renderer;
             if (r == null) return;
-            bool shaped = p.Size >= 3 && p.Spec.Shape != ParticleShape.Square;
+            bool shaped = p.Size >= 3 && (p.Spec.Shape == ParticleShape.Cross3 || p.Spec.Shape == ParticleShape.Heart3);
             if (!shaped) r.sprite = _sprites.Pattern("px1", 1, 1, "#");
             else if (p.Spec.Shape == ParticleShape.Heart3) r.sprite = _sprites.Pattern("heart3", 3, 3, "#.####.#.");
             else r.sprite = _sprites.Pattern("cross3", 3, 3, ".#.###.#.");
             float scale = shaped ? 1f : p.Size;
             r.transform.localPosition = new Vector3(p.Pos.x, p.Pos.y, 0f);
-            r.transform.localScale = new Vector3(scale, scale, 1f);
+            r.transform.localScale = new Vector3(scale, shaped ? 1f : p.Spec.HeightOf(p.Size), 1f);
             r.color = new Color(p.Colour.r / 255f, p.Colour.g / 255f, p.Colour.b / 255f, p.Alpha);
         }
 

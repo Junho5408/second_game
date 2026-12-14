@@ -445,6 +445,74 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(before, rig.Session.Fingerprint());
         }
 
+        /// <summary>
+        /// P-10 방울(drip) 1×2 ap, "바닥에서 사라짐" (review 060 L-4): one drip right after its burst is drawn as exactly two board
+        /// pixels (ap) of its colour, one above the other (<see cref="BoardView.ComposeRegion"/>); it keeps full alpha while it falls
+        /// and is gone once its life — the fall to the floor — ends.
+        /// </summary>
+        [TestCase("drip")]
+        [TestCase("wall_drip")]
+        public void P10_DripsAre1x2AndVanishAtTheFloor(string kind)
+        {
+            ParticleSpec spec = kind == "drip" ? ParticleSpec.Drip : ParticleSpec.WallDrip;
+            FxRig rig = FxRig.Start(db => Duel(db));
+            string before = rig.Session.Fingerprint();
+            rig.Frame(0f);
+            rig.Board.Particles.Clear();
+            Vector2 at = BoardView.CellCenter(new Pos(2, 1));   // an empty floor cell
+            rig.Board.Particles.Burst(spec, at, 1);
+            ParticleView v = rig.Board.Particles.Live[0];
+            Assert.AreEqual(kind, v.Kind);
+            Assert.AreEqual(1, v.SizeAp, "1 ap wide");
+            Assert.AreEqual(2, v.HeightAp, "2 ap tall");
+            Color32[] px = rig.Board.ComposeRegion(new RectInt(2 * 16, -2 * 16, 16, 16));
+            var hits = new List<int>();
+            for (int i = 0; i < px.Length; i++)
+            {
+                if (Math.Abs(px[i].r - spec.Color.r) <= 1 && Math.Abs(px[i].g - spec.Color.g) <= 1 && Math.Abs(px[i].b - spec.Color.b) <= 1) hits.Add(i);
+            }
+            Assert.AreEqual(2, hits.Count, "two ap of the drip colour are drawn");
+            Assert.AreEqual(hits[0] % 16, hits[1] % 16, "in one column");
+            Assert.AreEqual(1, hits[1] / 16 - hits[0] / 16, "one above the other");
+            rig.Frame(0f);   // a burst from test code is fresh: the next frame does not age it
+            float life = spec.LifeMax, t = 0f;
+            for (; t + 0.05f < life - 0.01f; t += 0.05f)
+            {
+                rig.Frame(0.05f);
+                Assert.AreEqual(1, rig.Board.Particles.CountOf(kind), "falling at " + (t + 0.05f));
+                Assert.AreEqual(1f, rig.Board.Particles.Live[0].Alpha, 1e-4f, "full alpha while falling");
+                Assert.Less(rig.Board.Particles.Live[0].Position.y, at.y, "it falls");
+            }
+            rig.Frame(life - t + 0.01f);
+            Assert.AreEqual(0, rig.Board.Particles.CountOf(kind), "gone at the floor (end of its fall)");
+            Assert.AreEqual(before, rig.Session.Fingerprint());
+        }
+
+        /// <summary>P-10 잎(leaf) "옆 10~30 ap/초" (review 060 L-4): every start velocity is within 20° of east or west, both sides
+        /// occur, speed 10–30 ap/s.</summary>
+        [Test]
+        public void P10_LeavesFlySideways()
+        {
+            FxRig rig = FxRig.Start(db => Duel(db));
+            rig.Frame(0f);
+            rig.Board.Particles.Clear();
+            rig.Board.Particles.Burst(ParticleSpec.Leaf, Vector2.zero, 60);
+            int east = 0, west = 0;
+            foreach (ParticleView p in rig.Board.Particles.Live)
+            {
+                float speed = p.Velocity.magnitude;
+                Assert.GreaterOrEqual(speed, 10f - 1e-3f);
+                Assert.LessOrEqual(speed, 30f + 1e-3f);
+                float deg = Mathf.Atan2(p.Velocity.y, Mathf.Abs(p.Velocity.x)) * 180f / Mathf.PI;
+                Assert.LessOrEqual(Math.Abs(deg), 20f + 1e-3f, "sideways (±20° of the horizontal)");
+                if (p.Velocity.x > 0f) east++;
+                else west++;
+            }
+            Assert.AreEqual(60, east + west);
+            Assert.Greater(east, 0, "some fly east");
+            Assert.Greater(west, 0, "some fly west");
+        }
+
         // ------------------------------------------------------------------ P-11
 
         /// <summary>Hero sparknut with mound_quake (burst r2) next to two tough wilds; hit rolls for both.</summary>

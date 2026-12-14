@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using SpiritDepths.Core.Commands;
@@ -490,19 +491,22 @@ namespace SpiritDepths.Tests.PlayMode.Board
             rig.AssertRulesUnchanged();
         }
 
+        /// <summary>Hero sparknut Lv5 at (4,2) with crackle_ring (electric, burst r2); a tough clodpup at (6,2); hit 1, V 100.</summary>
+        private static ScenarioBuilder Ring(ContentDb db)
+        {
+            var b = new ScenarioBuilder(db);
+            b.RoomKnown(9, 5);
+            b.Hero("sparknut", 5, 4, 2).Moves("crackle_ring");
+            b.Put("clodpup", 1, Side.Wild, 6, 2).Stats(200, null, null, null).Moves().Ai(WildAiState.Hunting).Next(100);
+            b.Roll(1, 100, 100);
+            return b;
+        }
+
         /// <summary>P-16 AC-03: crackle_ring (r2) → a clip of 0.10 + 0.12 + 0.10 = 0.32 s.</summary>
         [Test]
         public void P16_AC03_ARadiusTwoBurst()
         {
-            FxRig rig = FxRig.Start(db =>
-            {
-                var b = new ScenarioBuilder(db);
-                b.RoomKnown(9, 5);
-                b.Hero("sparknut", 5, 4, 2).Moves("crackle_ring");
-                b.Put("clodpup", 1, Side.Wild, 6, 2).Stats(200, null, null, null).Moves().Ai(WildAiState.Hunting).Next(100);
-                b.Roll(1, 100, 100);
-                return b;
-            });
+            FxRig rig = FxRig.Start(Ring);
             rig.Press(GameKey.Alpha1);
             rig.Press(GameKey.Alpha1);
             Assert.IsNotNull(FxRig.First<MoveUsedEvent>(rig.Session.LastResult, m => m.MoveId == "crackle_ring"), "premise: crackle_ring");
@@ -510,6 +514,107 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(0.32f, rig.Player.ClipLength, 1e-4f);
             rig.Settle();
             rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>
+        /// P-16 퍼짐 고리 (review 060 M-3): crackle_ring (r2) from the hero at (4,2). No ring during the cast (0.10 s); then a 1 ap
+        /// border in the light electric colour around the hero's cell grows one Chebyshev cell per 0.06 s — radius 1 from 0.10 s,
+        /// radius 2 from 0.16 s — and is gone at the impact (0.22 s, the ring's end). Fast: every time halved (0.05 / 0.08 / 0.11 s).
+        /// The ring is drawn: the top-left ap of cell (3,1) has the ring colour at radius 1, the ap inside it does not.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void P16_TheBurstRingGrowsOneCellPer0_06sAndEndsAtTheImpact(bool fast)
+        {
+            FxRig rig = FxRig.Start(Ring, fx => fx.Fast = fast);
+            float k = fast ? 0.5f : 1f;
+            int impacts = 0;
+            rig.Player.Impact += c => impacts++;
+            rig.Press(GameKey.Alpha1);
+            rig.Press(GameKey.Alpha1);
+            Assert.AreEqual("burst", rig.Player.Current?.Kind, "premise: the burst clip");
+            Assert.IsTrue(rig.Session.World.Content.TryGetMove("crackle_ring", out MoveDef def), "premise: crackle_ring");
+            Color32 light = rig.Board.ElementLight(def.ElementId);
+            Pos hero = new Pos(4, 2);
+            bool sawOne = false, sawTwo = false;
+            for (int i = 0; i < 200 && rig.Player.Current != null && rig.Player.Current.Kind == "burst"; i++)
+            {
+                float t = rig.Player.ClipTime;
+                int r = rig.Board.BurstRingRadius;
+                string at = " at " + t.ToString("0.000");
+                if (impacts > 0 || t >= 0.22f * k - 1e-4f) Assert.AreEqual(-1, r, "gone from the impact" + at);
+                else if (t < 0.10f * k - 1e-4f) Assert.AreEqual(-1, r, "none during the cast" + at);
+                else
+                {
+                    int expected = t < 0.16f * k - 1e-4f ? 1 : 2;
+                    if (Math.Abs(t - 0.16f * k) > 2e-3f) Assert.AreEqual(expected, r, "radius" + at);
+                    Assert.AreEqual(hero, rig.Board.BurstRingCentre, "around the user's cell");
+                    Assert.AreEqual(light.r, rig.Board.BurstRingColour.r);
+                    Assert.AreEqual(light.g, rig.Board.BurstRingColour.g);
+                    Assert.AreEqual(light.b, rig.Board.BurstRingColour.b);
+                    if (r == 1 && !sawOne)
+                    {
+                        sawOne = true;
+                        Color32[] px = rig.Board.ComposeRegion(new RectInt(3 * 16, -17, 2, 1));   // cell (3,1): its top-left ap and the next
+                        Assert.IsTrue(px[0].r == light.r && px[0].g == light.g && px[0].b == light.b, "the ring is drawn on the board");
+                        px = rig.Board.ComposeRegion(new RectInt(3 * 16 + 1, -18, 1, 1));
+                        Assert.IsFalse(px[0].r == light.r && px[0].g == light.g && px[0].b == light.b, "1 ap wide: not inside");
+                    }
+                    if (r == 2) sawTwo = true;
+                }
+                rig.Frame(0.01f);
+            }
+            Assert.IsTrue(sawOne, "radius 1 was shown");
+            Assert.IsTrue(sawTwo, "radius 2 was shown");
+            Assert.Greater(impacts, 0, "premise: the impact");
+            Assert.AreEqual(-1, rig.Board.BurstRingRadius, "no ring after the clip");
+            rig.Settle();
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>
+        /// P-17 대체 표현 cast (P-16 "없으면 1 ap 떠오름 + 속성 색 외곽선 1 ap", review 060 M-3): the hero has no cast picture, so while
+        /// it casts crackle_ring it is lifted with a 1 ap outline in its light element colour (fire) — the outline colour is drawn
+        /// next to the body on the board; after the clip there is no outline.
+        /// </summary>
+        [Test]
+        public void P17_TheCastFallbackOutline()
+        {
+            FxRig rig = FxRig.Start(Ring);
+            int hero = rig.Session.World.Hero.Id;
+            Assert.IsFalse(rig.App.Services.Sprites.Library.TryGet("creature_sparknut_cast", out _), "premise: no cast picture");
+            Assert.IsFalse(rig.Board.CastOutlineShown(hero), "no outline at rest");
+            rig.Press(GameKey.Alpha1);
+            rig.Press(GameKey.Alpha1);
+            Assert.AreEqual("burst", rig.Player.Current?.Kind, "premise: the burst clip");
+            rig.Frame(0.05f);
+            Assert.AreEqual("cast", rig.Board.CurrentClip(hero), "premise: casting");
+            Assert.IsTrue(rig.Board.CastOutlineShown(hero), "the outline while lifted");
+            Color32 light = rig.Board.ElementLight(rig.Session.World.Hero.ElementId);
+            Color32? colour = rig.Board.CastOutlineColour(hero);
+            Assert.IsTrue(colour.HasValue);
+            Assert.AreEqual(light.r, colour.Value.r);
+            Assert.AreEqual(light.g, colour.Value.g);
+            Assert.AreEqual(light.b, colour.Value.b);
+            Assert.Greater(OutlinePixels(rig, hero, light), 0, "drawn: outline-coloured pixels around the body");
+            rig.Settle();
+            Assert.IsFalse(rig.Board.CastOutlineShown(hero), "no outline after the clip");
+            Assert.AreEqual(0, OutlinePixels(rig, hero, light), "drawn: none after the clip");
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>Pixels of exactly <paramref name="c"/> in the 20×20 ap around a creature's picture (particles cleared first).</summary>
+        private static int OutlinePixels(FxRig rig, int id, Color32 c)
+        {
+            rig.Board.Particles.Clear();
+            Vector2 centre = rig.Board.SpriteCenter(id);
+            Color32[] px = rig.Board.ComposeRegion(new RectInt(Mathf.RoundToInt(centre.x * 16f) - 10, Mathf.RoundToInt(centre.y * 16f) - 10, 20, 20));
+            int n = 0;
+            foreach (Color32 p in px)
+            {
+                if (p.r == c.r && p.g == c.g && p.b == c.b) n++;
+            }
+            return n;
         }
 
         /// <summary>

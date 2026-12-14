@@ -124,3 +124,72 @@ Seven low items should be fixed in the same round, because they are cheap.
 7. Regression risk: R-4, R-5 and R-7 are stale wording, all low.
 8. Tests: see R-2, R-8 and R-9.
 9. Doc gate: R-1 and R-2 force guessing, so the result is CHANGES_REQUESTED.
+
+---
+
+# Round 2 (re-review after fix round 1)
+
+- Fix diff: `git diff 7b895b7 HEAD` (c9eef40, ee1e8f9). It changes only CONTENT_SPECS §16, FEATURE_SPECS (F-003 AC-12, F-016 AC-17, F-022, F-024 HUD, F-028 camera, decision table) and PRESENTATION_SPECS (§1.1, P-22, P-24, P-26, P-60, §14.1), plus the task file.
+
+## Result: APPROVED_WITH_WARNINGS
+
+R-1 through R-9 are all resolved. The fix pass adds no high or medium contradiction and no untestable AC. Four low or nit items remain (W-1..W-4 below). They go to the next design tidy. None of them makes the next task guess in a way that changes behaviour.
+
+## Commands (round 2)
+- `python3 studio/scripts/check_scope.py SpiritDepths SPIRITDEPTHS-071` → OK
+- `bash studio/scripts/verify_core.sh SpiritDepths` → PASS (3322 passed, 0 failed; docs-only change)
+- `python3 studio/scripts/check_meta.py Games/SpiritDepths/Unity` → OK
+
+## Previous items
+- **R-1 resolved.** P-60 "로그 줄바꿈" is now the only rule: lines wrap at spaces, the log area stays a fixed 9n up, only whole entries show (newest first), and a single over-long newest entry shows its last n rows. CONTENT §16 "길이" and the F-024 HUD log bullet point to it. The alpha rule is per entry. I recomputed P-60 AC-04 in rows: (a) 5 of 6 one-line entries show; (b) 2 + 3 = 5 rows; (c) 2 + 2 + 1 = 5 rows. All correct.
+- **R-2 resolved.** P-22 "건너뛴 클립의 기준 시각" makes the FinishAll frame the 0 s of a boss clip that has not started yet. That covers the fade-in, the phase-2 crossfade, the 3.0 s defeat fade-out and the 5th-floor reservation at +4.30 s. P-24 and P-26 "예약 요청" say the same. P-22 AC-08 is testable, and its numbers are right for Linear curves: (a) f 0.50 at 0.25 s; (b) f 0.50 at 1.50 s, no song at 3.00 s, `bgm_moss_a` at 4.30 s. Opening a window is not in the P-26 cancel list, so it does not cancel the reservation.
+- **R-3 resolved.** The reject-line limit is 27 characters (27 × 8 up = 216 ≤ 220). The new EnemyInSight text has exactly 27 characters (I counted it with Python).
+- **R-4 resolved.** F-022 puts the cursor hint in the P-60 guide column, and that column passes clicks through to the board.
+- **R-5 resolved.** The F-028 camera rule and the decision-table row use the P-60 safe-area rectangle. Cells under the log, the party panel and the guide column count as inside. This matches P-60 and P-57.
+- **R-6 resolved.** §1.1 now gives the top crop as −(origin y) and the bottom crop as (360 + origin y − H). Checked: H 345 → 8 / 7; H 344 → 8 / 8.
+- **R-7 resolved.** The P-60 floor-label tooltip text no longer says "지역명".
+- **R-8 resolved.** F-003 AC-12 now spells out fixtures (b) all Wall, (c) all Grass and (d) Grass with a sleeping wild, so neither QA nor the implementer has to guess.
+- **R-9 resolved.** F-016 AC-17 [Core] gives the exact text in two setups (an adjacent sleeping wild, and a chasing wild R-010 (가)), requires every RejectReason text to be at most 27 characters, and names SPIRITDEPTHS-059 as the owner.
+
+## Checker findings: what I did with each
+I accept every checker item as written; I dropped none. R-1..R-9 match my own re-check above. NEW-A..NEW-D become W-1..W-4. I kept them at low severity because each is either wording only or a gap that existed before 071, and the current rules already give a defined result.
+
+## Warnings (for the next design tidy)
+
+### W-1 (low): the §14.2 handoff line to 057 is missing the fix-round additions
+- **Location:** PRESENTATION_SPECS §14.2, line "`Docs/tech/`(057)", list "SPIRITDEPTHS-071에서 더한 것".
+- **Problem:** the list does not mention the P-60 log wrapping (the log view has to measure text width and fit whole entries) or the P-22 rule that a skipped boss clip starts at the FinishAll frame (music requests, the reservation timer, the boss-bar end state). §14.1 #28 and #29 do record both.
+- **Impact:** the architect of 057 could miss them in Docs/tech.
+- **Fix:** add both items to the 057 line. The orchestrator can also pass them to 057 directly.
+
+### W-2 (low): merged repeat lines (" ×n") versus the length rule and the wrap rule
+- **Location:** P-19 (line 614, " ×n" merge), CONTENT §16 "길이", P-60 "로그 줄바꿈".
+- **Problem:** CONTENT §16 says a reject line fits one row "at any UI zoom". A 27-character reject line repeated 3 times becomes 30 characters, and at U = 1 that is 240 up, more than 220 up. Also, P-60 does not say whether a merged line counts as one entry.
+- **Impact:** small. The wrap rule still gives a defined result, so a repeated reject line wraps to 2 rows.
+- **Fix:** in P-60, say that a merged repeat counts as one entry. In CONTENT §16, leave room for the " ×n" suffix or say that the suffix may wrap.
+
+### W-3 (low): the boss-bar end state for a skipped defeat clip is undefined, and the P-26 table rows are not updated
+- **Location:** P-22 "건너뛴 클립의 기준 시각" (the boss-bar sentence), P-28, the P-26 table rows "보스 격파" and "5층 격파 뒤" (lines 815–816), and P-22 AC-08(b).
+- **Problem:** P-28 never says what the boss bar shows after defeat, so "끝 상태" is undefined for a skipped defeat clip. This gap existed before 071. The P-26 table rows still say only "격파 클립 시작", although the bullet above the table covers the FinishAll case. AC-08(b) assumes `bgm_boss` is at f 1 at the start without saying so.
+- **Impact:** the boss bar after defeat is left to the implementer, but it is cosmetic. The music numbers are unaffected.
+- **Fix:** state the boss bar after defeat in P-28. Add "(FinishAll로 건너뛰었으면 그 프레임, P-22)" to the two table rows. Give AC-08(b) the explicit precondition "`bgm_boss` f 1".
+
+### W-4 (nit): P-60 log-wrap wording
+- **Location:** P-60 "로그 줄바꿈".
+- **Problem:** "9n up(n = 5) 그대로" reads as if n is always 5, but n = 3 when H < 300 (this only happens at unsupported sizes). "보이는 항목 수는 1~n개" ignores an empty log, which shows 0 entries.
+- **Fix:** write "n(보통 5, H < 300이면 3)" and "0~n개".
+
+## Notes for the orchestrator (not designer findings)
+- The SPIRITDEPTHS-059 task file does not yet list F-016 AC-17 or the EnemyInSight text change in its acceptance criteria. Add them before 059 starts.
+- Pass W-1 to 057 if 057 is already running.
+
+## Checklist (round 2)
+1. Spec and AC: AC 1 is met. The grep re-check found no new contradiction (0 undefined P/F AC references, no stale wording left). AC 2 is met: N-1 and N-2, including the music and boss-bar sub-rule (P-22 AC-08), have testable ACs.
+2. Conventions and ownership: only `Docs/design/` and the task file changed. Docs/tech is untouched.
+3. Module boundaries: respected. The rule for the reject text is in CONTENT and FEATURE, and the presentation rule is in P-60.
+4. Invalid states: the over-long-entry and skipped-clip cases are now defined. W-3 is cosmetic only.
+5. Performance: not applicable.
+6. Duplication: the log rule is now in one place.
+7. Regression risk: none. Additions are appended, and nothing is renumbered.
+8. Tests: the new ACs (P-60 AC-04, P-22 AC-08, F-003 AC-12, F-016 AC-17) cover the fixed behaviour.
+9. Doc gate: no gap forces a guess that changes behaviour, so the result is APPROVED_WITH_WARNINGS.

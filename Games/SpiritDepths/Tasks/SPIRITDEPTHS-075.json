@@ -17,14 +17,15 @@
     "Contract sync 13 done: IC-18..IC-21n (new IC-19h, IC-20d, IC-21n; 074 changes as [068 예정] in IC-21i boss bar HP and IC-21d F4), DS-32/DS-34 sound data rules, ARCH §11/§14.4/§14.5/§15, AD-71 reword, AD-85 ext, new AD-86/AD-87, CONV §3/§4. All dotted member names grep-checked against main. check_scope OK.",
     "review: CHANGES_REQUESTED — R-1 IC-09c arrival order, R-2 IC-21i boss bar end frame, R-3 IC-21n SpriteBank Squash etc. (Reports/review/SPIRITDEPTHS-075.md)",
     "fix round 1: R-1 IC-09c order, R-2 IC-21i single frame rule, R-3 SpriteBank Squash/Silhouette/Pattern/PixelsOf; W-1,W-2,W-3,W-5 (W-4 done by orchestrator in 068 task)",
-    "Fix round 1: R-1 IC-09c 059 arrival order (two paths), R-2 IC-21i single frame rule F/F+1, R-3 IC-21n SpriteBank Squash/Silhouette/Pattern/PixelsOf + IC-21g faint line + catch-all constants row; W-1 boss-bar test surface and IC-21m member names, W-2 DefeatedKind agreement, W-3 owners (NoticeBoard 059, Settings consts 058), W-4 note, W-5 frame step 0."
+    "Fix round 1: R-1 IC-09c 059 arrival order (two paths), R-2 IC-21i single frame rule F/F+1, R-3 IC-21n SpriteBank Squash/Silhouette/Pattern/PixelsOf + IC-21g faint line + catch-all constants row; W-1 boss-bar test surface and IC-21m member names, W-2 DefeatedKind agreement, W-3 owners (NoticeBoard 059, Settings consts 058), W-4 note, W-5 frame step 0.",
+    "review round 2: APPROVED_WITH_WARNINGS (N-1..N-3 non-blocking; Reports/review/SPIRITDEPTHS-075.md)"
   ],
   "priority": "medium",
   "result": {
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-075",
   "title": "계약 동기화 13: 연출 개편(058~073) 구현 표면·편차를 IC/DS/ARCH/CONV에 반영",
   "verification": [

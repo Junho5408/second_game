@@ -1,8 +1,63 @@
 # Review — SPIRITDEPTHS-075 (계약 동기화 13)
 
 - Reviewer: code-reviewer
+- Round 2 (re-review after fix round 1): fix diff ad4ea1a → b429110 (branch worktree-agent-a35317b18cb6c64e8)
+- Result: **APPROVED_WITH_WARNINGS** (round 1: CHANGES_REQUESTED, kept below)
+
+## Round 2 — verification run
+| Command | Result |
+|---|---|
+| `python3 studio/scripts/check_scope.py SpiritDepths SPIRITDEPTHS-075` | OK |
+| `bash studio/scripts/verify_core.sh SpiritDepths` | PASS (3515/3515). Doc-only change. |
+| `python3 studio/scripts/check_meta.py Games/SpiritDepths/Unity` | OK |
+| `git diff ad4ea1a HEAD --stat` | `Docs/tech/ARCHITECTURE.md`, `Docs/tech/INTERFACE_CONTRACTS.md`, own task file only |
+| name grep of the new IC-21n "그 밖의 상수·시험 도우미" row vs `Scripts/` | every name exists and is public. Several are second or later names in multi-declarations: `Banner.cs:31/34`, `ClipPlanner.cs:53`, `ScreenFlash.cs:19`, `EventPlayer.cs:49`, `BoardView.Effects.cs:67/74`, `FloatingText.cs:81`, `UiNames.cs:86`, `SfxTable.cs:76/180`. `Ease.BackS`, `ShakeState.Active` and `FloatingText.StackAp` are also confirmed. |
+
+## Round 2 — previous findings re-checked against the code
+| id | verdict | evidence |
+|---|---|---|
+| R-1 | resolved | IC-09c (:1565) now gives the order ① `StopAutomation(Arrived)` → ② `AutoPickUp()` → ③ `ArrivalDescend()` only if ThenDescend and ② returned HeroTurn. This matches `GameSession.EvaluateAutomation` (Core/Session/GameSession.cs:329-333). It names both paths, drops "하나뿐", points to IC-19c 2 and withdraws the pre-059 order. `StepResult.AutoStop`/`State` exist (StepResult.cs:34/37). |
+| R-2 | resolved | IC-21i (:4481) defines F as the frame whose step-4 `Player.Tick` brings the defeat clip to its length. Step 6 of F still draws 0/m at alpha 1, and the bar is gone from F+1. This matches the `ProcessFrame` order and `EventPlayer` EndClip→NextClip/StepFinished inside the same Tick. It agrees with P-28 AC-04 (b)/(d), and the FinishAll case (AC-04 (e)) is its own bullet. |
+| R-3 | resolved | The IC-21n SpriteBank row lists `Silhouette(Sprite)`, `Pattern(string,int,int,string)`, `static PixelsOf(Sprite,out int,out int)` and `Squash(Sprite,int)`. The Squash semantics match SpriteBank.cs:277-293 exactly: same canvas, `nh = max(1, Math.Round(h*p/100))`, `dst = h-nh+y` (bottom-anchored), `src = min(h-1, floor((y+0.5)*h/nh))`, cache per (source, percent), `>=100` → source, null/unreadable → null. The IC-21g faint line and the ARCH §15.5 P-15 row are added. |
+| W-1 | resolved | The test surface is `Ui.Find(BossBarLayer.HpLabel).Text`, `Ui.Find(BossBarLayer.Name).Fill`, `UiItems.FillRect(bar.Rect, bar.Fill).width` and `Find(Name) == null`, which are all real public names. The IC-21m 068 row uses `Router.CommandsIssued`, `Player.StepsFinished` and `Player.ClipsStarted`. |
+| W-2 | resolved | IC-21b and IC-21n give the same `DefeatedKind` rule: keep it, delete it later only after a grep, and record that. |
+| W-3 | resolved | NoticeBoard → 059 (AD-82). The Settings zoom/KeySlots constants moved to the 058 row (380560b). |
+| W-4 | resolved | The ARCH §14.5 note cites the Orchestrator commit 32bbc48 (g1–g3). |
+| W-5 | resolved | The IC-21d step 0 matches GameApp.cs:101-106 (dt sanitize, stall cap, `FramesProcessed++`, `FxTime += dt*TimeScale`). The stale step-2 sentence is removed. |
+
+Independent checker results: I accept all of them (R-1..W-5 resolved; N-1..N-3 below). I dropped none of them. I checked R-1, R-3, W-5 and the N-1 name list myself against the code.
+
+## Round 2 — warnings (non-blocking; fix in the next contract sync)
+- **N-1 IC-21n catch-all row** (`INTERFACE_CONTRACTS.md:4553`):
+  - (a) The group shorthands (`BoltCast…`, `PartyStrongShake…`, `BarWidthAp…`, `FlinchHoldSeconds…`, `GhostSeconds…`, `WindowTexts.Cursor*Hint`) are patterns, not exact names. The first name of each group exists, and the full sets are in the code.
+  - (b) The owner "058~062" does not fit `WindowTexts.Cursor*Hint`: those constants date from 017 (5cbf2d2), and 059 only changed their text.
+  - (c) "값은 PRESENTATION의 표 값 그대로 … 값을 바꾸는 것은 기획 변경" overclaims for technical constants that are not in the design, such as `FloatingTextLayer.InkOrder`/`EdgeOrder` (901/900) and `ShakeState.RedrawSeconds`.
+  - Impact: low. An implementer can resolve each name by grep.
+  - Fix: say "PRESENTATION이 값을 정한 것은 …", and mark the Cursor hints as 017 (text changed by 059).
+- **N-2 IC-21i frame rule wording** (`:4481`):
+  - (a) "(1.00초)" holds at normal speed only. With the fast setting, `FxSettings.BlockingSeconds` halves it. P-28 AC-04 fixes normal speed, so the tests are unaffected.
+  - (b) The rule is labelled "하나뿐", yet a literal reading of its implementation hint would keep the bar visible in a FinishAll frame. The next bullet (AC-04 (e)) overrides it explicitly.
+  - Fix: write "(보통 속도 1.00초)" and add "FinishAll 프레임은 아래 예외".
+- **N-3 Housekeeping**:
+  - The task file has two near-duplicate "fix round 1" notes.
+  - The IC-21n `AppServices` row (:4535) still lists its owners as "058·060·062", although it includes `Notices`, which came from 059 (2d7fc5d).
+  - Both are cosmetic.
+
+## Round 2 — checklist
+1. Spec/AC: met. AC-1 is met now that R-1 and R-3 are fixed and the names have been checked by grep. AC-2 (ARCH rows 064–075) was already met in round 1 and is unchanged.
+2–3. Conventions and boundaries: doc-only; scope OK.
+4–6. N/A for a doc task. No new duplication.
+7. No code is touched, and no contradiction with `Docs/design` (P-28 AC-04, P-15 AC-05, §14.1 40) or with the other tech docs was found.
+9. Next-task implementability: 068 now has one rule for the boss-bar frame and real assertion names, and Squash is pinned. No remaining gap forces a guess.
+
+---
+
+# Round 1 (history)
+
+
+- Reviewer: code-reviewer
 - Base: 21e9915 → head 1dcda7d (branch worktree-agent-a35317b18cb6c64e8)
-- Result: **CHANGES_REQUESTED**
+- Result (round 1): **CHANGES_REQUESTED**
 
 ## Verification run
 | Command | Result |

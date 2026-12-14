@@ -13,11 +13,15 @@
   "file_scope": [
     "Games/SpiritDepths/Unity/Assets/Game/Art/Resources/Art/fx.json"
   ],
-  "notes": [],
+  "notes": [
+    "fx_sparkle: f0 white cross, f1 cross with white centre + neutral #B0B0B0 arms (palette g, sparkle-only, was #D8D8E0), f2 white dot. Other sprites pixel-identical (decoded diff). verify_core PASS 3557/3557, check_meta OK."
+  ],
   "priority": "low",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-078",
   "title": "065 후속: fx_sparkle 프레임 정리(십자→작은 십자→점, 흰 바탕)",
   "verification": [

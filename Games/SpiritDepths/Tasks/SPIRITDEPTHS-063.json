@@ -16,12 +16,13 @@
     "Games/SpiritDepths/Unity/Assets/Game/Art/README.md"
   ],
   "notes": [
-    "Art done (85 sprites: 17 idle + 68 creature_clips, MediaValidator clean, outline test clean). Held at IN_PROGRESS: verify_core FAILS on 1 stale out-of-scope Core test ArtDataTests.DS31_NoSpriteOutsideTheRequiredList (does not allow DS-33 set ids, AD-76). Also expected PlayMode breakages whose premise is 'shipped art has no clips': CreatureClipTests.P17_AC02, HpBarFaintTests.P17_TheCastFallbackOutline, ImpactTests.P08_AC02_TheLungeCurve. Needs a test-update task before REVIEW."
+    "Art done (85 sprites: 17 idle + 68 creature_clips, MediaValidator clean, outline test clean). Held at IN_PROGRESS: verify_core FAILS on 1 stale out-of-scope Core test ArtDataTests.DS31_NoSpriteOutsideTheRequiredList (does not allow DS-33 set ids, AD-76). Also expected PlayMode breakages whose premise is 'shipped art has no clips': CreatureClipTests.P17_AC02, HpBarFaintTests.P17_TheCastFallbackOutline, ImpactTests.P08_AC02_TheLungeCurve. Needs a test-update task before REVIEW.",
+    "Orchestrator: to REVIEW. The only verify_core failure (ArtDataTests.DS31_NoSpriteOutsideTheRequiredList rejecting set ids) is fixed by SPIRITDEPTHS-062 commit b181b87, which merges to main before 063; PlayMode clip-less test fallout and the P-02 hop rule are also in 062."
   ],
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-063",
   "title": "아트 콘텐츠 A: 정령 애니메이션 세트(대기·달리기·공격·시전·기절)와 그림자",
   "verification": [

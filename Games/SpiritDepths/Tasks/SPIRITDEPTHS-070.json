@@ -15,6 +15,7 @@
   "file_scope": [
     "Games/SpiritDepths/Unity/Assets/Game/Art/Resources/Art/ui.json",
     "Games/SpiritDepths/Unity/Assets/Game/Art/Resources/Art/items.json",
+    "Games/SpiritDepths/Unity/Assets/Game/Art/Resources/Art/title.json",
     "Games/SpiritDepths/Unity/Assets/Game/Art/README.md"
   ],
   "notes": [],

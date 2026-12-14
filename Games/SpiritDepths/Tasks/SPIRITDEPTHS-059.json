@@ -3,7 +3,10 @@
     "Every changed rule AC has a Core test failing without it",
     "Save compatibility: old saves load or the version bump is handled per DATA_STRUCTURE",
     "Full Sim category green; balance report deltas listed",
-    "F-016 AC-17: Rest reject text is exactly \"적이 깨어 있거나 바로 옆에 있어서 쉴 수 없다.\" (Core/Session/Texts.cs) and every RejectReason text is at most 27 characters (Core test)"
+    "F-016 AC-17: Rest reject text is exactly \"적이 깨어 있거나 바로 옆에 있어서 쉴 수 없다.\" (Core/Session/Texts.cs) and every RejectReason text is at most 27 characters (Core test)",
+    "Review 057 N-2: NextTarget from the danger tag/SubmitRaw is applied immediately per IC-21d 3h (never buffered, never a no-op when input is ready); test",
+    "Review 057 N-3: 059 asserts F-028 AC-21..26 and P-57 via underlying state only (Router.Target / AttackTarget, Resume.Pending, NoticeBoard text, CameraRig.Looking via Tab, board target marker) — tag visibility/click parts belong to 067, the zoom-step-3 half of P-57 AC-02 to 068",
+    "Review 057 N-8: Notices are cleared inside OnSubmitted (so the WindowContext.Submit path — e.g. item use from the bag — also clears stale lines); on a 3d StopAuto during AutoPhase the running auto command is passed as issued so an Interrupted stop is stored in ResumeSlot (F-028 AC-23(a)); tests"
   ],
   "agent": "developer",
   "base_commit": null,
@@ -15,8 +18,9 @@
   "file_scope": [
     "Games/SpiritDepths/Unity/Assets/Game/Core/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/",
-    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/InputMapper.cs",
-    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/"
+    "Games/SpiritDepths/Unity/Assets/Game/Data/Resources/Content/guides.json",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/"
   ],
   "notes": [],
   "priority": "high",

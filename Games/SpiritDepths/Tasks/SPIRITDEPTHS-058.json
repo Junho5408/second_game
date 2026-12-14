@@ -2,7 +2,12 @@
   "acceptance_criteria": [
     "Every WP1 P-xx acceptance criterion implemented with a PlayMode (or Core) test that fails without it",
     "Existing tests green or updated only where PRESENTATION_SPECS/F-024 changed them (listed in the completion report)",
-    "Core determinism and save format unchanged"
+    "Core determinism and run save format unchanged; profile format per DS-21 (old profiles still load)",
+    "Implements ARCHITECTURE §14.5 058 note and IC-21m 058 mandatory tests; Core changes limited to the AD-81 surface (Command.Pickup, Move(Dir,bool), IC-19d profile/settings, DS-21 codec); bot/Sim results unchanged (verify_core.sh)",
+    "Review 057 R-4r: HUD window buttons (bag, menu, log click, party portrait — HudLayer) go through the router window path (UiBlocked/RunEndLocked 3a-3c, then 3f FinishAll → Banner.EndNow → window), not direct OnClick; PlayMode test: clicking the HUD bag button during the run-ending step (P-03 AC-06(a)) opens no window",
+    "Review 057 R-22r: when UiLayout/UiZoom.BoardSafeArea becomes the P-60 rect, InfoTests (toast vs BoardSafeArea, AssertBoardIsFree) are rewritten to assert the new rule and the toast/hint items set ClickThrough (do not leave them failing, do not weaken them); GP/Board/CameraRigTests no longer reference the old UiLayout API",
+    "Review 057 N-1: the no-session case does not swallow window keys — Settings opened from the title still closes with Esc and handles arrows/Enter (run window key handling 3e before the RunEndLocked gate 3c, or restrict 3c to window-opening and game input); PlayMode test",
+    "Review 057 N-5: 058 implements UiRoot drawing of the new UiItem fields (Alpha, TextColor, FontPx, 8-way Outline) and HitTest skipping ClickThrough items, with tests; defaults draw exactly as before"
   ],
   "agent": "developer",
   "base_commit": null,
@@ -15,8 +20,15 @@
   "file_scope": [
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/",
-    "Games/SpiritDepths/Unity/Assets/Game/Core/Commands/",
-    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Commands/"
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Commands/Command.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Session/Settings.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Session/Profile.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Session/GameHost.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Save/ProfileCodec.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Commands/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Save/ProfileCodecTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Session/GameHostTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Session/SettingsTests.cs"
   ],
   "notes": [],
   "priority": "high",

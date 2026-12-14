@@ -13,7 +13,7 @@
   ],
   "description": "Source of requirements: Games/SpiritDepths/Docs/FEEL_GAP_ANALYSIS.md (verified SPD-vs-SpiritDepths feel gap analysis, item ids referenced below; its roadmap WP1-WP6). SPD (GPL) is a technique/timing reference only: never copy its code, art, sound or text; everything must be original and fit the cute spirit theme. SPD source for reference: git clone --depth 1 https://github.com/00-Evan/shattered-pixel-dungeon.git (a copy may exist at /tmp/claude-0/-home-user/cc7b3717-5b6d-5a7b-8a20-75785ad2e726/scratchpad/spd). Author the fx sprites per PRESENTATION_SPECS and the art schema (tasks wp2/wp4): status overlays for every status, Zz/! icons, projectiles per element and thrown item, particle sprites (hit per element, spirit faint wisps, sparkles), teleport/spawn/revive/growth/recruit effects. Original, cute spirit style.",
   "file_scope": [
-    "Games/SpiritDepths/Unity/Assets/Game/Art/Resources/Art/"
+    "Games/SpiritDepths/Unity/Assets/Game/Art/Resources/Art/fx.json"
   ],
   "notes": [],
   "priority": "medium",

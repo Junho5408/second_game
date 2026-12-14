@@ -2,7 +2,8 @@
   "acceptance_criteria": [
     "Every WP6 P-xx acceptance criterion implemented with a test that fails without it",
     "All windows readable at 1280x720 and 1920x1080 (layout tests)",
-    "Existing window/HUD behaviour tests green or updated with the spec change listed"
+    "Existing window/HUD behaviour tests green or updated with the spec change listed",
+    "Review 057 N-3: tag visibility and tag clicks for F-028 AC-21..23/26 (attack tag, resume tag, stairs tag → descend) and P-57 AC-01..05 (except the zoom-step-3 half of AC-02) are asserted here (PlayMode)"
   ],
   "agent": "developer",
   "base_commit": null,
@@ -16,7 +17,7 @@
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/Systems/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Windows/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Systems/",
-    "Games/SpiritDepths/Unity/Assets/Game/Art/Resources/Art/ui.json"
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Screens/"
   ],
   "notes": [],
   "priority": "high",

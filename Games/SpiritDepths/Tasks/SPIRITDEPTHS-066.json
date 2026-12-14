@@ -13,10 +13,9 @@
   "description": "Source of requirements: Games/SpiritDepths/Docs/FEEL_GAP_ANALYSIS.md (verified SPD-vs-SpiritDepths feel gap analysis, item ids referenced below; its roadmap WP1-WP6). SPD (GPL) is a technique/timing reference only: never copy its code, art, sound or text; everything must be original and fit the cute spirit theme. SPD source for reference: git clone --depth 1 https://github.com/00-Evan/shattered-pixel-dungeon.git (a copy may exist at /tmp/claude-0/-home-user/cc7b3717-5b6d-5a7b-8a20-75785ad2e726/scratchpad/spd). Implement WP5 per PRESENTATION_SPECS and contract: BoardView layer stack (base, decals, creatures, front overlay, fog) with 3x3 local redraw; no baked grid lines; wall contact shadows; soft bilinear fog for visible/remembered/unknown; raised 3/4 walls with tops/overhangs and oriented doors (autotile); animated water with shores; per-region tilesets (kiln distinct from moss); decoration terrain rendering; ambient emitters; light halo tied to the light resource; creature shadow and raise. Items: world-layer-stack, world-baked-grid, world-wall-contact-shadows, world-soft-fog, world-raised-walls, world-doors, world-animated-water, world-region-tilesets, world-tile-variety-deco, world-ambient-emitters, world-light-halo, motion-shadow-raise. Keep tiles.json backward compatible until art task C.",
   "file_scope": [
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/",
-    "Games/SpiritDepths/Unity/Assets/Game/Core/Media/",
-    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Media/",
-    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/",
-    "Games/SpiritDepths/Unity/Assets/Game/Art/Resources/Art/tiles.json"
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Media/Autotile.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Media/AutotileTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/"
   ],
   "notes": [],
   "priority": "high",

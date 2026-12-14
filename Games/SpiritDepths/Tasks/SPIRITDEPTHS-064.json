@@ -16,7 +16,8 @@
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/",
     "Games/SpiritDepths/Unity/Assets/Game/Core/Media/",
-    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Media/"
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Media/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/"
   ],
   "notes": [],
   "priority": "high",

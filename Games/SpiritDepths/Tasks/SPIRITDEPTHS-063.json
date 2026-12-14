@@ -5,7 +5,7 @@
     "No SPD-derived sprite"
   ],
   "agent": "content-designer",
-  "base_commit": null,
+  "base_commit": "0e981037551cd90f38cec6d1bb774e038f7a90a4",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-060"
@@ -15,11 +15,13 @@
     "Games/SpiritDepths/Unity/Assets/Game/Art/Resources/Art/creatures.json",
     "Games/SpiritDepths/Unity/Assets/Game/Art/README.md"
   ],
-  "notes": [],
+  "notes": [
+    "Art done (85 sprites: 17 idle + 68 creature_clips, MediaValidator clean, outline test clean). Held at IN_PROGRESS: verify_core FAILS on 1 stale out-of-scope Core test ArtDataTests.DS31_NoSpriteOutsideTheRequiredList (does not allow DS-33 set ids, AD-76). Also expected PlayMode breakages whose premise is 'shipped art has no clips': CreatureClipTests.P17_AC02, HpBarFaintTests.P17_TheCastFallbackOutline, ImpactTests.P08_AC02_TheLungeCurve. Needs a test-update task before REVIEW."
+  ],
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-063",
   "title": "아트 콘텐츠 A: 정령 애니메이션 세트(대기·달리기·공격·시전·기절)와 그림자",
   "verification": [

@@ -17,14 +17,15 @@
     "PRESENTATION_SPECS.md 작성: P-01~P-66(WP1~WP6b, QW 표시), §9 효과음(49개 Core 이벤트 전부 + 카탈로그 81개 id), §10 음악 8곡, §11 오리지널 그림 방향·콘텐츠 목록, 부록 A 94개 항목 대응, §14.2 다른 문서 영향",
     "정정: 효과음 카탈로그 id는 78개",
     "review: CHANGES_REQUESTED — 6 high (defeat/victory skip, P-57 tags, 055 text slots, title tip, busy delay, eave geometry), 16 medium; see Reports/review/SPIRITDEPTHS-056.md",
-    "Fix round 1: review CHANGES_REQUESTED (Reports/review/SPIRITDEPTHS-056.md R-1..R-6 high, medium and low items); 055 final docs merged into this worktree — reconcile PRESENTATION_SPECS with them (055 is the authority for rules and texts); add the attack-target marker shape (055 F-028); key rebinding adopted, right-click action menu rejected (info panel '클릭하면' line)."
+    "Fix round 1: review CHANGES_REQUESTED (Reports/review/SPIRITDEPTHS-056.md R-1..R-6 high, medium and low items); 055 final docs merged into this worktree — reconcile PRESENTATION_SPECS with them (055 is the authority for rules and texts); add the attack-target marker shape (055 F-028); key rebinding adopted, right-click action menu rejected (info panel '클릭하면' line).",
+    "수정 1회차: 리뷰 R-1~R-6, M-1~M-16, 낮음 항목 전부 반영. 055(F-027~F-029, R-031, CONTENT §16) 기준으로 맞춤, P-58을 '클릭하면' 줄로 교체, P-67 키 설정 화면 추가, §0.4 ShotTour 장면 표, §1.10 논리 시계"
   ],
   "priority": "high",
   "result": {
     "review": "fail"
   },
   "retry_count": 1,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-056",
   "title": "느낌 개편 기획 B: 연출 명세서 PRESENTATION_SPECS.md",
   "verification": [

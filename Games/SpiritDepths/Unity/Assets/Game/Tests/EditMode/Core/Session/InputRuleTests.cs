@@ -589,8 +589,11 @@ namespace SpiritDepths.Tests.Session
             Assert.AreEqual(0, Of<AutoStoppedEvent>(r.Events).Count);
         }
 
+        /// <summary>F-028 AC-25, Core part (the stop). The Runtime clause "이어 가기 자리에 Approach(흙강아지)가 들어간다" is
+        /// PlayMode <c>Qa059InputRuleRuntimeTests.F028_AC25_AnApproachStoppedByCondition2IsStoredAndRResendsIt</c>
+        /// (CODING_CONVENTION §2 C-01 — QA 059, review 059 W-1 (d)).</summary>
         [Test]
-        public void F028_AC25_AWildNextToTheHeroFromTheStartStopsAfterTheFirstStep()
+        public void F028_AC25_Part_AWildNextToTheHeroFromTheStartStopsAfterTheFirstStep()
         {
             ScenarioBuilder b = ApproachSetup(out PutSpec pup);
             b.Put("frostcap", 1, Side.Wild, 2, 1).Ai(WildAiState.Sleeping).Next(100);

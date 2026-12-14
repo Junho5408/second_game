@@ -670,10 +670,11 @@ namespace SpiritDepths.Tests.PlayMode.Board
 
             app.ProcessFrame(InputFrame.Key(GameKey.Space), 0f);   // a wait → its playback (wilds asleep: a short clip at most)
             app.ProcessFrame(InputFrame.Key(GameKey.D), 0f);      // something in the playback to wait behind
-            bool playing = app.IsPlaying;
+            Assert.IsTrue(app.IsPlaying, "premise: a playback runs (QA 059 — review 059 W-6: the playback half always runs)");
+            Assert.IsFalse(app.Services.Player.InputReady, "premise: not the input-ready moment");
             Assert.IsTrue(r.SubmitRaw(RawInput.OfAction(KeyAction.NextTarget)), "applied during a playback too");
             Assert.AreEqual(a.Id, r.Target.Id, "at once (wrapped to A)");
-            if (playing) Assert.IsFalse(r.Buffer.HasValue && r.Buffer.Value.Kind == RawKind.Action && r.Buffer.Value.Action == KeyAction.NextTarget,
+            Assert.IsFalse(r.Buffer.HasValue && r.Buffer.Value.Kind == RawKind.Action && r.Buffer.Value.Action == KeyAction.NextTarget,
                 "never buffered");
             Drive(app);
             Assert.AreEqual(a.Id, r.Target.Id);

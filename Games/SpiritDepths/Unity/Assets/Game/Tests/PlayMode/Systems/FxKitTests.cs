@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using SpiritDepths.Core.Session;
+using SpiritDepths.Core.Testing;
 using SpiritDepths.Runtime.Fx;
 using SpiritDepths.Runtime.Systems;
 
@@ -211,8 +212,14 @@ namespace SpiritDepths.Tests.PlayMode.Systems
         {
             GameApp app = AppRig.Boot();
             AppServices s = app.Services;
-            GameSession running = s.Host?.Session;   // review 058 W-1r: a session the boot started (temporary entry) keeps its state
-            string before = running?.Fingerprint();
+            // review 058 W-1r / QA 059 (review 059 W-7): a running session keeps its state. The boot ends on the title with no
+            // session, so a run is attached first and the rules-unchanged check always runs.
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(5, 5);
+            b.Hero("sparknut", 1, 1, 1);
+            GameSession running = AppRig.Attach(app, b);
+            Assert.IsNotNull(s.Host?.Session, "premise: a session runs");
+            string before = running.Fingerprint();
             KeyMap keys = KeyMap.Default().Assign(KeyAction.Log, 0, GameKey.K);
             Settings x = Settings.Default
                 .WithBasics(30, 40, true, false)
@@ -226,7 +233,7 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             Assert.IsFalse(s.Router.HoldToWalk);
             Assert.AreEqual(1, s.Camera.ZoomOffset);
             Assert.AreEqual(GameKey.K, s.Keys.Get(KeyAction.Log, 0));
-            if (running != null) Assert.AreEqual(before, running.Fingerprint(), "applying settings changed no rule state");
+            Assert.AreEqual(before, running.Fingerprint(), "applying settings changed no rule state");
         }
     }
 }

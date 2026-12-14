@@ -195,6 +195,10 @@ namespace SpiritDepths.Runtime.Gameplay
                     break;
                 case MapRevealedEvent _:
                     Flash?.Flash(MapBlue, MapFlashPeak, MapFlashFade);
+                    _board.OnMapRevealed();   // 066 P-42: the cells it reveals keep the map fog until seen
+                    break;
+                case LightChangedEvent light:
+                    _board.SetLightBand(light.Band);   // 066 P-48: the halo changes when the light event plays
                     break;
                 case ItemPlacedEvent ip when ip.Reason != PlaceReason.Thrown && w != null:
                     _board.BeginDrop(ip.Cell, _board.ItemSprite(w, ip.ItemId));

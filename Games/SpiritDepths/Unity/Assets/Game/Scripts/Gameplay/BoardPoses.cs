@@ -19,7 +19,8 @@ namespace SpiritDepths.Runtime.Gameplay
     /// <item>"creature_clips_all" (073, P-17 AC-05 / 063 AC-2 for every picture): see <see cref="PrepareCreatureClipsAll"/>.</item>
     /// </list>
     /// <item>"tall_grass" (064, P-37 AC-03): see <see cref="PrepareTallGrass"/>.</item>
-    /// 066 adds its scenes here. The real save store is never touched.
+    /// <item>"floor3", "floor7" (066, P-43 AC-05 / P-45 AC-02): see <see cref="PrepareFloor"/>.</item>
+    /// The real save store is never touched.
     /// </summary>
     internal static class BoardPoses
     {
@@ -30,6 +31,16 @@ namespace SpiritDepths.Runtime.Gameplay
 
         /// <summary>064: the hero on a tall-grass cell, an ally on the floor cell beside it (P-37 AC-03).</summary>
         public const string TallGrass = "tall_grass";
+
+        /// <summary>066: the seeded start rooms of floor 3 (moss) and floor 7 (kiln) — walls, fog and region tiles (P-43 AC-05, P-45 AC-02).</summary>
+        public const string Floor3 = "floor3", Floor7 = "floor7";
+
+        /// <summary>"floor3" / "floor7": the run seed and starter, and the seconds the scene runs after the arrival (§0.4: 1.0 s after the card).</summary>
+        public const uint FloorSeed = 7;
+
+        public const string FloorStarter = "sparknut";
+
+        public const float FloorSettleSeconds = 1.0f;
 
         /// <summary>"tall_grass": the hero's cell (tall grass) and the ally's (floor) in the 9×5 known room.</summary>
         public const int GrassHeroX = 4, GrassHeroY = 2, GrassAllyX = 5, GrassAllyY = 2;
@@ -53,6 +64,9 @@ namespace SpiritDepths.Runtime.Gameplay
             s.ShotPoses.Add(new ShotPose(CreatureClips, PrepareCreatureClips) { HoldsClips = true });
             s.ShotPoses.Add(new ShotPose(CreatureClipsAll, PrepareCreatureClipsAll) { HoldsClips = true });
             s.ShotPoses.Add(new ShotPose(TallGrass, PrepareTallGrass));   // no held clips: the tour's FinishAll changes nothing
+            // 066: no held clips, no stage — the tour's FinishAll and fade wait change nothing (the ambient particles live on)
+            s.ShotPoses.Add(new ShotPose(Floor3, app => PrepareFloor(app, 3)));
+            s.ShotPoses.Add(new ShotPose(Floor7, app => PrepareFloor(app, 7)));
         }
 
         /// <summary>
@@ -71,6 +85,23 @@ namespace SpiritDepths.Runtime.Gameplay
             b.Put("sparknut", 5, Side.Ally, GrassAllyX, GrassAllyY);
             app.AttachHost(GameHost.Attach(b.Build(), new MemorySaveStore()));
             app.Services.Player.FinishAll();
+            app.Services.Ui.Refresh();
+        }
+
+        /// <summary>
+        /// "floor3" / "floor7" (066, §0.4): a real run (seed <see cref="FloorSeed"/>, starter 불씨톨) walked down to the floor, attached on a
+        /// memory store; its arrival plays out and the board runs <see cref="FloorSettleSeconds"/> more (60 frames of 1/60 s — the halo,
+        /// water and ambient particles move) — the start room with its raised walls, fog and region tiles (floor 3 moss, floor 7 kiln).
+        /// </summary>
+        private static void PrepareFloor(GameApp app, int floor)
+        {
+            ContentDb db = app.Services.Content;
+            if (db == null) return;
+            GameSession run = ScenarioBuilder.FromNewRun(db, FloorSeed, FloorStarter, floor).Build();
+            app.AttachHost(GameHost.Attach(run, new MemorySaveStore()));
+            app.Services.Player.FinishAll();
+            const int frames = 60;
+            for (int i = 0; i < frames; i++) app.ProcessFrame(InputFrame.None, FloorSettleSeconds / frames);
             app.Services.Ui.Refresh();
         }
 

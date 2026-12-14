@@ -581,9 +581,9 @@ namespace SpiritDepths.Tests.PlayMode.Board
                     if (r == 1 && !sawOne)
                     {
                         sawOne = true;
-                        Color32[] px = rig.Board.ComposeRegion(new RectInt(3 * 16, -17, 2, 1));   // cell (3,1): its top-left ap and the next
+                        Color32[] px = rig.Board.ComposeRegion(new RectInt(3 * 16, -17, 2, 1), BoardLayers.Fog);   // cell (3,1): its top-left ap and the next
                         Assert.IsTrue(px[0].r == light.r && px[0].g == light.g && px[0].b == light.b, "the ring is drawn on the board");
-                        px = rig.Board.ComposeRegion(new RectInt(3 * 16 + 1, -18, 1, 1));
+                        px = rig.Board.ComposeRegion(new RectInt(3 * 16 + 1, -18, 1, 1), BoardLayers.Fog);
                         Assert.IsFalse(px[0].r == light.r && px[0].g == light.g && px[0].b == light.b, "1 ap wide: not inside");
                     }
                     if (r == 2) sawTwo = true;
@@ -629,12 +629,13 @@ namespace SpiritDepths.Tests.PlayMode.Board
             rig.AssertRulesUnchanged();
         }
 
-        /// <summary>Pixels of exactly <paramref name="c"/> in the 20×20 ap around a creature's picture (particles cleared first).</summary>
+        /// <summary>Pixels of exactly <paramref name="c"/> in the 20×20 ap around a creature's picture (particles cleared first), under the
+        /// P-48 light above the fog.</summary>
         private static int OutlinePixels(FxRig rig, int id, Color32 c)
         {
             rig.Board.Particles.Clear();
-            Vector2 centre = rig.Board.SpriteCenter(id);
-            Color32[] px = rig.Board.ComposeRegion(new RectInt(Mathf.RoundToInt(centre.x * 16f) - 10, Mathf.RoundToInt(centre.y * 16f) - 10, 20, 20));
+            Vector2 centre = rig.Board.SpriteCenter(id) + new Vector2(0f, rig.Board.LiftOf(id) / 16f);   // P-49 lift (066)
+            Color32[] px = rig.Board.ComposeRegion(new RectInt(Mathf.RoundToInt(centre.x * 16f) - 10, Mathf.RoundToInt(centre.y * 16f) - 10, 20, 20), BoardLayers.Fog);
             int n = 0;
             foreach (Color32 p in px)
             {

@@ -314,12 +314,13 @@ namespace SpiritDepths.Tests.PlayMode.Board
         /// <summary>How far (ap) the drawn picture may be off its rest rectangle: the flinch and lunge offsets (P-08).</summary>
         private const int Slack = 2;
 
-        /// <summary>The creature's rest picture rectangle (16×16 ap, centred on <see cref="BoardView.SpriteCenter"/>) grown by
+        /// <summary>The creature's rest picture rectangle (16×16 ap, centred on <see cref="BoardView.SpriteCenter"/> + its P-49 lift) grown by
         /// <see cref="Slack"/> on every side.</summary>
         private static RectInt PictureArea(BoardView b, int id)
         {
             Vector2 c = b.SpriteCenter(id);
-            return new RectInt(Mathf.RoundToInt(c.x * 16f) - 8 - Slack, Mathf.RoundToInt(c.y * 16f) - 8 - Slack, 16 + 2 * Slack, 16 + 2 * Slack);
+            float lift = b.LiftOf(id);   // P-49: the picture rests 3 ap above its cell's bottom-aligned place
+            return new RectInt(Mathf.RoundToInt(c.x * 16f) - 8 - Slack, Mathf.RoundToInt(c.y * 16f + lift) - 8 - Slack, 16 + 2 * Slack, 16 + 2 * Slack);
         }
 
         /// <summary>
@@ -336,7 +337,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(16, w, "premise: a 16×16 creature");
             Assert.AreEqual(16, h);
             RectInt area = PictureArea(rig.Board, id);
-            Color32[] px = rig.Board.ComposeRegion(area);
+            Color32[] px = rig.Board.ComposeRegion(area, BoardLayers.Fog);   // under the P-48 light above the fog (066)
             for (int oy = 0; oy <= 2 * Slack; oy++)
             {
                 for (int ox = 0; ox <= 2 * Slack; ox++)
@@ -465,7 +466,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(kind, v.Kind);
             Assert.AreEqual(1, v.SizeAp, "1 ap wide");
             Assert.AreEqual(2, v.HeightAp, "2 ap tall");
-            Color32[] px = rig.Board.ComposeRegion(new RectInt(2 * 16, -2 * 16, 16, 16));
+            Color32[] px = rig.Board.ComposeRegion(new RectInt(2 * 16, -2 * 16, 16, 16), BoardLayers.Fog);   // under the P-48 light (066)
             var hits = new List<int>();
             for (int i = 0; i < px.Length; i++)
             {

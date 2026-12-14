@@ -423,10 +423,12 @@ namespace SpiritDepths.Tests.PlayMode.Board
         }
 
         /// <summary>
-        /// P-37 AC-01: the creature on a tall grass cell is hidden by the front leaves in the cell's bottom 5 ap rows (the composed pixels
-        /// equal an empty tall grass cell at the same sway frame there — the fallback leaves are the tile's bottom rows) and rows 5–15
-        /// carry no leaf pixel (the composition equals the same board with the front-leaf renderers switched off); the ally on the floor
-        /// cell beside it is not hidden. Clip-less art: the fallback leaves whatever 069 ships.
+        /// P-37 AC-01: the creature on a tall grass cell is hidden by the front leaves in the cell's bottom 8 ap rows — with the P-49
+        /// 3 ap lift these are the picture's rows 0–4 ("가리는 줄", 064 review W-7: <see cref="BoardView.FrontLeafRows"/> = 8) — (the
+        /// composed pixels equal an empty tall grass cell at the same sway frame there — the fallback leaves are the tile's bottom rows)
+        /// and cell rows 8–15 carry no leaf pixel (the composition equals the same board with the front-leaf renderers switched off); the
+        /// ally on the floor cell beside it is not hidden. Clip-less art: the fallback leaves whatever 069 ships. Composed under the P-48
+        /// light (its halo is a radial gradient around the hero, so two cells differ above the fog).
         /// </summary>
         [Test]
         public void P37_AC01_FrontLeavesHideTheFeet()
@@ -443,7 +445,9 @@ namespace SpiritDepths.Tests.PlayMode.Board
             FxRig rig = FxRig.Start(Scenario, clipLessArt: true);
             foreach (string palette in new[] { "moss", "kiln" })
                 Assert.IsFalse(rig.App.Services.Sprites.Has(SpriteKeys.Tile(palette, "grass_front_0")), "premise: the fallback leaves");
-            const int covered = 5;   // P-37 "가리는 줄": rows 0–4
+            const int covered = 8;   // P-37 "가리는 줄": picture rows 0–4 = cell rows 3–7 with the P-49 lift; the leaves span cell rows 0–7
+            Assert.AreEqual(covered, BoardView.FrontLeafRows, "premise: the leaves are the cell's bottom 8 ap (064 review W-7)");
+            Assert.AreEqual(3f, rig.Board.LiftOf(rig.Session.World.Hero.Id), 1e-4f, "premise: the P-49 3 ap lift");
             var heroCell = new Pos(3, 3);
             Pos empty = new Pos(3, 1);
             for (int i = 0; i < 200 && rig.Board.FrontLeafFrame(heroCell) != rig.Board.FrontLeafFrame(empty); i++) rig.Frame(0.01f);
@@ -456,7 +460,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 for (int x = 0; x < 16; x++)
                     Assert.AreEqual(plain[y * 16 + x], withHero[y * 16 + x], "covered at ap (" + x + ", " + y + ")");
             }
-            // the same frame without the leaves: rows 0–4 show the feet, rows 5–15 are the same pixels (no leaf pixel above row 4)
+            // the same frame without the leaves: cell rows 0–7 show the feet, rows 8–15 are the same pixels (no leaf pixel above row 7)
             var leaves = new List<SpriteRenderer>();
             foreach (SpriteRenderer r in rig.Board.Root.GetComponentsInChildren<SpriteRenderer>(false))
             {
@@ -471,7 +475,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             {
                 if (!noLeaves[i].Equals(withHero[i])) feet++;
             }
-            Assert.Greater(feet, 0, "premise: the leaves hide some of the body in rows 0–4");
+            Assert.Greater(feet, 0, "premise: the leaves hide some of the body in cell rows 0–7");
             int above = 0;
             for (int y = covered; y < 16; y++)
             {
@@ -493,7 +497,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.Greater(allyFeet, 0, "the ally's feet show");
         }
 
-        private static Color32[] Cell(FxRig rig, Pos p) => rig.Board.ComposeRegion(new RectInt(p.X * 16, -(p.Y + 1) * 16, 16, 16));
+        private static Color32[] Cell(FxRig rig, Pos p) => rig.Board.ComposeRegion(new RectInt(p.X * 16, -(p.Y + 1) * 16, 16, 16), BoardLayers.Fog);
 
         /// <summary>P-37 AC-02: the front leaves change frame every 0.60 s, and two neighbouring grass cells change at different times.</summary>
         [Test]

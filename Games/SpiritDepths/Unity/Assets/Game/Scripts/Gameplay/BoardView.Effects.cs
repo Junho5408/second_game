@@ -130,11 +130,15 @@ namespace SpiritDepths.Runtime.Gameplay
             return TopOf(a);
         }
 
-        private static Vector2 TopOf(Actor a)
+        /// <summary>The picture's top centre in board space: its position, half its height and (066, P-49) its lift.</summary>
+        private static Vector2 TopOf(Actor a) => new Vector2(a.Pos.x, a.Pos.y + a.LiftNow) + LocalTop(a);
+
+        /// <summary>The picture's top above the actor's own origin (children of the actor: bars, dots — the lift is in the transform).</summary>
+        private static Vector2 LocalTop(Actor a)
         {
             Sprite s = a.BaseSprite != null ? a.BaseSprite : a.Renderer.sprite;
             float half = s != null ? s.rect.height / s.pixelsPerUnit / 2f : 0.5f;
-            return new Vector2(a.Pos.x, a.Pos.y + half);
+            return new Vector2(0f, half);
         }
 
         /// <summary>The P-17 clip a shown creature plays now ("idle" when none); not shown → null.</summary>
@@ -727,7 +731,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 a.BarLost = BarPart(a, "HpLost", BoardLayers.Front - 2);
                 a.BarFill = BarPart(a, "HpFill", BoardLayers.Front - 1);
             }
-            Vector2 top = TopOf(a) - (Vector2)a.Pos;   // local: the picture's top above the actor's origin
+            Vector2 top = LocalTop(a);   // local: the picture's top above the actor's origin
             float y = top.y + (BarGapAp + v.HeightAp / 2f) / CellPixels;
             float left = -v.WidthAp / 2f / CellPixels;
             PlaceBar(a.BarBack, left, 0, v.WidthAp, v.HeightAp, y, FxColors.BarBack);
@@ -809,7 +813,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 Id = creatureId,
                 Go = go,
                 Renderer = r,
-                Start = a.Pos,
+                Start = a.Pos + new Vector3(0f, a.LiftNow, 0f),   // 066: where the lifted picture is (P-49)
                 Fresh = true,
                 MoteColour = ElementLight(a.ElementId),
             };
@@ -1036,7 +1040,14 @@ namespace SpiritDepths.Runtime.Gameplay
         /// order, sampled at each ap centre (nearest texel, flipX, renderer colour, alpha blend). Pixels are left-bottom first, row
         /// major (index = y × width + x); ap (x, y) is world (x / 16, y / 16), so the board's rows are negative y.
         /// </summary>
-        public Color32[] ComposeRegion(RectInt apRect)
+        public Color32[] ComposeRegion(RectInt apRect) => ComposeRegion(apRect, int.MaxValue);
+
+        /// <summary>
+        /// 066: <see cref="ComposeRegion(RectInt)"/> of the renderers whose sorting order is at most <paramref name="throughOrder"/> —
+        /// e.g. <see cref="BoardLayers.Fog"/>: the board under the P-48 light (halos above the fog) and the cursor marks, so a test can
+        /// read an effect's own colour next to the hero.
+        /// </summary>
+        public Color32[] ComposeRegion(RectInt apRect, int throughOrder)
         {
             int w = Math.Max(0, apRect.width), h = Math.Max(0, apRect.height);
             var outPx = new Color32[w * h];
@@ -1045,7 +1056,7 @@ namespace SpiritDepths.Runtime.Gameplay
             var list = new List<SpriteRenderer>();
             foreach (SpriteRenderer r in all)
             {
-                if (r != null && r.enabled && r.sprite != null && r.gameObject.activeInHierarchy) list.Add(r);
+                if (r != null && r.enabled && r.sprite != null && r.gameObject.activeInHierarchy && r.sortingOrder <= throughOrder) list.Add(r);
             }
             // Stable: sorting order, then hierarchy order.
             var order = new List<KeyValuePair<int, SpriteRenderer>>();
@@ -1053,6 +1064,9 @@ namespace SpiritDepths.Runtime.Gameplay
             order.Sort((x, y) =>
             {
                 int c = x.Value.sortingOrder.CompareTo(y.Value.sortingOrder);
+                if (c != 0) return c;
+                // 066 (P-49): the same order sorts by depth — the farther (larger z) first, as the camera draws it
+                c = y.Value.transform.position.z.CompareTo(x.Value.transform.position.z);
                 return c != 0 ? c : x.Key.CompareTo(y.Key);
             });
             var cache = new Dictionary<Sprite, uint[]>();
@@ -1075,6 +1089,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 float ppu = s.pixelsPerUnit > 0f ? s.pixelsPerUnit : SpriteBank.PixelsPerUnit;
                 Vector2 pivot = s.pivot;
                 Color tint = r.color;
+                bool bilinear = s.texture != null && s.texture.filterMode != FilterMode.Point;   // 066: the soft fog (P-42)
                 for (int y = 0; y < h; y++)
                 {
                     float wy = (apRect.y + y + 0.5f) / CellPixels;
@@ -1088,7 +1103,7 @@ namespace SpiritDepths.Runtime.Gameplay
                         if (r.flipX) u = sw - u;
                         if (u < 0f || u >= sw) continue;
                         int tx = (int)Math.Floor(u);
-                        Color32 src = SpriteBank.Unpack(px[(sh - 1 - ty) * sw + tx]);
+                        Color32 src = bilinear ? Bilinear(px, sw, sh, u, v) : SpriteBank.Unpack(px[(sh - 1 - ty) * sw + tx]);
                         float a = src.a / 255f * tint.a;
                         if (a <= 0f) continue;
                         int i = y * w + x;
@@ -1105,6 +1120,22 @@ namespace SpiritDepths.Runtime.Gameplay
                 }
             }
             return outPx;
+        }
+
+        /// <summary>Bilinear sample (texel centres at +0.5, clamped edges) of top-row-first RGBA at sprite pixel (u, v), v up.</summary>
+        private static Color32 Bilinear(uint[] px, int w, int h, float u, float v)
+        {
+            float fx = u - 0.5f, fy = v - 0.5f;
+            int x0 = (int)Math.Floor(fx), y0 = (int)Math.Floor(fy);
+            float tx = fx - x0, ty = fy - y0;
+            Color32 Texel(int x, int y)
+            {
+                x = Mathf.Clamp(x, 0, w - 1);
+                y = Mathf.Clamp(y, 0, h - 1);
+                return SpriteBank.Unpack(px[(h - 1 - y) * w + x]);
+            }
+            Color32 a = Color32.Lerp(Texel(x0, y0), Texel(x0 + 1, y0), tx), b = Color32.Lerp(Texel(x0, y0 + 1), Texel(x0 + 1, y0 + 1), tx);
+            return Color32.Lerp(a, b, ty);
         }
 
         // ------------------------------------------------------------------ types

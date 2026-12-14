@@ -6,7 +6,7 @@
     "064 review W-7: BoardView.FrontLeafRows = 5 is a stopgap. When 066 adds the P-49 3 ap actor lift, FrontLeafRows becomes 8 (front leaves cover the bottom 8 rows of the grass tile), and the P-37 AC-01 test is updated to the new row bound. BoardView.ShowGrid property and its AppSettings.Apply step already exist (064 F-1); 066 only draws the grid (P-40) and must not change their signatures."
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "bc94d3be68ddb5f3110f980541c1f7aafa89b284",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-064"
@@ -18,11 +18,20 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Media/AutotileTests.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/"
   ],
-  "notes": [],
+  "notes": [
+    "Commit 4a0b58f. verify_core PASS 3592/3592; PlayMode stand-in harness 625 pass / 0 fail / 4 skip (baseline 589/0/4); break-the-fix evidence for P-39/40/41/42/43/44/46/47/48/49 key tests. Unity items need CI.",
+    "review: CHANGES_REQUESTED (Reports/review/SPIRITDEPTHS-066.md) — R-1..R-9 required; E-1..E-4 need Orchestrator decisions",
+    "fix round 1: R-1..R-9, W-1..W-6; rulings E-1 alpha halo kept, E-3 per-row front cover, E-4 unknown below = wall (DECISIONS)",
+    "fix round 1: R-1..R-9, E-4, W-1..W-6 fixed with tests; verify_core PASS 3592/3592; stand-in harness 636/0/4; break-the-fix 17 mutations all fail the new tests",
+    "review round 2: APPROVED_WITH_WARNINGS (R-1..R-9, E-4, W-1..W-6 resolved; W2-1 leaves pop at end of north move into grass, W2-2 water frame width) — Unity CI needed"
+  ],
   "priority": "high",
-  "result": {},
-  "retry_count": 0,
-  "status": "ASSIGNED",
+  "result": {
+    "core-tests": "pass",
+    "review": "pass"
+  },
+  "retry_count": 1,
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-066",
   "title": "연출 WP5: 보드 비주얼 개편(레이어 분리·격자선 제거·벽 그림자·소프트 포그·3/4 솟은 벽·문·흐르는 물·지역 타일셋·장식·주변 입자·빛 헤일로)",
   "verification": [

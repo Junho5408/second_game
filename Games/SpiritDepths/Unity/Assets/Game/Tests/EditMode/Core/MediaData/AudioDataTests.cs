@@ -133,6 +133,9 @@ namespace SpiritDepths.Tests.MediaData
 
         private const int C5 = 72;
 
+        /// <summary>P38_EverySoundHasADecayingTail: the last 10 % of a sound peaks at most at this share of its overall peak.</summary>
+        private const double TailPeakLimit = 0.5;
+
         /// <summary>Rendered loops by track id (see <see cref="Loop"/>), dropped after the fixture (~45 MB for all 8 tracks).</summary>
         private static readonly Dictionary<string, float[]> Loops = new Dictionary<string, float[]>(StringComparer.Ordinal);
 
@@ -184,16 +187,45 @@ namespace SpiritDepths.Tests.MediaData
             }
         }
 
-        /// <summary>§9.3 "not a short beep — a decaying tail (exponential decay envelope, …, a short echo if needed)": every sound has
-        /// an exponential decay on at least one layer or an echo.</summary>
+        /// <summary>
+        /// §9.3 "not a short beep — a decaying tail (exponential decay envelope, low-passed noise, a short echo if needed)". Two checks
+        /// per sound (review 072 F-1):
+        /// <list type="number">
+        /// <item>Structural — the sound ends in a tail: unless it has an echo, the loudest (largest gain, every one on a tie) of the
+        /// layers that end at the latest layer end (±1e-9 s) carries one of the §9.3 tail means, an exponential decay
+        /// (Decay &gt; 0) or low-passed noise. Not "every last-ending layer": 061's sfx_cast_earth ends on its loud decaying
+        /// low-passed noise together with two quieter plain 60/64 Hz sines; sfx_status_burn and sfx_boss_roar end on low-passed
+        /// noise without a decay.</item>
+        /// <item>Rendered — the sound dies away: the peak of the last 10 % of <see cref="Synth.Render"/> samples is at most
+        /// <see cref="TailPeakLimit"/> × the overall peak. Calibration (061 data after its fix round 1): worst sound sfx_cast_fire at
+        /// 0.162, limit 0.5; the old flat sfx_alarm (commit dd60fe6) was 0.708.</item>
+        /// </list>
+        /// </summary>
         [Test]
         public void P38_EverySoundHasADecayingTail()
         {
             foreach (SoundRecipe r in Audio.Sounds)
             {
-                bool decays = r.Echo != null;
-                foreach (SoundLayer l in r.Layers) decays |= l.Decay > 0;
-                Assert.IsTrue(decays, r.Id + ": a layer decay or an echo");
+                if (r.Echo == null)
+                {
+                    double end = 0, loudest = 0;
+                    foreach (SoundLayer l in r.Layers) end = Math.Max(end, l.Start + l.Length);
+                    foreach (SoundLayer l in r.Layers)
+                    {
+                        if (Math.Abs(l.Start + l.Length - end) <= 1e-9) loudest = Math.Max(loudest, l.Gain);
+                    }
+                    foreach (SoundLayer l in r.Layers)
+                    {
+                        if (Math.Abs(l.Start + l.Length - end) > 1e-9 || l.Gain < loudest) continue;
+                        Assert.IsTrue(l.Decay > 0 || (l.Wave == Waveform.Noise && l.Lowpass > 0),
+                            r.Id + ": no echo, so the loudest last-ending layer must decay (or be low-passed noise)");
+                    }
+                }
+                float[] pcm = Synth.Render(r);
+                int from = pcm.Length - pcm.Length / 10;
+                double last = 0;
+                for (int i = from; i < pcm.Length; i++) last = Math.Max(last, Math.Abs(pcm[i]));
+                Assert.LessOrEqual(last, TailPeakLimit * Peak(pcm), r.Id + ": peak of the last 10 % vs the overall peak");
             }
         }
 
@@ -273,10 +305,12 @@ namespace SpiritDepths.Tests.MediaData
             Assert.IsTrue(HasSweep(click, Waveform.Square, 1200, 1200), "sfx_ui_click: 1200 Hz square");
         }
 
-        /// <summary>P-66 AC-01: the 8 track ids of the P-66 table and nothing else (the old single region tracks bgm_moss / bgm_kiln
-        /// are now playlists); every region / boss music id of the content resolves; the validator's plan is the same table.</summary>
+        /// <summary>P-66 AC-01 part 1 (ids): the 8 track ids of the P-66 table and nothing else (the old single region tracks
+        /// bgm_moss / bgm_kiln are now playlists); every region / boss music id of the content resolves; the validator's plan is the
+        /// same table. Part 2 — per-track tempo, length (bars × beats × 60 / bpm) and the validator's length ranges — is
+        /// <see cref="P66_AC01_Part_TempoLengthLevel"/>.</summary>
         [Test]
-        public void P66_AC01_ThePlannedTracksAndNothingElse()
+        public void P66_AC01_Part_PlannedTracks()
         {
             var ids = new List<string>();
             foreach (MusicTrack t in Audio.Tracks) ids.Add(t.Id);
@@ -294,9 +328,10 @@ namespace SpiritDepths.Tests.MediaData
         }
 
         /// <summary>
-        /// P-66 AC-01 per track: the table's tempo and length (bars × beats × 60 / bpm) ranges, music level 0.35..0.45 (P-66 mix), the
-        /// validator's length range equals the table, and the exact 061 values (bpm, bars, 4/4, voices) with the loop sample count
-        /// worked out by hand: round(bars × 4 × 60 / bpm × 22050).
+        /// P-66 AC-01 part 2 (per track): the table's tempo and length (bars × beats × 60 / bpm) ranges, music level 0.35..0.45 (P-66
+        /// mix), the validator's length range equals the table, and the exact 061 values (bpm, bars, 4/4, voices) with the loop sample
+        /// count worked out by hand: round(bars × 4 × 60 / bpm × 22050). Part 1 — the 8 ids are there, nothing else, and the content's
+        /// music ids resolve — is <see cref="P66_AC01_Part_PlannedTracks"/>.
         /// </summary>
         [TestCase("bgm_title", 84, 84, 60, 90, 84, 30, 5, 1890000)]
         [TestCase("bgm_moss_a", 88, 92, 60, 90, 90, 28, 5, 1646400)]
@@ -306,7 +341,7 @@ namespace SpiritDepths.Tests.MediaData
         [TestCase("bgm_boss", 132, 140, 40, 60, 140, 32, 6, 1209600)]
         [TestCase("bgm_boss_finale", 150, 150, 40, 60, 150, 32, 7, 1128960)]
         [TestCase("bgm_victory", 76, 76, 20, 30, 76, 8, 5, 557053)]
-        public void P66_AC01_TrackTempoLengthAndLevel(string id, int bpmMin, int bpmMax, int secondsMin, int secondsMax, int bpm, int bars,
+        public void P66_AC01_Part_TempoLengthLevel(string id, int bpmMin, int bpmMax, int secondsMin, int secondsMax, int bpm, int bars,
             int voices, int samples)
         {
             MusicTrack t = Track(id);

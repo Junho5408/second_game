@@ -4,6 +4,7 @@ using NUnit.Framework;
 using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Media;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Testing;
@@ -432,12 +433,18 @@ namespace SpiritDepths.Tests.PlayMode.Board
         }
 
         /// <summary>P-15 AC-05: a creature with a two-frame picture (no faint clip) is drawn 75 % high at 0.15 s (16 → 12 ap for a
-        /// full-height picture: rows dropped, bottom fixed), 50 % at 0.25 s.</summary>
+        /// full-height picture: rows dropped, bottom fixed), 50 % at 0.25 s. 073 (review 063): runs on the clip-less shipped art
+        /// (<see cref="ShippedArt.ClipLess"/>) with a premise that the fainting clodpup has no faint picture — 063's faint clips
+        /// shrink to the same heights, so on the shipped art this test would pass without the generated squash.</summary>
         [Test]
         public void P15_AC05_TheGeneratedSquash()
         {
-            FxRig rig = FxRig.Start(Kill);
+            FxRig rig = FxRig.Start(Kill, clipLessArt: true);
+            Assert.IsTrue(rig.App.Services.Sprites.Library.TryGet("creature_clodpup", out PixelSprite idle), "premise: the clodpup picture");
+            Assert.AreEqual(2, idle.Frames.Count, "premise: a two-frame picture");
+            Assert.IsFalse(rig.App.Services.Sprites.Library.TryGet("creature_clodpup_faint", out _), "premise: no faint clip");
             PlayToFaint(rig, out int id, out _);
+            Assert.AreEqual("creature_clodpup", rig.Board.ShownPictureKey(id), "premise: the fainting creature is the clodpup");
             int full = rig.Board.DrawnHeightAp(id);
             Assert.Greater(full, 0, "premise: a readable picture");
             float t = rig.Player.ClipTime;

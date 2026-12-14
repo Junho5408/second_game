@@ -4,6 +4,8 @@ using NUnit.Framework;
 using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Json;
+using SpiritDepths.Core.Media;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Testing;
@@ -447,12 +449,82 @@ namespace SpiritDepths.Tests.PlayMode.Board
             return AppRig.Attach(app, b);
         }
 
+        /// <summary>
+        /// The shipped art with the P-06 <b>default idle</b> (073, review 063): every creature picture loses its "fps" and "seq"
+        /// (two frames → steps [0, 0, 0, 1] at 2 fps, IC-20a), and the DS-33 clip ids are dropped as in <see cref="ShippedArt.ClipLess"/>.
+        /// The shipped 063 idles have their own fps and seq (P-17 table), so P-06's default-idle ACs need this art whatever the data has.
+        /// </summary>
+        private static PixelArtLibrary DefaultIdleArt(ContentDb db)
+        {
+            var pictures = new HashSet<string>(StringComparer.Ordinal);
+            foreach (SpeciesDef sp in db.SpeciesList)
+            {
+                pictures.Add(SpriteKeys.Creature(sp.Id));
+                pictures.Add(SpriteKeys.CreaturePhase2(sp.Id));
+            }
+            var drop = new HashSet<string>(StringComparer.Ordinal);
+            foreach (MediaSet set in MediaValidator.Sets(db))
+            {
+                foreach (string id in set.Ids) drop.Add(id);
+            }
+            var files = new List<KeyValuePair<string, string>>();
+            foreach (string name in SpriteBank.ArtFiles)
+            {
+                var asset = Resources.Load<TextAsset>(SpriteBank.ResourcesFolder + name);
+                if (asset == null) continue;
+                JsonValue root = JsonReader.Parse(asset.text);
+                var members = new List<KeyValuePair<string, JsonValue>>();
+                foreach (KeyValuePair<string, JsonValue> m in root.Members)
+                {
+                    if (m.Key != "sprites")
+                    {
+                        members.Add(m);
+                        continue;
+                    }
+                    var kept = new List<JsonValue>();
+                    foreach (JsonValue sprite in m.Value.Items)
+                    {
+                        string id = sprite["id"].AsString;
+                        if (drop.Contains(id)) continue;
+                        if (!pictures.Contains(id))
+                        {
+                            kept.Add(sprite);
+                            continue;
+                        }
+                        var fields = new List<KeyValuePair<string, JsonValue>>();
+                        foreach (KeyValuePair<string, JsonValue> f in sprite.Members)
+                        {
+                            if (f.Key != "fps" && f.Key != "seq") fields.Add(f);
+                        }
+                        kept.Add(JsonValue.MakeObject(fields));
+                    }
+                    members.Add(new KeyValuePair<string, JsonValue>(m.Key, JsonValue.MakeArray(kept)));
+                }
+                files.Add(new KeyValuePair<string, string>(name + ".json", JsonWriter.Write(JsonValue.MakeObject(members))));
+            }
+            return PixelArtLibrary.ParseNamed(files);
+        }
+
+        /// <summary>An app booted (boot fade settled) with <see cref="DefaultIdleArt"/>.</summary>
+        private static GameApp BootDefaultIdle()
+        {
+            GameApp probe = AppRig.Boot();
+            PixelArtLibrary art = DefaultIdleArt(AppRig.Db(probe));
+            GameApp.Shutdown();
+            AppOptions options = AppOptions.ForTests();
+            options.Art = art;
+            GameApp app = GameApp.Boot(options);
+            AppRig.Settle(app);
+            return app;
+        }
+
         /// <summary>P-06 AC-01 + AC-02: ids 1 and 2 never change idle frame on the same frame over 4 s (240 frames at 60 fps), and
-        /// frame 1 is shown 0.5 s (±1 frame) of each 2.0 s cycle.</summary>
+        /// frame 1 is shown 0.5 s (±1 frame) of each 2.0 s cycle. Both ACs are about the default idle: 073 runs the test on
+        /// <see cref="DefaultIdleArt"/> with a premise that both pictures are two frames without fps/seq (cycle 2.0 s).</summary>
         [Test]
         public void P06_AC01_AC02_IdleClocksAreOutOfPhase()
         {
-            GameApp app = AppRig.Boot();
+            GameApp app = BootDefaultIdle();
             GameSession s = IdleRoom(app, 2);
             string before = s.Fingerprint();
             var ids = new List<int>();
@@ -460,6 +532,16 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(2, ids.Count);
             BoardView board = app.Services.Board;
             app.ProcessFrame(InputFrame.None, 0f);
+            foreach (int id in ids)
+            {
+                string key = board.ShownPictureKey(id);
+                Assert.IsNotNull(key, "premise: #" + id + " is shown");
+                Assert.IsTrue(app.Services.Sprites.Library.TryGet(key, out PixelSprite idle), "premise: " + key + " has a picture");
+                Assert.AreEqual(2, idle.Frames.Count, "premise: " + key + " has two frames");
+                Assert.AreEqual(0, idle.Fps, "premise: " + key + " has no fps (default 2)");
+                Assert.IsNull(idle.Sequence, "premise: " + key + " has no seq (default [0, 0, 0, 1])");
+                Assert.AreEqual(2.0f, board.IdleCycle(id), 1e-4f, "premise: the default idle cycle (#" + id + ")");
+            }
             int[] last = { board.IdleFrame(ids[0]), board.IdleFrame(ids[1]) };
             int[] oneFrames = new int[2];
             for (int f = 0; f < 240; f++)

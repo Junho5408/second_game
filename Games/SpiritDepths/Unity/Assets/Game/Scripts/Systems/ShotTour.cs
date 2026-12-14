@@ -180,17 +180,31 @@ namespace SpiritDepths.Runtime.Systems
         private void Prepare(ShotPose pose, Entry entry)
         {
             if (_app == null) throw new InvalidOperationException("the app is gone");
-            pose.Prepare?.Invoke(_app);
+            entry.state = PreparePose(_app, pose);
+        }
+
+        /// <summary>
+        /// The tour's set-up of one scene before its waiting frames (073: public so tests check what the shot shows): Prepare →
+        /// unless <see cref="ShotPose.KeepsStage"/>, let a screen fade finish (≤ <see cref="SettleFrames"/>) → one empty frame →
+        /// FinishAll unless the scene keeps its stage or <see cref="ShotPose.HoldsClips"/> → UI refresh. Returns
+        /// <see cref="GameApp.DescribeState"/>.
+        /// </summary>
+        public static string PreparePose(GameApp app, ShotPose pose)
+        {
+            if (app == null || app.Services == null) throw new InvalidOperationException("the app is gone");
+            if (pose == null) throw new ArgumentNullException(nameof(pose));
+            pose.Prepare?.Invoke(app);
             if (!pose.KeepsStage)
             {
                 // P-01: a screen change fades; let it finish (at most 3 s of 1/60 s frames) so the shot shows the new screen.
-                for (int i = 0; i < SettleFrames && _app.Services.Fader != null && (_app.Services.Fader.Busy || _app.Services.Fader.Alpha > 0f); i++)
-                    _app.ProcessFrame(InputFrame.None, 1f / 60f);
+                for (int i = 0; i < SettleFrames && app.Services.Fader != null && (app.Services.Fader.Busy || app.Services.Fader.Alpha > 0f); i++)
+                    app.ProcessFrame(InputFrame.None, 1f / 60f);
             }
-            _app.ProcessFrame(InputFrame.Empty, 0f);
-            if (!pose.KeepsStage) _app.Services.Player?.FinishAll();
-            _app.Services.Ui.Refresh();
-            entry.state = _app.DescribeState();
+            app.ProcessFrame(InputFrame.Empty, 0f);
+            // FinishAll ends creature clips too (BoardView.EndMotionEffects), so a clip-holding scene skips it (073).
+            if (!pose.KeepsStage && !pose.HoldsClips) app.Services.Player?.FinishAll();
+            app.Services.Ui.Refresh();
+            return app.DescribeState();
         }
 
         private string Capture(string name)

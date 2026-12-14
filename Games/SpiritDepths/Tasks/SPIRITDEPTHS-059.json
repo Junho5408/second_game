@@ -6,7 +6,8 @@
     "F-016 AC-17: Rest reject text is exactly \"적이 깨어 있거나 바로 옆에 있어서 쉴 수 없다.\" (Core/Session/Texts.cs) and every RejectReason text is at most 27 characters (Core test)",
     "Review 057 N-2: NextTarget from the danger tag/SubmitRaw is applied immediately per IC-21d 3h (never buffered, never a no-op when input is ready); test",
     "Review 057 N-3: 059 asserts F-028 AC-21..26 and P-57 via underlying state only (Router.Target / AttackTarget, Resume.Pending, NoticeBoard text, CameraRig.Looking via Tab, board target marker) — tag visibility/click parts belong to 067, the zoom-step-3 half of P-57 AC-02 to 068",
-    "Review 057 N-8: Notices are cleared inside OnSubmitted (so the WindowContext.Submit path — e.g. item use from the bag — also clears stale lines); on a 3d StopAuto during AutoPhase the running auto command is passed as issued so an Interrupted stop is stored in ResumeSlot (F-028 AC-23(a)); tests"
+    "Review 057 N-8: Notices are cleared inside OnSubmitted (so the WindowContext.Submit path — e.g. item use from the bag — also clears stale lines); on a 3d StopAuto during AutoPhase the running auto command is passed as issued so an Interrupted stop is stored in ResumeSlot (F-028 AC-23(a)); tests",
+    "Review 058 W-1r: the 7 remaining ClipTests (P02_AC04, P03_AC02, P04_AC03, P05_AC03, P05_AC04, P06_AC01_AC02, P06_AC03), ScreenFadeTests and session-running FxKit tests end with the CODING_CONVENTION §4 rules-unchanged check (AssertRulesUnchanged / Fingerprint before = after)"
   ],
   "agent": "developer",
   "base_commit": null,

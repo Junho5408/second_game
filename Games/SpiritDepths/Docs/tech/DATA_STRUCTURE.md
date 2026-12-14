@@ -599,6 +599,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 
 - `notes`: 공백으로 나눈 토큰 `<음이름><옥타브>/<박>`(음이름 A~G, `#`·`b` 가능, 옥타브 1~7) 또는 쉼표 `R/<박>`. 박은 0.25의 배수. 목소리마다 박 합 = `bars × beatsPerBar`. 한 바퀴 ≤ 32초.
 - 필수 ID: 효과음 11 — `sfx_move`, `sfx_hit`, `sfx_hit_strong`, `sfx_miss`, `sfx_reject`, `sfx_level_up`, `sfx_evolve`, `sfx_recruit_ok`, `sfx_recruit_fail`, `sfx_item`, `sfx_stairs`. 배경음 3 — `bgm_moss`, `bgm_kiln`, `bgm_boss`. 미확인 아이템 종류에 따라 다른 소리를 쓰지 않는다(§14).
+- **계약 동기화 13**: 효과음의 꼬리 규칙·`sfx_alarm` 읽기·"계산" 음량·보스 기절 피치·`decay: 0` 거부는 DS-34 "효과음 데이터 규칙".
 - **계약 동기화 12**: 소리 길이 ≤ 1.5 → **3.5초**, 한 바퀴 ≤ 32 → **120초**, 새 필드 `decay`·`lowpass`·`echo`·`pitch`·`vibrato`·`playlists`, 필수 목록(레거시 11 또는 카탈로그 78, 곡 또는 곡 목록) — DS-34가 위 표·목록보다 우선한다.
 - 합성 방식(AD-12): 실행 중 `Synth`(Core `Media`, 22,050 Hz 모노, 잡음은 고정 시드 PCG32) → Runtime `AudioClip`. 외부 음원·바이너리 소리 파일 없음.
 
@@ -667,8 +668,8 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 ```
 | 필드 | 규칙 |
 |---|---|
-| `decay` (층) | 지수 감쇠 시간 상수 τ초 0.01..3.0 — t = 층 시작부터 초, t ≥ attack에서 진폭 × e^(−(t − attack)/τ) (IC-20c와 같은 식) |
-| `lowpass` (층) | 한 극 저역 통과 차단 Hz 50..8000 |
+| `decay` (층) | 지수 감쇠 시간 상수 τ초 0.01..3.0 — t = 층 시작부터 초, t ≥ attack에서 진폭 × e^(−(t − attack)/τ) (IC-20c와 같은 식). **감쇠 없음 = 키를 빼기** — `"decay": 0`은 범위 밖이라 읽기 오류(`AudioLibrary.MinDecay` 0.01, 리뷰 072 계약 메모). 목소리 `decay`는 0..3이라 0이 "끔" |
+| `lowpass` (층) | 한 극 저역 통과 차단 Hz 50..8000(없음 = 키를 빼기 — 0은 읽기 오류) |
 | `echo` (소리) | `delay` 0.04..0.20초, `taps` 1..3, `feedback` 0..0.6 |
 | `pitch` (소리) | [최소, 최대] 0.5..2.0, 최소 ≤ 최대 — 재생마다 흔들림(PRESENTATION §9.3 "피치" 열, "—" = 쓰지 않음) |
 | 길이 | 층 끝(start + length)의 최대 + delay × taps ≤ **3.5초**(`MaxSoundSeconds`, 1.5 → 3.5) |
@@ -690,3 +691,10 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 - 효과음: `LegacySounds` 11개(DS-32 지금 목록)가 모두 있거나, `SfxCatalogue` = PRESENTATION §9.3 표의 **78개**(표 순서: `sfx_step` … `sfx_ui_toast`)가 모두 있어야 한다. 카탈로그를 다 채우면 옛 `sfx_move`·`sfx_item`은 지워도 된다(이름 바꿈 → `sfx_step`·`sfx_pickup`). 061 전에는 Runtime이 없는 카탈로그 id를 레거시 소리로 대체한다(`SoundBoard.Resolve`).
 - 음악: `RequiredMusic(content)`(지역 `music`·`bossMusic` — 곡 또는 곡 목록). 계획 세트 = `MusicPlan` 7곡(`bgm_title`, `bgm_moss_a`, `bgm_moss_b`, `bgm_kiln_a`, `bgm_kiln_b`, `bgm_boss_finale`, `bgm_victory`) + `MusicPlaylists` 2개(`bgm_moss`·`bgm_kiln`) — 모두 있거나 모두 없음(지금 있는 `bgm_boss`는 세트 판정에서 뺌). 계획이 완전하면 길이 검사(마디 × 박 × 60 / bpm)를 그 7곡과 `bgm_boss`에: `bgm_title`·지역 4곡 60~90초, `bgm_boss`·`bgm_boss_finale` 40~60초, `bgm_victory` 20~30초(P-66 AC-01). 계획 전에는 지금 `bgm_moss`·`bgm_kiln`(곡)이 그대로 쓰인다.
 - 미확인 아이템 종류에 따라 다른 소리를 쓰지 않는다(그대로, CONTENT §14).
+
+**효과음 데이터 규칙(계약 동기화 13 — PRESENTATION §9.3·§14.1 35, 리뷰 061 계약 메모·072, 061 데이터·072 시험 [본선])**:
+- **꼬리 규칙**(P-38 AC-05, Core 데이터 시험 `AudioDataTests.P38_EverySoundHasADecayingTail` — 072): 카탈로그의 모든 효과음마다 (1) **렌더 전체**(`Synth` 결과, 에코 꼬리 포함, N 샘플)의 마지막 floor(N/10) 샘플(인덱스 N − floor(N/10) … N − 1)의 절댓값 최댓값 ≤ 렌더 전체 절댓값 최댓값 × 0.5. (2) 에코가 없는 소리: 층의 끝 = `start + length`(데이터 값, 초), 가장 늦은 끝과 1e-9초 안으로 같은 층들 가운데 **데이터 `gain`이 가장 큰 층**(같으면 그 층 모두)이 `decay` > 0이거나 로우패스 잡음(`wave: "noise"`이고 `lowpass` 있음)이다 — 렌더 최댓값이 아니라 데이터 gain으로 비교한다(잡음이 잦아드는 꼬리 허용: 땅 시전·그을음·보스 포효). 에코가 있는 소리는 (1)만. 새 소리·고친 소리는 두 조건을 지킨다(데이터 시험이 잡음). 알려진 한계(리뷰 072 W-1, 선택 보강): 꼬리 앞에서 끝나는 감쇠 없는 삑과 아주 작은 감쇠 층을 붙인 억지 레시피는 두 조건을 통과한다 — 리뷰가 소리 표의 묘사로 본다.
+- **`sfx_alarm`**(§9.3 "4 Hz, 2번" — 읽기 (a), 061 판정): 0.25초 음 4개 = 높은 음 → 낮은 음 한 쌍을 2번(B5 → F#5 × 2). 음마다 아래로 살짝 미끄러지며 감쇠하고 마지막 음은 사라진다. 길이 1.00초, 음량 0.50, `pitch` 없음.
+- **"계산" 음량 소리**(`sfx_hurt_warn`, `sfx_hurt_critical` — §9.3 음량 열 "계산"): 레시피 `volume` = **1.0**. 재생 음량 = `SfxCue.VolumeScale`(P-12 식: `sfx_hurt_warn` = 0.4 + 2s, `sfx_hurt_critical` = min(1, 0.6 + s) — `SfxTable`이 계산) × (SfxVolume/100)²(IC-21f `SoundBoard` 곡선). 곧 P-12 식의 값이 이 소리의 음량 자리다. 다른 소리는 레시피 `volume` × 큐 배율(보통 1) × 곡선.
+- **보스 기절 피치 0.70은 데이터가 아니다**: `sfx_faint` 레시피의 `pitch`는 16 ap 종의 흔들림 [0.95, 1.10]이고, 보스 기절은 Runtime이 재생 요청에 고정 피치를 넣는다(`SfxCue.Pitch` = `SfxTable.BossFaintPitch` 0.70 — 고정 피치가 있으면 레시피 흔들림을 쓰지 않음, IC-21f). 데이터에 보스용 소리 id를 따로 두지 않는다.
+- 이 규칙은 데이터 형식을 바꾸지 않는다(필드·범위·필수 목록은 위 그대로). 소리 데이터 작업의 리뷰는 위 넷을 확인한다.

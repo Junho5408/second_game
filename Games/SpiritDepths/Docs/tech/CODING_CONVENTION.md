@@ -141,6 +141,8 @@
   - `Cursor.SetCursor`를 부르는 곳은 `CursorSprites` 하나(067). `UnityEngine.Cursor`와 이름이 겹치는 Runtime 타입을 만들지 않는다.
   - 곡 합성(`Synth.RenderLoop`)은 `SoundBoard.Prewarm`의 정해진 시점에서만 부른다(AD-84). 시험은 짧은 `AudioLibrary`를 `SoundBoard` 생성자에 넣어 합성 시간을 줄인다.
   - 보드 안전 영역·UI 배율은 `UiZoom` 함수만 쓴다(`UiLayout`에 같은 식을 다시 쓰지 않음, AD-79).
+  - **ShotTour 장면 작성(계약 동기화 13 — 062 `KeepsStage`, 073 `HoldsClips`, IC-21j)**: `ShotPoses`에 장면을 더하는 작업은 그 장면이 **찍힐 때까지 상태를 유지**하게 깃발을 고른다. 무대(카드·패배·승리)의 중간 시각을 찍으면 `KeepsStage = true`. 생물 클립을 `BoardView.HoldCreatureClip`으로 멈춰 두면 `HoldsClips = true`이고, 그 `Prepare`는 클립을 멈추기 **전에** `app.Services.Player.FinishAll()`을 스스로 부른다(투어는 `HoldsClips` 장면에서 `FinishAll`을 하지 않으며, 하면 멈춘 클립이 대기 그림으로 돌아감 — 073이 고친 버그). 그 밖 장면은 깃발 없이(투어가 페이드를 기다리고 `FinishAll`로 끝 상태를 만듦). 장면 시험은 투어와 같은 준비 길 `ShotTour.PreparePose(app, pose)`로 찍힐 상태를 단언한다. `Prepare`는 Core `Testing`을 써도 되는 유일한 Runtime 자리다(§1.2).
+  - **시간 배율과 연출 시계(리뷰 062 W-10)**: `FxSettings.TimeScale`(시험 전용)은 `EventPlayer`·무대 시계(`Transitions.Advance`)·`FxTime`에만 곱한다. `ScreenFader`·`ScreenFlash`·`Banner`·`BoardView.Tick`·`SoundBoard.Tick`은 원시 dt — 새 연출 부품은 어느 쪽인지 IC-21 머리 목록에 적고 그 목록을 따른다.
 
 ## 4. PlayMode 시험 (`Assets/Game/Tests/PlayMode/`)
 
@@ -152,7 +154,9 @@
 - **`CursorMode`를 쓰는 시험(리뷰 017 W4-2)**: §3 별칭 규칙을 따른다. 지금 `using UnityEngine;` 없이 `CursorMode`를 쓰는 `Windows/CursorTests.cs`·`KeyTests.cs`·`BagWindowTests.cs`·`PartyWindowTests.cs`는 그대로 컴파일되지만, `using UnityEngine;`을 더하는 작업은 같은 커밋에 `using CursorMode = SpiritDepths.Runtime.UI.CursorMode;`를 더한다(미리 더해 두어도 된다). dotnet은 PlayMode 시험을 컴파일하지 않으므로 이 실수는 Unity CI에서만 드러난다.
 
 - **픽셀 단언(계약 동기화 12, PRESENTATION §0.1 [Play], AD-78)**: CI의 Unity 시험은 그래픽 장치가 없을 수 있다. 그래서 그림 픽셀을 보는 [Play] AC는 **CPU 합성**으로 확인한다 — 그리는 코드가 쓰는 것과 같은 텍스처 픽셀·층 순서·위치로 그 영역을 `Color32[]`로 합치는 시험용 공개 함수(예 `BoardView.ComposeRegion(RectInt cellsOrAp)`, `NineSlice.Compose(…)`, `UiRoot`는 사각형·색만). `Camera.Render`/`ReadPixels`를 쓰려면 `SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null`일 때만이고, 장치가 없으면 같은 시험이 CPU 합성으로 단언한다(`Assert.Ignore`로 넘기지 않는다). 소리·음악 시간은 `SoundBoard.Clock`·`Requests`·`MusicDirector`의 논리 값으로 단언한다(§1.10).
-- **연출 시간 단언**: `ProcessFrame(InputFrame.None, dt)`를 고정 dt(보통 1/60)로 돌려 그 시각의 상태를 본다. 허용 오차는 ±1/60초(PRESENTATION §0.1). 시간 배율이 필요하면 `FxSettings.TimeScale`(시험 전용)을 쓴다.
+- **연출 시간 단언**: `ProcessFrame(InputFrame.None, dt)`를 고정 dt(보통 1/60)로 돌려 그 시각의 상태를 본다. 허용 오차는 ±1/60초(PRESENTATION §0.1). 시간 배율이 필요하면 `FxSettings.TimeScale`(시험 전용)을 쓴다. 단, `TimeScale`은 페이더·화면 번쩍임·배너·보드 시계·소리 시계를 빠르게 하지 않는다(§3 "시간 배율과 연출 시계") — 페이드를 지나야 하는 시험은 그 길이만큼 원시 dt로 프레임을 돌린다.
+- **곡 합성은 시험에서 기본으로 꺼져 있다(062, 계약 동기화 13)**: `AppOptions.ForTests(store)`는 `MusicSynthesis = false`다(`SoundBoard.SynthesizeMusic` — 60~120초 곡 하나의 합성이 0.1~0.4초라 모든 시험이 Boot·층 이동마다 기다리지 않게). 음악의 **논리 값**(`MusicDirector`의 곡·f·d·예약, `SoundBoard.Requests`)은 합성 여부와 상관없이 같으므로 음악 시점·페이드 시험은 그대로 단언한다. 실제 합성·`Prewarm`·`LateRenders`·`PrewarmStalled`·`AudioClip` 재생을 보는 시험만 `MusicSynthesis = true`로 켠다(선례 `Screens/Wp3Rig.cs`의 `synthesize` 인자). 합성을 켤 때는 `AppOptions.Audio`에 짧은 `AudioLibrary`를 넣어 시간을 줄인다(§3 곡 합성 규칙).
+- **ShotTour 장면 시험**: 새 장면은 §3 "ShotTour 장면 작성"대로 깃발을 고르고, 시험은 `ShotTour.PreparePose(app, pose)`(투어와 같은 준비 길 — 073 공개)를 부른 뒤 찍힐 상태(예: 멈춘 클립의 `BoardView.CurrentClip`, 카드의 `Transitions.CardTime`)를 단언한다. `Prepare`만 불러서 단언하지 않는다(투어의 `FinishAll`을 빼먹어 073 버그를 놓침).
 - **연출이 규칙을 바꾸지 않음**: 연출 관련 PlayMode 시험은 끝에 `Session.Fingerprint()`(또는 시각·위치)를 연출 없는 같은 명령열의 결과와 비교하는 단언을 하나 둔다(F-024 AC-06 원칙).
 
 ## 5. 콘텐츠 자료 (content-designer)

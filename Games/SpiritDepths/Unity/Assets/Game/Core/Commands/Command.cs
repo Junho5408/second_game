@@ -18,10 +18,11 @@ namespace SpiritDepths.Core.Commands
 
         private Command(CommandKind kind, Dir dir = Dir.N, int slot = Unused, Pos? cell = null, int bagSlot = Unused,
             TargetRef target = default, int creatureId = Unused, PartyMode mode = PartyMode.Follow, ChoiceRef choice = default,
-            bool pickup = false)
+            bool pickup = false, bool thenDescend = false)
         {
             Kind = kind;
             Pickup = pickup;
+            ThenDescend = thenDescend;
             Dir = dir;
             Slot = slot;
             Cell = cell;
@@ -49,7 +50,7 @@ namespace SpiritDepths.Core.Commands
         /// <summary>UseItem.</summary>
         public TargetRef Target { get; }
 
-        /// <summary>Equip/Unequip (party member), Focus (wild), Release (ally), LearnChoice (party member).</summary>
+        /// <summary>Equip/Unequip (party member), Focus (wild), Release (ally), LearnChoice (party member), Approach (wild).</summary>
         public int CreatureId { get; }
 
         /// <summary>SetPartyMode.</summary>
@@ -59,11 +60,18 @@ namespace SpiritDepths.Core.Commands
         public ChoiceRef Choice { get; }
 
         /// <summary>
-        /// Move only (IC-19a, AD-81): the player's move input also picks up the entered cell (R-031 ① — the session behaviour is
-        /// SPIRITDEPTHS-059; until then <c>Move(d, true)</c> plays exactly like <c>Move(d)</c>). False for every other kind and for
-        /// <see cref="Move(Dir)"/>.
+        /// Move only (IC-19a): the player's move input also picks up the entered cell (R-031 ①): when the hero entered a cell, the
+        /// session picks up there at the hero's next command request if the R-031 ① conditions (a)–(d) hold. False for every other
+        /// kind and for <see cref="Move(Dir)"/>.
         /// </summary>
         public bool Pickup { get; }
+
+        /// <summary>
+        /// Travel only (IC-19a): a stairs click (R-031 ②) — on arrival (after the arrival pick-up) the session descends when the
+        /// cell is the down stairs, no wild is in party vision, the run goes on and no choice is pending; already on those stairs →
+        /// Descend at once. False for every other kind and for <see cref="Travel(Pos)"/>.
+        /// </summary>
+        public bool ThenDescend { get; }
 
         /// <summary>= <c>Move(d, false)</c>: the meaning bots, tests and windows always used.</summary>
         public static Command Move(Dir d) => new Command(CommandKind.Move, dir: d);
@@ -96,7 +104,14 @@ namespace SpiritDepths.Core.Commands
 
         public static Command Descend() => new Command(CommandKind.Descend);
 
+        /// <summary>= <c>Travel(cell, false)</c>.</summary>
         public static Command Travel(Pos cell) => new Command(CommandKind.Travel, cell: cell);
+
+        /// <summary>The stairs click (F-028 click rule 4): <paramref name="thenDescend"/> = descend on arrival (R-031 ②).</summary>
+        public static Command Travel(Pos cell, bool thenDescend) => new Command(CommandKind.Travel, cell: cell, thenDescend: thenDescend);
+
+        /// <summary>Walk to a wild and attack it once (R-031 ③). <see cref="CreatureId"/> = <paramref name="wildId"/>.</summary>
+        public static Command Approach(int wildId) => new Command(CommandKind.Approach, creatureId: wildId);
 
         public static Command SetPartyMode(PartyMode m) => new Command(CommandKind.SetPartyMode, mode: m);
 
@@ -109,7 +124,8 @@ namespace SpiritDepths.Core.Commands
 
         /// <summary>
         /// Log / failure message form: "Move(E)", "Move(E,pickup)" (IC-19a — only when <see cref="Pickup"/>), "UseMove(1)", "UseMove(1,(4,2))", "UseItem(3,#5)", "Throw(3,(4,2))",
-        /// "Equip(3,#1)", "Travel((4,2))", "SetPartyMode(Fight)", "LearnChoice(#1,0)", "Wait()".
+        /// "Equip(3,#1)", "Travel((4,2))", "Travel((4,2),descend)" (only when <see cref="ThenDescend"/>), "Approach(#7)",
+        /// "SetPartyMode(Fight)", "LearnChoice(#1,0)", "Wait()".
         /// </summary>
         public override string ToString()
         {
@@ -132,9 +148,10 @@ namespace SpiritDepths.Core.Commands
                 case CommandKind.Unequip:
                 case CommandKind.Focus:
                 case CommandKind.Release:
+                case CommandKind.Approach:
                     return Kind + "(#" + I(CreatureId) + ")";
                 case CommandKind.Travel:
-                    return "Travel(" + Cell + ")";
+                    return ThenDescend ? "Travel(" + Cell + ",descend)" : "Travel(" + Cell + ")";
                 case CommandKind.SetPartyMode:
                     return "SetPartyMode(" + Mode + ")";
                 case CommandKind.LearnChoice:

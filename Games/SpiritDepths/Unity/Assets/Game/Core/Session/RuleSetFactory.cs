@@ -12,7 +12,7 @@ namespace SpiritDepths.Core.Session
     /// </summary>
     public static partial class RuleSetFactory
     {
-        /// <summary>CreateBare → session install (Move/Wait/Rest/Descend/Travel handlers, FallbackFloorBuilder, terrain stat
+        /// <summary>CreateBare → session install (Move/Wait/Rest/Descend/Travel/Approach handlers, FallbackFloorBuilder, terrain stat
         /// source, marker "session") → every module install in the order below → Freeze.</summary>
         public static RuleSet CreateDefault()
         {
@@ -53,6 +53,7 @@ namespace SpiritDepths.Core.Session
             r.CommandHandlers[CommandKind.Rest] = new RestHandler();
             r.CommandHandlers[CommandKind.Descend] = new DescendHandler();
             r.CommandHandlers[CommandKind.Travel] = new TravelHandler();
+            r.CommandHandlers[CommandKind.Approach] = new ApproachHandler();   // SPIRITDEPTHS-059 (IC-19c 3)
             r.Floors = new FallbackFloorBuilder();
             r.StatSources.Add(new TerrainStatSource());
         }

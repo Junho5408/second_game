@@ -39,7 +39,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             WindowContext ctx = WinRig.Ctx(app);
 
             // Moves (F-024 table rewritten by F-027 5 / IC-21d): every direction key steps and comes back. The diagonals are the
-            // numpad only — Q (approach, 059), E (examine), C (unbound) and Z (rest) no longer move.
+            // numpad only — Q (approach, 059 — checked at the end), E (examine), C (unbound) and Z (rest) no longer move.
             (GameKey key, GameKey back)[] pairs =
             {
                 (GameKey.Up, GameKey.Down), (GameKey.W, GameKey.S), (GameKey.Num8, GameKey.Num2), (GameKey.Left, GameKey.Right),
@@ -53,7 +53,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
                 WinRig.Key(app, p.back);
                 Assert.AreEqual(start, hero.Pos, p.back + " moves back");
             }
-            foreach (GameKey k in new[] { GameKey.Q, GameKey.C })
+            foreach (GameKey k in new[] { GameKey.C })
             {
                 Pos start = hero.Pos;
                 int issued = AppRig.Commands(app);
@@ -128,6 +128,25 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.AreEqual(new Pos(5, 4), hero.Pos);
             WinRig.Key(app, GameKey.Enter);
             Assert.AreEqual(2, s.World.Floor.Number, "Enter on the stairs → Descend");
+
+            // Q (rewritten by 059 — was "Q no longer moves"): Q = 다가가 공격 on the attack target (F-028); no visible wild → nothing.
+            var qb = new ScenarioBuilder(AppRig.Db(app));
+            qb.RoomKnown(9, 3);
+            qb.Hero("sparknut", 1, 1, 2);
+            PutSpec far = qb.Put("frostcap", 1, Side.Wild, 6, 2).Ai(WildAiState.Sleeping).Next(100);
+            AppRig.Attach(app, qb);
+            WinRig.Key(app, GameKey.Q);
+            Assert.AreEqual(CommandKind.Approach, app.Services.Router.LastIssued.Kind, "Q → Approach");
+            Assert.AreEqual(far.Id, app.Services.Router.LastIssued.CreatureId);
+            var nb = new ScenarioBuilder(AppRig.Db(app));
+            nb.RoomKnown(9, 3);
+            nb.Hero("sparknut", 1, 1, 2);
+            GameSession ns = AppRig.Attach(app, nb);
+            int before = AppRig.Commands(app);
+            string fp = ns.Fingerprint();
+            WinRig.Key(app, GameKey.Q);
+            Assert.AreEqual(before, AppRig.Commands(app), "no attack target → Q sends nothing");
+            Assert.AreEqual(fp, ns.Fingerprint());
         }
 
         /// <summary>Review 017 R-6 (rewritten — the rest key is Z since F-027 5): with no wild in sight and a hurt hero, Z starts

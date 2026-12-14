@@ -21,5 +21,8 @@ namespace SpiritDepths.Core.Commands
         Focus,
         Release,
         LearnChoice,
+
+        /// <summary>Walk to a visible wild and attack it once (R-031 ③, IC-19a). Appended last: earlier values are unchanged.</summary>
+        Approach,
     }
 }

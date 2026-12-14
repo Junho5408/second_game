@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Rules.Movement;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Util;
@@ -25,9 +26,14 @@ namespace SpiritDepths.Runtime.Gameplay
     /// (062: Banner.EndNow) → a pending choice gets only its choice window, else the pressed key's window; g. zoom (068) and h. next
     /// target (059) are not commands; i. command input (key actions, board clicks, the walker's first direction): run now when
     /// <c>Player.InputReady</c>, else buffer (last wins); a non-direction press stops hold-walk.</para>
-    /// <para><b>Execute</b> (step 3i, step 5 and <see cref="SubmitRaw"/>): skills → <c>CursorWindow.TrySkill</c>, focus →
-    /// <c>Focus(LastHeroTargetId)</c> at once (058; 059 swaps in the attack target), otherwise <see cref="InputMapper.Resolve"/> → <c>GameHost.Submit</c> → <see cref="OnSubmitted"/> → the
-    /// player. A quiet rejection (F-027 4) is not played (no reason line, no sound) and the hero bumps (P-04).</para>
+    /// <para><b>Execute</b> (step 3i, step 5 and <see cref="SubmitRaw"/>): skills → <c>CursorWindow.TrySkill(slot, Target.Id)</c>, focus →
+    /// <c>Focus(Target.Id ?? LastHeroTargetId)</c> at once (F-009 AC-15, F-028 "조준·집중과 같은 대상"), resume (R) → the
+    /// <see cref="Resume"/> slot's command again (its rejection is never quiet), next target → <see cref="NextTargetNow"/>, otherwise
+    /// <see cref="InputMapper.Resolve"/> (with the attack target for Q) → <c>Notices.Clear</c> · <c>Resume.OnIssued</c> →
+    /// <c>GameHost.Submit</c> → <see cref="OnSubmitted"/> → the player. A quiet rejection (F-027 4) is not played (no reason line, no
+    /// sound) and the hero bumps (P-04).</para>
+    /// <para><b>Step 3h</b> (059): the NextTarget action is not a command and never buffered — <see cref="NextTargetNow"/> at once
+    /// (<see cref="SubmitRaw"/> the same, review 057 N-2).</para>
     /// </summary>
     public sealed class InputRouter
     {
@@ -37,6 +43,8 @@ namespace SpiritDepths.Runtime.Gameplay
         private GameSession _session;
         private StepResult _walkStep;
         private Pos _walkHeroBefore;
+        private Pos? _heroPos;
+        private bool _resumeSend;
 
         public InputRouter(AppServices services)
         {
@@ -83,6 +91,16 @@ namespace SpiritDepths.Runtime.Gameplay
 
         /// <summary>The last command sent to Core through <see cref="OnSubmitted"/> (tests: which command went out); none → null.</summary>
         public Command LastIssued { get; private set; }
+
+        /// <summary>F-028 attack target (059): refreshed every frame (GameApp step 6) and before Q / skills / F4.</summary>
+        public AttackTarget Target { get; } = new AttackTarget();
+
+        /// <summary>F-028 resume slot (059): what R sends again.</summary>
+        public ResumeSlot Resume { get; } = new ResumeSlot();
+
+        /// <summary>The Travel / Approach / Rest whose automatic action runs now (null when none). StopAuto paths pass it to
+        /// <see cref="OnSubmitted"/> as the issued command (review 057 N-8) — that is the stop of the running command, not a new one.</summary>
+        public Command AutoCommand { get; private set; }
 
         private bool StageBlocks
         {
@@ -172,7 +190,16 @@ namespace SpiritDepths.Runtime.Gameplay
                 return PressUse.Consumed;
             }
 
-            // g. zoom (068), h. next target (059): not commands, never buffered.
+            // g. zoom (068): not a command, never buffered.
+
+            // h. next target (059): not a command, never buffered — at once.
+            KeyMap keys = Keys;
+            if (keys.Pressed(frame, KeyAction.NextTarget))
+            {
+                Walker.Stop();
+                if (OnGameScreen && InputMapper.AcceptsGameInput(session.State)) NextTargetNow(session.World);
+                return PressUse.Free;
+            }
 
             // i. command input.
             if (!OnGameScreen || !InputMapper.AcceptsGameInput(session.State))
@@ -180,7 +207,6 @@ namespace SpiritDepths.Runtime.Gameplay
                 Walker.Stop();
                 return PressUse.Consumed;
             }
-            KeyMap keys = Keys;
             if (NonDirectionPress(frame, keys)) Walker.Stop();
             Walker.Update(frame, keys, HoldToWalk, dt);
             RawInput? raw = CommandInput(_clickToWindowsOnly ? frame.WithoutLeftRelease() : frame, keys);
@@ -196,7 +222,8 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>
         /// HUD command buttons, tags and tests (IC-21d): the same checks in the same order as step 3 — ① UiBlocked or RunEndLocked →
         /// dropped (false); ② automatic action phase → only stops it (false); ③ not accepting game input / not on the game screen →
-        /// false; ④ input ready → executed (true), else buffered (false). It stops hold-walk (not a direction key).
+        /// false; ④ the NextTarget action (danger tag) → <see cref="NextTargetNow"/> at once, never buffered (true — 3h, review 057 N-2);
+        /// ⑤ input ready → executed (true), else buffered (false). It stops hold-walk (not a direction key).
         /// </summary>
         public bool SubmitRaw(RawInput input)
         {
@@ -209,6 +236,11 @@ namespace SpiritDepths.Runtime.Gameplay
                 return false;
             }
             if (!OnGameScreen || !InputMapper.AcceptsGameInput(session.State)) return false;
+            if (input.Kind == RawKind.Action && input.Action == KeyAction.NextTarget)
+            {
+                NextTargetNow(session.World);
+                return true;
+            }
             return Submit(input, false);
         }
 
@@ -231,24 +263,122 @@ namespace SpiritDepths.Runtime.Gameplay
         }
 
         /// <summary>
-        /// Every path that sent a command to Core calls this with the result (Execute, step 5 Continue, WindowContext.Submit). 058:
-        /// the automatic action phase starts here; the drop rules get the wilds the party saw before the step. <paramref name="issued"/>
-        /// null = Continue / StopAuto.
+        /// Every path that sent a command to Core calls this with the result (Execute, step 5 Continue, StopAuto, WindowContext.Submit).
+        /// <paramref name="issued"/> = the command sent; null = Continue; <see cref="AutoCommand"/> = the stop of the running automatic
+        /// command (StopAuto — not counted as a new command, review 057 N-8).
+        /// <list type="number">
+        /// <item>058: the drop rules get the wilds the party saw before the step; the automatic action phase starts here.</item>
+        /// <item>059 notices (IC-21d "알림 줄 규칙"): the old line goes (<c>Notices.Clear</c> — so the window path clears stale lines too);
+        /// a rejected result that is not quiet shows its reason line — for a <c>Move</c> Blocked by an icebound ally the CONTENT §16.7
+        /// line instead (F-027 AC-10); a <c>Travel(…, descend)</c> that stopped as Arrived without FloorEntered, or an accepted
+        /// <c>Move</c> that put the hero on the down stairs, shows the stairs hint (no sound).</item>
+        /// <item>059: <see cref="Resume"/> stores / clears (F-028 "이어 가기"); the attack target follows the new world (forgotten on
+        /// floor arrival and run end); the camera returns to the hero (P-57, P-65).</item>
+        /// </list>
         /// </summary>
         public void OnSubmitted(Command issued, StepResult r)
         {
             if (r == null) return;
-            if (issued != null)
+            bool stopOfRunning = issued != null && AutoCommand != null && ReferenceEquals(issued, AutoCommand);
+            Command fresh = stopOfRunning ? null : issued;
+            if (fresh != null)
             {
                 CommandsIssued++;
-                LastIssued = issued;
+                LastIssued = fresh;
             }
             World w = _s.Host?.Session?.World;
             HashSet<int> before = _wildsSnapshot ?? StepAlerts.VisibleWilds(w);
             _before[r] = before;
             if (_before.Count > 64) _before.Clear();
             _wildsSnapshot = StepAlerts.VisibleWilds(w);
-            if (r.State == SessionState.AutoActive) AutoPhase = true;
+
+            // 059: the automatic command this result belongs to, then notices, resume, target and camera.
+            Command auto = fresh != null ? (StartsAutomation(fresh) ? fresh : null) : AutoCommand;
+            Pos heroBefore = _heroPos ?? (w?.Hero != null ? w.Hero.Pos : default);
+            bool floorOrEnd = HasEvent(r, EventKind.FloorEntered) || HasEvent(r, EventKind.RunEnded);
+            _s.Notices.Clear();
+            ShowNotice(fresh, auto, r, heroBefore, w);
+            Resume.OnResult(auto, fresh, r, heroBefore, w);
+            if (floorOrEnd) Target.Forget();
+            Target.Refresh(w);
+            _s.Camera?.ReturnToHero();
+
+            if (r.State == SessionState.AutoActive)
+            {
+                AutoPhase = true;
+                AutoCommand = auto;
+            }
+            else AutoCommand = null;
+            _heroPos = w?.Hero != null ? w.Hero.Pos : (Pos?)null;
+        }
+
+        /// <summary>
+        /// Step 3h / <see cref="SubmitRaw"/> / the danger tag (F-028 Tab): the next attack target at once; when its cell is not wholly
+        /// inside the board safe area the camera looks at its picture (<c>CameraRig.LookAt</c>, P-57) until the next command goes to
+        /// Core. No visible wild → nothing.
+        /// </summary>
+        public void NextTargetNow(World w)
+        {
+            if (w?.Hero == null) return;
+            Target.Next(w);
+            if (!Target.Id.HasValue) return;
+            Creature c = w.Get(Target.Id.Value);
+            CameraRig cam = _s.Camera;
+            if (c == null || cam == null || cam.CellInSafeArea(c.Pos)) return;
+            UnityEngine.Vector2 focus = _s.Board != null ? _s.Board.SpriteCenter(c.Id) : (UnityEngine.Vector2)BoardView.CellCenter(c.Pos);
+            cam.LookAt(focus);
+        }
+
+        /// <summary>The CONTENT §16.7 line for a <c>Move</c> blocked by an icebound ally (F-027 AC-10).</summary>
+        public const string IceboundAllyLine = "꽁꽁 언 동료와는 자리를 바꿀 수 없어요.";
+
+        /// <summary>The CONTENT §16.7 stairs hint before <c>Keys.Format</c> (F-028 "계단 도착 안내").</summary>
+        public const string StairsHintText = "계단이에요. {키:내려가기} 키로 내려가요.";
+
+        private void ShowNotice(Command fresh, Command auto, StepResult r, Pos heroBefore, World w)
+        {
+            if (w?.Hero == null) return;
+            if (!r.Accepted)
+            {
+                if (fresh != null && !_resumeSend && InputMapper.IsSilentReject(fresh, r.Reject, w)) return;
+                string line = fresh != null && IceboundAllyBlocks(fresh, r, w) ? IceboundAllyLine : HudTexts.RejectLine(r);
+                _s.Notices.Show(line, true);
+                return;
+            }
+            bool arrivedAtStairs = auto != null && auto.Kind == CommandKind.Travel && auto.ThenDescend &&
+                                   StoppedAs(r, AutoStopReason.Arrived) && !HasEvent(r, EventKind.FloorEntered);
+            bool steppedOnStairs = fresh != null && fresh.Kind == CommandKind.Move && w.Hero.Pos != heroBefore &&
+                                   InputMapper.OnStairs(w, w.Hero.Pos) && !HasEvent(r, EventKind.FloorEntered);
+            if (arrivedAtStairs || steppedOnStairs) _s.Notices.Show(Keys.Format(StairsHintText), false);
+        }
+
+        /// <summary>A Move rejected as Blocked whose target cell holds an icebound ally.</summary>
+        private static bool IceboundAllyBlocks(Command c, StepResult r, World w)
+        {
+            if (c.Kind != CommandKind.Move || r.Reject != RejectReason.Blocked) return false;
+            Creature there = w.CreatureAt(w.Hero.Pos.Step(c.Dir));
+            return there != null && there.Side == Side.Ally && MovementRules.IsIcebound(there);
+        }
+
+        private static bool StartsAutomation(Command c) =>
+            c.Kind == CommandKind.Travel || c.Kind == CommandKind.Approach || c.Kind == CommandKind.Rest;
+
+        private static bool HasEvent(StepResult r, EventKind kind)
+        {
+            for (int i = 0; i < r.Events.Count; i++)
+            {
+                if (r.Events[i].Kind == kind) return true;
+            }
+            return false;
+        }
+
+        private static bool StoppedAs(StepResult r, AutoStopReason reason)
+        {
+            for (int i = 0; i < r.Events.Count; i++)
+            {
+                if (r.Events[i] is AutoStoppedEvent a && a.Reason == reason) return true;
+            }
+            return false;
         }
 
         // ------------------------------------------------------------------ steps 4 and 5
@@ -264,8 +394,18 @@ namespace SpiritDepths.Runtime.Gameplay
             if (StepAlerts.DiscardsBuffer(r, before, w)) DropIfAny(BufferDrop.StopEvent);
             for (int i = 0; i < r.Events.Count; i++)
             {
-                if (r.Events[i].Kind == EventKind.FloorEntered) DropIfAny(BufferDrop.FloorArrival);
-                else if (r.Events[i].Kind == EventKind.RunEnded) DropIfAny(BufferDrop.RunEnded);
+                if (r.Events[i].Kind == EventKind.FloorEntered)
+                {
+                    DropIfAny(BufferDrop.FloorArrival);
+                    Target.Forget();
+                    _s.Notices.Clear();
+                }
+                else if (r.Events[i].Kind == EventKind.RunEnded)
+                {
+                    DropIfAny(BufferDrop.RunEnded);
+                    Target.Forget();
+                    Resume.Clear();
+                }
             }
             if (session != null && (session.State == SessionState.AwaitingLearnChoice || session.State == SessionState.AwaitingItemChoice))
                 DropIfAny(BufferDrop.ChoiceWindow);
@@ -315,13 +455,18 @@ namespace SpiritDepths.Runtime.Gameplay
             }
         }
 
-        /// <summary>Screen change (ScreenFlow): drop the buffer, stop hold-walk, finish the playback (IC-21d).</summary>
+        /// <summary>Screen change (ScreenFlow, AttachHost): drop the buffer, stop hold-walk, finish the playback (IC-21d); 059: forget
+        /// the attack target, empty the resume slot (title, continue) and clear the notice line.</summary>
         public void OnScreenChange()
         {
             Buffer.Drop(BufferDrop.ScreenChange);
             Walker.Stop();
             AutoPhase = false;
+            AutoCommand = null;
             _s.Player?.FinishAll();
+            Target.Forget();
+            Resume.Clear();
+            _s.Notices.Clear();
         }
 
         // ------------------------------------------------------------------ helpers
@@ -348,6 +493,11 @@ namespace SpiritDepths.Runtime.Gameplay
             _before.Clear();
             _walkStep = null;
             _wildsSnapshot = StepAlerts.VisibleWilds(session?.World);
+            AutoCommand = null;
+            _heroPos = session?.World?.Hero != null ? session.World.Hero.Pos : (Pos?)null;
+            Target.Forget();
+            Resume.Clear();
+            _s.Notices.Clear();
         }
 
         /// <summary>Step 3e: an open modal stops hold-walk; a window that used the input ends the frame's input handling.</summary>
@@ -370,9 +520,10 @@ namespace SpiritDepths.Runtime.Gameplay
         {
             GameSession session = _s.Host?.Session;
             if (session == null || session.State != SessionState.AutoActive) return;
+            Command running = AutoCommand;
             _s.Host.StopAuto();
             StepResult r = session.LastResult;
-            OnSubmitted(null, r);
+            OnSubmitted(running, r);   // review 057 N-8: the running command, so an Interrupted stop is stored in Resume
             _s.Player.Enqueue(r);
         }
 
@@ -472,23 +623,45 @@ namespace SpiritDepths.Runtime.Gameplay
                     case KeyAction.Skill3:
                     {
                         int slot = action - KeyAction.Skill1 + 1;
-                        if (cursor != null) cursor.TrySkill(slot, null);
+                        Target.Refresh(w);
+                        if (cursor != null) cursor.TrySkill(slot, Target.Id);
                         else Send(Command.UseMove(slot), w, false);
                         return;
                     }
                     case KeyAction.Focus:
-                        // F-024 table / F-009 AC-15: F4 outside the cursor focuses at once. Until 059 adds the attack target
-                        // (F-028 "조준·집중과 같은 대상", BeginFocus(Target.Id)) the target is the hero's last target (IC-18) —
-                        // opening the focus cursor here would drop the one-key focus the party window's 집중 button does not have.
-                        if (w.LastHeroTargetId.HasValue) Send(Command.Focus(w.LastHeroTargetId.Value), w, false);
+                    {
+                        // F-024 table / F-009 AC-15: F4 outside the cursor focuses at once (the party window's 집중 button opens the
+                        // focus cursor). The target is the attack target, else the hero's last target (F-028 "조준·집중과 같은 대상",
+                        // Orchestrator ruling for 059).
+                        Target.Refresh(w);
+                        int? id = Target.Id ?? w.LastHeroTargetId;
+                        if (id.HasValue) Send(Command.Focus(id.Value), w, false);
                         return;
+                    }
                     case KeyAction.Resume:
+                    {
+                        // F-028 R: nothing pending → nothing (no sound, no line); else the same command again — its rejection
+                        // shows the reason line (never quiet) and the slot stays empty; a new stop stores it again.
+                        Command pending = Resume.Pending;
+                        if (pending == null) return;
+                        _resumeSend = true;
+                        try
+                        {
+                            Send(pending, w, false);
+                        }
+                        finally
+                        {
+                            _resumeSend = false;
+                        }
+                        return;
+                    }
                     case KeyAction.NextTarget:
-                    case KeyAction.Approach:
-                        return;   // 059
+                        NextTargetNow(w);
+                        return;
                 }
             }
-            Command c = InputMapper.Resolve(raw, new MapContext { World = w, Keys = Keys });
+            if (isAction && action == KeyAction.Approach) Target.Refresh(w);
+            Command c = InputMapper.Resolve(raw, new MapContext { World = w, Keys = Keys, Target = Target });
             if (c == null) return;
             Send(c, w, walk);
         }
@@ -496,10 +669,13 @@ namespace SpiritDepths.Runtime.Gameplay
         private void Send(Command c, World w, bool walk)
         {
             Pos heroBefore = w.Hero.Pos;
+            _heroPos = heroBefore;
+            _s.Notices.Clear();
+            Resume.OnIssued(c);
             StepResult r = _s.Host.Submit(c);
             OnSubmitted(c, r);
             if (r == null) return;
-            if (!r.Accepted && InputMapper.IsSilentReject(c, r.Reject, w))
+            if (!r.Accepted && !_resumeSend && InputMapper.IsSilentReject(c, r.Reject, w))
             {
                 // F-027 4: no reason line, no sound — the P-04 bump only (a rejected step changes nothing).
                 LastSilentReject = r;

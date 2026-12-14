@@ -16,6 +16,7 @@ namespace SpiritDepths.Tests.Util
             {
                 "Move", "UseMove", "Wait", "Rest", "Search", "PickUp", "UseItem", "ChooseItemTarget", "Throw", "Drop",
                 "Equip", "Unequip", "Descend", "Travel", "SetPartyMode", "Focus", "Release", "LearnChoice",
+                "Approach", // SPIRITDEPTHS-059 (IC-19a): appended last, earlier values unchanged
             }, Enum.GetNames(typeof(CommandKind)));
             CollectionAssert.AreEqual(new[] { "Follow", "Fight", "Hold" }, Enum.GetNames(typeof(PartyMode)));
         }

@@ -127,13 +127,13 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             var b = new ScenarioBuilder(AppRig.Db(app));
             b.Room(30, 3);
             b.Hero("sparknut", 1, 1, 1);
-            b.Item(2, 1, "glow_fruit", 2);
+            b.Item(2, 2, "glow_fruit", 2);   // 059: off the walked row — stepping onto a pile picks it up (R-031 ①)
             GameSession s = AppRig.Attach(app, b);
             for (int i = 0; i < 14; i++) WinRig.Key(app, GameKey.D);   // walk away until the pile is out of sight
             Assert.AreEqual(new Pos(15, 1), s.World.Hero.Pos);
-            Assert.IsFalse(s.World.IsPartyVisible(new Pos(2, 1)), "premise: out of sight");
-            Assert.IsTrue(s.World.IsRemembered(new Pos(2, 1)), "premise: remembered");
-            WinRig.Frame(app, InputFrame.RightClickAt(new Pos(2, 1)));
+            Assert.IsFalse(s.World.IsPartyVisible(new Pos(2, 2)), "premise: out of sight");
+            Assert.IsTrue(s.World.IsRemembered(new Pos(2, 2)), "premise: remembered");
+            WinRig.Frame(app, InputFrame.RightClickAt(new Pos(2, 2)));
             InfoPanel info = WinRig.Ctx(app).Info;
             Assert.AreEqual(CellVisibility.Remembered, info.Shown.Visibility);
             StringAssert.Contains("빛열매 (" + InfoPanel.CountUnknown + ")", info.Text);
@@ -388,7 +388,10 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             IReadOnlyList<Core.Content.GuideDef> guides = AppRig.Db(probe).Guides;
             Assert.AreEqual(12, guides.Count, "premise: G01..G12");
             foreach (Core.Content.GuideDef g in guides)
-                Assert.LessOrEqual(WrappedHeight(g.Text, textW, fontSize), textH, g.Id + " fits " + textW + "x" + textH + " at " + fontSize + " px");
+            {
+                string formatted = KeyMap.Default().Format(g.Text);   // 059: the toast shows the text with {키:…} filled (default keys)
+                Assert.LessOrEqual(WrappedHeight(formatted, textW, fontSize), textH, g.Id + " fits " + textW + "x" + textH + " at " + fontSize + " px");
+            }
             GameApp.Shutdown();
 
             // The live toast item: the same rectangle, and no other shown item over it.

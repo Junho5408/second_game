@@ -16,7 +16,8 @@ namespace SpiritDepths.Core.Session
     /// nothing: same state, time and fingerprint) → Execute → Growth.ProcessLearnQueue → <see cref="TurnEngine"/> →
     /// Travel/Rest stop check → run-end announcement (AD-35: death-cause sentence + the step's single RunEndedEvent) →
     /// <see cref="LogWriter"/> lines (added to World.Log only for accepted steps).
-    /// <para>Session-only data (never saved, DS-20): the Travel/Rest automation and the test ApplyAt hooks.</para>
+    /// <para>Session-only data (never saved, DS-20): the Travel/Rest/Approach automation, the R-031 ① step pick-up cell (one
+    /// Submit only) and the test ApplyAt hooks.</para>
     /// <para>The only Session → Testing reference is <see cref="Testing"/> (its type and the internal SessionTestHooks
     /// constructor — CODING_CONVENTION §1.2 exception, W2-01, W3-07). Hook data lives here, not in Testing.</para>
     /// </summary>
@@ -28,6 +29,7 @@ namespace SpiritDepths.Core.Session
         private SessionTestHooks _testing;
         private AutoStoppedEvent _interrupted; // Submit during Travel/Rest: reported at the head of that Submit's result (review L2)
         private CreatureNames _names; // creatures at the start of the current step (log names, review F2)
+        private Pos? _pendingStepPickup; // R-031 ①: the cell a Move(d, pickup) entered — lives only inside one Submit (never saved)
 
         private GameSession(World world)
         {
@@ -80,32 +82,51 @@ namespace SpiritDepths.Core.Session
                 StopAuto();
                 _interrupted = (AutoStoppedEvent)LastResult.Events[0];
             }
+            _pendingStepPickup = null;
             RejectReason reject = Check(c, out ICommandHandler handler);
             if (reject != RejectReason.None) return Rejected(c, reject);
             _names = CreatureNames.Take(World);
-            if (c.Kind == CommandKind.Travel || c.Kind == CommandKind.Rest) _auto = Automation.Begin(World, c);
+            if (AutoRules.StartsAutomation(World, c)) _auto = Automation.Begin(World, c);
+            if (c.Kind == CommandKind.Move && c.Pickup) _pendingStepPickup = EnteredCell(World, c.Dir);
             handler.Execute(World, c);
             return Proceed(true);
         }
 
-        /// <summary>The next Travel/Rest step. Not <see cref="SessionState.AutoActive"/> → <see cref="InvalidOperationException"/>.</summary>
+        /// <summary>The next Travel/Rest/Approach step (an Approach whose target stands next to the hero attacks it once and ends
+        /// without an AutoStopped event — R-031 ③). Not <see cref="SessionState.AutoActive"/> → <see cref="InvalidOperationException"/>.</summary>
         public StepResult Continue()
         {
             EnsureStarted();
-            if (State != SessionState.AutoActive || _auto == null) throw new InvalidOperationException("no Travel/Rest in progress");
+            if (State != SessionState.AutoActive || _auto == null) throw new InvalidOperationException("no Travel/Rest/Approach in progress");
             _names = CreatureNames.Take(World);
-            if (_auto.Kind == CommandKind.Travel)
+            _pendingStepPickup = null;
+            switch (_auto.Kind)
             {
-                if (!AutoRules.CanTravelStep(World, _auto.Destination))
+                case CommandKind.Travel:
+                    if (!AutoRules.CanTravelStep(World, _auto.Destination))
+                    {
+                        AutoStopReason stopped = StopAutomation(AutoStopReason.NoStep);
+                        return Finish(AdvanceStop.HeroTurn, stopped);
+                    }
+                    AutoRules.TravelStep(World, _auto.Destination);
+                    break;
+                case CommandKind.Approach:
                 {
-                    AutoStopReason stopped = StopAutomation(AutoStopReason.NoStep);
-                    return Finish(AdvanceStop.HeroTurn, stopped);
+                    Creature target = AutoRules.ApproachTarget(World, _auto.TargetId);
+                    if (target == null) return Finish(AdvanceStop.HeroTurn, StopAutomation(AutoStopReason.TargetLost));
+                    if (AutoRules.NextToHero(World, target, out Dir toTarget))
+                    {
+                        _auto = null; // R-031 ③ "공격": one basic attack ends the automation — no AutoStopped event
+                        MovementRules.HeroMove(World, toTarget);
+                        break;
+                    }
+                    if (!AutoRules.CanApproachStep(World, target)) return Finish(AdvanceStop.HeroTurn, StopAutomation(AutoStopReason.NoStep));
+                    AutoRules.ApproachStep(World, target);
+                    break;
                 }
-                AutoRules.TravelStep(World, _auto.Destination);
-            }
-            else
-            {
-                ActionClock.Wait(World, World.Hero);
+                default:
+                    ActionClock.Wait(World, World.Hero);
+                    break;
             }
             return Proceed(true);
         }
@@ -262,7 +283,36 @@ namespace SpiritDepths.Core.Session
             if (processLearnQueue && !World.Run.Ended) World.Rules.Growth.ProcessLearnQueue(World); // §4.1 step 4; R-027: not after the end
             AdvanceStop stop = TurnEngine.Advance(this);
             AutoStopReason? autoStop = _auto != null ? EvaluateAutomation(ref stop) : null;
+            if (_pendingStepPickup.HasValue)
+            {
+                Pos cell = _pendingStepPickup.Value;
+                _pendingStepPickup = null;
+                if (stop == AdvanceStop.HeroTurn && _auto == null) stop = StepPickUp(cell);
+            }
             return Finish(stop, autoStop);
+        }
+
+        /// <summary>The cell the hero's Move(d) will enter: an empty cell or an ally to swap with (R-031 ① — a basic attack enters
+        /// nothing). Called after the Move was validated.</summary>
+        private static Pos? EnteredCell(World w, Dir d)
+        {
+            Pos to = w.Hero.Pos.Step(d);
+            Creature other = w.CreatureAt(to);
+            return other == null || other.Side != Side.Wild ? to : (Pos?)null;
+        }
+
+        /// <summary>
+        /// R-031 ① at the hero's next command request after a <c>Move(d, pickup)</c> that entered <paramref name="cell"/>: (a) the
+        /// hero still stands there (no teleport), (b) an item pile lies there, (c) no wild in party vision, (d) no pending choice and
+        /// the run goes on (the caller passes only HeroTurn). All true → the PickUp handler as is (1.0, then progress — its events join
+        /// this step; bag full → its CommandRejected event in this step). Any false → nothing at all.
+        /// </summary>
+        private AdvanceStop StepPickUp(Pos cell)
+        {
+            World w = World;
+            if (w.Run.Ended || w.Pending.CurrentLearn != null || w.Pending.Item != null) return AdvanceStop.HeroTurn;
+            if (w.Hero.Pos != cell || w.Floor.PileAt(cell) == null || AutoRules.AnyVisibleWild(w)) return AdvanceStop.HeroTurn;
+            return AutoPickUp();
         }
 
         private AutoStopReason? EvaluateAutomation(ref AdvanceStop stop)
@@ -275,12 +325,32 @@ namespace SpiritDepths.Core.Session
             if (stop != AdvanceStop.HeroTurn) return StopAutomation(AutoStopReason.GrowthOrChoice); // 5: a choice is pending
             AutoStopReason? reason = _auto.CheckStop(World, World.PendingEvents);
             if (!reason.HasValue) return null;
-            if (reason.Value == AutoStopReason.Arrived && _auto.Kind == CommandKind.Travel) stop = AutoPickUp();
-            return StopAutomation(reason.Value);
+            if (reason.Value != AutoStopReason.Arrived || _auto.Kind != CommandKind.Travel) return StopAutomation(reason.Value);
+            // R-019 / R-031 ② arrival order: ① AutoStopped(Arrived) → ② the arrival pick-up → ③ a stairs click descends.
+            bool descend = _auto.ThenDescend;
+            StopAutomation(AutoStopReason.Arrived);
+            stop = AutoPickUp();
+            if (descend && stop == AdvanceStop.HeroTurn) stop = ArrivalDescend();
+            return AutoStopReason.Arrived;
         }
 
-        /// <summary>R-019: arriving on an item cell picks it up (PickUp handler, P08). Not installed → nothing; rejected (bag
-        /// full) → a CommandRejected event in this step.</summary>
+        /// <summary>R-031 ② 3: after the arrival (and its pick-up) a stairs click descends when the hero stands on the down stairs,
+        /// no wild is in party vision, the run goes on and no choice is pending (= <see cref="Command.Descend"/>, time 0).</summary>
+        private AdvanceStop ArrivalDescend()
+        {
+            World w = World;
+            if (w.Run.Ended || w.Pending.CurrentLearn != null || w.Pending.Item != null) return AdvanceStop.HeroTurn;
+            if (!AutoRules.OnDownStairs(w, w.Hero.Pos) || AutoRules.AnyVisibleWild(w)) return AdvanceStop.HeroTurn;
+            if (!w.Rules.CommandHandlers.TryGetValue(CommandKind.Descend, out ICommandHandler h)) return AdvanceStop.HeroTurn;
+            Command descend = Command.Descend();
+            if (h.Validate(w, descend) != RejectReason.None) return AdvanceStop.HeroTurn;
+            h.Execute(w, descend);
+            if (!w.Run.Ended) w.Rules.Growth.ProcessLearnQueue(w);
+            return TurnEngine.Advance(this);
+        }
+
+        /// <summary>R-019: arriving on an item cell picks it up (PickUp handler, P08) — also the R-031 ① step pick-up. Not
+        /// installed → nothing; rejected (bag full) → a CommandRejected event in this step.</summary>
         private AdvanceStop AutoPickUp()
         {
             World w = World;

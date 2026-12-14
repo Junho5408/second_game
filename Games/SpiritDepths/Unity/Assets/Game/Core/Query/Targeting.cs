@@ -91,6 +91,22 @@ namespace SpiritDepths.Core.Query
             }
         }
 
+        /// <summary>
+        /// The attack-target order (IC-19g, F-028 "공격 대상"): every living wild in party vision (bosses and summons included) in
+        /// the F-022 wild order — distance from the hero (Chebyshev) → hp% ascending → creation order (Id). The same
+        /// <c>VisibleWilds</c> + <c>SortWilds</c> as the aim lists (no second ordering rule). No hero or floor → empty. Read-only.
+        /// Runtime <c>AttackTarget</c> takes its default target and its Tab order from this one list.
+        /// </summary>
+        public static IReadOnlyList<TargetCandidate> Wilds(World w)
+        {
+            if (w == null) throw new ArgumentNullException(nameof(w));
+            Creature hero = w.Hero;
+            if (hero == null || w.Floor == null) return new List<TargetCandidate>().AsReadOnly();
+            List<Creature> wilds = VisibleWilds(w);
+            SortWilds(hero, wilds);
+            return List(hero, wilds).Ordered;
+        }
+
         /// <summary>Throw cursor (F-026, R-022): wilds in party vision at distance 1..balance.throwRange, wild order; none → the
         /// hero's cell as fallback (the cursor starts there).</summary>
         public static TargetList ForThrow(World w)

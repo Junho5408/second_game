@@ -25,6 +25,7 @@ namespace SpiritDepths.Tests.Qa
             Command.UseItem(0), Command.ChooseItemTarget(ChoiceRef.Creature(1)), Command.Throw(0, new Pos(3, 2)),
             Command.Drop(0), Command.Equip(0, 1), Command.Unequip(1), Command.Descend(), Command.Travel(new Pos(4, 4)),
             Command.SetPartyMode(PartyMode.Hold), Command.Focus(2), Command.Release(2), Command.LearnChoice(1, 0),
+            Command.Approach(2), // SPIRITDEPTHS-059 (IC-19a)
         };
 
         [Test]

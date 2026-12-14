@@ -78,11 +78,12 @@ namespace SpiritDepths.Runtime.UI
         public const string GuidesWereReset = "가이드를 처음부터 다시 보여 줘요";
         public const string SettingsHint = "↑↓ 고르기 · ←→ 바꾸기 · Enter 켜기/끄기 · Esc 닫기";
 
-        public const string CursorAimHint = "Tab 다음 대상 · 방향키 커서 · 같은 키·Enter·클릭 사용 · Esc 취소";
-        public const string CursorThrowHint = "방향키 커서 · Tab 다음 · Enter·클릭 던지기 · Esc 취소";
-        public const string CursorRibbonHint = "Tab 다음 정령 · Enter·클릭 건네기 · Esc 취소";
+        // Cursor hints: {키:동작} is filled from the key table in use (CursorWindow.HintText → KeyMap.Format, 059, F-027 5).
+        public const string CursorAimHint = "{키:공격 대상 바꾸기} 다음 대상 · 방향키 커서 · 같은 키·Enter·클릭 사용 · Esc 취소";
+        public const string CursorThrowHint = "방향키 커서 · {키:공격 대상 바꾸기} 다음 · Enter·클릭 던지기 · Esc 취소";
+        public const string CursorRibbonHint = "{키:공격 대상 바꾸기} 다음 정령 · Enter·클릭 건네기 · Esc 취소";
         public const string CursorInfoHint = "방향키 커서 · Enter 살펴보기 · Esc 취소";
-        public const string CursorFocusHint = "Tab 다음 야생 · Enter·클릭 집중 · Esc 취소";
+        public const string CursorFocusHint = "{키:공격 대상 바꾸기} 다음 야생 · Enter·클릭 집중 · Esc 취소";
         public const string CursorNoCandidate = "맞힐 수 있는 대상이 없어요";
         public const string CursorOutOfRange = "닿지 않는 칸이에요";
         public const string CursorNoWild = "그 칸에 보이는 야생 정령이 없어요";

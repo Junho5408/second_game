@@ -102,7 +102,8 @@ namespace SpiritDepths.Runtime.UI
             UiItems.AddAll(into, _items);
         }
 
-        /// <summary>The guide's text from the content (guides.json), or the id.</summary>
+        /// <summary>The guide's text from the content (guides.json) with every <c>{키:동작}</c> filled from the key table in use
+        /// (<c>Services.Keys.Format</c>, F-027 5, 059), or the id.</summary>
         public string TextOf(string id)
         {
             ContentDb db = _ctx.S.Content;
@@ -110,10 +111,12 @@ namespace SpiritDepths.Runtime.UI
             {
                 for (int i = 0; i < db.Guides.Count; i++)
                 {
-                    if (string.Equals(db.Guides[i].Id, id, StringComparison.Ordinal)) return db.Guides[i].Text;
+                    if (string.Equals(db.Guides[i].Id, id, StringComparison.Ordinal)) return Format(db.Guides[i].Text);
                 }
             }
             return id;
         }
+
+        private string Format(string text) => (_ctx.S.Keys ?? KeyMap.Default()).Format(text);
     }
 }

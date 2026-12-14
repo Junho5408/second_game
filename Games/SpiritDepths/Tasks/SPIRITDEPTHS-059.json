@@ -10,7 +10,7 @@
     "Review 058 W-1r: the 7 remaining ClipTests (P02_AC04, P03_AC02, P04_AC03, P05_AC03, P05_AC04, P06_AC01_AC02, P06_AC03), ScreenFadeTests and session-running FxKit tests end with the CODING_CONVENTION §4 rules-unchanged check (AssertRulesUnchanged / Fingerprint before = after)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "8da204e1cfa00a04b8d9007bdfea3ce83ca2ef9a",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-058"
@@ -23,11 +23,23 @@
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/"
   ],
-  "notes": [],
+  "notes": [
+    "059 done: Core (step pickup, Travel(cell,descend), Approach, relaxed Rest + AwakeWild/TargetLost, Targeting.Wilds, EnemyInSight text, guides {키:}) + Runtime (F-028 click rules, Q/Tab AttackTarget + board marker, ResumeSlot/R, NoticeBoard lines incl. icebound ally + stairs hint, Tab camera Looking/ReturnToHero, preferred aim/F4, key placeholders). verify_core 3398/3398 PASS; full Sim 50/50 in 14m19s, balance report identical to baseline; PlayMode stand-in harness 346 pass/0 fail/4 skip (same skips as 058). Behaviour change: Travel arrival now AutoStopped(Arrived) before the pickup (QaRunEnd AD35 rewritten). Unity results pending CI.",
+    "review: APPROVED_WITH_WARNINGS — W-1 IC-21m Runtime test gaps (Approach resume/AC-25, non-store reasons, run-end/ally forget) for QA; W-2 stairs hint on run-end result needs Scripts fix (follow-up); see Reports/review/SPIRITDEPTHS-059.md",
+    "qa: PASS (Reports/qa/SPIRITDEPTHS-059.md) — review gaps W-1/W-3..W-8 closed with 7 Core + 13 PlayMode QA tests (each kills its mutant), N2/FxKit/AC25 tests tightened; verify_core 3405/3405, full Sim 50/50 (15m07s), balance table identical to base; BUG-059-1 (Low): a rejected new Travel/Approach empties the resume slot (IC-21d contradicts itself — needs an architect ruling, can go with W-2 in 060)"
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass",
+    "qa": "pass",
+    "review": "pass",
+    "unity-build": "pending",
+    "unity-compile": "pending",
+    "unity-editmode": "pending",
+    "unity-playmode": "pending"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-059",
   "title": "연출 WP1b: 입력 규칙 변경(밟아서 줍기·계단·적 클릭 추적 공격·이동 재개·휴식) Core 구현",
   "verification": [

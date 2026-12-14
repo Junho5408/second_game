@@ -7,6 +7,7 @@ using SpiritDepths.Core.Events;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Util;
+using SpiritDepths.Runtime.Systems;
 
 namespace SpiritDepths.Runtime.UI
 {
@@ -156,26 +157,27 @@ namespace SpiritDepths.Runtime.UI
         }
 
         /// <summary>
-        /// The HUD log (F-024 "로그 최근 4줄"): the last <paramref name="lines"/> lines of <c>World.Log</c>; when the last step was
-        /// rejected (its line is not stored in the world, R-029) its reason line is the newest line (F-024 AC-03) — unless that step is
-        /// <paramref name="silentReject"/> (F-027 4 quiet rejection: bumping a wall, clicking an unknown cell — no line, no sound, 058).
+        /// The HUD log (F-024 "로그 최근 4줄"): the last <paramref name="lines"/> lines of <c>World.Log</c> and, as the newest line, the
+        /// Runtime notice of <paramref name="notices"/> (059, IC-21d — a rejection's reason line is not stored in the world, R-029; the
+        /// router puts it there unless the rejection was quiet, F-027 4, and also shows the icebound-ally line and the stairs hint).
+        /// No notice board → only the world's lines.
         /// </summary>
-        public static string LogText(GameSession session, int lines, StepResult silentReject = null)
+        public static string LogText(GameSession session, int lines, NoticeBoard notices = null)
         {
             if (session == null || lines <= 0) return string.Empty;
             IReadOnlyList<LogLine> log = session.World.Log.Lines;
-            string reject = silentReject != null && ReferenceEquals(session.LastResult, silentReject) ? null : RejectLine(session.LastResult);
-            int fromWorld = reject != null ? lines - 1 : lines;
+            string notice = notices?.Current;
+            int fromWorld = notice != null ? lines - 1 : lines;
             var sb = new StringBuilder();
             for (int i = System.Math.Max(0, log.Count - fromWorld); i < log.Count; i++)
             {
                 if (sb.Length > 0) sb.Append('\n');
                 sb.Append(log[i].Text);
             }
-            if (reject != null)
+            if (notice != null)
             {
                 if (sb.Length > 0) sb.Append('\n');
-                sb.Append(reject);
+                sb.Append(notice);
             }
             return sb.ToString();
         }

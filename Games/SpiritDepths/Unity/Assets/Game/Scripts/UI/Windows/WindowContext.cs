@@ -114,11 +114,13 @@ namespace SpiritDepths.Runtime.UI
             S.Player.FinishAll();
             if (session.State == SessionState.AutoActive)
             {
+                Command running = S.Router?.AutoCommand;   // review 057 N-8: the stop of the running command → Resume stores it
                 host.StopAuto();
-                S.Router?.OnSubmitted(null, session.LastResult);
+                S.Router?.OnSubmitted(running, session.LastResult);
                 S.Player.Enqueue(session.LastResult);
                 return null;
             }
+            S.Router?.Resume.OnIssued(c);
             StepResult r = host.Submit(c);
             S.Router?.OnSubmitted(c, r);   // IC-21d: every path that sends a command reports its result
             S.Player.Enqueue(r);

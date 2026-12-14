@@ -96,11 +96,14 @@ namespace SpiritDepths.Tests.Qa
             RunEndedEvent ended = QaFixtures.Events<RunEndedEvent>(r.Events)[0];
             Assert.AreEqual(GameTime.FromTurns(4), ended.Time);
             List<EventKind> kinds = QaFixtures.RuleKinds(r.Events);
-            Assert.AreEqual(EventKind.AutoStopped, kinds[kinds.Count - 2], "AutoStopped(Arrived) right before RunEnded");
+            // SPIRITDEPTHS-059 (IC-19c 2, R-031 ②, F-028 AC-24): the arrival order is AutoStopped(Arrived) → the arrival pick-up →
+            // (a stairs click) Descend, so the stop now comes before the pick-up; RunEnded stays the last rule event (F-023 AC-13).
+            Assert.AreEqual(EventKind.RunEnded, kinds[kinds.Count - 1], "RunEnded is the last rule event");
             List<AutoStoppedEvent> stops = QaFixtures.Events<AutoStoppedEvent>(r.Events);
             Assert.AreEqual(1, stops.Count);
             Assert.AreEqual(AutoStopReason.Arrived, stops[0].Reason);
-            Assert.Less(kinds.IndexOf(EventKind.ItemPickedUp), kinds.IndexOf(EventKind.AutoStopped), "the pick-up precedes the stop");
+            Assert.Less(kinds.IndexOf(EventKind.AutoStopped), kinds.IndexOf(EventKind.ItemPickedUp), "the stop precedes the arrival pick-up");
+            Assert.Less(kinds.IndexOf(EventKind.ItemPickedUp), kinds.IndexOf(EventKind.RunEnded), "the pick-up precedes the run end");
             Assert.AreEqual(Texts.LightOut, s.World.Run.DeathCause);
             CollectionAssert.Contains(LineTexts(r), "쓰러지고 말았다… (" + Texts.LightOut + ")");
             Assert.AreEqual(SessionState.RunEnded, s.State);

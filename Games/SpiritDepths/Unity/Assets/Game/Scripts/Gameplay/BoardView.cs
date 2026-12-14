@@ -240,6 +240,7 @@ namespace SpiritDepths.Runtime.Gameplay
         public void Tick(float dt)
         {
             if (dt < 0f) dt = 0f;
+            _markerClock += dt;
             foreach (Actor a in _actors.Values)
             {
                 a.IdleTime += dt;
@@ -383,9 +384,133 @@ namespace SpiritDepths.Runtime.Gameplay
             _numbers.Add(new FloatingNumber { Go = go, Start = start });
         }
 
+        // ------------------------------------------------------------------ attack target marker (059, F-028 "보드 표시", P-57)
+
+        /// <summary>P-57 colours: bracket #FFB070, outline #1B1426.</summary>
+        public static readonly Color32 MarkerColor = new Color32(0xFF, 0xB0, 0x70, 0xFF), MarkerOutline = new Color32(0x1B, 0x14, 0x26, 0xFF);
+
+        /// <summary>P-57: one bracket leg is 4 ap; the gap g pulses 1 ↔ 2 ap over 0.8 s; a new target starts at g = 4 and closes to 1
+        /// in 0.12 s (OutQuad).</summary>
+        public const int MarkerLeg = 4, MarkerGapMin = 1, MarkerGapMax = 2, MarkerGapNew = 4;
+
+        public const float MarkerPulseSeconds = 0.8f, MarkerCloseSeconds = 0.12f;
+
+        private readonly GameObject[] _marker = new GameObject[4];
+        private Texture2D _markerTex;
+        private Sprite _markerSprite;
+        private int? _markerId;
+        private float _markerClock, _markerSince;
+
+        /// <summary>059 (tests): the creature the visible attack target marker is on; hidden / none → null.</summary>
+        public int? TargetMarkerId { get; private set; }
+
+        /// <summary>059 (tests): the marker gap g in ap (P-57) of the last <see cref="SetTargetMarker"/>; hidden → 0.</summary>
+        public int TargetMarkerGap { get; private set; }
+
+        /// <summary>059 (tests): world centre of the marker's square (the target picture's <see cref="SpriteCenter"/>); hidden → null.</summary>
+        public Vector2? TargetMarkerCenter { get; private set; }
+
+        /// <summary>
+        /// 059 (IC-21g, F-028 "보드 표시", P-57): frame step 6 after <see cref="Tick"/>. Four code-drawn corner brackets (#FFB070, 1 ap,
+        /// outline #1B1426) around the picture of <paramref name="creatureId"/> on the cursor layer (<see cref="BoardLayers.Cursor"/>),
+        /// following <see cref="SpriteCenter"/> every frame (also during a move clip). A new target moves the marker in that frame.
+        /// <paramref name="hidden"/> (aim / examine cursor, cards, stages, modal windows) or no target / a creature not on the board
+        /// → hidden at once; shown again the frame it is not.
+        /// </summary>
+        public void SetTargetMarker(int? creatureId, bool hidden)
+        {
+            if (creatureId != _markerId)
+            {
+                _markerId = creatureId;
+                _markerSince = _markerClock;
+            }
+            if (hidden || !creatureId.HasValue || !_actors.TryGetValue(creatureId.Value, out Actor a))
+            {
+                ShowMarker(false);
+                TargetMarkerId = null;
+                TargetMarkerGap = 0;
+                TargetMarkerCenter = null;
+                return;
+            }
+            EnsureMarker();
+            float age = _markerClock - _markerSince;
+            int g;
+            if (age < MarkerCloseSeconds)
+                g = Mathf.RoundToInt(MarkerGapNew - (MarkerGapNew - MarkerGapMin) * Fx.Ease.Apply(Fx.EaseKind.OutQuad, age / MarkerCloseSeconds));
+            else
+                g = MarkerGapMin + Mathf.RoundToInt((MarkerGapMax - MarkerGapMin) * Fx.Ease.Pulse(age - MarkerCloseSeconds, MarkerPulseSeconds));
+            Vector2 c = a.Pos;
+            float half = ((a.Boss ? 2 * CellPixels : CellPixels) / 2f + g) / CellPixels;
+            for (int i = 0; i < 4; i++)
+            {
+                float sx = (i & 1) == 0 ? -1f : 1f, sy = (i & 2) == 0 ? 1f : -1f;   // 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
+                _marker[i].transform.localPosition = new Vector3(c.x + sx * half, c.y + sy * half, 0f);
+                _marker[i].transform.localScale = new Vector3(-sx, sy, 1f);
+            }
+            ShowMarker(true);
+            TargetMarkerId = creatureId;
+            TargetMarkerGap = g;
+            TargetMarkerCenter = c;
+        }
+
+        private void ShowMarker(bool on)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                if (_marker[i] != null && _marker[i].activeSelf != on) _marker[i].SetActive(on);
+            }
+        }
+
+        /// <summary>The bracket sprite: a top-left ㄱ of 4 ap legs, 1 ap thick, with a 1 ap outline (6×6 px); pivot = the outer corner.</summary>
+        private void EnsureMarker()
+        {
+            if (_marker[0] != null) return;
+            const int n = MarkerLeg + 2;
+            var px = new Color32[n * n];
+            bool Leg(int x, int y) => (y == n - 2 && x >= 1 && x <= MarkerLeg) || (x == 1 && y >= n - 1 - MarkerLeg && y <= n - 2);
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    if (Leg(x, y))
+                    {
+                        px[y * n + x] = MarkerColor;
+                        continue;
+                    }
+                    bool near = false;
+                    for (int dy = -1; dy <= 1 && !near; dy++)
+                    {
+                        for (int dx = -1; dx <= 1 && !near; dx++)
+                        {
+                            near = Leg(x + dx, y + dy);
+                        }
+                    }
+                    px[y * n + x] = near ? MarkerOutline : new Color32(0, 0, 0, 0);
+                }
+            }
+            _markerTex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            _markerTex.SetPixels32(px);
+            _markerTex.Apply(false);
+            _markerSprite = Sprite.Create(_markerTex, new Rect(0, 0, n, n), new Vector2(1f / n, (n - 1f) / n), CellPixels);
+            for (int i = 0; i < 4; i++)
+            {
+                var go = new GameObject("Target Marker " + i);
+                go.transform.SetParent(_root, false);
+                SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+                sr.sprite = _markerSprite;
+                sr.sortingOrder = BoardLayers.Cursor;
+                go.SetActive(false);
+                _marker[i] = go;
+            }
+        }
+
         /// <summary>Destroys the terrain texture/sprite and the board objects.</summary>
         public void Destroy()
         {
+            if (_markerSprite != null) UnityEngine.Object.Destroy(_markerSprite);
+            if (_markerTex != null) UnityEngine.Object.Destroy(_markerTex);
+            _markerSprite = null;
+            _markerTex = null;
             if (_terrainSprite != null) UnityEngine.Object.Destroy(_terrainSprite);
             if (_tex != null) UnityEngine.Object.Destroy(_tex);
             _terrainSprite = null;

@@ -1,116 +1,75 @@
 # Review: SPIRITDEPTHS-064: 연출 WP4 (이벤트 가시화·효과음 연결) + 073 W-4 도우미 합침 + HoldsClips 규칙
 
-- Reviewer: code-reviewer (round 1)
-- Base: 6a5eebe → HEAD bb0746d (5f812b5 DS-33/검사, 79a8760 runtime, ac782ac·534e7a5 PlayMode 시험, bb0746d task)
-- **Result: CHANGES_REQUESTED**. 064가 맡은 계약 접점(`BoardView.ShowGrid`·IC-21k Grid 단계)이 빠졌고, 작업 AC 1·2·3의 핵심 시험이 비어 있거나(재생 경로 없는 P-38 열거, P-37 AC-01 후반, 코드 구슬 대체) 동어반복(P-29 slowed/hasted)이며, 출하 그림에 기대는 전제 시험 2개가 065·069 착지 시 깨진다.
+- Reviewer: code-reviewer (round 2, 재리뷰)
+- Base: 6a5eebe → HEAD 8b89065 (수정 회차 1: f0bca29 코드·시험, 8b89065 task)
+- **Result: APPROVED_WITH_WARNINGS**. 1회차의 필수 수정 F-1..F-12와 권고 W-1..W-6이 모두 반영되었다(아래 표). 남은 항목은 낮은 심각도 경고 2개뿐이다(R2-W1: PlayMode 시험이 리플렉션으로 internal 생성자를 부름, R2-W2: XML doc 주석이 잘못 붙음). 다음 상태는 AWAITING_UNITY(unity-compile/editmode/playmode/build). PlayMode 동작은 Unity CI가 판정한다.
 
-## 검증
+## 이력
+
+- **Round 1 (bb0746d): CHANGES_REQUESTED**. F-1 `BoardView.ShowGrid`/IC-21k 단계 누락. F-2 P-38 열거가 재생 경로를 거치지 않았고, Stage 클립 뒤의 `sfx_ui_toast`가 사라짐. F-3 P-37 AC-01 후반부 미검증. F-4 출하 그림에 기대는 전제 시험. F-5 P-29 tempo 단언이 동어반복. F-6 코드 구슬 대체 미검증. F-7 Fleeing→Hunting에도 "!"와 경보음. F-8 P-45 쌍 검사가 DS-31 유지 타일 9종을 빠뜨림. F-9 P-62 시험 2개에 지문 검사 없음. F-10 대각 볼트 시험 없음. F-11 Loot 드롭 경로 미검증. F-12 `sfx_ui_*` 예외가 너무 넓고 행 번호가 틀림. 경고 W-1..W-8.
+- **Round 2 (8b89065): APPROVED_WITH_WARNINGS**: 이 보고서.
+
+## 검증 (round 2)
 
 | 명령 | 결과 |
 |---|---|
 | `check_scope.py SpiritDepths SPIRITDEPTHS-064` | OK |
-| `verify_core.sh SpiritDepths` | PASS 3556/3556 |
+| `verify_core.sh SpiritDepths` | PASS 3557/3557 |
 | `check_meta.py Games/SpiritDepths/Unity` | OK |
-| `git diff 6a5eebe --stat` | 58 files, +6506 / −158. 모두 file_scope 안 |
-| 이름 충돌 스캔(diff의 `Object.`·`Random.`·`CursorMode.`) | 모두 `UnityEngine.Object.Destroy`로 정규화. 충돌 없음 |
-| `?.`/`??`를 Unity 객체(R/Go/Sprite/Texture/gameObject…)에 쓴 곳(Scripts diff 패턴 스캔) | 없음 |
-| 시험 assert API(새/바뀐 PlayMode 시험) | AreEqual·AreNotEqual·Greater·GreaterOrEqual·Less·LessOrEqual·IsTrue·IsFalse·IsNull·IsNotNull·CollectionAssert.* — 모두 W-03 허용 목록 안 |
-| 픽셀 AC | P-37은 `ComposeRegion`(AD-78) 사용 — OK |
-| 073 W-4 도우미 합침 | `FxRig.ClipLessArtWith/BootWithArt` → `ShippedArt.ClipLess/BootWith/BootClipLess` 하나로. 옛 이름 참조 0, `FxRig.Start(art:, clipLessArt:)`는 ShippedArt로 위임 — OK |
-| HoldsClips 규칙 | 새 장면 `tall_grass`는 붙잡은 클립 없음(HoldsClips 불필요, 주석 명시), 시험 `TerrainFxTests`가 `ShotTour.PreparePose`를 거침 — OK |
-| 공개 제거 | 없음(`GhostCount`·`TakesAll`·`CuesFor`는 본문만 바뀜, `EventPlayer`는 partial). 유일한 비-덧붙임: `ClipPlanner.Timing(string, int distance, …)` → `float distance` |
-| Unity | 여기서 불가. PlayMode는 개발자의 stand-in 하니스(578/0/4)뿐 — unity-* CI가 판정 |
+| `git diff 05af025 HEAD --stat` (코드) | 20개 파일. 모두 file_scope 안(Scripts/, Tests/PlayMode/, Core/Media/, Tests/EditMode/Core/Media·MediaData/) |
+| 새 파일·폴더 | 없음(.meta 불필요) |
+| Unity | 여기서는 실행할 수 없음. 개발자 stand-in 하니스 589/0/4는 참고용이며, 판정은 unity-* CI가 한다 |
 
-## 필수 수정 (CHANGES_REQUESTED)
+## 1회차 항목 해결 확인
 
-### F-1 (high) `BoardView.ShowGrid`와 IC-21k Grid 단계 누락 — contract-01
-- 위치: `Scripts/Systems/AppSettings.cs:21-22`(Apply), `Scripts/Gameplay/BoardView*.cs`(멤버 없음).
-- 문제: IC-21g(INTERFACE_CONTRACTS:4232 "064가 속성만 만든다"), IC-21k(:4372 "064가 속성과 이 단계를 함께 더함 — 066·067 병렬 전에 있어야 하므로"), ARCHITECTURE P-40 행 "064(속성), 066(그림)", §14.5(066·067은 접점 시그니처를 바꾸지 않는다). 코드에는 AppSettings.cs:9 주석만 있다. 개발자 메모 "P-40 left to 066/068"은 계약과 어긋난다 — 그림만 066 몫.
-- 영향: 066∥067 병렬이 막히거나 둘 중 하나가 금지된 접점 변경을 해야 한다.
-- 수정: `public bool ShowGrid { get; set; }`(값 보관만)를 BoardView에, `AppSettings.Apply`의 HoldToWalk 다음에 `if (s.Board != null) s.Board.ShowGrid = x.Grid;`. PlayMode 시험: `Settings.WithGrid(true)` 프로필로 부팅/attach → `Board.ShowGrid == true`, `WithGrid(false)`를 `AppSettings.Apply` → false.
+| 항목 | 판정 | 근거 |
+|---|---|---|
+| F-1 ShowGrid / IC-21k | 해결 | `BoardView.Terrain.cs:57-61` `public bool ShowGrid { get; set; }`. `AppSettings.Apply`에서 HoldToWalk 다음, Zoom 앞에 `s.Board.ShowGrid = x.Grid`(IC-21k 순서). `FxKitTests.IC21k_GridSettingReachesTheBoard`: attach할 때 on, Apply로 off→on, 지문 불변 |
+| F-2 재생 열거 + 사라지던 toast | 해결(경고 R2-W1) | `ClipPlanner.Last()`: 마지막 클립이 Stage면 새 Overlay "instant" 클립을 연다. EventPlayer는 클립을 차례로 재생하므로, 이 이벤트는 카드가 끝난 뒤 같은 순서로 적용된다. `P38_AC01_EveryRowIsPlayed(seen/unseen)`는 §9.2 행마다 StepResult를 `Player.Enqueue` → Settle → 요청 id 목록을 정확히 비교한다. 호스트 행(2/2b/22/35/45)은 호스트 시험으로 넘긴다(22·35 → P62 창 시험, 35 새 시험). `P38_BossFloorSoundsAndOneGuideToast`: 보스층 하강 + 안내 → `sfx_ui_toast` 1회. 옛 단위 시험의 이름은 `SfxTable_EveryRowOfTheTable`로 바뀜 |
+| F-3 P-37 줄 5 이상 | 해결 | 리터럴 `covered = 5`. FrontLeaves 렌더러를 끈 합성과 줄 5..15를 픽셀 단위로 같다고 단언한다(FrontLeafRows = 8이면 실패). 전제(가려진 발 픽셀 > 0)도 있음 |
+| F-4 clip-less 전제 | 해결 | `P31_TheOrbFallsBackToACodeOrb`, `P37_AC01_FrontLeavesHideTheFeet` 모두 `clipLessArt: true`. 전제 assert는 가드로 남김 |
+| F-5 P-29 tempo | 해결 | `MeasureIdle`: 0.05초 프레임으로 실제 IdleFrame 변화를 잰다. slowed 주기 4.0초·1번 장 1.0초, hasted 1.0초·0.25초. 기본 idle을 쓰도록 clodpup 그림을 뺀 주입 아트(전제 assert 포함) |
+| F-6 코드 구슬 | 해결 | `ComposeRegion`으로 2×2 #FFFFFF 가운데와 테두리 8픽셀 #F7A689(PRESENTATION_SPECS:106 "밝은 불")를 단언 |
+| F-7 Fleeing→Hunting | 해결 | `ClipPlanner.IsNotice`(To = Hunting, From ∈ Sleeping/Wandering/Investigating)를 EventPlayer.Moments와 SfxTable.IsAlert가 함께 쓴다. 보스 깨어남 제외는 유지. `P30_FleeingToHuntingIsNotANotice(Fleeing,false / Wandering,true)`로 emo와 `sfx_alert` 0/1 |
+| F-8 P-45 유지 타일 9종 | 해결(경고 R2-W2) | `CheckRegionPairs`가 `TileNames`에서 wall/door_closed/door_open/water를 뺀 쌍도 비교한다. `P45_AC01_ARecolouredKeptTileIsReported`: wall 교체는 비교하지 않음, floor_0 재채색은 정확한 메시지로 1건. Required()의 kiln 패턴이 1로 바뀌어 기존 시험의 전제를 유지한다 |
+| F-9 P-62 지문 | 해결 | ChoiceWindowOpenSound에 `Settle + AssertRulesUnchanged`. 새 `FxRig.Click`이 Router.LastIssued 전후를 비교해 Issued/_replay에 기록한다(AutoActive는 Continue로 끝까지). HudButtons는 창을 닫고 `Issued ≥ 3` 전제를 확인한 뒤 지문을 검사한다 |
+| F-10 대각 볼트 | 해결 | `P31_DiagonalBoltFliesTheEuclideanDistance`: (2,3)→(4,5), impact 0.08 + 0.236, 길이 + 0.08, ±1/60(체비쇼프라면 0.167 → 실패) |
+| F-11 Loot 드롭 | 해결 | `P36_AC01_LootOfAFaintingWild`(Loot ItemPlaced 전제)가 공통 `AssertDropArc`(0.135초 8 ap, 0.27초 착지 + `sfx_item_land` 1회)를 쓴다 |
+| F-12 sfx_ui 예외·행 번호 | 해결 | `rid == "sfx_ui_toast"`만 예외. SoundBoardTests 주석 "§9.2 row 4", 메시지 "a teleport has its own sound" |
+| W-1 얼어붙은 run | 해결 | `EndRun`과 Tick에서 Tempo ≤ 0이면 idle로. `P29_ASleepingAllySwappedStopsRunning` |
+| W-2 revive 소리 시각 | 해결 | `SfxContext.ReviveDelay` = FaintSeconds × `EventPlayer.ScaleOf(c)`(Blocking 클립이라 fast에서 0.5). MomentTests: 시작 때 0, 0.30초 ±0.011에 1회 |
+| W-3 함정 경고음 | 해결 | `SfxContext.InTrapClip`(trap + ImpactAt ≥ 0) → 경고 큐가 atImpact. `P35_TheHurtWarningWaitsForTheImpact`: 0.05초 ±0.006 |
+| W-4 Core 시험 파일 I/O | 해결 | 메모리 reader(`WithFx`/`WithoutOptional`). System.IO 제거 |
+| W-5 기대값 리터럴 | 해결 | 지적한 위치가 모두 명세 리터럴로 바뀜(0.08, 0.15, 0.90, 1.40, 0.50, 0.30, 0.25, 0.20, #B08AF0, #8FD8FF, 12, 2, 0.06, 0.60) |
+| W-6 진화 버퍼 | 해결 | 누르기 전 `Router.LastIssued` 저장, 누른 뒤 `Buffer.HasValue`, Settle 뒤 `!Buffer.HasValue`, ReferenceEquals, `AppRig.Commands` 불변 |
+| W-7 FrontLeafRows 인계 | Orchestrator(066) | 변화 없음. 066 task 확인 필요 |
+| W-8 Timing 형 변경 | 계약 목록 | 아래 "계약 갱신 필요"에 남김 |
 
-### F-2 (high) P-38 AC-01/작업 AC 2가 재생 경로를 보지 않음 + 층 도착 뒤 소리 유실 — tests-unity-01, contract-04
-- 위치: `Tests/PlayMode/Systems/SfxCatalogueTests.cs:181-225`; `Scripts/Gameplay/ClipPlanner.cs:264-270, 501-503`; `Scripts/Gameplay/ClipSounds.cs:77`.
-- 문제: 두 "열거" 시험은 순수 `SfxTable.For`만 부른다. P-38 AC-01은 "행마다 그 이벤트를 만드는 시험 장면에서 소리 id가 요청된다", 작업 AC는 "plays its sound". 플래너 → 클립 → ClipSounds → `SoundBoard.Requests` 경로는 행별로 확인되지 않는다(사전 리뷰 변이: ClipSounds에서 Knot/Identify/Light/StatusRemoved 큐 삭제 → 578/0 그대로). 실제 경로 결함도 있다: `FloorEntered`가 `Close()` 후 Stage "floor" 클립을 만들고, 그 뒤의 IsSilent 이벤트(예: GuideTracker가 같은 StepResult 끝에 붙이는 `GuideTriggered` G11 보스층)는 `Last()` = Stage 클립에 붙는다. ClipSounds는 Stage 클립을 통째로 건너뛰므로 `sfx_ui_toast`(§9.2 행 48)가 요청되지 않는다.
-- 수정: (a) ClipPlanner에서 Stage 클립 뒤의 비-무대 이벤트는 자기 0초 overlay 클립으로(또는 ClipSounds가 Stage 클립의 FloorEntered/RunEnded 이외 이벤트 큐는 재생). (b) 재생 열거 시험: §9.2 행마다 그 이벤트를 담은 StepResult를 `rig.Player.Enqueue`/`FxRig.Outside`(또는 시나리오)로 재생 → `Settle` → `RequestsOf(id) == 1`(소리 없음 행/보이지 않음 V행은 효과음 요청 0). 2/2b(TransitionDirector), 22/35(창 소리), 45(패배 무대)는 그 호스트의 요청으로 확인. (c) 보스층 하강 + 안내 켬 → `sfx_ui_toast` 1회 시험. 기존 SfxTable 시험은 단위 시험으로 남기되 P-38 AC-01 이름은 재생 시험에 붙인다.
+## 경고 (APPROVED_WITH_WARNINGS)
 
-### F-3 (high) P-37 AC-01 후반("줄 5 이상에는 앞 잎 픽셀이 없다") 미검증 — tests-unity-02
-- 위치: `Tests/PlayMode/Board/TerrainFxTests.cs:386-396`.
-- 문제: 가리는 줄 경계를 명세의 5가 아니라 `BoardView.FrontLeafRows`에서 읽고, 위쪽 줄은 `above > 0`만 단언한다. 변이 FrontLeafRows = 8도 통과.
-- 수정: 리터럴 5. 줄 5..15는 같은 생물·같은 대기 장면을 맨바닥 칸에 그린 합성과 픽셀 단위로 같다고 단언(또는 잎 렌더러를 끈 합성과 비교).
+### R2-W1 (low) PlayMode 시험이 리플렉션으로 Core internal 생성자 호출: 검사자 X-1, 확인함
+- 위치: `Tests/PlayMode/Systems/SfxCatalogueTests.cs:201-210`의 `Step(params GameEvent[])`(`P38_AC01_EveryRowIsPlayed`가 사용).
+- 문제: `StepResult(bool, RejectReason, IEnumerable<GameEvent>, SessionState, AutoStopReason?)`은 `internal`(Core/Session/StepResult.cs:16)이다. `Core/AssemblyInfo.cs`의 InternalsVisibleTo는 Core.Tests와 SpiritDepths.Tests.EditMode에만 열려 있다. CODING_CONVENTION:48(AD-21)은 "PlayMode 시험·Runtime에는 internal 접근이 없다"고 정한다. `BindingFlags.NonPublic`으로 이 규칙을 우회했다. Tests/PlayMode 전체에서 NonPublic 리플렉션은 여기 하나뿐이다. 다만 공개된 다른 길(Core/Testing의 팩토리 등)은 없고, Core/Session·Core/Testing은 064의 scope 밖이다.
+- 영향: 생성자 시그니처가 바뀌어도 컴파일러는 잡지 못하고, Unity CI에서 전제 assert로만 드러난다. 규약 예외가 기록되지 않은 채 남는다. 시험 자체는 옳다(검사자 변이: ClipSounds에서 Knot/Light, StatusRemoved/Identify 큐를 지우면 실패).
+- 권장: Orchestrator가 DECISIONS에 편차를 기록하고 architect 후속 작업을 연다. 그 작업에서 공개 시험 팩토리(예: `SessionTestHooks.StepOf(params GameEvent[])`)를 승인·추가하고 이 도우미를 그 팩토리로 바꾼다. 그때까지 전제 assert는 유지한다.
 
-### F-4 (high) 출하 그림에 기대는 "없음" 전제 시험 2개 — contract-03, tests-unity-04
-- 위치: `Tests/PlayMode/Board/FlightTests.cs:198-200`(`P31_TheOrbFallsBackToACodeOrb`), `TerrainFxTests.cs:376-378`(`P37_AC01_FrontLeavesHideTheFeet`).
-- 문제: `FxRig.Start(...)`가 출하 Resources로 부팅한 채 `fx_orb_fire`, `tile_<palette>_grass_front_0` 부재를 전제로 단언. 065(fx.json)·069(tiles.json)가 그림을 내면 이 시험들이 빨개지는데 두 작업 모두 이 파일을 고칠 수 없다. "art-presence 시험은 clip-less 그림 주입" 규칙(062/073) 위반.
-- 수정: 둘 다 `FxRig.Start(..., clipLessArt: true)`; 전제 assert는 가드로 유지.
+### R2-W2 (low) `IsReplacedTile`이 CheckRegionPairs의 doc 주석을 가로챔: 검사자 X-2, 확인함
+- 위치: `Core/Media/MediaValidator.cs:397-406`.
+- 문제: F-8에서 고친 IC-20b 3 `<summary>`(유지 타일 9종 목록 포함) 바로 아래에 `IsReplacedTile`의 `<summary>`와 선언이 끼어 있다. 그래서 `IsReplacedTile`에는 summary가 두 개 붙고, `CheckRegionPairs`(:406)에는 doc 주석이 없다. 문서 파일을 만들지 않아 컴파일에는 문제가 없다(verify_core 3557 통과).
+- 영향: 문서상의 결함이다. IDE와 다음 작업자가 보는 F-8 규칙 설명이 잘못된 메서드에 붙어 있다.
+- 권장: `IsReplacedTile` 선언과 그 한 줄 summary를 IC-20b 3 블록 위(또는 CheckRegionPairs 아래)로 옮긴다. 다음에 이 파일을 건드리는 작업(예: 069)에서 함께 고쳐도 된다.
 
-### F-5 (medium) P-29 AC-01 slowed/hasted 단언이 동어반복 — contract-05
-- 위치: `Tests/PlayMode/Board/StatusFxTests.cs:112, 127`; `BoardView.Status.cs:104-108`.
-- 문제: `IdleCycleNow = IdleCycle / StatusTempo`라서 실제 프레임 시계(`a.IdleTime += dt * tempo`, BoardView.cs Tick)를 보지 않는다. `* tempo`를 지워도 녹색 — 작업 AC 1("fails without it") 미충족.
-- 수정: 0.05초 단위로 ~8.5초 진행하며 `IdleFrame(id)` 변화 시각을 기록, slowed 주기 4.0초(±1프레임)·1장 1.0초, hasted 주기 1.0초를 단언.
+## 검사자 발견 판정
 
-### F-6 (medium) 코드 구슬 대체가 실제로 검증되지 않음 — tests-unity-03
-- 위치: `FlightTests.cs:197-205`, `BoardView.Moments.cs:52`(`OrbShown` = `_flight.R.enabled`), `:272`(OrbSprite 대체).
-- 문제: 대체가 null을 돌려도 7개 P31 시험 모두 통과(사전 변이). 작업 AC 3 "missing fx sprites fall back gracefully"가 미검증.
-- 수정: `SetFlightTime(0.1f)`에서 구슬 렌더러의 sprite가 non-null 4×4임을, 더 좋게는 `ComposeRegion`으로 가운데 2×2 #FFFFFF·테두리 불 밝은 색(P-31 명세 색)을 단언.
+- X-1: 사실로 확인(grep: PlayMode의 유일한 BindingFlags, StepResult 생성자 internal, InternalsVisibleTo 두 곳). 심각도 low에 동의 → R2-W1.
+- X-2: 사실로 확인(:397-406). → R2-W2.
+- 버린 발견: 없음.
 
-### F-7 (medium) Fleeing → Hunting에도 "!"와 `sfx_alert` — correctness-1
-- 위치: `Scripts/Gameplay/EventPlayer.Moments.cs:203`, `Scripts/Systems/SfxTable.cs:355`(IsAlert).
-- 문제: P-30 "알아챔: Hunting으로 바뀔 때(Sleeping·Wandering·Investigating에서)", "도망(Fleeing)은 아이콘 없음". 코드는 `From != Hunting`. Core는 `WildBrain.UpdateFlee` → `Perception.BecomeHunting`으로 AiStateChanged(Fleeing, Hunting)를 실제로 낸다 → 시야 안에서 도망 시간이 끝난 야생이 새 "!"+경보음.
-- 수정: 두 곳 모두 `ai.To == Hunting && (From == Sleeping || From == Wandering || From == Investigating)`(IsAlert의 보스 깨어남 제외는 유지). AiStateChanged(Fleeing, Hunting) → emo 없음·`sfx_alert` 요청 0 시험.
+## 그 밖의 확인
 
-### F-8 (medium) P-45 쌍 검사가 DS-31 유지 타일 9종을 빠뜨림 — contract-02
-- 위치: `Core/Media/MediaValidator.cs:402-425`(CheckRegionPairs).
-- 문제: P-45 AC-01 [Core] "같은 역할의 이끼·가마 타일 쌍마다" 1:1 팔레트 교체 불가. 검사는 `TileNames3D` 61조각과 물 시트만 비교한다. floor_0/1, grass_tall/short, stairs_up/down, spring, spring_dry, ash도 지역 70조각에 들어가고 P-45 표가 지역별로 다른 그림을 정한다. 지금 출하 tiles.json의 이 쌍들은 모두 팔레트 교체 — 069 뒤 두 세트가 다 차도 검사가 거짓 통과한다. ARCHITECTURE P-45 행이 검사를 064에 둔다.
-- 수정: 두 세트가 완비일 때 `SpriteKeys.TileNames`에서 대체 재료(wall, door_closed, door_open, water)를 뺀 9종 쌍도 비교. 시험: 세트 조각은 다르지만 `tile_moss_floor_0`/`tile_kiln_floor_0`이 팔레트 교체 → P-45 오류 1건. (069가 이 9종을 지역별로 다시 그려야 한다는 기록은 Orchestrator가 DECISIONS에.)
-
-### F-9 (medium) 걸음을 재생하는 P-62 시험 2개가 지문 검사로 끝나지 않음 — contract-06, tests-unity-05
-- 위치: `SfxCatalogueTests.cs:307-326`(`P62_ChoiceWindowOpenSound`), `:332-365`(`P62_AC01_HudButtons`).
-- 문제: CODING_CONVENTION:156. ChoiceWindowOpenSound는 `rig.Outside(GiveExp)`, HudButtons는 `Ui.Click`으로 기다림·찾기·쉬기 명령(자동 쉬기 포함)을 낸다. HudButtons의 명령은 FxRig의 Issued/_replay에 기록되지 않아 assert만 붙여서는 안 된다.
-- 수정: 앞의 것은 `rig.Settle(); rig.AssertRulesUnchanged();`. HudButtons는 `FxRig.Click(name)`(Press처럼 Router.LastIssued 전후 비교 → Issued·_replay에 추가, 자동 쉬기 연속 포함)을 만들고 끝에 지문 검사.
-
-### F-10 (low, 필수) 유클리드 거리 변경을 구별하는 시험 없음 — contract-08, tests-unity-08
-- 위치: `FlightTests.cs:66-69`, `ClipPlanner.cs:154-158`.
-- 문제: 변경 자체는 P-31 "유클리드 거리(칸)/12"·§1.9 "MoveUsed.TargetCell, 없으면 첫 명중 대상"과 맞다(허용). 그러나 시험 대상이 모두 주인공과 같은 줄이라 체비쇼프로 되돌려도 녹색 — AC 1.
-- 수정: 대각 사례(주인공 (2,3), 야생 (4,5)) → 비행 2√2/12 = 0.236초 ±1/60 단언.
-
-### F-11 (low, 필수) P-36 AC-01의 자기 경로(쓰러지며 떨어뜨림, Loot) 미검증 — contract-07
-- 위치: `TerrainFxTests.cs:299-330`(`P36_AC01_ItemDrop`).
-- 문제: AC는 쓰러지는 야생이 떨어뜨리는 아이템(0.135초 8 ap 위, 0.27초 제자리 + 그 프레임 `sfx_item_land`). 시험은 주인공 `Command.Drop`만 쓴다. Loot ItemPlaced는 faint 클립에 들어가 BeginDrop·0.27초 큐가 그 클립 시작 기준으로 돈다(EventPlayer.Moments.cs:199) — 다른 경로.
-- 수정: 보이는 칸에서 전리품을 가진 야생을 쓰러뜨리는 사례 추가(또는 교체): 떨어뜨림 시작 기준 0.135초·0.27초 높이와 0.27초 프레임의 `sfx_item_land` 정확히 1회.
-
-### F-12 (low, 필수) 넓은 sfx_ui_* 예외와 틀린 행 번호 — contract-09, tests-unity-10
-- 위치: `Tests/PlayMode/Board/FloatingTextTests.cs:284-286`, `Tests/PlayMode/Systems/SoundBoardTests.cs:77-78`.
-- 문제: P13_AC07 예외는 행 48(GuideTriggered → `sfx_ui_toast`)만 정당한데 `sfx_ui_*` 전체를 건너뛴다. SoundBoardTests의 `sfx_teleport` 기대는 §9.2 행 4로 옳지만 주석이 "row 16"(CreatureRevived), 메시지 "not a step"이 오해를 부른다.
-- 수정: `rid == "sfx_ui_toast"`만 제외. 주석 "row 4", 메시지 "a teleport has its own sound".
-
-## 경고 (같은 수정 회차에서 고치길 권함)
-
-- **W-1 (low) 얼어붙은 생물의 run 클립이 끝나지 않음** — correctness-2. `BoardView.Effects.cs:320, 925`: run의 `ClipTime += dt * Tempo(a)`인데 Tempo = 0(잠·얼음)이면 `ClipTime >= RunLinger`에 영영 닿지 않는다. 주인공이 잠든 동료와 자리 바꿈(MovementRules는 얼음만 막음) → 잠 동안 run 그림에 멈춤(P-29 "0번 장에서 멈추고" 위반). 머무름은 비스케일 dt로, 또는 Tempo == 0이면 EndRun/Tick에서 run 클립을 끝내 대기 0번 장으로.
-- **W-2 (low) 램프 되살림의 `sfx_revive`가 0.30초 이름** — correctness-3. `SfxTable.cs:208`: 0.90초 클립(쓰러짐 0.30 + 되살림 0.60)인데 소리는 0.00초. BeginRevive·금빛 번쩍임은 0.30초. 클립의 쓰러짐 오프셋을 지연으로(다른 클립 안 시간처럼 스케일) + MomentTests에 0.30초 단언.
-- **W-3 (low) 보이는 가시 함정의 주인공 경고음이 0.05초 이름** — correctness-4. `ClipSounds.cs:54`/`SfxTable.cs:415`: `InAttackClip`이 전투 종류만이라 trap 클립의 HpChanged 경고음이 atImpact = false. HP 숫자·빨간 번쩍임은 ImpactMoment "trap" 0.05초(P-35). trap 클립(ImpactAt ≥ 0)도 impact 큐로.
-- **W-4 (low) Core 시험의 직접 파일 I/O** — tests-unity-06. `Tests/EditMode/Core/MediaData/ArtDataTests.cs:39-72`가 임시 폴더에 File/Directory 입출력(CODING_CONVENTION §2: TestContent만). `LoadArt(Func<string,string>)`에 메모리 reader를 넘기면 된다.
-- **W-5 (low) 기대값을 제품 상수에서 읽음** — tests-unity-07. FlightTests 79-91, MomentTests 68·100-104·137·146·212·247, TerrainFxTests 180·241·438-439, StatusFxTests 152·297 (`ClipPlanner.BoltCast/BoltEnd/…`, `EventPlayer.*FlashPeak`, `BoardView.StairsSparkles/LeafSwaySeconds/MaxZ/JitterEvery`). 지금 값은 명세와 일치하지만 §2 "기대값은 명세의 숫자를 리터럴로". 리터럴로 바꾼다.
-- **W-6 (low) 진화 시험의 "버린 버퍼에서 명령 없음" 단언이 실패할 수 없음** — tests-unity-09. `MomentTests.cs:246-269`: `rig.Issued`는 Press 프레임만 기록. 누르기 전 `Router.LastIssued` 저장 → Settle 뒤 ReferenceEquals, 누른 직후 `!Router.Buffer.HasValue`. (지문 검사가 있어 실제 보호는 됨.)
-- **W-7 (low, Orchestrator) 앞 잎 5줄 잘라내기 인계** — contract-10. `BoardView.Terrain.cs:48-55, 628-655`의 `FrontLeafRows = 5`는 P-49 들어올림(066) 전의 임시로 일관되나, 066이 들어올림을 넣으면 8로 바꿔야 한다(안 하면 069의 grass_front 위 3줄이 안 보임). DECISIONS 기록 + 066 task에 "P-49 들어올림 ⇒ FrontLeafRows = 8, P37_AC01 재실행" 수용 줄, 또는 들어올림 상수에서 유도. (F-3 고친 뒤 P37_AC01은 리터럴 5를 쓰므로 066에서도 계약대로 유지된다.)
-- **W-8 (low) `ClipPlanner.Timing` 매개변수 형 변경** — int → float distance(int 호출자는 컴파일됨). 아래 계약 갱신 목록에 포함.
-
-## 개발자가 짚은 항목 판정
-
-1. ClipTests·HpBarFaintTests(79a8760): 도우미 이름 바꿈(`FxRig.ClipLessArtWith/BootWithArt` → `ShippedArt.ClipLess/BootWith`)과 doc cref뿐, 기대값 불변 — 약화 아님. OK.
-2. SoundBoardTests teleport → `sfx_teleport`: §9.2 행 4와 일치, OK(주석·메시지만 F-12). FloatingTextTests P13_AC07: 예외 이유는 정당하나 범위가 넓음 → F-12.
-3. 편차:
-   - 볼트 비행 유클리드: P-31 문구대로 — 허용. 구별 시험만 필요(F-10).
-   - P-37 앞 잎 아래 5줄: P-49(066) 전 임시로 허용 — 인계 필요(W-7), AC 후반 시험은 F-3.
-   - 텔레포트 카메라 k = 6: `CameraRig`(058, P-07)가 이미 "한 프레임 ≥ 4칸 점프 → 1초 TeleportK = 6"으로 처리(CameraRig.cs:25-34, 179). 064에서 할 일 없음 — 허용.
-   - 안개 의존 부분 → 066(P-42 소유 066): 허용.
-   - P-64 → 068(ARCHITECTURE 행), 허용. **P-40은 그림만 066 — 속성·IC-21k 단계는 064 → F-1.**
-   - `sfx_ui_ready` → P-53(067 소유), §9.2 "이벤트가 아닌 소리" — 064 밖, 허용.
-4. 계약 밖 공개 멤버: 덧붙임이고 일관됨(Timing 형 변경 하나 제외). 아래 목록.
-5. stub 하니스 위험: 이름 충돌·Unity 객체 `?.`/`??`·assert API 문제 없음(위 표). 지문 검사 누락 → F-9. clip-less 주입 누락 → F-4. 픽셀 AC는 ComposeRegion 사용.
-
-## 버린 사전 리뷰 발견
-없음. 모든 항목을 다시 확인했다. 중복은 합쳤다: contract-03 + tests-unity-04 → F-4, contract-04 + tests-unity-01 → F-2, contract-06 + tests-unity-05 → F-9, contract-08 + tests-unity-08 → F-10, contract-09 + tests-unity-10 → F-12. 심각도 조정: contract-02(F-8)는 오늘은 해가 없지만 064 소유 검사가 P-45 AC-01을 거짓 통과시키므로 필수로 둔다.
+- F-2(a)의 부작용: 바뀐 것은 Stage 클립 **뒤**에 오는 silent 이벤트의 위치뿐이다. EventPlayer.NextClip은 Stage가 끝날 때까지 다음 클립을 시작하지 않는다(Overlay도 차례가 와야 시작). 따라서 카드 뒤에 같은 순서로 적용되고, 규칙 상태는 건드리지 않는다(새 시험의 지문 검사).
+- W-2 `ScaleOf`: Blocking이 아닌 클립에서는 0을 돌려주지만, "revive"는 항상 Blocking이다(ClipPlanner.cs:426). 문제없음.
+- 공개 표면 추가: `BoardView.ShowGrid`, `SfxContext.InTrapClip`/`ReviveDelay`(public 필드). internal: `ClipPlanner.IsNotice`, `EventPlayer.ScaleOf`, `ClipSounds.CuesFor(…, float scale)`. 시험 쪽: `FxRig.Click`. 아래 계약 목록에 덧붙였다.
 
 ## 계약 갱신 필요 (Orchestrator → architect, 다음 계약 동기화)
 
@@ -119,7 +78,8 @@
 - `SfxTable`/`SfxContext`/`SfxCue`(IC-21f 보강: `atImpact`·`delay`·`volumeScale`·등급), `UiSounds`(P-62).
 - `BoardView` partial 3개의 새 공개 표면: 상태 표시(`EmoKind`, `StatusPriority`, `ShownStatuses`, `StatusDisplays`, `StatusTint*`, `StatusGlowColour`, `IdleCycle`, `IdleCycleNow`, `IdleFrame`, `SleepZCount`, `DazeDotsShown`, `AfterimageCount`, `ShowEmo` …), 비행·빛줄기(`BeginOrb/Throw/Beam`, `SetFlightTime`, `SetBeamTime`, `EndFlight`, `FadeBeam`, `OrbShown`, `OrbPosition`, `BeamAlpha`, `BeamLengthCells`, `ThrowShown`, `ThrowHeightAp`), 변신·되살림(`MorphKind`, `BeginMorph`, `PendMorph`, `EndTeleportOut`, `Relocate`, `FadeOut`, `SetSpecies`, `ConvergeSouls`, `RecruitPulse`, `HeadShake`, `BeginRevive/EndRevive`, `PlayPose`, `InPose`, `MorphOf`, `BodyAlpha`, `BodyScale`, `MorphOffsetAp`, `RecruitOutlineAlpha`, `FxCount`), 지형(`FrontLeafRows`, `FrontLeafHeight`, `FrontLeafFrame`, 문·함정·수색·드롭 관련), `MoteCount`, 그리고 F-1 뒤의 `ShowGrid`.
 - `EventPlayer` partial(`EventPlayer.Moments`)의 공개 상수(`ReviveFlashPeak`, `TeleportFlashPeak`, `MapFlashPeak` …), `ParticleSpec` 11개·`ParticlePool` 1개, `SpriteBank` 3개(`OptionalArtFiles` 포함), `SpriteKeys` 10개(`TileNames3D`, `WaterSheet`, `RegionIllust`, `EmoZ`, `OrbElements`, `FxIds`, `FxOrb`, `Busy`, `UiChromeIds`, `TitleIds`), `MediaValidator` 3개(`FxSet`, `TrySetShape`, `Isomorphic`), `InputRouter.SearchCastSeconds`·`SfxSearch`, `UiItem.Sound`·`WithSound`, `UiRoot.PressSound`, `BoardPoses.TallGrass`·`GrassHero/AllyX/Y`(internal). 시험 쪽 `MediaDataFiles.LoadArt(Func<string,string>)`·`OptionalArtFiles`는 internal(계약 대상 아님).
-- 파일별 원시 목록(diff의 `+ public` 줄, 중첩 private 타입의 public 필드 포함)은 아래 부록.
+- (round 2 추가) `SfxContext.InTrapClip`(bool), `SfxContext.ReviveDelay`(float), IC-21f 보강. `BoardView.ShowGrid`는 F-1로 들어갔다(IC-21g/IC-21k와 일치). internal인 `ClipPlanner.IsNotice(AiStateChangedEvent)`, `EventPlayer.ScaleOf(Clip)`, `ClipSounds.CuesFor(…, StepResult, float scale)`는 계약 대상이 아니다(참고용). `ClipPlanner`: Stage 클립 뒤의 silent 이벤트는 새 Overlay "instant" 클립으로 간다(PRESENTATION §1.5 / IC-21 클립 분할 규칙에 한 줄 추가할 것).
+- (round 2 추가, R2-W1) 공개 시험 팩토리 `StepResult` 생성(예: `SessionTestHooks.StepOf(params GameEvent[])`) 승인 여부. 승인하면 SfxCatalogueTests의 리플렉션 도우미를 교체한다.
 
 ## 부록: diff의 새 public 선언(파일별)
 

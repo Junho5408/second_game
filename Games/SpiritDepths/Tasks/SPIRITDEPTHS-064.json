@@ -25,15 +25,16 @@
     "WP4 done: verify_core 3556 pass; PlayMode stand-in harness 578 pass/0 fail/4 skip; break-the-fix run for status/flight/moment/search/leaves/press/window/SfxTable hooks",
     "review round 1: CHANGES_REQUESTED — F-1..F-12 (ShowGrid/IC-21k Grid, played P-38 enumeration + stage-clip sound loss, P-37 AC-01 rows>=5, clip-less premises, P-29 tempo tautology, orb fallback, Fleeing alert, P-45 retained pairs, P-62 fingerprint, diagonal bolt, Loot drop, sfx_ui_toast exclusion); see Reports/review/SPIRITDEPTHS-064.md",
     "fix round 1: F-1..F-12 required; W-1..W-6, W-8 recommended (W-7 handled by orchestrator in 066)",
-    "fix round 1 (f0bca29): F-1..F-12 + W-1..W-6 done, W-8 reported; verify_core 3557 pass; stand-in PlayMode harness 589/0/4; break-the-fix run for every new test"
+    "fix round 1 (f0bca29): F-1..F-12 + W-1..W-6 done, W-8 reported; verify_core 3557 pass; stand-in PlayMode harness 589/0/4; break-the-fix run for every new test",
+    "review round 2: APPROVED_WITH_WARNINGS — F-1..F-12, W-1..W-6 resolved; R2-W1 (PlayMode reflection on internal StepResult ctor, needs DECISIONS/architect test factory), R2-W2 (MediaValidator doc comment misplaced); see Reports/review/SPIRITDEPTHS-064.md"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-064",
   "title": "연출 WP4: 이벤트 가시화(상태이상·Zz/!·투사체·텔레포트·성장·문/함정/비밀·아이템 드롭)와 효과음 연결",
   "verification": [

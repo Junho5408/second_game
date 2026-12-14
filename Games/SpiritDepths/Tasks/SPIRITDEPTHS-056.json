@@ -18,14 +18,15 @@
     "정정: 효과음 카탈로그 id는 78개",
     "review: CHANGES_REQUESTED — 6 high (defeat/victory skip, P-57 tags, 055 text slots, title tip, busy delay, eave geometry), 16 medium; see Reports/review/SPIRITDEPTHS-056.md",
     "Fix round 1: review CHANGES_REQUESTED (Reports/review/SPIRITDEPTHS-056.md R-1..R-6 high, medium and low items); 055 final docs merged into this worktree — reconcile PRESENTATION_SPECS with them (055 is the authority for rules and texts); add the attack-target marker shape (055 F-028); key rebinding adopted, right-click action menu rejected (info panel '클릭하면' line).",
-    "수정 1회차: 리뷰 R-1~R-6, M-1~M-16, 낮음 항목 전부 반영. 055(F-027~F-029, R-031, CONTENT §16) 기준으로 맞춤, P-58을 '클릭하면' 줄로 교체, P-67 키 설정 화면 추가, §0.4 ShotTour 장면 표, §1.10 논리 시계"
+    "수정 1회차: 리뷰 R-1~R-6, M-1~M-16, 낮음 항목 전부 반영. 055(F-027~F-029, R-031, CONTENT §16) 기준으로 맞춤, P-58을 '클릭하면' 줄로 교체, P-67 키 설정 화면 추가, §0.4 ShotTour 장면 표, §1.10 논리 시계",
+    "review round 2: APPROVED_WITH_WARNINGS — R-1..R-6, M-1..M-16 resolved; open for next design tidy: N-1 (480x360 frame vs virtual height <360, P-50), N-2 (P-22 window key during boss banner vs F-029 AC-07), low N-3..N-13, M-13 icon count; see Reports/review/SPIRITDEPTHS-056.md"
   ],
   "priority": "high",
   "result": {
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-056",
   "title": "느낌 개편 기획 B: 연출 명세서 PRESENTATION_SPECS.md",
   "verification": [

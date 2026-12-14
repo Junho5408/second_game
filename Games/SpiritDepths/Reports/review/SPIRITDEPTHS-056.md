@@ -2,7 +2,8 @@
 
 - Reviewer: code-reviewer
 - Commits: cfc8534, 72b8d9e, 5971fae (base 2cffac9)
-- Result: **CHANGES_REQUESTED**
+- Round 1 result: **CHANGES_REQUESTED** (history below)
+- Round 2 result (fix round 1, d3f257d/d563c3a): **APPROVED_WITH_WARNINGS** (see "Round 2" at the end)
 
 ## Checks
 | Command | Result |
@@ -190,3 +191,85 @@ both sides have hard ACs)
    055, not overreach.
 7. Breakage: none (doc only). verify_core is unaffected.
 9. Doc task: the next tasks (057–070) could not implement R-1..R-6 without guessing or failing a 055 AC → CHANGES_REQUESTED.
+
+---
+
+# Round 2 — re-review after fix round 1
+
+- Commits reviewed: d3f257d, d563c3a (fix diff `git diff 7853341 HEAD`; 7853341 already contains final 055 merged via c225a52).
+- Authority for rules/texts: final 055 — FEATURE_SPECS F-024/F-027/F-028/F-029, GAME_RULES R-031, CONTENT_SPECS §16.
+- Orchestrator decisions applied: key rebinding adopted (new P-67); right-click action menu rejected (P-58 replaced by the info panel '클릭하면' line).
+- Result: **APPROVED_WITH_WARNINGS**
+
+## Checks (round 2)
+| Command | Result |
+|---|---|
+| `python3 studio/scripts/check_scope.py SpiritDepths SPIRITDEPTHS-056` | OK |
+| `bash studio/scripts/verify_core.sh SpiritDepths` | PASS (3322/3322; doc-only, no regression) |
+| `python3 studio/scripts/check_meta.py Games/SpiritDepths/Unity` | OK |
+
+An independent checker re-verified every round-1 item against the fix diff. I re-checked its results and spot-checked the
+key claims: the header rule that 055 wins any conflict, P-22 (banner timing and N/S kind), P-50 (U formula), §1.5/§1.9
+FinishAll wording, the §11.2 070 icon row, the appendix A audio-02 row and the P-01 fader input rule. I agree with all
+items below and drop none. The checker also ran these consistency checks: every P-xx AC cross-reference resolves (67
+features), every cited F-0xx AC exists, appendix A has 94 rows, the catalogue has 78 sfx ids and every referenced id is in
+it, the P-60 rectangles have no overlaps at W 640/512, the P-20/P-23/P-25/P-26 timelines recompute, and the key table has
+29 actions.
+
+## Round-1 items — status
+| Item | Status | Note |
+|---|---|---|
+| R-1 skips | resolved | No skips anywhere (§1.5, P-20, P-23 AC-04, P-25 AC-04, P-33, §14.1 #2). Matches F-027 2, F-029 6/7, AC-24. |
+| R-2 P-57 tags | resolved | Uses F-028's 5 tags in F-028 order; attack target marker shape defined; AC-02 geometry recomputed (358 > 328). Wording nit N-8. |
+| R-3 055 text slots | resolved | P-20 card blocks, P-22 small lines, P-23 cause/encouragement lines, P-25 full layout all positioned with §16 texts. '2페이즈!' fallback removed. |
+| R-4 title tip | resolved | P-63 tip line, interval, cross-fade, start index; AC-03/04 include a rebound key. |
+| R-5 busy delay | resolved | P-61 has no delay ('늦춤 없음'), so it matches F-027 7/AC-14. |
+| R-6 eave geometry | resolved | Occlusion is given in sprite rows; P-43 AC-02/AC-04 and §11.2 (16×6) agree. |
+| M-1 … M-12 | resolved | See the checker detail. Spot-checked M-1 (§1.5 lines 145-146), M-2 (P-22 timing). |
+| M-13 art list | partial (low) | 070 8×8 icon row sums to 19 (1+3+1+2+1+1+1+1+3+5) but says 20. |
+| M-14 … M-16 | resolved | §14.2 follow-ups accepted. Originality changes recorded in §14.1 #15. |
+| W-1 … W-7 | resolved | |
+
+## New findings (round 2)
+
+### Medium (fix in the next design tidy, before the implementing tasks consume these sections)
+**N-1 — PRESENTATION_SPECS §1.1 (line 80) / P-50 (line 1206): full-screen frame vs virtual height.**
+§1.1 places title, starter, cards, defeat and victory in a fixed 480×360 up frame, and P-67 uses a 360×300 window. P-50
+guarantees only width ≥ 480 up. A window 540-719 px tall at U=2 gives a virtual height of 270-359 up (e.g. a windowed
+1280×700). The frame then overflows, and how it should scale or clip is undefined. For 540 px, the result also depends on
+how round(1.5) is resolved. *Impact:* an implementer has to guess for common windowed sizes. CI at 1280×720 and fullscreen
+1080p are unaffected, so this does not block. *Fix:* in P-50, also take U−1 when H/U < 360 (and define the rounding
+mode), or state how the frame scales or clips. Add the case to P-50 AC-01.
+
+**N-2 — P-22 (line 687, AC-05) vs F-027 2 / F-029 AC-07: window key during a boss banner.**
+P-22 opens a pending choice window only after the banner reaches alpha 0. §1.9 (line 272) says FinishAll does not clear
+overlay (N) effects. F-029 AC-07 requires that I pressed during the banner ends the banner and opens only the skill-learn
+window. Read literally, P-22 keeps the banner and delays the window. *Impact:* the header rule (055 wins) tells an
+implementer what to do, so this is not blocking, but the P-22 text contradicts 055. *Fix:* add to P-22 that a window key
+during a boss banner ends the banner in that frame and opens the pending choice window (or the requested window if none is
+pending). Say what happens to a non-choice banner on I. Add a [Play] AC that mirrors F-029 AC-07.
+
+### Low (next design tidy)
+- **N-3** §1.5: say that window keys are ignored from the start of a step that contains RunEnded. Today the clips before the P-23 hero faint and before the P-25 bellcrab banner have no stated window-key behaviour.
+- **N-4** P-24 AC-05: the note "같은 프레임의 요청은 마지막 것" does not fit, because bgm_boss and bgm_boss_finale come 0.40 s apart, so it is a basic crossfade from f≈0.8. Restate the AC as the state at step end. In P-26, define the basic crossfade from the current f, not from 1.
+- **N-5** P-24/P-26: the 5th-floor request for bgm_moss_a at defeat + 4.30 s needs "cancelled on floor change".
+- **N-6** P-30: add the body rule that matches AC-04 (remaining 'z' cleared within 0.20 s after rest ends).
+- **N-7** P-01 (line 236): the fader rule (alpha ≥ 0.5 discards input) needs a story-card exception. P-20/F-029 4 accept Enter/Space/click from 1.60 s.
+- **N-8** P-57: the camera moves when the target is outside the safe area, but F-028 says it moves only when the target is off screen. Align the wording or list it in §14.2 as a presentation refinement.
+- **N-9** Appendix A audio-02 (line 1748): the memo "F-024 AC-07 변경(§14.2)" is stale, because P-18 3 now agrees with F-024 AC-07.
+- **N-10** P-62: the '출발' button sound should defer to P-64 (with a save, the confirm sound plays on '새로 시작'). Say whether '새로 시작' also plays sfx_ui_click.
+- **N-11** P-14: add the F-028 attack target to the '보일 때' bullet. The size bullet already gives it a bar at full HP.
+- **N-12** P-60 floor label drops the region name that the F-024 HUD paragraph lists. Show the name or add it to §14.2.
+- **N-13** Tidy: AC order in P-07 and P-53; P-34 AC-02 'radius 2' vs rule radius 3; HUD/busy-indicator visibility during S stages; the P-23 AC-06 sample point (100,340) may fall on the party panel if the HUD stays under the curtain; P-13 still says '미리 그려 둘 수 있게'.
+- **M-13 rest**: 070 8×8 icon count 19 vs 20.
+
+## Checklist (doc task)
+1. Spec/AC: all four task ACs are met. Appendix A maps all 94 items, adopted features have numbers and [Play]/[Shot] ACs, the SFX catalogue covers every Core event and the music plan covers all screens, and the art direction is original (§14.1 #15).
+2–3. Conventions/boundaries: only PRESENTATION_SPECS.md and the task file changed. The doc defers rules and texts to 055, and implementation to 057.
+4. Invalid states: the remaining gaps are N-1 to N-3 (window size, banner/window-key, run-end window key). None blocks implementation, because the 055 authority rule or the CI resolution decides them.
+7. Regression: doc only.
+9. Guessing: N-1 and N-2 are the only places an implementer would need a rule. Both are bounded (055 is the authority for N-2; N-1 does not affect the CI resolution). The Orchestrator asked for APPROVED_WITH_WARNINGS unless a finding is high severity, so both are medium and must be fixed in the next design tidy, before 057's Unity tasks implement P-22/P-50.
+
+## Verdict
+**APPROVED_WITH_WARNINGS**: all 6 high and 16 medium round-1 items are resolved (M-13 has one count nit left). There
+are 2 new medium findings (N-1, N-2) and 11 low ones (N-3 to N-13). Next status: COMPLETED (verification: review only).

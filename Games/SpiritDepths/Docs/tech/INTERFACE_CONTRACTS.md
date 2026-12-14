@@ -2763,12 +2763,16 @@ public sealed class AppOptions
     public ISaveStore Store;                     // null → FileSaveStore.Default() (Boot가 만듦)
     public IContentSource Content;               // null → Resources "Content/<이름>" (ContentBoot.FromResources)
     public AudioLibrary Audio;                   // 소리 자료. null → Resources "Audio/sfx"·"Audio/music"(SoundBoard.FromResources). 시험은 인라인 DS-32 레시피를 넣어 실제 합성·재생을 확인(F-024 AC-06)
+    public PixelArtLibrary Art;                  // 그림 자료. null → Resources(SpriteBank). 시험은 대체 표현·클립 없는 라이브러리를 넣는다
+    public bool MusicSynthesis = true;           // 062: 곡 AudioClip 합성(SoundBoard.SynthesizeMusic). 논리 음악(§1.10)은 이 값과 무관
     public bool AutoUpdate = true;               // false → Update()는 아무것도 안 함. 시험이 ProcessFrame(frame, dt)로 진행
     public uint? Seed;                           // 새 런 시드 고정. null → Runtime이 시각에서 만듦(Core 결정성과 무관)
     public string TemporaryStarterId = "sparknut";   // 화면 설치(P14) 전 임시 진입 스타터
     public string ShotDirectory;                 // null이 아니면 Boot 뒤 ShotTour 시작
     public static AppOptions Default();          // ShotDirectory = ShotTour.ParseArgument(명령줄)
-    public static AppOptions ForTests(ISaveStore store = null);   // store null → new MemorySaveStore(); AutoUpdate = false; Seed = 1; ShotDirectory = null
+    public static AppOptions ForTests(ISaveStore store = null);   // store null → new MemorySaveStore(); AutoUpdate = false; Seed = 1; ShotDirectory = null;
+                                                 //   **MusicSynthesis = false**(062 — 곡 하나 합성 0.1~0.4초). 합성·`Prewarm`·`LateRenders`를 보는 시험은
+                                                 //   ForTests 뒤 `MusicSynthesis = true`로 켠다(CODING_CONVENTION §4, 계약 동기화 13)
 }
 
 public sealed class GameApp : MonoBehaviour
@@ -3075,7 +3079,11 @@ public sealed class SoundBoard                   // AudioSource를 만드는 유
 }
 
 // ---- 플레이어 캡처 (P12, AD-25) ----
-public sealed class ShotPose { public string Name; public Action<GameApp> Prepare; public ShotPose(); public ShotPose(string name, Action<GameApp> prepare); }
+public sealed class ShotPose { public string Name; public Action<GameApp> Prepare; public ShotPose(); public ShotPose(string name, Action<GameApp> prepare);
+                               public bool KeepsStage;   // 062: 진행 중인 무대(층 카드)를 찍는 장면 — 페이더를 기다리지 않고 FinishAll도 없고, 찍을 때까지 앱 시계를 멈춤(AutoUpdate 끔)
+                               public bool HoldsClips; } // 073: 생물 클립을 멈춰 둔 장면(BoardView.HoldCreatureClip) — Prepare 뒤 FinishAll 없음(FinishAll은 생물 클립을 끝냄).
+                                                         //   페이더는 기다리고 앱 시계는 돈다(멈춘 클립은 움직이지 않음). **장면 작성 규칙**: 이런 Prepare는 클립을 멈추기 **전에**
+                                                         //   스스로 `Player.FinishAll()`로 재생을 끝낸다(CODING_CONVENTION §3, IC-21j)
                                                  // Prepare가 상태를 만들고(AttachHost·화면 전환), ShotTour가 프레임을 기다린 뒤 찍음
 public sealed class ShotTour : MonoBehaviour     // 디버그 도구(CODING_CONVENTION 예외: 자체 코루틴, Time.realtimeSinceStartup, 접두 로그)
 {
@@ -3091,8 +3099,12 @@ public sealed class ShotTour : MonoBehaviour     // 디버그 도구(CODING_CONV
     public Report Result { get; }
     public string OutputDirectory { get; }
     public static string ParseArgument(string[] args);            // 인자 뒤 폴더, 없거나 다음이 다른 옵션이면 null
-    public static ShotTour Begin(GameApp app, string outputDir, bool quitWhenDone);   // Services.ShotPoses 차례로: Prepare → 대기 → ScreenCapture "<Name>.png"(플레이어에서만 — 에디터는 파일 없이 목록만)
-                                                                                       // → shots.json → quitWhenDone면 Application.Quit(ExitCode). LogPrefix 로그 한 줄씩
+    public static ShotTour Begin(GameApp app, string outputDir, bool quitWhenDone);   // Services.ShotPoses 차례로: PreparePose → 대기(KeepsStage면 그동안 AutoUpdate 끔) → ScreenCapture "<Name>.png"
+                                                                                       // (플레이어에서만 — 에디터는 파일 없이 목록만) → shots.json → quitWhenDone면 Application.Quit(ExitCode). LogPrefix 로그 한 줄씩
+    public const int SettleFrames = 180;                          // 062: 장면이 화면 페이드를 끝내는 데 쓸 수 있는 1/60초 프레임 수
+    public static string PreparePose(GameApp app, ShotPose pose); // 073(공개 — 시험이 찍힐 상태를 단언). 순서: pose.Prepare(app) → KeepsStage가 아니면 페이더가 끝날 때까지
+                                                                  //   ProcessFrame(None, 1/60)을 최대 SettleFrames번 → ProcessFrame(InputFrame.Empty, 0) 한 번 → KeepsStage도 HoldsClips도 아니면
+                                                                  //   Player.FinishAll() → Ui.Refresh() → DescribeState()를 돌려줌. app·Services null → InvalidOperationException, pose null → ArgumentNullException
 }
 
 namespace SpiritDepths.Runtime.Gameplay  // P12
@@ -3406,11 +3418,11 @@ public sealed class GuideToastLayer : IUiLayer   // 500. toast-guide(Panel, 옆 
     public void Clear();                         // 런을 떠날 때(화면 전환)
     public string TextOf(string id);             // guides.json 문구, 없으면 id
 }
-public sealed class BossBarLayer : IUiLayer      // 210. hud-boss(UiItems.AddMeter, UiLayout.Hud의 hud-boss 사각형), hud-boss-phase(페이즈 깜빡임 FlashSeconds)
-{
-    public const string Name = "hud-boss", PhaseName = "hud-boss-phase";  public const float FlashSeconds = 1.2f;
+public sealed class BossBarLayer : IUiLayer      // 210. hud-boss(UiItems.AddMeter, UiLayout.Hud의 hud-boss 사각형). 062가 P-28 몸체로 바꿈 — 페이즈 글 라벨 `hud-boss-phase`·`PhaseName`은
+{                                                //   없어졌다(P-22 2페이즈 배너가 대신). 062 표면은 IC-21n, 보이는 HP 규칙(068)은 IC-21i "보스 바"
+    public const string Name = "hud-boss";  public const float FlashSeconds = 1.2f;   // + BlinkSeconds·RevealSeconds·ShakeSeconds·ShakeStep(062)
     public bool Flashing { get; }
-    public static Creature Boss(World w);        // 지금 층의 살아 있는 깬 보스, 없으면 null
+    public static Creature Boss(World w);        // 지금 층의 살아 있는 깬 보스(생성 순 첫째), 없으면 null
 }
 
 // ---- 도우미 (공개, 시험이 씀) ----
@@ -3540,11 +3552,12 @@ public enum AutoStopReason
 
 ### IC-19c 세션 동작 (IC-09c에 더함)
 
-1. **`Move(dir, pickup: true)`** — 이동 자체는 `Move(dir)`와 같다(공격·자리 바꾸기·거부 사유·시각 모두 같음). 주인공이 그 걸음으로 **칸에 들어섰으면** 세션이 private `pendingStepPickup`(그 칸)을 적어 두고, 턴 엔진이 **주인공의 다음 명령을 요청하는 시점**(같은 `Submit` 안, `Finish` 전)에 R-031 ①의 조건 (a)~(d)를 판정한다. 모두 참이면 그 자리에서 `PickUp` 처리기를 그대로 실행하고(시각 1.0, 이어서 엔진 진행 — 이벤트는 같은 `StepResult`에 이어 붙음), 하나라도 거짓이면 **아무 일도 없다**(거부 이벤트·로그 없음). `pendingStepPickup`은 그 `Submit`이 끝나면 지운다(저장하지 않음 — 걸음 하나 안에서만 산다). 공격·자리 바꾸기·거부된 걸음은 들어선 칸이 없으므로 줍기도 없다. `Travel`의 중간 칸은 줍지 않는다(지금 그대로).
+1. **`Move(dir, pickup: true)`** — 이동 자체는 `Move(dir)`와 같다(공격·자리 바꾸기·거부 사유·시각 모두 같음). 주인공이 그 걸음으로 **칸에 들어섰으면** 세션이 private `pendingStepPickup`(그 칸)을 적어 두고, 턴 엔진이 **주인공의 다음 명령을 요청하는 시점**(같은 `Submit` 안, `Finish` 전)에 R-031 ①의 조건 (a)~(d)를 판정한다. 모두 참이면 그 자리에서 `PickUp` 처리기를 그대로 실행하고(시각 1.0, 이어서 엔진 진행 — 이벤트는 같은 `StepResult`에 이어 붙음), 하나라도 거짓이면 **아무 일도 없다**(거부 이벤트·로그 없음). `pendingStepPickup`은 그 `Submit`이 끝나면 지운다(저장하지 않음 — 걸음 하나 안에서만 산다). **들어선 칸** = 주인공 칸 + dir에 야생이 없는 칸 — 빈 칸 걸음과 **동료와 자리 바꾸기**(주인공이 그 칸에 들어선다 → 조건 (a)~(d)대로 줍는다, R-031 ①·F-028 AC-05 — 계약 동기화 13에서 바로잡음, 리뷰 059 계약 1). 기본 공격(그 칸에 야생)은 들어선 칸이 없어 줍기가 없고, 거부된 걸음은 (a)가 거짓이라 줍기가 없다. `Travel`의 중간 칸은 줍지 않는다(지금 그대로).
 2. **`Travel(cell, thenDescend)`** — 시작 검사·걸음·멈춤은 `Travel(cell)`과 같다. 더하는 것:
    - 주인공이 이미 그 칸(내려가는 계단) 위면 → 자동 행동 없이 바로 `Descend` 처리(= `Command.Descend()`와 같은 결과·이벤트).
-   - **도착 처리 순서(R-031 ②)**: 걸음 뒤 멈춤 판정이 `Arrived`이면 ① `AutoStopped(Arrived)`(지금 그대로) → ② 그 칸에 아이템이 있으면 도착 `PickUp`(R-031 ②의 조건 — 가방이 차면 BagFull 거부 이벤트·줄, 거부여도 ③으로 감) → ③ `ThenDescend`이고 **보이는 야생 없음 · 런이 끝나지 않음 · 선택 대기 없음**(세션 상태 `AwaitingCommand`)이고 그 칸이 내려가는 계단이면 `Descend`. ②·③은 **그 `Arrived` 걸음을 낸 호출의 결과**에 이어 붙는다 — 첫 걸음에 도착하면(인접한 계단 클릭, F-028 규칙 4 — 리뷰 057 R-15) `Submit`의 결과, 그 뒤 걸음이면 `Continue()`의 결과. 다른 사유로 멈추면 줍기·내려가기 없음(이어 가기는 Runtime `ResumeSlot`, IC-21d).
+   - **도착 처리 순서(R-031 ②)**: 걸음 뒤 멈춤 판정이 `Arrived`이면 ① `AutoStopped(Arrived)` → ② 그 칸에 아이템이 있으면 도착 `PickUp`(R-031 ②의 조건 — 가방이 차면 BagFull 거부 이벤트·줄, 거부여도 ③으로 감) → ③ `ThenDescend`이고 **보이는 야생 없음 · 런이 끝나지 않음 · 선택 대기 없음**(세션 상태 `AwaitingCommand`)이고 그 칸이 내려가는 계단이면 `Descend`. ②·③은 **그 `Arrived` 걸음을 낸 호출의 결과**에 이어 붙는다 — 첫 걸음에 도착하면(인접한 계단 클릭, F-028 규칙 4 — 리뷰 057 R-15) `Submit`의 결과, 그 뒤 걸음이면 `Continue()`의 결과. 다른 사유로 멈추면 줍기·내려가기 없음(이어 가기는 Runtime `ResumeSlot`, IC-21d).
    - `ThenDescend`인데 목적지가 내려가는 계단이 아니면 `Travel(cell)`과 같다(③ 없음).
+   - **①·②의 차례는 그냥 `Travel(cell)`에도 적용된다**(059 구현 — 리뷰 059 계약 2): 059 전에는 도착 줍기(R-019)의 이벤트가 `AutoStopped(Arrived)`보다 앞이었고, 지금은 모든 Travel에서 `AutoStopped(Arrived)` → 도착 `PickUp`이다(`GameSession.EvaluateAutomation`). 바뀐 것은 같은 `StepResult` 안의 **이벤트 차례뿐**이다 — 상태·시각·로그 줄 수·봇·Sim 결과는 같다(QA 059 Sim 50/50·밸런스 표 변화 0). IC-09c의 "도착하면 줍는다"를 읽는 시험·Runtime은 이 차례를 따른다.
 3. **`Approach(wildId)`** — 새 자동 행동 종류(Travel·Rest와 같은 `AutoActive` 상태, `Continue`·`StopAuto`·`RunAuto` 그대로).
    - 시작 검사 순서: 대상이 **파티가 지금 보는 살아 있는 야생**이 아님 → `NoTarget` → 대상이 이미 인접(체비쇼프 1, 대각 이동 규칙 R-002 포함) → 자동 행동 없이 **기본 공격 한 번** — `Move(그 방향)`의 공격 경로를 그대로 탄다(같은 이벤트·시각 1.0·거부 사유). **꽁꽁(Icebound)은 이 공격을 막지 않는다**(R-003·R-031 ③·F-028 AC-18(e) — `MovementRules`도 꽁꽁인 주인공의 기본 공격을 허용, 리뷰 057 R-1) → 주인공 꽁꽁이고 첫 걸음이 필요 → `Icebound`(꽁꽁은 **걷는 첫 걸음만** 거부) → 대상 칸까지 경로 없음(기억 지도 + 대상 칸을 목표로) → `NoPath` → 첫 걸음 실행, 멈출 조건이 없으면 `AutoActive`.
    - 걸음마다(`Continue`) 판정 순서: F-023 조건 1~6(**조건 2 "야생 인접"은 대상을 뺀다**) → **A 대상 잃음**(대상이 보이지 않음·층에 없음·쓰러짐·동료가 됨 → `AutoStopped(TargetLost)` + 로그 한 줄) → 대상 인접이면 기본 공격 한 번을 실행하고 자동 행동 끝(**`AutoStopped` 이벤트 없음**, `StepResult.AutoStop` = null) → 7(다음 걸음 없음 → `NoStep`) → 대상의 **지금 칸**을 목표로 한 걸음.
@@ -3609,6 +3622,15 @@ public static class Targeting
 }
 ```
 - Runtime `AttackTarget`(IC-21d)이 이 목록 하나로 기본 대상·Tab 순서를 정한다 — 순서 규칙이 Core와 Runtime에 두 번 있지 않다.
+
+### IC-19h 059가 더한 Core 공개 멤버 (계약 동기화 13 — 리뷰 059 계약 5, 코드 대조)
+
+```csharp
+public static class MovementRules { public static bool IsIcebound(Creature c); }   // c != null && c.HasStatus(IceboundId). Runtime 꽁꽁 동료 줄(IC-21d 알림 줄 1)이 쓴다
+public static class Texts { public const int RejectMaxLength = 27; }               // CONTENT §16 "길이"·F-016 AC-17 — 모든 `Reject(RejectReason)` 문구의 길이 한도(" ×n" 없이, P-19)
+```
+- `Command.ToString`의 새 형식 `"Travel((x,y),descend)"`(ThenDescend일 때만)·`"Approach(#n)"`은 IC-19a 표 그대로 구현됐다(`Command.cs`).
+- 이 둘 밖에 059가 Core에 더한 공개 멤버는 없다(`Targeting.Wilds`는 IC-19g, `Automation`은 internal).
 
 ---
 

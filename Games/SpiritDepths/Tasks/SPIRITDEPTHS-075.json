@@ -4,7 +4,7 @@
     "ARCHITECTURE §14.4/§14.5 rows exist for 072-075; 064-070 rows still consistent with the updated contracts"
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "21e9915981bc664741d8fa58e204018dc24f2ef0",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-074"
@@ -17,7 +17,7 @@
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-075",
   "title": "계약 동기화 13: 연출 개편(058~073) 구현 표면·편차를 IC/DS/ARCH/CONV에 반영",
   "verification": [

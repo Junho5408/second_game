@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Util;
@@ -118,6 +119,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             AppRig.Settle(rig.App);
             Assert.AreEqual(commands, rig.Commands);
             Assert.IsNotNull(rig.S.Ui.Find("hud-party"), "the game screen");
+            rig.AssertNewRunUnchanged();
         }
 
         /// <summary>P-20 AC-03 block order (story card): illustration &lt; title &lt; progress &lt; story box &lt; hint.</summary>
@@ -159,9 +161,11 @@ namespace SpiritDepths.Tests.PlayMode.Screens
                 if (x.HasValue) Assert.AreEqual(x.Value, p.Rect.x, 1e-3f, "the text does not move");
                 x = p.Rect.x;
             }
+            rig.AssertRulesUnchanged();
         }
 
-        /// <summary>P-20 AC-05 + F-029 AC-04: progress lines of the new run and the continue; 5 → 6 after the boss is down: "가마 광맥".</summary>
+        /// <summary>P-20 AC-05 + F-029 AC-04: progress lines of the new run and of the continue after a floor-3 save ("3층으로 돌아가는 중",
+        /// review 062 W-8); 5 → 6 after the boss is down: "가마 광맥".</summary>
         [Test]
         public void P20_AC05_ProgressLinesAndTheKilnTitle()
         {
@@ -174,13 +178,17 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual(CardVariant.Region, rig.Director.Variant, "moss seen → region card");
             Assert.AreEqual(TransitionDirector.NewRunProgress, rig.Director.CardProgressText);
             AppRig.Settle(rig.App);
-            rig.S.Host.SaveNow();
+            rig.AssertNewRunUnchanged();
             rig.S.Screens.ShowTitle();
             AppRig.Settle(rig.App);
+            GameSession floor3 = Wp3Rig.OnStairs(3)(rig.Db).Build();
+            GameHost.Attach(floor3, store).SaveNow();   // the save the title's 이어하기 loads: a run on floor 3
             Assert.IsTrue(rig.S.Ui.Click("btn-continue"));
             Assert.AreEqual(CardVariant.Continue, rig.Director.Variant);
-            Assert.AreEqual("1층으로 돌아가는 중", rig.Director.CardProgressText);
+            Assert.AreEqual("3층으로 돌아가는 중", rig.Director.CardProgressText);
             AppRig.Settle(rig.App);
+            Assert.AreEqual(3, rig.S.Host.Session.World.Floor.Number, "premise: the floor-3 save was continued");
+            Assert.AreEqual(floor3.Fingerprint(), rig.S.Host.Session.Fingerprint(), "the continued run is the saved one");
 
             rig.Attach(Wp3Rig.OnStairs(5));
             rig.PressUntilCard(GameKey.Enter);
@@ -257,6 +265,8 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual(1f, rig.App.CameraRig.ArrivalLeft, 1e-4f, "the pan starts on this frame");
             CameraRig cam = rig.App.CameraRig;
             Assert.AreEqual(1f, cam.Position.y - cam.Target.y, 0.07f, "one cell north on the fade-in start frame");
+            AppRig.Settle(rig.App);
+            rig.AssertNewRunUnchanged();   // the continued run is the new run's state
         }
 
         /// <summary>P-26 AC-02: 1 → 2 — the region track's position keeps growing, f = 1 and d = 1 the whole card.</summary>
@@ -330,13 +340,18 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual(CardVariant.Region, rig.Director.Variant, "seen → the region card");
         }
 
-        /// <summary>LateRenders (AD-84, IC-21f): with synthesis on, the normal flow (boot, new run card, a descend card) synthesizes music
-        /// only at boot and on black frames.</summary>
+        /// <summary>
+        /// IC-21l ⑥ structure budget (AD-84, IC-21f, review 062 R-8): with synthesis on, music is synthesized only at boot and on
+        /// black frames — <c>LateRenders</c> stays 0 after each of: boot, the new-run card (floor 1), the 2 s playlist's A → B, a 1 → 2
+        /// descend card (a floor-1 run with the stairs under the hero, on the same store), save → title → continue card, a 4 → 5 boss
+        /// card with bgm_boss requested (the wake's track), and a 9 → 10 card with the finale and the victory track requested.
+        /// </summary>
         [Test]
         public void AD84_MusicIsSynthesizedOnlyAtBootAndOnBlackFrames()
         {
-            Wp3Rig rig = Wp3Rig.Boot(null, true);
-            Assert.AreEqual(0, rig.S.Sound.LateRenders);
+            var store = new MemorySaveStore();
+            Wp3Rig rig = Wp3Rig.Boot(store, true);
+            Assert.AreEqual(0, rig.S.Sound.LateRenders, "boot");
             rig.S.Ui.Click("btn-new-run");
             AppRig.Settle(rig.App);
             rig.S.Ui.Click("btn-starter-0");
@@ -345,6 +360,47 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.IsNotNull(rig.Music.CurrentTrack, "the moss music plays");
             rig.Run(4.5f);   // A → B of the 2 s playlist
             Assert.AreEqual(0, rig.S.Sound.LateRenders, "the playlist's B track was prewarmed too");
+
+            // 1 → 2: the new run's floor 1 has its stairs out of sight, so a floor-1 run with the stairs under the hero takes its place
+            // (same store), then Enter
+            GameSession one = Wp3Rig.OnStairs(1)(rig.Db).Build();
+            rig.App.AttachHost(GameHost.Attach(one, store));
+            rig.PressUntilCard(GameKey.Enter);
+            AppRig.Settle(rig.App);
+            Assert.AreEqual(2, one.World.Floor.Number, "premise: descended to floor 2");
+            Assert.AreEqual(0, rig.S.Sound.LateRenders, "after the 1 → 2 card");
+
+            // save → title → continue
+            rig.S.Host.SaveNow();
+            rig.S.Screens.ShowTitle();
+            AppRig.Settle(rig.App);
+            Assert.IsTrue(rig.S.Ui.Click("btn-continue"));
+            Assert.AreEqual(CardVariant.Continue, rig.Director.Variant);
+            AppRig.Settle(rig.App);
+            Assert.AreEqual(0, rig.S.Sound.LateRenders, "after the continue card");
+
+            // 4 → 5 (boss floor) and the wake's bgm_boss
+            rig.Attach(Wp3Rig.OnStairs(4));
+            rig.PressUntilCard(GameKey.Enter);
+            Assert.AreEqual(CardVariant.Boss, rig.Director.Variant);
+            AppRig.Settle(rig.App);
+            rig.Music.Request(rig.Db.BossMusicId, MusicCue.FadeIn(0.5f));
+            rig.Run(0.2f);
+            Assert.AreEqual(rig.Db.BossMusicId, rig.Music.CurrentTrack);
+            Assert.AreEqual(0, rig.S.Sound.LateRenders, "bgm_boss was prewarmed on the boss card's black frame");
+
+            // 9 → 10: the finale and the victory track
+            rig.Attach(Wp3Rig.OnStairs(9));
+            rig.PressUntilCard(GameKey.Enter);
+            AppRig.Settle(rig.App);
+            rig.Music.Request(MusicDirector.FinaleTrack, MusicCue.Crossfade());
+            rig.Run(0.6f);
+            Assert.AreEqual(MusicDirector.FinaleTrack, rig.Music.CurrentTrack);
+            rig.Music.Request(MusicDirector.VictoryTrack, MusicCue.FadeIn(1f));
+            rig.Run(0.2f);
+            Assert.AreEqual(MusicDirector.VictoryTrack, rig.Music.CurrentTrack);
+            Assert.AreEqual(0, rig.S.Sound.LateRenders, "the finale and the victory track were prewarmed on the 9 → 10 black frame");
+            rig.AssertRulesUnchanged();
         }
     }
 }

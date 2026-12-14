@@ -146,7 +146,8 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             rig.AssertRulesUnchanged();
         }
 
-        /// <summary>P-22 AC-01 banner curve (the moundmother defeat spec).</summary>
+        /// <summary>P-22 AC-01 banner curve (the moundmother defeat spec), on the live banner (review 062 W-7): big line 0.75 at 0.15,
+        /// 1 at 0.30 and 2.80, gone at 3.30; small line 0.75 at 0.25 — <c>Banner.Lines</c> and the drawn title item.</summary>
         [Test]
         public void P22_AC01_TheDefeatBannerCurve()
         {
@@ -159,18 +160,39 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual(0f, rig.S.Banner.Elapsed, 1e-4f, "the banner's 0 s is the next frame (F-029 5)");
             rig.Frame();
             Assert.AreEqual(Wp3Rig.Dt, rig.S.Banner.Elapsed, 1e-4f);
+            rig.Run(0.14f);   // 0.15
+            Assert.IsTrue(rig.S.Banner.Lines[0].Big);
+            Assert.AreEqual(0.75f, rig.S.Banner.Lines[0].Alpha, 0.01f, "0.15: big line 0.75");
+            Assert.AreEqual(0.75f, rig.S.Ui.Find(Banner.TitleName).Alpha, 0.01f, "the drawn title too");
+            Assert.AreEqual(0.75f, rig.S.Ui.Find(Banner.TitleBottomName).Alpha, 0.01f, "and its lower band");
+            Assert.AreEqual(0.3056f, rig.S.Banner.Lines[1].Alpha, 0.01f, "0.15: the small line is 0.10 s behind (OutQuad(1/6))");
+            rig.Run(0.10f);   // 0.25
+            Assert.IsFalse(rig.S.Banner.Lines[1].Big);
+            Assert.AreEqual(0.75f, rig.S.Banner.Lines[1].Alpha, 0.01f, "0.25: small line 0.75");
+            rig.Run(0.05f);   // 0.30
+            Assert.AreEqual(1f, rig.S.Banner.Lines[0].Alpha, 1e-3f, "0.30: 1");
+            rig.Run(2.50f);   // 2.80
+            Assert.AreEqual(1f, rig.S.Banner.Lines[0].Alpha, 1e-3f, "2.80: 1");
+            Assert.AreEqual(1f, rig.S.Ui.Find(Banner.TitleName).Alpha, 1e-3f);
             BannerSpec spec = BossBanners.Defeat(rig.Db, "moundmother");
-            Assert.AreEqual(0.75f, Banner.TitleAlpha(spec, 0.15f), 0.01f);
-            Assert.AreEqual(1f, Banner.TitleAlpha(spec, 0.30f), 1e-4f);
-            Assert.AreEqual(1f, Banner.TitleAlpha(spec, 2.80f), 1e-4f);
-            Assert.AreEqual(0f, Banner.TitleAlpha(spec, 3.30f), 1e-4f);
-            Assert.AreEqual(0.75f, Banner.SmallAlpha(spec, 0.25f), 0.01f);
-            rig.Run(3.30f);
+            UiItem top = rig.S.Ui.Find(Banner.TitleName), bottom = rig.S.Ui.Find(Banner.TitleBottomName);
+            Assert.AreEqual(spec.TitleTop, top.TextColor.Value, "two-band gradient (W-2): the line in the top colour");
+            Assert.AreEqual(spec.TitleBottom, bottom.TextColor.Value, "… its lower half in the bottom colour");
+            Assert.IsTrue(bottom.Clip.HasValue);
+            Assert.AreEqual(top.Rect.center.y, bottom.Clip.Value.y, 1e-3f, "clipped to the lower half");
+            Assert.AreEqual(top.Rect.yMax, bottom.Clip.Value.yMax, 1e-3f);
+            Assert.AreNotEqual(spec.TitleTop, spec.TitleBottom, "premise: two colours");
+            rig.Run(0.25f);   // 3.05
+            Assert.AreEqual(0.5f, rig.S.Banner.Lines[0].Alpha, 0.03f, "fading out (linear 0.50)");
+            rig.Run(0.25f);   // 3.30
             Assert.IsFalse(rig.S.Banner.Showing, "gone at 3.30");
+            Assert.AreEqual(0, rig.S.Banner.Lines.Count);
+            Assert.IsNull(rig.S.Ui.Find(Banner.TitleName));
             rig.AssertRulesUnchanged();
         }
 
-        /// <summary>P-22 AC-07: during the wake banner I opens the bag and removes the banner at once; Esc → the Esc menu.</summary>
+        /// <summary>P-22 AC-07 (I half): during the wake banner I opens the bag and removes the banner at once; a later Esc only closes
+        /// the bag (the Esc half: <see cref="P22_AC07_EscEndsTheBossBannerAndOpensTheMenu"/>).</summary>
         [Test]
         public void P22_AC07_AWindowKeyEndsTheBossBanner()
         {
@@ -188,6 +210,67 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.IsFalse(rig.S.Banner.Showing, "it does not come back");
             Assert.IsNotNull(rig.S.Ui.Find(BossBarLayer.Name), "the bar stays");
             Assert.AreEqual(rig.Db.BossMusicId, rig.Music.CurrentTrack);
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>P-22 AC-07 (Esc half, review 062 R-5): the same wake banner, Esc as the first key at banner 0.50 → on that frame no
+        /// banner line is left and the Esc menu is open; the bar stays and bgm_boss plays on.</summary>
+        [Test]
+        public void P22_AC07_EscEndsTheBossBannerAndOpensTheMenu()
+        {
+            Wp3Rig rig = Wp3Rig.Boot();
+            int max = MaxHp(rig.Db, "moundmother");
+            rig.Attach(Room(5, "moundmother", max, WildAiState.Sleeping));
+            rig.Press(GameKey.Up);
+            rig.RunUntil(() => rig.S.Banner.Showing, 400);
+            Assert.AreEqual(BossBanners.WakeKind, rig.S.Banner.Kind);
+            rig.Run(0.5f);
+            Assert.IsFalse(rig.S.Windows.AnyModalOpen, "premise: nothing open");
+            rig.AssertRulesUnchanged();
+            int commands = rig.Commands;
+            rig.Press(GameKey.Escape);
+            Assert.IsFalse(rig.S.Banner.Showing, "the banner is gone on that frame");
+            Assert.AreEqual(0, rig.S.Banner.Lines.Count, "no line left");
+            Assert.IsNull(rig.S.Ui.Find(Banner.TitleName));
+            Assert.IsTrue(rig.S.Windows.Get(WindowId.EscMenu).IsOpen, "the Esc menu");
+            Assert.IsNotNull(rig.S.Ui.Find(BossBarLayer.Name), "the bar stays");
+            Assert.AreEqual(rig.Db.BossMusicId, rig.Music.CurrentTrack);
+            Assert.AreEqual(commands, rig.Commands);
+        }
+
+        /// <summary>
+        /// P-22 AC-08 (b) (review 062 R-1): I at 0.05 of the hero's attack clip that defeats the moundmother — on that frame the playback
+        /// ended, the bag is open, no defeat banner (shown or queued) and the region music is scheduled; that frame is 0 s (AD-85):
+        /// f 0.50 at 1.50, no track at 3.00, <c>bgm_moss</c>'s first track not at 4.29 but at 4.30 with the bag still open — opening a
+        /// window does not cancel the schedule (IC-21f).
+        /// </summary>
+        [Test]
+        public void P22_AC08b_ASkippedDefeatKeepsTheSchedule()
+        {
+            Wp3Rig rig = Wp3Rig.Start(Room(5, "moundmother", 1, WildAiState.Hunting, 2));
+            rig.Music.Request(rig.Db.BossMusicId, MusicCue.Cut());
+            rig.Frame();
+            rig.Press(GameKey.Up);
+            Assert.IsTrue(rig.S.Player.Blocking, "premise: the attack clip plays");
+            Assert.AreNotEqual(SessionState.AwaitingLearnChoice, rig.Session.State, "premise: no learn choice");
+            rig.Run(0.05f);
+            Assert.IsNull(rig.Music.Scheduled, "premise: the defeat clip has not started yet");
+            rig.Press(GameKey.I);
+            Assert.IsFalse(rig.S.Player.Blocking, "the playback ended on that frame");
+            Assert.IsTrue(rig.S.Windows.Get(WindowId.Bag).IsOpen, "the bag");
+            Assert.IsFalse(rig.S.Banner.Showing || rig.S.Banner.Queued, "no defeat banner");
+            Assert.IsNotNull(rig.Music.Scheduled, "the region music is scheduled");
+            string first = rig.Music.TracksOf("bgm_moss")[0];
+            rig.Run(1.50f);
+            Assert.AreEqual(0.50f, rig.Music.FadeGain, 0.02f, "1.50: f 0.50");
+            rig.Run(1.50f);
+            Assert.IsNull(rig.Music.CurrentTrack, "3.00: no track");
+            rig.Run(1.29f);
+            Assert.AreNotEqual(first, rig.Music.CurrentTrack, "not at 4.29");
+            rig.Run(0.01f);
+            Assert.AreEqual(first, rig.Music.CurrentTrack, "4.30: the moss music");
+            Assert.IsTrue(rig.S.Windows.Get(WindowId.Bag).IsOpen, "with the bag still open");
+            Assert.IsFalse(rig.S.Banner.Showing, "no banner later");
             rig.AssertRulesUnchanged();
         }
 
@@ -265,6 +348,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             BumpUntilClip(rig, "boss_defeat");
             Assert.IsNotNull(rig.Music.Scheduled, "premise: the moss music is scheduled");
             rig.Run(2.00f);
+            rig.AssertRulesUnchanged();   // before the run is left
             rig.Press(GameKey.Escape);
             Assert.IsTrue(rig.S.Ui.Click(EscMenuWindow.BtnTitle));
             Assert.IsNull(rig.Music.Scheduled, "cancelled on the pressed frame");

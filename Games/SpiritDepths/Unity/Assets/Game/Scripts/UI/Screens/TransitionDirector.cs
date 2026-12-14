@@ -468,6 +468,7 @@ namespace SpiritDepths.Runtime.UI
         {
             Action entry = _atBlack;
             _atBlack = null;
+            _s.Banner?.Clear();   // the floor changes (IC-21 §1.5): banners and small notifies go (review 062 R-4)
             if (entry != null) entry();
             else _s.Board?.SyncFromWorld(_s.Host?.Session?.World);
             Prewarm();
@@ -572,6 +573,7 @@ namespace SpiritDepths.Runtime.UI
             Reset();
             _mode = Mode.Defeat;
             _dt = 0f;
+            _s.Sound?.Music.CancelScheduled();   // the run is over: no region music (a boss defeat earlier — review 062 R-2)
             World w = _s.Host?.Session?.World;
             _cause = CauseText(step, w);
             _encourage = EncourageText(w);
@@ -653,6 +655,7 @@ namespace SpiritDepths.Runtime.UI
             Reset();
             _mode = Mode.Victory;
             _vt = 0f;
+            _s.Sound?.Music.CancelScheduled();
             string boss = null;
             if (step != null)
             {

@@ -11,7 +11,8 @@ namespace SpiritDepths.Runtime.Gameplay
     /// <summary>
     /// P-22 / F-029 5 boss banners (IC-21i, 062): which banner a step shows after its playback — defeat &gt; phase 2 &gt; wake, one per
     /// step — and the banner values (P-22 table) with the CONTENT §16.4 texts. The bellcrab defeat (the run's victory) is the victory
-    /// stage's banner (<see cref="FinalDefeat"/>), so <see cref="For"/> returns null for it.
+    /// stage's banner (<see cref="FinalDefeat"/>), so <see cref="For"/> returns null for it — and for any other run-ending step (a lost
+    /// run's StepFinished comes at the end of the P-23 stage, over the result screen; review 062 R-3).
     /// </summary>
     public static class BossBanners
     {
@@ -34,8 +35,9 @@ namespace SpiritDepths.Runtime.Gameplay
         };
 
         /// <summary>
-        /// The boss banner of a played step, or null: a <c>BossDefeated</c> (not the run's victory — that is the stage's) → defeat,
-        /// else a <c>BossPhaseChanged</c> → phase 2, else a boss's first wake (<see cref="ClipPlanner.IsBossWake"/>) → wake.
+        /// The boss banner of a played step, or null: a step that ends the run (<c>RunEnded</c>, victory or defeat) → null; else a
+        /// <c>BossDefeated</c> → defeat, else a <c>BossPhaseChanged</c> → phase 2, else a boss's first wake
+        /// (<see cref="ClipPlanner.IsBossWake"/>) → wake.
         /// </summary>
         public static BannerSpec For(StepResult r, World w, ContentDb db)
         {
@@ -44,7 +46,7 @@ namespace SpiritDepths.Runtime.Gameplay
             BossDefeatedEvent defeat = null;
             BossPhaseChangedEvent phase = null;
             int wake = 0;
-            bool victory = false;
+            bool ended = false;
             foreach (GameEvent e in r.Events)
             {
                 switch (e)
@@ -55,15 +57,16 @@ namespace SpiritDepths.Runtime.Gameplay
                     case BossPhaseChangedEvent p:
                         phase = p;
                         break;
-                    case RunEndedEvent re when re.Result == RunResult.Victory:
-                        victory = true;
+                    case RunEndedEvent _:
+                        ended = true;
                         break;
                     case AiStateChangedEvent ai when wake == 0 && ClipPlanner.IsBossWake(e, w):
                         wake = ai.Id;
                         break;
                 }
             }
-            if (defeat != null) return victory ? null : Defeat(db, defeat.SpeciesId);
+            if (ended) return null;
+            if (defeat != null) return Defeat(db, defeat.SpeciesId);
             if (phase != null) return Phase(db, SpeciesOf(w, phase.BossId));
             if (wake != 0) return Wake(db, SpeciesOf(w, wake));
             return null;

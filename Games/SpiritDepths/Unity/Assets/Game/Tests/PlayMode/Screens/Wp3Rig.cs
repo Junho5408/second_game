@@ -142,6 +142,16 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual(bare.Fingerprint(), Session.Fingerprint(), "the presentation did not change the rules");
         }
 
+        /// <summary>CODING_CONVENTION §4 for a run started from the title (no scenario): the host's session equals
+        /// <c>ScenarioBuilder.FromNewRun</c>(the options' seed, starter <paramref name="starter"/>) given the same commands (review 062 W-1).</summary>
+        public void AssertNewRunUnchanged(int starter = 0)
+        {
+            Assert.IsTrue(S.Options.Seed.HasValue, "premise: a fixed seed");
+            GameSession bare = ScenarioBuilder.FromNewRun(Db, S.Options.Seed.Value, Db.Starters[starter].Id).Build();
+            foreach (Command c in Issued) bare.Submit(c);
+            Assert.AreEqual(bare.Fingerprint(), S.Host.Session.Fingerprint(), "the presentation did not change the rules");
+        }
+
         /// <summary>Stairs under the hero on floor <paramref name="floor"/> (Enter = Descend).</summary>
         public static Func<ContentDb, ScenarioBuilder> OnStairs(int floor, uint seed = 3)
         {

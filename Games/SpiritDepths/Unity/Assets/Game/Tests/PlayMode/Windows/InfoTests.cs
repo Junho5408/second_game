@@ -520,7 +520,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.IsNotNull(bar, "awake → name and HP bar at the top");
             Assert.AreEqual(UiItemKind.Bar, bar.Kind);
             StringAssert.Contains("둔덕어미", AllText(app));
-            StringAssert.Contains("HP 91/" + boss.MaxHp, AllText(app));
+            StringAssert.Contains("91/" + boss.MaxHp, AllText(app));   // P-28 (062): "n/m" on the right
             float fill = bar.Fill;
             Assert.AreEqual(91f / boss.MaxHp, fill, 1e-4f);
 

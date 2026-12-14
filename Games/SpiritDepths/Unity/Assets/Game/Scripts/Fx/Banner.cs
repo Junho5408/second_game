@@ -15,8 +15,10 @@ namespace SpiritDepths.Runtime.Fx
     /// <para><see cref="HoldsChoice"/> keeps a step's choice window shut while a boss banner is queued or shown — still true on the frame
     /// it ended, false from the next Tick (P-22 AC-05); <see cref="EndNow"/> (window-opening input, after FinishAll) drops boss banners
     /// (not stage banners or small notifies) at once and cancels a queued one.</para>
-    /// <para>Drawing: IMGUI labels with the 1 up outline and a 1 up shadow (#000000, 0.5); the big line's top → bottom gradient cannot be
-    /// drawn by IMGUI text, so it is drawn in <see cref="BannerSpec.TitleTop"/> (open issue for 067's pixel text).</para>
+    /// <para>Drawing: IMGUI labels with the 1 up outline and a 1 up shadow (#000000, 0.5). IMGUI text has no gradient fill, so the big
+    /// line's top → bottom gradient is drawn in two bands (review 062 W-2): the line in <see cref="BannerSpec.TitleTop"/>, and over
+    /// its lower half (<see cref="UiItem.Clip"/>) the same line in <see cref="BannerSpec.TitleBottom"/> (<see cref="TitleBottomName"/>).
+    /// A smooth gradient waits for 067's pixel text.</para>
     /// </summary>
     public sealed class Banner : IUiLayer
     {
@@ -32,6 +34,9 @@ namespace SpiritDepths.Runtime.Fx
         public const int BigUp = 16, LineUp = 8, FirstLineUp = 18, LineGapUp = 14, NotifyUp = 10;
 
         public const string TitleName = "banner-title", LineName = "banner-line-", NotifyName = "banner-notify", ShadowSuffix = "-shadow";
+
+        /// <summary>The big line's lower band (<see cref="BannerSpec.TitleBottom"/>, clipped to the lower half of the line).</summary>
+        public const string TitleBottomName = "banner-title-bottom";
 
         private static readonly Color32 ShadowColor = new Color32(0, 0, 0, 255);
 
@@ -213,9 +218,9 @@ namespace SpiritDepths.Runtime.Fx
             return small ? SmallAlpha(i.Spec, i.Elapsed) : TitleAlpha(i.Spec, i.Elapsed);
         }
 
-        private static Color32 LineColor(Inst i, bool small)
+        private static Color32 LineColor(Inst i, bool small, bool bottom = false)
         {
-            Color32 own = small ? i.Spec.LineColor : i.Spec.TitleTop;
+            Color32 own = small ? i.Spec.LineColor : bottom ? i.Spec.TitleBottom : i.Spec.TitleTop;
             if (i.Spec.Small || i.Fading) return own;
             float t = small ? i.Elapsed - BannerSpec.SmallLineDelay : i.Elapsed;
             float k = InAlpha(i.Spec, t);
@@ -244,7 +249,25 @@ namespace SpiritDepths.Runtime.Fx
             if (i == null) return;
             float cy = h * BigCentre;
             float ta = LineAlpha(i, false);
-            if (ta > 0f && !string.IsNullOrEmpty(i.Spec.Title)) AddText(into, TitleName + suffix, i.Spec.Title, w, cy, BigUp * u, u, LineColor(i, false), ta);
+            if (ta > 0f && !string.IsNullOrEmpty(i.Spec.Title))
+            {
+                int px = BigUp * u;
+                AddText(into, TitleName + suffix, i.Spec.Title, w, cy, px, u, LineColor(i, false), ta);
+                into.Add(new UiItem
+                {
+                    Name = TitleBottomName + suffix,
+                    Kind = UiItemKind.Label,
+                    Rect = new Rect(0f, cy - px, w, 2f * px),
+                    Clip = new Rect(0f, cy, w, px),
+                    Text = i.Spec.Title,
+                    Style = UiStylesCentered,
+                    FontPx = px,
+                    TextColor = LineColor(i, false, true),
+                    Outline = true,
+                    Alpha = ta,
+                    ClickThrough = true,
+                });
+            }
             if (i.Spec.Lines == null) return;
             float sa = LineAlpha(i, true);
             if (sa <= 0f) return;
@@ -286,7 +309,7 @@ namespace SpiritDepths.Runtime.Fx
             });
         }
 
-        private const int UiStylesCentered = SpiritDepths.Runtime.UI.UiStyles.Centered;
+        private const int UiStylesCentered = UiItem.CenteredLabelStyle;
 
         private sealed class Inst
         {

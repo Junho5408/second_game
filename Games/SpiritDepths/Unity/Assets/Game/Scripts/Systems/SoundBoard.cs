@@ -68,7 +68,7 @@ namespace SpiritDepths.Runtime.Systems
 
         /// <summary>P-26: <c>sfx_descend_deep</c> ducks the music to 0.40 for 2.50 s.</summary>
         public const string DuckSfx = "sfx_descend_deep";
-        public const float DuckGain = 0.40f, DuckSeconds = 2.50f;
+        public const float DescendDuckGain = 0.40f, DescendDuckSeconds = 2.50f;
 
         private readonly AudioSource[] _voices = new AudioSource[Voices];
         private readonly Voice[] _voiceState = new Voice[Voices];
@@ -289,6 +289,20 @@ namespace SpiritDepths.Runtime.Systems
         }
 
         /// <summary>
+        /// 062 (review R-6): true once a <see cref="Prewarm"/> synthesised a track, until <see cref="TakePrewarmStall"/>. The frame
+        /// after such a stall must not carry it into presentation time (GameApp clamps that frame's dt).
+        /// </summary>
+        public bool PrewarmStalled { get; private set; }
+
+        /// <summary>Returns <see cref="PrewarmStalled"/> and clears it (GameApp.ProcessFrame, at the start of the next frame).</summary>
+        public bool TakePrewarmStall()
+        {
+            bool stalled = PrewarmStalled;
+            PrewarmStalled = false;
+            return stalled;
+        }
+
+        /// <summary>
         /// 062 (IC-21f "곡 합성 시점"): synthesises the AudioClips of these tracks or playlists now (already there → nothing). Callers:
         /// GameApp.Boot (<c>bgm_title</c>) and the floor / continue card's black moment only. No sources, no device or synthesis off →
         /// nothing.
@@ -468,7 +482,7 @@ namespace SpiritDepths.Runtime.Systems
             if (_lastAt.TryGetValue(cue.Id, out double last) && Clock - last < DedupeSeconds - 1e-6) return;
             _lastAt[cue.Id] = Clock;
             _requests[cue.Id] = PlayCount(cue.Id) + 1;
-            if (cue.Id == DuckSfx) Music.Duck(DuckGain, DuckSeconds);   // P-26: logical, whatever the volume or data
+            if (cue.Id == DuckSfx) Music.Duck(DescendDuckGain, DescendDuckSeconds);   // P-26: logical, whatever the volume or data
             string played = Resolve(cue.Id);
             SoundRecipe recipe = null;
             if (played != null) Library.TryGetSound(played, out recipe);
@@ -538,6 +552,7 @@ namespace SpiritDepths.Runtime.Systems
                         Debug.LogWarning("[SoundBoard] music '" + id + "' synthesised late (not prewarmed)");
                     }
                     samples = Synth.RenderLoop(t);
+                    if (_prewarming) PrewarmStalled = true;
                 }
                 else
                 {

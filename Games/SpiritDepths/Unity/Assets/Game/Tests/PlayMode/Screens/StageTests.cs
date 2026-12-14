@@ -135,6 +135,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual(ScreenId.Result, ((ScreenFlow)rig.S.Screens).Current, "4.00: the click does nothing");
             Assert.IsFalse(rig.S.Fader.Busy);
             rig.Run(0.19f);   // 4.20
+            rig.AssertRulesUnchanged();   // before 다시 하기 leaves the run
             rig.S.Ui.Click(UiNames.BtnRetry);
             AppRig.Settle(rig.App);
             Assert.AreEqual(ScreenId.Starter, ((ScreenFlow)rig.S.Screens).Current, "4.20: 다시 하기 works");
@@ -225,6 +226,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.IsNotNull(rig.S.Ui.Find(VictoryScreen.RingName + "0"), "drawn");
             rig.Run(1.00f);
             Assert.AreEqual(36, victory.Rings[victory.Rings.Count - 1].Radius, 1, "scene + 2.00: a new ring at r 36");
+            rig.AssertRulesUnchanged();
         }
 
         /// <summary>P-25 AC-04 + F-029 AC-09: Enter / Space / a "다시 하기" click at 1.00, 5.00, 6.50 do nothing; I / Esc at 1.00 open
@@ -252,6 +254,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             }
             Assert.AreEqual(commands, rig.Commands);
             rig.Run(6.75f - rig.Director.VictoryTime);
+            rig.AssertRulesUnchanged();   // before 다시 하기 leaves the run
             Assert.IsTrue(rig.S.Ui.Click(UiNames.BtnRetry));
             AppRig.Settle(rig.App);
             Assert.AreEqual(ScreenId.Starter, ((ScreenFlow)rig.S.Screens).Current, "6.75: 다시 하기");
@@ -273,6 +276,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual(VictoryScreen.FirstWin, rig.S.Ui.Find(UiNames.VictoryLine + "5").Text);
             Assert.IsNull(rig.S.Ui.Find(ResultScreen.CauseName), "no cause line");
             Assert.AreEqual(VictoryScreen.Title, rig.S.Ui.Find(VictoryScreen.TitleName).Text);
+            rig.AssertRulesUnchanged();
         }
 
         /// <summary>P-25 AC-05 support: the "victory" ShotTour scene shows the victory screen (end state) with its party and board.</summary>

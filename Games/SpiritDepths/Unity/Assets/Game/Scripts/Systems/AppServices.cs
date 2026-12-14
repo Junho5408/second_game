@@ -98,9 +98,12 @@ namespace SpiritDepths.Runtime.Systems
         internal void InstallBoardEffects()
         {
             Flash = new ScreenFlash(Fx);
-            Ui?.Register(Flash);
             Banner = new Banner();
-            Ui?.Register(Banner);
+            if (Ui != null)
+            {
+                Ui.Register(Flash);
+                Ui.Register(Banner);
+            }
             if (Board != null)
             {
                 Board.FxOptions = Fx;

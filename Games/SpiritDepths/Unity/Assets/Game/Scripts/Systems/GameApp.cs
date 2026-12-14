@@ -90,12 +90,18 @@ namespace SpiritDepths.Runtime.Systems
             UnityEngine.Object.Destroy(app.gameObject);
         }
 
+        /// <summary>062: the longest dt of the frame after a music Prewarm stall (s).</summary>
+        public const float StallFrameSeconds = 1f / 30f;
+
         /// <summary>One frame: the same path as Update (see class remarks). The input and time entry point of tests.</summary>
         public void ProcessFrame(InputFrame frame, float dt)
         {
             AppServices s = Services;
             if (s == null) return;
             if (dt < 0f || float.IsNaN(dt) || float.IsInfinity(dt)) dt = 0f;
+            // 062 (review R-6, AD-84): the frame after a Prewarm that synthesised music does not carry the stall into presentation
+            // time (the card-in, the title fade-in) — at most one normal frame.
+            if (s.Sound != null && s.Sound.TakePrewarmStall() && dt > StallFrameSeconds) dt = StallFrameSeconds;
             FramesProcessed++;
             s.FxTime += dt * s.Fx.TimeScale;
 
@@ -106,7 +112,9 @@ namespace SpiritDepths.Runtime.Systems
             s.Fader.Tick(dt);
             s.Flash?.Tick(dt);
             s.Banner?.Tick(dt);
-            s.Transitions?.Advance(dt);
+            // the stage clock follows the playback's time scale (IC-21c: EventPlayer's Stage.Tick is dt × TimeScale — review 062
+            // contract-12); fader, flash and banner keep the frame dt as before
+            s.Transitions?.Advance(s.Fx.TimeScale > 0f ? dt * s.Fx.TimeScale : 0f);
             // 3. this frame's input.
             s.Router.Process(frame, dt);
             // 4. playback (StepFinished → OnStepFinished).

@@ -199,7 +199,8 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             b.RoomKnown(11, 7).Floor(5);
             b.Hero("hearthtail", 8, 5, 5);
             b.Put("moundmother", 1, Side.Wild, 5, 1).Ai(WildAiState.Hunting).Next(100);
-            GameHost.Attach(b.Build(), store).SaveNow();
+            GameSession saved = b.Build();
+            GameHost.Attach(saved, store).SaveNow();
             GameApp.Shutdown();
 
             Wp3Rig rig = Wp3Rig.Boot(store);
@@ -217,6 +218,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.IsNotNull(rig.S.Ui.Find(BossBarLayer.Name));
             Assert.AreEqual(roar, rig.S.Sound.PlayCount(SfxTable.BossRoar), "no wake roar");
             Assert.IsFalse(rig.S.Banner.Showing, "no wake banner");
+            Assert.AreEqual(saved.Fingerprint(), rig.S.Host.Session.Fingerprint(), "the rules: the continued run is the saved one");
         }
 
         /// <summary>P-24 AC-05: floor 10, wake and phase 2 in one step — clips in order (wake 0.40, phase 0.60); bgm_boss f 0.80 at 0.40,
@@ -355,30 +357,48 @@ namespace SpiritDepths.Tests.PlayMode.Screens
         }
 
         /// <summary>
-        /// P-23 AC-06 (as far as the stand-in allows — no render texture): at 4.20 s the frame point (20, 340) is covered by exactly one
-        /// UI item, the curtain, a full-screen #070A12 sprite at alpha 0.60; no HUD item is drawn; so the pixel there is
-        /// board × 0.4 + #070A12 × 0.6 by the alpha blend. The render-texture check itself needs Unity (open item).
+        /// P-23 AC-06 (review 062 R-9, AD-78 CPU composition): at 4.20 s the pixel at frame point (20, 340) =
+        /// (the board pixel without curtain and HUD) × 0.4 + #070A12 × 0.6, ±2/255 per channel. The board pixel is composed with
+        /// <see cref="BoardView.ComposeRegion"/> at the ap under the point (GUI → world through the camera's WorldToGui); the UI items
+        /// over the point are blended on it in draw order — only the curtain covers it (alpha 0.60, #070A12) and no HUD item is drawn.
         /// </summary>
         [Test]
-        public void P23_AC06_OnlyTheCurtainCoversTheBoardOutsideTheCard()
+        public void P23_AC06_TheBoardShowsThroughTheCurtain()
         {
             Wp3Rig rig = Wp3Rig.Start(db =>
             {
                 var b = new ScenarioBuilder(db);
-                b.RoomKnown(7, 5);
+                b.RoomKnown(41, 31);   // the whole screen is floor
                 b.Seed(5);
-                b.Hero("puddlit", 1, 3, 3).Hp(1).Status("burn", 3);
+                b.Hero("puddlit", 1, 20, 15).Hp(1).Status("burn", 3);
                 return b;
             });
             rig.Press(GameKey.Space);
             if (!rig.Director.DefeatActive) rig.RunUntil(() => rig.Director.DefeatActive, 300);
             rig.Run(4.20f);
+            Assert.AreEqual(ScreenId.Result, ((ScreenFlow)rig.S.Screens).Current, "premise: the result screen");
             Vector2Int size = rig.S.Ui.ScreenSize;
             int u = UiZoom.U(size.x, size.y);
             Vector2Int o = UiZoom.FrameOrigin(size.x, size.y);
             var p = new Vector2((o.x + 20f + 0.5f) * u, (o.y + 340f + 0.5f) * u);
-            UiItem cover = null;
+
+            // the board pixel under p: invert the (affine) world → GUI map
+            BoardView board = rig.S.Board;
+            Vector2? g0 = board.WorldToGui(Vector2.zero), g1 = board.WorldToGui(Vector2.right), g2 = board.WorldToGui(Vector2.up);
+            Assert.IsTrue(g0.HasValue && g1.HasValue && g2.HasValue, "premise: the board camera");
+            Vector2 ex = g1.Value - g0.Value, ey = g2.Value - g0.Value, d = p - g0.Value;
+            float det = ex.x * ey.y - ex.y * ey.x;
+            Assert.AreNotEqual(0f, det);
+            float wx = (d.x * ey.y - d.y * ey.x) / det, wy = (ex.x * d.y - ex.y * d.x) / det;
+            var ap = new RectInt(Mathf.FloorToInt(wx * BoardView.CellPixels), Mathf.FloorToInt(wy * BoardView.CellPixels), 1, 1);
+            Color32 composed = board.ComposeRegion(ap)[0];
+            Assert.AreEqual(255, composed.a, "the board is drawn under the curtain (an opaque floor pixel at ap " + ap.x + "," + ap.y + ")");
+            float[] c = { composed.r / 255f, composed.g / 255f, composed.b / 255f };
+            float[] boardPx = (float[])c.Clone();
+
+            // the UI over p, in draw order
             int covering = 0;
+            UiItem cover = null;
             foreach (UiItem it in rig.S.Ui.Items)
             {
                 if (it == null || !it.Visible) continue;
@@ -386,14 +406,22 @@ namespace SpiritDepths.Tests.PlayMode.Screens
                 if (!it.Rect.Contains(p) || it.Alpha <= 0f) continue;
                 covering++;
                 cover = it;
+                Assert.IsNotNull(it.Sprite, "a sprite item can be composed: " + it.Name);
+                uint[] px = SpriteBank.PixelsOf(it.Sprite, out int w, out int h);
+                Assert.IsNotNull(px);
+                int tx = Mathf.Clamp((int)((p.x - it.Rect.x) / it.Rect.width * w), 0, w - 1);
+                int ty = Mathf.Clamp((int)((p.y - it.Rect.y) / it.Rect.height * h), 0, h - 1);
+                Color32 src = SpriteBank.Unpack(px[ty * w + tx]);
+                float a = it.Alpha * src.a / 255f;
+                c[0] = c[0] * (1f - a) + src.r / 255f * a;
+                c[1] = c[1] * (1f - a) + src.g / 255f * a;
+                c[2] = c[2] * (1f - a) + src.b / 255f * a;
             }
-            Assert.AreEqual(1, covering, "one item over the point");
+            Assert.AreEqual(1, covering, "only one item over the point");
             Assert.AreEqual(ResultScreen.CurtainName, cover.Name);
-            Assert.AreEqual(0.60f, cover.Alpha, 1e-3f);
-            uint[] px = SpriteBank.PixelsOf(cover.Sprite, out int w, out int h);
-            Assert.AreEqual(1, w * h);
-            Color32 c = SpriteBank.Unpack(px[0]);
-            Assert.AreEqual(new Color32(0x07, 0x0A, 0x12, 0xFF), c, "#070A12");
+            float[] curtain = { 0x07 / 255f, 0x0A / 255f, 0x12 / 255f };
+            for (int k = 0; k < 3; k++)
+                Assert.AreEqual(boardPx[k] * 0.4f + curtain[k] * 0.6f, c[k], 2f / 255f, "channel " + k + ": board × 0.4 + #070A12 × 0.6");
             rig.AssertRulesUnchanged();
         }
 

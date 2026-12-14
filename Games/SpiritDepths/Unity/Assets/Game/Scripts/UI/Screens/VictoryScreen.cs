@@ -90,6 +90,23 @@ namespace SpiritDepths.Runtime.UI
             return list;
         }
 
+        /// <summary>062 (review W-5, IC-21l ③): ring textures come in <see cref="RingTextureStep"/> up steps from <see cref="RingFrom"/>
+        /// to <see cref="RingTo"/>, all made on the scene's first frame; a ring of another radius scales the nearest one (its Rect).</summary>
+        public const int RingTextureStep = 12;
+
+        /// <summary>The texture radius used to draw a ring of <paramref name="radius"/> up.</summary>
+        public static int RingTextureRadius(int radius)
+        {
+            int from = (int)RingFrom, to = (int)RingTo;
+            int k = Mathf.RoundToInt((radius - from) / (float)RingTextureStep);
+            return Mathf.Clamp(from + k * RingTextureStep, from, to);
+        }
+
+        private static void WarmRings(ColorSprites sw)
+        {
+            for (int r = (int)RingFrom; r <= (int)RingTo; r += RingTextureStep) sw.Circle(r, Glow, true);
+        }
+
         /// <summary>The rings now (tests).</summary>
         public IReadOnlyList<(int Radius, float Alpha)> Rings => RingsAt(SceneTime);
 
@@ -142,11 +159,13 @@ namespace SpiritDepths.Runtime.UI
                 float[] alphas = { 0.5f, 0.3f, 0.15f };
                 for (int i = 0; i < 3; i++) into.Add(Icon(SpringName + "-ring-" + i, Square(cx, cy, radii[i], u), sw.Circle(radii[i], Glow, true), alphas[i]));
             }
+            WarmRings(sw);
             IReadOnlyList<(int Radius, float Alpha)> rings = RingsAt(s);
             for (int i = 0; i < rings.Count; i++)
             {
                 if (rings[i].Alpha <= 0f) continue;
-                into.Add(Icon(RingName + i, Square(cx, cy, rings[i].Radius, u), sw.Circle(rings[i].Radius, Glow, true), rings[i].Alpha));
+                into.Add(Icon(RingName + i, Square(cx, cy, rings[i].Radius, u), sw.Circle(RingTextureRadius(rings[i].Radius), Glow, true),
+                    rings[i].Alpha));
             }
             int newestDrop = (int)Mathf.Floor(s / DropEvery);
             int oldest = Math.Max(0, newestDrop - (int)Mathf.Ceil(DropSeconds / DropEvery));

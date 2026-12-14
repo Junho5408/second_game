@@ -148,12 +148,32 @@ namespace SpiritDepths.Tests.PlayMode.Systems
         /// P-66 AC-03 (061 review F-3): <c>SoundBoard.FromResources</c> on the shipped Audio/sfx + Audio/music — every
         /// <c>MediaValidator.MusicPlan</c> track, <c>bgm_boss</c> and both <c>MusicPlaylists</c> are prewarmed and played, every
         /// <c>SfxCatalogue</c> id is played; each clip exists with its loop length (music: round(beats × 60 / bpm × 22050); sounds:
-        /// ceil(duration × 22050)); no unexpected log. Data-driven: the planned set (tracks + playlists) is checked as a whole when the
-        /// shipped music.json declares it (DS-34 "all or none" — 061's data) and skipped before; a catalogue id the shipped sfx.json
-        /// does not have yet is checked through its legacy fallback (IC-21f), or must stay silent without a log.
+        /// ceil(duration × 22050)); no error and no SoundBoard warning (Application.logMessageReceived — LogAssert misses warnings).
+        /// Data-driven, strict once the data declares the new sets: the planned music set (tracks + playlists) is required as a whole when
+        /// music.json has any of it (DS-34 "all or none" — 061's data); when sfx.json has any catalogue id that is not a legacy id, every
+        /// <c>SfxCatalogue</c> id must resolve to itself with a clip (no skip, no fallback — review 062 W-6). Before that (pre-061 data)
+        /// a catalogue id is checked through its legacy fallback (IC-21f) or stays silent.
         /// </summary>
         [Test]
         public void P66_AC03_EveryShippedTrackSynthesizesAndPlays()
+        {
+            var warnings = new List<string>();
+            void OnLog(string condition, string stackTrace, LogType type)
+            {
+                if (type != LogType.Log && condition != null && condition.Contains("[SoundBoard]")) warnings.Add(type + ": " + condition);
+            }
+            Application.logMessageReceived += OnLog;
+            try
+            {
+                EveryShippedTrack(warnings);
+            }
+            finally
+            {
+                Application.logMessageReceived -= OnLog;
+            }
+        }
+
+        private void EveryShippedTrack(List<string> warnings)
         {
             _go = new GameObject("MusicTest");
             SoundBoard b = SoundBoard.FromResources(_go);
@@ -201,18 +221,31 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             }
             Assert.AreEqual(0, b.LateRenders, "everything was prewarmed");
 
+            bool catalogued = false;
+            foreach (string id in MediaValidator.SfxCatalogue)
+            {
+                bool legacy = false;
+                foreach (string l in MediaValidator.LegacySounds) legacy |= l == id;
+                if (!legacy && lib.TryGetSound(id, out _)) catalogued = true;
+            }
             foreach (string id in MediaValidator.SfxCatalogue)
             {
                 b.Play(new SfxCue(id, SfxGrade.Always), 0);
                 b.Tick(0.05f);
                 string played = b.Resolve(id);
-                if (played == null) continue;   // not in this sfx.json and no legacy fallback: silent (061's data has them all)
+                if (catalogued)
+                {
+                    Assert.AreEqual(id, played, id + ": the catalogue is in sfx.json, so every catalogue id is its own sound");
+                    Assert.IsNotNull(b.CachedClip(id), id + " synthesised and played");
+                }
+                if (played == null) continue;   // pre-061 data: not in this sfx.json and no legacy fallback — silent
                 Assert.IsTrue(lib.TryGetSound(played, out SoundRecipe r), id);
                 AudioClip clip = b.CachedClip(played);
                 Assert.IsNotNull(clip, id + " → " + played + " synthesised");
                 Assert.AreEqual((int)System.Math.Ceiling(r.Duration * Synth.SampleRate - 1e-9), clip.samples, id + ": its length");
             }
             b.Destroy();
+            CollectionAssert.IsEmpty(warnings, "no SoundBoard warning or error");
             UnityEngine.TestTools.LogAssert.NoUnexpectedReceived();
         }
     }

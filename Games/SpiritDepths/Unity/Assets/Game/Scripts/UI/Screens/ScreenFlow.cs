@@ -171,6 +171,10 @@ namespace SpiritDepths.Runtime.UI
         {
             if (_s.Host?.Session == null || (id != ScreenId.Result && id != ScreenId.Victory)) return;
             ClearConfirm();
+            // a screen change (P-26, IC-21 "화면 전환"): the schedule is cancelled and banners / notifies go; no FinishAll — the stage
+            // clip is still playing (review 062 R-2)
+            _s.Sound?.Music.CancelScheduled();
+            _s.Banner?.Clear();
             Set(id);
         }
 

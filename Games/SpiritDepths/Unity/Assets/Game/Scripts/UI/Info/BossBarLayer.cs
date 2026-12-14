@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Media;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Runtime.Gameplay;
@@ -10,9 +11,8 @@ namespace SpiritDepths.Runtime.UI
 {
     /// <summary>
     /// The boss HP bar (F-018 AC-14, IC-18 <c>hud-boss</c>, P-28 — 062). Order 210 (over the HUD, under the windows), game screen only.
-    /// Shown while a living boss of the current floor is awake (its AI is not <c>Sleeping</c> — R-017): a meter made with
-    /// <see cref="UiItems.AddMeter"/> (AD-45 ④ — frame <see cref="UiStyles.BarFrame"/>, fill <see cref="UiStyles.FillDanger"/>,
-    /// text "&lt;name&gt;  HP n/m"), so it shrinks with every damage. With two bosses awake the first in creation order is shown.
+    /// Shown while a living boss of the current floor is awake (its AI is not <c>Sleeping</c> — R-017): the P-28 body (portrait,
+    /// name, "n/m", a 160×6 up meter made with <see cref="UiItems.AddMeter"/> — see <see cref="Build"/>), so it shrinks with every damage. With two bosses awake the first in creation order is shown.
     /// <para>P-28 (062): a boss whose wake is still to be played (a step with its first Sleeping → awake AiStateChanged came in) stays
     /// hidden until its <c>boss_wake</c> clip starts; then the bar comes down from above over <see cref="RevealSeconds"/> (OutQuad) —
     /// a wake skipped by FinishAll shows the end state at once. A boss already awake on arrival (continue, attach) is shown at once.
@@ -130,29 +130,74 @@ namespace SpiritDepths.Runtime.UI
             }
         }
 
+        /// <summary>
+        /// P-28 body (up = <see cref="UiZoom.U"/> px): centred at the top of the <c>hud-boss</c> slot — the boss portrait
+        /// <see cref="PortraitUp"/>² on the left (the phase-2 picture from phase 2 when it exists, <see cref="PortraitKey"/>), then a
+        /// column <see cref="BarWidthUp"/> wide: the name (<see cref="TextUp"/>, left) and "n/m" (right) above the
+        /// <see cref="BarWidthUp"/>×<see cref="BarHeightUp"/> bar (frame <see cref="UiStyles.BarFrame"/> / blinking
+        /// <see cref="UiStyles.BarFrameDanger"/>, fill <see cref="UiStyles.FillDanger"/>). Reveal moves it all up, the shake sideways.
+        /// </summary>
         public void Build(int screenWidth, int screenHeight, IList<UiItem> into)
         {
             World w = _ctx.World;
             Creature boss = Boss(w);
             if (boss == null || _wakePending.Contains(boss.Id)) return;
             bool flash = Flashing && _flashBoss == boss.Id;
-            string name = WindowTexts.CreatureName(boss);
-            string text = name + "  HP " + WindowTexts.Num(boss.Hp) + "/" + WindowTexts.Num(boss.MaxHp);
-            Rect r = UiLayout.Hud(screenWidth, screenHeight)[UiNames.HudBoss];
+            Rect slot = UiLayout.Hud(screenWidth, screenHeight)[UiNames.HudBoss];
             int u = UiZoom.U(screenWidth, screenHeight);
-            float reveal = Reveal;
-            r.y -= (1f - reveal) * (r.yMax + u);
-            r.x += ShakeUp * u;
+            float width = (PortraitUp + GapUp + BarWidthUp) * u;
+            float x0 = Mathf.Round(slot.center.x - width / 2f) + ShakeUp * u;
+            float y0 = slot.y - (1f - Reveal) * (slot.y + (PortraitUp + 1) * u);
+            float bx = x0 + (PortraitUp + GapUp) * u;
+            var portrait = new Rect(x0, y0, PortraitUp * u, PortraitUp * u);
+            var text = new Rect(bx, y0, BarWidthUp * u, (PortraitUp - BarHeightUp) * u);
+            var bar = new Rect(bx, y0 + (PortraitUp - BarHeightUp) * u, BarWidthUp * u, BarHeightUp * u);
             int max = boss.MaxHp;
             float fill = max > 0 ? Mathf.Clamp01(boss.Hp / (float)max) : 0f;
-            var items = new List<UiItem>();
-            UiItems.AddMeter(items, Name, r, fill, flash ? UiStyles.BarFrameDanger : UiStyles.BarFrame, UiStyles.FillDanger, text);
-            float a = Mathf.Clamp01(_ctx.S.HudAlpha);
-            foreach (UiItem i in items)
+            var items = new List<UiItem>
             {
-                i.Alpha *= a;
-                into.Add(i);
-            }
+                UiItems.Icon(PortraitName, portrait, PortraitKey(boss, ShownPhase(boss), _ctx.S.Sprites)),
+            };
+            UiItems.AddMeter(items, Name, bar, fill, flash ? UiStyles.BarFrameDanger : UiStyles.BarFrame, UiStyles.FillDanger, null);
+            items.Add(new UiItem
+            {
+                Name = NameLabel, Kind = UiItemKind.Label, Rect = text, Text = WindowTexts.CreatureName(boss), Style = UiStyles.Small,
+                FontPx = TextUp * u, TextColor = NameColor, Outline = true, ClickThrough = true,
+            });
+            items.Add(new UiItem
+            {
+                Name = HpLabel, Kind = UiItemKind.Label, Rect = text, Text = WindowTexts.Num(boss.Hp) + "/" + WindowTexts.Num(max),
+                Style = UiStyles.SmallRight, FontPx = TextUp * u, TextColor = NameColor, Outline = true, ClickThrough = true,
+            });
+            UiItems.AddAllFaded(into, items, Mathf.Clamp01(_ctx.S.HudAlpha));
+        }
+
+        /// <summary>P-28 sizes (up).</summary>
+        public const int PortraitUp = 16, GapUp = 4, BarWidthUp = 160, BarHeightUp = 6, TextUp = 8;
+
+        /// <summary>Item names: the portrait, the name and the "n/m" labels (the bar keeps <see cref="Name"/>).</summary>
+        public const string PortraitName = "hud-boss-portrait", NameLabel = "hud-boss-name", HpLabel = "hud-boss-hp";
+
+        private static readonly Color32 NameColor = new Color32(0xF4, 0xF1, 0xE8, 0xFF);
+
+        /// <summary>
+        /// P-28 / IC-21c: the portrait key of <paramref name="boss"/> drawn in <paramref name="phase"/> — its phase-2 picture
+        /// (<c>creature_&lt;id&gt;_p2</c>) from phase 2 when the bank has that picture, else its own picture (둔덕어미 keeps hers).
+        /// </summary>
+        public static string PortraitKey(Creature boss, int phase, SpriteBank sprites)
+        {
+            if (boss == null) return null;
+            string p2 = SpriteKeys.CreaturePhase2(boss.SpeciesId);
+            return phase >= 2 && sprites != null && sprites.Has(p2) ? p2 : SpriteKeys.Creature(boss.SpeciesId);
+        }
+
+        /// <summary>The phase the portrait shows: the board's picture phase (it swaps at the phase clip's 0.30 s, and at once when
+        /// FinishAll skips the clip — IC-21c end state); a boss the board does not show → its Core phase.</summary>
+        private int ShownPhase(Creature boss)
+        {
+            BoardView board = _ctx.S.Board;
+            int shown = board != null ? board.ShownPhase(boss.Id) : 0;
+            return shown > 0 ? shown : boss.BossPhase;
         }
     }
 }

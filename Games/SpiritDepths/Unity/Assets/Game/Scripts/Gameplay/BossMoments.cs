@@ -11,7 +11,7 @@ namespace SpiritDepths.Runtime.Gameplay
     /// P-24 / P-26 boss moments that are not board work (IC-21i, 062). On a boss clip's <c>ClipStarted</c> (also a clip FinishAll skips
     /// — that frame is its 0 s, P-22 "건너뛴 클립"): wake → <c>bgm_boss</c> FadeIn 0.50; phase 2 → a screen white flash (peak 0.40, fade
     /// 0.50) and on the final boss's floor a crossfade to <c>bgm_boss_finale</c>; defeat → a screen white flash (0.50 / 0.60), music
-    /// FadeOut 3.0 and — when the run goes on — the region music scheduled FadeIn 2.0 at +4.30 (P-24 AC-03). On <c>StepFinished</c> the
+    /// FadeOut 3.0 and — when the step does not end the run — the region music scheduled FadeIn 2.0 at +4.30 (P-24 AC-03). On <c>StepFinished</c> the
     /// step's boss banner is queued (<see cref="BossBanners.For"/>, P-22 AC-01).
     /// </summary>
     public sealed class BossMoments
@@ -61,7 +61,7 @@ namespace SpiritDepths.Runtime.Gameplay
                     _s.Flash?.Flash(FxColors.White, DefeatFlash, DefeatFlashFade);
                     if (music == null) break;
                     music.Stop(DefeatFadeOut);
-                    if (!EndsInVictory(_step))
+                    if (!EndsRun(_step))
                     {
                         string region = MusicDirector.RegionRequest(w, _s.Content, false, false);
                         if (region != null) music.Schedule(region, MusicCue.FadeIn(RegionFadeIn), RegionDelay);
@@ -88,12 +88,13 @@ namespace SpiritDepths.Runtime.Gameplay
             return w.Floor.Number >= max && max > 0;
         }
 
-        private static bool EndsInVictory(StepResult r)
+        /// <summary>The step ends the run (victory or defeat): no region music is scheduled (review 062 R-2).</summary>
+        private static bool EndsRun(StepResult r)
         {
             if (r == null) return false;
             foreach (GameEvent e in r.Events)
             {
-                if (e is RunEndedEvent re && re.Result == RunResult.Victory) return true;
+                if (e is RunEndedEvent) return true;
             }
             return false;
         }

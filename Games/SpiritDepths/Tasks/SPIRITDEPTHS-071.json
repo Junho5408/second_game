@@ -1,0 +1,26 @@
+{
+  "acceptance_criteria": [
+    "Every listed item resolved with a one-line resolution in the task notes; no new contradiction between the five design docs (grep check of touched AC/P ids)",
+    "N-1 and N-2 have testable ACs"
+  ],
+  "agent": "game-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-056"
+  ],
+  "description": "Design tidy after 055/056. (1) PRESENTATION_SPECS review round 2 (Reports/review/SPIRITDEPTHS-056.md): N-1 full-screen 480x360 frame vs virtual height <360 (UI zoom fallback or scale/clip, rounding, P-50 AC-01 case), N-2 window key during a boss banner ends it and opens the pending choice window (match F-027 2 / F-029 AC-07, add [Play] AC), N-3..N-13 and the M-13 icon count (19 vs 20). (2) PRESENTATION_SPECS §14.2 follow-ups into the other design docs: FEATURE F-021 (toast position, AC-07), F-024 HUD paragraph, F-026 (click outside a modal), CONTENT §14 timing/music lines, GAME_DESIGN settings list, and the floor label region name (N-12). (3) 055 leftovers NEW-1 (EnemyInSight text 34 chars) and NEW-2 (AC for Rest next to an unseen adjacent wild, or mark untestable). (4) 054 W-1: CONTENT §13.4 '비율이 아닌 지표' sentence scope (exclude 최장 연속 Search). Keep 055 as the rule/text authority and PRESENTATION_SPECS for presentation; no balance changes.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/design/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-071",
+  "title": "기획 정리 3: 연출 명세 N-1~N-13·다른 문서 후속(§14.2)·055/054 잔여",
+  "verification": [
+    "review"
+  ]
+}

@@ -8,7 +8,8 @@
   "base_commit": null,
   "deliverables": [],
   "dependencies": [
-    "SPIRITDEPTHS-057"
+    "SPIRITDEPTHS-057",
+    "SPIRITDEPTHS-071"
   ],
   "description": "Source of requirements: Games/SpiritDepths/Docs/FEEL_GAP_ANALYSIS.md (verified SPD-vs-SpiritDepths feel gap analysis, item ids referenced below; its roadmap WP1-WP6). SPD (GPL) is a technique/timing reference only: never copy its code, art, sound or text; everything must be original and fit the cute spirit theme. SPD source for reference: git clone --depth 1 https://github.com/00-Evan/shattered-pixel-dungeon.git (a copy may exist at /tmp/claude-0/-home-user/cc7b3717-5b6d-5a7b-8a20-75785ad2e726/scratchpad/spd). Implement WP1 per PRESENTATION_SPECS and the contract-sync-12 interfaces: Fx foundation (tween/ease, ScreenFader for every screen change, CameraRig exponential smoothing), EventPlayer concurrent move clip (~0.1 s per step for all movers), hold-to-move and two-key diagonals in InputReader/InputMapper, input buffering instead of playback fast-forward, silent harmless no-ops, sprite facing (flipX toward move/attack), per-actor idle clocks. Items: input-hold-to-move, input-turn-pacing, motion-move-concurrency, input-playback-snap, input-bump-reject-noise, motion-facing, motion-idle-lockstep, screens-camera-follow, screens-scene-fade.",
   "file_scope": [

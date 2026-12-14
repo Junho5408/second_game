@@ -1,125 +1,74 @@
-# Review SPIRITDEPTHS-060: WP2 impact feel
+# Review SPIRITDEPTHS-060: WP2 impact feel (re-review after fix round 1)
 
 - Reviewer: code-reviewer
-- Base: b02ae7b, reviewed head 82e207f (commits 862a52f, c5760d9, 82e207f)
-- **RESULT: CHANGES_REQUESTED**
+- Base: b02ae7b. Round 2 reviewed head 558658d. The fix commits are e1230d6, d92ceb8, 83e95da and 657247e.
+- **RESULT: APPROVED_WITH_WARNINGS**
 
-## Verification run
+## History
+- Round 1 (head 82e207f): **CHANGES_REQUESTED**. Findings:
+  - H-1: CS0104 `CursorMode` in HpBarFaintTests.
+  - H-2: run clips frozen; P-02 AC-07 continuous run missing.
+  - M-1: hidden self/summon clips swallowed time-phase events.
+  - M-2: no P-14 hover bar.
+  - M-3: P-16 ring and P-17 cast outline not drawn.
+  - M-4: P-09 pixels not asserted through ComposeRegion.
+  - M-5: the accepted half of BUG-059-1 was not tested.
+  - Low: L-1 (W-2 arrival branch), L-2 (`??` on Unity objects), L-3 (non-allowlisted asserts), L-4 (particle shape deviations).
+- Round 2 (this report): every required and recommended item is resolved, see the table. Two warnings remain, both outside the developer's control.
+
+## Verification run (round 2)
 | Command | Result |
 |---|---|
 | `check_scope.py SpiritDepths SPIRITDEPTHS-060` | OK |
 | `verify_core.sh SpiritDepths` | PASS (3503 passed, 0 failed) |
 | `check_meta.py Games/SpiritDepths/Unity` | OK |
-| `git diff --name-only b02ae7b` | Core changes only in `Core/Media` and `Tests/EditMode/Core/Media`; Bot/Sim untouched (determinism kept) |
-| DS-32/DS-34 limits | `AudioLibrary.MaxSoundSeconds = 3.5`, `MaxLoopSeconds = 120.0`, matching DATA_STRUCTURE sync 12 (1.5→3.5, 32→120). The renamed or rewritten old-rule tests are correct. |
+| `git diff --stat 82e207f..HEAD` | Only Scripts/, Tests/PlayMode/, Tests/EditMode/Core/Media/, the task file and this report. Bot/Sim and other Core untouched. |
 
-A multi-lens pre-review ran before this one. I re-checked each of its findings against the code and the specs. All are kept, and the grading is mine.
+## Round 1 items: resolution
+| Item | Status | Evidence |
+|---|---|---|
+| H-1 CursorMode CS0104 | Resolved | `HpBarFaintTests.cs` now has `using CursorMode = SpiritDepths.Runtime.UI.CursorMode;` after `using UnityEngine;`. |
+| H-2 run playback / P-02 AC-07 | Resolved | `BoardView.RunFrame` uses clip fps, else the table value (12, boss 8). Steps are `seq`, else 0..n-1, never the idle default. The per-actor `RunBase` clock carries across move clips. `EndRun` lingers `RunContinueSeconds = 0.05` and then goes idle. Tests: `P17_RunFramesAnimateWithinAMoveClip` (2f/12fps and 4f/no fps reach frame 1 at 0.09 s), `P17_RunFrameUsesTheRunTable` (boss 8 fps, seq, loop), `P02_AC07_TheRunContinuesAcrossConsecutiveSteps` (3 steps carry, restart after >0.05 s). |
+| M-1 self clip swallowing | Resolved | `Builder.Takes` takes only events at the MoveUsed time that belong to `Owned`: the user, the Ally target and creatures spawned by the summon at that time. TurnEngine runs TimePhases before actors at equal time (tEvt <= tAct), so a later phase event always has a later Time and is never taken. A hidden combat clip (`ImpactAt < 0`) shows Hp/Status at its start. Test: `M1_AHiddenSelfMoveDoesNotSwallowTheLightOutTick` checks the number, the bar, the red flash, and that the self clip excludes the tick but keeps its own status. |
+| M-2 P-14 hover bar | Resolved | `GameApp.AimTarget` falls back to the shown, party-visible, non-fainting creature under `InfoTooltipLayer.HoverCell`, which is the tooltip's own source, and only when no modal is open. Test: `P14_TheHoveredCreatureGetsTheBigBar` (14x2 full bar, then none on an empty cell, back again, none off the board). |
+| M-3 burst ring / cast outline | Resolved | `SetBurstRing`/`HideBurstRing` draw four 1 ap sides at `Decal+60`. The EventPlayer shows radius 1 at cast end, grows one ring per 0.06 s (both times scaled by fast) and hides the ring at the impact, at clip end, on FinishAll and on a new floor. The cast outline is `SpriteBank.OutlineOf`, a cached 1 px outline with centre pivot (so it aligns), drawn in the creature's light element colour while lifted. Tests: `P16_TheBurstRingGrowsOneCellPer0_06sAndEndsAtTheImpact` (normal and fast, including ComposeRegion pixels) and `P17_TheCastFallbackOutline`. |
+| M-4 P-09 pixels via ComposeRegion | Resolved | `P09_AC01` and `P09_AC02` now assert every opaque texel is #FFFFFF on the composed board in the white windows, and equals the picture outside them. `P09_ComposeRegionDrawsTheCreatureAndItsWhiteFlash` tests ComposeRegion directly. |
+| M-5 accepted Travel/Approach empties slot | Resolved | `BUG059_1_AnAcceptedNewTravelOrApproachEmptiesTheSlot` (Q and click): `Resume.Pending == null`, and R sends nothing with no time passing. |
+| L-1 W-2 arrival branch | Resolved | `W2_NoStairsHintWhenTheHeroDiesOnATravelArrival`: HP 1, the light tick at arrival ends the run, and no hint is shown. The HP 2 control shows the hint. |
+| L-2 `??` on Unity objects | Resolved | `BoardView.cs:793` and `DecorateSprite` use explicit `!= null`. No `??` on Sprite or Renderer remains in the changed Scripts. |
+| L-3 allowlist | Resolved | SynthTests uses `Assert.LessOrEqual`. MediaValidatorTests uses `Assert.IsTrue/IsFalse(...EndsWith/Contains(..., Ordinal))`. The remaining `StringAssert.Contains/StartsWith` calls are allowlisted under W-03. |
+| L-4 particle deviations | Resolved | Drip and WallDrip use `ParticleShape.Tall` (1x2, `HeightOf`). Leaf uses ±20° with `BothSides` (east or west). `AtFloor` keeps full alpha and the particle is removed at end of life. Tests: `P10_DripsAre1x2AndVanishAtTheFloor` (2 px in one column via ComposeRegion) and `P10_LeavesFlySideways`. |
+| Open point 1: PixelFont width | Resolved | `PixelFont.TextWidth(string)` = n*(3+1)-1. Tested by `IC21h_PixelFontTextWidth`. |
 
-## Findings
+Independent checker findings for round 2: none were supplied (`[]`).
 
-### H-1 (high): PlayMode test assembly does not compile in Unity (CS0104 `CursorMode`)
-- Location: `Unity/Assets/Game/Tests/PlayMode/Board/HpBarFaintTests.cs:13,15,106`
-- Problem: the file has both `using SpiritDepths.Runtime.UI;` and `using UnityEngine;` and uses a bare `CursorMode.Aim` at line 106. `UnityEngine.CursorMode` exists, so the name is ambiguous (CS0104). CODING_CONVENTION §3/§4 requires the alias here (review 017 W4-2). InfoTests, HudTests, InputRuleRuntimeTests and Qa059InputRuleRuntimeTests all have it.
-- Impact: the whole PlayMode assembly fails to compile, so unity-compile and unity-playmode fail. The developer's stand-in harness has no `UnityEngine.CursorMode` stub and could not catch this.
-- Fix: add `using CursorMode = SpiritDepths.Runtime.UI.CursorMode;` after `using UnityEngine;`. Also add a `UnityEngine.CursorMode` stub to the local harness.
+## Warnings (non-blocking)
 
-### H-2 (high): P-17 run clips can never animate (FrameAt idle defaults, clock reset per step)
-- Location: `Scripts/Gameplay/BoardView.Effects.cs:273-276` (run branch uses `clip.FrameAt`); `:79-83` (`DefaultClipFps("run")` is never reached); `EventPlayer.cs:280,383` (run restarted and ClipTime reset to 0..0.10 s on every move clip); also P-02 AC-07 continuous run.
-- Problem:
-  - `PixelSprite.FrameAt` applies the idle defaults. A missing fps becomes 2 fps, and a 2-frame clip without `seq` uses steps [0,0,0,1].
-  - `PlayCreatureClip` resets `ClipTime = 0` on each move clip, which lasts only 0.10 s.
-  - Results:
-    - A 2-frame run at 12 fps first reaches frame 1 at 0.25 s, so it always shows frame 0.
-    - The same holds for a boss run (2 frames at 8 fps).
-    - A 4-frame run with no fps plays at 2 fps and also stays on frame 0.
-    - At 10-16 fps only frames 0-1 are ever reached.
-  - The spec breaches:
-    - P-17 says run has 2~4 frames at 10~16 fps, loops during the move clip, and ties to P-02 continuous walking.
-    - P-02 line 260 / AC-07 says the run does not restart when the next move clip starts within 0.05 s.
-    - `MediaValidator` (~l.255) promises "fps may be absent, the Runtime then uses the table value", and it accepts exactly this data.
-- Impact: 060 owns run playback (ARCHITECTURE P-17 row). The 063 content task will add run pictures that pass validation and then look frozen. No test covers run frames: CreatureClipTests checks only the run fallback.
-- Fix:
-  - For run, use `fps = clip.Fps > 0 ? clip.Fps : DefaultClipFps("run", boss)` and `steps = clip.Sequence ?? 0..n-1`, never the idle default, with `frame = steps[floor(t*fps) mod steps.Count]`.
-  - Keep a per-actor run clock that carries across move clips starting within 0.05 s of the previous end.
-  - Add PlayMode tests:
-    - (a) An injected 2-frame/12 fps run and a 4-frame run with no fps both show frame 1 while walking.
-    - (b) P-02 AC-07: during a 3-step hold-walk, the run frame index at the start frames of steps 2 and 3 is not 0.
+### W-1: Contract drift awaits the architect sync
+- Location: `Docs/tech/INTERFACE_CONTRACTS.md` (IC-21b/d/g/h) and `ARCHITECTURE.md` P-17 row.
+- Problem: the public additions listed under 계약 갱신 필요 below have no IC entries yet. 060's scope does not include Docs/tech, so this is correct for this task.
+- Impact: 061, 063, 066 and 067 could guess at names or behaviour.
+- Fix: the Orchestrator schedules the architect contract sync using the list below.
 
-### M-1 (medium): a self/summon clip takes in unrelated time-phase events, which then never show
-- Location: `Scripts/Gameplay/ClipPlanner.cs:203-217` (`TakesAll`, l.359), `EventPlayer.cs` (~l.311 `when !combat`, ~l.418 impact only when `ImpactAt >= 0`).
-- Problem: `TakesAll` absorbs every later HpChanged, Status or CreatureSpawned event in the step for any creature. Some time-phase events have no non-silent separator in front of them:
-  - LightPhase `HpCause.Light` damage (after the silent LightChanged event);
-  - RegenPhase `NaturalRegen`;
-  - non-ticking status expiry (`StatusRemoved`);
-  - RespawnPhase `CreatureSpawned`.
-
-  These join the self/summon clip of a *hidden* wild. That clip is built as `(Blocking, "self", 0, -1)`, so ShowHp is skipped at the start and the impact never fires.
-
-  The burn-tick example in the pre-review does not reproduce, because StatusTicked opens a new clip first. The light-out and regen paths are real.
-- Impact: the hero's light-damage number, the HP-bar update and the P-12 red flash/shake are lost, and so is the regen number. The sound still plays. This contradicts PRESENTATION l.261 (non-attack HP change = 0 s overlay) and P-16, which covers only "this move's" events.
-- Fix: limit TakesAll to this move's own effects: the user, its Ally target or summoned creatures, with move causes only. Alternatively, stop absorbing at the first event of another cause. Also, in a hidden combat clip (`ImpactAt < 0`), show Hp and Status events at the clip start. Add a PlayMode test: a hidden wild uses a self move, then a light-out tick (or regen) follows in the same step, and the hero's number and red flash appear.
-
-### M-2 (medium): P-14 hover bar missing
-- Location: `Scripts/Systems/GameApp.cs:329-341` (`AimTarget`).
-- Problem: P-14 (PRESENTATION l.493/495) says the aim target is "커서 조준·마우스를 올린 생물" (the cursor-aimed creature or the creature under the mouse). `AimTarget` returns a creature only in `CursorMode.Aim`, so a full-HP creature under the mouse shows no 14×2 bar. Under the Orchestrator ruling, the design doc wins over the IC-21g wording.
-- Fix: when there is no aim-cursor creature, fall back to the shown, non-fading creature under the hover cell (the same source InfoTooltipLayer uses). Add a test: hovering a full-HP wild shows the bar, and leaving removes it.
-
-### M-3 (medium): P-16 burst ring and P-17 cast-fallback outline not drawn
-- Location: `EventPlayer.cs:483-496` (ImpactEffects only tints cells); `BoardView.Effects.cs:232,395` (`Lifted` only).
-- Problem: two pieces from PRESENTATION are missing:
-  - P-16 l.524: the ring is a 1 ap border in the bright element colour that grows 0.06 s per Chebyshev ring. Only the timing exists; nothing is drawn.
-  - P-17 l.551: the cast fallback is a 1 ap lift plus a 1 ap bright outline. The outline is missing.
-
-  Both are 060 scope (P-16/P-17 playback) and are not in the developer's deferral list.
-- Fix: implement the ring overlay (it grows per 0.06 s, scales with the fast factor and ends at the impact) and the outline while the fallback lift is active. Add state-level PlayMode assertions. The other option is an explicit Orchestrator deferral recorded in DECISIONS.
-
-### M-4 (medium): P-09 pixel ACs not asserted on pixels; `ComposeRegion` untested
-- Location: `Tests/PlayMode/Board/ImpactTests.cs:220-262`; `BoardView.Effects.cs:142` (`IsWhite` = timer flag), `:301` (`Silhouette(s) ?? s`), `:826` (`ComposeRegion`).
-- Problem: AD-78 / CODING_CONVENTION §4 require [Play] pixel ACs to be asserted through `ComposeRegion`. The P-09 tests assert only the FlashOn timer, so a broken or null Silhouette would leave them green. `ComposeRegion` (IC-21g, which 066 relies on) has zero test uses.
-- Fix: at the impact frame, assert that ComposeRegion over the target's 16×16 rect is #FFFFFF on every opaque pixel, and that it equals the idle frame at +0.06 s.
-
-### M-5 (medium): BUG-059-1 accepted half untested
-- Location: `Scripts/Gameplay/ResumeSlot.cs:56-57`; `Tests/PlayMode/Board/Fix059Tests.cs`.
-- Problem: the AC says "the slot is emptied only by an accepted Travel/Approach/resume". Only the rejected half is tested. The pre-review deleted the clearing line and all 425 stand-in tests still passed, so F-028 can regress silently: R would resend a stale Travel.
-- Fix: add a test where a Travel is stored, a new accepted Travel or Approach arrives, then `Resume.Pending == null` and R sends nothing.
-
-### L-1 (low): W-2 arrivedAtStairs branch has no mutant-killing test
-- Location: `Scripts/Gameplay/InputRouter.cs:354-355`; `Fix059Tests.cs:60`.
-- Problem: W2_NoStairsHintWhenTheHeroDiesOnArrival covers only `steppedOnStairs`, and removing `&& !ended` from `arrivedAtStairs` is not caught. The AC's wording is still met, and the path is narrow: it needs the pick-up Advance on arrival to end the run.
-- Fix: add the Travel+ThenDescend arrival-faint case, or note why it cannot be reached.
-
-### L-2 (low): `??` on UnityEngine.Object in new code
-- Location: `BoardView.cs:793`, `BoardView.Effects.cs:300-301`.
-- Problem: this breaks CODING_CONVENTION §3 (review 046 W-6). Fake-null checks are bypassed.
-- Fix: use `x != null ? x : y`.
-
-### L-3 (low): NUnit asserts outside the W-03 allowlist in new Core tests
-- Location: `SynthTests.cs:332-333,336` (`Is.LessThanOrEqualTo`); `MediaValidatorTests.cs:298-299` (`StringAssert.EndsWith/DoesNotContain`).
-- Problem: CODING_CONVENTION §2 W-03 does not list these asserts. They compile on NUnit 3.5, so this is a convention breach only.
-- Fix: use `Assert.LessOrEqual` and `Assert.IsTrue/IsFalse(str.EndsWith/Contains(..., StringComparison.Ordinal))`.
-
-### L-4 (low): particle spec deviations (Fx/ is closed after 060)
-- Location: `Scripts/Fx/ParticleSpec.cs:41,47,57`; `ParticlePool.cs:224-231`.
-- Problem: Drip and WallDrip are drawn 1×1, but P-10 says 1×2. Leaf has a 360° arc, but P-10 says sideways. AtFloor has no defined fade. Spore is close enough and is dropped as negligible.
-- Impact: ARCHITECTURE says 066 cannot change Fx/.
-- Fix: fix these now, or record them as accepted deviations.
-
-## Developer open points: judgement
-1. PixelFont.Width(string) is missing because of a CS0102 clash with `const Width`. **Low**: nothing consumes it today, but 067 will need it. Add `public static int TextWidth(string s)` now, so that 067 does not have to touch Fx callers, or have the architect rename it. Listed under 계약 갱신 필요.
-2. A 0-damage hit shows a grey "0" with `sfx_block`. **Correct** per PRESENTATION l.358/463/1559/1621.
-3. `FloatingTextLayer.ShowAbove`: acceptable, but it is a public addition. Listed below.
-4. A rejected R leaves the slot empty (R clears before resending). **Accepted**: this is consistent with the QA 059 test F028_ARejectedResumeIsNeverQuietEvenForAWallTravel, and the BUG-059-1 AC covers new Travel/Approach, not resume.
-5. FinishAll ends motion effects only. **Correct** per INTERFACE_CONTRACTS l.3893: overlay objects are not cut by input.
-6. One music AudioSource now, the second in 062. Accepted, since no 060 AC needs it.
-7. Catalogue sfx ids with legacy fallback via `SoundBoard.Resolve`. Accepted. Public, so listed below.
-10. Deferrals to 061/063/065/066 and P-29/P-38: accepted where no 060 AC exists. The P-16 ring, the P-17 cast outline and run playback are **not** deferrable (M-3, H-2).
+### W-2: All new PlayMode behaviour so far verified only on the developer's stand-in harness
+- Location: `Tests/PlayMode/Board/*` (448/0/4 per the task note).
+- Problem: CS0104-type and Unity-API differences can only be caught by the `unity` workflow. Round 1's H-1 is an example.
+- Fix: settle unity-compile, unity-editmode, unity-playmode and unity-build from a `unity (SpiritDepths)` run before COMPLETED. The task goes to AWAITING_UNITY.
 
 ## 계약 갱신 필요 (public additions / drift for the architect sync)
-- IC-21h: `PixelFont.Width(string)` cannot coexist with `const Width`. Rename it (e.g. `TextWidth(string)`) or rename the const to `GlyphWidth`.
-- IC-21g: the P-14 aim target includes the hover creature (design wins). Update the `SetMarkedIds` wording.
-- IC-21d/BUG-059-1: the ResumeSlot is cleared in `OnResult` on an accepted Travel/Approach, not in `OnIssued`.
+- IC-21h: `PixelFont.Width(string)` cannot coexist with `const Width` (CS0102). It is implemented as `PixelFont.TextWidth(string)`, which returns n*(Width+1)-1 and 0 for null or empty. Rename it in the contract.
+- IC-21g: the P-14 aim target includes the hover creature (design wins). `SetMarkedIds` receives the aim-cursor creature, else the shown, party-visible, non-fainting creature under `InfoTooltipLayer.HoverCell` (new public getter), and nothing while a modal is open.
+- IC-21d/BUG-059-1: the ResumeSlot is cleared in `OnResult` on an accepted Travel/Approach, not in `OnIssued`. A rejected new command leaves the slot unchanged.
 - New public types with no IC entry: `Fx.FxColors`, `Gameplay.ClipSounds`, `Gameplay.FloatTexts`.
-- New public members with no IC entry: `FloatingTextLayer.ShowAbove(...)`, `BoardView.IsWhite(int)` (test hook), `SoundBoard.Resolve(string)`.
-
-## Required fixes before re-review
-H-1, H-2 (including the P-02 AC-07 continuous run), M-1, M-2, M-3 (or a recorded Orchestrator deferral), M-4 and M-5. L-1 to L-4 are recommended.
+- New public members with no IC entry:
+  - `FloatingTextLayer.ShowAbove(...)`
+  - `BoardView.IsWhite(int)` (test hook)
+  - `SoundBoard.Resolve(string)`
+  - BoardView: `EndRun(int)`, `RunClock(int)`, `static RunFrame(PixelSprite, float, bool)`, `RunContinueSeconds`, `IsFainting(int)`
+  - BoardView: `SetBurstRing(Pos, int, Color32)`, `HideBurstRing()`, `BurstRingRadius`, `BurstRingCentre`, `BurstRingColour`
+  - BoardView: `CastOutlineShown(int)`, `CastOutlineColour(int)`
+  - `SpriteBank.OutlineOf(Sprite)`
+  - Fx: `ParticleShape.Tall`, `ParticleSpec.BothSides`, `ParticleSpec.HeightOf(int)`, `ParticleView.HeightAp` (and its 8-argument constructor)
+  - `InfoTooltipLayer.HoverCell`
+- ClipPlanner rule (ARCHITECTURE P-16/P-17): a self or summon clip takes only its own effects. These are events at the MoveUsed time for the user, the Ally target or creatures it summoned at that time. A hidden combat clip shows its Hp and Status events at its start.
+- Assumption to confirm in PRESENTATION/IC: the cast-fallback outline uses the **creature's** element colour, while the ring and tint use the **move's** element colour.

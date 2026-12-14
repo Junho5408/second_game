@@ -4,7 +4,7 @@
     "No other sprite changes; verify_core passes (MediaValidator, ArtDataTests)"
   ],
   "agent": "content-designer",
-  "base_commit": null,
+  "base_commit": "82745460ecbe2036716dc06c9fa5334b6f9a38cc",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-065"
@@ -17,7 +17,7 @@
   "priority": "low",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-078",
   "title": "065 후속: fx_sparkle 프레임 정리(십자→작은 십자→점, 흰 바탕)",
   "verification": [

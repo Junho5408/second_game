@@ -6,18 +6,20 @@
     "Art direction is original (no SPD asset descriptions copied)"
   ],
   "agent": "game-designer",
-  "base_commit": null,
+  "base_commit": "2cffac9aa729d4b77ee50588f87e4cad4487f8cf",
   "deliverables": [],
   "dependencies": [],
   "description": "Source of requirements: Games/SpiritDepths/Docs/FEEL_GAP_ANALYSIS.md (verified SPD-vs-SpiritDepths feel gap analysis, item ids referenced below; its roadmap WP1-WP6). SPD (GPL) is a technique/timing reference only: never copy its code, art, sound or text; everything must be original and fit the cute spirit theme. SPD source for reference: git clone --depth 1 https://github.com/00-Evan/shattered-pixel-dungeon.git (a copy may exist at /tmp/claude-0/-home-user/cc7b3717-5b6d-5a7b-8a20-75785ad2e726/scratchpad/spd). Create Games/SpiritDepths/Docs/design/PRESENTATION_SPECS.md: the presentation/feel specification for WP1-WP6 (everything that is not a game rule). Per feature: what the player sees/hears, exact timings (s), easing, colours, sizes in art pixels, which Core event triggers it, and numbered acceptance criteria (P-xx AC-yy) checkable by a PlayMode test or a screenshot. Must cover: screen fader and every screen transition; interlevel card; camera smoothing/shake/flashes/arrival pan/zoom+drag-look; impact moment (sound+number+flash+particles in sync), floating text styles, overhead HP bars, faint, area-move grouping; creature animation sets (idle/run/attack/cast/faint frames & fps, facing, per-actor idle clocks, shadow & raise); status-effect visuals for every status, emo icons; projectiles/beams/throws; teleport/spawn/revive/growth/recruit effects; terrain event visuals (doors, traps, secrets, item drop/heaps, tall grass hiding); board look (no grid lines, contact shadows, raised 3/4 walls, soft fog, animated water/shores, distinct kiln tileset, decorations, ambient emitters, light halo tied to the light resource); full SFX catalogue (id, event, timbre, length, pitch variation, visibility rule) and music plan (title theme, region tracks length/variation, boss start/sting, fades); pixel UI skin (integer UI zoom, 9-slice chrome, pixel font use, icon toolbar with tooltips/key hints, colour-coded log, status icon durations, bag icon slots and pickup flight, danger/attack/loot tags, context menu, custom cursor, HUD footprint), animated title and two-step starter select. Mark each feature with its WP (1-6) and the quick wins from the analysis. Art direction must be original: cute spirits, soft glow, moss cave and kiln regions.",
   "file_scope": [
     "Games/SpiritDepths/Docs/design/PRESENTATION_SPECS.md"
   ],
-  "notes": [],
+  "notes": [
+    "PRESENTATION_SPECS.md 작성: P-01~P-66(WP1~WP6b, QW 표시), §9 효과음(49개 Core 이벤트 전부 + 카탈로그 81개 id), §10 음악 8곡, §11 오리지널 그림 방향·콘텐츠 목록, 부록 A 94개 항목 대응, §14.2 다른 문서 영향"
+  ],
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-056",
   "title": "느낌 개편 기획 B: 연출 명세서 PRESENTATION_SPECS.md",
   "verification": [

@@ -5,7 +5,7 @@
     "Each new test fails when the matching data rule is broken (break-the-data check on a scratch copy)"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "bfed6a1321ca0d3f78a88e686126b65eb0167477",
   "deliverables": [],
   "dependencies": [],
   "description": "061 replaced the legacy 11 sounds/3 tracks with the full PRESENTATION §9.3 SFX catalogue (78 ids) and the P-66 music plan (8 tracks + playlists bgm_moss/bgm_kiln). Tests/EditMode/Core/MediaData/AudioDataTests.cs still asserts the old data (7 failures). Replace those old-rule tests with catalogue-based ones (do not weaken: every removed assertion must have an equal-or-stronger replacement): P-38 AC-04 exactly the catalogue ids; §9.3 length/pitch/volume columns; decay tail on every sound; P-66 AC-01 track count/tempo/length/volume ranges; P-66 AC-02 playlists; motif in title and victory; finale = boss +2 semitones; region tracks use their own instruments (moss_a/b, kiln_a/b). A proposed file from the 061 author exists at /tmp/claude-0/-home-user/cc7b3717-5b6d-5a7b-8a20-75785ad2e726/scratchpad/AudioDataTests.proposed.keep.cs — review it critically, do not copy blindly. Work on the 061 branch (same worktree) after 061's data commit.",
@@ -13,12 +13,20 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/AudioDataTests.cs"
   ],
   "notes": [
-    "runs on 061's branch (worktree-agent-a0f8ff193a58ec80d) right after 061's data commit; reviewed together with 061"
+    "runs on 061's branch (worktree-agent-a0f8ff193a58ec80d) right after 061's data commit; reviewed together with 061",
+    "AudioDataTests rewritten for 061 data: 19 tests (was 10 cases), verify_core 3513/3513; break-the-data check on a scratch copy: 49 mutations, each fails its matching test",
+    "review: CHANGES_REQUESTED — F-1 decay-tail test too weak (sfx_alarm / level_up mutation pass); fix after 061 F-1 data fix. F-2 _Part naming",
+    "fix round 1 after 061 data fix (9d1d313): F-1 structural+render tail test, F-2 _Part naming",
+    "fix round 1: F-1 tail test = loudest last-ending layer decays or is low-passed noise (unless echo) + last 10% peak <= 0.5 x peak (worst now sfx_cast_fire 0.162); probes: old flat sfx_alarm, last-layer decay removed (block, light_up), checker's level_up mutation, map_reveal without echo, status_burn without lowpass all fail it. F-2 P66_AC01_Part_PlannedTracks / _Part_TempoLengthLevel. verify_core 3513/0",
+    "re-review: APPROVED_WITH_WARNINGS (F-1/F-2 resolved; W-1 low: contrived flat-beeps+tiny-tick recipe passes tail test). verify_core 3513/0"
   ],
   "priority": "high",
-  "result": {},
-  "retry_count": 0,
-  "status": "ASSIGNED",
+  "result": {
+    "core-tests": "pass",
+    "review": "pass"
+  },
+  "retry_count": 1,
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-072",
   "title": "사운드 데이터 시험 갱신: AudioDataTests를 §9.3 카탈로그·P-66 음악 계획 기준으로 교체",
   "verification": [

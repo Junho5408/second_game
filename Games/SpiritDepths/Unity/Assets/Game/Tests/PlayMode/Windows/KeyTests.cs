@@ -151,6 +151,45 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.AreEqual(heroSpec.Id, w.Hero.Id);
         }
 
+        /// <summary>
+        /// Review 057 R-7 (IC-21a, IC-21m 058): windows and the cursor find their keys through <c>Services.Keys</c>. Log slot 1 = K and
+        /// NextTarget slot 1 = V: K opens and closes the log, L does nothing, while aiming V moves to the next candidate and Tab does
+        /// nothing.
+        /// </summary>
+        [Test]
+        public void R7_RebindKeysReachWindowsAndTheCursor()
+        {
+            GameApp app = AppRig.Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(11, 7);
+            b.Hero("sparknut", 5, 5, 3).Moves("spark_flick", "cinder_nip", "hearth_glow");
+            b.Put("frostcap", 1, Side.Wild, 8, 3).Stats(200, null, null, null).Ai(WildAiState.Sleeping).Next(500);
+            b.Put("frostcap", 1, Side.Wild, 8, 5).Stats(200, null, null, null).Ai(WildAiState.Sleeping).Next(500);
+            AppRig.Attach(app, b);
+            app.Services.Keys = KeyMap.Default().Assign(KeyAction.Log, 0, GameKey.K).Assign(KeyAction.NextTarget, 0, GameKey.V);
+            IWindow log = app.Services.Windows.Get(WindowId.Log);
+
+            WinRig.Key(app, GameKey.K);
+            Assert.IsTrue(log.IsOpen, "K opens the log");
+            WinRig.Key(app, GameKey.K);
+            Assert.IsFalse(log.IsOpen, "K closes the log");
+            WinRig.Key(app, GameKey.L);
+            Assert.IsFalse(log.IsOpen, "L does nothing now");
+
+            WindowContext ctx = WinRig.Ctx(app);
+            WinRig.Key(app, GameKey.Alpha1);
+            Assert.AreEqual(CursorMode.Aim, ctx.Cursor.Mode, "premise: aiming");
+            Assert.GreaterOrEqual(ctx.Cursor.Candidates.Count, 2, "premise: two candidates");
+            Pos first = ctx.Cursor.Cell;
+            WinRig.Key(app, GameKey.Tab);
+            Assert.AreEqual(first, ctx.Cursor.Cell, "Tab does nothing");
+            Assert.AreEqual(CursorMode.Aim, ctx.Cursor.Mode);
+            WinRig.Key(app, GameKey.V);
+            Assert.AreNotEqual(first, ctx.Cursor.Cell, "V → the next candidate");
+            WinRig.Key(app, GameKey.Escape);
+            Assert.AreEqual(CursorMode.None, ctx.Cursor.Mode);
+        }
+
         /// <summary>F-024 key table (rewritten — <c>GameKey.Greater</c> is gone, IC-21d): '.' (Shift + '.' = '>' is the same key, F-027 5)
         /// and Enter descend on the stairs.</summary>
         [TestCase(GameKey.Period)]

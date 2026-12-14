@@ -267,6 +267,49 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             Assert.IsFalse(ui.HitTest(new Vector2(500, 500)));
         }
 
+        /// <summary>Review 057 N-5: ClickThrough items (toasts, hints, the fader) never take the mouse — HitTest skips them.</summary>
+        [Test]
+        public void N5_HitTestSkipsClickThroughItems()
+        {
+            UiRoot ui = NewRoot();
+            ui.Register(new TestLayer(100,
+                () => new UiItem { Kind = UiItemKind.Panel, Rect = new Rect(0, 0, 100, 100), ClickThrough = true },
+                () => new UiItem { Kind = UiItemKind.Button, Rect = new Rect(200, 0, 50, 50), ClickThrough = true },
+                () => new UiItem { Kind = UiItemKind.Panel, Rect = new Rect(300, 0, 50, 50) }));
+            ui.Refresh();
+            Assert.IsFalse(ui.HitTest(new Vector2(10, 10)), "click-through panel");
+            Assert.IsFalse(ui.HitTest(new Vector2(210, 10)), "click-through button");
+            Assert.IsTrue(ui.HitTest(new Vector2(310, 10)), "a normal panel still takes the mouse");
+        }
+
+        /// <summary>Review 057 N-5: Alpha, TextColor, FontPx and Outline; the defaults draw exactly as before.</summary>
+        [Test]
+        public void N5_ItemDrawFieldsAndDefaults()
+        {
+            var plain = new UiItem { Kind = UiItemKind.Label, Text = "x" };
+            Assert.AreEqual(1f, plain.Alpha, "default alpha 1");
+            Assert.IsNull(plain.TextColor);
+            Assert.AreEqual(0, plain.FontPx);
+            Assert.IsFalse(plain.Outline);
+            Assert.IsFalse(plain.ClickThrough);
+            var gui = new Color(0.2f, 0.4f, 0.6f, 0.8f);
+            Assert.AreEqual(gui, UiRoot.TintOf(plain, gui), "alpha 1 → the GUI colour unchanged");
+            Assert.IsFalse(UiRoot.NeedsOwnStyle(plain), "defaults use the skin style");
+            Assert.AreEqual(13, UiRoot.FontPxOf(plain, 13), "FontPx 0 → the skin size");
+            Assert.IsFalse(UiRoot.DrawsOutline(plain));
+
+            var faded = new UiItem { Kind = UiItemKind.Label, Text = "x", Alpha = 0.25f, TextColor = new Color32(255, 0, 0, 255), FontPx = 16, Outline = true };
+            Assert.AreEqual(0.8f * 0.25f, UiRoot.TintOf(faded, gui).a, 1e-5f, "alpha multiplies");
+            Assert.AreEqual(gui.r, UiRoot.TintOf(faded, gui).r, 1e-5f);
+            Assert.IsTrue(UiRoot.NeedsOwnStyle(faded));
+            Assert.AreEqual(16, UiRoot.FontPxOf(faded, 13));
+            Assert.IsTrue(UiRoot.DrawsOutline(faded));
+            Assert.AreEqual(0f, UiRoot.TintOf(new UiItem { Alpha = -3f }, gui).a, 1e-5f, "alpha clamps at 0");
+            Assert.IsFalse(UiRoot.DrawsOutline(new UiItem { Kind = UiItemKind.Button, Text = "x", Outline = true }), "only labels");
+            Assert.IsFalse(UiRoot.DrawsOutline(new UiItem { Kind = UiItemKind.Label, Text = "", Outline = true }), "no text, no outline");
+            Assert.AreEqual(8, UiRoot.OutlineOffsets.Count);
+        }
+
         [Test]
         public void IC18_RegisterNullThrows()
         {

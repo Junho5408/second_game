@@ -4,6 +4,7 @@ using SpiritDepths.Core.State;
 using SpiritDepths.Core.Util;
 using SpiritDepths.Runtime.Systems;
 using SpiritDepths.Runtime.UI;
+using SpiritDepths.Tests.PlayMode.Systems;
 
 namespace SpiritDepths.Tests.PlayMode.Windows
 {
@@ -18,7 +19,8 @@ namespace SpiritDepths.Tests.PlayMode.Windows
 
         public static UiItem Find(GameApp app, string name) => app.Services.Ui.Find(name);
 
-        public static bool Click(GameApp app, string name) => app.Services.Ui.Click(name);
+        /// <summary>Clicks a button; a screen change it starts fades (P-01), so the fade is settled (<c>AppRig.Settle</c>).</summary>
+        public static bool Click(GameApp app, string name) => AppRig.ClickAndSettle(app, name);
 
         /// <summary>One frame with <paramref name="f"/>, the playback finished, the items rebuilt.</summary>
         public static void Frame(GameApp app, InputFrame f)

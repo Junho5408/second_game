@@ -16,9 +16,8 @@ namespace SpiritDepths.Runtime.UI
     /// instead (F-023 AC-09), else <c>GameHost.Submit</c> → EventPlayer. Nothing is sent off the game screen or after the run
     /// ended (AD-41). Core state changes only through GameHost's public methods (CODING_CONVENTION §3).</para>
     /// <para><b>Clock</b> (<see cref="Clock"/>): the guide toast (6 s), the boss phase flash (≤ 1.5 s) and the hover tooltip
-    /// (0.5 s) need seconds, but GameApp passes its frame time to no P15 object (IC-18 has no UI tick). They read this clock —
-    /// <c>Time.unscaledTime</c> by default (display only, never a rule input); PlayMode tests set a fake clock. Reported as a
-    /// contract addition (a public UI tick would replace it).</para>
+    /// (0.5 s) read this clock — by default the presentation clock <c>AppServices.FxTime</c> (IC-21b, 058: the sum of the frame
+    /// times given to <c>GameApp.ProcessFrame</c>; display only, never a rule input); PlayMode tests may still set a fake clock.</para>
     /// </summary>
     public sealed class WindowContext
     {
@@ -27,7 +26,7 @@ namespace SpiritDepths.Runtime.UI
         public WindowContext(AppServices services)
         {
             S = services ?? throw new ArgumentNullException(nameof(services));
-            Clock = () => Time.unscaledTime;
+            Clock = () => (float)S.FxTime;
         }
 
         public AppServices S { get; }
@@ -56,6 +55,12 @@ namespace SpiritDepths.Runtime.UI
                 return flow == null || flow.Current == ScreenId.Game;
             }
         }
+
+        /// <summary>
+        /// The learn / item choice windows may open (IC-21a, P-22): <c>!Player.Blocking</c> — the choice window opens on the frame after
+        /// the playback of its step (growth effects included) ended. 062 adds <c>&amp;&amp; !Banner.HoldsChoice</c>.
+        /// </summary>
+        public bool ChoiceAllowed => S.Player == null || !S.Player.Blocking;
 
         /// <summary>Commands may be sent: game screen and the run has not ended (AD-41).</summary>
         public bool CanCommand => OnGameScreen && InputMapper.AcceptsGameInput(Session.State);
@@ -110,10 +115,12 @@ namespace SpiritDepths.Runtime.UI
             if (session.State == SessionState.AutoActive)
             {
                 host.StopAuto();
+                S.Router?.OnSubmitted(null, session.LastResult);
                 S.Player.Enqueue(session.LastResult);
                 return null;
             }
             StepResult r = host.Submit(c);
+            S.Router?.OnSubmitted(c, r);   // IC-21d: every path that sends a command reports its result
             S.Player.Enqueue(r);
             return r;
         }

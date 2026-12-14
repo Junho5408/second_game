@@ -333,7 +333,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             bool fast = s.Host.Profile.Settings.FastMoves;
             Assert.IsTrue(Click(app, SettingsWindow.BtnSpeed));
             Assert.AreEqual(!fast, s.Host.Profile.Settings.FastMoves);
-            Assert.AreEqual(!fast ? EventPlayer.FastMoveSeconds : EventPlayer.NormalMoveSeconds, s.Player.MoveSeconds, "applied to the player");
+            Assert.AreEqual(!fast, s.Fx.Fast, "applied to the presentation (FxSettings.Fast — IC-21k; was Player.MoveSeconds)");
 
             bool full = s.Host.Profile.Settings.Fullscreen;
             Assert.IsTrue(Click(app, SettingsWindow.BtnFullscreen));

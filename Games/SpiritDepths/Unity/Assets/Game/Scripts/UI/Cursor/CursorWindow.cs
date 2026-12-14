@@ -39,9 +39,11 @@ namespace SpiritDepths.Runtime.UI
     /// not visible) and takes a 1~3 key whose move needs a target (melee, bolt, beam, ally, burst): it starts aiming instead. A
     /// self / summon move, an empty slot and a move on cooldown are left to the mapper (self → used at once; the others →
     /// rejected with the reason, F-022 "재사용 대기 중 키(거부 + 남은 턴 표시)"). Reported as a contract addition.</para>
-    /// <para><b>Choosing</b> (modal): Tab = next candidate (wrapping), arrows/WASD/QEZC/keypad move the cursor one cell, Enter /
-    /// the same number key / a left click on a cell confirm, Esc cancels (nothing sent, time unchanged), F4 focuses the wild under
-    /// the cursor (time 0). Start cell and candidates from Core <c>Targeting</c> (only what the party knows — DECISIONS
+    /// <para><b>Choosing</b> (modal; keys through <c>Services.Keys</c>, IC-21a R-7): the NextTarget key (default Tab) = next
+    /// candidate (wrapping), the eight move actions' keys and keypad 1–9 move the cursor one cell, Enter / keypad Enter / the same
+    /// skill key / a left click on a cell confirm, Esc or a right click cancels (nothing sent, time unchanged), the Focus key
+    /// (default F4) focuses the wild under the cursor (time 0). Idle, the skill keys start aiming only at the input-ready moment
+    /// (<see cref="TrySkill"/> is the router's path for buffered keys and the HUD skill buttons — 058). Start cell and candidates from Core <c>Targeting</c> (only what the party knows — DECISIONS
     /// 2026-12-06): <c>ForMove</c> (default target, else the red fallback), <c>ForThrow</c> (else the hero's cell),
     /// <c>ForRibbon</c>. A cell that is not valid is drawn red (<see cref="Valid"/>).</para>
     /// <list type="bullet">
@@ -149,7 +151,11 @@ namespace SpiritDepths.Runtime.UI
         private bool HasItem(int bagSlot) =>
             Ctx.AwaitingCommand && Ctx.World?.Hero != null && bagSlot >= 0 && bagSlot < Bag.Slots && Ctx.World.Bag[bagSlot] != null;
 
-        public void BeginFocus()
+        /// <summary>
+        /// The focus cursor (party window 집중, F-009). IC-21 signature: <paramref name="preferredId"/> is the 059 preferred target
+        /// (F-028); 058 callers pass null and the first candidate is the hero's last target as before.
+        /// </summary>
+        public void BeginFocus(int? preferredId = null)
         {
             if (Ctx.AwaitingCommand && Ctx.World?.Hero != null) Begin(CursorMode.Focus, -1);
         }
@@ -224,18 +230,20 @@ namespace SpiritDepths.Runtime.UI
 
         public override bool HandleInput(InputFrame f)
         {
+            KeyMap keys = Keys;
             if (Mode == CursorMode.None)
             {
-                // Idle: only a targeted move key (see class remarks), and never under another modal window (bag, party: their
-                // own number keys).
+                // Idle: only a skill key, only at the input-ready moment (IC-21a, review 057 R-13 — during playback the key goes on to
+                // the router's buffer), and never under another modal window (bag, party: their own number keys).
                 if (Ctx.S.Windows != null && Ctx.S.Windows.AnyModalOpen) return false;
+                if (Ctx.S.Player != null && !Ctx.S.Player.InputReady) return false;
                 for (int slot = 1; slot <= 3; slot++)
                 {
-                    if (f.Pressed(GameKey.Alpha1 + (slot - 1))) return BeginAim(slot);
+                    if (keys.Pressed(f, SkillAction(slot))) return BeginAim(slot);   // not targeted → false: the router sends it
                 }
                 return false;
             }
-            if (f.Pressed(GameKey.Escape))
+            if (f.Pressed.Has(GameKey.Escape))
             {
                 Cancel();
                 return true;
@@ -244,45 +252,66 @@ namespace SpiritDepths.Runtime.UI
             {
                 for (int slot = 1; slot <= 3; slot++)
                 {
-                    if (!f.Pressed(GameKey.Alpha1 + (slot - 1))) continue;
+                    if (!keys.Pressed(f, SkillAction(slot))) continue;
                     if (slot == Slot) Confirm();
                     else
                     {
                         Cancel();
-                        if (!BeginAim(slot)) return false;   // a self move: the mapper uses it
+                        if (!BeginAim(slot)) return false;   // a self move: the router sends it
                     }
                     return true;
                 }
             }
+            if (f.RightClick)
+            {
+                Cancel();
+                return true;
+            }
             if (f.ClickCell.HasValue)
             {
-                if (f.RightClick)
-                {
-                    Cancel();
-                    return true;
-                }
                 MoveTo(f.ClickCell.Value);
                 Confirm();
                 return true;
             }
-            if (f.Pressed(GameKey.Tab))
+            if (keys.Pressed(f, KeyAction.NextTarget))
             {
                 NextCandidate();
                 return true;
             }
-            if (f.Pressed(GameKey.F4))
+            if (keys.Pressed(f, KeyAction.Focus))
             {
                 FocusUnderCursor(false);
                 return true;
             }
-            if (f.Pressed(GameKey.Enter))
+            if (ConfirmKey(f))
             {
                 Confirm();
                 return true;
             }
-            Dir? d = InputMapper.DirectionOf(f);
+            Dir? d = InputMapper.DirectionOf(f, keys);
             if (d.HasValue) MoveTo(Cell.Step(d.Value));
             return true;   // modal while choosing
+        }
+
+        /// <summary>The key action of move slot 1..3.</summary>
+        public static KeyAction SkillAction(int slot) => slot == 1 ? KeyAction.Skill1 : slot == 2 ? KeyAction.Skill2 : KeyAction.Skill3;
+
+        /// <summary>
+        /// A skill key or skill button at the input-ready moment (IC-21d <c>Execute</c>, AD-60 ①): a targeted move starts aiming (true);
+        /// a self / summon move is sent at once through <see cref="WindowContext.Submit"/> (true when accepted; a rejection shows its
+        /// reason line, false). Not awaiting a command → false. <paramref name="preferredId"/> is 059's preferred target (ignored in 058).
+        /// </summary>
+        public bool TrySkill(int slot, int? preferredId = null)
+        {
+            World w = Ctx.World;
+            if (!Ctx.AwaitingCommand || w?.Hero == null) return false;
+            if (NeedsAim(w, slot))
+            {
+                Begin(CursorMode.Aim, slot);
+                return true;
+            }
+            StepResult r = Ctx.Submit(Command.UseMove(slot));
+            return r != null && r.Accepted;
         }
 
         /// <summary>Tab: the next candidate (wraps).</summary>
@@ -468,7 +497,9 @@ namespace SpiritDepths.Runtime.UI
                 _marks.Show(Cell, Valid, _path, _area);
             }
             Rect r = WindowLayout.CursorHint(w, h);
-            items.Add(UiItems.Panel(HintName, r, HintText(world), UiStyles.Modal));
+            UiItem hint = UiItems.Panel(HintName, r, HintText(world), UiStyles.Modal);
+            hint.ClickThrough = true;   // P-60: the hint column passes clicks to the board (review 057 R-22r)
+            items.Add(hint);
         }
 
         /// <summary>"<what>: <target> — <keys>" and the red line when there is one.</summary>

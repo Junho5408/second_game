@@ -51,14 +51,14 @@ namespace SpiritDepths.Runtime.UI
         public override bool HandleInput(InputFrame f)
         {
             if (!IsOpen) return false;
-            if (f.Pressed(GameKey.Y)) Confirm();
-            else if (f.Pressed(GameKey.N) || f.Pressed(GameKey.Escape)) Cancel();
-            else if (f.Pressed(GameKey.Enter))
+            if (f.Pressed.Has(GameKey.Y)) Confirm();
+            else if (f.Pressed.Has(GameKey.N) || f.Pressed.Has(GameKey.Escape)) Cancel();
+            else if (ConfirmKey(f))
             {
                 if (FocusOnOk) Confirm();
                 else Cancel();
             }
-            else if (Left(f) || Right(f) || f.Pressed(GameKey.Tab))
+            else if (Left(f) || Right(f) || f.Pressed.Has(GameKey.Tab))
             {
                 FocusOnOk = !FocusOnOk;
                 Changed();

@@ -38,12 +38,12 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Creature hero = w.Hero;
             WindowContext ctx = WinRig.Ctx(app);
 
-            // Moves: every direction key steps and comes back.
+            // Moves (F-024 table rewritten by F-027 5 / IC-21d): every direction key steps and comes back. The diagonals are the
+            // numpad only — Q (approach, 059), E (examine), C (unbound) and Z (rest) no longer move.
             (GameKey key, GameKey back)[] pairs =
             {
                 (GameKey.Up, GameKey.Down), (GameKey.W, GameKey.S), (GameKey.Num8, GameKey.Num2), (GameKey.Left, GameKey.Right),
-                (GameKey.A, GameKey.D), (GameKey.Num4, GameKey.Num6), (GameKey.Q, GameKey.C), (GameKey.Num7, GameKey.Num3),
-                (GameKey.E, GameKey.Z), (GameKey.Num9, GameKey.Num1),
+                (GameKey.A, GameKey.D), (GameKey.Num4, GameKey.Num6), (GameKey.Num7, GameKey.Num3), (GameKey.Num9, GameKey.Num1),
             };
             foreach (var p in pairs)
             {
@@ -53,23 +53,33 @@ namespace SpiritDepths.Tests.PlayMode.Windows
                 WinRig.Key(app, p.back);
                 Assert.AreEqual(start, hero.Pos, p.back + " moves back");
             }
-            GameTime t = w.Now;
-            WinRig.Key(app, GameKey.Space);
-            Assert.AreEqual(t + GameTime.FromDouble(1), w.Now, "Space waits");
-            WinRig.Key(app, GameKey.Num5);
-            Assert.AreEqual(t + GameTime.FromDouble(2), w.Now, "Num5 waits");
+            foreach (GameKey k in new[] { GameKey.Q, GameKey.C })
+            {
+                Pos start = hero.Pos;
+                int issued = AppRig.Commands(app);
+                WinRig.Key(app, k);
+                Assert.AreEqual(start, hero.Pos, k + " no longer moves");
+                Assert.AreEqual(issued, AppRig.Commands(app), k + " sends no command");
+            }
+            // G picks up the glow_fruit underfoot first, so Space and Num5 (WaitOrPickUp, F-028) then wait.
             WinRig.Key(app, GameKey.G);
             Assert.AreEqual(1, w.Bag.Count("glow_fruit"), "G picks up");
+            GameTime t = w.Now;
+            WinRig.Key(app, GameKey.Space);
+            Assert.AreEqual(t + GameTime.FromDouble(1), w.Now, "Space waits (nothing underfoot)");
+            WinRig.Key(app, GameKey.Num5);
+            Assert.AreEqual(t + GameTime.FromDouble(2), w.Now, "Num5 waits (nothing underfoot)");
             t = w.Now;
             WinRig.Key(app, GameKey.F);
             Assert.IsTrue(w.Now > t, "F searches (takes time)");
             Assert.AreEqual(0, WinRig.Count(s, EventKind.CreatureMoved), "in place");
             Assert.IsNull(WinRig.RejectedKind(s));
-            // R reaches Rest: the frostcap is in party sight, so R-010 rejects it (the running rest is R6_RKeyRestsUntilAKeyStopsIt).
+            // Z reaches Rest (F-027 5; R is Resume, 059): the frostcap is in party sight, so R-010 rejects it (the running rest is
+            // R6_ZKeyRestsUntilAKeyStopsIt).
             Assert.IsTrue(w.IsPartyVisible(w.Get(wild.Id).Pos), "scenario: the wild is in sight");
             t = w.Now;
-            WinRig.Key(app, GameKey.R);
-            Assert.AreEqual(CommandKind.Rest, WinRig.RejectedKind(s), "R submits Rest");
+            WinRig.Key(app, GameKey.Z);
+            Assert.AreEqual(CommandKind.Rest, WinRig.RejectedKind(s), "Z submits Rest");
             Assert.AreEqual(t, w.Now, "a refused rest takes no time");
             Assert.AreEqual(SessionState.AwaitingCommand, s.State);
 
@@ -120,9 +130,10 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.AreEqual(2, s.World.Floor.Number, "Enter on the stairs → Descend");
         }
 
-        /// <summary>Review 017 R-6: with no wild in sight and a hurt hero, R starts a rest that takes time; a key stops it.</summary>
+        /// <summary>Review 017 R-6 (rewritten — the rest key is Z since F-027 5): with no wild in sight and a hurt hero, Z starts
+        /// a rest that takes time; a key stops it.</summary>
         [Test]
-        public void R6_RKeyRestsUntilAKeyStopsIt()
+        public void R6_ZKeyRestsUntilAKeyStopsIt()
         {
             GameApp app = AppRig.Boot();
             var b = new ScenarioBuilder(AppRig.Db(app));
@@ -131,17 +142,20 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             GameSession s = AppRig.Attach(app, b);
             World w = s.World;
             GameTime t = w.Now;
-            WinRig.Key(app, GameKey.R);
+            WinRig.Key(app, GameKey.Z);
             Assert.IsNull(WinRig.RejectedKind(s), "nothing refuses the rest");
-            Assert.IsTrue(s.State == SessionState.AutoActive || w.Now > t, "R started the rest");
+            Assert.IsTrue(s.State == SessionState.AutoActive || w.Now > t, "Z started the rest");
             for (int i = 0; i < 50 && s.State == SessionState.AutoActive; i++) WinRig.Key(app, GameKey.Space);   // a key stops the rest
             Assert.AreEqual(SessionState.AwaitingCommand, s.State);
             Assert.IsTrue(w.Now > t, "the rest took time");
             Assert.AreEqual(heroSpec.Id, w.Hero.Id);
         }
 
-        [Test]
-        public void F024_AC01_GreaterDescends()
+        /// <summary>F-024 key table (rewritten — <c>GameKey.Greater</c> is gone, IC-21d): '.' (Shift + '.' = '>' is the same key, F-027 5)
+        /// and Enter descend on the stairs.</summary>
+        [TestCase(GameKey.Period)]
+        [TestCase(GameKey.Enter)]
+        public void F024_AC01_PeriodAndEnterDescend(GameKey key)
         {
             GameApp app = AppRig.Boot();
             var b = new ScenarioBuilder(AppRig.Db(app));
@@ -149,7 +163,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             b.Stairs(2, 2);
             b.Hero("sparknut", 1, 2, 2);
             GameSession s = AppRig.Attach(app, b);
-            WinRig.Key(app, GameKey.Greater);
+            WinRig.Key(app, key);
             Assert.AreEqual(2, s.World.Floor.Number);
         }
 
@@ -176,7 +190,8 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             AppRig.Attach(app, b);
             ExpectOnce(app, "sfx_item", () => WinRig.Key(app, GameKey.G));
             ExpectOnce(app, "sfx_move", () => WinRig.Key(app, GameKey.D));
-            ExpectOnce(app, "sfx_reject", () => WinRig.Key(app, GameKey.Up));
+            // A refused command with a reason line sounds (a quiet wall bump does not — P-04 AC-01, see F027_4_WallBumpIsQuiet_P04_AC01).
+            ExpectOnce(app, "sfx_reject", () => WinRig.Key(app, GameKey.Period));   // (2,1) is not the stairs → NotOnStairs
             ExpectOnce(app, "sfx_item", () =>
             {
                 WinRig.OpenItemMenu(app, WinRig.SlotOf(app.Services.Host.Session.World, "glow_fruit"));

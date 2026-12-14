@@ -114,22 +114,11 @@ namespace SpiritDepths.Runtime.UI
         }
 
         /// <summary>
-        /// The board area no HUD panel covers (SPIRITDEPTHS-028), in the same screen pixels as <see cref="Hud"/>: right of the left
-        /// column (party, light gauge, experience bar), left of the right column (floor, time), below the boss-bar slot, above the
-        /// log and the bottom bar — each with a <see cref="SafeAreaGap"/> gap. One rectangle, so it is conservative (the free space
-        /// beside the columns is not used). <c>CameraRig.Follow</c> keeps the hero's cell inside it. It contains the screen centre
-        /// at the supported sizes; on a screen too small for the HUD its width/height may be 0 (never negative).
+        /// The P-60 board safe area (IC-21a, SPIRITDEPTHS-058): now <see cref="UiZoom.BoardSafeArea"/> — one rectangle (0, 28, W − 34,
+        /// H − 60) up in screen pixels. Kept so the old callers (<c>InfoTooltipLayer</c>, tests) need no change; P-60 allows the log and
+        /// party panels to overlap it.
         /// </summary>
-        public static Rect BoardSafeArea(int width, int height)
-        {
-            IReadOnlyDictionary<string, Rect> d = Hud(width, height);
-            int gap = Px(SafeAreaGap, width, height);
-            float left = Mathf.Max(d[UiNames.HudParty].xMax, Mathf.Max(d[UiNames.HudLight].xMax, d[UiNames.HudExp].xMax)) + gap;
-            float right = Mathf.Min(d[UiNames.HudFloor].xMin, d[UiNames.HudTime].xMin) - gap;
-            float top = d[UiNames.HudBoss].yMax + gap;
-            float bottom = Mathf.Min(d[UiNames.HudLog].yMin, d[UiNames.HudBar].yMin) - gap;
-            return Rect.MinMaxRect(left, top, Mathf.Max(left, right), Mathf.Max(top, bottom));
-        }
+        public static Rect BoardSafeArea(int width, int height) => SpiritDepths.Runtime.Systems.UiZoom.BoardSafeArea(width, height);
 
         /// <summary>Title screen: backdrop, logo, sub title, notice line, button column (continue and delete-save share the first
         /// slot — never shown together), records panel on the right, footer.</summary>

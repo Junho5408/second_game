@@ -44,6 +44,23 @@ namespace SpiritDepths.Runtime.Systems
         /// <summary>Button action (run by <see cref="UiRoot.Click"/> or, after an OnGUI press, at the start of the next frame).</summary>
         public Action OnClick;
 
+        /// <summary>Draw alpha multiplier (IC-21h, 058): 1 = as before. Multiplies <c>GUI.color</c> for the whole item.</summary>
+        public float Alpha = 1f;
+
+        /// <summary>Text colour; null = the skin's colour (as before).</summary>
+        public Color32? TextColor;
+
+        /// <summary>Text size in screen pixels; 0 = the skin's size (as before).</summary>
+        public int FontPx;
+
+        /// <summary>Label text with a 1 screen-pixel 8-way outline #1B1426 (P-13, P-22): OnGUI draws the same text 8 times offset by
+        /// one pixel, then the text itself. Only Label items draw an outline.</summary>
+        public bool Outline;
+
+        /// <summary><see cref="UiRoot.HitTest"/> skips the item: clicks, hover and the wheel go to the board below (P-60 guide toast and
+        /// cursor hint column, busy indicator — F-021 AC-07).</summary>
+        public bool ClickThrough;
+
         public override string ToString() => Kind + " " + (Name ?? "-") + " \"" + Text + "\" " + Rect;
     }
 }

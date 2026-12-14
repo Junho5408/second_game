@@ -57,7 +57,7 @@ namespace SpiritDepths.Runtime.UI
         public override bool HandleInput(InputFrame f)
         {
             if (!IsOpen) return false;
-            if (f.Pressed(GameKey.Escape))
+            if (f.Pressed.Has(GameKey.Escape))
             {
                 Close();
                 return true;
@@ -68,7 +68,7 @@ namespace SpiritDepths.Runtime.UI
                 Choose(n);
                 return true;
             }
-            if (f.Pressed(GameKey.Enter))
+            if (ConfirmKey(f))
             {
                 Choose(_selected + 1);
                 return true;

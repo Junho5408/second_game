@@ -10,8 +10,9 @@ namespace SpiritDepths.Runtime.UI
 {
     /// <summary>
     /// The full message log (F-024 "L로 전체 100줄", IC-18 <c>log-full</c>, <see cref="WindowId.Log"/>), registered by the screens
-    /// install. Opened by L (InputMapper → WindowHost) or a click on <c>hud-log</c>. Modal: while open it takes every input (no
-    /// game command, time does not pass). Esc / L / Enter / the close button close it; ↑ W / ↓ S (also keypad 8 / 2) and the wheel
+    /// install. Opened by the Log action key (default L, InputRouter → WindowHost) or a click on <c>hud-log</c>. Modal: while open it
+    /// takes every input (no game command, time does not pass). Esc / the Log action key / Enter / keypad Enter / the close button
+    /// close it (keys through <c>Services.Keys</c>, IC-21a R-7); the MoveN / MoveS keys, ↑ / ↓ and keypad 8 / 2 and the wheel
     /// scroll one line (wheel: 3 lines). Shows <c>World.Log</c> (Core keeps the last 100 lines, F-024 AC-05), newest at the
     /// bottom; <see cref="Scroll"/> = lines hidden below. The body is one lower-left anchored, non-wrapping label sized from a
     /// conservative line height (<see cref="UiLayout.LogLineHeight"/>), so the newest lines are never clipped (review 016 R-4).
@@ -63,14 +64,15 @@ namespace SpiritDepths.Runtime.UI
         public bool HandleInput(InputFrame f)
         {
             if (!IsOpen) return false;
-            if (f.Pressed(GameKey.Escape) || f.Pressed(GameKey.L) || f.Pressed(GameKey.Enter))
+            KeyMap keys = _s.Keys ?? KeyMap.Default();
+            if (f.Pressed.Has(GameKey.Escape) || keys.Pressed(f, KeyAction.Log) || f.Pressed.Has(GameKey.Enter) || f.Pressed.Has(GameKey.NumEnter))
             {
                 Close();
                 return true;
             }
             int delta = 0;
-            if (f.Pressed(GameKey.Up) || f.Pressed(GameKey.W) || f.Pressed(GameKey.Num8)) delta++;
-            if (f.Pressed(GameKey.Down) || f.Pressed(GameKey.S) || f.Pressed(GameKey.Num2)) delta--;
+            if (keys.Pressed(f, KeyAction.MoveN) || f.Pressed.Has(GameKey.Up) || f.Pressed.Has(GameKey.Num8)) delta++;
+            if (keys.Pressed(f, KeyAction.MoveS) || f.Pressed.Has(GameKey.Down) || f.Pressed.Has(GameKey.Num2)) delta--;
             if (f.WheelDelta > 0) delta += 3;
             else if (f.WheelDelta < 0) delta -= 3;
             if (delta != 0) ScrollBy(delta);

@@ -164,10 +164,16 @@ namespace SpiritDepths.Runtime.Systems
             if (_app == null || _app.Services == null) throw new InvalidOperationException("the app is gone");
         }
 
+        /// <summary>Frames (1/60 s) a scene may spend finishing its screen fade (P-01 — the longest is 1.1 s).</summary>
+        public const int SettleFrames = 180;
+
         private void Prepare(ShotPose pose, Entry entry)
         {
             if (_app == null) throw new InvalidOperationException("the app is gone");
             pose.Prepare?.Invoke(_app);
+            // P-01: a screen change fades; let it finish (at most 3 s of 1/60 s frames) so the shot shows the new screen.
+            for (int i = 0; i < SettleFrames && _app.Services.Fader != null && (_app.Services.Fader.Busy || _app.Services.Fader.Alpha > 0f); i++)
+                _app.ProcessFrame(InputFrame.None, 1f / 60f);
             _app.ProcessFrame(InputFrame.Empty, 0f);
             _app.Services.Player?.FinishAll();
             _app.Services.Ui.Refresh();

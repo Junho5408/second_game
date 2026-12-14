@@ -1,6 +1,7 @@
 using System;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Session;
+using SpiritDepths.Runtime.Fx;
 using SpiritDepths.Runtime.Systems;
 
 namespace SpiritDepths.Runtime.UI
@@ -20,11 +21,28 @@ namespace SpiritDepths.Runtime.UI
     /// run as 포기 and deletes the save at that moment. Cancelling the modal or backing out of the starter screen keeps the save.</para>
     /// <para>The first step of a run started or continued here (arrival / continue step) is played like any other step
     /// (review 016 R-2): StepPlayed, sounds and guide events of the arrival are not lost.</para>
+    /// <para><b>Fades (P-01, SPIRITDEPTHS-058)</b>: every screen change goes through <c>Fader.Transition</c> and the screen state changes
+    /// only on the black frame (the <c>atBlack</c> callback). Times (out / hold / in): boot → title 0 (starts black) / 0.10 / 1.00;
+    /// title ↔ starter 0.20 / 0 / 0.30; result or game → title 0.30 / 0.10 / 0.80; result → starter 0.30 / 0 / 0.40; starter or title
+    /// → game 0.30 / 0 / 0.50 (placeholder until 062's P-20 floor card). A request while the fader is busy is ignored (P-01 AC-06).
+    /// A new or continued run is made by Core at the click (so a failed continue stays on the title with its notice, and the
+    /// return values keep their meaning) and shown at black. The game → result change stays immediate until 062's P-23/P-25 stage.
+    /// Each change also drops the input buffer, stops hold-walk and finishes the playback (<c>InputRouter.OnScreenChange</c>, IC-21d)
+    /// — at the request and again at black.</para>
     /// </summary>
     public sealed class ScreenFlow : IScreenFlow
     {
         public const string IncompatibleNotice = "이어할 수 없는 저장이 있어요 (다른 버전이거나 손상된 저장). 지우고 새로 시작할 수 있어요.";
         public const string ContinueFailedNotice = "저장된 런을 불러오지 못했어요. 지우고 새로 시작할 수 있어요.";
+
+        /// <summary>P-01 times (seconds).</summary>
+        public const float BootHold = 0.10f, BootIn = 1.00f;
+        public const float TitleStarterOut = 0.20f, TitleStarterIn = 0.30f;
+        public const float ToTitleOut = 0.30f, ToTitleHold = 0.10f, ToTitleIn = 0.80f;
+        public const float ResultStarterOut = 0.30f, ResultStarterIn = 0.40f;
+
+        /// <summary>Starter / title → game: placeholder until 062 plays the P-20 floor card (its "어두워짐 0.30 … 밝아짐 0.50").</summary>
+        public const float ToGameOut = 0.30f, ToGameIn = 0.50f;
 
         private readonly AppServices _s;
 
@@ -80,6 +98,25 @@ namespace SpiritDepths.Runtime.UI
         /// </summary>
         public void ShowTitle()
         {
+            switch (Current)
+            {
+                case ScreenId.None:
+                    Change(0f, BootHold, BootIn, DoShowTitle);
+                    break;
+                case ScreenId.Starter:
+                    Change(TitleStarterOut, 0f, TitleStarterIn, DoShowTitle);
+                    break;
+                case ScreenId.Title:
+                    Change(0f, 0f, 0f, DoShowTitle);
+                    break;
+                default:
+                    Change(ToTitleOut, ToTitleHold, ToTitleIn, DoShowTitle);
+                    break;
+            }
+        }
+
+        private void DoShowTitle()
+        {
             LeaveRun();
             _s.Sound?.PlayMusic(null);
             ClearConfirm();
@@ -92,7 +129,11 @@ namespace SpiritDepths.Runtime.UI
             ClearConfirm();
             ContinueFailed = false;
             GameSession session = host?.Session;
-            if (session == null) ShowTitle();
+            if (session == null)
+            {
+                _s.Router?.OnScreenChange();
+                DoShowTitle();   // an attach shows its screen at once (GameApp.AttachHost; inside a fade it is already black)
+            }
             else Set(session.World.Run.Ended ? ScreenId.Result : ScreenId.Game);
         }
 
@@ -117,12 +158,29 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>Starter selection (from the title or the result's "다시 하기"). Leaves a run like <see cref="ShowTitle"/>.</summary>
         public void ShowStarter()
         {
+            switch (Current)
+            {
+                case ScreenId.Starter:
+                    Change(0f, 0f, 0f, DoShowStarter);
+                    break;
+                case ScreenId.Title:
+                case ScreenId.None:
+                    Change(TitleStarterOut, 0f, TitleStarterIn, DoShowStarter);
+                    break;
+                default:
+                    Change(ResultStarterOut, 0f, ResultStarterIn, DoShowStarter);
+                    break;
+            }
+        }
+
+        private void DoShowStarter()
+        {
             LeaveRun();
             ClearConfirm();
             Set(ScreenId.Starter);
         }
 
-        /// <summary>Result screen of the attached run (nothing without a run).</summary>
+        /// <summary>Result screen of the attached run (nothing without a run). Immediate until 062 (P-23/P-25 stage).</summary>
         public void ShowResult()
         {
             if (_s.Host?.Session == null) return;
@@ -138,7 +196,7 @@ namespace SpiritDepths.Runtime.UI
         /// </summary>
         public bool StartRun(string starterId)
         {
-            if (!IsStarter(starterId)) return false;
+            if (!IsStarter(starterId) || FaderBusy) return false;
             if (_s.Host.SaveStatus == SaveSlotStatus.Resumable && !ContinueFailed)
             {
                 PendingStarterId = starterId;
@@ -155,12 +213,15 @@ namespace SpiritDepths.Runtime.UI
         /// </summary>
         private bool BeginRun(string starterId)
         {
-            if (!IsStarter(starterId)) return false;
+            if (!IsStarter(starterId) || FaderBusy) return false;
             GameHost host = _s.Host;
             uint seed = _s.Options.Seed ?? unchecked((uint)DateTime.Now.Ticks);
             StepResult arrival = host.NewRun(seed, starterId);
-            ShowHostRun(host);
-            Play(arrival);
+            Change(ToGameOut, 0f, ToGameIn, () =>
+            {
+                ShowHostRun(host);
+                Play(arrival);
+            });
             return true;
         }
 
@@ -175,7 +236,7 @@ namespace SpiritDepths.Runtime.UI
         public bool ContinueRun()
         {
             GameHost host = _s.Host;
-            if (host == null) return false;
+            if (host == null || FaderBusy) return false;
             LoadResult r = host.ContinueRun();
             if (r == null || !r.Ok)
             {
@@ -184,8 +245,12 @@ namespace SpiritDepths.Runtime.UI
                 return false;
             }
             ContinueFailed = false;
-            ShowHostRun(host);
-            Play(host.Session?.LastResult);   // the continue step (Session.Start), review 016 R-2
+            StepResult start = host.Session?.LastResult;   // the continue step (Session.Start), review 016 R-2
+            Change(ToGameOut, 0f, ToGameIn, () =>
+            {
+                ShowHostRun(host);
+                Play(start);
+            });
             return true;
         }
 
@@ -211,6 +276,29 @@ namespace SpiritDepths.Runtime.UI
         }
 
         // ------------------------------------------------------------------ helpers
+
+        private bool FaderBusy => _s.Fader != null && _s.Fader.Busy;
+
+        /// <summary>One screen change (P-01): the cleanup now and at black, <paramref name="atBlack"/> on the black frame. No fader →
+        /// at once. A busy fader → ignored (false).</summary>
+        private bool Change(float outSeconds, float holdSeconds, float inSeconds, Action atBlack)
+        {
+            ScreenFader fader = _s.Fader;
+            if (fader == null || (outSeconds <= 0f && holdSeconds <= 0f && inSeconds <= 0f && fader.Alpha <= 0f))
+            {
+                if (fader != null && fader.Busy) return false;
+                _s.Router?.OnScreenChange();
+                atBlack();
+                return true;
+            }
+            if (fader.Busy) return false;
+            _s.Router?.OnScreenChange();
+            return fader.Transition(outSeconds, () =>
+            {
+                _s.Router?.OnScreenChange();
+                atBlack();
+            }, inSeconds, holdSeconds);
+        }
 
         private void ShowHostRun(GameHost host)
         {

@@ -8,7 +8,7 @@ using UnityEngine;
 namespace SpiritDepths.Runtime.UI
 {
     /// <summary>
-    /// The cursor's board marks (ARCHITECTURE §9 sorting: cursor 40 — <see cref="BoardView.OrderCursor"/>): sprite renderers
+    /// The cursor's board marks (PRESENTATION §1.4 step 11 — <see cref="BoardLayers.Cursor"/>): sprite renderers
     /// under the board root for the cursor cell (<c>ui_cursor</c>, or <c>ui_target_bad</c> when the cell is not valid — "빨갛게"),
     /// the flight / line preview (<c>ui_target</c>, dimmed) and the 3×3 dew outline (<c>ui_target</c>). Missing art → a coloured
     /// placeholder from the sprite bank (cached and owned by the bank). Pooled; hidden when the cursor is idle. Presentation
@@ -90,7 +90,7 @@ namespace SpiritDepths.Runtime.UI
             _used++;
             r.sprite = sprite;
             r.color = tint;
-            r.sortingOrder = BoardView.OrderCursor + layer;
+            r.sortingOrder = BoardLayers.Cursor + layer;
             r.transform.localPosition = BoardView.CellCenter(p);
             r.enabled = true;
         }

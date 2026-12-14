@@ -54,21 +54,21 @@ namespace SpiritDepths.Runtime.UI
         public override bool HandleInput(InputFrame f)
         {
             if (!IsOpen) return false;
-            if (f.Pressed(GameKey.P))
+            if (Keys.Pressed(f, KeyAction.Party))
             {
                 Close();
                 return true;
             }
-            if (f.Pressed(GameKey.Escape))
+            if (f.Pressed.Has(GameKey.Escape))
             {
                 if (MemberId != 0) ShowList();
                 else Close();
                 return true;
             }
-            if (f.Pressed(GameKey.F1)) SetMode(PartyMode.Follow);
-            else if (f.Pressed(GameKey.F2)) SetMode(PartyMode.Fight);
-            else if (f.Pressed(GameKey.F3)) SetMode(PartyMode.Hold);
-            else if (f.Pressed(GameKey.F4)) StartFocus();
+            if (Keys.Pressed(f, KeyAction.ModeFollow)) SetMode(PartyMode.Follow);
+            else if (Keys.Pressed(f, KeyAction.ModeFight)) SetMode(PartyMode.Fight);
+            else if (Keys.Pressed(f, KeyAction.ModeHold)) SetMode(PartyMode.Hold);
+            else if (Keys.Pressed(f, KeyAction.Focus)) StartFocus();
             else
             {
                 int n = NumberKey(f);

@@ -15,8 +15,18 @@ namespace SpiritDepths.Tests.PlayMode.Systems
     /// </summary>
     internal static class AppRig
     {
-        /// <summary>Boot with the test options (Seed 1, AutoUpdate off).</summary>
-        public static GameApp Boot(ISaveStore store = null) => GameApp.Boot(AppOptions.ForTests(store));
+        /// <summary>Boot with the test options (Seed 1, AutoUpdate off), then let the boot fade-in finish (P-01: the app starts black and
+        /// the title fades in over 1.1 s; a screen change asked for during it is ignored — SPIRITDEPTHS-058). Tests of the boot fade
+        /// itself use <see cref="BootRaw"/>.</summary>
+        public static GameApp Boot(ISaveStore store = null)
+        {
+            GameApp app = BootRaw(store);
+            Settle(app);
+            return app;
+        }
+
+        /// <summary>Boot without settling the boot fade.</summary>
+        public static GameApp BootRaw(ISaveStore store = null) => GameApp.Boot(AppOptions.ForTests(store));
 
         /// <summary>The content the app loaded from Resources (fails the test when it is missing).</summary>
         public static ContentDb Db(GameApp app)
@@ -33,6 +43,32 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             app.AttachHost(GameHost.Attach(s, new MemorySaveStore()));
             return s;
         }
+
+        /// <summary>
+        /// P-01 (058): screen changes fade. Runs <c>ProcessFrame(None, 1/60)</c> until the fader is idle and clear (at most
+        /// <paramref name="maxFrames"/>; the longest fade is 1.1 s). Returns the frames run.
+        /// </summary>
+        public static int Settle(GameApp app, int maxFrames = 300)
+        {
+            int n = 0;
+            while (n < maxFrames && app.Services.Fader != null && (app.Services.Fader.Busy || app.Services.Fader.Alpha > 0f))
+            {
+                app.ProcessFrame(InputFrame.None, 1f / 60f);
+                n++;
+            }
+            return n;
+        }
+
+        /// <summary>UiRoot.Click, then <see cref="Settle"/> (a screen button whose screen change fades).</summary>
+        public static bool ClickAndSettle(GameApp app, string name)
+        {
+            bool ok = app.Services.Ui.Click(name);
+            Settle(app);
+            return ok;
+        }
+
+        /// <summary>Core commands sent so far through the router and the windows (IC-21d <c>OnSubmitted</c>).</summary>
+        public static int Commands(GameApp app) => app.Services.Router.CommandsIssued;
 
         public static bool ScreensInstalled(GameApp app) => Contains(app.Services.InstalledModules, "screens");
 

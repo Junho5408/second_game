@@ -50,7 +50,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             GameApp app = AppRig.Boot();
             GameSession s = WildRoom(app, out PutSpec wild);
             string before = s.Fingerprint();
-            WinRig.Frame(app, InputFrame.Click(new Pos(5, 2), true));
+            WinRig.Frame(app, InputFrame.RightClickAt(new Pos(5, 2)));
             UiItem panel = Find(app, InfoPanel.PanelName);
             Assert.IsNotNull(panel, "opens in the same frame (< 0.2 s)");
             InfoPanel info = WinRig.Ctx(app).Info;
@@ -66,8 +66,8 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.IsNull(Find(app, InfoPanel.PanelName), "Esc closes");
             Assert.IsNull(Find(app, EscMenuWindow.PanelName), "and opens no menu");
 
-            WinRig.Frame(app, InputFrame.Click(new Pos(5, 2), true));
-            WinRig.Frame(app, InputFrame.Click(new Pos(3, 3), true));
+            WinRig.Frame(app, InputFrame.RightClickAt(new Pos(5, 2)));
+            WinRig.Frame(app, InputFrame.RightClickAt(new Pos(3, 3)));
             Assert.IsNotNull(Find(app, InfoPanel.PanelName), "right click elsewhere → that cell");
             Assert.AreEqual(new Pos(3, 3), info.Cell);
             WinRig.Frame(app, InputFrame.Click(new Pos(4, 3)));
@@ -96,7 +96,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             b.Hero("sparknut", 1, 2, 2);
             b.Item(4, 2, "dew_heal", 2);
             GameSession s = AppRig.Attach(app, b);
-            WinRig.Frame(app, InputFrame.Click(new Pos(4, 2), true));
+            WinRig.Frame(app, InputFrame.RightClickAt(new Pos(4, 2)));
             string text = WinRig.Ctx(app).Info.Text;
             StringAssert.Contains(Texts.ItemName(s.World, "dew_heal") + " ×2", text);
             Assert.IsFalse(text.Contains("dew_heal"), "never ItemInfo.ItemId (QA 013 O-2)");
@@ -112,7 +112,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             b.Hero("sparknut", 1, 1, 1);
             GameSession s = AppRig.Attach(app, b);
             Assert.IsFalse(s.World.IsPartyVisible(new Pos(27, 1)) || s.World.IsRemembered(new Pos(27, 1)), "premise: never seen");
-            WinRig.Frame(app, InputFrame.Click(new Pos(27, 1), true));
+            WinRig.Frame(app, InputFrame.RightClickAt(new Pos(27, 1)));
             InfoPanel info = WinRig.Ctx(app).Info;
             Assert.IsNotNull(Find(app, InfoPanel.PanelName));
             Assert.AreEqual(CellVisibility.Unknown, info.Shown.Visibility);
@@ -133,7 +133,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.AreEqual(new Pos(15, 1), s.World.Hero.Pos);
             Assert.IsFalse(s.World.IsPartyVisible(new Pos(2, 1)), "premise: out of sight");
             Assert.IsTrue(s.World.IsRemembered(new Pos(2, 1)), "premise: remembered");
-            WinRig.Frame(app, InputFrame.Click(new Pos(2, 1), true));
+            WinRig.Frame(app, InputFrame.RightClickAt(new Pos(2, 1)));
             InfoPanel info = WinRig.Ctx(app).Info;
             Assert.AreEqual(CellVisibility.Remembered, info.Shown.Visibility);
             StringAssert.Contains("빛열매 (" + InfoPanel.CountUnknown + ")", info.Text);
@@ -149,7 +149,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
         {
             GameApp app = AppRig.Boot();
             GameSession s = WildRoom(app, out PutSpec wild);
-            WinRig.Frame(app, InputFrame.Click(new Pos(5, 2), true));
+            WinRig.Frame(app, InputFrame.RightClickAt(new Pos(5, 2)));
             InfoPanel info = WinRig.Ctx(app).Info;
             Creature c = s.World.Get(wild.Id);
             StringAssert.Contains("HP " + c.Hp + "/", info.Text);
@@ -206,22 +206,28 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.AreEqual(GameTime.Zero, w.Now);
         }
 
-        /// <summary>No P15 overlay panel overlaps the board safe area, and nothing there takes the mouse (labels pass through).</summary>
+        /// <summary>
+        /// Review 057 R-22r (rewritten — was "no P15 overlay overlaps the board safe area"): the P-60 safe area (<c>UiZoom.BoardSafeArea</c>)
+        /// now reaches the left column, so the guide toast and the cursor hint lie over the board; they are <c>ClickThrough</c> and the
+        /// mouse passes them (UiRoot.HitTest is false at every probe point inside them), the tooltip is a label (passes through too).
+        /// </summary>
         private static void AssertBoardIsFree(GameApp app, string what)
         {
-            Vector2Int size = app.Services.Ui.ScreenSize;
-            Rect board = UiLayout.BoardSafeArea(size.x, size.y);
+            int checkedItems = 0;
             foreach (UiItem it in app.Services.Ui.Items)
             {
-                if (it == null || !it.Visible || it.Kind == UiItemKind.Label) continue;
-                bool p15Overlay = it.Name == GuideToastLayer.Name || it.Name == CursorWindow.HintName || it.Name == InfoTooltipLayer.Name;
-                if (p15Overlay) Assert.IsFalse(it.Rect.Overlaps(board), what + ": " + it.Name + " covers the board area " + it.Rect + " / " + board);
+                if (it == null || !it.Visible) continue;
+                if (it.Name == InfoTooltipLayer.Name) Assert.AreEqual(UiItemKind.Label, it.Kind, what + ": the tooltip is a label");
+                if (it.Name != GuideToastLayer.Name && it.Name != CursorWindow.HintName) continue;
+                checkedItems++;
+                Assert.IsTrue(it.ClickThrough, what + ": " + it.Name + " passes clicks to the board (ClickThrough)");
+                for (float x = it.Rect.xMin + 1; x < it.Rect.xMax; x += 8)
+                {
+                    for (float y = it.Rect.yMin + 1; y < it.Rect.yMax; y += 8)
+                        Assert.IsFalse(app.Services.Ui.HitTest(new Vector2(x, y)), what + ": " + it.Name + " point " + x + "," + y + " is free for the mouse");
+                }
             }
-            for (float x = board.xMin + 1; x < board.xMax; x += 16)
-            {
-                for (float y = board.yMin + 1; y < board.yMax; y += 16)
-                    Assert.IsFalse(app.Services.Ui.HitTest(new Vector2(x, y)), what + ": board point " + x + "," + y + " is free for the mouse");
-            }
+            Assert.Greater(checkedItems, 0, what + ": premise — an overlay shows");
         }
 
         [Test]
@@ -336,7 +342,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             for (int i = 0; i < 80 && s.State == SessionState.AutoActive; i++) WinRig.Idle(app);
             Assert.AreNotEqual(new Pos(2, 3), s.World.Hero.Pos, "premise: the left click travelled");
             Assert.AreEqual(guides, Find(app, GuideToastLayer.Name) != null, "the toast is still up during the clicks");
-            WinRig.Frame(app, InputFrame.Click(new Pos(4, 5), true));
+            WinRig.Frame(app, InputFrame.RightClickAt(new Pos(4, 5)));
             InfoPanel info = WinRig.Ctx(app).Info;
             var o = new ClickOutcome
             {
@@ -353,7 +359,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
 
         /// <summary>
         /// F-021 AC-07 [Unity] at 1920×1080 and 1280×720: the guide toast sits in the left column under the experience bar and above
-        /// the log, inside the screen, overlaps neither the board area nor any other HUD element, every guide text fits its text
+        /// the log, inside the screen, overlaps no other HUD element, passes clicks to the board under it (ClickThrough — P-60 lets it lie over the board safe area), every guide text fits its text
         /// area (no clipping — conservative glyph model, <see cref="WrappedHeight"/>), and while it shows a left click on a board
         /// cell (Travel) and a right click (info) give the same results as without it.
         /// </summary>
@@ -363,13 +369,13 @@ namespace SpiritDepths.Tests.PlayMode.Windows
         {
             Rect toast = WindowLayout.Toast(width, height);
             IReadOnlyDictionary<string, Rect> hud = UiLayout.Hud(width, height);
-            Rect board = UiLayout.BoardSafeArea(width, height);
             Assert.IsTrue(toast.xMin >= 0f && toast.yMin >= 0f && toast.xMax <= width && toast.yMax <= height, "inside the screen " + toast);
             Assert.GreaterOrEqual(toast.yMin, hud[UiNames.HudExp].yMax, "under the experience bar");
             Assert.LessOrEqual(toast.yMax, hud[UiNames.HudLog].yMin, "above the log");
             Assert.GreaterOrEqual(toast.xMin, hud[UiNames.HudParty].xMin, "in the left column");
             Assert.LessOrEqual(toast.xMax, hud[UiNames.HudParty].xMax, "in the left column");
-            Assert.IsFalse(toast.Overlaps(board), "not over the board area " + board);
+            // P-60 (review 057 R-22r, rewritten — was "not over the board area"): the safe area reaches the left column, so the toast
+            // lies over the board; it passes clicks instead (ClickThrough — asserted on the live item below and in ClickRun).
             foreach (KeyValuePair<string, Rect> e in hud) Assert.IsFalse(toast.Overlaps(e.Value), "not over " + e.Key);
 
             int fontSize = UiRoot.FontSizeFor(width, height);
@@ -398,6 +404,8 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             UiItem shown = Find(app, GuideToastLayer.Name);
             Assert.IsNotNull(shown, "premise: G02 shows");
             Assert.AreEqual(toast, shown.Rect);
+            Assert.IsTrue(shown.ClickThrough, "the toast passes clicks to the board (P-60, F-021 AC-07)");
+            Assert.IsFalse(app.Services.Ui.HitTest(toast.center), "the mouse over the toast reaches the board");
             foreach (UiItem it in app.Services.Ui.Items)
             {
                 if (it == null || !it.Visible || ReferenceEquals(it, shown) || it.Name == UiNames.ScreenGame) continue;

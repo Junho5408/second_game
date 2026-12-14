@@ -26,7 +26,8 @@ namespace SpiritDepths.Tests.PlayMode.Screens
 
         private static UiItem Find(GameApp app, string name) => app.Services.Ui.Find(name);
 
-        private static bool Click(GameApp app, string name) => app.Services.Ui.Click(name);
+        /// <summary>Clicks a button and settles the screen fade it starts (P-01 — the screen changes at black, SPIRITDEPTHS-058).</summary>
+        private static bool Click(GameApp app, string name) => AppRig.ClickAndSettle(app, name);
 
         // ------------------------------------------------------------------ install and title
 
@@ -257,6 +258,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             app.Services.Player.FinishAll();
             session = s;
             app.Services.Screens.ShowTitle();
+            AppRig.Settle(app);   // P-01: the title is shown at black
             app.ProcessFrame(InputFrame.Empty, 0f);
             return host;
         }
@@ -470,6 +472,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.IsTrue(Click(app, "btn-new-run"));
             Assert.IsNotNull(Find(app, "screen-starter"));
             Assert.IsTrue(flow.StartRun("sparknut"), "AD-55: starts at once and returns true");
+            AppRig.Settle(app);   // P-01: the game screen is shown at black
             app.Services.Ui.Refresh();
             Assert.IsNull(Find(app, "modal-new-run"), "no abandon confirm after a failed continue");
             Assert.IsFalse(flow.ConfirmingNewRun);
@@ -488,6 +491,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Click(app, "btn-new-run");
             Click(app, "btn-starter-0");
             app.Services.Screens.ShowTitle();
+            AppRig.Settle(app);
             app.Services.Ui.Refresh();
             Assert.AreEqual(SaveSlotStatus.Resumable, app.Services.Host.SaveStatus);
             Assert.IsFalse(((ScreenFlow)app.Services.Screens).ContinueFailed);
@@ -511,6 +515,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             {
                 if (!expected.ContainsKey(pose.Name)) continue;
                 pose.Prepare(app);
+                AppRig.Settle(app);   // as ShotTour.Prepare does: the screen change fades first (P-01, SPIRITDEPTHS-058)
                 app.ProcessFrame(InputFrame.Empty, 0f);
                 app.Services.Player.FinishAll();
                 app.Services.Ui.Refresh();

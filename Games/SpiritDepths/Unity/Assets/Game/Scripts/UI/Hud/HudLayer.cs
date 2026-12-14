@@ -24,8 +24,9 @@ namespace SpiritDepths.Runtime.UI
     /// <item><c>hud-log</c>: the last 4 lines incl. the reason of a rejected command (F-024 AC-03); click → the full log
     /// window (<see cref="LogWindow"/>, L).</item>
     /// </list>
-    /// Button commands take the same path as keys: finish the playback, stop an active Travel/Rest instead (F-023 AC-09), else
-    /// <c>GameHost.Submit</c> → EventPlayer — and nothing while a modal is open or the run ended. While a modal window is open
+    /// Command buttons are raw inputs through <c>InputRouter.SubmitRaw</c> (058, IC-21d: the same rules as the keys — buffer, automatic
+    /// action stop, run-end gate) and window buttons take the router's window path (<c>RequestWindow</c>) — nothing while a modal is
+    /// open. While a modal window is open
     /// (e.g. the full log) every HUD button is disabled: IMGUI gives a click to the first button under it in draw order, and the HUD
     /// (200) draws before windows, so an enabled HUD button under a modal would react (review 016 R-3). Items are rebuilt only when
     /// the shown state changed (world, last step, time, light, hero HP, log, party, windows, modal, size).
@@ -70,47 +71,24 @@ namespace SpiritDepths.Runtime.UI
             UiItems.AddAll(into, _items);
         }
 
-        /// <summary>The command a HUD button gives (wait, rest, search, moves 1–3) — same rules as the keys (see class remarks).</summary>
-        public void Submit(Command c)
-        {
-            GameHost host = _s.Host;
-            GameSession session = host?.Session;
-            if (c == null || session == null || _flow.Current != ScreenId.Game || !InputMapper.AcceptsGameInput(session.State)) return;
-            if (_s.Windows != null && _s.Windows.AnyModalOpen) return;
-            _s.Player.FinishAll();
-            if (session.State == SessionState.AutoActive)
-            {
-                host.StopAuto();
-                _s.Player.Enqueue(session.LastResult);
-                return;
-            }
-            _s.Player.Enqueue(host.Submit(c));
-        }
-
         /// <summary>
-        /// A move button (AD-64, F-024 "하단 기술 버튼 → 대상 클릭"): the same guards as <see cref="Submit"/>; an active Travel/Rest
-        /// is only stopped (F-023 AC-09, through Submit); otherwise the playback is finished and, like the 1~3 key, the P15
-        /// cursor starts aiming when the move needs a target (<c>CursorWindow.BeginAim</c> — the target is then a board click,
-        /// Enter or the same number key). A self / summon move, an empty slot, a move on cooldown or no registered cursor →
-        /// <c>UseMove(slot)</c> as before (used at once, or rejected with the reason).
+        /// A HUD command button (wait, rest, search, moves 1–3) — a raw input through <c>InputRouter.SubmitRaw</c> (IC-21d step 1): the
+        /// same rules as the keys (dropped while blocked or after the run ended, only stops an automatic action, runs at the
+        /// input-ready moment or waits in the buffer). Nothing while a modal is open or off the game screen. Returns whether it ran.
         /// </summary>
-        private void UseMove(int slot)
+        public bool SubmitButton(string buttonName)
         {
             GameSession session = _s.Host?.Session;
-            if (session == null || _flow.Current != ScreenId.Game || !InputMapper.AcceptsGameInput(session.State) || ModalOpen) return;
-            if (session.State != SessionState.AutoActive)
-            {
-                _s.Player.FinishAll();
-                var cursor = _s.Windows?.Get(WindowId.Cursor) as CursorWindow;
-                if (cursor != null && cursor.BeginAim(slot)) return;
-            }
-            Submit(Command.UseMove(slot));
+            if (buttonName == null || session == null || _flow.Current != ScreenId.Game || ModalOpen || _s.Router == null) return false;
+            return _s.Router.SubmitRaw(RawInput.OfButton(buttonName));
         }
 
+        /// <summary>A HUD window button (bag, menu, log, party portrait): the router's window path (review 057 R-4r — 3a–3d, then 3f).</summary>
         private void Open(WindowId id)
         {
-            if (_s.Windows == null || _s.Windows.AnyModalOpen) return;
-            if (_s.Windows.IsRegistered(id)) _s.Windows.Open(id);
+            if (_s.Windows == null || _s.Windows.AnyModalOpen || !_s.Windows.IsRegistered(id)) return;
+            if (_s.Router != null) _s.Router.RequestWindow(id);
+            else _s.Windows.Open(id);
         }
 
         private bool ModalOpen => _s.Windows != null && _s.Windows.AnyModalOpen;
@@ -145,7 +123,7 @@ namespace SpiritDepths.Runtime.UI
                 string moveId = HudTexts.MoveId(hero, slot);
                 int n = slot;
                 _items.Add(UiItems.Button(UiNames.HudMove(slot), mr, HudTexts.MoveText(world, hero, slot), UiStyles.Move,
-                    () => UseMove(n), free && moveId != null));
+                    () => SubmitButton(UiNames.HudMove(n)), free && moveId != null));
                 if (moveId != null && world.Content.TryGetMove(moveId, out var def))
                 {
                     float y = mr.y + Mathf.Max(0f, (mr.height - iconSize) / 2f);
@@ -153,15 +131,15 @@ namespace SpiritDepths.Runtime.UI
                 }
             }
             _items.Add(UiItems.Panel(UiNames.HudMode, r[UiNames.HudMode], HudTexts.ModeText(world), UiStyles.Info));
-            _items.Add(UiItems.Button(UiNames.HudBtnWait, r[UiNames.HudBtnWait], WaitText, UiStyles.BarButton, () => Submit(Command.Wait()), free));
-            _items.Add(UiItems.Button(UiNames.HudBtnRest, r[UiNames.HudBtnRest], RestText, UiStyles.BarButton, () => Submit(Command.Rest()), free));
-            _items.Add(UiItems.Button(UiNames.HudBtnSearch, r[UiNames.HudBtnSearch], SearchText, UiStyles.BarButton, () => Submit(Command.Search()), free));
+            _items.Add(UiItems.Button(UiNames.HudBtnWait, r[UiNames.HudBtnWait], WaitText, UiStyles.BarButton, () => SubmitButton(UiNames.HudBtnWait), free));
+            _items.Add(UiItems.Button(UiNames.HudBtnRest, r[UiNames.HudBtnRest], RestText, UiStyles.BarButton, () => SubmitButton(UiNames.HudBtnRest), free));
+            _items.Add(UiItems.Button(UiNames.HudBtnSearch, r[UiNames.HudBtnSearch], SearchText, UiStyles.BarButton, () => SubmitButton(UiNames.HudBtnSearch), free));
             _items.Add(UiItems.Button(UiNames.HudBtnBag, r[UiNames.HudBtnBag], BagText, UiStyles.BarButton, () => Open(WindowId.Bag),
                 free && Registered(WindowId.Bag)));
             _items.Add(UiItems.Button(UiNames.HudBtnMenu, r[UiNames.HudBtnMenu], MenuText, UiStyles.BarButton, () => Open(WindowId.EscMenu),
                 free && Registered(WindowId.EscMenu)));
 
-            _items.Add(UiItems.Button(UiNames.HudLog, r[UiNames.HudLog], HudTexts.LogText(session, UiLayout.HudLogLines), UiStyles.Log,
+            _items.Add(UiItems.Button(UiNames.HudLog, r[UiNames.HudLog], HudTexts.LogText(session, UiLayout.HudLogLines, _s.Router?.LastSilentReject), UiStyles.Log,
                 () => Open(WindowId.Log), free));
         }
 

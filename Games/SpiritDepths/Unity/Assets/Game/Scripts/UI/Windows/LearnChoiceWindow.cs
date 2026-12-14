@@ -35,7 +35,7 @@ namespace SpiritDepths.Runtime.UI
 
         public override int Order => 450;
 
-        public override bool IsOpen => Pending != null;
+        public override bool IsOpen => Pending != null && Ctx.ChoiceAllowed;   // opens after its step's playback (IC-21a, P-22)
 
         /// <summary>The learn request shown, or null.</summary>
         public LearnRequest Pending
@@ -59,16 +59,16 @@ namespace SpiritDepths.Runtime.UI
             LearnRequest p = Pending;
             if (p == null) return false;
             Sync(p);
-            if (f.Pressed(GameKey.Escape))
+            if (f.Pressed.Has(GameKey.Escape))
             {
                 _warned = true;
                 Changed();
                 return true;
             }
-            if (f.Pressed(GameKey.Alpha4) || f.Pressed(GameKey.N)) Choose(Command.LearnSkip);
-            else if (f.Pressed(GameKey.Alpha1)) Choose(1);
-            else if (f.Pressed(GameKey.Alpha2)) Choose(2);
-            else if (f.Pressed(GameKey.Alpha3)) Choose(3);
+            if (f.Pressed.Has(GameKey.Alpha4) || f.Pressed.Has(GameKey.N)) Choose(Command.LearnSkip);
+            else if (f.Pressed.Has(GameKey.Alpha1)) Choose(1);
+            else if (f.Pressed.Has(GameKey.Alpha2)) Choose(2);
+            else if (f.Pressed.Has(GameKey.Alpha3)) Choose(3);
             return true;
         }
 

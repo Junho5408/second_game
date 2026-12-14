@@ -34,7 +34,7 @@ namespace SpiritDepths.Runtime.UI
 
         public override int Order => 450;
 
-        public override bool IsOpen => Pending != null;
+        public override bool IsOpen => Pending != null && Ctx.ChoiceAllowed;   // opens after its step's playback (IC-21a, P-22)
 
         /// <summary>The pending choice shown, or null.</summary>
         public ItemChoice Pending
@@ -60,7 +60,7 @@ namespace SpiritDepths.Runtime.UI
             ItemChoice p = Pending;
             if (p == null) return false;
             Sync(p);
-            if (f.Pressed(GameKey.Escape))
+            if (f.Pressed.Has(GameKey.Escape))
             {
                 _warned = true;
                 Changed();
@@ -72,7 +72,7 @@ namespace SpiritDepths.Runtime.UI
                 if (n <= p.Candidates.Count) Choose(n);
                 return true;
             }
-            if (f.Pressed(GameKey.Enter))
+            if (ConfirmKey(f))
             {
                 Choose(_selected + 1);
                 return true;

@@ -33,6 +33,7 @@ namespace SpiritDepths.Runtime.Systems
         private bool _fontTried;
         private GUIStyle _box, _label, _button;
         private int _builtinSize = -1;
+        private readonly Dictionary<StyleKey, GUIStyle> _ownStyles = new Dictionary<StyleKey, GUIStyle>();
 
         /// <summary>Number of OnGUI repaint passes that drew items (0 in batch-mode editors — tests must not rely on it).</summary>
         public int OnGuiPasses { get; private set; }
@@ -73,6 +74,46 @@ namespace SpiritDepths.Runtime.Systems
                 return _font != null ? _font : null;
             }
         }
+
+        /// <summary>The integer UI zoom U for the current <see cref="ScreenSize"/> (IC-21h, <see cref="UiZoom.U"/>).</summary>
+        public int Zoom
+        {
+            get
+            {
+                Vector2Int s = ScreenSize;
+                return UiZoom.U(s.x, s.y);
+            }
+        }
+
+        /// <summary>The outline colour of <see cref="UiItem.Outline"/> (#1B1426, PRESENTATION §1.3).</summary>
+        public static readonly Color32 OutlineColor = new Color32(0x1B, 0x14, 0x26, 0xFF);
+
+        private static readonly Vector2[] s_outline =
+        {
+            new Vector2(-1f, -1f), new Vector2(0f, -1f), new Vector2(1f, -1f), new Vector2(-1f, 0f),
+            new Vector2(1f, 0f), new Vector2(-1f, 1f), new Vector2(0f, 1f), new Vector2(1f, 1f),
+        };
+
+        /// <summary>The 8 one-pixel offsets OnGUI draws an outlined label at before the label itself.</summary>
+        public static IReadOnlyList<Vector2> OutlineOffsets => s_outline;
+
+        /// <summary>GUI colour an item is drawn with: <paramref name="guiColor"/> with its alpha × clamp01(<see cref="UiItem.Alpha"/>).
+        /// Alpha 1 → <paramref name="guiColor"/> unchanged.</summary>
+        public static Color TintOf(UiItem item, Color guiColor)
+        {
+            if (item == null || item.Alpha >= 1f) return guiColor;
+            return new Color(guiColor.r, guiColor.g, guiColor.b, guiColor.a * Mathf.Clamp01(item.Alpha));
+        }
+
+        /// <summary>Text size an item is drawn with: <see cref="UiItem.FontPx"/> when &gt; 0, else <paramref name="skinPx"/>.</summary>
+        public static int FontPxOf(UiItem item, int skinPx) => item != null && item.FontPx > 0 ? item.FontPx : skinPx;
+
+        /// <summary>Whether OnGUI draws the 8-way outline for the item (an outlined Label with text).</summary>
+        public static bool DrawsOutline(UiItem item) =>
+            item != null && item.Outline && item.Kind == UiItemKind.Label && !string.IsNullOrEmpty(item.Text);
+
+        /// <summary>Whether the item needs its own style (a text colour or size of its own); false = the skin/built-in style as before.</summary>
+        public static bool NeedsOwnStyle(UiItem item) => item != null && (item.TextColor.HasValue || item.FontPx > 0);
 
         /// <summary>W3-02 font size for the current <see cref="ScreenSize"/>.</summary>
         public int FontSize
@@ -205,14 +246,14 @@ namespace SpiritDepths.Runtime.Systems
             return true;
         }
 
-        /// <summary>True when <paramref name="guiPoint"/> (top-left origin) is over a visible non-Label item — the board then
-        /// receives no mouse cell (InputReader).</summary>
+        /// <summary>True when <paramref name="guiPoint"/> (top-left origin) is over a visible non-Label item that takes clicks (not
+        /// <see cref="UiItem.ClickThrough"/>) — the board then receives no mouse cell (InputReader).</summary>
         public bool HitTest(Vector2 guiPoint)
         {
             for (int i = 0; i < _items.Count; i++)
             {
                 UiItem it = _items[i];
-                if (it != null && it.Visible && it.Kind != UiItemKind.Label && it.Rect.Contains(guiPoint)) return true;
+                if (it != null && it.Visible && !it.ClickThrough && it.Kind != UiItemKind.Label && it.Rect.Contains(guiPoint)) return true;
             }
             return false;
         }
@@ -251,17 +292,20 @@ namespace SpiritDepths.Runtime.Systems
                 if (it == null || !it.Visible) continue;
                 GUIStyle style = SkinStyle(it, font, size);
                 string text = it.Text ?? string.Empty;
+                GUI.color = TintOf(it, oldColor);
                 switch (it.Kind)
                 {
                     case UiItemKind.Panel:
-                        GUI.Box(it.Rect, text, style ?? _box);
+                        GUI.Box(it.Rect, text, OwnStyle(it, style ?? _box));
                         break;
                     case UiItemKind.Label:
-                        GUI.Label(it.Rect, text, style ?? _label);
+                        GUIStyle labelStyle = OwnStyle(it, style ?? _label);
+                        if (DrawsOutline(it)) DrawOutline(it, text, labelStyle);
+                        GUI.Label(it.Rect, text, labelStyle);
                         break;
                     case UiItemKind.Button:
                         GUI.enabled = it.Enabled;
-                        if (GUI.Button(it.Rect, text, style ?? _button)) Press(it);
+                        if (GUI.Button(it.Rect, text, OwnStyle(it, style ?? _button))) Press(it);
                         GUI.enabled = oldEnabled;
                         break;
                     case UiItemKind.Bar:
@@ -271,9 +315,70 @@ namespace SpiritDepths.Runtime.Systems
                         DrawIcon(it);
                         break;
                 }
+                GUI.color = oldColor;
             }
             GUI.enabled = oldEnabled;
             GUI.color = oldColor;
+        }
+
+        /// <summary>The item's text colour/size on top of <paramref name="baseStyle"/> (cached per base style, colour and size); an item
+        /// without either gets <paramref name="baseStyle"/> itself.</summary>
+        private GUIStyle OwnStyle(UiItem it, GUIStyle baseStyle)
+        {
+            if (!NeedsOwnStyle(it) || baseStyle == null) return baseStyle;
+            Color32 c = it.TextColor ?? (Color32)baseStyle.normal.textColor;
+            int px = FontPxOf(it, baseStyle.fontSize);
+            var key = new StyleKey(baseStyle, ((uint)c.r << 24) | ((uint)c.g << 16) | ((uint)c.b << 8) | c.a, px);
+            if (_ownStyles.TryGetValue(key, out GUIStyle cached)) return cached;
+            if (_ownStyles.Count > 256) _ownStyles.Clear();
+            var own = new GUIStyle(baseStyle) { fontSize = px };
+            if (it.TextColor.HasValue)
+            {
+                Color tc = it.TextColor.Value;
+                own.normal.textColor = tc;
+                own.hover.textColor = tc;
+                own.active.textColor = tc;
+            }
+            _ownStyles[key] = own;
+            return own;
+        }
+
+        private void DrawOutline(UiItem it, string text, GUIStyle style)
+        {
+            var key = new StyleKey(style, 0x1B1426FFu, -1);
+            if (!_ownStyles.TryGetValue(key, out GUIStyle outline))
+            {
+                outline = new GUIStyle(style);
+                outline.normal.textColor = OutlineColor;
+                outline.hover.textColor = OutlineColor;
+                outline.active.textColor = OutlineColor;
+                _ownStyles[key] = outline;
+            }
+            Rect r = it.Rect;
+            for (int i = 0; i < s_outline.Length; i++)
+            {
+                GUI.Label(new Rect(r.x + s_outline[i].x, r.y + s_outline[i].y, r.width, r.height), text, outline);
+            }
+        }
+
+        private readonly struct StyleKey : IEquatable<StyleKey>
+        {
+            private readonly GUIStyle _style;
+            private readonly uint _color;
+            private readonly int _px;
+
+            public StyleKey(GUIStyle style, uint color, int px)
+            {
+                _style = style;
+                _color = color;
+                _px = px;
+            }
+
+            public bool Equals(StyleKey o) => ReferenceEquals(_style, o._style) && _color == o._color && _px == o._px;
+
+            public override bool Equals(object obj) => obj is StyleKey o && Equals(o);
+
+            public override int GetHashCode() => (System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_style) * 397) ^ (int)_color ^ (_px << 7);
         }
 
         private GUIStyle SkinStyle(UiItem it, Font font, int size)
@@ -299,7 +404,7 @@ namespace SpiritDepths.Runtime.Systems
             {
                 var inner = new Rect(it.Rect.x + 2f, it.Rect.y + 2f, Mathf.Max(0f, (it.Rect.width - 4f) * fill), Mathf.Max(0f, it.Rect.height - 4f));
                 Color old = GUI.color;
-                GUI.color = new Color(0.36f, 0.78f, 0.42f, 1f);
+                GUI.color = new Color(0.36f, 0.78f, 0.42f, old.a);
                 GUI.DrawTexture(inner, Texture2D.whiteTexture);
                 GUI.color = old;
             }

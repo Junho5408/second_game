@@ -122,21 +122,28 @@ namespace SpiritDepths.Runtime.UI
         {
             for (int i = 0; i < 9; i++)
             {
-                if (f.Pressed(GameKey.Alpha1 + i)) return i + 1;
+                if (f.Pressed.Has(GameKey.Alpha1 + i)) return i + 1;
             }
             return 0;
         }
 
-        protected static bool Up(InputFrame f) => f.Pressed(GameKey.Up) || f.Pressed(GameKey.W) || f.Pressed(GameKey.Num8);
+        /// <summary>The key table in use (<c>Services.Keys</c>, IC-21a R-7); never null.</summary>
+        protected KeyMap Keys => Ctx.S.Keys ?? KeyMap.Default();
 
-        protected static bool Down(InputFrame f) => f.Pressed(GameKey.Down) || f.Pressed(GameKey.S) || f.Pressed(GameKey.Num2);
+        /// <summary>Up in a list: the MoveN action's keys, the ↑ arrow or keypad 8 (fixed).</summary>
+        protected bool Up(InputFrame f) => Keys.Pressed(f, KeyAction.MoveN) || f.Pressed.Has(GameKey.Up) || f.Pressed.Has(GameKey.Num8);
 
-        protected static bool Left(InputFrame f) => f.Pressed(GameKey.Left) || f.Pressed(GameKey.A) || f.Pressed(GameKey.Num4);
+        protected bool Down(InputFrame f) => Keys.Pressed(f, KeyAction.MoveS) || f.Pressed.Has(GameKey.Down) || f.Pressed.Has(GameKey.Num2);
 
-        protected static bool Right(InputFrame f) => f.Pressed(GameKey.Right) || f.Pressed(GameKey.D) || f.Pressed(GameKey.Num6);
+        protected bool Left(InputFrame f) => Keys.Pressed(f, KeyAction.MoveW) || f.Pressed.Has(GameKey.Left) || f.Pressed.Has(GameKey.Num4);
+
+        protected bool Right(InputFrame f) => Keys.Pressed(f, KeyAction.MoveE) || f.Pressed.Has(GameKey.Right) || f.Pressed.Has(GameKey.Num6);
+
+        /// <summary>Confirm: Enter or keypad Enter (fixed, F-027 5).</summary>
+        protected static bool ConfirmKey(InputFrame f) => f.Pressed.Has(GameKey.Enter) || f.Pressed.Has(GameKey.NumEnter);
 
         /// <summary>Moves a selection index by the frame's up/down keys inside 0..count−1 (wraps).</summary>
-        protected static int MoveSelection(InputFrame f, int index, int count)
+        protected int MoveSelection(InputFrame f, int index, int count)
         {
             if (count <= 0) return 0;
             if (Up(f)) return (index - 1 + count) % count;

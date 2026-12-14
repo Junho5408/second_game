@@ -154,6 +154,9 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             }
         }
 
+        /// <summary>F-024 AC-03 (rewritten by SPIRITDEPTHS-055/058): a rejection that is not quiet (here '.' off the stairs →
+        /// NotOnStairs) shows its reason as the newest log line with one reject sound and keeps the time; a quiet one (bumping the wall
+        /// → Blocked, F-027 4) shows no line and plays no sound.</summary>
         [Test]
         public void F024_AC03_ARejectedCommandShowsItsReasonAndKeepsTheTime()
         {
@@ -161,14 +164,17 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             GameSession s = Corridor(app);
             string timeText = Find(app, "hud-time").Text;
             GameTime t = s.World.Now;
-            app.ProcessFrame(InputFrame.Key(GameKey.Up), 0f);   // (1,0) is the wall
+            int rejects = app.Services.Sound.PlayCount("sfx_reject");
+            app.ProcessFrame(InputFrame.Key(GameKey.Period), 0f);   // descend off the stairs
             app.Services.Player.FinishAll();
             app.ProcessFrame(InputFrame.Empty, 0f);
             Assert.IsFalse(s.LastResult.Accepted);
-            string reason = Texts.Reject(s.LastResult.Reject);
+            Assert.AreEqual(RejectReason.NotOnStairs, s.LastResult.Reject);
+            string reason = HudTexts.RejectLine(s.LastResult);
             Assert.IsFalse(string.IsNullOrEmpty(reason));
             string[] log = Find(app, "hud-log").Text.Split('\n');
             Assert.AreEqual(reason, log[log.Length - 1], "the reason is the newest log line");
+            Assert.AreEqual(rejects + 1, app.Services.Sound.PlayCount("sfx_reject"), "one reject sound");
             Assert.AreEqual(timeText, Find(app, "hud-time").Text, "time display unchanged");
             Assert.AreEqual(t, s.World.Now);
 
@@ -178,6 +184,19 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.IsTrue(s.LastResult.Accepted);
             StringAssert.DoesNotContain(reason, Find(app, "hud-log").Text);
             Assert.AreNotEqual(timeText, Find(app, "hud-time").Text);
+
+            // Quiet: (2,0) above the hero is the wall.
+            string before = Find(app, "hud-log").Text;
+            timeText = Find(app, "hud-time").Text;
+            rejects = app.Services.Sound.PlayCount("sfx_reject");
+            app.ProcessFrame(InputFrame.Key(GameKey.Up), 0f);
+            app.Services.Player.FinishAll();
+            app.ProcessFrame(InputFrame.Empty, 0f);
+            Assert.IsFalse(s.LastResult.Accepted);
+            Assert.AreEqual(RejectReason.Blocked, s.LastResult.Reject);
+            Assert.AreEqual(before, Find(app, "hud-log").Text, "no reason line for a quiet rejection");
+            Assert.AreEqual(rejects, app.Services.Sound.PlayCount("sfx_reject"), "no reject sound");
+            Assert.AreEqual(timeText, Find(app, "hud-time").Text);
         }
 
         /// <summary>Bump a very sturdy wild many times so the log fills up to Core's 100 lines (F-024 AC-05 is Core's).</summary>

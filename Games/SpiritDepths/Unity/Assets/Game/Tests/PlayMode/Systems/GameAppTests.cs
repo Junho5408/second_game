@@ -174,9 +174,10 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             b.Hero("sparknut", 1, 2, 2);
             GameSession session = AppRig.Attach(app, b);
             string before = session.Fingerprint();
+            int frames = app.FramesProcessed;   // AppRig.Boot already ran the boot fade's frames (P-01, SPIRITDEPTHS-058)
             for (int i = 0; i < 5; i++) app.ProcessFrame(InputFrame.Empty, 0.1f);
             Assert.AreEqual(before, session.Fingerprint());
-            Assert.AreEqual(5, app.FramesProcessed);
+            Assert.AreEqual(frames + 5, app.FramesProcessed);
         }
 
         [Test]

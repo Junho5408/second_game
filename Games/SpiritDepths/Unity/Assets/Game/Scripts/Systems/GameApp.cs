@@ -5,6 +5,7 @@ using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
+using SpiritDepths.Runtime.Fx;
 using SpiritDepths.Runtime.Gameplay;
 using UnityEngine;
 using SessionSettings = SpiritDepths.Core.Session.Settings;
@@ -18,11 +19,13 @@ namespace SpiritDepths.Runtime.Systems
     /// (errors → <c>screen-error</c>) → GameHost(store) → SpriteBank, SoundBoard, WindowHost, BoardView, EventPlayer → ShotTour
     /// pose "board" → <see cref="AppWiring"/>.Install → screens installed ? Screens.ShowTitle() : temporary entry (a new run with
     /// the fixed starter + one warning) → ShotTour when asked → <see cref="UiRoot.Refresh"/> (W2-04).</para>
-    /// <para><b>Frame</b> (<see cref="ProcessFrame"/>, also what Update calls): pending OnGUI press → any input during Travel/Rest
-    /// only stops it (F-023 AC-09) → any input during playback first finishes the playback (F-024 AC-04) → windows → game-screen
-    /// keys/mouse → GameHost.Submit → EventPlayer → EventPlayer.Tick(dt) → with no input this frame, an active Travel/Rest asks
-    /// for its next step as soon as the playback is idle (GameHost.Continue) → BoardView/SoundBoard Tick → camera →
-    /// UiRoot.Refresh. <c>Time.deltaTime</c> is read only in Update.</para>
+    /// <para><b>Frame</b> (<see cref="ProcessFrame"/>, also what Update calls — IC-21d, SPIRITDEPTHS-058): presentation clock
+    /// (<c>FxTime</c>) → 1. the pending OnGUI press (dropped while <c>Router.UiBlocked</c>, P-01 AC-04) → 2. <c>Fader.Tick</c> →
+    /// 3. <c>Router.Process</c> (stage, fader, run-end gate, automatic action, windows, window keys, commands / buffer) → 4.
+    /// <c>Player.Tick</c> (StepFinished → the router's buffer and hold-walk rules) → 5. at the input-ready moment
+    /// <c>Router.AfterPlayback</c> (Continue, buffered input, hold-walk repeat) → 6. <c>Board.Tick</c> → camera (screen size, snap
+    /// on a new floor, else follow the hero's sprite centre, Tick) → <c>Sound.Tick</c> → <see cref="UiRoot.Refresh"/>.
+    /// <c>Time.deltaTime</c> is read only in Update; every presentation time is the dt given here.</para>
     /// <para><b>Static state</b>: <see cref="Current"/> is the only mutable static of Runtime. OnDestroy clears it only when it
     /// still points to this app (W2-03: Destroy is deferred to the end of the frame).</para>
     /// </summary>
@@ -36,16 +39,22 @@ namespace SpiritDepths.Runtime.Systems
 
         private TemporaryEntryLayer _temporary;
         private bool _quitHooked;
+        private object _cameraFloor;
 
         /// <summary>The last booted app; null after <see cref="Shutdown"/> or when it was destroyed.</summary>
         public static GameApp Current => s_current != null ? s_current : null;
 
         public AppServices Services { get; private set; }
 
-        /// <summary>Event playback in progress.</summary>
-        public bool IsPlaying => Services != null && Services.Player != null && Services.Player.Busy;
+        /// <summary>Event playback in progress (a blocking clip runs or a step waits — <c>!Player.InputReady</c>).</summary>
+        public bool IsPlaying => Services != null && Services.Player != null && Services.Player.Blocking;
 
         public CameraRig CameraRig { get; private set; }
+
+        /// <summary>InputReader: the left button went down over the board (not over UI) at <see cref="LeftDownAt"/> (GUI pixels).</summary>
+        internal bool LeftDownOverBoard { get; set; }
+
+        internal Vector2 LeftDownAt { get; set; }
 
         /// <summary>Frames processed (Update or tests).</summary>
         public int FramesProcessed { get; private set; }
@@ -84,51 +93,25 @@ namespace SpiritDepths.Runtime.Systems
         {
             AppServices s = Services;
             if (s == null) return;
+            if (dt < 0f || float.IsNaN(dt) || float.IsInfinity(dt)) dt = 0f;
             FramesProcessed++;
-            s.Ui.RunPendingPress();
+            s.FxTime += dt * s.Fx.TimeScale;
 
-            GameHost host = s.Host;
-            GameSession session = host?.Session;
-            bool input = frame.AnyInput;
-            bool consumed = false;
-            if (input && session != null && session.State == SessionState.AutoActive)
-            {
-                // F-023 AC-09: any key or click stops Travel/Rest before the next step — and does nothing else.
-                s.Player.FinishAll();
-                host.StopAuto();
-                s.Player.Enqueue(session.LastResult);
-                consumed = true;
-            }
-            if (input && !consumed)
-            {
-                if (s.Player.Busy) s.Player.FinishAll();   // F-024 AC-04: finish the playback, then handle the input
-                consumed = s.Windows.HandleInput(frame);
-            }
-            if (input && !consumed && session != null && InputMapper.AcceptsGameInput(session.State))
-            {
-                if (InputMapper.TryWindow(frame, out WindowId id, out object arg))
-                {
-                    s.Windows.Open(id, arg);
-                }
-                else
-                {
-                    Command c = InputMapper.Map(frame, session.World);
-                    if (c != null) s.Player.Enqueue(host.Submit(c));
-                }
-            }
-
+            // 1. the pending OnGUI press — dropped while the input is blocked (P-01 AC-04).
+            if (s.Router.UiBlocked) s.Ui.Press(null);
+            else s.Ui.RunPendingPress();
+            // 2. fader time.
+            s.Fader.Tick(dt);
+            // 3. this frame's input.
+            s.Router.Process(frame, dt);
+            // 4. playback (StepFinished → OnStepFinished).
             s.Player.Tick(dt);
-            // Travel/Rest: the next step is asked for only when no input came this frame and the previous step's playback is
-            // over (so an input always lands before the next step — F-023 AC-09).
-            GameSession auto = s.Host?.Session;
-            if (!input && auto != null && auto.State == SessionState.AutoActive && !s.Player.Busy)
-            {
-                s.Player.Enqueue(s.Host.Continue());
-                s.Player.Tick(0f);
-            }
+            // 5. the input-ready moment: Continue, the buffered input or a hold-walk repeat.
+            s.Router.AfterPlayback(frame);
+            // 6. board, camera, sound, UI.
             s.Board.Tick(dt);
+            UpdateCamera(dt, false);
             s.Sound.Tick(dt);
-            FollowCamera();
             s.Ui.Refresh();
         }
 
@@ -142,10 +125,13 @@ namespace SpiritDepths.Runtime.Systems
             AppServices s = Services;
             s.Host = host;
             s.Player.Clear();
+            // A test / ShotTour attach shows the run at once; inside a screen change (ScreenFlow, at black) the fade goes on.
+            if (!s.Fader.InAtBlack) s.Fader.Clear();
+            s.Router.OnScreenChange();
             ApplySettings();
             ShowWorld(host.Session?.World);
             s.Screens?.OnHostAttached(host);
-            FollowCamera();
+            UpdateCamera(0f, true);
             s.Ui.Refresh();
         }
 
@@ -209,13 +195,18 @@ namespace SpiritDepths.Runtime.Systems
             s.Sprites = SpriteBank.FromResources();
             ui.IconSource = key => s.Sprites.Get(key);
             s.Sound = options.Audio != null ? new SoundBoard(gameObject, options.Audio) : SoundBoard.FromResources(gameObject);
+            s.Fader = new ScreenFader();
+            s.Fader.SetBlack();   // P-01: the app starts black; ShowTitle fades in (no screens → cleared below)
+            ui.Register(s.Fader);
             s.Windows = new WindowHost(ui);
             s.Board = new BoardView(transform, s.Sprites);
-            s.Player = new EventPlayer(s.Board) { WorldSource = () => s.Host?.Session?.World };
+            s.Player = new EventPlayer(s.Board, s.Fx) { WorldSource = () => s.Host?.Session?.World };
             s.Player.StepStarted += OnStepStarted;
             s.Player.EventStarted += OnEventStarted;
             s.Player.StepFinished += OnStepFinished;
+            s.Router = new InputRouter(s);
             CameraRig = new CameraRig(EnsureCamera());
+            s.Camera = CameraRig;
             s.Board.ViewCamera = CameraRig.Camera;
 
             _temporary = new TemporaryEntryLayer(s);
@@ -234,15 +225,20 @@ namespace SpiritDepths.Runtime.Systems
                 else
                 {
                     Debug.LogWarning(TemporaryEntryWarning);
+                    s.Fader.Clear();
                     StartTemporaryRun();
                 }
+            }
+            else
+            {
+                s.Fader.Clear();   // the error screen has no fade (P-01 table)
             }
 
             Application.wantsToQuit += OnWantsToQuit;
             _quitHooked = true;
 
             if (options.ShotDirectory != null) ShotTour.Begin(this, options.ShotDirectory, !Application.isEditor);
-            FollowCamera();
+            UpdateCamera(0f, true);
             ui.Refresh();
         }
 
@@ -279,6 +275,7 @@ namespace SpiritDepths.Runtime.Systems
         private void OnStepFinished(StepResult r)
         {
             Services.Board.SyncFromWorld(Services.Host?.Session?.World);
+            Services.Router.OnStepFinished(r);
             for (int i = 0; i < r.Events.Count; i++)
             {
                 if (r.Events[i].Kind != EventKind.RunEnded) continue;
@@ -293,24 +290,34 @@ namespace SpiritDepths.Runtime.Systems
             s.Board.SyncFromWorld(w);
             string music = w?.Floor != null ? SoundBoard.MusicFor(w, w.Floor.Kind == FloorKind.Boss, w.Floor.RegionId) : null;
             if (music != null) s.Sound.PlayMusic(music);   // no music id → keep what plays (review L3)
-            FollowCamera();
+            UpdateCamera(0f, true);
         }
 
         private void ApplySettings()
         {
             AppServices s = Services;
             SessionSettings settings = s.Host?.Profile?.Settings;
-            if (settings == null) return;
-            s.Sound.SetVolumes(settings.BgmVolume, settings.SfxVolume);
-            s.Player.MoveSeconds = settings.FastMoves ? EventPlayer.FastMoveSeconds : EventPlayer.NormalMoveSeconds;
+            if (settings != null) AppSettings.Apply(s, settings);
         }
 
-        private void FollowCamera()
+        /// <summary>Frame step 6 camera: screen size → snap on a new floor (or when asked), else follow the hero's sprite centre → Tick.</summary>
+        private void UpdateCamera(float dt, bool snap)
         {
             AppServices s = Services;
-            if (CameraRig == null || s?.Board == null || s.Board.World == null) return;
+            if (CameraRig == null || s?.Board == null) return;
             Vector2Int size = s.Ui.ScreenSize;
-            CameraRig.Follow(s.Board.FocusPoint(), s.Board.MapWidth, s.Board.MapHeight, size.x, size.y);
+            CameraRig.SetScreen(size.x, size.y);
+            World w = s.Board.World;
+            if (w?.Hero == null || w.Floor == null)
+            {
+                _cameraFloor = null;
+                return;
+            }
+            Vector2 focus = s.Board.FocusPoint();
+            if (snap || !ReferenceEquals(_cameraFloor, w.Floor)) CameraRig.Snap(focus);
+            else CameraRig.Follow(focus);
+            _cameraFloor = w.Floor;
+            CameraRig.Tick(dt);
         }
 
         // ------------------------------------------------------------------ Unity
@@ -350,6 +357,7 @@ namespace SpiritDepths.Runtime.Systems
                 s.Player.Clear();
             }
             s.Board?.Destroy();
+            s.Fader?.Release();
             s.Sprites?.Destroy();
             s.Sound?.Destroy();
         }

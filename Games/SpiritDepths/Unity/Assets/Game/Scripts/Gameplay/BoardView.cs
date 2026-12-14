@@ -14,9 +14,14 @@ namespace SpiritDepths.Runtime.Gameplay
     /// <summary>
     /// The board (ARCHITECTURE §9): one cell = one world unit, sprites 16 px (PPU 16), point filtered. Cell (x, y) spans world
     /// x ∈ [x, x+1], y ∈ [−y−1, −y] (map rows go down). Terrain is one Texture2D per floor painted cell by cell with the vision /
-    /// memory shade; only changed cells are repainted. Creatures and items are SpriteRenderers (sorting: terrain 0 &lt; boss 5 &lt;
-    /// items 10 &lt; creatures 20 &lt; effects 30 &lt; cursor 40). Missing art → placeholders (element-coloured square + letter; tiles in
-    /// flat colours), never an exception.
+    /// memory shade; only changed cells are repainted. Creatures and items are SpriteRenderers sorted by <see cref="BoardLayers"/>
+    /// (PRESENTATION §1.4: terrain &lt; items &lt; creatures — bosses at the front of the creature band, drawn behind — &lt; effects
+    /// &lt; cursor). Missing art → placeholders (element-coloured square + letter; tiles in flat colours), never an exception.
+    /// <para>058 (WP1): every creature has its own idle clock (P-06: phase frac(id × 0.6180340) × cycle, the default idle
+    /// [0, 0, 0, 1] at 2 fps = 2.0 s), faces left or right (P-05: flipX, bosses never flip; party starts facing right, a wild with an
+    /// even id right and an odd id left; reset on a new floor; the end-of-step sync keeps it), hops 1 ap during 0.25 ≤ t &lt; 0.75 of
+    /// a move (P-02) and can play the P-04 bump gesture. <see cref="SpriteCenter"/> is the drawn position without the hop/bump
+    /// offsets (camera target, P-07 AC-05).</para>
     /// <para><see cref="SyncFromWorld"/> makes the picture exactly match the World (positions, visibility, memory); the playback
     /// API (<see cref="BeginMove"/>, <see cref="SetMoveProgress"/>, <see cref="Lunge"/>, <see cref="ShowNumber"/>) only animates
     /// creatures already on screen, so playback never reveals what the party cannot see. Plain class: GameApp calls
@@ -25,10 +30,19 @@ namespace SpiritDepths.Runtime.Gameplay
     public sealed class BoardView
     {
         public const int CellPixels = 16;
-        public const int OrderTerrain = 0, OrderBoss = 5, OrderItem = 10, OrderCreature = 20, OrderEffect = 30, OrderCursor = 40;
+        /// <summary>P-06 default idle: frame order [0, 0, 0, 1] at 2 steps per second (one cycle 2.0 s).</summary>
+        public const float IdleFps = 2f;
 
-        /// <summary>Seconds per creature animation frame (2-frame idle).</summary>
-        public const float AnimFrameSeconds = 0.5f;
+        /// <summary>P-06 phase constant (golden ratio fraction).</summary>
+        public const float IdlePhaseFactor = 0.6180340f;
+
+        /// <summary>P-02 hop height (1 ap) and P-04 bump distance (2 ap; 1 ap per axis diagonally), world units.</summary>
+        public const float HopHeight = 1f / CellPixels, BumpDistance = 2f / CellPixels;
+
+        /// <summary>P-04: out 0–0.04 s (OutQuad), back 0.04–0.08 s (InQuad).</summary>
+        public const float BumpHalfSeconds = 0.04f;
+
+        private static readonly int[] DefaultIdle = { 0, 0, 0, 1 };
 
         /// <summary>Remembered cells are drawn at this brightness (percent).</summary>
         public const int RememberedPercent = 45;
@@ -53,9 +67,8 @@ namespace SpiritDepths.Runtime.Gameplay
         private FloorState _floor;
         private int _w, _h;
         private int[] _cellSig = new int[0];
+        private bool _resetFacing;
         private byte[] _variants = new byte[0];
-        private float _animTime;
-        private int _animFrame;
         private int _itemsShown;
 
         public BoardView(Transform parent, SpriteBank sprites)
@@ -67,7 +80,7 @@ namespace SpiritDepths.Runtime.Gameplay
             var terrain = new GameObject("Terrain");
             terrain.transform.SetParent(_root, false);
             _terrain = terrain.AddComponent<SpriteRenderer>();
-            _terrain.sortingOrder = OrderTerrain;
+            _terrain.sortingOrder = BoardLayers.Terrain;
         }
 
         /// <summary>The world of the last <see cref="SyncFromWorld"/> (null = nothing drawn).</summary>
@@ -118,14 +131,76 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>Current (possibly animating) world position of a creature; not shown → null.</summary>
         public Vector3? CreaturePosition(int id) => _actors.TryGetValue(id, out Actor a) ? a.Go.transform.localPosition : (Vector3?)null;
 
-        /// <summary>Where the camera should look: the hero sprite (follows its tween), else the hero's cell, else the origin.</summary>
+        /// <summary>The camera target (P-07): the hero's <see cref="SpriteCenter"/>; no world/hero → the origin.</summary>
         public Vector2 FocusPoint()
         {
             Creature hero = World?.Hero;
-            if (hero == null) return Vector2.zero;
-            if (_actors.TryGetValue(hero.Id, out Actor a)) return a.Go.transform.localPosition;
-            return CellCenter(hero.Pos);
+            return hero == null ? Vector2.zero : SpriteCenter(hero.Id);
         }
+
+        /// <summary>
+        /// The creature picture's current centre in world units (IC-21g): moving during a move clip, without the hop/bump/lunge offsets.
+        /// Not shown → its cell centre in <see cref="World"/>; unknown → the origin.
+        /// </summary>
+        public Vector2 SpriteCenter(int creatureId)
+        {
+            if (_actors.TryGetValue(creatureId, out Actor a)) return a.Pos;
+            Creature c = World?.Get(creatureId);
+            return c != null ? (Vector2)CellCenter(c.Pos) : Vector2.zero;
+        }
+
+        /// <summary>P-05: shown creature faces left (flipX unless a boss); not shown → nothing.</summary>
+        public void SetFacing(int creatureId, bool faceLeft)
+        {
+            if (!_actors.TryGetValue(creatureId, out Actor a)) return;
+            a.FaceLeft = faceLeft;
+            a.Renderer.flipX = faceLeft && !a.Boss;
+        }
+
+        /// <summary>Tests: whether a shown creature faces left (the remembered facing; bosses are drawn unflipped); not shown → null.</summary>
+        public bool? IsFacingLeft(int creatureId) => _actors.TryGetValue(creatureId, out Actor a) ? a.FaceLeft : (bool?)null;
+
+        /// <summary>Tests: whether the shown creature's renderer is flipped (P-05 AC-03: never for a boss).</summary>
+        public bool? IsFlipped(int creatureId) => _actors.TryGetValue(creatureId, out Actor a) ? a.Renderer.flipX : (bool?)null;
+
+        /// <summary>One idle cycle in seconds (P-06): steps / fps — the default idle [0, 0, 0, 1] at 2 fps = 2.0 s (IC-20a clip data
+        /// is 060's; until then every creature uses the default).</summary>
+        public float IdleCycle(int creatureId) => DefaultIdle.Length / IdleFps;
+
+        /// <summary>P-06 start phase (seconds): frac(id × 0.6180340) × <see cref="IdleCycle"/>.</summary>
+        public float IdlePhase(int creatureId)
+        {
+            double x = creatureId * (double)IdlePhaseFactor;
+            float frac = (float)(x - Math.Floor(x));
+            return frac * IdleCycle(creatureId);
+        }
+
+        /// <summary>The idle frame index a shown creature is drawn with now (tests, P-06); not shown → −1.</summary>
+        public int IdleFrame(int creatureId) => _actors.TryGetValue(creatureId, out Actor a) ? a.Frame : -1;
+
+        /// <summary>Snapshot of what the board shows now (IC-21c, PRESENTATION §1.6) for <see cref="ClipPlanner"/>.</summary>
+        public ClipVisibility Visibility() => new ClipVisibility(_actors.Keys, World);
+
+        /// <summary>
+        /// P-04 bump: the shown creature leans <see cref="BumpDistance"/> towards <paramref name="d"/> (1 ap per axis diagonally) over
+        /// 0–0.04 s (OutQuad) and back over 0.04–0.08 s (InQuad). Time 0 = this frame: the first <see cref="Tick"/> after the call
+        /// does not advance it. Overlay — it never holds playback.
+        /// </summary>
+        public void Bump(int creatureId, Dir d)
+        {
+            if (!_actors.TryGetValue(creatureId, out Actor a)) return;
+            int dx = Dirs.Dx(d), dy = Dirs.Dy(d);
+            float k = dx != 0 && dy != 0 ? BumpDistance / 2f : BumpDistance;
+            a.BumpDir = new Vector2(dx * k, -dy * k);
+            a.BumpTime = 0f;
+            a.BumpFresh = true;
+            a.Bumping = true;
+            BumpsStarted++;
+            ApplyTransform(a);
+        }
+
+        /// <summary>Tests: number of bump gestures started (P-04 AC-02).</summary>
+        public int BumpsStarted { get; private set; }
 
         public int MapWidth => _floor != null ? _floor.Grid.Width : 0;
 
@@ -144,7 +219,11 @@ namespace SpiritDepths.Runtime.Gameplay
                 return;
             }
             FloorState f = w.Floor;
-            if (!ReferenceEquals(f, _floor) || f.Grid.Width != _w || f.Grid.Height != _h) PrepareTerrain(f, w.Run.Seed);
+            if (!ReferenceEquals(f, _floor) || f.Grid.Width != _w || f.Grid.Height != _h)
+            {
+                PrepareTerrain(f, w.Run.Seed);
+                _resetFacing = true;   // P-05: a new floor starts from the initial facing
+            }
             _terrain.enabled = true;
             PaintTerrain(w);
             SyncCreatures(w);
@@ -154,12 +233,23 @@ namespace SpiritDepths.Runtime.Gameplay
         public void Tick(float dt)
         {
             if (dt < 0f) dt = 0f;
-            _animTime += dt;
-            int frame = (int)(_animTime / AnimFrameSeconds) % 2;
-            if (frame != _animFrame)
+            foreach (Actor a in _actors.Values)
             {
-                _animFrame = frame;
-                foreach (Actor a in _actors.Values) ApplyActorSprite(a);
+                a.IdleTime += dt;
+                int frame = IdleFrameAt(a);
+                if (frame != a.Frame)
+                {
+                    a.Frame = frame;
+                    a.FrameChanges++;
+                    ApplyActorSprite(a);
+                }
+                if (a.Bumping)
+                {
+                    if (a.BumpFresh) a.BumpFresh = false;
+                    else a.BumpTime += dt;
+                    if (a.BumpTime + 1e-5f >= 2f * BumpHalfSeconds) a.Bumping = false;
+                    ApplyTransform(a);
+                }
             }
             for (int i = _numbers.Count - 1; i >= 0; i--)
             {
@@ -184,16 +274,21 @@ namespace SpiritDepths.Runtime.Gameplay
             a.From = CellCenter(from);
             a.To = CellCenter(to);
             a.Moving = true;
-            a.Go.transform.localPosition = a.From;
+            a.MoveT = 0f;
+            a.Pos = a.From;
+            ApplyTransform(a);
         }
 
-        /// <summary>0..1 for every moving creature.</summary>
+        /// <summary>0..1 for every moving creature: Linear from → to, hop 1 ap for 0.25 ≤ t &lt; 0.75 (P-02).</summary>
         public void SetMoveProgress(float t)
         {
             t = Mathf.Clamp01(t);
             foreach (Actor a in _actors.Values)
             {
-                if (a.Moving) a.Go.transform.localPosition = Vector3.Lerp(a.From, a.To, t);
+                if (!a.Moving) continue;
+                a.MoveT = t;
+                a.Pos = Vector3.Lerp(a.From, a.To, t);
+                ApplyTransform(a);
             }
         }
 
@@ -204,7 +299,8 @@ namespace SpiritDepths.Runtime.Gameplay
                 if (!a.Moving) continue;
                 a.Moving = false;
                 a.Rest = a.To;
-                a.Go.transform.localPosition = a.To;
+                a.Pos = a.To;
+                ApplyTransform(a);
             }
         }
 
@@ -215,7 +311,35 @@ namespace SpiritDepths.Runtime.Gameplay
             Vector3 dir = CellCenter(target) - a.Rest;
             if (dir.sqrMagnitude > 1e-6f) dir.Normalize();
             float k = t >= 1f ? 0f : Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI) * 0.3f;
-            a.Go.transform.localPosition = a.Rest + dir * k;
+            a.Lunge = dir * k;
+            ApplyTransform(a);
+        }
+
+        private static void ApplyTransform(Actor a)
+        {
+            Vector3 p = a.Pos + a.Lunge;
+            if (a.Moving && a.MoveT >= 0.25f && a.MoveT < 0.75f) p.y += HopHeight;
+            if (a.Bumping)
+            {
+                float t = a.BumpTime;
+                float k = t <= BumpHalfSeconds
+                    ? Fx.Ease.Apply(Fx.EaseKind.OutQuad, t / BumpHalfSeconds)
+                    : 1f - Fx.Ease.Apply(Fx.EaseKind.InQuad, (t - BumpHalfSeconds) / BumpHalfSeconds);
+                p.x += a.BumpDir.x * k;
+                p.y += a.BumpDir.y * k;
+            }
+            a.Go.transform.localPosition = p;
+        }
+
+        private int IdleFrameAt(Actor a)
+        {
+            float cycle = IdleCycle(a.Id);
+            if (cycle <= 0f) return 0;
+            double pos = (IdlePhase(a.Id) + (double)a.IdleTime) % cycle;
+            int step = (int)Math.Floor(pos * IdleFps + 1e-6);
+            if (step < 0) step = 0;
+            if (step >= DefaultIdle.Length) step = DefaultIdle.Length - 1;
+            return DefaultIdle[step];
         }
 
         /// <summary>Removes a creature's sprite now (fainted / removed during playback).</summary>
@@ -245,7 +369,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 SpriteRenderer sr = g.AddComponent<SpriteRenderer>();
                 sr.sprite = _sprites.GlyphSprite(text[i]);
                 sr.color = color;
-                sr.sortingOrder = OrderEffect;
+                sr.sortingOrder = BoardLayers.Effect;
             }
             _numbers.Add(new FloatingNumber { Go = go, Start = start });
         }
@@ -486,7 +610,8 @@ namespace SpiritDepths.Runtime.Gameplay
                 Creature c = all[i];
                 bool party = c.Side != Side.Wild;
                 if (!party && !w.IsPartyVisible(c.Pos)) continue;
-                if (!_actors.TryGetValue(c.Id, out Actor a)) a = Acquire(c.Id);
+                bool fresh = !_actors.TryGetValue(c.Id, out Actor a);
+                if (fresh) a = Acquire(c.Id);
                 a.SpeciesId = c.SpeciesId;
                 a.ElementId = c.ElementId;
                 a.Boss = c.IsBoss;
@@ -494,9 +619,15 @@ namespace SpiritDepths.Runtime.Gameplay
                 a.Party = party;
                 a.Moving = false;
                 a.Rest = CellCenter(c.Pos);
-                a.Go.transform.localPosition = a.Rest;
-                a.Renderer.sortingOrder = c.IsBoss ? OrderBoss : OrderCreature;
+                a.Pos = a.Rest;
+                a.Lunge = Vector3.zero;
+                if (fresh || _resetFacing) SetFacing(c.Id, !party && (c.Id & 1) == 1);
+                else a.Renderer.flipX = a.FaceLeft && !a.Boss;
+                ApplyTransform(a);
+                // Bosses at the front of the creature band (drawn behind the others), then row order (P-49, lower rows in front).
+                a.Renderer.sortingOrder = c.IsBoss ? BoardLayers.Creature : BoardLayers.Creature + 1 + Mathf.Clamp(c.Pos.Y, 0, 98);
                 a.Renderer.color = Color.white;
+                if (fresh) a.Frame = IdleFrameAt(a);
                 ApplyActorSprite(a);
                 _seen.Add(c.Id);
             }
@@ -506,6 +637,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 if (!_seen.Contains(kv.Key)) gone.Add(kv.Key);
             }
             foreach (int id in gone) Release(_actors[id]);
+            _resetFacing = false;
         }
 
         private void ApplyActorSprite(Actor a)
@@ -514,7 +646,7 @@ namespace SpiritDepths.Runtime.Gameplay
             string key = a.Boss && a.Phase >= 2 && _sprites.Has(SpriteKeys.CreaturePhase2(a.SpeciesId))
                 ? SpriteKeys.CreaturePhase2(a.SpeciesId)
                 : SpriteKeys.Creature(a.SpeciesId);
-            Sprite s = _sprites.Get(key, _animFrame);
+            Sprite s = _sprites.Get(key, a.Frame);
             if (s == null)
             {
                 Color32 fill = World != null && a.ElementId != null && World.Content.TryGetElement(a.ElementId, out ElementDef e)
@@ -543,6 +675,10 @@ namespace SpiritDepths.Runtime.Gameplay
             }
             a.Id = id;
             a.Go.name = "Creature " + id;
+            a.IdleTime = 0f;   // P-06: a creature that appears starts at its own phase
+            a.Frame = 0;
+            a.Bumping = false;
+            a.Lunge = Vector3.zero;
             _actors.Add(id, a);
             return a;
         }
@@ -589,7 +725,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 var go = new GameObject("Item");
                 go.transform.SetParent(_root, false);
                 SpriteRenderer r = go.AddComponent<SpriteRenderer>();
-                r.sortingOrder = OrderItem;
+                r.sortingOrder = BoardLayers.Item;
                 _items.Add(r);
             }
             SpriteRenderer sr = _items[index];
@@ -682,7 +818,17 @@ namespace SpiritDepths.Runtime.Gameplay
             public bool Party;
             public int Phase;
             public bool Moving;
+            public float MoveT;
             public Vector3 Rest, From, To;
+            public Vector3 Pos;
+            public Vector3 Lunge;
+            public bool FaceLeft;
+            public float IdleTime;
+            public int Frame;
+            public int FrameChanges;
+            public bool Bumping, BumpFresh;
+            public float BumpTime;
+            public Vector2 BumpDir;
         }
 
         private sealed class FloatingNumber

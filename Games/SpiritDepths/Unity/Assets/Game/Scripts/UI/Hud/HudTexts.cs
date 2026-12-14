@@ -157,13 +157,14 @@ namespace SpiritDepths.Runtime.UI
 
         /// <summary>
         /// The HUD log (F-024 "로그 최근 4줄"): the last <paramref name="lines"/> lines of <c>World.Log</c>; when the last step was
-        /// rejected (its line is not stored in the world, R-029) its reason line is the newest line (F-024 AC-03).
+        /// rejected (its line is not stored in the world, R-029) its reason line is the newest line (F-024 AC-03) — unless that step is
+        /// <paramref name="silentReject"/> (F-027 4 quiet rejection: bumping a wall, clicking an unknown cell — no line, no sound, 058).
         /// </summary>
-        public static string LogText(GameSession session, int lines)
+        public static string LogText(GameSession session, int lines, StepResult silentReject = null)
         {
             if (session == null || lines <= 0) return string.Empty;
             IReadOnlyList<LogLine> log = session.World.Log.Lines;
-            string reject = RejectLine(session.LastResult);
+            string reject = silentReject != null && ReferenceEquals(session.LastResult, silentReject) ? null : RejectLine(session.LastResult);
             int fromWorld = reject != null ? lines - 1 : lines;
             var sb = new StringBuilder();
             for (int i = System.Math.Max(0, log.Count - fromWorld); i < log.Count; i++)

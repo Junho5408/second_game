@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using SpiritDepths.Core.Session;
-using SpiritDepths.Runtime.Gameplay;
 using SpiritDepths.Runtime.Systems;
 using UnityEngine;
 using SessionSettings = SpiritDepths.Core.Session.Settings;
@@ -14,11 +13,11 @@ namespace SpiritDepths.Runtime.UI
     /// <c>btn-set-bgm-down/-up</c>, <c>btn-set-sfx-down/-up</c>), 이동 연출 보통/빠르게 <c>btn-set-speed</c>, 전체 화면
     /// <c>btn-set-fullscreen</c>, 상황 가이드 켜짐/꺼짐 <c>btn-set-guides</c>, 가이드 초기화 <c>btn-set-guides-reset</c>, 닫기
     /// <c>btn-set-close</c>. ↑↓ pick a row, ←→ change a value, Enter toggles / presses, Esc closes.
-    /// <para><b>Applying</b> (IC-18 "설정 적용", review 014 contract-06): <c>GameApp</c>'s own apply step is private and runs only
-    /// at Boot/AttachHost, so this window saves with <c>GameHost.UpdateSettings</c> (profile written) and applies at once:
-    /// <c>Sound.SetVolumes(bgm, sfx)</c>, <c>Player.MoveSeconds</c> (fast → <see cref="EventPlayer.FastMoveSeconds"/>) and the full
-    /// screen through <see cref="FullscreenApplier"/> (<c>Screen.fullScreen</c>; tests replace it) — the full screen only when
-    /// that value changed. Guides: <c>GameHost.SetGuidesEnabled</c> / <c>ResetGuides</c>.</para>
+    /// <para><b>Applying</b> (IC-21k, SPIRITDEPTHS-058): this window saves with <c>GameHost.UpdateSettings</c> (profile written) and
+    /// applies at once through <see cref="AppSettings.Apply"/> (the same path as Boot/AttachHost: volumes, <c>Fx.Fast</c>, screen
+    /// effects, keys, hold-to-walk, zoom offset), then the full screen through <see cref="FullscreenApplier"/> (<c>Screen.fullScreen</c>;
+    /// tests replace it) — the full screen only when that value changed. New settings are built with <c>Settings.WithBasics</c> from
+    /// the current ones, so the values this window does not show (067 adds their rows) are kept. Guides: <c>GameHost.SetGuidesEnabled</c> / <c>ResetGuides</c>.</para>
     /// Modal, order 450 (over the Esc menu).
     /// </summary>
     public sealed class SettingsWindow : WindowBase
@@ -69,14 +68,14 @@ namespace SpiritDepths.Runtime.UI
         public override bool HandleInput(InputFrame f)
         {
             if (!IsOpen) return false;
-            if (f.Pressed(GameKey.Escape))
+            if (f.Pressed.Has(GameKey.Escape))
             {
                 Close();
                 return true;
             }
             if (Left(f)) Adjust(_selected, -1);
             else if (Right(f)) Adjust(_selected, +1);
-            else if (f.Pressed(GameKey.Enter)) Press(_selected);
+            else if (ConfirmKey(f)) Press(_selected);
             else
             {
                 int next = MoveSelection(f, _selected, RowCount);
@@ -95,8 +94,8 @@ namespace SpiritDepths.Runtime.UI
             SessionSettings s = Current;
             switch (row)
             {
-                case 0: Apply(new SessionSettings(Step(s.BgmVolume, dir), s.SfxVolume, s.FastMoves, s.Fullscreen)); break;
-                case 1: Apply(new SessionSettings(s.BgmVolume, Step(s.SfxVolume, dir), s.FastMoves, s.Fullscreen)); break;
+                case 0: Apply(s.WithBasics(Step(s.BgmVolume, dir), s.SfxVolume, s.FastMoves, s.Fullscreen)); break;
+                case 1: Apply(s.WithBasics(s.BgmVolume, Step(s.SfxVolume, dir), s.FastMoves, s.Fullscreen)); break;
                 case 2:
                 case 3:
                 case 4: Press(row); break;   // toggles; ←/→ never reset the guides or close the window (review 017 W-1)
@@ -110,8 +109,8 @@ namespace SpiritDepths.Runtime.UI
             GameHost host = Ctx.Host;
             switch (row)
             {
-                case 2: Apply(new SessionSettings(s.BgmVolume, s.SfxVolume, !s.FastMoves, s.Fullscreen)); break;
-                case 3: Apply(new SessionSettings(s.BgmVolume, s.SfxVolume, s.FastMoves, !s.Fullscreen)); break;
+                case 2: Apply(s.WithBasics(s.BgmVolume, s.SfxVolume, !s.FastMoves, s.Fullscreen)); break;
+                case 3: Apply(s.WithBasics(s.BgmVolume, s.SfxVolume, s.FastMoves, !s.Fullscreen)); break;
                 case 4:
                     if (host != null) host.SetGuidesEnabled(!host.Profile.GuidesEnabled);
                     _message = null;
@@ -147,8 +146,7 @@ namespace SpiritDepths.Runtime.UI
             if (host == null || next == null) return;
             bool fullscreenChanged = host.Profile.Settings == null || host.Profile.Settings.Fullscreen != next.Fullscreen;
             host.UpdateSettings(next);
-            Ctx.S.Sound?.SetVolumes(next.BgmVolume, next.SfxVolume);
-            if (Ctx.S.Player != null) Ctx.S.Player.MoveSeconds = next.FastMoves ? EventPlayer.FastMoveSeconds : EventPlayer.NormalMoveSeconds;
+            AppSettings.Apply(Ctx.S, next);   // IC-21k: the one apply path (volumes, Fx.Fast, ScreenFx, Keys, hold-to-walk, zoom offset)
             if (fullscreenChanged) FullscreenApplier?.Invoke(next.Fullscreen);
             _message = null;
             Changed();

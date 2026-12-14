@@ -67,23 +67,29 @@ namespace SpiritDepths.Runtime.UI
         public override bool HandleInput(InputFrame f)
         {
             if (!IsOpen) return false;
-            if (f.Pressed(GameKey.Escape))
+            if (f.Pressed.Has(GameKey.Escape))
             {
+                Close();
+                return true;
+            }
+            if (f.RightClick && f.RightClickCell.HasValue)
+            {
+                if (f.RightClickCell.Value != Cell)
+                {
+                    Cell = f.RightClickCell.Value;
+                    Refresh();
+                    Changed();
+                    return true;
+                }
                 Close();
                 return true;
             }
             if (f.ClickCell.HasValue)
             {
-                if (f.RightClick && f.ClickCell.Value != Cell)
-                {
-                    Cell = f.ClickCell.Value;
-                    Refresh();
-                    Changed();
-                    return true;
-                }
                 Close();   // "다른 곳 클릭으로 닫힘": the click only closes the panel
                 return true;
             }
+            if (f.LeftDown) return true;   // the click is reported when the button goes up (IC-21d): wait for it
             Close();
             return false;   // other keys: close and let the game handle the key
         }

@@ -43,7 +43,7 @@ namespace SpiritDepths.Runtime.UI
         public override bool HandleInput(InputFrame f)
         {
             if (!IsOpen) return false;
-            if (f.Pressed(GameKey.Escape) || f.Pressed(GameKey.I))
+            if (f.Pressed.Has(GameKey.Escape) || Keys.Pressed(f, KeyAction.Bag))
             {
                 Close();
                 return true;
@@ -54,7 +54,7 @@ namespace SpiritDepths.Runtime.UI
             else if (Right(f)) col = (col + 1) % n;
             else if (Up(f)) row = (row + n - 1) % n;
             else if (Down(f)) row = (row + 1) % n;
-            else if (f.Pressed(GameKey.Enter)) OpenMenu(Selected);
+            else if (ConfirmKey(f)) OpenMenu(Selected);
             int next = row * n + col;
             if (next != Selected)
             {

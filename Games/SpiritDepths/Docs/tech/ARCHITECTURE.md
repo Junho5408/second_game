@@ -598,6 +598,18 @@ P11, P13, P14 → P15
 | 069 지역 타일셋 | content-designer | 066, 063 | `G/Art/Resources/Art/tiles.json`, `G/Art/README.md` | DS-33 `region_*` |
 | 070 UI 스킨·타이틀 그림 | content-designer | 068, 069 | `G/Art/Resources/Art/ui.json`, `G/Art/Resources/Art/items.json`, `G/Art/Resources/Art/title.json`, `G/Art/README.md` | DS-33 `ui_chrome`·`title` |
 
+**058~070 사이에 끼어든 작업(071~075 — task 파일 그대로, 모두 끝났거나 이 계약 정리 자신)**:
+
+| 작업 | 담당 | 선행(`deps`) | `file_scope` | 계약 |
+|---|---|---|---|---|
+| 071 기획 정리 3 | game-designer | 056 | `Docs/design/` | AD-79·AD-85, IC-21f·h(§14.4) |
+| 072 소리 데이터 시험 교체 | developer | —(061 가지 위에서) | `GT/MediaData/AudioDataTests.cs` | DS-34 꼬리 규칙(시험이 정의) |
+| 073 063 후속 시험 보강 | developer | 062, 063 | `GT/MediaData/`, `GP/Board/`, `G/Scripts/Gameplay/BoardPoses.cs`, `G/Scripts/Systems/ShotPose.cs`, `G/Scripts/Systems/ShotTour.cs`, `G/Scripts/UI/Screens/TransitionDirector.cs`, `GP/Screens/Wp3FixTests.cs` | IC-18 `ShotPose`·`ShotTour`, IC-21i 5, IC-21j, AD-85 |
+| 074 기획 정리(057~073 후속) | game-designer | — | `Docs/design/` | AD-86·AD-87(068 몫) |
+| 075 계약 동기화 13 | architect | 074 | `Docs/tech/` | 이 문서들 |
+
+- 이 다섯은 064~070과 경로가 겹치지 않거나(문서) 이미 끝났다. 073이 고친 `BoardPoses.cs`·`ShotPose.cs`·`ShotTour.cs`·`TransitionDirector.cs`는 064·066·067·068 범위 안이며, 그 작업들은 073의 멤버를 IC-18·IC-21j·IC-21n대로 쓴다(바꾸지 않음).
+
 **계약 동기화 13(075)에서 바뀐 것**: 068 선행에 074, 068 범위에 `G/Scripts/UI/Info/BossBarLayer.cs`(067의 `G/Scripts/UI/`와 겹치지만 067 → 068 차례라 동시에 돌지 않음 — 067은 `BossBarLayer.cs`의 HP 규칙을 바꾸지 않고 배치·크롬만). 064·065·066·067·069·070의 선행·범위는 그대로이고 그 계약(IC-20·IC-21)은 075가 본선에 맞춰 덧붙인 것뿐이라(이름 바꿈 없음 — `DescendDuckGain`/`DescendDuckSeconds`·`PixelFont.TextWidth`는 이미 본선 이름) 작업 설명을 고칠 필요가 없다.
 
 **처음 계획(057 생성 때)에서 바뀐 것**: 058에 Core 표면 다섯 파일과 그 시험 넷(AD-81 — `verify` 항목에 `core-tests`를 넣는다), 059는 `G/Scripts/`·`GP/` 전체(커서·정보·HUD·창 시험 — 리뷰 057 R-8, 혼자 돌므로 안전), 060 선행에 059, 069 선행에 063, 065는 `fx.json` 하나, 066은 `tiles.json` 대신 Media 새 파일 둘, 067은 `ui.json` 대신 `GP/Screens/`, 068은 `Scripts/Gameplay/`·`Systems/` 폴더, 070은 `title.json`.

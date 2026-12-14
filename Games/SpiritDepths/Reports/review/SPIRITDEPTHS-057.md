@@ -1,5 +1,142 @@
 # Review: SPIRITDEPTHS-057 (contract sync 12: presentation layer architecture)
 
+## Round 2 (re-review after fix round 1)
+
+**Result: APPROVED_WITH_WARNINGS**
+
+Fix diff: `git diff 5051af3 HEAD -- Games/SpiritDepths/Docs/tech/` (commit `0b84f36`; ARCHITECTURE +/-202, CODING_CONVENTION 13, DATA_STRUCTURE 13, INTERFACE_CONTRACTS 482). The design docs did not change in the fix (`git diff 5051af3 HEAD -- Games/SpiritDepths/Docs/design` is empty).
+
+### Checks run
+- `check_scope.py SpiritDepths SPIRITDEPTHS-057` → OK
+- `verify_core.sh SpiritDepths` → PASS (3322/3322; the change is docs only)
+- `check_meta.py Games/SpiritDepths/Unity` → OK
+
+### Summary
+I checked every round-1 item against the fix diff myself, using the independent checker's results, and I agree with all of them. I dropped none.
+- 21 of the 23 R items and all 10 W items are resolved. R-4 and R-22 are only partly resolved.
+- The fix adds 9 new problems: N-1..N-4 medium and N-5..N-9 low. N-4 is the same gap as R-4, so it is counted there.
+- No item is high severity. Each has a small, local fix: a reordered step, one extra branch, or reassigned tests. The design docs (PRESENTATION incl. 071, F-024/F-027..F-029, R-010/R-031, CONTENT §16) are matched.
+
+I spot-checked these against the code under `Unity/Assets/Game/`, and the signatures can be implemented:
+- `UiZoom.U` for the P-50 examples: 1600×900 → 2 / (160,45); 1280×688 → (80,−8); 1280×687 → 1.
+- `ChoiceAllowed`/`HoldsChoice`, `Prewarm`/`LateRenders`, and the DS-21 W-5 examples.
+- The current `GameApp.ProcessFrame`, `HudLayer`, `ScreenFlow.OpenSettings`, `InfoTests` and `CameraRigTests`.
+
+§14.5 table: the parallel groups do not overlap.
+- 061 (`G/Audio/`) ∥ 062 (`G/Scripts/`, `GP/`) ∥ 063 (`creatures.json`, `Art/README.md`).
+- 065 (`fx.json`) ∥ 066 (`Scripts/Gameplay/`, `Core/Media/Autotile.cs`, `GT/Media/AutotileTests.cs`, `GP/Board/`) ∥ 067 (`Scripts/UI/`, `Scripts/Systems/`, `GP/Windows|Systems|Screens/`).
+- 068 (Scripts/Screens, Gameplay, Systems; `GP/Screens|Board|Systems/`) ∥ 069 (`tiles.json`, README). 063, 069 and 070 share README but run one after another.
+
+The only coverage gap is N-2: 067 cannot fix the router because it may not edit `Scripts/Gameplay/`, so the fix must land in 059.
+
+Option B for R-11 (AD-81) is the approach the Orchestrator accepted, and it is carried out the same way in IC-19, DS-21, §14.5 and the IC-21m 058 row.
+
+**Condition for the Orchestrator:** the medium items below are not blocking, but they must reach the implementers. Before dispatching, copy R-4r, R-22r and N-1 into SPIRITDEPTHS-058's acceptance criteria, N-2 and N-3 into 059's, and the N-3 tag parts into 067/068's. Alternatively, fold them into the next architect contract tidy.
+
+### Round-1 items
+| Item | Status | Note |
+|---|---|---|
+| R-1 | resolved | IC-19c 3 / ARCH §4.5: an adjacent Approach takes the Move attack path, and Icebound blocks only the first walking step. The IC-19f test is added. |
+| R-2 | resolved | The `ResumeSlot` store/clear/keep rules equal F-028. The AC-22/25 tests are in IC-21m. |
+| R-3 | resolved | `AttackTarget`: chosen target → LastHeroTargetId → `Targeting.Wilds[0]` (IC-19g, no duplicate ordering). Next wraps. Forget and the tie test are present. |
+| R-4 | **partial** | Keys are fixed (3c gate, `SubmitRaw` ①, FinishNow comment). HUD window buttons are still open: see R-4r. |
+| R-5 | resolved | QueueBoss from StepFinished, `ChoiceAllowed`, 3f FinishAll → Banner.EndNow → choice window first, skipped-clip base time. AD-85. |
+| R-6 | resolved | `NoticeBoard` (AD-82), icebound-ally and stairs trigger rules, matching CONTENT §16.7. |
+| R-7 | resolved | IC-21a row, `KeyMap.Pressed`, fixed-key list, rebound-key test, CODING_CONVENTION §3. |
+| R-8 | resolved | 059 scope `G/Scripts/` and `GP/`; `BeginAim/BeginFocus(…, int? preferredId)`. |
+| R-9 | resolved | `FloatingWordLayer` (AD-83), CI fallback, `FloatingTextLayer.Items` model. |
+| R-10 | resolved | The P-50 U formula, Virtual and FrameOrigin; AD-79 and §15.4 rewritten; no ZoomFor coupling; 13-size test. |
+| R-11 | resolved | Option B (AD-81); 058 Core scope in §14.5. |
+| R-12 | resolved | `BlocksInput`/`HandleInput`, one `UiBlocked`, Fader busy → false, `SubmitRaw` order, PlayMode case. |
+| R-13 | resolved | Skill keys and buttons → buffer → `TrySkill` at the input-ready point. Cursor interception gated on `InputReady`. (See N-6 for the step letter.) |
+| R-14 | resolved | `StepAlerts.WildAhead`, `StopsHoldWalk(heroBefore)`, 3d Walker.Stop. |
+| R-15 | resolved | IC-19c 2: "the call (Submit or Continue) whose step stops with Arrived". |
+| R-16 | resolved | `CameraRig.Looking/LookAt/ReturnToHero` (059), reused by 068. (See N-3 for test ownership.) |
+| R-17 | resolved | `ScreenFlash` (060, Order 700), `HurtSeverity`, callers named. (See N-5 for hit-testing.) |
+| R-18 | resolved | Option A: 060 fully defines `ParticleSpec`, `Burst(…, sourceCell)`, `FadeCell`, `AmbientSpawned`. |
+| R-19 | resolved | `MusicCue` (Cut/FadeIn/FadeOut/Crossfade), last request wins, single schedule slot and its cancellation. Checked against P-24 AC-05. |
+| R-20 | resolved | `FrameAt` default [0,0,0,1] and `CycleSeconds` 2.0 s; the P-06 row is split 058/060. |
+| R-21 | resolved | Fog with 2×2 points per cell, (2W+2)×(2H+2), unknown border; the cell centre reads 0.55. |
+| R-22 | **partial** | T028 rewrite and the CameraRig move are fixed. The new "InfoTests 그대로 통과" claim is false: see R-22r. |
+| R-23 | resolved | `Prewarm`/`LateRenders`, fixed synthesis points, budget ⑥ (AD-84). |
+| W-1..W-10 | resolved | All fixed as asked: ZoomFor rounding kept, SFX gain formula, `OptionalArtFiles`, ≤ 8Z click, DS-21 examples, the five W-6 mismatches, `UiChrome.Piece`, large-art method, guide `Format`, playlist handoff exception. |
+
+### Remaining findings (warnings; must go into the named task files)
+
+**R-4r (medium; same gap as N-4) HUD window buttons bypass the run-end gate and the 3f order**
+- **Location:** INTERFACE_CONTRACTS.md:4106 (frame step 1: "창·화면 버튼 … 지금처럼 `OnClick`"); code `Scripts/UI/Hud/HudLayer.cs:159-181`.
+- **Problem:** `hud-btn-bag`, `hud-btn-menu`, the log click and the party portrait open windows directly, gated only by `free = !ModalOpen`. During the step that ends the run (`RunEndLocked` is true but no stage yet, so `UiBlocked` is false), clicking the bag opens it. This breaks F-027 2 and P-03 AC-06(a). The same buttons also skip 3f (buffer drop → FinishAll → Banner.EndNow → choice window first). That contradicts P-22 1-3, ARCH §15.3 ("HUD 버튼·태그·창의 명령 단추도 같은 판단") and CODING_CONVENTION:134.
+- **Fix (058):** route HUD window buttons through a router window path that runs 3a-3c and then 3f, for example `Router.OpenWindowRaw(WindowId)`. At minimum, drop them while `RunEndLocked`. Test: click the HUD bag button during P-03 AC-06(a) → no window.
+
+**R-22r (medium) `UiLayout.BoardSafeArea` redirect breaks InfoTests before 067**
+- **Location:** INTERFACE_CONTRACTS.md:3766 (IC-21a row: "`UiLayout.BoardSafeArea`는 `UiZoom.BoardSafeArea`를 부르게 하며 (… `InfoTests`는 그대로 통과)").
+- **Problem:** `Tests/PlayMode/Windows/InfoTests.cs:366` asserts `toast.Overlaps(UiLayout.BoardSafeArea) == false`. `AssertBoardIsFree` (InfoTests.cs:213) asserts that `HitTest` is false over the whole safe area. The toast and cursor hint stay in `WindowLayout.SideColumn` (the left column) until 067. The P-60 rect (0, 28, W−34, H−60) starts at x = 0, so both assertions fail after 058. Nothing sets `ClickThrough` on the toast or hint before 067.
+- **Fix (058):** pick one.
+  - Keep the old `UiLayout.BoardSafeArea` body for InfoTooltip, InfoTests and WindowLayout until 067.
+  - Or have 058 rewrite those InfoTests assertions (GP/ is in its scope) and set `ClickThrough` on the toast and hint items.
+
+  Also state that 058 removes every `UiLayout` reference from `GP/Board/CameraRigTests` (lines 90 and 143 and their helpers). 067, which runs in parallel with 066, cannot edit GP/Board.
+
+**N-1 (medium) The run-end gate swallows keys for windows opened without a session**
+- **Location:** INTERFACE_CONTRACTS.md:4040 (`RunEndLocked` "세션 없음도 참") and 4111 (3c ends the frame before 3e).
+- **Problem:** Settings opens from the title (`ScreenFlow.OpenSettings`, no session). Today `GameApp.cs:103-106` sends keys to `Windows.HandleInput` regardless of the session. With the new order, Esc, arrows and Enter never reach the Settings window. From 067, `KeyBindWindow` key capture opened from the title cannot work either. No test covers this, so the regression would be silent.
+- **Fix (058):** run 3e (already-open windows and cursor) before 3c, or restrict 3c to window-opening and game input. Keep "no session → no game input or window opening" as a separate rule. Test: Settings opened from the title closes with Esc.
+
+**N-2 (medium) The danger-tag click has no working path**
+- **Location:** IC-21h HUD tags ("위험 = `NextTarget`" via `Router.SubmitRaw`, INTERFACE_CONTRACTS.md:4336); `SubmitRaw` ④ and `Execute` (4042, 4119); 3h (4116).
+- **Problem:** `Execute` handles only Skill1..3, Focus and Resume, and sends everything else to `InputMapper.Resolve`, which returns null for `NextTarget`. So at the input-ready point the tag does nothing. During playback it is buffered, which contradicts 3h ("명령·버퍼가 아니라 즉시"). 067 cannot fix this because `Scripts/Gameplay/` is outside its scope.
+- **Fix (059):** in `SubmitRaw`, after ①-③, handle `NextTarget` the 3h way (`Target.Next` + LookAt rule), never buffered.
+
+**N-3 (medium) Tag and zoom ACs are assigned to 059, which cannot build them**
+- **Location:** IC-21m 059 row ("F-028 AC 전부"); IC-21g camera tests ("059 = P-57 AC-02 (위험 태그 클릭 …)", INTERFACE_CONTRACTS.md:4269).
+- **Problem:** Tags are built in 067, and zoom → Z in 068. F-028 AC-22 ("태그가 보임"), AC-23 ("계단 태그 클릭 → 내려감") and AC-26, and P-57 AC-02, need them.
+- **Fix:**
+  - 059 asserts the underlying state (`Router.Target`, `Resume.Pending`, `Notices`, `CameraRig.Looking` through the Tab key) and the board marker.
+  - Move tag visibility and tag clicks in F-028 AC-21..23/26 and P-57 AC-01..05 to 067.
+  - Move the zoom-step-3 half of P-57 AC-02 to 068.
+
+**N-5 (low) No owner for drawing the new `UiItem` fields**
+- **Location:** INTERFACE_CONTRACTS.md:4290-4300.
+- **Problem:** 058 adds the new fields, but `UiRoot` is marked "067이 바꿈". 060 and 062 need outline, alpha and colour drawing before 067.
+- **Fix:** state that 058 implements the `UiRoot.OnGUI` drawing and the `HitTest` skip for `ClickThrough` together with the fields. Also state that `ScreenFlash` (700) and `FloatingWordLayer` (150) emit no hit-testable items.
+
+**N-6 (low) Stale step letter**
+- **Location:** INTERFACE_CONTRACTS.md:4112 (3e).
+- **Fix:** "g로 내려가 버퍼" should read "i".
+
+**N-7 (low) AD-71 contradicts AD-81**
+- **Location:** ARCHITECTURE.md:463 (AD-71).
+- **Problem:** AD-71 still says "058이 Core 없이 끝남" and "Core 변경 없이 058을 끝낼 수 있음", which AD-81 contradicts.
+- **Fix:** reword: `StepAlerts` adds no Core API, and 058 owns the AD-81 Core surface.
+
+**N-8 (low) Gaps in the notice and resume rules**
+- **Problem:**
+  1. `Notices.Clear()` is only in `Execute`. The `WindowContext.Submit` path (an item used from the bag) can leave a stale stairs or reject line.
+  2. 3d does not say which "issued"/"autoCommand" `OnSubmitted`/`ResumeSlot.OnResult` receive on `StopAuto`.
+- **Fix:**
+  1. Clear inside `OnSubmitted` before `Show`.
+  2. Pass the running auto command, so an Interrupted stop stores it (F-028 AC-23(a)).
+
+**N-9 (low, next tidy)**
+- `RunPendingPress` (step 1) reads `Fader.Alpha` before `Fader.Tick` (step 2), so the P-01 AC-04 threshold is judged one frame late. Name this in the test.
+- "FadeIn drops the previous track immediately" is an architect choice that P-26 does not state. It does not conflict with the current P-26 rows and can go to the design tidy.
+
+### Checklist (round 2)
+1. Spec/AC: met. Every P-xx has an owner, module and interface. The remaining items are wording, ordering and test-assignment gaps that have concrete fixes.
+2. Conventions: OK. Core is engine-free; the AD-81 Core surface is limited and deterministic.
+3. Boundaries: §14.5 has no overlaps. N-2 must land in 059 because of 067's scope.
+4. Invalid states: R-4r and N-1 (gate order).
+5. Performance: R-23 is resolved (prewarm and budget).
+6. Duplication: none new (Targeting.Wilds is reused, and CameraRig is shared by 059 and 068).
+7. Breakage: R-22r (InfoTests) and N-1 (keys for the title Settings window). Both are listed for 058.
+8. Tests: IC-21m is present. N-3 moves some ACs to 067/068.
+9. Guessing: with the fixes above copied into the task files, 058-070 can be implemented without guessing.
+
+---
+
+## Round 1
+
+
 **Result: CHANGES_REQUESTED**
 
 Base `4adaeb8`, head `80a53b7`. Diff: Docs/tech (ARCHITECTURE +219, CODING_CONVENTION +20, DATA_STRUCTURE +107, INTERFACE_CONTRACTS +684) and the task file.

@@ -20,14 +20,15 @@
     "Contract sync 12 written (IC-19/20/21, DS-21/33/34, ARCH §14.5/§15, AD-70..80). Recommended file_scope table for 058-070 in ARCHITECTURE §14.5 (deps: 060 += 059, 069 += 063).",
     "review: CHANGES_REQUESTED (R-1..R-23, W-1..W-10) - see Reports/review/SPIRITDEPTHS-057.md; merge main (071) before fixing",
     "Fix round 1: review CHANGES_REQUESTED R-1..R-23 + warnings (Reports/review/SPIRITDEPTHS-057.md); 071 final merged into this worktree (P-50 U formula, P-22 banner FinishAll + skipped-clip base time, P-60 log wrap, 27-char reject lines) — absorb them.",
-    "fix round 1: R-1..R-23, W-1..W-10 and 071 absorbed; final 14.5 table in ARCHITECTURE"
+    "fix round 1: R-1..R-23, W-1..W-10 and 071 absorbed; final 14.5 table in ARCHITECTURE",
+    "review round 2: APPROVED_WITH_WARNINGS - carry R-4r/R-22r/N-1 into 058, N-2/N-3 into 059 (tag/zoom parts to 067/068); low N-5..N-9 for next tidy (Reports/review/SPIRITDEPTHS-057.md)"
   ],
   "priority": "high",
   "result": {
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-057",
   "title": "계약 동기화 12: 연출 레이어 아키텍처(Fx·트윈·이벤트 재생·사운드·아트 스키마·픽셀 UI)",
   "verification": [

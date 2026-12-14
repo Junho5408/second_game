@@ -1,60 +1,486 @@
 {
   "version": 1,
   "sounds": [
-    {"id": "sfx_move", "volume": 0.25, "layers": [
-      {"wave": "triangle", "freq": [330, 260], "start": 0.0, "length": 0.05, "attack": 0.003, "release": 0.04, "gain": 0.5},
-      {"wave": "noise", "start": 0.0, "length": 0.02, "attack": 0.001, "release": 0.015, "gain": 0.15}
+    {"id": "sfx_step", "volume": 0.3, "pitch": [0.95, 1.06], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.18, "attack": 0.001, "release": 0.08, "gain": 0.727, "decay": 0.05, "lowpass": 900.0},
+      {"wave": "sine", "freq": [140.0, 90.0], "start": 0.0, "length": 0.13, "attack": 0.002, "release": 0.05, "gain": 0.606, "decay": 0.045}
     ]},
-    {"id": "sfx_hit", "volume": 0.6, "layers": [
-      {"wave": "noise", "start": 0.0, "length": 0.06, "attack": 0.002, "release": 0.05, "gain": 0.5},
-      {"wave": "square", "duty": 0.25, "freq": [220, 110], "start": 0.0, "length": 0.1, "attack": 0.002, "release": 0.08, "gain": 0.6}
+    {"id": "sfx_step_grass", "volume": 0.28, "pitch": [0.95, 1.08], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.08, "attack": 0.004, "release": 0.04, "gain": 1.0, "decay": 0.025, "lowpass": 5200.0},
+      {"wave": "noise", "start": 0.06, "length": 0.14, "attack": 0.004, "release": 0.07, "gain": 0.941, "decay": 0.03, "lowpass": 4200.0}
     ]},
-    {"id": "sfx_hit_strong", "volume": 0.62, "layers": [
-      {"wave": "noise", "start": 0.0, "length": 0.09, "attack": 0.002, "release": 0.07, "gain": 0.6},
-      {"wave": "square", "duty": 0.25, "freq": [330, 80], "start": 0.0, "length": 0.18, "attack": 0.002, "release": 0.14, "gain": 0.6},
-      {"wave": "square", "duty": 0.5, "freq": [990, 660], "start": 0.0, "length": 0.06, "attack": 0.002, "release": 0.04, "gain": 0.3}
+    {"id": "sfx_step_trample", "volume": 0.32, "pitch": [0.92, 1.05], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.16, "attack": 0.004, "release": 0.07, "gain": 0.651, "decay": 0.05, "lowpass": 4500.0},
+      {"wave": "noise", "start": 0.08, "length": 0.18, "attack": 0.006, "release": 0.09, "gain": 0.512, "decay": 0.05, "lowpass": 3200.0},
+      {"wave": "sine", "freq": [125.0, 80.0], "start": 0.0, "length": 0.1, "attack": 0.002, "release": 0.04, "gain": 0.372, "decay": 0.03},
+      {"wave": "square", "freq": [2400.0, 2000.0], "duty": 0.3, "start": 0.1, "length": 0.04, "attack": 0.001, "release": 0.015, "gain": 0.186, "decay": 0.01}
     ]},
-    {"id": "sfx_miss", "volume": 0.4, "layers": [
-      {"wave": "noise", "start": 0.0, "length": 0.14, "attack": 0.03, "release": 0.1, "gain": 0.35},
-      {"wave": "sine", "freq": [900, 400], "start": 0.0, "length": 0.12, "attack": 0.01, "release": 0.08, "gain": 0.25}
+    {"id": "sfx_step_water", "volume": 0.32, "pitch": [0.85, 1.2], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.13, "attack": 0.002, "release": 0.06, "gain": 0.958, "decay": 0.04, "lowpass": 3000.0},
+      {"wave": "sine", "freq": [300.0, 700.0], "start": 0.02, "length": 0.16, "attack": 0.005, "release": 0.06, "gain": 0.563, "decay": 0.07},
+      {"wave": "sine", "freq": [1200.0, 1600.0], "start": 0.15, "length": 0.1, "attack": 0.003, "release": 0.05, "gain": 0.203, "decay": 0.025}
     ]},
-    {"id": "sfx_reject", "volume": 0.4, "layers": [
-      {"wave": "square", "duty": 0.5, "freq": [150, 150], "start": 0.0, "length": 0.07, "attack": 0.002, "release": 0.02, "gain": 0.4},
-      {"wave": "square", "duty": 0.5, "freq": [120, 120], "start": 0.1, "length": 0.09, "attack": 0.002, "release": 0.03, "gain": 0.4}
+    {"id": "sfx_step_ash", "volume": 0.26, "pitch": [0.92, 1.06], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.2, "attack": 0.003, "release": 0.09, "gain": 1.0, "decay": 0.07, "lowpass": 1800.0},
+      {"wave": "square", "freq": [1800.0, 1800.0], "duty": 0.4, "start": 0.02, "length": 0.02, "attack": 0.001, "release": 0.01, "gain": 0.404, "decay": 0.01},
+      {"wave": "square", "freq": [2200.0, 2200.0], "duty": 0.4, "start": 0.07, "length": 0.02, "attack": 0.001, "release": 0.01, "gain": 0.353, "decay": 0.01},
+      {"wave": "square", "freq": [1600.0, 1600.0], "duty": 0.4, "start": 0.12, "length": 0.02, "attack": 0.001, "release": 0.01, "gain": 0.303, "decay": 0.01}
     ]},
-    {"id": "sfx_level_up", "volume": 0.5, "layers": [
-      {"wave": "square", "duty": 0.25, "freq": [523.25, 523.25], "start": 0.0, "length": 0.08, "attack": 0.003, "release": 0.04, "gain": 0.45},
-      {"wave": "square", "duty": 0.25, "freq": [659.25, 659.25], "start": 0.08, "length": 0.08, "attack": 0.003, "release": 0.04, "gain": 0.45},
-      {"wave": "square", "duty": 0.25, "freq": [783.99, 783.99], "start": 0.16, "length": 0.08, "attack": 0.003, "release": 0.04, "gain": 0.45},
-      {"wave": "square", "duty": 0.25, "freq": [1046.5, 1046.5], "start": 0.24, "length": 0.2, "attack": 0.003, "release": 0.04, "gain": 0.45},
-      {"wave": "triangle", "freq": [261.63, 261.63], "start": 0.0, "length": 0.44, "attack": 0.01, "release": 0.1, "gain": 0.3}
+    {"id": "sfx_swap", "volume": 0.26, "pitch": [0.95, 1.05], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.12, "attack": 0.05, "release": 0.06, "gain": 0.898, "lowpass": 2500.0},
+      {"wave": "triangle", "freq": [880.0, 880.0], "start": 0.08, "length": 0.07, "attack": 0.002, "release": 0.03, "gain": 0.735, "decay": 0.03},
+      {"wave": "triangle", "freq": [1174.66, 1174.66], "start": 0.13, "length": 0.07, "attack": 0.002, "release": 0.04, "gain": 0.735, "decay": 0.035}
     ]},
-    {"id": "sfx_evolve", "volume": 0.5, "layers": [
-      {"wave": "triangle", "freq": [220, 880], "start": 0.0, "length": 0.9, "attack": 0.05, "release": 0.1, "gain": 0.5},
-      {"wave": "noise", "start": 0.0, "length": 0.9, "attack": 0.5, "release": 0.3, "gain": 0.08},
-      {"wave": "square", "duty": 0.125, "freq": [1046.5, 1046.5], "start": 0.9, "length": 0.08, "attack": 0.003, "release": 0.04, "gain": 0.45},
-      {"wave": "square", "duty": 0.125, "freq": [1318.51, 1318.51], "start": 1.0, "length": 0.08, "attack": 0.003, "release": 0.04, "gain": 0.45},
-      {"wave": "square", "duty": 0.125, "freq": [1567.98, 1567.98], "start": 1.1, "length": 0.25, "attack": 0.003, "release": 0.04, "gain": 0.45}
+    {"id": "sfx_swing", "volume": 0.18, "pitch": [0.9, 1.15], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.07, "attack": 0.03, "release": 0.04, "gain": 0.639, "lowpass": 5000.0},
+      {"wave": "noise", "start": 0.04, "length": 0.1, "attack": 0.02, "release": 0.07, "gain": 0.959, "decay": 0.06, "lowpass": 1500.0},
+      {"wave": "sine", "freq": [520.0, 220.0], "start": 0.0, "length": 0.12, "attack": 0.03, "release": 0.06, "gain": 0.213}
     ]},
-    {"id": "sfx_recruit_ok", "volume": 0.45, "layers": [
-      {"wave": "square", "duty": 0.5, "freq": [783.99, 783.99], "start": 0.0, "length": 0.1, "attack": 0.003, "release": 0.04, "gain": 0.45},
-      {"wave": "square", "duty": 0.5, "freq": [1046.5, 1046.5], "start": 0.1, "length": 0.22, "attack": 0.003, "release": 0.04, "gain": 0.45},
-      {"wave": "triangle", "freq": [523.25, 523.25], "start": 0.1, "length": 0.22, "attack": 0.003, "release": 0.06, "gain": 0.3}
+    {"id": "sfx_hit", "volume": 0.55, "pitch": [0.87, 1.15], "echo": {"delay": 0.08, "taps": 1, "feedback": 0.25}, "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.12, "attack": 0.001, "release": 0.05, "gain": 0.477, "decay": 0.03, "lowpass": 3500.0},
+      {"wave": "sine", "freq": [180.0, 70.0], "start": 0.0, "length": 0.22, "attack": 0.002, "release": 0.06, "gain": 0.587, "decay": 0.06}
     ]},
-    {"id": "sfx_recruit_fail", "volume": 0.4, "layers": [
-      {"wave": "square", "duty": 0.5, "freq": [329.63, 329.63], "start": 0.0, "length": 0.12, "attack": 0.003, "release": 0.04, "gain": 0.45},
-      {"wave": "square", "duty": 0.5, "freq": [261.63, 247.0], "start": 0.14, "length": 0.2, "attack": 0.003, "release": 0.04, "gain": 0.45}
+    {"id": "sfx_hit_strong", "volume": 0.65, "pitch": [0.92, 1.08], "echo": {"delay": 0.08, "taps": 1, "feedback": 0.25}, "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.16, "attack": 0.001, "release": 0.06, "gain": 0.456, "decay": 0.045, "lowpass": 3000.0},
+      {"wave": "sine", "freq": [150.0, 55.0], "start": 0.0, "length": 0.3, "attack": 0.002, "release": 0.08, "gain": 0.561, "decay": 0.09},
+      {"wave": "sine", "freq": [1567.98, 1567.98], "start": 0.03, "length": 0.22, "attack": 0.002, "release": 0.06, "gain": 0.14, "decay": 0.07},
+      {"wave": "sine", "freq": [2093.0, 2093.0], "start": 0.09, "length": 0.25, "attack": 0.002, "release": 0.07, "gain": 0.126, "decay": 0.08}
     ]},
-    {"id": "sfx_item", "volume": 0.35, "layers": [
-      {"wave": "square", "duty": 0.25, "freq": [880.0, 880.0], "start": 0.0, "length": 0.05, "attack": 0.003, "release": 0.025, "gain": 0.45},
-      {"wave": "square", "duty": 0.25, "freq": [1318.51, 1318.51], "start": 0.05, "length": 0.09, "attack": 0.003, "release": 0.04, "gain": 0.45}
+    {"id": "sfx_hit_weak", "volume": 0.4, "pitch": [0.9, 1.1], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.1, "attack": 0.002, "release": 0.05, "gain": 0.673, "decay": 0.03, "lowpass": 900.0},
+      {"wave": "sine", "freq": [200.0, 120.0], "start": 0.0, "length": 0.24, "attack": 0.003, "release": 0.08, "gain": 0.523, "decay": 0.05, "lowpass": 600.0}
     ]},
-    {"id": "sfx_stairs", "volume": 0.45, "layers": [
-      {"wave": "triangle", "freq": [523.25, 523.25], "start": 0.0, "length": 0.09, "attack": 0.003, "release": 0.04, "gain": 0.5},
-      {"wave": "triangle", "freq": [440.0, 440.0], "start": 0.1, "length": 0.09, "attack": 0.003, "release": 0.04, "gain": 0.5},
-      {"wave": "triangle", "freq": [349.23, 349.23], "start": 0.2, "length": 0.09, "attack": 0.003, "release": 0.04, "gain": 0.5},
-      {"wave": "triangle", "freq": [261.63, 261.63], "start": 0.3, "length": 0.2, "attack": 0.003, "release": 0.04, "gain": 0.5},
-      {"wave": "noise", "start": 0.0, "length": 0.5, "attack": 0.1, "release": 0.3, "gain": 0.1}
+    {"id": "sfx_block", "volume": 0.4, "pitch": [0.95, 1.1], "layers": [
+      {"wave": "square", "freq": [1200.0, 1200.0], "duty": 0.5, "start": 0.0, "length": 0.2, "attack": 0.001, "release": 0.06, "gain": 0.579, "decay": 0.05, "lowpass": 4000.0},
+      {"wave": "sine", "freq": [2400.0, 2400.0], "start": 0.0, "length": 0.12, "attack": 0.001, "release": 0.04, "gain": 0.248, "decay": 0.03}
+    ]},
+    {"id": "sfx_miss", "volume": 0.38, "pitch": [0.95, 1.1], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.22, "attack": 0.04, "release": 0.12, "gain": 0.757, "lowpass": 2500.0},
+      {"wave": "sine", "freq": [900.0, 400.0], "start": 0.0, "length": 0.32, "attack": 0.02, "release": 0.12, "gain": 0.378, "decay": 0.15}
+    ]},
+    {"id": "sfx_cast_fire", "volume": 0.45, "pitch": [0.95, 1.05], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.26, "attack": 0.12, "release": 0.1, "gain": 0.797, "lowpass": 1200.0},
+      {"wave": "noise", "start": 0.1, "length": 0.3, "attack": 0.15, "release": 0.14, "gain": 0.512, "lowpass": 4500.0},
+      {"wave": "saw", "freq": [90.0, 115.0], "start": 0.0, "length": 0.4, "attack": 0.05, "release": 0.15, "gain": 0.455, "decay": 0.3, "lowpass": 600.0}
+    ]},
+    {"id": "sfx_cast_water", "volume": 0.45, "pitch": [0.95, 1.05], "layers": [
+      {"wave": "sine", "freq": [400.0, 640.0], "start": 0.0, "length": 0.07, "attack": 0.003, "release": 0.03, "gain": 0.8, "decay": 0.025},
+      {"wave": "sine", "freq": [520.0, 830.0], "start": 0.08, "length": 0.07, "attack": 0.003, "release": 0.03, "gain": 0.8, "decay": 0.025},
+      {"wave": "sine", "freq": [640.0, 1020.0], "start": 0.16, "length": 0.08, "attack": 0.003, "release": 0.03, "gain": 0.8, "decay": 0.025},
+      {"wave": "sine", "freq": [800.0, 1280.0], "start": 0.26, "length": 0.14, "attack": 0.003, "release": 0.06, "gain": 0.8, "decay": 0.04}
+    ]},
+    {"id": "sfx_cast_ice", "volume": 0.42, "pitch": [0.97, 1.03], "echo": {"delay": 0.07, "taps": 2, "feedback": 0.35}, "layers": [
+      {"wave": "triangle", "freq": [1318.51, 1318.51], "start": 0.0, "length": 0.12, "attack": 0.002, "release": 0.04, "gain": 0.615, "decay": 0.05},
+      {"wave": "triangle", "freq": [1661.22, 1661.22], "start": 0.05, "length": 0.12, "attack": 0.002, "release": 0.04, "gain": 0.615, "decay": 0.05},
+      {"wave": "triangle", "freq": [1975.53, 1975.53], "start": 0.1, "length": 0.12, "attack": 0.002, "release": 0.04, "gain": 0.615, "decay": 0.05},
+      {"wave": "triangle", "freq": [2637.02, 2637.02], "start": 0.15, "length": 0.16, "attack": 0.002, "release": 0.06, "gain": 0.615, "decay": 0.06}
+    ]},
+    {"id": "sfx_cast_earth", "volume": 0.5, "pitch": [0.92, 1.05], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.45, "attack": 0.04, "release": 0.2, "gain": 0.919, "decay": 0.2, "lowpass": 400.0},
+      {"wave": "sine", "freq": [60.0, 60.0], "start": 0.0, "length": 0.45, "attack": 0.02, "release": 0.15, "gain": 0.368},
+      {"wave": "sine", "freq": [64.0, 64.0], "start": 0.0, "length": 0.45, "attack": 0.02, "release": 0.15, "gain": 0.322}
+    ]},
+    {"id": "sfx_cast_electric", "volume": 0.42, "pitch": [0.95, 1.08], "layers": [
+      {"wave": "square", "freq": [880.0, 1050.0], "duty": 0.3, "start": 0.0, "length": 0.05, "attack": 0.002, "release": 0.004, "gain": 0.27, "lowpass": 3500.0},
+      {"wave": "square", "freq": [1050.0, 880.0], "duty": 0.3, "start": 0.05, "length": 0.05, "attack": 0.002, "release": 0.004, "gain": 0.27, "lowpass": 3500.0},
+      {"wave": "square", "freq": [880.0, 1100.0], "duty": 0.3, "start": 0.1, "length": 0.05, "attack": 0.002, "release": 0.004, "gain": 0.27, "lowpass": 3500.0},
+      {"wave": "square", "freq": [1100.0, 900.0], "duty": 0.3, "start": 0.15, "length": 0.05, "attack": 0.002, "release": 0.004, "gain": 0.27, "lowpass": 3500.0},
+      {"wave": "square", "freq": [900.0, 1150.0], "duty": 0.3, "start": 0.2, "length": 0.05, "attack": 0.002, "release": 0.004, "gain": 0.245, "lowpass": 3500.0},
+      {"wave": "square", "freq": [1150.0, 700.0], "duty": 0.3, "start": 0.25, "length": 0.1, "attack": 0.002, "release": 0.05, "gain": 0.245, "decay": 0.04, "lowpass": 3500.0},
+      {"wave": "noise", "start": 0.02, "length": 0.02, "attack": 0.001, "release": 0.01, "gain": 0.552, "decay": 0.01},
+      {"wave": "noise", "start": 0.09, "length": 0.02, "attack": 0.001, "release": 0.01, "gain": 0.491, "decay": 0.01},
+      {"wave": "noise", "start": 0.17, "length": 0.02, "attack": 0.001, "release": 0.01, "gain": 0.552, "decay": 0.01},
+      {"wave": "noise", "start": 0.24, "length": 0.02, "attack": 0.001, "release": 0.01, "gain": 0.43, "decay": 0.01}
+    ]},
+    {"id": "sfx_heal", "volume": 0.42, "pitch": [0.98, 1.04], "echo": {"delay": 0.09, "taps": 2, "feedback": 0.3}, "layers": [
+      {"wave": "sine", "freq": [1046.5, 1046.5], "start": 0.0, "length": 0.26, "attack": 0.003, "release": 0.08, "gain": 0.5, "decay": 0.1},
+      {"wave": "sine", "freq": [1318.51, 1318.51], "start": 0.08, "length": 0.26, "attack": 0.003, "release": 0.08, "gain": 0.471, "decay": 0.1},
+      {"wave": "sine", "freq": [1567.98, 1567.98], "start": 0.16, "length": 0.26, "attack": 0.003, "release": 0.1, "gain": 0.471, "decay": 0.12},
+      {"wave": "triangle", "freq": [523.25, 523.25], "start": 0.0, "length": 0.4, "attack": 0.02, "release": 0.15, "gain": 0.171, "decay": 0.2}
+    ]},
+    {"id": "sfx_dot", "volume": 0.28, "pitch": [0.9, 1.1], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.18, "attack": 0.01, "release": 0.07, "gain": 0.762, "decay": 0.05, "lowpass": 6000.0},
+      {"wave": "sine", "freq": [1400.0, 900.0], "start": 0.0, "length": 0.08, "attack": 0.002, "release": 0.03, "gain": 0.152, "decay": 0.02}
+    ]},
+    {"id": "sfx_hurt_warn", "volume": 1.0, "layers": [
+      {"wave": "sine", "freq": [90.0, 50.0], "start": 0.0, "length": 0.18, "attack": 0.002, "release": 0.06, "gain": 0.55, "decay": 0.05},
+      {"wave": "noise", "start": 0.0, "length": 0.08, "attack": 0.002, "release": 0.04, "gain": 0.4, "decay": 0.02, "lowpass": 500.0},
+      {"wave": "triangle", "freq": [246.94, 246.94], "start": 0.0, "length": 0.18, "attack": 0.005, "release": 0.06, "gain": 0.3, "decay": 0.1},
+      {"wave": "triangle", "freq": [196.0, 196.0], "start": 0.14, "length": 0.46, "attack": 0.005, "release": 0.18, "gain": 0.3, "decay": 0.18}
+    ]},
+    {"id": "sfx_hurt_critical", "volume": 1.0, "layers": [
+      {"wave": "sine", "freq": [95.0, 45.0], "start": 0.0, "length": 0.2, "attack": 0.002, "release": 0.07, "gain": 0.6, "decay": 0.06},
+      {"wave": "noise", "start": 0.0, "length": 0.08, "attack": 0.002, "release": 0.04, "gain": 0.4, "decay": 0.02, "lowpass": 450.0},
+      {"wave": "sine", "freq": [95.0, 45.0], "start": 0.22, "length": 0.22, "attack": 0.002, "release": 0.08, "gain": 0.6, "decay": 0.06},
+      {"wave": "noise", "start": 0.22, "length": 0.08, "attack": 0.002, "release": 0.04, "gain": 0.4, "decay": 0.02, "lowpass": 450.0},
+      {"wave": "triangle", "freq": [330.0, 140.0], "start": 0.3, "length": 0.6, "attack": 0.02, "release": 0.2, "gain": 0.32, "decay": 0.3}
+    ]},
+    {"id": "sfx_faint", "volume": 0.45, "pitch": [0.95, 1.1], "layers": [
+      {"wave": "sine", "freq": [600.0, 200.0], "start": 0.0, "length": 0.55, "attack": 0.02, "release": 0.2, "gain": 0.736, "decay": 0.4},
+      {"wave": "triangle", "freq": [1200.0, 400.0], "start": 0.0, "length": 0.3, "attack": 0.02, "release": 0.12, "gain": 0.098, "decay": 0.12},
+      {"wave": "noise", "start": 0.3, "length": 0.4, "attack": 0.1, "release": 0.25, "gain": 0.172, "decay": 0.15, "lowpass": 7000.0},
+      {"wave": "sine", "freq": [1800.0, 1800.0], "start": 0.4, "length": 0.12, "attack": 0.002, "release": 0.05, "gain": 0.123, "decay": 0.03},
+      {"wave": "sine", "freq": [2200.0, 2200.0], "start": 0.52, "length": 0.12, "attack": 0.002, "release": 0.05, "gain": 0.098, "decay": 0.03}
+    ]},
+    {"id": "sfx_status_burn", "volume": 0.4, "pitch": [0.95, 1.05], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.12, "attack": 0.002, "release": 0.05, "gain": 0.698, "decay": 0.04, "lowpass": 7000.0},
+      {"wave": "noise", "start": 0.06, "length": 0.34, "attack": 0.1, "release": 0.2, "gain": 0.889, "lowpass": 1500.0},
+      {"wave": "saw", "freq": [140.0, 180.0], "start": 0.06, "length": 0.3, "attack": 0.06, "release": 0.15, "gain": 0.254, "lowpass": 700.0}
+    ]},
+    {"id": "sfx_status_ice", "volume": 0.4, "pitch": [0.97, 1.03], "echo": {"delay": 0.07, "taps": 2, "feedback": 0.35}, "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.04, "attack": 0.001, "release": 0.02, "gain": 0.3, "decay": 0.01},
+      {"wave": "sine", "freq": [3135.96, 3135.96], "start": 0.0, "length": 0.2, "attack": 0.001, "release": 0.06, "gain": 0.38, "decay": 0.06},
+      {"wave": "sine", "freq": [2093.0, 2093.0], "start": 0.0, "length": 0.31, "attack": 0.001, "release": 0.1, "gain": 0.25, "decay": 0.08}
+    ]},
+    {"id": "sfx_status_soak", "volume": 0.36, "pitch": [0.95, 1.05], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.14, "attack": 0.002, "release": 0.06, "gain": 1.0, "decay": 0.04, "lowpass": 2500.0},
+      {"wave": "sine", "freq": [250.0, 550.0], "start": 0.02, "length": 0.14, "attack": 0.004, "release": 0.05, "gain": 0.537, "decay": 0.05},
+      {"wave": "noise", "start": 0.12, "length": 0.23, "attack": 0.003, "release": 0.1, "gain": 0.537, "decay": 0.06, "lowpass": 1500.0},
+      {"wave": "sine", "freq": [400.0, 700.0], "start": 0.14, "length": 0.1, "attack": 0.003, "release": 0.04, "gain": 0.239, "decay": 0.03}
+    ]},
+    {"id": "sfx_status_sleep", "volume": 0.36, "echo": {"delay": 0.1, "taps": 2, "feedback": 0.3}, "layers": [
+      {"wave": "triangle", "freq": [659.26, 659.26], "start": 0.0, "length": 0.28, "attack": 0.03, "release": 0.1, "gain": 0.635, "decay": 0.25},
+      {"wave": "triangle", "freq": [523.25, 510.0], "start": 0.22, "length": 0.28, "attack": 0.03, "release": 0.12, "gain": 0.635, "decay": 0.25}
+    ]},
+    {"id": "sfx_status_bad", "volume": 0.38, "pitch": [0.95, 1.05], "layers": [
+      {"wave": "triangle", "freq": [700.0, 600.0], "start": 0.0, "length": 0.08, "attack": 0.004, "release": 0.006, "gain": 0.878, "lowpass": 2500.0},
+      {"wave": "triangle", "freq": [600.0, 650.0], "start": 0.08, "length": 0.08, "attack": 0.004, "release": 0.006, "gain": 0.878, "lowpass": 2500.0},
+      {"wave": "triangle", "freq": [650.0, 520.0], "start": 0.16, "length": 0.08, "attack": 0.004, "release": 0.006, "gain": 0.878, "lowpass": 2500.0},
+      {"wave": "triangle", "freq": [520.0, 570.0], "start": 0.24, "length": 0.08, "attack": 0.004, "release": 0.006, "gain": 0.834, "lowpass": 2500.0},
+      {"wave": "triangle", "freq": [570.0, 420.0], "start": 0.32, "length": 0.08, "attack": 0.004, "release": 0.05, "gain": 0.79, "decay": 0.05, "lowpass": 2500.0}
+    ]},
+    {"id": "sfx_status_good", "volume": 0.38, "pitch": [0.97, 1.04], "layers": [
+      {"wave": "sine", "freq": [600.0, 700.0], "start": 0.0, "length": 0.07, "attack": 0.004, "release": 0.006, "gain": 0.762},
+      {"wave": "sine", "freq": [700.0, 650.0], "start": 0.07, "length": 0.07, "attack": 0.004, "release": 0.006, "gain": 0.762},
+      {"wave": "sine", "freq": [650.0, 800.0], "start": 0.14, "length": 0.07, "attack": 0.004, "release": 0.006, "gain": 0.762},
+      {"wave": "sine", "freq": [800.0, 750.0], "start": 0.21, "length": 0.07, "attack": 0.004, "release": 0.006, "gain": 0.762},
+      {"wave": "sine", "freq": [750.0, 950.0], "start": 0.28, "length": 0.08, "attack": 0.004, "release": 0.04, "gain": 0.762, "decay": 0.05},
+      {"wave": "sine", "freq": [1900.0, 1900.0], "start": 0.3, "length": 0.15, "attack": 0.002, "release": 0.06, "gain": 0.286, "decay": 0.04}
+    ]},
+    {"id": "sfx_resist", "volume": 0.32, "pitch": [0.95, 1.05], "layers": [
+      {"wave": "triangle", "freq": [400.0, 300.0], "start": 0.0, "length": 0.16, "attack": 0.002, "release": 0.05, "gain": 0.788, "decay": 0.03, "lowpass": 1200.0},
+      {"wave": "noise", "start": 0.0, "length": 0.05, "attack": 0.001, "release": 0.02, "gain": 0.364, "decay": 0.01, "lowpass": 1500.0}
+    ]},
+    {"id": "sfx_status_off", "volume": 0.25, "pitch": [0.97, 1.04], "layers": [
+      {"wave": "sine", "freq": [520.0, 780.0], "start": 0.0, "length": 0.22, "attack": 0.003, "release": 0.08, "gain": 0.8, "decay": 0.07}
+    ]},
+    {"id": "sfx_level_up", "volume": 0.5, "echo": {"delay": 0.1, "taps": 2, "feedback": 0.3}, "layers": [
+      {"wave": "triangle", "freq": [261.63, 261.63], "start": 0.0, "length": 0.36, "attack": 0.01, "release": 0.1, "gain": 0.258, "decay": 0.3},
+      {"wave": "triangle", "freq": [523.25, 523.25], "start": 0.0, "length": 0.14, "attack": 0.003, "release": 0.05, "gain": 0.552, "decay": 0.08},
+      {"wave": "triangle", "freq": [659.26, 659.26], "start": 0.09, "length": 0.14, "attack": 0.003, "release": 0.05, "gain": 0.552, "decay": 0.08},
+      {"wave": "triangle", "freq": [783.99, 783.99], "start": 0.18, "length": 0.14, "attack": 0.003, "release": 0.05, "gain": 0.552, "decay": 0.08},
+      {"wave": "triangle", "freq": [1046.5, 1046.5], "start": 0.27, "length": 0.16, "attack": 0.003, "release": 0.06, "gain": 0.552, "decay": 0.09},
+      {"wave": "sine", "freq": [1318.51, 1318.51], "start": 0.36, "length": 0.64, "attack": 0.005, "release": 0.25, "gain": 0.295, "decay": 0.3},
+      {"wave": "sine", "freq": [1567.98, 1567.98], "start": 0.36, "length": 0.64, "attack": 0.005, "release": 0.25, "gain": 0.258, "decay": 0.3},
+      {"wave": "sine", "freq": [2093.0, 2093.0], "start": 0.36, "length": 0.64, "attack": 0.005, "release": 0.25, "gain": 0.221, "decay": 0.25}
+    ]},
+    {"id": "sfx_evolve", "volume": 0.55, "layers": [
+      {"wave": "triangle", "freq": [220.0, 880.0], "start": 0.0, "length": 0.9, "attack": 0.1, "release": 0.05, "gain": 0.377},
+      {"wave": "sine", "freq": [330.0, 1320.0], "start": 0.0, "length": 0.9, "attack": 0.1, "release": 0.05, "gain": 0.16},
+      {"wave": "noise", "start": 0.0, "length": 0.9, "attack": 0.6, "release": 0.1, "gain": 0.114, "lowpass": 6000.0},
+      {"wave": "sine", "freq": [2093.0, 2093.0], "start": 0.3, "length": 0.08, "attack": 0.002, "release": 0.03, "gain": 0.114, "decay": 0.03},
+      {"wave": "sine", "freq": [2637.02, 2637.02], "start": 0.5, "length": 0.08, "attack": 0.002, "release": 0.03, "gain": 0.114, "decay": 0.03},
+      {"wave": "sine", "freq": [3135.96, 3135.96], "start": 0.7, "length": 0.08, "attack": 0.002, "release": 0.03, "gain": 0.114, "decay": 0.03},
+      {"wave": "sine", "freq": [1046.5, 1046.5], "start": 0.9, "length": 1.1, "attack": 0.002, "release": 0.3, "gain": 0.251, "decay": 0.45},
+      {"wave": "sine", "freq": [1318.51, 1318.51], "start": 0.9, "length": 1.1, "attack": 0.002, "release": 0.3, "gain": 0.229, "decay": 0.45},
+      {"wave": "sine", "freq": [1567.98, 1567.98], "start": 0.9, "length": 1.1, "attack": 0.002, "release": 0.3, "gain": 0.206, "decay": 0.45},
+      {"wave": "sine", "freq": [2888.0, 2888.0], "start": 0.9, "length": 0.5, "attack": 0.002, "release": 0.15, "gain": 0.091, "decay": 0.15},
+      {"wave": "sine", "freq": [261.63, 261.63], "start": 0.9, "length": 1.1, "attack": 0.004, "release": 0.4, "gain": 0.286, "decay": 0.6}
+    ]},
+    {"id": "sfx_learn", "volume": 0.4, "layers": [
+      {"wave": "sine", "freq": [783.99, 783.99], "start": 0.0, "length": 0.3, "attack": 0.003, "release": 0.1, "gain": 0.623, "decay": 0.12},
+      {"wave": "sine", "freq": [1567.98, 1567.98], "start": 0.0, "length": 0.15, "attack": 0.003, "release": 0.05, "gain": 0.156, "decay": 0.06},
+      {"wave": "sine", "freq": [1046.5, 1046.5], "start": 0.14, "length": 0.46, "attack": 0.003, "release": 0.15, "gain": 0.623, "decay": 0.18}
+    ]},
+    {"id": "sfx_recruit_ok", "volume": 0.48, "echo": {"delay": 0.1, "taps": 2, "feedback": 0.3}, "layers": [
+      {"wave": "triangle", "freq": [783.99, 783.99], "start": 0.0, "length": 0.25, "attack": 0.003, "release": 0.08, "gain": 0.557, "decay": 0.12},
+      {"wave": "triangle", "freq": [987.77, 987.77], "start": 0.1, "length": 0.25, "attack": 0.003, "release": 0.08, "gain": 0.557, "decay": 0.12},
+      {"wave": "triangle", "freq": [1174.66, 1174.66], "start": 0.2, "length": 0.5, "attack": 0.003, "release": 0.18, "gain": 0.557, "decay": 0.2},
+      {"wave": "sine", "freq": [2637.02, 2637.02], "start": 0.35, "length": 0.1, "attack": 0.002, "release": 0.04, "gain": 0.209, "decay": 0.03},
+      {"wave": "sine", "freq": [3135.96, 3135.96], "start": 0.45, "length": 0.1, "attack": 0.002, "release": 0.04, "gain": 0.209, "decay": 0.03},
+      {"wave": "sine", "freq": [3520.0, 3520.0], "start": 0.55, "length": 0.1, "attack": 0.002, "release": 0.04, "gain": 0.174, "decay": 0.03}
+    ]},
+    {"id": "sfx_recruit_fail", "volume": 0.42, "echo": {"delay": 0.06, "taps": 2, "feedback": 0.25}, "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.08, "attack": 0.005, "release": 0.04, "gain": 0.417, "decay": 0.02, "lowpass": 1200.0},
+      {"wave": "triangle", "freq": [600.0, 560.0], "start": 0.0, "length": 0.15, "attack": 0.004, "release": 0.05, "gain": 0.75, "decay": 0.08},
+      {"wave": "triangle", "freq": [450.0, 400.0], "start": 0.18, "length": 0.3, "attack": 0.004, "release": 0.1, "gain": 0.75, "decay": 0.12}
+    ]},
+    {"id": "sfx_release", "volume": 0.42, "echo": {"delay": 0.1, "taps": 2, "feedback": 0.3}, "layers": [
+      {"wave": "sine", "freq": [261.63, 261.63], "start": 0.0, "length": 0.7, "attack": 0.04, "release": 0.25, "gain": 0.316, "decay": 0.4},
+      {"wave": "triangle", "freq": [783.99, 783.99], "start": 0.0, "length": 0.22, "attack": 0.004, "release": 0.08, "gain": 0.553, "decay": 0.15},
+      {"wave": "triangle", "freq": [659.26, 659.26], "start": 0.2, "length": 0.22, "attack": 0.004, "release": 0.08, "gain": 0.553, "decay": 0.15},
+      {"wave": "triangle", "freq": [523.25, 523.25], "start": 0.4, "length": 0.3, "attack": 0.004, "release": 0.12, "gain": 0.553, "decay": 0.2}
+    ]},
+    {"id": "sfx_pickup", "volume": 0.38, "pitch": [0.95, 1.05], "echo": {"delay": 0.06, "taps": 2, "feedback": 0.3}, "layers": [
+      {"wave": "sine", "freq": [880.0, 880.0], "start": 0.0, "length": 0.12, "attack": 0.002, "release": 0.04, "gain": 0.593, "decay": 0.05},
+      {"wave": "sine", "freq": [1318.51, 1318.51], "start": 0.07, "length": 0.21, "attack": 0.002, "release": 0.08, "gain": 0.593, "decay": 0.08},
+      {"wave": "triangle", "freq": [2637.02, 2637.02], "start": 0.07, "length": 0.1, "attack": 0.002, "release": 0.04, "gain": 0.089, "decay": 0.03}
+    ]},
+    {"id": "sfx_use_fruit", "volume": 0.38, "pitch": [0.95, 1.05], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.03, "attack": 0.001, "release": 0.012, "gain": 0.814, "decay": 0.01, "lowpass": 6000.0},
+      {"wave": "noise", "start": 0.09, "length": 0.03, "attack": 0.001, "release": 0.012, "gain": 0.746, "decay": 0.01, "lowpass": 6000.0},
+      {"wave": "triangle", "freq": [260.0, 200.0], "start": 0.16, "length": 0.19, "attack": 0.003, "release": 0.07, "gain": 0.678, "decay": 0.05},
+      {"wave": "noise", "start": 0.16, "length": 0.06, "attack": 0.002, "release": 0.03, "gain": 0.407, "decay": 0.015, "lowpass": 2000.0}
+    ]},
+    {"id": "sfx_use_dew", "volume": 0.38, "pitch": [0.95, 1.05], "layers": [
+      {"wave": "sine", "freq": [900.0, 600.0], "start": 0.0, "length": 0.1, "attack": 0.003, "release": 0.04, "gain": 0.8, "decay": 0.04},
+      {"wave": "sine", "freq": [750.0, 500.0], "start": 0.13, "length": 0.1, "attack": 0.003, "release": 0.04, "gain": 0.8, "decay": 0.04},
+      {"wave": "sine", "freq": [600.0, 380.0], "start": 0.26, "length": 0.19, "attack": 0.003, "release": 0.08, "gain": 0.8, "decay": 0.06}
+    ]},
+    {"id": "sfx_use_charm", "volume": 0.38, "pitch": [0.97, 1.03], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.22, "attack": 0.08, "release": 0.1, "gain": 0.878, "lowpass": 4500.0},
+      {"wave": "sine", "freq": [2349.32, 2349.32], "start": 0.18, "length": 0.27, "attack": 0.002, "release": 0.1, "gain": 0.439, "decay": 0.08},
+      {"wave": "sine", "freq": [3135.96, 3135.96], "start": 0.22, "length": 0.2, "attack": 0.002, "release": 0.08, "gain": 0.263, "decay": 0.06}
+    ]},
+    {"id": "sfx_knot", "volume": 0.32, "pitch": [0.97, 1.03], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.05, "attack": 0.002, "release": 0.02, "gain": 0.348, "decay": 0.015, "lowpass": 2000.0},
+      {"wave": "triangle", "freq": [330.0, 392.0], "start": 0.0, "length": 0.1, "attack": 0.003, "release": 0.04, "gain": 0.783, "decay": 0.05},
+      {"wave": "triangle", "freq": [440.0, 494.0], "start": 0.1, "length": 0.2, "attack": 0.003, "release": 0.07, "gain": 0.783, "decay": 0.07}
+    ]},
+    {"id": "sfx_throw", "volume": 0.3, "pitch": [1.2, 1.4], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.18, "attack": 0.05, "release": 0.1, "gain": 0.721, "decay": 0.1, "lowpass": 6000.0},
+      {"wave": "sine", "freq": [1200.0, 600.0], "start": 0.0, "length": 0.2, "attack": 0.03, "release": 0.1, "gain": 0.24, "decay": 0.12}
+    ]},
+    {"id": "sfx_shatter", "volume": 0.45, "pitch": [0.95, 1.05], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.25, "attack": 0.001, "release": 0.08, "gain": 0.882, "decay": 0.04, "lowpass": 8000.0},
+      {"wave": "sine", "freq": [2637.02, 2637.02], "start": 0.03, "length": 0.2, "attack": 0.002, "release": 0.07, "gain": 0.294, "decay": 0.06},
+      {"wave": "sine", "freq": [3520.0, 3520.0], "start": 0.07, "length": 0.2, "attack": 0.002, "release": 0.07, "gain": 0.235, "decay": 0.05},
+      {"wave": "sine", "freq": [1975.53, 1975.53], "start": 0.12, "length": 0.33, "attack": 0.002, "release": 0.12, "gain": 0.235, "decay": 0.1}
+    ]},
+    {"id": "sfx_item_land", "volume": 0.3, "pitch": [1.15, 1.25], "layers": [
+      {"wave": "triangle", "freq": [420.0, 300.0], "start": 0.0, "length": 0.1, "attack": 0.002, "release": 0.04, "gain": 0.648, "decay": 0.025},
+      {"wave": "noise", "start": 0.0, "length": 0.05, "attack": 0.001, "release": 0.02, "gain": 0.378, "decay": 0.012, "lowpass": 2500.0},
+      {"wave": "triangle", "freq": [380.0, 300.0], "start": 0.09, "length": 0.06, "attack": 0.002, "release": 0.03, "gain": 0.216, "decay": 0.015}
+    ]},
+    {"id": "sfx_identify", "volume": 0.4, "layers": [
+      {"wave": "sine", "freq": [659.26, 659.26], "start": 0.0, "length": 0.2, "attack": 0.003, "release": 0.07, "gain": 0.561, "decay": 0.1},
+      {"wave": "sine", "freq": [880.0, 880.0], "start": 0.12, "length": 0.38, "attack": 0.003, "release": 0.14, "gain": 0.561, "decay": 0.15},
+      {"wave": "triangle", "freq": [1760.0, 1760.0], "start": 0.12, "length": 0.15, "attack": 0.003, "release": 0.05, "gain": 0.112, "decay": 0.05}
+    ]},
+    {"id": "sfx_door_open", "volume": 0.34, "pitch": [0.93, 1.07], "layers": [
+      {"wave": "saw", "freq": [180.0, 260.0], "start": 0.0, "length": 0.22, "attack": 0.03, "release": 0.06, "gain": 0.593, "lowpass": 1800.0},
+      {"wave": "saw", "freq": [360.0, 520.0], "start": 0.02, "length": 0.2, "attack": 0.04, "release": 0.06, "gain": 0.148, "lowpass": 2500.0},
+      {"wave": "noise", "start": 0.22, "length": 0.03, "attack": 0.001, "release": 0.012, "gain": 0.741, "decay": 0.01, "lowpass": 4000.0},
+      {"wave": "triangle", "freq": [900.0, 900.0], "start": 0.22, "length": 0.08, "attack": 0.001, "release": 0.03, "gain": 0.296, "decay": 0.015}
+    ]},
+    {"id": "sfx_door_close", "volume": 0.28, "pitch": [0.93, 1.07], "layers": [
+      {"wave": "sine", "freq": [120.0, 70.0], "start": 0.0, "length": 0.2, "attack": 0.002, "release": 0.07, "gain": 0.615, "decay": 0.05},
+      {"wave": "noise", "start": 0.0, "length": 0.1, "attack": 0.001, "release": 0.04, "gain": 0.538, "decay": 0.025, "lowpass": 1200.0},
+      {"wave": "triangle", "freq": [300.0, 250.0], "start": 0.0, "length": 0.25, "attack": 0.002, "release": 0.1, "gain": 0.154, "decay": 0.03}
+    ]},
+    {"id": "sfx_trap", "volume": 0.48, "pitch": [0.97, 1.03], "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.06, "attack": 0.001, "release": 0.025, "gain": 0.431, "decay": 0.015, "lowpass": 7000.0},
+      {"wave": "square", "freq": [1760.0, 1760.0], "duty": 0.25, "start": 0.0, "length": 0.25, "attack": 0.001, "release": 0.08, "gain": 0.22, "decay": 0.06, "lowpass": 6000.0},
+      {"wave": "square", "freq": [2637.02, 2637.02], "duty": 0.25, "start": 0.0, "length": 0.12, "attack": 0.001, "release": 0.04, "gain": 0.078, "decay": 0.03},
+      {"wave": "triangle", "freq": [220.0, 140.0], "start": 0.0, "length": 0.3, "attack": 0.002, "release": 0.1, "gain": 0.235, "decay": 0.06}
+    ]},
+    {"id": "sfx_alarm", "volume": 0.5, "layers": [
+      {"wave": "triangle", "freq": [987.77, 960.0], "start": 0.0, "length": 0.125, "attack": 0.004, "release": 0.01, "gain": 0.8},
+      {"wave": "square", "freq": [987.77, 960.0], "duty": 0.5, "start": 0.0, "length": 0.125, "attack": 0.004, "release": 0.01, "gain": 0.16, "lowpass": 2500.0},
+      {"wave": "triangle", "freq": [739.99, 720.0], "start": 0.125, "length": 0.125, "attack": 0.004, "release": 0.01, "gain": 0.8},
+      {"wave": "square", "freq": [739.99, 720.0], "duty": 0.5, "start": 0.125, "length": 0.125, "attack": 0.004, "release": 0.01, "gain": 0.16, "lowpass": 2500.0},
+      {"wave": "triangle", "freq": [987.77, 960.0], "start": 0.25, "length": 0.125, "attack": 0.004, "release": 0.01, "gain": 0.8},
+      {"wave": "square", "freq": [987.77, 960.0], "duty": 0.5, "start": 0.25, "length": 0.125, "attack": 0.004, "release": 0.01, "gain": 0.16, "lowpass": 2500.0},
+      {"wave": "triangle", "freq": [739.99, 700.0], "start": 0.375, "length": 0.125, "attack": 0.004, "release": 0.01, "gain": 0.8},
+      {"wave": "square", "freq": [739.99, 700.0], "duty": 0.5, "start": 0.375, "length": 0.125, "attack": 0.004, "release": 0.01, "gain": 0.16, "lowpass": 2500.0},
+      {"wave": "triangle", "freq": [987.77, 960.0], "start": 0.5, "length": 0.125, "attack": 0.004, "release": 0.01, "gain": 0.8},
+      {"wave": "square", "freq": [987.77, 960.0], "duty": 0.5, "start": 0.5, "length": 0.125, "attack": 0.004, "release": 0.01, "gain": 0.16, "lowpass": 2500.0},
+      {"wave": "triangle", "freq": [739.99, 720.0], "start": 0.625, "length": 0.125, "attack": 0.004, "release": 0.01, "gain": 0.8},
+      {"wave": "square", "freq": [739.99, 720.0], "duty": 0.5, "start": 0.625, "length": 0.125, "attack": 0.004, "release": 0.01, "gain": 0.16, "lowpass": 2500.0},
+      {"wave": "triangle", "freq": [987.77, 960.0], "start": 0.75, "length": 0.125, "attack": 0.004, "release": 0.01, "gain": 0.8},
+      {"wave": "square", "freq": [987.77, 960.0], "duty": 0.5, "start": 0.75, "length": 0.125, "attack": 0.004, "release": 0.01, "gain": 0.16, "lowpass": 2500.0},
+      {"wave": "triangle", "freq": [739.99, 700.0], "start": 0.875, "length": 0.125, "attack": 0.004, "release": 0.06, "gain": 0.8, "decay": 0.08},
+      {"wave": "square", "freq": [739.99, 700.0], "duty": 0.5, "start": 0.875, "length": 0.125, "attack": 0.004, "release": 0.06, "gain": 0.16, "decay": 0.05, "lowpass": 2500.0}
+    ]},
+    {"id": "sfx_secret", "volume": 0.45, "echo": {"delay": 0.1, "taps": 2, "feedback": 0.35}, "layers": [
+      {"wave": "sine", "freq": [783.99, 783.99], "start": 0.0, "length": 0.2, "attack": 0.002, "release": 0.07, "gain": 0.493, "decay": 0.08},
+      {"wave": "sine", "freq": [987.77, 987.77], "start": 0.07, "length": 0.2, "attack": 0.002, "release": 0.07, "gain": 0.493, "decay": 0.08},
+      {"wave": "sine", "freq": [1174.66, 1174.66], "start": 0.14, "length": 0.2, "attack": 0.002, "release": 0.07, "gain": 0.493, "decay": 0.08},
+      {"wave": "sine", "freq": [1567.98, 1567.98], "start": 0.21, "length": 0.39, "attack": 0.002, "release": 0.15, "gain": 0.493, "decay": 0.14},
+      {"wave": "noise", "start": 0.15, "length": 0.35, "attack": 0.1, "release": 0.2, "gain": 0.123, "lowpass": 8000.0}
+    ]},
+    {"id": "sfx_search", "volume": 0.32, "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.45, "attack": 0.2, "release": 0.25, "gain": 0.914, "lowpass": 1500.0},
+      {"wave": "noise", "start": 0.1, "length": 0.25, "attack": 0.12, "release": 0.13, "gain": 0.343, "lowpass": 3500.0},
+      {"wave": "sine", "freq": [1760.0, 1760.0], "start": 0.3, "length": 0.2, "attack": 0.002, "release": 0.07, "gain": 0.229, "decay": 0.05}
+    ]},
+    {"id": "sfx_map_reveal", "volume": 0.45, "echo": {"delay": 0.12, "taps": 2, "feedback": 0.35}, "layers": [
+      {"wave": "sine", "freq": [261.63, 523.25], "start": 0.0, "length": 0.76, "attack": 0.2, "release": 0.35, "gain": 0.22},
+      {"wave": "sine", "freq": [329.63, 659.26], "start": 0.04, "length": 0.72, "attack": 0.2, "release": 0.35, "gain": 0.2},
+      {"wave": "sine", "freq": [392.0, 783.99], "start": 0.08, "length": 0.68, "attack": 0.2, "release": 0.35, "gain": 0.18},
+      {"wave": "noise", "start": 0.0, "length": 0.76, "attack": 0.4, "release": 0.35, "gain": 0.12, "lowpass": 5000.0}
+    ]},
+    {"id": "sfx_teleport", "volume": 0.42, "pitch": [0.97, 1.03], "layers": [
+      {"wave": "sine", "freq": [300.0, 1500.0], "start": 0.0, "length": 0.35, "attack": 0.03, "release": 0.1, "gain": 0.611},
+      {"wave": "sine", "freq": [450.0, 2250.0], "start": 0.0, "length": 0.35, "attack": 0.03, "release": 0.1, "gain": 0.229},
+      {"wave": "sine", "freq": [2637.02, 2637.02], "start": 0.3, "length": 0.12, "attack": 0.002, "release": 0.04, "gain": 0.214, "decay": 0.04},
+      {"wave": "sine", "freq": [3520.0, 3520.0], "start": 0.36, "length": 0.14, "attack": 0.002, "release": 0.05, "gain": 0.183, "decay": 0.04}
+    ]},
+    {"id": "sfx_spawn", "volume": 0.28, "pitch": [0.95, 1.05], "layers": [
+      {"wave": "sine", "freq": [330.0, 500.0], "start": 0.0, "length": 0.3, "attack": 0.003, "release": 0.1, "gain": 0.714, "decay": 0.08},
+      {"wave": "noise", "start": 0.0, "length": 0.08, "attack": 0.002, "release": 0.03, "gain": 0.357, "decay": 0.02, "lowpass": 2000.0}
+    ]},
+    {"id": "sfx_summon", "volume": 0.45, "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.35, "attack": 0.03, "release": 0.15, "gain": 1.0, "decay": 0.15, "lowpass": 500.0},
+      {"wave": "sine", "freq": [70.0, 55.0], "start": 0.0, "length": 0.35, "attack": 0.02, "release": 0.12, "gain": 0.461},
+      {"wave": "sine", "freq": [300.0, 520.0], "start": 0.32, "length": 0.18, "attack": 0.003, "release": 0.07, "gain": 0.518, "decay": 0.05}
+    ]},
+    {"id": "sfx_dispel", "volume": 0.32, "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.4, "attack": 0.05, "release": 0.25, "gain": 0.878, "decay": 0.15, "lowpass": 3000.0},
+      {"wave": "noise", "start": 0.0, "length": 0.3, "attack": 0.02, "release": 0.15, "gain": 0.732, "decay": 0.1, "lowpass": 900.0},
+      {"wave": "sine", "freq": [500.0, 250.0], "start": 0.0, "length": 0.3, "attack": 0.01, "release": 0.1, "gain": 0.176, "decay": 0.1}
+    ]},
+    {"id": "sfx_revive", "volume": 0.5, "layers": [
+      {"wave": "triangle", "freq": [261.63, 261.63], "start": 0.0, "length": 0.9, "attack": 0.15, "release": 0.3, "gain": 0.212},
+      {"wave": "triangle", "freq": [329.63, 329.63], "start": 0.08, "length": 0.82, "attack": 0.15, "release": 0.3, "gain": 0.2},
+      {"wave": "triangle", "freq": [392.0, 392.0], "start": 0.16, "length": 0.74, "attack": 0.15, "release": 0.3, "gain": 0.188},
+      {"wave": "sine", "freq": [523.25, 783.99], "start": 0.0, "length": 0.55, "attack": 0.1, "release": 0.1, "gain": 0.141},
+      {"wave": "sine", "freq": [1046.5, 1046.5], "start": 0.55, "length": 0.65, "attack": 0.002, "release": 0.25, "gain": 0.294, "decay": 0.25},
+      {"wave": "sine", "freq": [2888.0, 2888.0], "start": 0.55, "length": 0.35, "attack": 0.002, "release": 0.1, "gain": 0.094, "decay": 0.1},
+      {"wave": "sine", "freq": [1567.98, 1567.98], "start": 0.65, "length": 0.55, "attack": 0.002, "release": 0.2, "gain": 0.176, "decay": 0.2}
+    ]},
+    {"id": "sfx_spring", "volume": 0.48, "echo": {"delay": 0.12, "taps": 2, "feedback": 0.35}, "layers": [
+      {"wave": "sine", "freq": [1567.98, 1567.98], "start": 0.0, "length": 0.12, "attack": 0.002, "release": 0.04, "gain": 0.511, "decay": 0.04},
+      {"wave": "sine", "freq": [1318.51, 1318.51], "start": 0.1, "length": 0.12, "attack": 0.002, "release": 0.04, "gain": 0.511, "decay": 0.04},
+      {"wave": "sine", "freq": [1046.5, 1046.5], "start": 0.2, "length": 0.12, "attack": 0.002, "release": 0.04, "gain": 0.511, "decay": 0.04},
+      {"wave": "sine", "freq": [1318.51, 1318.51], "start": 0.35, "length": 0.12, "attack": 0.002, "release": 0.04, "gain": 0.511, "decay": 0.04},
+      {"wave": "sine", "freq": [1567.98, 1567.98], "start": 0.45, "length": 0.12, "attack": 0.002, "release": 0.04, "gain": 0.511, "decay": 0.04},
+      {"wave": "sine", "freq": [2093.0, 2093.0], "start": 0.55, "length": 0.41, "attack": 0.002, "release": 0.15, "gain": 0.511, "decay": 0.12},
+      {"wave": "sine", "freq": [523.25, 523.25], "start": 0.35, "length": 0.6, "attack": 0.08, "release": 0.25, "gain": 0.204}
+    ]},
+    {"id": "sfx_stairs", "volume": 0.4, "layers": [
+      {"wave": "noise", "start": 0.0, "length": 0.03, "attack": 0.001, "release": 0.012, "gain": 0.414, "decay": 0.01, "lowpass": 3000.0},
+      {"wave": "triangle", "freq": [520.0, 520.0], "start": 0.0, "length": 0.07, "attack": 0.002, "release": 0.03, "gain": 0.621, "decay": 0.02},
+      {"wave": "noise", "start": 0.09, "length": 0.03, "attack": 0.001, "release": 0.012, "gain": 0.414, "decay": 0.01, "lowpass": 3000.0},
+      {"wave": "triangle", "freq": [440.0, 440.0], "start": 0.09, "length": 0.07, "attack": 0.002, "release": 0.03, "gain": 0.621, "decay": 0.02},
+      {"wave": "sine", "freq": [146.83, 146.83], "start": 0.16, "length": 0.19, "attack": 0.01, "release": 0.08, "gain": 0.69, "decay": 0.08},
+      {"wave": "sine", "freq": [110.0, 80.0], "start": 0.14, "length": 0.21, "attack": 0.01, "release": 0.08, "gain": 0.414, "decay": 0.08}
+    ]},
+    {"id": "sfx_stairs_appear", "volume": 0.45, "layers": [
+      {"wave": "sine", "freq": [1567.98, 1567.98], "start": 0.0, "length": 0.15, "attack": 0.002, "release": 0.05, "gain": 0.248, "decay": 0.05},
+      {"wave": "sine", "freq": [1975.53, 1975.53], "start": 0.08, "length": 0.15, "attack": 0.002, "release": 0.05, "gain": 0.248, "decay": 0.05},
+      {"wave": "sine", "freq": [2349.32, 2349.32], "start": 0.16, "length": 0.15, "attack": 0.002, "release": 0.05, "gain": 0.248, "decay": 0.05},
+      {"wave": "sine", "freq": [3135.96, 3135.96], "start": 0.24, "length": 0.2, "attack": 0.002, "release": 0.07, "gain": 0.225, "decay": 0.06},
+      {"wave": "sine", "freq": [90.0, 45.0], "start": 0.32, "length": 0.48, "attack": 0.003, "release": 0.15, "gain": 0.676, "decay": 0.12},
+      {"wave": "noise", "start": 0.32, "length": 0.2, "attack": 0.002, "release": 0.08, "gain": 0.676, "decay": 0.06, "lowpass": 400.0}
+    ]},
+    {"id": "sfx_descend_deep", "volume": 0.5, "echo": {"delay": 0.2, "taps": 2, "feedback": 0.4}, "layers": [
+      {"wave": "noise", "start": 0.0, "length": 2.1, "attack": 0.9, "release": 1.0, "gain": 0.714, "lowpass": 350.0},
+      {"wave": "noise", "start": 0.1, "length": 1.9, "attack": 1.0, "release": 0.8, "gain": 0.179, "lowpass": 900.0},
+      {"wave": "sine", "freq": [110.0, 110.0], "start": 0.0, "length": 2.1, "attack": 0.6, "release": 0.9, "gain": 0.214},
+      {"wave": "sine", "freq": [164.81, 164.81], "start": 0.2, "length": 1.9, "attack": 0.6, "release": 0.8, "gain": 0.143},
+      {"wave": "sine", "freq": [220.0, 220.0], "start": 0.4, "length": 1.7, "attack": 0.6, "release": 0.8, "gain": 0.071}
+    ]},
+    {"id": "sfx_light_dim", "volume": 0.4, "layers": [
+      {"wave": "triangle", "freq": [440.0, 440.0], "start": 0.0, "length": 0.35, "attack": 0.01, "release": 0.12, "gain": 0.513, "decay": 0.2},
+      {"wave": "sine", "freq": [446.0, 446.0], "start": 0.0, "length": 0.35, "attack": 0.01, "release": 0.12, "gain": 0.41, "decay": 0.2},
+      {"wave": "triangle", "freq": [349.23, 349.23], "start": 0.3, "length": 0.5, "attack": 0.01, "release": 0.2, "gain": 0.513, "decay": 0.25},
+      {"wave": "sine", "freq": [354.23, 354.23], "start": 0.3, "length": 0.5, "attack": 0.01, "release": 0.2, "gain": 0.41, "decay": 0.25}
+    ]},
+    {"id": "sfx_light_out", "volume": 0.45, "layers": [
+      {"wave": "sine", "freq": [330.0, 80.0], "start": 0.0, "length": 0.9, "attack": 0.02, "release": 0.3, "gain": 0.545, "decay": 0.35},
+      {"wave": "noise", "start": 0.0, "length": 0.7, "attack": 0.02, "release": 0.4, "gain": 0.545, "decay": 0.25, "lowpass": 1200.0},
+      {"wave": "noise", "start": 0.0, "length": 1.0, "attack": 0.05, "release": 0.5, "gain": 0.485, "decay": 0.4, "lowpass": 300.0}
+    ]},
+    {"id": "sfx_light_up", "volume": 0.4, "layers": [
+      {"wave": "triangle", "freq": [349.23, 349.23], "start": 0.0, "length": 0.25, "attack": 0.006, "release": 0.08, "gain": 0.542, "decay": 0.15},
+      {"wave": "sine", "freq": [174.61, 174.61], "start": 0.0, "length": 0.25, "attack": 0.006, "release": 0.08, "gain": 0.232, "decay": 0.15},
+      {"wave": "triangle", "freq": [523.25, 523.25], "start": 0.18, "length": 0.42, "attack": 0.006, "release": 0.15, "gain": 0.542, "decay": 0.2},
+      {"wave": "sine", "freq": [261.63, 261.63], "start": 0.18, "length": 0.42, "attack": 0.006, "release": 0.15, "gain": 0.232, "decay": 0.2}
+    ]},
+    {"id": "sfx_alert", "volume": 0.4, "pitch": [0.95, 1.08], "layers": [
+      {"wave": "triangle", "freq": [880.0, 1000.0], "start": 0.0, "length": 0.08, "attack": 0.002, "release": 0.03, "gain": 0.81, "decay": 0.03},
+      {"wave": "triangle", "freq": [1320.0, 1500.0], "start": 0.07, "length": 0.18, "attack": 0.002, "release": 0.06, "gain": 0.81, "decay": 0.05}
+    ]},
+    {"id": "sfx_boss_roar", "volume": 0.6, "layers": [
+      {"wave": "saw", "freq": [70.0, 86.0], "start": 0.0, "length": 0.17, "attack": 0.02, "release": 0.02, "gain": 0.379, "lowpass": 700.0},
+      {"wave": "saw", "freq": [86.0, 66.0], "start": 0.15, "length": 0.17, "attack": 0.02, "release": 0.02, "gain": 0.379, "lowpass": 700.0},
+      {"wave": "saw", "freq": [66.0, 82.0], "start": 0.3, "length": 0.17, "attack": 0.02, "release": 0.02, "gain": 0.379, "lowpass": 700.0},
+      {"wave": "saw", "freq": [82.0, 62.0], "start": 0.45, "length": 0.17, "attack": 0.02, "release": 0.02, "gain": 0.379, "lowpass": 700.0},
+      {"wave": "saw", "freq": [62.0, 76.0], "start": 0.6, "length": 0.17, "attack": 0.02, "release": 0.02, "gain": 0.379, "lowpass": 700.0},
+      {"wave": "saw", "freq": [76.0, 52.0], "start": 0.75, "length": 0.3, "attack": 0.02, "release": 0.2, "gain": 0.379, "lowpass": 700.0},
+      {"wave": "noise", "start": 0.0, "length": 1.2, "attack": 0.1, "release": 0.5, "gain": 0.632, "lowpass": 500.0},
+      {"wave": "sine", "freq": [80.0, 35.0], "start": 0.0, "length": 0.45, "attack": 0.003, "release": 0.15, "gain": 0.463, "decay": 0.15},
+      {"wave": "noise", "start": 0.0, "length": 0.12, "attack": 0.002, "release": 0.05, "gain": 0.337, "decay": 0.03, "lowpass": 300.0}
+    ]},
+    {"id": "sfx_boss_phase", "volume": 0.6, "layers": [
+      {"wave": "sine", "freq": [196.0, 196.0], "start": 0.0, "length": 1.5, "attack": 0.002, "release": 0.4, "gain": 0.4, "decay": 0.6},
+      {"wave": "sine", "freq": [540.96, 540.96], "start": 0.0, "length": 1.0, "attack": 0.002, "release": 0.2, "gain": 0.2, "decay": 0.3},
+      {"wave": "sine", "freq": [1058.4, 1058.4], "start": 0.0, "length": 0.5, "attack": 0.002, "release": 0.1, "gain": 0.1, "decay": 0.12},
+      {"wave": "sine", "freq": [392.0, 392.0], "start": 0.0, "length": 1.4, "attack": 0.002, "release": 0.4, "gain": 0.15, "decay": 0.5},
+      {"wave": "saw", "freq": [600.0, 100.0], "start": 0.1, "length": 1.0, "attack": 0.05, "release": 0.4, "gain": 0.15, "lowpass": 1500.0},
+      {"wave": "noise", "start": 0.0, "length": 0.8, "attack": 0.02, "release": 0.3, "gain": 0.3, "decay": 0.3, "lowpass": 600.0}
+    ]},
+    {"id": "sfx_boss_slain", "volume": 0.6, "echo": {"delay": 0.15, "taps": 1, "feedback": 0.3}, "layers": [
+      {"wave": "triangle", "freq": [659.26, 659.26], "start": 0.0, "length": 0.14, "attack": 0.003, "release": 0.05, "gain": 0.366, "decay": 0.08},
+      {"wave": "triangle", "freq": [783.99, 783.99], "start": 0.1, "length": 0.14, "attack": 0.003, "release": 0.05, "gain": 0.366, "decay": 0.08},
+      {"wave": "triangle", "freq": [880.0, 880.0], "start": 0.2, "length": 0.14, "attack": 0.003, "release": 0.05, "gain": 0.366, "decay": 0.08},
+      {"wave": "triangle", "freq": [783.99, 783.99], "start": 0.3, "length": 0.14, "attack": 0.003, "release": 0.05, "gain": 0.366, "decay": 0.08},
+      {"wave": "triangle", "freq": [659.26, 659.26], "start": 0.4, "length": 0.14, "attack": 0.003, "release": 0.05, "gain": 0.366, "decay": 0.08},
+      {"wave": "triangle", "freq": [587.33, 587.33], "start": 0.5, "length": 0.14, "attack": 0.003, "release": 0.05, "gain": 0.366, "decay": 0.08},
+      {"wave": "triangle", "freq": [523.25, 523.25], "start": 0.6, "length": 0.14, "attack": 0.003, "release": 0.05, "gain": 0.366, "decay": 0.08},
+      {"wave": "triangle", "freq": [587.33, 587.33], "start": 0.7, "length": 0.22, "attack": 0.003, "release": 0.06, "gain": 0.366, "decay": 0.15},
+      {"wave": "triangle", "freq": [523.25, 523.25], "start": 0.9, "length": 1.95, "attack": 0.004, "release": 0.6, "gain": 0.366, "decay": 0.8},
+      {"wave": "sine", "freq": [659.26, 659.26], "start": 0.9, "length": 1.95, "attack": 0.01, "release": 0.6, "gain": 0.171, "decay": 0.9},
+      {"wave": "sine", "freq": [783.99, 783.99], "start": 0.9, "length": 1.95, "attack": 0.01, "release": 0.6, "gain": 0.16, "decay": 0.9},
+      {"wave": "sine", "freq": [1046.5, 1046.5], "start": 0.9, "length": 1.6, "attack": 0.002, "release": 0.5, "gain": 0.183, "decay": 0.6},
+      {"wave": "sine", "freq": [261.63, 261.63], "start": 0.9, "length": 1.95, "attack": 0.02, "release": 0.7, "gain": 0.229, "decay": 1.0},
+      {"wave": "sine", "freq": [3135.96, 3135.96], "start": 0.95, "length": 0.15, "attack": 0.002, "release": 0.05, "gain": 0.091, "decay": 0.04},
+      {"wave": "sine", "freq": [2093.0, 2093.0], "start": 1.1, "length": 0.3, "attack": 0.002, "release": 0.1, "gain": 0.091, "decay": 0.08}
+    ]},
+    {"id": "sfx_run_lost", "volume": 0.55, "echo": {"delay": 0.18, "taps": 2, "feedback": 0.35}, "layers": [
+      {"wave": "triangle", "freq": [622.25, 612.92], "start": 0.0, "length": 0.3, "attack": 0.01, "release": 0.1, "gain": 0.369, "decay": 0.18},
+      {"wave": "triangle", "freq": [783.99, 772.23], "start": 0.22, "length": 0.3, "attack": 0.01, "release": 0.1, "gain": 0.369, "decay": 0.18},
+      {"wave": "triangle", "freq": [830.61, 818.15], "start": 0.44, "length": 0.3, "attack": 0.01, "release": 0.1, "gain": 0.369, "decay": 0.18},
+      {"wave": "triangle", "freq": [783.99, 772.23], "start": 0.66, "length": 0.3, "attack": 0.01, "release": 0.1, "gain": 0.369, "decay": 0.18},
+      {"wave": "triangle", "freq": [622.25, 612.92], "start": 0.88, "length": 0.3, "attack": 0.01, "release": 0.1, "gain": 0.369, "decay": 0.18},
+      {"wave": "triangle", "freq": [587.33, 578.52], "start": 1.1, "length": 0.3, "attack": 0.01, "release": 0.1, "gain": 0.369, "decay": 0.18},
+      {"wave": "triangle", "freq": [523.25, 515.4], "start": 1.32, "length": 0.3, "attack": 0.01, "release": 0.1, "gain": 0.369, "decay": 0.18},
+      {"wave": "triangle", "freq": [587.33, 569.71], "start": 1.54, "length": 0.6, "attack": 0.01, "release": 0.3, "gain": 0.369, "decay": 0.35},
+      {"wave": "sine", "freq": [130.81, 130.81], "start": 0.0, "length": 2.14, "attack": 0.3, "release": 0.8, "gain": 0.308},
+      {"wave": "sine", "freq": [196.0, 196.0], "start": 0.66, "length": 1.48, "attack": 0.3, "release": 0.7, "gain": 0.148}
+    ]},
+    {"id": "sfx_reject", "volume": 0.38, "layers": [
+      {"wave": "triangle", "freq": [196.0, 196.0], "start": 0.0, "length": 0.07, "attack": 0.002, "release": 0.03, "gain": 0.833, "decay": 0.03},
+      {"wave": "square", "freq": [196.0, 196.0], "duty": 0.5, "start": 0.0, "length": 0.07, "attack": 0.002, "release": 0.03, "gain": 0.25, "decay": 0.03, "lowpass": 800.0},
+      {"wave": "triangle", "freq": [156.0, 156.0], "start": 0.1, "length": 0.1, "attack": 0.002, "release": 0.04, "gain": 0.833, "decay": 0.04},
+      {"wave": "square", "freq": [156.0, 156.0], "duty": 0.5, "start": 0.1, "length": 0.1, "attack": 0.002, "release": 0.04, "gain": 0.25, "decay": 0.04, "lowpass": 800.0}
+    ]},
+    {"id": "sfx_ui_click", "volume": 0.35, "pitch": [0.98, 1.02], "layers": [
+      {"wave": "square", "freq": [1200.0, 1200.0], "duty": 0.5, "start": 0.0, "length": 0.08, "attack": 0.001, "release": 0.03, "gain": 0.5, "decay": 0.015, "lowpass": 5000.0},
+      {"wave": "noise", "start": 0.0, "length": 0.015, "attack": 0.001, "release": 0.006, "gain": 0.429, "decay": 0.01}
+    ]},
+    {"id": "sfx_ui_soft", "volume": 0.25, "pitch": [0.98, 1.02], "layers": [
+      {"wave": "square", "freq": [1440.0, 1440.0], "duty": 0.5, "start": 0.0, "length": 0.06, "attack": 0.001, "release": 0.025, "gain": 0.5, "decay": 0.0125, "lowpass": 6000.0},
+      {"wave": "noise", "start": 0.0, "length": 0.0125, "attack": 0.001, "release": 0.005, "gain": 0.429, "decay": 0.01}
+    ]},
+    {"id": "sfx_ui_open", "volume": 0.3, "layers": [
+      {"wave": "triangle", "freq": [659.26, 659.26], "start": 0.0, "length": 0.06, "attack": 0.002, "release": 0.02, "gain": 0.821, "decay": 0.03},
+      {"wave": "triangle", "freq": [880.0, 880.0], "start": 0.05, "length": 0.1, "attack": 0.002, "release": 0.04, "gain": 0.821, "decay": 0.04}
+    ]},
+    {"id": "sfx_ui_close", "volume": 0.28, "layers": [
+      {"wave": "triangle", "freq": [880.0, 880.0], "start": 0.0, "length": 0.05, "attack": 0.002, "release": 0.02, "gain": 0.81, "decay": 0.025},
+      {"wave": "triangle", "freq": [659.26, 659.26], "start": 0.04, "length": 0.08, "attack": 0.002, "release": 0.035, "gain": 0.81, "decay": 0.035}
+    ]},
+    {"id": "sfx_ui_select", "volume": 0.35, "layers": [
+      {"wave": "sine", "freq": [1760.0, 1900.0], "start": 0.0, "length": 0.2, "attack": 0.002, "release": 0.07, "gain": 0.525, "decay": 0.05},
+      {"wave": "sine", "freq": [2640.0, 2640.0], "start": 0.0, "length": 0.12, "attack": 0.002, "release": 0.04, "gain": 0.225, "decay": 0.03},
+      {"wave": "noise", "start": 0.0, "length": 0.02, "attack": 0.001, "release": 0.008, "gain": 0.225, "decay": 0.01, "lowpass": 8000.0}
+    ]},
+    {"id": "sfx_ui_confirm", "volume": 0.45, "layers": [
+      {"wave": "sine", "freq": [261.63, 261.63], "start": 0.0, "length": 0.5, "attack": 0.01, "release": 0.2, "gain": 0.222, "decay": 0.25},
+      {"wave": "triangle", "freq": [523.25, 523.25], "start": 0.0, "length": 0.3, "attack": 0.003, "release": 0.1, "gain": 0.37, "decay": 0.15},
+      {"wave": "triangle", "freq": [659.26, 659.26], "start": 0.05, "length": 0.3, "attack": 0.003, "release": 0.1, "gain": 0.37, "decay": 0.15},
+      {"wave": "triangle", "freq": [783.99, 783.99], "start": 0.1, "length": 0.3, "attack": 0.003, "release": 0.1, "gain": 0.37, "decay": 0.15},
+      {"wave": "triangle", "freq": [1046.5, 1046.5], "start": 0.15, "length": 0.35, "attack": 0.003, "release": 0.15, "gain": 0.37, "decay": 0.15}
+    ]},
+    {"id": "sfx_ui_ready", "volume": 0.25, "layers": [
+      {"wave": "sine", "freq": [1567.98, 1567.98], "start": 0.0, "length": 0.12, "attack": 0.002, "release": 0.04, "gain": 0.736, "decay": 0.04},
+      {"wave": "sine", "freq": [2093.0, 2093.0], "start": 0.05, "length": 0.15, "attack": 0.002, "release": 0.05, "gain": 0.614, "decay": 0.04}
+    ]},
+    {"id": "sfx_ui_toast", "volume": 0.3, "layers": [
+      {"wave": "sine", "freq": [1046.5, 1046.5], "start": 0.0, "length": 0.25, "attack": 0.005, "release": 0.09, "gain": 0.667, "decay": 0.1},
+      {"wave": "sine", "freq": [1567.98, 1567.98], "start": 0.04, "length": 0.21, "attack": 0.005, "release": 0.08, "gain": 0.381, "decay": 0.08}
     ]}
   ]
 }

@@ -295,8 +295,8 @@ namespace SpiritDepths.Tests.Media
             Assert.AreEqual(1, errors.Count, Joined(errors));
             StringAssert.StartsWith("creature_clips: partial set, missing ", errors[0]);
             Assert.AreEqual(5, errors[0].Substring(errors[0].IndexOf("missing ", StringComparison.Ordinal)).Split(',').Length, "first 5 ids: " + errors[0]);
-            StringAssert.EndsWith("…", errors[0]);
-            StringAssert.DoesNotContain("creature_sparknut_run", errors[0]);
+            Assert.IsTrue(errors[0].EndsWith("…", StringComparison.Ordinal), "ends with …: " + errors[0]);
+            Assert.IsFalse(errors[0].Contains("creature_sparknut_run"), "the given clip is not listed: " + errors[0]);
         }
 
         [Test]

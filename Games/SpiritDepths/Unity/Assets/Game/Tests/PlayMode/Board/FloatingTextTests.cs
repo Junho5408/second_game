@@ -24,6 +24,19 @@ namespace SpiritDepths.Tests.PlayMode.Board
         [TearDown]
         public void TearDown() => GameApp.Shutdown();
 
+        /// <summary>IC-21h <c>Width(string)</c> as <see cref="PixelFont.TextWidth"/> (review 060 open point 1): 3 up a character, 1 up
+        /// between characters (P-52), none after the last — "7" 3, "12" 7, "..." 11, "+150" 15; empty / null 0.</summary>
+        [TestCase("7", 3)]
+        [TestCase("12", 7)]
+        [TestCase("...", 11)]
+        [TestCase("+150", 15)]
+        [TestCase("", 0)]
+        [TestCase(null, 0)]
+        public void IC21h_PixelFontTextWidth(string text, int up)
+        {
+            Assert.AreEqual(up, PixelFont.TextWidth(text));
+        }
+
         private static ScenarioBuilder Duel(ContentDb db)
         {
             var b = new ScenarioBuilder(db);

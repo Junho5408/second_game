@@ -6,8 +6,9 @@ namespace SpiritDepths.Runtime.Systems
 {
     /// <summary>
     /// A 3×5 pixel font for code-drawn marks: the letter on placeholder sprites ("속성 색 사각형 + 글자", ARCHITECTURE §9) and the
-    /// floating damage digits. Digits, A–Z, '+', '-', '?' and (060, P-13 "...") '.'. Rows top first, '#' = lit. (IC-21h's
-    /// `Width(string)` cannot sit next to the `Width` constant in C# — not added; see the 060 report.)
+    /// floating damage digits. Digits, A–Z, '+', '-', '?' and (060, P-13 "...") '.'. Rows top first, '#' = lit. IC-21h's
+    /// `Width(string)` cannot sit next to the <see cref="Width"/> constant in C# (CS0102); the string width is
+    /// <see cref="TextWidth"/> (Orchestrator ruling, review 060 open point 1 — for the architect's contract sync).
     /// </summary>
     public static class PixelFont
     {
@@ -41,5 +42,12 @@ namespace SpiritDepths.Runtime.Systems
         }
 
         public static bool Has(char c) => Glyphs.ContainsKey(char.ToUpperInvariant(c));
+
+        /// <summary>
+        /// IC-21h "Width(string): up(자간 포함)": the drawn width of <paramref name="s"/> in font cells (up) — every character
+        /// <see cref="Width"/> wide with 1 up between characters (P-52 자간 1 up), none after the last: n × (Width + 1) − 1.
+        /// Null or empty → 0.
+        /// </summary>
+        public static int TextWidth(string s) => string.IsNullOrEmpty(s) ? 0 : s.Length * (Width + 1) - 1;
     }
 }

@@ -329,11 +329,11 @@ namespace SpiritDepths.Tests.Media
             Assert.AreEqual(2.0, t.Voices[0].VibratoRate);
             float[] s = Synth.RenderLoop(t);
             int high1 = Crossings(s, 0.125), low1 = Crossings(s, 0.375), high2 = Crossings(s, 0.625), low2 = Crossings(s, 0.875);
-            Assert.That(Math.Abs(high1 - high2), Is.LessThanOrEqualTo(1), "one period later the same pitch");
-            Assert.That(Math.Abs(low1 - low2), Is.LessThanOrEqualTo(1));
+            Assert.LessOrEqual(Math.Abs(high1 - high2), 1, "one period later the same pitch");
+            Assert.LessOrEqual(Math.Abs(low1 - low2), 1);
             Assert.Greater(high1, low1 + 5, "pitch rises and falls by about a semitone");
             float[] plain = Synth.RenderLoop(AudioLibrary.Parse(null, track.Replace("\"vibrato\": [1, 2], ", "")).Tracks[0]);
-            Assert.That(Math.Abs(Crossings(plain, 0.125) - Crossings(plain, 0.375)), Is.LessThanOrEqualTo(1), "no vibrato → steady pitch");
+            Assert.LessOrEqual(Math.Abs(Crossings(plain, 0.125) - Crossings(plain, 0.375)), 1, "no vibrato → steady pitch");
         }
 
         private static int Crossings(float[] s, double centre)

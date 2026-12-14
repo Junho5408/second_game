@@ -118,8 +118,9 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             var cue = new SfxCue("sfx_reject", SfxGrade.Ui);
             Assert.DoesNotThrow(() => empty.Play(cue, 1));
             Assert.AreEqual(1, empty.PlayCount("sfx_reject"), "the request is recorded even without data");
-            Assert.DoesNotThrow(() => empty.OnEvent(new FloorEnteredEvent(GameTime.Zero, 2, "moss", false, new Pos(1, 1)), null));
-            Assert.DoesNotThrow(() => empty.PlayMusic("bgm_moss"));
+            Assert.DoesNotThrow(() => empty.Music.Request("bgm_moss", MusicCue.FadeIn(1f)));
+            Assert.DoesNotThrow(() => empty.Tick(0.1f));
+            Assert.IsNull(empty.Music.CurrentTrack, "062: a track missing from the data → silence, not an error (IC-21f)");
             var none = new SoundBoard(null, AudioLibrary.Parse(Sfx, null));   // no AudioSource at all
             Assert.DoesNotThrow(() => none.Play(cue, 1));
             Assert.DoesNotThrow(() => none.Tick(0.1f));
@@ -211,19 +212,18 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             };
         }
 
+        /// <summary>
+        /// Review L3 under 062's music model: no floor / no music id asks for nothing (<c>RegionRequest</c> → null), so the
+        /// card makes no request and what plays continues; a known region asks for its music id (a track or a DS-34 playlist).
+        /// </summary>
         [Test]
-        public void L3_EventWithoutMusicKeepsTheCurrentMusic()
+        public void L3_AFloorWithoutMusicKeepsTheCurrentMusic()
         {
             GameApp app = AppRig.Boot();
             World w = Room(app, out _).World;
-            _go = new GameObject("SoundTest");
-            var board = new SoundBoard(_go, null);
-            board.PlayMusic("bgm_test");
-            board.OnEvent(new FloorEnteredEvent(GameTime.Zero, 2, "no_such_region", false, new Pos(1, 1)), w);
-            Assert.AreEqual("bgm_test", board.CurrentMusic, "no music id → the current music stays (review L3)");
-            board.OnEvent(new FloorEnteredEvent(GameTime.Zero, 2, w.Content.Regions[0].Id, false, new Pos(1, 1)), w);
-            Assert.AreEqual(w.Content.Regions[0].MusicId, board.CurrentMusic);
-            board.Destroy();
+            Assert.AreEqual(w.Content.Regions[0].MusicId, MusicDirector.RegionRequest(w, w.Content, false, false),
+                "premise: the room's floor is in the first region");
+            Assert.IsNull(MusicDirector.RegionRequest(null, w.Content, false, false), "no floor → no music id → no request (review L3)");
         }
     }
 }

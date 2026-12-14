@@ -300,8 +300,20 @@ namespace SpiritDepths.Runtime.Systems
                         break;
                     case UiItemKind.Label:
                         GUIStyle labelStyle = OwnStyle(it, style ?? _label);
-                        if (DrawsOutline(it)) DrawOutline(it, text, labelStyle);
-                        GUI.Label(it.Rect, text, labelStyle);
+                        if (it.Clip.HasValue)
+                        {
+                            Rect clip = it.Clip.Value;
+                            Rect inGroup = new Rect(it.Rect.x - clip.x, it.Rect.y - clip.y, it.Rect.width, it.Rect.height);
+                            GUI.BeginGroup(clip);
+                            if (DrawsOutline(it)) DrawOutline(inGroup, text, labelStyle);
+                            GUI.Label(inGroup, text, labelStyle);
+                            GUI.EndGroup();
+                        }
+                        else
+                        {
+                            if (DrawsOutline(it)) DrawOutline(it.Rect, text, labelStyle);
+                            GUI.Label(it.Rect, text, labelStyle);
+                        }
                         break;
                     case UiItemKind.Button:
                         GUI.enabled = it.Enabled;
@@ -343,7 +355,7 @@ namespace SpiritDepths.Runtime.Systems
             return own;
         }
 
-        private void DrawOutline(UiItem it, string text, GUIStyle style)
+        private void DrawOutline(Rect r, string text, GUIStyle style)
         {
             var key = new StyleKey(style, 0x1B1426FFu, -1);
             if (!_ownStyles.TryGetValue(key, out GUIStyle outline))
@@ -354,7 +366,6 @@ namespace SpiritDepths.Runtime.Systems
                 outline.active.textColor = OutlineColor;
                 _ownStyles[key] = outline;
             }
-            Rect r = it.Rect;
             for (int i = 0; i < s_outline.Length; i++)
             {
                 GUI.Label(new Rect(r.x + s_outline[i].x, r.y + s_outline[i].y, r.width, r.height), text, outline);

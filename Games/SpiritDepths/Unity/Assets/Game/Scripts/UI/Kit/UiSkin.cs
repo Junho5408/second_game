@@ -173,6 +173,12 @@ namespace SpiritDepths.Runtime.UI
                     s.padding = new RectOffset(2, 2, 0, 0);
                     return s;
                 }
+                case UiStyles.SmallRight:
+                {
+                    GUIStyle s = Base(Scaled(fs, 0.78f), UiPalette.TextSubtle, TextAnchor.MiddleRight, null);
+                    s.padding = new RectOffset(2, 2, 0, 0);
+                    return s;
+                }
                 default: return Base(fs, UiPalette.Text, TextAnchor.MiddleLeft, null);
             }
         }

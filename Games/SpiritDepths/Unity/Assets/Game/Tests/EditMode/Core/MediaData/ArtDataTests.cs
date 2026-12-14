@@ -36,17 +36,46 @@ namespace SpiritDepths.Tests.MediaData
             Assert.IsEmpty(errors, string.Join("\n", errors));
         }
 
+        /// <summary>
+        /// DS-31 + DS-33 (AD-76, 062 from 063): every sprite is a DS-31 required id or an id of a DS-33 presentation set
+        /// (<see cref="MediaValidator.Sets"/> — e.g. the creature clips, which are optional per id); every required id is there.
+        /// </summary>
         [Test]
         public void DS31_NoSpriteOutsideTheRequiredList()
         {
-            var required = new HashSet<string>(MediaValidator.RequiredSpriteIds(Db), StringComparer.Ordinal);
-            var extra = new List<string>();
-            foreach (PixelSprite s in Art.Sprites)
-            {
-                if (!required.Contains(s.Id)) extra.Add(s.Id);
-            }
+            var ids = new List<string>(Art.Ids);
+            List<string> extra = Stray(ids);
             Assert.IsEmpty(extra, "unexpected sprites: " + string.Join(", ", extra));
-            Assert.AreEqual(required.Count, Art.Sprites.Count);
+            var have = new HashSet<string>(ids, StringComparer.Ordinal);
+            foreach (string id in MediaValidator.RequiredSpriteIds(Db)) Assert.IsTrue(have.Contains(id), "required sprite missing: " + id);
+            Assert.AreEqual(ids.Count, have.Count, "sprite ids are unique");
+        }
+
+        /// <summary>The stray-id check itself: a sprite id outside DS-31 and every DS-33 set is reported; set ids are not.</summary>
+        [Test]
+        public void DS31_TheStrayCheckReportsAnIdOutsideTheListsAndSets()
+        {
+            var ids = new List<string>(MediaValidator.RequiredSpriteIds(Db));
+            foreach (MediaSet set in MediaValidator.Sets(Db)) ids.AddRange(set.Ids);
+            Assert.IsEmpty(Stray(ids), "required + set ids are all allowed");
+            ids.Add("creature_stray_extra");
+            CollectionAssert.AreEqual(new[] { "creature_stray_extra" }, Stray(ids));
+        }
+
+        /// <summary>The ids that are neither DS-31 required nor in a DS-33 set, in the given order.</summary>
+        private static List<string> Stray(IEnumerable<string> ids)
+        {
+            var allowed = new HashSet<string>(MediaValidator.RequiredSpriteIds(Db), StringComparer.Ordinal);
+            foreach (MediaSet set in MediaValidator.Sets(Db))
+            {
+                foreach (string id in set.Ids) allowed.Add(id);
+            }
+            var extra = new List<string>();
+            foreach (string id in ids)
+            {
+                if (!allowed.Contains(id)) extra.Add(id);
+            }
+            return extra;
         }
 
         [Test]

@@ -63,7 +63,7 @@ namespace SpiritDepths.Runtime.Gameplay
         private void Play(Clip c, bool impact)
         {
             SoundBoard sound = _sound?.Invoke();
-            if (sound == null) return;
+            if (sound == null || c == null || c.Class == ClipClass.Stage) return;   // 062: a stage's sounds are its host's (P-20, P-23)
             foreach (SfxCue cue in CuesFor(c, _world?.Invoke(), _player.StepVisibility, impact)) sound.Play(cue, c.Id);
         }
     }

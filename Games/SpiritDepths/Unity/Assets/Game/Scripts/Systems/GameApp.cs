@@ -39,6 +39,7 @@ namespace SpiritDepths.Runtime.Systems
 
         private TemporaryEntryLayer _temporary;
         private ClipSounds _clipSounds;
+        private BossMoments _bossMoments;
         private bool _quitHooked;
         private object _cameraFloor;
 
@@ -89,21 +90,31 @@ namespace SpiritDepths.Runtime.Systems
             UnityEngine.Object.Destroy(app.gameObject);
         }
 
+        /// <summary>062: the longest dt of the frame after a music Prewarm stall (s).</summary>
+        public const float StallFrameSeconds = 1f / 30f;
+
         /// <summary>One frame: the same path as Update (see class remarks). The input and time entry point of tests.</summary>
         public void ProcessFrame(InputFrame frame, float dt)
         {
             AppServices s = Services;
             if (s == null) return;
             if (dt < 0f || float.IsNaN(dt) || float.IsInfinity(dt)) dt = 0f;
+            // 062 (review R-6, AD-84): the frame after a Prewarm that synthesised music does not carry the stall into presentation
+            // time (the card-in, the title fade-in) — at most one normal frame.
+            if (s.Sound != null && s.Sound.TakePrewarmStall() && dt > StallFrameSeconds) dt = StallFrameSeconds;
             FramesProcessed++;
             s.FxTime += dt * s.Fx.TimeScale;
 
             // 1. the pending OnGUI press — dropped while the input is blocked (P-01 AC-04).
             if (s.Router.UiBlocked) s.Ui.Press(null);
             else s.Ui.RunPendingPress();
-            // 2. fader and screen flash time.
+            // 2. fader, screen flash, banner and stage (062 TransitionDirector) time.
             s.Fader.Tick(dt);
             s.Flash?.Tick(dt);
+            s.Banner?.Tick(dt);
+            // the stage clock follows the playback's time scale (IC-21c: EventPlayer's Stage.Tick is dt × TimeScale — review 062
+            // contract-12); fader, flash and banner keep the frame dt as before
+            s.Transitions?.Advance(s.Fx.TimeScale > 0f ? dt * s.Fx.TimeScale : 0f);
             // 3. this frame's input.
             s.Router.Process(frame, dt);
             // 4. playback (StepFinished → OnStepFinished).
@@ -197,9 +208,10 @@ namespace SpiritDepths.Runtime.Systems
             s.Store = options.Store ?? FileSaveStore.Default();
             if (db != null) s.Host = new GameHost(db, s.Store);
 
-            s.Sprites = SpriteBank.FromResources();
+            s.Sprites = options.Art != null ? new SpriteBank(options.Art) : SpriteBank.FromResources();
             ui.IconSource = key => s.Sprites.Get(key);
             s.Sound = options.Audio != null ? new SoundBoard(gameObject, options.Audio) : SoundBoard.FromResources(gameObject);
+            s.Sound.SynthesizeMusic = options.MusicSynthesis;
             s.Fader = new ScreenFader();
             s.Fader.SetBlack();   // P-01: the app starts black; ShowTitle fades in (no screens → cleared below)
             ui.Register(s.Fader);
@@ -208,8 +220,8 @@ namespace SpiritDepths.Runtime.Systems
             s.Player = new EventPlayer(s.Board, s.Fx) { WorldSource = () => s.Host?.Session?.World };
             s.InstallBoardEffects();
             _clipSounds = new ClipSounds(s.Player, () => Services?.Sound, () => Services?.Host?.Session?.World);
+            _bossMoments = new BossMoments(s);
             s.Player.StepStarted += OnStepStarted;
-            s.Player.EventStarted += OnEventStarted;
             s.Player.StepFinished += OnStepFinished;
             s.Router = new InputRouter(s);
             CameraRig = new CameraRig(EnsureCamera()) { Shake = s.Board.Shake };
@@ -245,6 +257,8 @@ namespace SpiritDepths.Runtime.Systems
             Application.wantsToQuit += OnWantsToQuit;
             _quitHooked = true;
 
+            // IC-21f ①: the title track is synthesized at boot (the only music synthesis outside a card's black frames).
+            s.Sound.Prewarm(new[] { MusicDirector.TitleTrack });
             if (options.ShotDirectory != null) ShotTour.Begin(this, options.ShotDirectory, !Application.isEditor);
             UpdateCamera(0f, true);
             ui.Refresh();
@@ -274,12 +288,6 @@ namespace SpiritDepths.Runtime.Systems
 
         private void OnStepStarted(StepResult r) => Services.RaiseStepPlayed(r);
 
-        /// <summary>Music only (060): effects go through <see cref="ClipSounds"/> (IC-21f); a floor arrival switches the music.</summary>
-        private void OnEventStarted(GameEvent e)
-        {
-            if (e.Kind == EventKind.FloorEntered) Services.Sound.OnEvent(e, Services.Host?.Session?.World);
-        }
-
         private void OnStepFinished(StepResult r)
         {
             Services.Board.SyncFromWorld(Services.Host?.Session?.World);
@@ -292,12 +300,12 @@ namespace SpiritDepths.Runtime.Systems
             }
         }
 
+        /// <summary>Board sync + camera snap. Music is not touched (062: P-26 requests come from the flow, the cards and the boss
+        /// moments — <see cref="MusicDirector"/>).</summary>
         private void ShowWorld(World w)
         {
             AppServices s = Services;
             s.Board.SyncFromWorld(w);
-            string music = w?.Floor != null ? SoundBoard.MusicFor(w, w.Floor.Kind == FloorKind.Boss, w.Floor.RegionId) : null;
-            if (music != null) s.Sound.PlayMusic(music);   // no music id → keep what plays (review L3)
             UpdateCamera(0f, true);
         }
 
@@ -402,13 +410,14 @@ namespace SpiritDepths.Runtime.Systems
             if (s.Player != null)
             {
                 _clipSounds?.Detach();
+                _bossMoments?.Detach();
                 s.Player.StepStarted -= OnStepStarted;
-                s.Player.EventStarted -= OnEventStarted;
                 s.Player.StepFinished -= OnStepFinished;
                 s.Player.Clear();
             }
             s.Board?.Destroy();
             s.Fader?.Release();
+            s.Swatches.Release();
             s.Sprites?.Destroy();
             s.Sound?.Destroy();
         }

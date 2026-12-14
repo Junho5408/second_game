@@ -35,7 +35,7 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>Small grey text.</summary>
         public const int Subtle = 12;
         /// <summary>Centred text.</summary>
-        public const int Centered = 13;
+        public const int Centered = Systems.UiItem.CenteredLabelStyle;
         /// <summary>Small centred value text drawn over a bar.</summary>
         public const int BarText = 14;
         /// <summary>Multi-line upper-left text (log lines, card descriptions).</summary>
@@ -50,6 +50,8 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>The 1 px drop shadow of <see cref="BarText"/>: same rectangle, dark text one pixel right and down (SPIRITDEPTHS-028).
         /// <see cref="UiItems.AddMeter"/> adds it right before the bar text.</summary>
         public const int BarTextShadow = 19;
+        /// <summary>062 (P-28): small right-aligned text (the boss bar's "n/m").</summary>
+        public const int SmallRight = 50;
 
         // ---- Button ----
         /// <summary>Main menu button (bigger text, gold border).</summary>

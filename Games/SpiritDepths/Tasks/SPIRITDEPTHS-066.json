@@ -2,7 +2,8 @@
   "acceptance_criteria": [
     "Every WP5 P-xx acceptance criterion implemented with a test that fails without it",
     "Frame time on CI build not worse than the contract budget",
-    "Existing floors render with no grid lines and correct fog states"
+    "Existing floors render with no grid lines and correct fog states",
+    "064 review W-7: BoardView.FrontLeafRows = 5 is a stopgap. When 066 adds the P-49 3 ap actor lift, FrontLeafRows becomes 8 (front leaves cover the bottom 8 rows of the grass tile), and the P-37 AC-01 test is updated to the new row bound. BoardView.ShowGrid property and its AppSettings.Apply step already exist (064 F-1); 066 only draws the grid (P-40) and must not change their signatures."
   ],
   "agent": "developer",
   "base_commit": null,

@@ -69,6 +69,12 @@ namespace SpiritDepths.Runtime.Gameplay
         public static bool IsBossWake(GameEvent e, World w) =>
             e is AiStateChangedEvent ai && ai.From == WildAiState.Sleeping && ai.To != WildAiState.Sleeping && w?.Get(ai.Id) is Creature c && c.IsBoss;
 
+        /// <summary>064 (P-30 "알아챔"): a wild starts hunting from Sleeping, Wandering or Investigating — the "!" and sfx_alert. Fleeing →
+        /// Hunting (the flee time ran out) shows nothing.</summary>
+        internal static bool IsNotice(AiStateChangedEvent ai) =>
+            ai.To == WildAiState.Hunting &&
+            (ai.From == WildAiState.Sleeping || ai.From == WildAiState.Wandering || ai.From == WildAiState.Investigating);
+
         /// <summary>062: the Stage clip kinds.</summary>
         public static bool IsStage(string kind) => kind == "floor" || kind == "defeat" || kind == "victory";
 
@@ -192,9 +198,11 @@ namespace SpiritDepths.Runtime.Gameplay
                 faint = null;
             }
 
+            // 064 (review F-2): a stage clip (floor / defeat / victory) holds only its own event — its sounds are its host's and
+            // ClipSounds skips it, so a later event (e.g. the boss floor's GuideTriggered) starts an overlay clip of its own.
             Builder Last()
             {
-                if (clips.Count == 0) clips.Add(new Builder(ClipClass.Overlay, "instant", 0f, -1f));
+                if (clips.Count == 0 || clips[clips.Count - 1].Class == ClipClass.Stage) clips.Add(new Builder(ClipClass.Overlay, "instant", 0f, -1f));
                 return clips[clips.Count - 1];
             }
 

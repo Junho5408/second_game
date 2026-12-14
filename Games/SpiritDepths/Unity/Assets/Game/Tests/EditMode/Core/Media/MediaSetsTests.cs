@@ -27,7 +27,12 @@ namespace SpiritDepths.Tests.Media
         private static Dictionary<string, Spec> Required()
         {
             var d = new Dictionary<string, Spec>(StringComparer.Ordinal);
-            foreach (KeyValuePair<string, int[]> kv in MediaValidatorTests.RequiredSprites(Db)) d[kv.Key] = new Spec { W = kv.Value[0], H = kv.Value[0], Frames = kv.Value[1] };
+            foreach (KeyValuePair<string, int[]> kv in MediaValidatorTests.RequiredSprites(Db))
+            {
+                // the kiln DS-31 tiles get the other pattern: complete region sets also compare the tiles they keep (P-45, review F-8)
+                int pattern = kv.Key.StartsWith("tile_kiln_", StringComparison.Ordinal) ? 1 : 0;
+                d[kv.Key] = new Spec { W = kv.Value[0], H = kv.Value[0], Frames = kv.Value[1], Pattern = pattern };
+            }
             return d;
         }
 
@@ -277,6 +282,21 @@ namespace SpiritDepths.Tests.Media
             Assert.AreEqual("region_moss/region_kiln: tile_moss_face_mid and tile_kiln_face_mid differ only by a palette swap (P-45)", errors[0]);
             sprites["tile_kiln_face_mid"] = new Spec { W = 16, H = 16, Pattern = 0 };   // the same picture
             Assert.AreEqual(1, Validate(sprites).Count, "equal pictures are isomorphic too");
+        }
+
+        /// <summary>P-45 AC-01 (review 064 F-8): with both region sets complete and every set piece distinct, a DS-31 tile the regions
+        /// keep (floor_0) that is a recolour of the other region's is one error; the replaced tiles (wall, doors, water) are not compared.</summary>
+        [Test]
+        public void P45_AC01_ARecolouredKeptTileIsReported()
+        {
+            Dictionary<string, Spec> sprites = With("region_moss", "region_kiln");
+            Assert.IsEmpty(Validate(sprites), "premise: distinct pieces and tiles");
+            sprites["tile_kiln_wall"] = new Spec { W = 16, H = 16, Frames = sprites["tile_moss_wall"].Frames, Pattern = 2 };
+            Assert.IsEmpty(Validate(sprites), "a replaced tile (wall) is not compared");
+            sprites["tile_kiln_floor_0"] = new Spec { W = 16, H = 16, Frames = sprites["tile_moss_floor_0"].Frames, Pattern = 2 };
+            IReadOnlyList<string> errors = Validate(sprites);
+            Assert.AreEqual(1, errors.Count, Joined(errors));
+            Assert.AreEqual("region_moss/region_kiln: tile_moss_floor_0 and tile_kiln_floor_0 differ only by a palette swap (P-45)", errors[0]);
         }
 
         [Test]

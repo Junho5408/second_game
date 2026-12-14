@@ -101,7 +101,7 @@ namespace SpiritDepths.Tests.MediaData
 
         /// <summary>
         /// The art library from a file reader (name → text, null = no such file): every <see cref="ArtFiles"/> file must exist, an
-        /// <see cref="OptionalArtFiles"/> file is parsed only when the reader returns text (the temp-file test of IC-20b uses this).
+        /// <see cref="OptionalArtFiles"/> file is parsed only when the reader returns text (the in-memory reader test of IC-20b uses this).
         /// </summary>
         internal static PixelArtLibrary LoadArt(Func<string, string> read)
         {

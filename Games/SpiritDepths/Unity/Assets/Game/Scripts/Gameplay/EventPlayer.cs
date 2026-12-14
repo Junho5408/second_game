@@ -278,6 +278,9 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>Clip seconds → played seconds (the fast setting's factor) for times inside a clip.</summary>
         private float Scaled(Clip c, float seconds) => c.Seconds > 0f ? seconds * (LengthOf(c) / c.Seconds) : 0f;
 
+        /// <summary>064: the clip's played length / its length (fast moves: 0.5 for Blocking clips); 1 for a clip without length.</summary>
+        internal float ScaleOf(Clip c) => c != null && c.Seconds > 0f ? LengthOf(c) / c.Seconds : 1f;
+
         private void BeginClip(Clip c)
         {
             ClipStarted?.Invoke(c);

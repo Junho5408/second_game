@@ -180,7 +180,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.IsNotNull(stairs, "premise: the stairs appeared " + string.Join(",", rig.Session.LastResult.Events));
             Assert.IsTrue(rig.Session.World.IsPartyVisible(stairs.Cell), "premise: the stairs cell is visible");
             for (int i = 0; i < 400; i++) rig.Frame(0.01f);
-            Assert.AreEqual(BoardView.StairsSparkles, rig.Board.Particles.SpawnedOf("stairs_sparkle") - spark0, "12 sparkles");
+            Assert.AreEqual(12, rig.Board.Particles.SpawnedOf("stairs_sparkle") - spark0, "12 sparkles");
             Assert.AreEqual(1, rig.RequestsOf("sfx_stairs_appear", req0));
             rig.Settle();
             rig.AssertRulesUnchanged();
@@ -244,7 +244,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Clip trap = RunTo(rig, "trap");
             Assert.IsNotNull(trap, "a trap clip");
             CollectionAssert.AreEqual(new[] { "move", "trap" }, kinds.GetRange(0, 2), "after the move clip");
-            Assert.AreEqual(ClipPlanner.SpikeSeconds, trap.Seconds, 1e-4f, "0.15 s");
+            Assert.AreEqual(0.15f, trap.Seconds, 1e-4f, "0.15 s");
             Assert.AreEqual(texts0, rig.Board.Text.Shown, "no number before the impact");
             rig.Frame(0.049f - rig.Player.ClipTime);
             Assert.AreEqual(texts0, rig.Board.Text.Shown, "no number at 0.049 s");
@@ -258,6 +258,39 @@ namespace SpiritDepths.Tests.PlayMode.Board
             rig.Press(GameKey.Space);
             rig.Settle();
             Assert.IsTrue(rig.Board.UsedTrapAt(cell), "still there later on the floor");
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>P-35 / P-12 (review 064 W-3): the hero's hurt warning from a visible spike trap sounds with the damage number at the
+        /// trap clip's 0.05 s impact, not at the clip start.</summary>
+        [Test]
+        public void P35_TheHurtWarningWaitsForTheImpact()
+        {
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(9, 5);
+                b.Trap("trap_spike", 3, 3, true);
+                b.Hero("sparknut", 5, 2, 3).Hp(8);
+                return b;
+            }
+            FxRig rig = FxRig.Start(Scenario);
+            int req0 = rig.Sound.Requests.Count;
+            rig.Press(GameKey.D);
+            Assert.IsNotNull(FxRig.First<TrapTriggeredEvent>(rig.Session.LastResult), "premise: triggered");
+            Clip trap = RunTo(rig, "trap");
+            Assert.IsNotNull(trap, "a trap clip");
+            int Warnings() => rig.RequestsOf(SfxTable.HurtWarn, req0) + rig.RequestsOf(SfxTable.HurtCritical, req0);
+            Assert.AreEqual(0, Warnings(), "no warning at the clip start");
+            float at = -1f;
+            for (int i = 0; i < 20 && at < 0f; i++)
+            {
+                rig.Frame(0.005f);
+                if (Warnings() > 0) at = rig.Player.ClipTime;
+            }
+            Assert.AreEqual(0.05f, at, 0.006f, "the warning at the 0.05 s impact");
+            rig.Settle();
+            Assert.AreEqual(1, Warnings(), "premise / once: the loss is worth a warning");
             rig.AssertRulesUnchanged();
         }
 
@@ -278,7 +311,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             FxRig rig = FxRig.Start(Scenario);
             var cell = new Pos(20, 1);
             Assert.IsFalse(rig.Session.World.IsPartyVisible(cell), "premise: not visible");
-            rig.Board.OnTrapTriggered(cell, "trap_spike", ClipPlanner.SpikeSeconds);
+            rig.Board.OnTrapTriggered(cell, "trap_spike", 0.15f);
             Assert.AreEqual(0, rig.Board.FxCount("spike") + rig.Board.FxCount("trap_flash"), "no picture");
             Assert.IsFalse(rig.Board.UsedTrapAt(cell));
             int wild = 0;
@@ -311,7 +344,42 @@ namespace SpiritDepths.Tests.PlayMode.Board
             int req0 = rig.Sound.Requests.Count;
             rig.Submit(Command.Drop(0));
             Assert.IsNotNull(FxRig.First<ItemPlacedEvent>(rig.Session.LastResult), "premise: placed");
-            for (int i = 0; i < 300 && rig.Board.DropHeightAp(cell) == null; i++) rig.Frame(0.001f);
+            AssertDropArc(rig, cell, req0);
+            rig.Settle();
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>P-36 AC-01 (review 064 F-11): a wild that faints on a visible cell drops its loot (ItemPlaced Loot, played in the
+        /// faint clip) — the same arc from the drop's start: 8 ap up at 0.135 s, on its place at 0.27 s with one sfx_item_land then.</summary>
+        [Test]
+        public void P36_AC01_LootOfAFaintingWild()
+        {
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(9, 5);
+                b.Hero("sparknut", 5, 2, 3);
+                b.Put("clodpup", 3, Side.Wild, 3, 3).Hp(1).Moves().Ai(WildAiState.Hunting).Next(100);
+                b.Roll(1, 100, 1);   // hit, variance, the R-024 drop roll
+                return b;
+            }
+            FxRig rig = FxRig.Start(Scenario);
+            var cell = new Pos(3, 3);
+            int req0 = rig.Sound.Requests.Count;
+            rig.Press(GameKey.D);
+            StepResult r = rig.Session.LastResult;
+            Assert.IsNotNull(FxRig.First<CreatureFaintedEvent>(r), "premise: the wild fainted");
+            Assert.IsNotNull(FxRig.First<ItemPlacedEvent>(r, e => e.Reason == PlaceReason.Loot && e.Cell == cell), "premise: it dropped loot");
+            AssertDropArc(rig, cell, req0);
+            rig.Settle();
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>From the first frame the drop shows on <paramref name="cell"/>: 8 ap up at 0.135 s, not landed at 0.269 s, on its
+        /// place at 0.27 s with one sfx_item_land in that frame, the drop over at 0.35 s.</summary>
+        private static void AssertDropArc(FxRig rig, Pos cell, int req0)
+        {
+            for (int i = 0; i < 3000 && rig.Board.DropHeightAp(cell) == null; i++) rig.Frame(0.001f);
             Assert.IsNotNull(rig.Board.DropHeightAp(cell), "a drop");
             Assert.AreEqual(0f, rig.Board.DropHeightAp(cell).Value, 1e-3f, "from the floor");
             rig.Frame(0.135f);
@@ -325,8 +393,6 @@ namespace SpiritDepths.Tests.PlayMode.Board
             rig.Frame(0.08f);
             Assert.IsNull(rig.Board.DropHeightAp(cell), "still at 0.35 s");
             Assert.IsNotNull(rig.Board.ItemCenterAt(cell), "the floor picture is back");
-            rig.Settle();
-            rig.AssertRulesUnchanged();
         }
 
         /// <summary>P-36 AC-02 / AC-03: a cell with two piles has the heap dot, one pile none; the item picture's centre is 3 ap below
@@ -358,8 +424,9 @@ namespace SpiritDepths.Tests.PlayMode.Board
 
         /// <summary>
         /// P-37 AC-01: the creature on a tall grass cell is hidden by the front leaves in the cell's bottom 5 ap rows (the composed pixels
-        /// equal an empty tall grass cell at the same sway frame there — the fallback leaves are the tile's bottom rows) and shows above
-        /// them; the ally on the floor cell beside it is not hidden.
+        /// equal an empty tall grass cell at the same sway frame there — the fallback leaves are the tile's bottom rows) and rows 5–15
+        /// carry no leaf pixel (the composition equals the same board with the front-leaf renderers switched off); the ally on the floor
+        /// cell beside it is not hidden. Clip-less art: the fallback leaves whatever 069 ships.
         /// </summary>
         [Test]
         public void P37_AC01_FrontLeavesHideTheFeet()
@@ -373,9 +440,10 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 b.Put("sparknut", 5, Side.Ally, 4, 3);
                 return b;
             }
-            FxRig rig = FxRig.Start(Scenario);
+            FxRig rig = FxRig.Start(Scenario, clipLessArt: true);
             foreach (string palette in new[] { "moss", "kiln" })
                 Assert.IsFalse(rig.App.Services.Sprites.Has(SpriteKeys.Tile(palette, "grass_front_0")), "premise: the fallback leaves");
+            const int covered = 5;   // P-37 "가리는 줄": rows 0–4
             var heroCell = new Pos(3, 3);
             Pos empty = new Pos(3, 1);
             for (int i = 0; i < 200 && rig.Board.FrontLeafFrame(heroCell) != rig.Board.FrontLeafFrame(empty); i++) rig.Frame(0.01f);
@@ -383,26 +451,46 @@ namespace SpiritDepths.Tests.PlayMode.Board
             for (int i = 0; i < 200 && rig.Board.FrontLeafFrame(heroCell) != rig.Board.FrontLeafFrame(empty); i++) rig.Frame(0.01f);
             Assert.AreEqual(rig.Board.FrontLeafFrame(heroCell), rig.Board.FrontLeafFrame(empty), "premise: the same sway frame");
             Color32[] withHero = Cell(rig, heroCell), plain = Cell(rig, empty);
-            for (int y = 0; y < BoardView.FrontLeafRows; y++)
+            for (int y = 0; y < covered; y++)
             {
                 for (int x = 0; x < 16; x++)
                     Assert.AreEqual(plain[y * 16 + x], withHero[y * 16 + x], "covered at ap (" + x + ", " + y + ")");
             }
-            int above = 0;
-            for (int i = BoardView.FrontLeafRows * 16; i < 256; i++)
+            // the same frame without the leaves: rows 0–4 show the feet, rows 5–15 are the same pixels (no leaf pixel above row 4)
+            var leaves = new List<SpriteRenderer>();
+            foreach (SpriteRenderer r in rig.Board.Root.GetComponentsInChildren<SpriteRenderer>(false))
             {
-                if (!plain[i].Equals(withHero[i])) above++;
+                if (r.enabled && r.gameObject.name == "FrontLeaves") leaves.Add(r);
+            }
+            Assert.Greater(leaves.Count, 0, "premise: front-leaf renderers");
+            foreach (SpriteRenderer r in leaves) r.enabled = false;
+            Color32[] noLeaves = Cell(rig, heroCell);
+            foreach (SpriteRenderer r in leaves) r.enabled = true;
+            int feet = 0;
+            for (int i = 0; i < covered * 16; i++)
+            {
+                if (!noLeaves[i].Equals(withHero[i])) feet++;
+            }
+            Assert.Greater(feet, 0, "premise: the leaves hide some of the body in rows 0–4");
+            int above = 0;
+            for (int y = covered; y < 16; y++)
+            {
+                for (int x = 0; x < 16; x++)
+                {
+                    Assert.AreEqual(noLeaves[y * 16 + x], withHero[y * 16 + x], "no leaf pixel at ap (" + x + ", " + y + ")");
+                    if (!plain[y * 16 + x].Equals(withHero[y * 16 + x])) above++;
+                }
             }
             Assert.Greater(above, 0, "the body shows above the leaves");
             // the ally on the floor beside it: its bottom rows are not the floor's alone
             Pos allyCell = new Pos(4, 3), floor = new Pos(6, 3);
             Color32[] ally = Cell(rig, allyCell), bare = Cell(rig, floor);
-            int feet = 0;
-            for (int i = 0; i < BoardView.FrontLeafRows * 16; i++)
+            int allyFeet = 0;
+            for (int i = 0; i < covered * 16; i++)
             {
-                if (!ally[i].Equals(bare[i])) feet++;
+                if (!ally[i].Equals(bare[i])) allyFeet++;
             }
-            Assert.Greater(feet, 0, "the ally's feet show");
+            Assert.Greater(allyFeet, 0, "the ally's feet show");
         }
 
         private static Color32[] Cell(FxRig rig, Pos p) => rig.Board.ComposeRegion(new RectInt(p.X * 16, -(p.Y + 1) * 16, 16, 16));
@@ -437,8 +525,8 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 fb = nb;
             }
             Assert.GreaterOrEqual(changesA.Count, 2, "cell A changes");
-            Assert.AreEqual(BoardView.LeafSwaySeconds, changesA[1] - changesA[0], 0.011f, "every 0.60 s");
-            Assert.AreEqual(BoardView.LeafSwaySeconds, changesB[1] - changesB[0], 0.011f, "every 0.60 s");
+            Assert.AreEqual(0.60f, changesA[1] - changesA[0], 0.011f, "every 0.60 s");
+            Assert.AreEqual(0.60f, changesB[1] - changesB[0], 0.011f, "every 0.60 s");
             Assert.Greater(Math.Abs(changesA[0] - changesB[0]), 0.015f, "different phases");
         }
 

@@ -80,8 +80,8 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.IsNotNull(FxRig.First<AttackResolvedEvent>(rig.Session.LastResult, e => e.Hit), "premise: a hit");
             rig.Frame(0f);
             Assert.IsNotNull(bolt, "a bolt clip");
-            Assert.AreEqual(ClipPlanner.BoltCast + flight + ClipPlanner.BoltEnd, bolt.Seconds, Frame, "clip length");
-            Assert.AreEqual(ClipPlanner.BoltCast + flight, bolt.ImpactAt, Frame, "impact = arrival");
+            Assert.AreEqual(0.08f + flight + 0.08f, bolt.Seconds, Frame, "clip length (cast 0.08 + flight + finish 0.08)");
+            Assert.AreEqual(0.08f + flight, bolt.ImpactAt, Frame, "impact = arrival");
             float shownAt = -1f;
             bool orbSeen = false;
             for (int i = 0; i < 100 && shownAt < 0f; i++)
@@ -91,9 +91,39 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 if (HasText(rig, target)) shownAt = rig.Player.ClipTime;
             }
             Assert.IsTrue(orbSeen, "the orb was drawn in flight");
-            Assert.AreEqual(ClipPlanner.BoltCast + flight, shownAt, Frame, "the damage number at the arrival");
+            Assert.AreEqual(0.08f + flight, shownAt, Frame, "the damage number at the arrival");
             rig.Settle();
             Assert.IsFalse(rig.Board.OrbShown, "no orb after the clip");
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>P-31 (review 064 F-10): the flight is the Euclidean distance / 12 — hero (2, 3) → wild (4, 5) is 2√2 / 12 = 0.236 s
+        /// (the Chebyshev distance 2 would give 0.167 s).</summary>
+        [Test]
+        public void P31_DiagonalBoltFliesTheEuclideanDistance()
+        {
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(9, 7);
+                b.Hero("sparknut", 5, 2, 3).Moves("spark_flick");
+                b.Put("clodpup", 3, Side.Wild, 4, 5).Stats(200, null, null, null).Moves().Ai(WildAiState.Hunting).Next(100);
+                b.Roll(1, 100);
+                return b;
+            }
+            FxRig rig = FxRig.Start(Scenario);
+            Clip bolt = null;
+            rig.Player.ClipStarted += c =>
+            {
+                if (c.Kind == "bolt") bolt = c;
+            };
+            rig.Submit(Command.UseMove(1, new Pos(4, 5)));
+            Assert.IsNotNull(FxRig.First<AttackResolvedEvent>(rig.Session.LastResult, e => e.Hit), "premise: a hit");
+            rig.Frame(0f);
+            Assert.IsNotNull(bolt, "a bolt clip");
+            Assert.AreEqual(0.08f + 0.236f, bolt.ImpactAt, Frame, "impact = 0.08 + 2√2/12");
+            Assert.AreEqual(0.08f + 0.236f + 0.08f, bolt.Seconds, Frame, "clip length");
+            rig.Settle();
             rig.AssertRulesUnchanged();
         }
 
@@ -192,16 +222,47 @@ namespace SpiritDepths.Tests.PlayMode.Board
             board.EndFlight();
         }
 
-        /// <summary>P-31 (fallback, task AC "missing fx sprites"): without 065's fx pictures the orb is the code 4×4 orb.</summary>
+        /// <summary>
+        /// P-31 (fallback, task AC "missing fx sprites"): without 065's <c>fx_orb_fire</c> the orb is the code 4×4 square — a 2×2 #FFFFFF
+        /// centre in a 1 ap rim of the bright fire colour #F7A689 (PRESENTATION §1 "밝은 속성 색"), composed on the board.
+        /// </summary>
         [Test]
         public void P31_TheOrbFallsBackToACodeOrb()
         {
-            FxRig rig = FxRig.Start(Line("spark_flick", 4));
+            FxRig rig = FxRig.Start(Line("spark_flick", 6), clipLessArt: true);
             Assert.IsFalse(rig.App.Services.Sprites.Has(Core.Media.SpriteKeys.FxOrb("fire")), "premise: no fx_orb_fire picture");
-            rig.Board.BeginOrb(Vector2.zero, Vector2.one, "fire", 0f, 0.2f, null, false, false);
-            rig.Board.SetFlightTime(0.1f);
-            Assert.IsTrue(rig.Board.OrbShown, "drawn with the code orb");
-            rig.Board.EndFlight();
+            BoardView board = rig.Board;
+            board.BeginOrb(BoardView.CellCenter(new Pos(3, 3)), BoardView.CellCenter(new Pos(5, 3)), "fire", 0f, 0.2f, null, false, false);
+            board.SetFlightTime(0.1f);   // over the centre of (4, 3)
+            Assert.IsTrue(board.OrbShown, "drawn with the code orb");
+            Color32[] px = board.ComposeRegion(new RectInt(4 * 16, -(3 + 1) * 16, 16, 16));
+            int minX = 99, minY = 99, maxX = -1, maxY = -1, whites = 0;
+            for (int y = 0; y < 16; y++)
+            {
+                for (int x = 0; x < 16; x++)
+                {
+                    Color32 c = px[y * 16 + x];
+                    if (c.r != 255 || c.g != 255 || c.b != 255 || c.a != 255) continue;
+                    whites++;
+                    minX = Math.Min(minX, x);
+                    minY = Math.Min(minY, y);
+                    maxX = Math.Max(maxX, x);
+                    maxY = Math.Max(maxY, y);
+                }
+            }
+            Assert.AreEqual(4, whites, "a 2×2 white centre");
+            Assert.AreEqual(1, maxX - minX, "2 wide");
+            Assert.AreEqual(1, maxY - minY, "2 high");
+            for (int y = minY - 1; y <= maxY + 1; y++)
+            {
+                for (int x = minX - 1; x <= maxX + 1; x++)
+                {
+                    if (x >= minX && x <= maxX && y >= minY && y <= maxY) continue;
+                    Color32 c = px[y * 16 + x];
+                    Assert.AreEqual(new Color32(0xF7, 0xA6, 0x89, 255), c, "rim pixel (" + x + ", " + y + ") is bright fire");
+                }
+            }
+            board.EndFlight();
         }
     }
 }

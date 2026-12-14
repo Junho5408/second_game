@@ -43,7 +43,12 @@ namespace SpiritDepths.Runtime.Gameplay
         public static IReadOnlyList<SfxCue> CuesFor(Clip c, World w, ClipVisibility vis, bool impact) => CuesFor(c, w, vis, impact, null);
 
         /// <summary><see cref="CuesFor(Clip, World, ClipVisibility, bool)"/> with the clip's step (064).</summary>
-        public static IReadOnlyList<SfxCue> CuesFor(Clip c, World w, ClipVisibility vis, bool impact, StepResult step)
+        public static IReadOnlyList<SfxCue> CuesFor(Clip c, World w, ClipVisibility vis, bool impact, StepResult step) =>
+            CuesFor(c, w, vis, impact, step, 1f);
+
+        /// <summary>064 (review W-2): <paramref name="scale"/> = the clip's played length / its length (fast moves 0.5) for delays
+        /// inside the clip.</summary>
+        internal static IReadOnlyList<SfxCue> CuesFor(Clip c, World w, ClipVisibility vis, bool impact, StepResult step, float scale)
         {
             var list = new List<SfxCue>();
             if (c == null) return list;
@@ -53,6 +58,8 @@ namespace SpiritDepths.Runtime.Gameplay
                 HeroId = w?.Hero != null ? w.Hero.Id : 0,
                 InAttackClip = ClipPlanner.IsCombat(c.Kind) && c.ImpactAt >= 0f,
                 InThrowClip = c.Kind == "throw" && c.ImpactAt >= 0f,
+                InTrapClip = c.Kind == "trap" && c.ImpactAt >= 0f,
+                ReviveDelay = c.Kind == "revive" && c.Seconds > ClipPlanner.ReviveSeconds + 1e-4f ? ClipPlanner.FaintSeconds * scale : 0f,
                 CellShown = vis != null ? (Func<Pos, bool>)vis.CellVisible : null,
                 Step = step,
             };
@@ -75,7 +82,8 @@ namespace SpiritDepths.Runtime.Gameplay
         {
             SoundBoard sound = _sound?.Invoke();
             if (sound == null || c == null || c.Class == ClipClass.Stage) return;   // 062: a stage's sounds are its host's (P-20, P-23)
-            foreach (SfxCue cue in CuesFor(c, _world?.Invoke(), _player.StepVisibility, impact, _player.PlayingStep)) sound.Play(cue, c.Id);
+            foreach (SfxCue cue in CuesFor(c, _world?.Invoke(), _player.StepVisibility, impact, _player.PlayingStep, _player.ScaleOf(c)))
+                sound.Play(cue, c.Id);
         }
     }
 }

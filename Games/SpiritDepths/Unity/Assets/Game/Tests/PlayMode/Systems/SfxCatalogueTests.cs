@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
@@ -29,22 +30,40 @@ namespace SpiritDepths.Tests.PlayMode.Systems
 
         private const int Hero = 1, Ally = 2, Wild = 3, Boss = 4;
 
-        /// <summary>A known 9×5 room: hero (1) at (2,3), ally (2) at (3,3), a wild (3) at (6,3), a sleeping boss (4) at (8,1); tall grass
-        /// (4,2), water (5,2), ash (6,2), short grass (7,2), floor elsewhere.</summary>
+        /// <summary>The wild's cell: in sight of the hero (seen) or 14 cells away, beyond the sight radius (unseen).</summary>
+        private static Pos WildCell(bool seen) => new Pos(seen ? 6 : 16, 3);
+
+        /// <summary>A known 20×5 room: hero (1) at (2,3), ally (2) at (3,3), a hunting wild (3) at <see cref="WildCell"/>, a sleeping boss
+        /// (4) at (8,1); tall grass (4,2), water (5,2), floor elsewhere (<see cref="Terrain"/> adds ash (6,2) and short grass (7,2)).</summary>
+        private static Func<ContentDb, ScenarioBuilder> TableScenario(bool wildSeen)
+        {
+            return db =>
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(20, 5);
+                b.Grass((4, 2));
+                b.Water((5, 2));
+                b.Hero("sparknut", 5, 2, 3);
+                b.Put("clodpup", 3, Side.Ally, 3, 3);
+                Pos wild = WildCell(wildSeen);
+                b.Put("clodpup", 3, Side.Wild, wild.X, wild.Y).Moves().Ai(WildAiState.Hunting).Next(100);
+                b.Put("moundmother", 8, Side.Wild, 8, 1).Ai(WildAiState.Sleeping).Next(100);
+                return b;
+            };
+        }
+
+        /// <summary>The tiles the builder has no call for: ash (6,2) and short grass (7,2).</summary>
+        private static void Terrain(World w)
+        {
+            w.Floor.Grid.SetTile(new Pos(6, 2), Tile.Ash);
+            w.Floor.Grid.SetTile(new Pos(7, 2), Tile.ShortGrass);
+        }
+
         private static World TableWorld(out ContentDb db)
         {
             db = AppRig.Db(AppRig.Boot());
-            var b = new ScenarioBuilder(db);
-            b.RoomKnown(9, 5);
-            b.Grass((4, 2));
-            b.Water((5, 2));
-            b.Hero("sparknut", 5, 2, 3);
-            b.Put("clodpup", 3, Side.Ally, 3, 3);
-            b.Put("clodpup", 3, Side.Wild, 6, 3).Moves().Ai(WildAiState.Hunting).Next(100);
-            b.Put("moundmother", 8, Side.Wild, 8, 1).Ai(WildAiState.Sleeping).Next(100);
-            World w = b.Build().World;
-            w.Floor.Grid.SetTile(new Pos(6, 2), Tile.Ash);
-            w.Floor.Grid.SetTile(new Pos(7, 2), Tile.ShortGrass);
+            World w = TableScenario(true)(db).Build().World;
+            Terrain(w);
             return w;
         }
 
@@ -63,10 +82,10 @@ namespace SpiritDepths.Tests.PlayMode.Systems
 
         private static string[] S(params string[] ids) => ids;
 
-        private static List<Row> Table(World w)
+        private static List<Row> Table(World w, bool wildSeen = true)
         {
             GameTime t = w.Now;
-            Pos wildCell = new Pos(6, 3);
+            Pos wildCell = WildCell(wildSeen);
             var rows = new List<Row>
             {
                 R("1", new RunStartedEvent(t, 1, "sparknut"), Silent),
@@ -81,7 +100,7 @@ namespace SpiritDepths.Tests.PlayMode.Systems
                 R("4e", new CreatureMovedEvent(t, Hero, new Pos(6, 3), new Pos(7, 2), MoveKind.Step), S("sfx_step_grass")),
                 R("4f", new CreatureMovedEvent(t, Hero, new Pos(2, 3), new Pos(3, 3), MoveKind.Swap), S("sfx_swap")),
                 R("4g", new CreatureMovedEvent(t, Ally, new Pos(3, 3), new Pos(3, 4), MoveKind.Step), Silent),
-                R("4h", new CreatureMovedEvent(t, Wild, wildCell, new Pos(7, 3), MoveKind.Teleport), S("sfx_teleport"), Silent),
+                R("4h", new CreatureMovedEvent(t, Wild, wildCell, new Pos(wildCell.X + 1, 3), MoveKind.Teleport), S("sfx_teleport"), Silent),
                 R("4i", new CreatureMovedEvent(t, Ally, new Pos(3, 3), new Pos(3, 4), MoveKind.Place), Silent),
                 R("5", new DoorChangedEvent(t, wildCell, true), S("sfx_door_open"), Silent),
                 R("5b", new DoorChangedEvent(t, wildCell, false), S("sfx_door_close"), Silent),
@@ -175,10 +194,67 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             return ids;
         }
 
-        /// <summary>P-38 AC-01: every §9.2 row (49, variants lettered) — the table's ids with everything seen; with nothing seen the V rows
-        /// of a wild / an unseen cell are silent and the H / A / U rows (and party subjects) keep theirs.</summary>
+        /// <summary>Rows whose sound is played by its host, not by the step's clips (checked there): 2 / 2b the floor card
+        /// (TransitionDirector — <see cref="P38_BossFloorSoundsAndOneGuideToast"/>, FloorCardTests), 22 / 35 the choice windows
+        /// (<see cref="P62_ChoiceWindowOpenSound"/>, <see cref="P62_ItemChoiceWindowOpenSound"/>), 45 the defeat stage (StageTests).</summary>
+        private static bool IsHostRow(string no) => no == "2" || no == "2b" || no == "22" || no == "35" || no == "45";
+
+        /// <summary>A step result holding <paramref name="events"/> (accepted, awaiting a command). The constructor is Core-internal;
+        /// the played table needs one step per row.</summary>
+        private static StepResult Step(params GameEvent[] events)
+        {
+            ConstructorInfo ctor = typeof(StepResult).GetConstructor(BindingFlags.Instance | BindingFlags.NonPublic, null,
+                new[] { typeof(bool), typeof(RejectReason), typeof(IEnumerable<GameEvent>), typeof(SessionState), typeof(AutoStopReason?) }, null);
+            Assert.IsNotNull(ctor, "premise: StepResult(bool, RejectReason, IEnumerable<GameEvent>, SessionState, AutoStopReason?)");
+            return (StepResult)ctor.Invoke(new object[] { true, RejectReason.None, events, SessionState.AwaitingCommand, null });
+        }
+
+        /// <summary>
+        /// P-38 AC-01 / task AC 2: every §9.2 row (49, variants lettered) played as a step through the app — EventPlayer → ClipPlanner
+        /// → ClipSounds → SoundBoard — requests exactly the table's ids; with the wild out of sight the V rows of the wild / its cell
+        /// request nothing and the H / A / U rows (and party subjects) keep theirs. Silent rows request nothing. The host rows
+        /// (<see cref="IsHostRow"/>) are checked with their hosts. The presentation changes no rule state.
+        /// </summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void P38_AC01_EveryRowIsPlayed(bool wildSeen)
+        {
+            FxRig rig = FxRig.Start(TableScenario(wildSeen));
+            World w = rig.Session.World;
+            Terrain(w);
+            Pos wildCell = WildCell(wildSeen);
+            Assert.AreEqual(wildSeen, rig.Board.IsCreatureShown(Wild), "premise: the wild is " + (wildSeen ? "" : "not ") + "shown");
+            Assert.AreEqual(wildSeen, w.IsPartyVisible(wildCell), "premise: its cell is " + (wildSeen ? "" : "not ") + "seen");
+            Assert.IsTrue(rig.Board.IsCreatureShown(Ally) && rig.Board.IsCreatureShown(Boss), "premise: the ally and the boss are shown");
+            rig.Settle();
+            for (int i = 0; i < 20; i++) rig.Frame(0.05f);
+            string before = rig.Session.Fingerprint();
+            var wrong = new List<string>();
+            int played = 0;
+            foreach (Row row in Table(w, wildSeen))
+            {
+                if (IsHostRow(row.No)) continue;
+                int req0 = rig.Sound.Requests.Count;
+                rig.Player.Enqueue(Step(row.Event));
+                rig.Frame(0f);
+                rig.Settle();
+                for (int i = 0; i < 30; i++) rig.Frame(0.05f);   // delayed cues (the 0.27 s landing, …)
+                var got = new List<string>();
+                for (int i = req0; i < rig.Sound.Requests.Count; i++) got.Add(rig.Sound.Requests[i].Id);
+                string[] want = wildSeen ? row.Seen : row.Unseen ?? row.Seen;
+                if (string.Join(",", want) != string.Join(",", got))
+                    wrong.Add("row " + row.No + ": want [" + string.Join(",", want) + "] got [" + string.Join(",", got) + "]");
+                played++;
+            }
+            CollectionAssert.IsEmpty(wrong, string.Join("\n", wrong));
+            Assert.Greater(played, 80, "premise: the rows were played");
+            Assert.AreEqual(before, rig.Session.Fingerprint(), "playing the rows changed no rule state");
+        }
+
+        /// <summary>SfxTable unit check of every §9.2 row (49, variants lettered): the table's ids with everything seen; with nothing
+        /// seen the V rows of a wild / an unseen cell are silent and the H / A / U rows (and party subjects) keep theirs.</summary>
         [Test]
-        public void P38_AC01_EveryRowOfTheTable()
+        public void SfxTable_EveryRowOfTheTable()
         {
             World w = TableWorld(out _);
             var seen = new SfxContext { HeroId = Hero, CreatureShown = _ => true, CellShown = _ => true };
@@ -324,6 +400,58 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             for (int i = 0; i < 20; i++) rig.Frame(0.05f);
             Assert.IsTrue(rig.App.Services.Windows.Get(WindowId.LearnChoice).IsOpen, "premise: the window is open");
             Assert.AreEqual(1, rig.RequestsOf(UiSounds.Open, req0), "one sfx_ui_open");
+            rig.Settle();
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>§9.2 row 35 / P-62: an item choice (a temper charm: which party member) opens its window with one sfx_ui_open.</summary>
+        [Test]
+        public void P62_ItemChoiceWindowOpenSound()
+        {
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(9, 5);
+                b.Bag("charm_temper", 1);
+                b.Hero("sparknut", 4, 2, 3);
+                b.Put("clodpup", 3, Side.Ally, 3, 3);
+                return b;
+            }
+            FxRig rig = FxRig.Start(Scenario);
+            rig.Settle();
+            int req0 = rig.Sound.Requests.Count;
+            StepResult r = rig.Submit(Command.UseItem(0, TargetRef.None));
+            Assert.IsNotNull(FxRig.First<ItemChoiceRequiredEvent>(r), "premise: an item choice");
+            rig.Settle();
+            for (int i = 0; i < 20; i++) rig.Frame(0.05f);
+            Assert.IsTrue(rig.App.Services.Windows.Get(WindowId.ItemChoice).IsOpen, "premise: the window is open");
+            Assert.AreEqual(1, rig.RequestsOf(UiSounds.Open, req0), "one sfx_ui_open");
+            rig.Settle();
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>
+        /// Review 064 F-2 / §9.2 rows 2 and 48: guides on, the hero descends 4 → 5 (the boss floor). The floor card plays sfx_stairs and
+        /// sfx_descend_deep once each, and the step's G11 guide (appended after FloorEntered) requests sfx_ui_toast exactly once — it is
+        /// not lost in the floor's stage clip.
+        /// </summary>
+        [Test]
+        public void P38_BossFloorSoundsAndOneGuideToast()
+        {
+            FxRig rig = FxRig.Start(SpiritDepths.Tests.PlayMode.Screens.Wp3Rig.OnStairs(4));
+            Assert.IsTrue(rig.App.Services.Host.Profile.GuidesEnabled, "premise: guides on");
+            rig.Settle();
+            int req0 = rig.Sound.Requests.Count;
+            rig.Press(GameKey.Enter);
+            StepResult r = rig.Session.LastResult;
+            Assert.IsNotNull(FxRig.First<FloorEnteredEvent>(r, e => e.IsBoss), "premise: the boss floor");
+            Assert.IsNotNull(FxRig.First<GuideTriggeredEvent>(r), "premise: a guide in the same step");
+            for (int i = 0; i < 300; i++) rig.Frame(1f / 60f);   // the boss card (2.20 s) and the toast
+            rig.Settle();
+            Assert.AreEqual(1, rig.RequestsOf("sfx_stairs", req0), "sfx_stairs once");
+            Assert.AreEqual(1, rig.RequestsOf("sfx_descend_deep", req0), "sfx_descend_deep once");
+            Assert.AreEqual(1, rig.RequestsOf("sfx_ui_toast", req0), "the guide's toast once");
+            rig.AssertRulesUnchanged();
         }
 
         /// <summary>P-62 AC-01: each HUD button pressed once requests its rule's sound once (bar buttons and the log: click; move slots:
@@ -357,10 +485,18 @@ namespace SpiritDepths.Tests.PlayMode.Systems
                 }
                 Assert.IsNotNull(rig.App.Services.Ui.Find(name), "premise: " + name + " is on the HUD");
                 int req0 = rig.Sound.Requests.Count;
-                Assert.IsTrue(rig.App.Services.Ui.Click(name), "premise: " + name + " ran; open " + OpenWindows(rig));
+                Assert.IsTrue(rig.Click(name), "premise: " + name + " ran; open " + OpenWindows(rig));
                 Assert.AreEqual(1, rig.RequestsOf(sound, req0), name + " → " + sound);
                 rig.Frame(0f);
             }
+            for (int k = 0; k < 3 && rig.App.Services.Windows.AnyModalOpen; k++)
+            {
+                rig.App.ProcessFrame(InputFrame.Key(GameKey.Escape), 0.05f);
+                rig.Frame(0.05f);
+            }
+            rig.Settle();
+            Assert.GreaterOrEqual(rig.Issued.Count, 3, "premise: the wait, search and move commands were recorded");
+            rig.AssertRulesUnchanged();
         }
 
         private static string OpenWindows(FxRig rig)

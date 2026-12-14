@@ -68,6 +68,14 @@ namespace SpiritDepths.Runtime.Systems
         /// <summary>064: cell → in party vision when the step started (§1.6, cell rows of §9.2). null → every cell counts as seen.</summary>
         public Func<Pos, bool> CellShown;
 
+        /// <summary>064 (review W-3): the event belongs to a trap clip with an impact (the HP loss shows at its 0.05 s impact, P-35) —
+        /// the hero's hurt warning waits for it.</summary>
+        public bool InTrapClip;
+
+        /// <summary>064 (review W-2): the delay of a revive's sound — the faint part of the hero's lamp revive clip (0.30 s, scaled like
+        /// the clip under fast moves); 0 when the revive clip has no faint part.</summary>
+        public float ReviveDelay;
+
         /// <summary>064: the whole step the event belongs to (once-per-step rules: level up per creature, the alert, the trampled
         /// grass under a footstep). null → each event on its own.</summary>
         public StepResult Step;
@@ -205,7 +213,8 @@ namespace SpiritDepths.Runtime.Systems
                     Add(list, new SfxCue("sfx_status_off", SfxGrade.Hero), true, true);
                     break;
                 case CreatureRevivedEvent rv:
-                    Add(list, new SfxCue("sfx_revive", SfxGrade.Visible), ctx.Shown(rv.Id), IsParty(w, rv.Id, ctx));
+                    Add(list, new SfxCue("sfx_revive", SfxGrade.Visible, delay: ctx.ReviveDelay > 0f ? ctx.ReviveDelay : 0f), ctx.Shown(rv.Id),
+                        IsParty(w, rv.Id, ctx));
                     break;
                 case CreatureRemovedEvent rm when rm.Reason == RemovalReason.SummonDispelled:
                     Add(list, new SfxCue("sfx_dispel", SfxGrade.Visible), ctx.Shown(rm.Id), false);
@@ -352,7 +361,7 @@ namespace SpiritDepths.Runtime.Systems
 
         /// <summary>§9.2 row 18: a wild turning to Hunting from another state, shown when the step started; a boss's first wake roars instead.</summary>
         private static bool IsAlert(AiStateChangedEvent ai, World w, SfxContext ctx) =>
-            ai.To == WildAiState.Hunting && ai.From != WildAiState.Hunting && ctx.Shown(ai.Id) && !SpiritDepths.Runtime.Gameplay.ClipPlanner.IsBossWake(ai, w);
+            SpiritDepths.Runtime.Gameplay.ClipPlanner.IsNotice(ai) && ctx.Shown(ai.Id) && !SpiritDepths.Runtime.Gameplay.ClipPlanner.IsBossWake(ai, w);
 
         /// <summary>At most one alert per step: this is the step's first audible alert.</summary>
         private static bool FirstAlert(AiStateChangedEvent ai, World w, SfxContext ctx)
@@ -412,7 +421,7 @@ namespace SpiritDepths.Runtime.Systems
                 else if (h.Delta > 0 && (h.Cause == HpCause.Heal || h.Cause == HpCause.Dew || h.Cause == HpCause.Shrine))
                     Add(list, new SfxCue("sfx_heal", SfxGrade.Visible), shown, party);
             }
-            if (h.Delta < 0 && h.Id == ctx.HeroId && TryHurtCue(-h.Delta, h.HpAfter, h.MaxHp, ctx.InAttackClip, out SfxCue warn))
+            if (h.Delta < 0 && h.Id == ctx.HeroId && TryHurtCue(-h.Delta, h.HpAfter, h.MaxHp, ctx.InAttackClip || ctx.InTrapClip, out SfxCue warn))
                 Add(list, warn, true, true);
         }
 

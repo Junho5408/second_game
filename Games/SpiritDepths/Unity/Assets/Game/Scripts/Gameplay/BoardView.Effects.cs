@@ -274,12 +274,13 @@ namespace SpiritDepths.Runtime.Gameplay
 
         /// <summary>
         /// The end of a move clip (EventPlayer): the run keeps going for <see cref="RunContinueSeconds"/> so that a next move clip
-        /// starting within that time continues it (P-02 AC-07); after that the creature is idle. Not running → idle at once.
+        /// starting within that time continues it (P-02 AC-07); after that the creature is idle. Not running → idle at once; a frozen
+        /// creature (tempo 0: asleep / icebound, review 064 W-1) too — its run clock would never reach the linger.
         /// </summary>
         public void EndRun(int creatureId)
         {
             if (!_actors.TryGetValue(creatureId, out Actor a)) return;
-            if (a.ClipName != "run" || a.ClipHeld)
+            if (a.ClipName != "run" || a.ClipHeld || Tempo(a) <= 0f)
             {
                 PlayCreatureClip(creatureId, "idle", 0f);
                 return;
@@ -923,7 +924,7 @@ namespace SpiritDepths.Runtime.Gameplay
             {
                 if (a.ClipFresh) a.ClipFresh = false;
                 else a.ClipTime += dt * (a.ClipName == "run" ? Tempo(a) : 1f);
-                if (a.ClipName == "run" && a.RunLinger >= 0f && a.ClipTime + 1e-5f >= a.RunLinger)
+                if (a.ClipName == "run" && a.RunLinger >= 0f && (a.ClipTime + 1e-5f >= a.RunLinger || Tempo(a) <= 0f))
                 {
                     a.ClipName = null;   // no next move clip within 0.05 s: idle
                     a.RunBase = 0f;

@@ -281,9 +281,9 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 string others = "";
                 for (int i = req0; i < rig.Sound.Requests.Count; i++)
                 {
-                    // 064: a guide toast (row 48, sfx_ui_*) is not the status's sound.
+                    // 064: a guide toast (§9.2 row 48, sfx_ui_toast) is not the status's sound.
                     string rid = rig.Sound.Requests[i].Id;
-                    if (rid == "sfx_step" || rid == "sfx_wait" || rid.StartsWith("sfx_ui_", System.StringComparison.Ordinal)) continue;
+                    if (rid == "sfx_step" || rid == "sfx_wait" || rid == "sfx_ui_toast") continue;
                     other++;
                     others += " " + rig.Sound.Requests[i].Id;
                 }

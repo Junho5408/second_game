@@ -200,7 +200,7 @@ namespace SpiritDepths.Runtime.Gameplay
                     _board.BeginDrop(ip.Cell, _board.ItemSprite(w, ip.ItemId));
                     break;
                 case AiStateChangedEvent ai:
-                    if (ai.To == WildAiState.Hunting && ai.From != WildAiState.Hunting) _board.ShowEmo(ai.Id, EmoKind.Alert);
+                    if (ClipPlanner.IsNotice(ai)) _board.ShowEmo(ai.Id, EmoKind.Alert);
                     else if (ai.From == WildAiState.Hunting && (ai.To == WildAiState.Wandering || ai.To == WildAiState.Investigating))
                         _board.ShowEmo(ai.Id, EmoKind.Lost);
                     if (ai.To == WildAiState.Sleeping) _board.SetAiSleep(ai.Id, true);

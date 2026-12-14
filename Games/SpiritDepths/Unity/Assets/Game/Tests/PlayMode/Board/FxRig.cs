@@ -66,6 +66,28 @@ namespace SpiritDepths.Tests.PlayMode.Board
             }
         }
 
+        /// <summary>
+        /// 064 (review F-9): clicks the UI button <paramref name="name"/> (<see cref="UiRoot.Click"/>) and records the command the router
+        /// issued (if a new one) like <see cref="Press"/>; its replay also runs the automation's Continue steps (auto rest / travel) to
+        /// their end, as the router does when nothing interrupts it. Returns whether the button ran.
+        /// </summary>
+        public bool Click(string name)
+        {
+            Command before = App.Services.Router.LastIssued;
+            bool ran = App.Services.Ui.Click(name);
+            Command after = App.Services.Router.LastIssued;
+            if (after != null && !ReferenceEquals(before, after))
+            {
+                Issued.Add(after);
+                _replay.Add(bare =>
+                {
+                    bare.Submit(after);
+                    for (int i = 0; i < 10000 && bare.State == SessionState.AutoActive; i++) bare.Continue();
+                });
+            }
+            return ran;
+        }
+
         /// <summary>064: a step made outside a command (the session's test hooks — GiveExp, …): played now and replayed in the same
         /// order by <see cref="AssertRulesUnchanged"/>.</summary>
         public StepResult Outside(Func<GameSession, StepResult> step)

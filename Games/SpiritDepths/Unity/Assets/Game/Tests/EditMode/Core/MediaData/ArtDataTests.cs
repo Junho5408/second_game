@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Text;
 using NUnit.Framework;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Media;
@@ -33,40 +31,27 @@ namespace SpiritDepths.Tests.MediaData
 
         /// <summary>
         /// IC-20a/IC-20b (064): the optional art files ("fx", "title") are read when present and skipped when absent. A partial "fx"
-        /// file written to a temp folder is one "partial set" error; without the file there is none.
+        /// file (given by an in-memory reader over the shipped files) is one "partial set" error; without the file there is none.
         /// </summary>
         [Test]
         public void IC20b_OptionalFxFile_PartialIsAnError_AbsentIsNone()
         {
             CollectionAssert.AreEqual(new[] { "fx", "title" }, OptionalArtFiles);
-            string dir = Path.Combine(Path.GetTempPath(), "sd064_" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(dir);
-            try
-            {
-                File.WriteAllText(Path.Combine(dir, "fx.json"),
-                    "{\"version\": 1, \"palette\": {\".\": null, \"k\": \"#000000\"}, \"sprites\": [" +
-                    "{\"id\": \"emo_alert\", \"w\": 8, \"h\": 8, \"frames\": [[\"kkkkkkkk\",\"k......k\",\"k......k\",\"k......k\",\"k......k\",\"k......k\",\"k......k\",\"kkkkkkkk\"]]}]}",
-                    new UTF8Encoding(false));
-                string Temp(string name)
-                {
-                    string path = Path.Combine(dir, name + ".json");
-                    return File.Exists(path) ? File.ReadAllText(path, new UTF8Encoding(false)) : Array.IndexOf(OptionalArtFiles, name) >= 0 ? null : TestContent.ReadArt(name);
-                }
-                PixelArtLibrary withFx = LoadArt(Temp);
-                Assert.IsTrue(withFx.TryGet("emo_alert", out _), "the optional file was read");
-                IReadOnlyList<string> errors = MediaValidator.Validate(withFx, Audio, Db);
-                Assert.AreEqual(1, errors.Count, string.Join("\n", errors));
-                StringAssert.StartsWith("fx: partial set, missing ", errors[0]);
+            const string partialFx =
+                "{\"version\": 1, \"palette\": {\".\": null, \"k\": \"#000000\"}, \"sprites\": [" +
+                "{\"id\": \"emo_alert\", \"w\": 8, \"h\": 8, \"frames\": [[\"kkkkkkkk\",\"k......k\",\"k......k\",\"k......k\",\"k......k\",\"k......k\",\"k......k\",\"kkkkkkkk\"]]}]}";
+            string WithFx(string name) => name == "fx" ? partialFx : Array.IndexOf(OptionalArtFiles, name) >= 0 ? null : TestContent.ReadArt(name);
+            string WithoutOptional(string name) => Array.IndexOf(OptionalArtFiles, name) >= 0 ? null : TestContent.ReadArt(name);
 
-                File.Delete(Path.Combine(dir, "fx.json"));
-                PixelArtLibrary without = LoadArt(Temp);
-                Assert.IsFalse(without.TryGet("emo_alert", out _));
-                Assert.IsEmpty(MediaValidator.Validate(without, Audio, Db), "no optional file: no error");
-            }
-            finally
-            {
-                Directory.Delete(dir, true);
-            }
+            PixelArtLibrary withFx = LoadArt(WithFx);
+            Assert.IsTrue(withFx.TryGet("emo_alert", out _), "the optional file was read");
+            IReadOnlyList<string> errors = MediaValidator.Validate(withFx, Audio, Db);
+            Assert.AreEqual(1, errors.Count, string.Join("\n", errors));
+            StringAssert.StartsWith("fx: partial set, missing ", errors[0]);
+
+            PixelArtLibrary without = LoadArt(WithoutOptional);
+            Assert.IsFalse(without.TryGet("emo_alert", out _));
+            Assert.IsEmpty(MediaValidator.Validate(without, Audio, Db), "no optional file: no error");
         }
 
         /// <summary>DS-30 for the optional files that exist (none before 065/070).</summary>

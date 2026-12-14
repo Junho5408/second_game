@@ -4,6 +4,7 @@ using NUnit.Framework;
 using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
+using SpiritDepths.Core.Media;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Testing;
@@ -11,6 +12,7 @@ using SpiritDepths.Core.Util;
 using SpiritDepths.Runtime.Fx;
 using SpiritDepths.Runtime.Gameplay;
 using SpiritDepths.Runtime.Systems;
+using SpiritDepths.Tests.PlayMode.Systems;
 using UnityEngine;
 
 namespace SpiritDepths.Tests.PlayMode.Board
@@ -55,6 +57,36 @@ namespace SpiritDepths.Tests.PlayMode.Board
             for (int i = 0; i < n; i++) rig.Frame(dt);
         }
 
+        private static PixelArtLibrary NoClodpupArt(ContentDb db) =>
+            ShippedArt.ClipLess(db, sprite => sprite["id"].AsString == SpriteKeys.Creature("clodpup") ? null : sprite);
+
+        /// <summary>
+        /// Runs 0.05 s frames for <paramref name="seconds"/> and reads the board's idle frame each frame: <paramref name="period"/> = the
+        /// time between the first two changes into frame 1, <paramref name="frameOne"/> = how long frame 1 stayed the first time.
+        /// </summary>
+        private static void MeasureIdle(FxRig rig, int id, float seconds, out float period, out float frameOne)
+        {
+            var rises = new List<float>();
+            var falls = new List<float>();
+            int last = rig.Board.IdleFrame(id);
+            int n = Mathf.RoundToInt(seconds / 0.05f);
+            for (int i = 1; i <= n; i++)
+            {
+                rig.Frame(0.05f);
+                int now = rig.Board.IdleFrame(id);
+                if (now != last)
+                {
+                    if (now == 1) rises.Add(i * 0.05f);
+                    else if (rises.Count > 0) falls.Add(i * 0.05f);
+                }
+                last = now;
+            }
+            Assert.GreaterOrEqual(rises.Count, 2, "premise: frame 1 came twice");
+            Assert.GreaterOrEqual(falls.Count, 1, "premise: frame 1 ended");
+            period = rises[1] - rises[0];
+            frameOne = falls[0] - rises[0];
+        }
+
         /// <summary>P-29 AC-01: a shown wild with each status shows the table's display (one check per status).</summary>
         [TestCase("burn")]
         [TestCase("icebound")]
@@ -69,8 +101,12 @@ namespace SpiritDepths.Tests.PlayMode.Board
         [TestCase("scared")]
         public void P29_AC01_EachStatusIsShownOnTheBody(string status)
         {
-            FxRig rig = FxRig.Start(Room(status, status == "hasted" ? "hasted" : null));
+            // slowed / hasted measure the P-06 default idle ([0, 0, 0, 1] at 2 steps/s, a 2.0 s cycle): the injected art has no clodpup
+            // picture, so the wild idles on the default whatever pictures 065 ships
+            bool tempo = status == "slowed" || status == "hasted";
+            FxRig rig = FxRig.Start(Room(status, status == "hasted" ? "hasted" : null), art: tempo ? NoClodpupArt : (Func<ContentDb, PixelArtLibrary>)null);
             int id = WildId(rig);
+            if (tempo) Assert.IsFalse(rig.App.Services.Sprites.Has(SpriteKeys.Creature("clodpup")), "premise: the default idle");
             BoardView board = rig.Board;
             Assert.IsTrue(board.IsCreatureShown(id), "premise: shown");
             CollectionAssert.Contains(board.ShownStatuses(id), status, "the board took the World's status at the sync");
@@ -109,8 +145,12 @@ namespace SpiritDepths.Tests.PlayMode.Board
                     Assert.AreEqual(3, board.DazeDotsShown(id), "three dots");
                     break;
                 case "slowed":
-                    Assert.AreEqual(2f * board.IdleCycle(id), board.IdleCycleNow(id), 1e-4f, "one idle cycle takes twice as long");
+                {
+                    MeasureIdle(rig, id, 8.5f, out float period, out float frameOne);
+                    Assert.AreEqual(4.0f, period, 0.051f, "one idle cycle takes 4.0 s (×0.5)");
+                    Assert.AreEqual(1.0f, frameOne, 0.051f, "frame 1 shows 1.0 s");
                     break;
+                }
                 case "asleep":
                     Assert.GreaterOrEqual(board.SleepZCount(id), 1, "a z icon");
                     break;
@@ -124,7 +164,9 @@ namespace SpiritDepths.Tests.PlayMode.Board
                     break;
                 case "hasted":
                 {
-                    Assert.AreEqual(board.IdleCycle(id) / 2f, board.IdleCycleNow(id), 1e-4f, "one idle cycle takes half as long");
+                    MeasureIdle(rig, id, 3.0f, out float period, out float frameOne);
+                    Assert.AreEqual(1.0f, period, 0.051f, "one idle cycle takes 1.0 s (×2)");
+                    Assert.AreEqual(0.25f, frameOne, 0.051f, "frame 1 shows 0.25 s");
                     int hero = rig.Session.World.Hero.Id;
                     CollectionAssert.Contains(board.ShownStatuses(hero), "hasted", "premise: the hero is hasted too");
                     Assert.AreEqual(0, board.AfterimageCount);
@@ -149,7 +191,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
                     Assert.AreEqual(1, Math.Abs(first), "±1 ap");
                     for (int i = 0; i < 6; i++)
                     {
-                        rig.Frame(BoardView.JitterEvery);
+                        rig.Frame(0.06f);
                         int now = board.StatusJitterAp(id);
                         Assert.AreEqual(-first, now, "alternates every 0.06 s");
                         first = now;
@@ -295,7 +337,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 rig.Frame(0.05f);
                 most = Math.Max(most, rig.Board.SleepZCount(id));
             }
-            Assert.AreEqual(BoardView.MaxZ, most, "at most two");
+            Assert.AreEqual(2, most, "at most two");
         }
 
         /// <summary>P-30 AC-02: a sleeping wild woken (Sleeping → Hunting, here by a hit) → "!" overshoots at 0.075 s, is 1.0 at
@@ -331,6 +373,78 @@ namespace SpiritDepths.Tests.PlayMode.Board
             rig.Frame(0.15f);
             Assert.AreEqual(EmoKind.None, rig.Board.EmoShown(id), "gone at 1.10 s");
             rig.Settle();
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>P-29 (review 064 W-1): a sleeping ally the hero swaps with is frozen (tempo 0) — its run clip still ends after the
+        /// move and it stands on idle frame 0 instead of the run picture.</summary>
+        [Test]
+        public void P29_ASleepingAllySwappedStopsRunning()
+        {
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(9, 5);
+                b.Hero("sparknut", 5, 2, 3);
+                b.Put("clodpup", 3, Side.Ally, 3, 3).Status("asleep", 5);
+                return b;
+            }
+            FxRig rig = FxRig.Start(Scenario);
+            int ally = 0;
+            foreach (Creature c in rig.Session.World.Creatures)
+            {
+                if (c.Side == Side.Ally && c.Id != rig.Session.World.Hero.Id) ally = c.Id;
+            }
+            Assert.AreEqual(0f, rig.Board.StatusTempo(ally), "premise: frozen");
+            rig.Press(GameKey.D);
+            Assert.IsNotNull(FxRig.First<CreatureMovedEvent>(rig.Session.LastResult, e => e.Id == ally && e.How == MoveKind.Swap), "premise: swapped");
+            bool ran = false;
+            for (int i = 0; i < 6; i++)
+            {
+                rig.Frame(0.02f);
+                ran |= rig.Board.CurrentClip(ally) == "run";
+            }
+            Assert.IsTrue(ran, "premise: it ran during the move");
+            rig.Settle();
+            for (int i = 0; i < 10; i++) rig.Frame(0.05f);
+            Assert.AreNotEqual("run", rig.Board.CurrentClip(ally), "the run ended");
+            Assert.AreEqual(0, rig.Board.IdleFrame(ally), "idle frame 0");
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>
+        /// P-30 "알아챔" (review 064 F-7): only Sleeping / Wandering / Investigating → Hunting shows "!" and requests sfx_alert; a seen wild
+        /// whose flee time ran out (Fleeing → Hunting) shows no icon and plays no alert. Wandering is the control.
+        /// </summary>
+        [TestCase(WildAiState.Fleeing, false)]
+        [TestCase(WildAiState.Wandering, true)]
+        public void P30_FleeingToHuntingIsNotANotice(WildAiState from, bool notice)
+        {
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(9, 5);
+                b.Hero("sparknut", 5, 2, 3);
+                PutSpec wild = b.Put("clodpup", 3, Side.Wild, 6, 3).Moves().Next(0.5);
+                if (from == WildAiState.Wandering) wild.Wandering(7, 3);
+                else wild.Ai(from);
+                return b;
+            }
+            FxRig rig = FxRig.Start(Scenario);
+            int id = WildId(rig);
+            int req0 = rig.Sound.Requests.Count;
+            rig.Press(GameKey.Space);
+            Assert.IsNotNull(FxRig.First<AiStateChangedEvent>(rig.Session.LastResult, e => e.Id == id && e.From == from && e.To == WildAiState.Hunting),
+                "premise: " + from + " → Hunting in view");
+            bool shown = false;
+            for (int i = 0; i < 60; i++)
+            {
+                rig.Frame(0.02f);
+                shown |= rig.Board.EmoShown(id) == EmoKind.Alert;
+            }
+            rig.Settle();
+            Assert.AreEqual(notice, shown, "\"!\" only for a notice");
+            Assert.AreEqual(notice ? 1 : 0, rig.RequestsOf("sfx_alert", req0), "sfx_alert only for a notice");
             rig.AssertRulesUnchanged();
         }
 

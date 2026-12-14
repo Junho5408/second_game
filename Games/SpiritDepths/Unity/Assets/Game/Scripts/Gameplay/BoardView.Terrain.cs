@@ -54,6 +54,12 @@ namespace SpiritDepths.Runtime.Gameplay
 
         public const int FrontLeafRows = 5, FrontLeafHeight = 8;
 
+        /// <summary>
+        /// P-40 / IC-21g: whether the board grid is on (the profile's <c>Settings.Grid</c>, set by <see cref="Systems.AppSettings.Apply"/>).
+        /// 064 only stores the value; 066 draws the grid from it.
+        /// </summary>
+        public bool ShowGrid { get; set; }
+
         private static readonly Color32 SearchBlue = FxColors.Hex(0x8FD8FF), AlarmRed = FxColors.Hex(0xFF6B5A), SpikeColour = FxColors.Hex(0xE8E0D0),
                                         UsedTrap = FxColors.Hex(0x3A3440), SpringSpark = FxColors.Hex(0x9FE8FF), HeapDot = FxColors.Hex(0xF4F1E8),
                                         LampGlow = FxColors.Hex(0xFFE8B0), MossLeaf = FxColors.Hex(0x7FC86A), KilnLeaf = FxColors.Hex(0xC8A070),

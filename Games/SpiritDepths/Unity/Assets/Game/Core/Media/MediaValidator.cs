@@ -396,9 +396,13 @@ namespace SpiritDepths.Core.Media
 
         /// <summary>
         /// IC-20b 3 (P-45 AC-01, P-44 AC-04): when two region sets are both complete, no piece of one may be the other's same-name piece
-        /// with its palette letters swapped one to one (equal pictures included) — every <see cref="SpriteKeys.TileNames3D"/> pair and
-        /// the water sheets.
+        /// with its palette letters swapped one to one (equal pictures included) — every <see cref="SpriteKeys.TileNames3D"/> pair, the
+        /// water sheets and (review 064 F-8) the 9 DS-31 tiles the regions keep (<see cref="SpriteKeys.TileNames"/> without wall,
+        /// door_closed, door_open and water: floor_0/1, grass_tall/short, stairs_up/down, spring, spring_dry, ash).
         /// </summary>
+        /// <summary>DS-31 tiles a complete region set replaces with its own pieces (P-45): wall, the doors and the water.</summary>
+        private static bool IsReplacedTile(string name) => name == "wall" || name == "door_closed" || name == "door_open" || name == "water";
+
         private static void CheckRegionPairs(PixelArtLibrary art, ContentDb content, List<string> errors)
         {
             var complete = new List<string>();
@@ -417,6 +421,12 @@ namespace SpiritDepths.Core.Media
                     foreach (string n in SpriteKeys.TileNames3D)
                         names.Add(new KeyValuePair<string, string>(SpriteKeys.Tile(complete[i], n), SpriteKeys.Tile(complete[j], n)));
                     names.Add(new KeyValuePair<string, string>(SpriteKeys.WaterSheet(complete[i]), SpriteKeys.WaterSheet(complete[j])));
+                    // the DS-31 tiles the region keeps (floor, grass, stairs, spring, ash) — wall / doors / water are replaced by set pieces
+                    foreach (string n in SpriteKeys.TileNames)
+                    {
+                        if (IsReplacedTile(n)) continue;
+                        names.Add(new KeyValuePair<string, string>(SpriteKeys.Tile(complete[i], n), SpriteKeys.Tile(complete[j], n)));
+                    }
                     foreach (KeyValuePair<string, string> pair in names)
                     {
                         if (art.TryGet(pair.Key, out PixelSprite a) && art.TryGet(pair.Value, out PixelSprite b) && Isomorphic(a, b))

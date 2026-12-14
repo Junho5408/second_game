@@ -176,14 +176,16 @@ namespace SpiritDepths.Runtime.Gameplay
 
         // ------------------------------------------------------------------ P-49
 
+        /// <summary>A floating species (P-49), cached on the actor per species id (review 066 R-6: no enumerator per frame).</summary>
         private static bool Floats(Actor a)
         {
-            if (a.SpeciesId == null) return false;
-            foreach (string s in FloatingSpecies)
-            {
-                if (string.Equals(s, a.SpeciesId, StringComparison.Ordinal)) return true;
-            }
-            return false;
+            if (ReferenceEquals(a.FloatsFor, a.SpeciesId)) return a.FloatsCached;
+            bool floats = false;
+            for (int i = 0; a.SpeciesId != null && i < FloatingSpecies.Count && !floats; i++)
+                floats = string.Equals(FloatingSpecies[i], a.SpeciesId, StringComparison.Ordinal);
+            a.FloatsFor = a.SpeciesId;
+            a.FloatsCached = floats;
+            return floats;
         }
 
         /// <summary>The picture's lift in ap (whole ap): 3, a floating species 5 + the 1 ap bob.</summary>
@@ -211,8 +213,10 @@ namespace SpiritDepths.Runtime.Gameplay
                 a.ShadowR.color = new Color(0f, 0f, 0f, CreatureShadowAlpha);
             }
             bool floats = Floats(a);
-            a.ShadowR.sprite = a.Boss ? Ellipse(20, 5) : floats ? Ellipse(8, 2) : Ellipse(10, 3);
-            a.ShadowR.sortingOrder = a.Boss ? BossOrder - 1 : BoardLayers.CreatureShadow;
+            Sprite shape = a.Boss ? ShadowSprite(2, 20, 5) : floats ? ShadowSprite(1, 8, 2) : ShadowSprite(0, 10, 3);
+            if (a.ShadowR.sprite != shape) a.ShadowR.sprite = shape;   // review 066 R-6: made once, assigned when it changes
+            int order = a.Boss ? BossOrder - 1 : BoardLayers.CreatureShadow;
+            if (a.ShadowR.sortingOrder != order) a.ShadowR.sortingOrder = order;
             float alpha = (floats ? FloatShadowAlpha : CreatureShadowAlpha) * (a.Renderer != null ? a.Renderer.color.a : 1f);
             a.ShadowR.color = new Color(0f, 0f, 0f, alpha);
             // On the ground: the move's position (a.Pos), never the hop, lunge, flinch, place drop or lift.
@@ -220,12 +224,27 @@ namespace SpiritDepths.Runtime.Gameplay
             a.ShadowR.enabled = a.Go.activeSelf;
         }
 
+        /// <summary>Review 066 R-4: a released actor's fire halo goes out at once (the end-of-step sync then drops it).</summary>
+        private void HideHalo(int id)
+        {
+            if (_fireHalos.TryGetValue(id, out SpriteRenderer r) && r != null) r.enabled = false;
+        }
+
         private void HideShadow(Actor a)
         {
             if (a.ShadowR != null) a.ShadowR.enabled = false;
         }
 
-        /// <summary>A white ellipse w × h (shadows), cached.</summary>
+        private readonly Sprite[] _shadowSprites = new Sprite[3];
+
+        /// <summary>The shadow ellipse of a kind (0 standing, 1 floating, 2 boss), made once (review 066 R-6).</summary>
+        private Sprite ShadowSprite(int kind, int w, int h)
+        {
+            if (_shadowSprites[kind] == null) _shadowSprites[kind] = Ellipse(w, h);
+            return _shadowSprites[kind];
+        }
+
+        /// <summary>A white ellipse w × h (shadows), cached by the sprite bank.</summary>
         private Sprite Ellipse(int w, int h)
         {
             var px = new uint[w * h];
@@ -289,7 +308,8 @@ namespace SpiritDepths.Runtime.Gameplay
                 AmbientKind kind;
                 if (!kiln && (t == Tile.TallGrass || t == Tile.Water)) kind = AmbientKind.Spore;
                 else if (kiln && t == Tile.Ash) kind = AmbientKind.Ember;
-                else if (DrawTile(p) == Tile.Wall && IsFace(p) && Autotile.WallDecoration(Autotile.CellHash(_runSeed, f.Number, p.X, p.Y)) == (kiln ? 0 : 1))
+                else if (DrawTile(p) == Tile.Wall && IsFace(p) && Autotile.WallDecoration(Autotile.CellHash(_runSeed, f.Number, p.X, p.Y)) ==
+                         (kiln ? Autotile.KilnVentDecoration : Autotile.MossDripDecoration))
                     kind = kiln ? AmbientKind.Vent : AmbientKind.Drip;
                 else continue;
                 _emitterSeen.Add(p);
@@ -320,6 +340,9 @@ namespace SpiritDepths.Runtime.Gameplay
             }
         }
 
+        private readonly HashSet<Pos> _springSeen = new HashSet<Pos>();
+        private readonly List<Pos> _springGone = new List<Pos>();
+
         private void SyncHalos(World w)
         {
             _haloGone.Clear();
@@ -340,7 +363,8 @@ namespace SpiritDepths.Runtime.Gameplay
                 _fireHalos[a.Id] = r;
             }
             FloorState f = w.Floor;
-            var springs = new HashSet<Pos>();
+            HashSet<Pos> springs = _springSeen;
+            springs.Clear();
             for (int i = 0; i < _shade.Length; i++)
             {
                 if (_shade[i] == 0) continue;
@@ -354,7 +378,8 @@ namespace SpiritDepths.Runtime.Gameplay
                 Size(r, CellCenter(p), SmallHaloCells);
                 _springHalos[p] = r;
             }
-            var dry = new List<Pos>();
+            List<Pos> dry = _springGone;
+            dry.Clear();
             foreach (Pos p in _springHalos.Keys)
             {
                 if (!springs.Contains(p)) dry.Add(p);
@@ -450,7 +475,12 @@ namespace SpiritDepths.Runtime.Gameplay
             }
             foreach (KeyValuePair<int, SpriteRenderer> kv in _fireHalos)
             {
-                if (!_actors.TryGetValue(kv.Key, out Actor a)) continue;
+                if (kv.Value == null) continue;
+                if (!_actors.TryGetValue(kv.Key, out Actor a))
+                {
+                    kv.Value.enabled = false;   // review 066 R-4: released mid-step (faint, fade, teleport out) — no glow left behind
+                    continue;
+                }
                 Size(kv.Value, (Vector2)a.Pos + new Vector2(0f, a.LiftNow), SmallHaloCells);
                 kv.Value.color = new Color(FireGlow.r / 255f, FireGlow.g / 255f, FireGlow.b / 255f, FireHaloAlpha * a.Renderer.color.a);
                 kv.Value.enabled = a.Go.activeSelf;
@@ -461,8 +491,11 @@ namespace SpiritDepths.Runtime.Gameplay
         private const int HaloPixels = 48;
 
         /// <summary>A white disc whose alpha falls linearly from 1 at the centre to 0 at its edge (tinted by the renderer).</summary>
+        private Sprite _haloSprite;
+
         private Sprite HaloSprite()
         {
+            if (_haloSprite != null) return _haloSprite;
             var px = new uint[HaloPixels * HaloPixels];
             float r = HaloPixels / 2f;
             for (int y = 0; y < HaloPixels; y++)
@@ -474,7 +507,8 @@ namespace SpiritDepths.Runtime.Gameplay
                     px[y * HaloPixels + x] = 0xFFFFFF00u | (uint)Mathf.RoundToInt(k * 255f);
                 }
             }
-            return _sprites.FromPixels("halo_disc", HaloPixels, HaloPixels, px);
+            _haloSprite = _sprites.FromPixels("halo_disc", HaloPixels, HaloPixels, px);
+            return _haloSprite;
         }
 
         /// <summary>Places a halo renderer at a centre with a radius in cells.</summary>
@@ -563,6 +597,8 @@ namespace SpiritDepths.Runtime.Gameplay
             // 066 (P-49)
             public SpriteRenderer ShadowR;
             public float LiftNow;
+            public string FloatsFor;
+            public bool FloatsCached;
         }
     }
 }

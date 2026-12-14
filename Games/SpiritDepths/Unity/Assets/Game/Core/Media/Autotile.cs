@@ -24,6 +24,12 @@ namespace SpiritDepths.Core.Media
         public const int FloorDecorations = 4, WallDecorations = 2;
 
         /// <summary>
+        /// P-46 / P-47 wall decoration indices (<c>wall_deco_&lt;i&gt;</c>, review 066 W-3 — DS-33 to name them): moss 0 = glowing mushroom
+        /// cluster, 1 = dripping root (the P-47 drip source); kiln 0 = glowing vent (the P-47 smoke source), 1 = iron ring.
+        /// </summary>
+        public const int MossDripDecoration = 1, KilnVentDecoration = 0;
+
+        /// <summary>
         /// P-43 wall piece. <paramref name="wallBelow"/> false → a face (the wall's front shows): <c>face_single</c> / <c>face_left</c>
         /// (only the right neighbour is a face) / <c>face_right</c> (only the left one is) / <c>face_mid</c> (both; <paramref name="alt"/> →
         /// <c>face_mid_alt</c>). true → a top: <c>top_&lt;mask&gt;</c> where <paramref name="topMask"/> has a bit for every side whose

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
 using SpiritDepths.Core.Session;
@@ -178,15 +179,35 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(3.5f, rig.Board.HaloRadiusCells, 1e-4f, "the change starts from the normal halo (fresh frame)");
             rig.Frame(0.5f);
             Assert.AreEqual(3.0f, rig.Board.HaloRadiusCells, 0.05f, "0.50 s: radius 3.0");
+            Assert.AreEqual(3.0f, DrawnHaloRadius(rig), 0.05f, "0.50 s: the drawn halo's radius 3.0 (review 066 W-5)");
             Assert.AreEqual(0.125f, rig.Board.EdgeDarkAlpha, 0.01f, "0.50 s: corner darkness 0.125");
             rig.Frame(0.5f);
             Assert.AreEqual(2.5f, rig.Board.HaloRadiusCells, 0.05f, "1.0 s: radius 2.5");
+            Assert.AreEqual(2.5f, DrawnHaloRadius(rig), 0.05f, "1.0 s: the drawn halo's radius 2.5 (review 066 W-5)");
             Assert.AreEqual(0.25f, rig.Board.EdgeDarkAlpha, 0.01f, "1.0 s: corner darkness 0.25");
             Color32 dim = rig.Board.HaloColour;
             Assert.AreEqual(new Color32(0xE8, 0xC0, 0x80, 255), dim, "the dim colour");
             Assert.That(rig.Board.HaloAlpha, Is.InRange(0.12f - 0.03f - 1e-4f, 0.12f + 0.03f + 1e-4f), "a 0.12 ± 0.03 flicker");
             rig.Settle();
             rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>Review 066 W-5: the hero halo as drawn — its renderer's half width in cells (scale × sprite width / pixels per unit / 2).</summary>
+        private static float DrawnHaloRadius(FxRig rig)
+        {
+            SpriteRenderer halo = Named(rig, "HeroHalo");
+            Assert.IsNotNull(halo, "the hero halo is drawn");
+            Assert.IsTrue(halo.enabled);
+            return halo.transform.localScale.x * halo.sprite.rect.width / halo.sprite.pixelsPerUnit / 2f;
+        }
+
+        private static SpriteRenderer Named(FxRig rig, string name)
+        {
+            foreach (SpriteRenderer r in rig.Board.Root.GetComponentsInChildren<SpriteRenderer>(false))
+            {
+                if (r.gameObject.name == name) return r;
+            }
+            return null;
         }
 
         /// <summary>P-48 AC-02: light out → the corner darkness is 0.45 and the screen centre 0 (the drawn edge texture too).</summary>
@@ -257,6 +278,156 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.IsTrue(rig.Board.HaloShownFor(seen), "the small halo in sight");
         }
 
+        /// <summary>
+        /// Review 066 R-4: a foxfire's small halo goes with its picture — the creature released mid-step (here the P-15 faint end) leaves
+        /// no glow behind, at once and in the frames after.
+        /// </summary>
+        [Test]
+        public void P48_AFireHaloGoesWithItsCreature()
+        {
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(9, 5);
+                b.Hero("sparknut", 5, 5, 3);
+                b.Put("foxfire", 3, Side.Wild, 3, 2).Ai(WildAiState.Sleeping).Next(100);
+                return b;
+            }
+            FxRig rig = FxRig.Start(Scenario);
+            rig.Frame(0.02f);
+            int fox = -1;
+            foreach (Creature c in rig.Session.World.Creatures)
+            {
+                if (c.SpeciesId == "foxfire") fox = c.Id;
+            }
+            Assert.IsTrue(rig.Board.IsCreatureShown(fox), "premise: the foxfire is drawn");
+            Assert.IsTrue(rig.Board.HaloShownFor(fox), "premise: with its small halo");
+            rig.Board.BeginFaint(fox, 0.30f);
+            Run(rig, 0.30f);
+            rig.Board.EndFaint(fox);
+            Assert.IsFalse(rig.Board.IsCreatureShown(fox), "premise: released (only its ghost fades)");
+            Assert.IsFalse(rig.Board.HaloShownFor(fox), "the halo goes with the creature");
+            for (int i = 0; i < 10; i++)
+            {
+                rig.Frame(1f / 60f);
+                Assert.IsFalse(rig.Board.HaloShownFor(fox), "no halo left behind at frame " + i);
+            }
+        }
+
+        // ------------------------------------------------------------------ P-44 (ripples from the moments)
+
+        /// <summary>Review 066 R-5: a thrown item landing on a visible water cell makes one ripple with its 3 drops (P-44 물결).</summary>
+        [Test]
+        public void P44_AThrownItemLandingInWaterRipples()
+        {
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(9, 5);
+                b.Water((5, 3));
+                b.Hero("sparknut", 5, 2, 3);
+                b.Bag("glow_fruit", 1);
+                return b;
+            }
+            FxRig rig = FxRig.Start(Scenario);
+            rig.Frame(0.02f);
+            var water = new Pos(5, 3);
+            Assert.AreEqual(CellShade.Visible, rig.Board.ShadeAt(water), "premise: the water is in sight");
+            Assert.AreEqual(0, rig.Board.RippleCount, "premise: no ripple yet");
+            int drops0 = rig.Board.Particles.SpawnedOf("ripple_drop");
+            rig.Submit(Command.Throw(0, water));
+            ItemThrownEvent ev = FxRig.First<ItemThrownEvent>(rig.Session.LastResult);
+            Assert.IsNotNull(ev, "premise: thrown");
+            Assert.AreEqual(water, ev.Path[ev.Path.Count - 1], "premise: it lands on the water");
+            int peak = 0;
+            for (int i = 0; i < 100; i++)
+            {
+                rig.Frame(0.01f);
+                peak = Math.Max(peak, rig.Board.RippleCount);
+            }
+            Assert.AreEqual(1, peak, "one ripple where it lands");
+            Assert.AreEqual(3, rig.Board.Particles.SpawnedOf("ripple_drop") - drops0, "with its 3 drops");
+            rig.Settle();
+            rig.AssertRulesUnchanged();
+        }
+
+        // ------------------------------------------------------------------ P-57 with P-49
+
+        /// <summary>
+        /// Review 066 R-1: the attack target marker frames the picture as drawn — every bracket corner is 1–2 ap outside the lifted
+        /// picture (P-57 "그림 경계에서 바깥으로 g ap"), for a standing creature and a floating one through its bob.
+        /// </summary>
+        [TestCase("sparknut")]
+        [TestCase("stormjelly")]
+        public void P57_TheMarkerFramesTheLiftedPicture(string species)
+        {
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(9, 5);
+                b.Hero("sparknut", 5, 3, 3);
+                b.Put(species, 4, Side.Wild, 6, 3).Ai(WildAiState.Sleeping).Next(100);
+                return b;
+            }
+            FxRig rig = FxRig.Start(Scenario);
+            rig.Frame(0.02f);
+            int id = -1;
+            foreach (Creature c in rig.Session.World.Creatures)
+            {
+                if (c.Side == Side.Wild) id = c.Id;
+            }
+            Run(rig, 0.25f);   // past the 0.12 s close of a new marker
+            var lifts = new HashSet<int>();
+            for (int i = 0; i < 80; i++)
+            {
+                rig.Frame(1f / 40f);
+                Assert.AreEqual(id, rig.Board.TargetMarkerId, "premise: the marker is on the creature");
+                Sprite pic = rig.Board.CreatureSprite(id);
+                Assert.AreEqual(16f, pic.rect.width, "premise: a 16 ap picture");
+                Assert.AreEqual(16f, pic.rect.height);
+                Assert.AreEqual(8f, pic.pivot.x, 1e-4f, "premise: a centre pivot");
+                Assert.AreEqual(8f, pic.pivot.y, 1e-4f);
+                Vector3 at = rig.Board.CreaturePosition(id).Value;
+                float left = at.x - 0.5f, right = at.x + 0.5f, bottom = at.y - 0.5f, top = at.y + 0.5f;
+                lifts.Add(Mathf.RoundToInt(rig.Board.LiftOf(id)));
+                Vector2[] m = MarkerCorners(rig);
+                Gap(left - m[0].x, "top-left (x)");
+                Gap(m[0].y - top, "top-left (y)");
+                Gap(m[1].x - right, "top-right (x)");
+                Gap(m[1].y - top, "top-right (y)");
+                Gap(left - m[2].x, "bottom-left (x)");
+                Gap(bottom - m[2].y, "bottom-left (y)");
+                Gap(m[3].x - right, "bottom-right (x)");
+                Gap(bottom - m[3].y, "bottom-right (y)");
+            }
+            if (species == "stormjelly") Assert.AreEqual(2, lifts.Count, "premise: the floating picture bobbed (5 and 6 ap)");
+            else Assert.IsTrue(lifts.SetEquals(new[] { 3 }), "premise: a standing picture (3 ap)");
+        }
+
+        private static void Gap(float worldUnits, string corner)
+        {
+            float ap = worldUnits * 16f;
+            Assert.That(ap, Is.InRange(1f - 1e-3f, 2f + 1e-3f), corner + ": 1–2 ap outside the drawn picture (was " + ap + " ap)");
+        }
+
+        /// <summary>The 4 bracket corners (P-57: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right) — each bracket's outer corner.</summary>
+        private static Vector2[] MarkerCorners(FxRig rig)
+        {
+            var corners = new Vector2[4];
+            var found = new bool[4];
+            foreach (SpriteRenderer r in rig.Board.Root.GetComponentsInChildren<SpriteRenderer>(false))
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    if (r.gameObject.name != "Target Marker " + i) continue;
+                    corners[i] = r.transform.localPosition;
+                    found[i] = true;
+                }
+            }
+            for (int i = 0; i < 4; i++) Assert.IsTrue(found[i], "the marker bracket " + i + " is drawn");
+            return corners;
+        }
+
         // ------------------------------------------------------------------ P-49
 
         /// <summary>P-49 AC-01: one shadow per shown creature; a creature's shadow moves with it (staying on the ground of its cell).</summary>
@@ -316,7 +487,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             {
                 if (c.SpeciesId == "stormjelly") jelly = c.Id;
             }
-            Assert.AreEqual(BoardView.LiftAp, rig.Board.LiftOf(hero), 1e-4f, "3 ap");
+            Assert.AreEqual(3f, rig.Board.LiftOf(hero), 1e-4f, "3 ap");
             Sprite picture = rig.Board.CreatureSprite(hero);
             Assert.AreEqual(16f, picture.rect.height, "premise: a 16 ap picture");
             float bottom = rig.Board.CreaturePosition(hero).Value.y - (picture.pivot.y / picture.pixelsPerUnit);
@@ -331,8 +502,8 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 highest = Math.Max(highest, lift);
                 Assert.AreEqual(Mathf.Round(lift), lift, 1e-4f, "whole ap");
             }
-            Assert.AreEqual(BoardView.LiftAp + BoardView.FloatLiftAp, lowest, 1e-4f, "a floating species: 2 ap more");
-            Assert.AreEqual(BoardView.LiftAp + BoardView.FloatLiftAp + BoardView.FloatBobAp, highest, 1e-4f, "with a 1 ap bob");
+            Assert.AreEqual(5f, lowest, 1e-4f, "a floating species: 2 ap more (5 ap)");
+            Assert.AreEqual(6f, highest, 1e-4f, "with a 1 ap bob (6 ap)");
             SpriteRenderer heroShadow = null, jellyShadow = null;
             foreach (SpriteRenderer r in rig.Board.Root.GetComponentsInChildren<SpriteRenderer>(false))
             {
@@ -345,10 +516,10 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.IsNotNull(jellyShadow);
             Assert.AreEqual(10f, heroShadow.sprite.rect.width);
             Assert.AreEqual(3f, heroShadow.sprite.rect.height);
-            Assert.AreEqual(BoardView.CreatureShadowAlpha, heroShadow.color.a, 1e-4f);
+            Assert.AreEqual(0.45f, heroShadow.color.a, 1e-4f, "alpha 0.45");
             Assert.AreEqual(8f, jellyShadow.sprite.rect.width);
             Assert.AreEqual(2f, jellyShadow.sprite.rect.height);
-            Assert.AreEqual(BoardView.FloatShadowAlpha, jellyShadow.color.a, 1e-4f);
+            Assert.AreEqual(0.30f, jellyShadow.color.a, 1e-4f, "alpha 0.30");
         }
 
         /// <summary>

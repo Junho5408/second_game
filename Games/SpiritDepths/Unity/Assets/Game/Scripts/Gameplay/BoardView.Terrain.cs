@@ -571,7 +571,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 _leafSeen.Add(p);
                 if (!_leaves.TryGetValue(p, out SpriteRenderer r))
                 {
-                    r = NewRenderer("FrontLeaves", BoardLayers.Front);
+                    r = NewRenderer("FrontLeaves", LeafOrder(p));
                     _leaves[p] = r;
                 }
                 r.enabled = true;
@@ -601,12 +601,22 @@ namespace SpiritDepths.Runtime.Gameplay
             return ((int)Math.Floor((_boardClock + phase) / LeafSwaySeconds)) % 2;
         }
 
+        /// <summary>
+        /// Ruling E-3 (review 066 R-9): the leaves of row y share the creature order of row y (<c>Creature + 1 + y</c>) and sit nearer than
+        /// every actor (<see cref="LeafZ"/>) — in front of that row's creatures, behind the rows further down (drawn later), so the lifted
+        /// head and the HP bar of a creature south of tall grass are never covered.
+        /// </summary>
+        private static int LeafOrder(Pos p) => BoardLayers.Creature + 1 + Mathf.Clamp(p.Y, 0, 98);
+
+        /// <summary>The leaves' depth: nearer than any actor (<c>ActorZ</c> ≥ −1.6383), so they win the tie in their row's order.</summary>
+        private const float LeafZ = -2f;
+
         private void DrawLeaves(Pos p, SpriteRenderer r, string palette, bool visible)
         {
             int frame = visible ? LeafFrame(p) : 0;
             r.sprite = LeafSprite(palette, p, frame);
             Vector2 push = _leafPush.TryGetValue(p, out Vector2 v) ? v : Vector2.zero;
-            r.transform.localPosition = new Vector3(p.X + 0.5f + push.x / CellPixels, -p.Y - 1f + FrontLeafRows / 2f / CellPixels, 0f);
+            r.transform.localPosition = new Vector3(p.X + 0.5f + push.x / CellPixels, -p.Y - 1f + FrontLeafRows / 2f / CellPixels, LeafZ);
             if (_leafFade.TryGetValue(p, out float age))
             {
                 Color c = r.color;

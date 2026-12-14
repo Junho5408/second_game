@@ -89,6 +89,12 @@ namespace SpiritDepths.Runtime.Gameplay
         private bool _gridPainted, _fogSnap;
         private float _waterClock;
         private bool _hasWater;
+        private readonly Sprite[] _ringSprites = new Sprite[RippleToAp + 1];
+        private readonly SpriteRenderer[] _waterFrame = new SpriteRenderer[4];
+
+        /// <summary>P-44 / P-42 (review 066 R-2): the black frame around the map over the water layer, in cells — wider than the water
+        /// sheet's overhang (at most one sheet, 2 cells), so moving water is never seen outside the map.</summary>
+        public const int WaterFrameCells = 3;
 
         // ------------------------------------------------------------------ queries (tests)
 
@@ -299,6 +305,7 @@ namespace SpiritDepths.Runtime.Gameplay
             if (!any)
             {
                 _water.enabled = false;
+                ShowWaterFrame(false);
                 return;
             }
             int tw = f.Grid.Width * CellPixels + WaterSheetAp, th = f.Grid.Height * CellPixels + WaterSheetAp;
@@ -321,7 +328,48 @@ namespace SpiritDepths.Runtime.Gameplay
             }
             _water.sprite = _waterSprite;
             _water.enabled = true;
+            PlaceWaterFrame(f.Grid.Width, f.Grid.Height);
             PlaceWater();
+        }
+
+        /// <summary>
+        /// Review 066 R-2: four opaque black bars (<see cref="WaterFrameCells"/> wide) just above the water layer around the map — the
+        /// water sheet is one 32 ap sheet larger than the map and scrolls, so without them it shows outside the map (P-42 "지도 밖은
+        /// 모름(검정)", P-07). Everything else draws over them; the base terrain covers the map itself.
+        /// </summary>
+        private void PlaceWaterFrame(int w, int h)
+        {
+            Sprite px = _sprites.Pattern("board_black_px", 1, 1, "#");
+            const float m = WaterFrameCells;
+            for (int i = 0; i < 4; i++)
+            {
+                if (_waterFrame[i] == null)
+                {
+                    _waterFrame[i] = NewRenderer("WaterFrame", BoardLayers.Water + 1);
+                    _waterFrame[i].color = Color.black;
+                }
+                _waterFrame[i].sprite = px;
+                _waterFrame[i].enabled = true;
+            }
+            Bar(_waterFrame[0], -m, 0f, w + 2f * m, m);    // above the map
+            Bar(_waterFrame[1], -m, -h - m, w + 2f * m, m);   // below it
+            Bar(_waterFrame[2], -m, -h, m, h);              // left
+            Bar(_waterFrame[3], w, -h, m, h);               // right
+        }
+
+        /// <summary>Places a 1 px centre-pivot sprite renderer over the world rectangle (x, y) – (x + w, y + h).</summary>
+        private static void Bar(SpriteRenderer r, float x, float y, float w, float h)
+        {
+            r.transform.localPosition = new Vector3(x + w / 2f, y + h / 2f, 0f);
+            r.transform.localScale = new Vector3(w * CellPixels, h * CellPixels, 1f);
+        }
+
+        private void ShowWaterFrame(bool on)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                if (_waterFrame[i] != null) _waterFrame[i].enabled = on;
+            }
         }
 
         /// <summary>The 32×32 sheet (top row first): 069's <c>water_&lt;palette&gt;</c>, else the water tile's frames 0 and 1 as 2×2.</summary>
@@ -382,8 +430,12 @@ namespace SpiritDepths.Runtime.Gameplay
                     sig = (1 + (int)t) | (1 << 8) | (open ? 1 << 10 : 0) | (trapCode << 11);
                 }
                 if (_cellSig[i] == sig) continue;
+                bool wasShapeWall = SigShapeWall(_cellSig[i]);
                 _cellSig[i] = sig;
                 MarkAround(p);
+                // P-43 (review 066 R-3): a top two rows up reads this cell through its south neighbour (IsTop(South)) — repaint it
+                // when this cell's wall shape changes (a secret door revealed, a wall becoming known).
+                if (wasShapeWall != SigShapeWall(sig)) Mark(new Pos(p.X, p.Y - 2));
             }
             PaintDirty(w.Content);
             UpdateFog(g);
@@ -412,6 +464,19 @@ namespace SpiritDepths.Runtime.Gameplay
                 _frontTex.Apply(false);
                 _shoreTex.Apply(false);
             }
+        }
+
+        /// <summary>The wall shape a cell signature stands for (E-4): unknown (0, or −1 before the first paint) or a wall / hidden secret door.</summary>
+        private static bool SigShapeWall(int sig)
+        {
+            if (sig <= 0) return true;
+            var t = (Tile)((sig & 0xFF) - 1);
+            return t == Tile.Wall || t == Tile.SecretDoor;
+        }
+
+        private void Mark(Pos q)
+        {
+            if (_floor.Grid.InBounds(q)) _dirty[_floor.Grid.Index(q)] = true;
         }
 
         private void MarkAround(Pos p)
@@ -498,7 +563,7 @@ namespace SpiritDepths.Runtime.Gameplay
             {
                 case Tile.Wall:
                 {
-                    if (!WallAt(South(p)))
+                    if (!ShapeWall(South(p)))
                     {
                         piece = Autotile.WallPiece(false, IsFace(West(p)), IsFace(East(p)), 0, Autotile.Alt(hash));
                         src = PiecePixels(piece, CellPixels) ?? FaceFallback();
@@ -620,9 +685,16 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>A wall the party knows (or the map's edge): contact shadows and eaves.</summary>
         private bool KnownWall(Pos q) => !_floor.Grid.InBounds(q) || (Known(q) && WallAt(q));
 
-        private bool IsFace(Pos q) => WallAt(q) && !WallAt(South(q));
+        /// <summary>
+        /// The wall shape of a cell for the P-43 face / top pieces and the P-42 face fog rule (ruling E-4, review 066): outside the map,
+        /// a wall (hidden secret doors included) or a cell the party does not know yet — so an unexplored cell below a known wall reads
+        /// as wall until it is known and the drawn pieces never tell what is there.
+        /// </summary>
+        private bool ShapeWall(Pos q) => !_floor.Grid.InBounds(q) || !Known(q) || WallAt(q);
 
-        private bool IsTop(Pos q) => WallAt(q) && WallAt(South(q));
+        private bool IsFace(Pos q) => ShapeWall(q) && !ShapeWall(South(q));
+
+        private bool IsTop(Pos q) => ShapeWall(q) && ShapeWall(South(q));
 
         private bool IsEave(Pos q) => Known(q) && !WallAt(q) && KnownWall(South(q));
 
@@ -944,7 +1016,7 @@ namespace SpiritDepths.Runtime.Gameplay
 
         private void TickFog(float dt)
         {
-            if (_fogMoving.Count == 0 || _fogTex == null) return;
+            if (_fogMoving.Count == 0 || _fogTex == null || _floor == null) return;   // review 066 W-1: a hidden board has no floor
             for (int k = _fogMoving.Count - 1; k >= 0; k--)
             {
                 int i = _fogMoving[k];
@@ -985,7 +1057,8 @@ namespace SpiritDepths.Runtime.Gameplay
             FxSprite f = AddFx("ripple", RingSprite(RippleFromAp), BoardLayers.Decal + 40, RippleSeconds, x =>
             {
                 float u = Mathf.Clamp01(x.Age / RippleSeconds);
-                x.R.sprite = RingSprite(Mathf.RoundToInt(RippleFromAp + (RippleToAp - RippleFromAp) * u));
+                Sprite ring = RingSprite(Mathf.RoundToInt(RippleFromAp + (RippleToAp - RippleFromAp) * u));
+                if (x.R.sprite != ring) x.R.sprite = ring;
                 x.R.color = new Color(foam.r / 255f, foam.g / 255f, foam.b / 255f, RippleAlpha * (1f - u));
                 x.Go.transform.localPosition = new Vector3(c.x, c.y, 0f);
             });
@@ -993,10 +1066,11 @@ namespace SpiritDepths.Runtime.Gameplay
             if (drops) Particles.Burst(ParticleSpec.Drip.WithColor(foam).Named("ripple_drop"), c, RippleDrops);
         }
 
-        /// <summary>A white 1 ap ring of a diameter (ap), cached.</summary>
+        /// <summary>A white 1 ap ring of a diameter (ap), made once per diameter (review 066 R-6: no allocation per frame).</summary>
         private Sprite RingSprite(int d)
         {
-            d = Math.Max(2, d);
+            d = Math.Max(2, Math.Min(RippleToAp, d));
+            if (_ringSprites[d] != null) return _ringSprites[d];
             var px = new uint[d * d];
             float r = d / 2f;
             for (int y = 0; y < d; y++)
@@ -1007,7 +1081,8 @@ namespace SpiritDepths.Runtime.Gameplay
                     px[y * d + x] = dist <= r && dist > r - 1f ? 0xFFFFFFFFu : 0u;
                 }
             }
-            return _sprites.FromPixels("ripple_ring_" + d, d, d, px);
+            _ringSprites[d] = _sprites.FromPixels("ripple_ring_" + d, d, d, px);
+            return _ringSprites[d];
         }
 
         // ------------------------------------------------------------------ tick / teardown
@@ -1024,10 +1099,12 @@ namespace SpiritDepths.Runtime.Gameplay
 
         private void HideLayers()
         {
+            _fogMoving.Clear();   // review 066 W-1: no fog change runs on without a floor
             if (_front != null) _front.enabled = false;
             if (_shore != null) _shore.enabled = false;
             if (_fog != null) _fog.enabled = false;
             if (_water != null) _water.enabled = false;
+            ShowWaterFrame(false);
         }
 
         private void ShowLayers()
@@ -1037,6 +1114,7 @@ namespace SpiritDepths.Runtime.Gameplay
             _shore.enabled = true;
             _fog.enabled = true;
             if (_water.sprite != null) _water.enabled = _hasWater;   // a hidden board shown again (same floor)
+            ShowWaterFrame(_hasWater && _water.sprite != null);
         }
     }
 }

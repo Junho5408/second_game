@@ -219,7 +219,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
         }
 
         /// <summary>F-028 AC-21 (c2): A hunting with Next 0.5 → Space (Wait) → A walks to (3,1) at 0.5; during that move clip the
-        /// marker follows A's picture (half way, not the end cell).</summary>
+        /// marker follows A's picture (half way, not the end cell). 066 (review R-1): the picture is drawn with its P-49 lift.</summary>
         [Test]
         public void F028_AC21_c2_TheMarkerFollowsThePictureDuringAMove()
         {
@@ -236,7 +236,8 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 Assert.AreEqual(a.Id, board.TargetMarkerId);
                 Vector2 pic = board.SpriteCenter(a.Id);
                 Assert.AreEqual(pic.x, board.TargetMarkerCenter.Value.x, 1e-4f, "the marker is on A's picture (x)");
-                Assert.AreEqual(pic.y, board.TargetMarkerCenter.Value.y, 1e-4f, "the marker is on A's picture (y)");
+                // 066 review R-1: the marker frames the drawn picture — SpriteCenter raised by the P-49 lift (3 ap for this walker).
+                Assert.AreEqual(pic.y + board.LiftOf(a.Id) / 16f, board.TargetMarkerCenter.Value.y, 1e-4f, "the marker is on A's drawn (lifted) picture (y)");
                 if (pic.x > 3.55f && pic.x < 4.45f) sawMid = true;
             }
             Assert.IsTrue(sawMid, "the marker was seen between the cells (no jump to the end)");

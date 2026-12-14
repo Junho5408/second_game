@@ -449,13 +449,14 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>059 (tests): the marker gap g in ap (P-57) of the last <see cref="SetTargetMarker"/>; hidden → 0.</summary>
         public int TargetMarkerGap { get; private set; }
 
-        /// <summary>059 (tests): world centre of the marker's square (the target picture's <see cref="SpriteCenter"/>); hidden → null.</summary>
+        /// <summary>059 (tests): world centre of the marker's square — the target's drawn picture: its <see cref="SpriteCenter"/> raised by
+        /// the P-49 lift (066, review R-1); hidden → null.</summary>
         public Vector2? TargetMarkerCenter { get; private set; }
 
         /// <summary>
         /// 059 (IC-21g, F-028 "보드 표시", P-57): frame step 6 after <see cref="Tick"/>. Four code-drawn corner brackets (#FFB070, 1 ap,
         /// outline #1B1426) around the picture of <paramref name="creatureId"/> on the cursor layer (<see cref="BoardLayers.Cursor"/>),
-        /// following <see cref="SpriteCenter"/> every frame (also during a move clip). A new target moves the marker in that frame.
+        /// following the drawn picture (<see cref="SpriteCenter"/> + the P-49 lift) every frame (also during a move clip). A new target moves the marker in that frame.
         /// <paramref name="hidden"/> (aim / examine cursor, cards, stages, modal windows) or no target / a creature not on the board
         /// → hidden at once; shown again the frame it is not.
         /// </summary>
@@ -481,7 +482,8 @@ namespace SpiritDepths.Runtime.Gameplay
                 g = Mathf.RoundToInt(MarkerGapNew - (MarkerGapNew - MarkerGapMin) * Ease.Apply(EaseKind.OutQuad, age / MarkerCloseSeconds));
             else
                 g = MarkerGapMin + Mathf.RoundToInt((MarkerGapMax - MarkerGapMin) * Ease.Pulse(age - MarkerCloseSeconds, MarkerPulseSeconds));
-            Vector2 c = a.Pos;
+            // Review 066 R-1: around the drawn picture — its P-49 lift included (P-57 "그림 경계에서 바깥으로 g ap").
+            Vector2 c = (Vector2)a.Pos + new Vector2(0f, a.LiftNow);
             float half = ((a.Boss ? 2 * CellPixels : CellPixels) / 2f + g) / CellPixels;
             for (int i = 0; i < 4; i++)
             {
@@ -701,6 +703,7 @@ namespace SpiritDepths.Runtime.Gameplay
         {
             _actors.Remove(a.Id);
             HideShadow(a);
+            HideHalo(a.Id);   // review 066 R-4
             a.Moving = false;
             a.SpeciesId = null;
             ResetEffects(a);

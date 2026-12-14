@@ -223,9 +223,9 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(FlatFloor, corner, "premise: no shadow at (2,2)'s corner");
             rig.Board.ShowGrid = true;
             rig.Frame(0f);
-            Near(Times(corner, 1f - BoardView.GridAlpha), At(CellPx(rig, a, BoardLayers.Terrain), 0, 0), 1, "(2,2) top-left × 0.85");
+            Near(Times(corner, 0.85f), At(CellPx(rig, a, BoardLayers.Terrain), 0, 0), 1, "(2,2) top-left × 0.85");
             Assert.AreEqual(centre, At(CellPx(rig, c, BoardLayers.Terrain), 8, 8), "(2,3) centre unchanged");
-            Near(Times(corner, 1f - BoardView.GridAlpha), At(CellPx(rig, a, BoardLayers.Terrain), 8, 15), 1,
+            Near(Times(corner, 0.85f), At(CellPx(rig, a, BoardLayers.Terrain), 8, 15), 1,
                 "the border of (2,2) and (2,3) is (2,2)'s bottom line (checkerboard: every border once)");
             Assert.AreEqual(FlatFloor, At(CellPx(rig, c, BoardLayers.Terrain), 0, 0), "(2,3) draws no line of its own");
             Assert.AreEqual(FlatFloor, At(CellPx(rig, c, BoardLayers.Terrain), 0, 8), "(2,3) draws no line of its own");
@@ -278,8 +278,8 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Color32[] open = CellPx(rig, new Pos(4, 4), BoardLayers.Terrain);
             for (int i = 0; i < open.Length; i++) Assert.AreEqual(FlatFloor, open[i], "no shadow at pixel " + i);
             Color32[] corner = CellPx(rig, new Pos(7, 3), BoardLayers.Terrain);   // only its upper-left diagonal (6,2) is a wall
-            Near(Times(FlatFloor, 1f - BoardView.ShadowCornerAlpha), At(corner, 0, 0), 2, "upper-left 2×2 at 0.25");
-            Near(Times(FlatFloor, 1f - BoardView.ShadowCornerAlpha), At(corner, 1, 1), 2, "upper-left 2×2 at 0.25");
+            Near(Times(FlatFloor, 0.75f), At(corner, 0, 0), 2, "upper-left 2×2 at 0.25");
+            Near(Times(FlatFloor, 0.75f), At(corner, 1, 1), 2, "upper-left 2×2 at 0.25");
             Assert.AreEqual(FlatFloor, At(corner, 2, 0), "only 2×2");
         }
 
@@ -316,16 +316,16 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(CellShade.Visible, rig.Board.ShadeAt(seen), "premise");
             Assert.AreEqual(CellShade.Remembered, rig.Board.ShadeAt(remembered), "premise");
             Assert.AreEqual(0f, FogOver(rig, CentreApX(seen), CentreApY(seen)), 0.01f, "visible: 0");
-            Assert.AreEqual(BoardView.FogRemembered, FogOver(rig, CentreApX(remembered), CentreApY(remembered)), 0.02f, "remembered: 0.55");
-            Assert.AreEqual(BoardView.FogRemembered, rig.Board.FogAlphaAt(remembered), 1e-4f);
+            Assert.AreEqual(0.55f, FogOver(rig, CentreApX(remembered), CentreApY(remembered)), 0.02f, "remembered: 0.55");
+            Assert.AreEqual(0.55f, rig.Board.FogAlphaAt(remembered), 1e-4f);
             GameApp.Shutdown();
             rig = FxRig.Start(Corridor(false), art: Flat);
             Pos unknown = new Pos(14, 2);
             Assert.AreEqual(CellShade.Unknown, rig.Board.ShadeAt(unknown), "premise");
-            Assert.AreEqual(BoardView.FogUnknown, rig.Board.FogAlphaAt(unknown), 1e-4f, "unknown: 1.0");
+            Assert.AreEqual(1f, rig.Board.FogAlphaAt(unknown), 1e-4f, "unknown: 1.0");
             Color32 drawn = rig.Board.ComposeRegion(new RectInt(CentreApX(unknown), CentreApY(unknown), 1, 1), BoardLayers.Fog)[0];
             Assert.AreEqual(new Color32(0, 0, 0, 255), drawn, "unknown: black");
-            Assert.AreEqual(BoardView.FogUnknown, rig.Board.FogAlphaAt(new Pos(-3, 2)), "outside the map: unknown");
+            Assert.AreEqual(1f, rig.Board.FogAlphaAt(new Pos(-3, 2)), "outside the map: unknown");
         }
 
         /// <summary>
@@ -369,7 +369,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(0.275f, rig.Board.FogAlphaAt(p), 0.03f, "0.075 s");
             Assert.AreEqual(0.275f, FogOver(rig, CentreApX(p), CentreApY(p)), 0.03f, "drawn: 0.075 s");
             rig.Frame(0.075f);
-            Assert.AreEqual(BoardView.FogRemembered, rig.Board.FogAlphaAt(p), 1e-4f, "0.15 s");
+            Assert.AreEqual(0.55f, rig.Board.FogAlphaAt(p), 1e-4f, "0.15 s");
             rig.Settle();
             rig.AssertRulesUnchanged();
         }
@@ -387,10 +387,10 @@ namespace SpiritDepths.Tests.PlayMode.Board
             rig.Submit(Command.UseItem(0));
             Assert.IsNotNull(FxRig.First<MapRevealedEvent>(rig.Session.LastResult), "premise: the map");
             rig.Settle();
-            rig.Frame(BoardView.FogSeconds + 0.01f);   // the fog change after the step's sync
+            rig.Frame(0.15f + 0.01f);   // the fog change after the step's sync
             Assert.AreEqual(CellShade.Remembered, rig.Board.ShadeAt(p));
-            Assert.AreEqual(BoardView.FogMapColour, rig.Board.FogColourAt(p), "the map colour");
-            Assert.AreEqual(BoardView.FogMapOnly, rig.Board.FogAlphaAt(p), 1e-4f);
+            Assert.AreEqual(new Color32(0x1A, 0x2A, 0x55, 255), rig.Board.FogColourAt(p), "the map colour #1A2A55");
+            Assert.AreEqual(0.60f, rig.Board.FogAlphaAt(p), 1e-4f, "the map fog 0.60");
             Color32 drawn = rig.Board.ComposeRegion(new RectInt(CentreApX(p), CentreApY(p), 1, 1), BoardLayers.Fog)[0];
             Assert.Greater((int)drawn.b, (int)drawn.r, "drawn towards #1A2A55");
             for (int i = 0; i < 5; i++)
@@ -404,33 +404,181 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 rig.Press(GameKey.A);
                 rig.Settle();
             }
-            rig.Frame(BoardView.FogSeconds + 0.01f);
+            rig.Frame(0.15f + 0.01f);
             Assert.AreEqual(CellShade.Remembered, rig.Board.ShadeAt(p), "premise: out of sight again");
             Assert.AreEqual(new Color32(0, 0, 0, 255), rig.Board.FogColourAt(p), "the memory colour");
-            Assert.AreEqual(BoardView.FogRemembered, rig.Board.FogAlphaAt(p), 1e-4f);
+            Assert.AreEqual(0.55f, rig.Board.FogAlphaAt(p), 1e-4f, "remembered 0.55");
             drawn = rig.Board.ComposeRegion(new RectInt(CentreApX(p), CentreApY(p), 1, 1), BoardLayers.Fog)[0];
             Assert.Greater((int)drawn.r, (int)drawn.b, "drawn as the dimmed floor");
             rig.AssertRulesUnchanged();
         }
 
-        /// <summary>P-42 벽 면 규칙: a face wall takes the darker fog of itself and the cell below (seen only from behind → dark).</summary>
+        /// <summary>
+        /// Review 066 W-4 (P-36 / P-42): an item and tall grass leaves on cells going from visible to remembered keep a white tint — under
+        /// the fog they are drawn as is (the fog alone darkens them): through the effects layer the item is pixel for pixel what it was
+        /// in sight, and both are drawn as their own texels.
+        /// </summary>
+        [Test]
+        public void P42_RememberedItemsAndLeavesAreNotDimmed()
+        {
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(20, 3);
+                b.Grass((10, 1));
+                b.Item(10, 2, "dew_heal");
+                b.Hero("sparknut", 5, 2, 2);
+                return b;
+            }
+            FxRig rig = FxRig.Start(Scenario, clipLessArt: true);
+            rig.Frame(0.02f);
+            Pos itemCell = new Pos(10, 2), leafCell = new Pos(10, 1);
+            Assert.AreEqual(CellShade.Visible, rig.Board.ShadeAt(itemCell), "premise: the item is in sight");
+            Assert.AreEqual(CellShade.Visible, rig.Board.ShadeAt(leafCell), "premise: the grass is in sight");
+            SpriteRenderer item = DrawnAt(rig, "Item", itemCell);
+            rig.Board.Particles.Clear();
+            Color32[] seen = rig.Board.ComposeRegion(SpriteRect(item), BoardLayers.Effect);
+            rig.Press(GameKey.A);
+            for (int i = 0; i < 400 && rig.Board.ShadeAt(itemCell) == CellShade.Visible; i++) rig.Frame(0.005f);
+            rig.Settle();
+            Assert.AreEqual(CellShade.Remembered, rig.Board.ShadeAt(itemCell), "premise: the item is out of sight from (1,2)");
+            Assert.AreEqual(CellShade.Remembered, rig.Board.ShadeAt(leafCell), "premise: the grass is out of sight");
+            item = DrawnAt(rig, "Item", itemCell);
+            SpriteRenderer leaves = DrawnAt(rig, "FrontLeaves", leafCell);
+            Assert.AreEqual(Color.white, item.color, "the remembered item is not tinted");
+            Assert.AreEqual(Color.white, leaves.color, "the remembered leaves are not tinted");
+            rig.Board.Particles.Clear();
+            Color32[] remembered = rig.Board.ComposeRegion(SpriteRect(item), BoardLayers.Effect);
+            for (int i = 0; i < seen.Length; i++) Assert.AreEqual(seen[i], remembered[i], "the item pixel " + i + " as in sight");
+            Assert.Greater(DrawnAsTexels(rig, item, "the item"), 0, "premise: opaque item pixels");
+            Assert.Greater(DrawnAsTexels(rig, leaves, "the leaves"), 0, "premise: opaque leaf pixels");
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>The enabled renderer of that name whose picture is in the cell.</summary>
+        private static SpriteRenderer DrawnAt(FxRig rig, string name, Pos cell)
+        {
+            foreach (SpriteRenderer r in rig.Board.Root.GetComponentsInChildren<SpriteRenderer>(false))
+            {
+                if (r.gameObject.name != name || !r.enabled || r.sprite == null) continue;
+                Vector3 at = r.transform.localPosition;
+                if (Mathf.FloorToInt(at.x) == cell.X && -Mathf.FloorToInt(at.y) - 1 == cell.Y) return r;
+            }
+            Assert.Fail("no " + name + " drawn in " + cell);
+            return null;
+        }
+
+        /// <summary>The ap rectangle a renderer's sprite covers (unscaled, ap-aligned).</summary>
+        private static RectInt SpriteRect(SpriteRenderer r)
+        {
+            Sprite s = r.sprite;
+            Vector3 at = r.transform.localPosition;
+            int left = Mathf.RoundToInt((at.x - s.pivot.x / s.pixelsPerUnit) * 16f), bottom = Mathf.RoundToInt((at.y - s.pivot.y / s.pixelsPerUnit) * 16f);
+            return new RectInt(left, bottom, Mathf.RoundToInt(s.rect.width), Mathf.RoundToInt(s.rect.height));
+        }
+
+        /// <summary>Every opaque texel of the renderer's sprite is the composed pixel through the effects layer (white tint, on top there).</summary>
+        private static int DrawnAsTexels(FxRig rig, SpriteRenderer r, string what)
+        {
+            uint[] tex = SpriteBank.PixelsOf(r.sprite, out int w, out int h);
+            Assert.IsNotNull(tex, "premise: readable " + what);
+            Assert.IsFalse(r.flipX, "premise: not flipped");
+            Color32[] drawn = rig.Board.ComposeRegion(SpriteRect(r), BoardLayers.Effect);
+            int n = 0;
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    Color32 t = SpriteBank.Unpack(tex[(h - 1 - y) * w + x]);
+                    if (t.a != 255) continue;
+                    Assert.AreEqual(t, drawn[y * w + x], what + " pixel (" + x + ", " + y + " up) drawn as its texel");
+                    n++;
+                }
+            }
+            return n;
+        }
+
+        /// <summary>
+        /// Review 066 W-1: the board hidden (no world) while a fog change runs — later frames write no fog and do not throw.
+        /// </summary>
+        [Test]
+        public void P42_AHiddenBoardRunsNoFogChange()
+        {
+            FxRig rig = FxRig.Start(Corridor(true), art: Flat);
+            Pos p = new Pos(10, 2);
+            rig.Press(GameKey.A);
+            for (int i = 0; i < 400 && rig.Board.ShadeAt(p) == CellShade.Visible; i++) rig.Frame(0.005f);
+            Assert.AreEqual(CellShade.Remembered, rig.Board.ShadeAt(p), "premise: a fog change starts");
+            int dots = rig.Board.FogDotsWritten;
+            rig.Board.SyncFromWorld(null);
+            Assert.DoesNotThrow(() => rig.Board.Tick(0.05f), "a hidden board ticks without a floor");
+            Assert.AreEqual(dots, rig.Board.FogDotsWritten, "no fog dot written while hidden");
+            rig.Board.SyncFromWorld(rig.Session.World);
+            rig.Settle();
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>P-42 벽 면 규칙: a face wall takes the darker fog of itself and the known cell below (seen only from behind → dark).</summary>
         [Test]
         public void P42_TheFaceWallTakesTheDarkerFog()
         {
             ScenarioBuilder Scenario(ContentDb db)
             {
                 var b = new ScenarioBuilder(db);
-                b.Room(9, 5);
+                b.RoomKnown(9, 5);
                 b.Wall((1, 3), (2, 3), (3, 3), (4, 3), (5, 3), (6, 3), (7, 3), (8, 3), (9, 3));
                 b.Hero("sparknut", 5, 5, 2);
                 return b;
             }
-            FxRig rig = FxRig.Start(Scenario, art: Flat);
+            FxRig rig = FxRig.Start(Scenario, clipLessArt: true);
             Pos face = new Pos(5, 3), below = new Pos(5, 4);
             Assert.AreEqual(CellShade.Visible, rig.Board.ShadeAt(face), "premise: the wall is seen (from above — its top side)");
-            Assert.AreEqual(CellShade.Unknown, rig.Board.ShadeAt(below), "premise: the floor below it is not");
-            Assert.AreEqual(BoardView.FogUnknown, rig.Board.FogAlphaAt(face), 1e-4f, "its face stays dark");
+            Assert.AreEqual(CellShade.Remembered, rig.Board.ShadeAt(below), "premise: the floor below it is only remembered");
+            StringAssert.Contains("_face_", rig.Board.TilePieceAt(face, BoardLayers.Terrain), "premise: a face piece");
+            Assert.AreEqual(0.55f, rig.Board.FogAlphaAt(face), 1e-4f, "its face takes the remembered fog of the floor below");
             Assert.AreEqual(0f, rig.Board.FogAlphaAt(new Pos(5, 2)), 1e-4f, "the hero's cell is clear");
+        }
+
+        /// <summary>
+        /// Ruling E-4 (review 066): an unknown cell below a known wall reads as a wall until it is known (P-42 face rule, P-43 pieces), so
+        /// the wall row shows the same top piece and fog above unexplored floor (5,4) as above an unexplored wall (3,4) — no map shape
+        /// leaks. Once the map charm makes them known, (5,3) is a face with the darker map fog (0.60) and (3,3) stays a top.
+        /// </summary>
+        [Test]
+        public void P42_P43_E4_AnUnknownCellBelowAWallReadsAsAWall()
+        {
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.Room(9, 5);
+                b.Wall((1, 3), (2, 3), (3, 3), (4, 3), (5, 3), (6, 3), (7, 3), (8, 3), (9, 3), (3, 4));
+                b.Bag("charm_map", 1);
+                b.Hero("sparknut", 5, 5, 2);
+                return b;
+            }
+            FxRig rig = FxRig.Start(Scenario, clipLessArt: true);
+            TileGrid g = rig.Session.World.Floor.Grid;
+            Pos overFloor = new Pos(5, 3), overWall = new Pos(3, 3);
+            Assert.AreEqual(CellShade.Visible, rig.Board.ShadeAt(overFloor), "premise: seen");
+            Assert.AreEqual(CellShade.Visible, rig.Board.ShadeAt(overWall), "premise: seen");
+            Assert.AreEqual(CellShade.Unknown, rig.Board.ShadeAt(new Pos(5, 4)), "premise: unexplored");
+            Assert.AreEqual(CellShade.Unknown, rig.Board.ShadeAt(new Pos(3, 4)), "premise: unexplored");
+            Assert.AreEqual(Tile.Floor, g[new Pos(5, 4)], "premise: floor below (5,3)");
+            Assert.AreEqual(Tile.Wall, g[new Pos(3, 4)], "premise: a wall below (3,3)");
+            Assert.AreEqual(Piece("moss", "top_1"), rig.Board.TilePieceAt(overFloor, BoardLayers.Terrain), "above unexplored floor: a top (open north only)");
+            Assert.AreEqual(Piece("moss", "top_1"), rig.Board.TilePieceAt(overWall, BoardLayers.Terrain), "above an unexplored wall: the same top");
+            Assert.AreEqual(0f, rig.Board.FogAlphaAt(overFloor), 1e-4f, "no dark face above unexplored floor");
+            Assert.AreEqual(0f, rig.Board.FogAlphaAt(overWall), 1e-4f);
+            rig.Submit(Command.UseItem(0));
+            Assert.IsNotNull(FxRig.First<MapRevealedEvent>(rig.Session.LastResult), "premise: the map");
+            rig.Settle();
+            rig.Frame(0.15f + 0.01f);
+            Assert.AreEqual(CellShade.Remembered, rig.Board.ShadeAt(new Pos(5, 4)), "premise: known from the map");
+            StringAssert.Contains("_face_", rig.Board.TilePieceAt(overFloor, BoardLayers.Terrain), "known floor below: a face");
+            Assert.AreEqual(0.60f, rig.Board.FogAlphaAt(overFloor), 1e-4f, "the face takes the map fog of the floor below");
+            StringAssert.StartsWith(Piece("moss", "top_"), rig.Board.TilePieceAt(overWall, BoardLayers.Terrain), "a known wall below: still a top");
+            Assert.AreEqual(0f, rig.Board.FogAlphaAt(overWall), 1e-4f);
+            rig.AssertRulesUnchanged();
         }
 
         // ------------------------------------------------------------------ P-43
@@ -598,6 +746,37 @@ namespace SpiritDepths.Tests.PlayMode.Board
         }
 
         /// <summary>
+        /// Review 066 R-3: a secret door revealed at (5,3) changes the top piece two rows up — (5,1)'s south side reads (5,2)'s south
+        /// neighbour — so (5,1) is repainted too (top_10 → top_14), not only the 3×3 around the door.
+        /// </summary>
+        [Test]
+        public void P43_ARevealedSecretDoorRepaintsTheTopTwoRowsUp()
+        {
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(9, 5);
+                b.Wall((5, 1), (5, 2), (5, 4), (5, 5));
+                b.SecretDoor((5, 3));
+                b.Bag("charm_map", 1);
+                b.Hero("sparknut", 5, 2, 3);
+                return b;
+            }
+            FxRig rig = FxRig.Start(Scenario, clipLessArt: true);
+            World w = rig.Session.World;
+            var top = new Pos(5, 1);
+            Assert.AreEqual(Piece("moss", "top_10"), rig.Board.TilePieceAt(top, BoardLayers.Terrain), "premise: open east and west only");
+            rig.Submit(Command.UseItem(0));
+            Assert.IsNotNull(FxRig.First<TileChangedEvent>(rig.Session.LastResult, e => e.Cell == new Pos(5, 3) && e.NewTile == Tile.Door),
+                "premise: the map charm reveals the secret door");
+            rig.Settle();
+            Assert.AreEqual(Tile.Door, w.Floor.Grid[new Pos(5, 3)]);
+            Assert.AreEqual(ExpectedWall(w, top, "moss"), rig.Board.TilePieceAt(top, BoardLayers.Terrain), "repainted from the new shape");
+            Assert.AreEqual(Piece("moss", "top_14"), rig.Board.TilePieceAt(top, BoardLayers.Terrain), "(5,2) is a face now: open south too");
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>
         /// P-43 AC-05 / P-45 AC-02 set-up (the eye check is the shot's) and the 066 floor check: the "floor3" and "floor7" scenes through the
         /// tour's own steps — floor 3 moss, floor 7 kiln, raised wall pieces, no grid, and every cell's fog matches its state (P-42 table
         /// with the face rule).
@@ -642,21 +821,23 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.Greater(faces, 0, "raised walls: some faces");
         }
 
+        /// <summary>The P-42 table (visible 0, remembered 0.55, unknown 1.0) with the face rule; ruling E-4: an unknown cell below reads as
+        /// a wall, so a wall is a face only above a known non-wall cell.</summary>
         private static float Fog(BoardView board, TileGrid g, Pos p)
         {
             float Of(Pos q)
             {
                 switch (board.ShadeAt(q))
                 {
-                    case CellShade.Visible: return BoardView.FogVisible;
-                    case CellShade.Remembered: return BoardView.FogRemembered;
-                    default: return BoardView.FogUnknown;
+                    case CellShade.Visible: return 0f;
+                    case CellShade.Remembered: return 0.55f;
+                    default: return 1f;
                 }
             }
             float a = Of(p);
-            bool Wall(Pos q) => !g.InBounds(q) || g[q] == Tile.Wall || g[q] == Tile.SecretDoor;
+            bool Wall(Pos q) => !g.InBounds(q) || board.ShadeAt(q) == CellShade.Unknown || g[q] == Tile.Wall || g[q] == Tile.SecretDoor;
             var below = new Pos(p.X, p.Y + 1);
-            if (a < BoardView.FogUnknown && Wall(p) && !Wall(below)) a = Math.Max(a, Of(below));
+            if (a < 1f && Wall(p) && !Wall(below)) a = Math.Max(a, Of(below));
             return a;
         }
 
@@ -678,11 +859,11 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Vector3 p0 = water.localPosition;
             for (int i = 0; i < 10; i++) rig.Frame(0.1f);
             Vector2Int o1 = rig.Board.WaterOffsetAp;
-            Assert.AreEqual(BoardView.WaterFlowXAp, o1.x - o0.x, "−4 ap across");
-            Assert.AreEqual(BoardView.WaterFlowYAp, o1.y - o0.y, "+2 ap (down the map)");
+            Assert.AreEqual(-4, o1.x - o0.x, "−4 ap across");
+            Assert.AreEqual(2, o1.y - o0.y, "+2 ap (down the map)");
             int dx = Mathf.RoundToInt((water.localPosition.x - p0.x) * 16f), dy = Mathf.RoundToInt((p0.y - water.localPosition.y) * 16f);
-            Assert.AreEqual(((BoardView.WaterFlowXAp % 32) + 32) % 32, ((dx % 32) + 32) % 32, "drawn −4 ap across (the 32 ap sheet repeats)");
-            Assert.AreEqual(((BoardView.WaterFlowYAp % 32) + 32) % 32, ((dy % 32) + 32) % 32, "drawn 2 ap down");
+            Assert.AreEqual(((-4 % 32) + 32) % 32, ((dx % 32) + 32) % 32, "drawn −4 ap across (the 32 ap sheet repeats)");
+            Assert.AreEqual(((2 % 32) + 32) % 32, ((dy % 32) + 32) % 32, "drawn 2 ap down");
         }
 
         /// <summary>P-44 AC-02: every pixel of a water cell is transparent in the base terrain picture; the shore is its own layer.</summary>
@@ -733,6 +914,39 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(0, rig.Board.RippleCount, "gone after 0.50 s");
             rig.Settle();
             rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>
+        /// Review 066 R-2: the scrolling water layer (one 32 ap sheet larger than the map) never shows outside the map — points 10 ap
+        /// outside each side (beyond the fog's unknown band) compose to opaque black through the fog while the water flows for 9 s,
+        /// though the water picture itself reaches each of them at some time.
+        /// </summary>
+        [Test]
+        public void P44_NoWaterOutsideTheMap()
+        {
+            FxRig rig = FxRig.Start(Pond, clipLessArt: true);
+            Assert.IsTrue(rig.Board.WaterShown, "premise: the water layer");
+            TileGrid g = rig.Session.World.Floor.Grid;
+            int w = g.Width * 16, h = g.Height * 16;
+            var points = new[]
+            {
+                new Vector2Int(-10, -h / 2), new Vector2Int(w / 2, 10), new Vector2Int(w + 9, -h / 2), new Vector2Int(w / 2, -h - 10),
+            };
+            string[] sides = { "left", "top", "right", "bottom" };
+            var waterThere = new bool[points.Length];
+            var black = new Color32(0, 0, 0, 255);
+            for (int step = 0; step <= 36; step++)
+            {
+                rig.Board.Particles.Clear();
+                for (int i = 0; i < points.Length; i++)
+                {
+                    var at = new RectInt(points[i].x, points[i].y, 1, 1);
+                    Assert.AreEqual(black, rig.Board.ComposeRegion(at, BoardLayers.Fog)[0], sides[i] + " of the map at " + step * 0.25f + " s: black");
+                    if (rig.Board.ComposeRegion(at, BoardLayers.Water)[0].a > 0) waterThere[i] = true;
+                }
+                rig.Frame(0.25f);
+            }
+            for (int i = 0; i < points.Length; i++) Assert.IsTrue(waterThere[i], "premise: the water picture reaches the " + sides[i] + " point");
         }
 
         private static ScenarioBuilder Pond(ContentDb db)
@@ -835,7 +1049,11 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(Piece("moss", "face_single"), rig.Board.TilePieceAt(new Pos(3, 2), BoardLayers.Terrain), "a wall beside the spring stays a wall");
         }
 
-        /// <summary>P-46 AC-04: a 40×40 tall grass map — each grass variant 50±5 %, and every cell's front-leaf variant is its grass variant.</summary>
+        /// <summary>
+        /// P-46 AC-04: a 40×40 tall grass map — each grass variant 50±5 %, and every cell's drawn front leaves are its grass variant's
+        /// (review 066 R-8: distinct art injected — grass_front_0 red, grass_front_1 blue, grass_tall_1 purple — and each FrontLeaves
+        /// renderer's picture is checked against the base picture drawn in its cell).
+        /// </summary>
         [Test]
         public void P46_AC04_GrassVariantsAndTheirLeaves()
         {
@@ -852,18 +1070,30 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 b.Hero("sparknut", 5, 20, 20);
                 return b;
             }
-            FxRig rig = FxRig.Start(Scenario, clipLessArt: true);
+            FxRig rig = FxRig.Start(Scenario, art: LeafArt);
+            Color32 red = new Color32(0xD8, 0x45, 0x3A, 255), blue = new Color32(0x6F, 0xB0, 0xE0, 255), purple = new Color32(0x9A, 0x5A, 0xC8, 255);
+            Assert.IsTrue(rig.App.Services.Sprites.Has(Piece("moss", "grass_front_0")), "premise: injected leaves 0");
+            Assert.IsTrue(rig.App.Services.Sprites.Has(Piece("moss", "grass_front_1")), "premise: injected leaves 1");
+            Assert.IsTrue(rig.App.Services.Sprites.Has(Piece("moss", "grass_tall_1")), "premise: injected grass 1");
+            World world = rig.Session.World;
+            TileGrid grid = world.Floor.Grid;
+            Texture2D terrain = rig.Board.TerrainTexture;
+            Color32[] basePx = terrain.GetPixels32();
+            var variantOf = new Dictionary<Pos, int>();
             int alt = 0, total = 0;
             for (int y = 1; y <= 40; y++)
             {
                 for (int x = 1; x <= 40; x++)
                 {
                     var p = new Pos(x, y);
-                    if (rig.Session.World.Floor.Grid[p] != Tile.TallGrass) continue;
+                    if (grid[p] != Tile.TallGrass) continue;
                     string piece = rig.Board.TilePieceAt(p, BoardLayers.Terrain);
                     int v = piece == Piece("moss", "grass_tall_1") ? 1 : 0;
                     if (v == 0) Assert.AreEqual(Piece("moss", "grass_tall"), piece, p.ToString());
-                    Assert.AreEqual(v, rig.Board.FrontLeafVariant(p), "the leaves of " + p);
+                    Color32 drawnBase = basePx[((grid.Height - 1 - p.Y) * 16 + 7) * terrain.width + p.X * 16 + 8];   // the middle, clear of wall shadows
+                    if (v == 1) Assert.AreEqual(purple, drawnBase, p + ": the base drawn is grass_tall_1");
+                    else Assert.AreNotEqual(purple, drawnBase, p + ": the base drawn is grass_tall");
+                    variantOf[p] = v;
                     alt += v;
                     total++;
                 }
@@ -871,6 +1101,113 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.Greater(total, 1590);
             Assert.That(alt * 100.0 / total, Is.InRange(45.0, 55.0), "variant 1");
             Assert.That((total - alt) * 100.0 / total, Is.InRange(45.0, 55.0), "variant 0");
+            int leaves = 0;
+            foreach (SpriteRenderer r in rig.Board.Root.GetComponentsInChildren<SpriteRenderer>(false))
+            {
+                if (r.gameObject.name != "FrontLeaves" || !r.enabled) continue;
+                Vector3 at = r.transform.localPosition;
+                var cell = new Pos(Mathf.FloorToInt(at.x), -Mathf.FloorToInt(at.y) - 1);
+                Assert.IsTrue(variantOf.TryGetValue(cell, out int v), "leaves on a tall grass cell " + cell);
+                uint[] px = SpriteBank.PixelsOf(r.sprite, out int lw, out int lh);
+                Assert.AreEqual(16, lw, "premise: 16 ap wide leaves");
+                Assert.AreEqual(8, lh, "the bottom 8 ap");
+                Assert.AreEqual(v == 1 ? blue : red, SpriteBank.Unpack(px[4 * lw + 8]), cell + ": the leaves of grass variant " + v);
+                leaves++;
+            }
+            Assert.AreEqual(total, leaves, "one leaf picture per tall grass cell");
+        }
+
+        /// <summary>Clip-less art with distinct one-colour P-46 grass art (replacing three pictures no grass map draws).</summary>
+        private static PixelArtLibrary LeafArt(ContentDb db) => ShippedArt.ClipLess(db, s =>
+        {
+            switch (s["id"].AsString)
+            {
+                case "tile_moss_ash": return Solid(Piece("moss", "grass_front_0"), 16, 8, 'z', 2);
+                case "tile_moss_spring_dry": return Solid(Piece("moss", "grass_front_1"), 16, 8, 'c', 2);
+                case "tile_moss_water": return Solid(Piece("moss", "grass_tall_1"), 16, 16, 'Q', 1);
+                default: return s;
+            }
+        });
+
+        /// <summary>A one-colour sprite object of the tiles.json format (<paramref name="key"/> = a palette key of that file).</summary>
+        private static JsonValue Solid(string id, int w, int h, char key, int frames)
+        {
+            var frame = new System.Text.StringBuilder("[");
+            for (int y = 0; y < h; y++) frame.Append(y > 0 ? ", " : "").Append('"').Append(key, w).Append('"');
+            frame.Append(']');
+            var all = new System.Text.StringBuilder();
+            for (int f = 0; f < frames; f++) all.Append(f > 0 ? ", " : "").Append(frame);
+            return JsonReader.Parse("{\"id\": \"" + id + "\", \"w\": " + w + ", \"h\": " + h + ", \"frames\": [" + all + "]}");
+        }
+
+        // ------------------------------------------------------------------ E-3 front cover per row
+
+        /// <summary>
+        /// Ruling E-3 (review 066 R-9): the front leaves of row y are drawn with row y — a creature in the row below, whose lifted head
+        /// (picture rows 0–2) and HP bar reach into the tall grass cell above, is drawn over those leaves: its head shows its own
+        /// colours and its bar its fill colour through the effects layer. (The leaves still hide the feet of a creature in their own
+        /// cell: P37_AC01.)
+        /// </summary>
+        [Test]
+        public void E3_TheLeavesOfTheRowAboveCoverNoHeadAndNoBar()
+        {
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(9, 5);
+                b.Grass((4, 2));
+                b.Hero("sparknut", 5, 7, 4);
+                b.Put("sparknut", 5, Side.Wild, 4, 3).Hp(3).Ai(WildAiState.Sleeping).Next(100);
+                return b;
+            }
+            FxRig rig = FxRig.Start(Scenario, clipLessArt: true);
+            rig.Frame(0.02f);
+            int id = -1;
+            foreach (Creature c in rig.Session.World.Creatures)
+            {
+                if (c.Side == Side.Wild) id = c.Id;
+            }
+            Assert.IsTrue(rig.Board.IsCreatureShown(id), "premise: drawn");
+            Assert.AreEqual(3f, rig.Board.LiftOf(id), 1e-4f, "premise: a standing creature (3 ap lift)");
+            HpBarView bar = rig.Board.HpBar(id);
+            Assert.IsTrue(bar.Shown, "premise: its HP bar is shown");
+            Sprite sprite = rig.Board.CreatureSprite(id);
+            uint[] tex = SpriteBank.PixelsOf(sprite, out int w, out int h);
+            Assert.AreEqual(16, w, "premise: a 16 ap picture");
+            Assert.AreEqual(16, h);
+            bool flip = rig.Board.IsFlipped(id) == true;
+            SpriteRenderer leaves = null, fill = null;
+            foreach (SpriteRenderer r in rig.Board.Root.GetComponentsInChildren<SpriteRenderer>(false))
+            {
+                if (r.gameObject.name == "FrontLeaves" && r.enabled && Mathf.Abs(r.transform.localPosition.x - 4.5f) < 0.2f) leaves = r;
+                if (r.gameObject.name == "HpFill" && r.enabled) fill = r;
+            }
+            Assert.IsNotNull(leaves, "premise: the leaves of (4,2)");
+            Assert.IsNotNull(fill, "premise: the bar's fill");
+            uint[] leafPx = SpriteBank.PixelsOf(leaves.sprite, out int lw, out int lh);
+            rig.Board.Particles.Clear();
+            // The picture spans ap y −61..−45 (cell (4,3) bottom −64 + 3); its top rows 0–2 are ap y −46..−48, (4,2)'s bottom 3 ap.
+            Color32[] drawn = rig.Board.ComposeRegion(new RectInt(4 * 16, -48, 16, 3), BoardLayers.Effect);
+            int head = 0, contested = 0;
+            for (int j = 0; j < 3; j++)
+            {
+                for (int c = 0; c < 16; c++)
+                {
+                    Color32 texel = SpriteBank.Unpack(tex[(2 - j) * 16 + (flip ? 15 - c : c)]);
+                    if (texel.a != 255) continue;
+                    Assert.AreEqual(texel, drawn[j * 16 + c], "head row " + (2 - j) + ", column " + c + ": the creature's own colour");
+                    head++;
+                    if (SpriteBank.Unpack(leafPx[(lh - 1 - j) * lw + c]).a == 255) contested++;
+                }
+            }
+            Assert.Greater(head, 0, "premise: an opaque head in rows 0–2");
+            Assert.Greater(contested, 0, "premise: the leaves are opaque where the head is");
+            Vector3 at = rig.Board.Root.InverseTransformPoint(fill.transform.position);
+            int bx = Mathf.FloorToInt(at.x * 16f), by = Mathf.FloorToInt(at.y * 16f);
+            Assert.That(by, Is.InRange(-48, -41), "premise: the bar lies over (4,2)'s leaves (its bottom 8 ap)");
+            Color32 barPx = rig.Board.ComposeRegion(new RectInt(bx, by, 1, 1), BoardLayers.Effect)[0];
+            Assert.AreEqual(bar.Fill, barPx, "the bar is drawn over the leaves of the row above");
+            Assert.Greater(fill.sortingOrder, leaves.sortingOrder, "the bar is above the cover of the row above");
         }
 
         // ------------------------------------------------------------------ IC-21l frame budget
@@ -915,6 +1252,52 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreSame(terrain, rig.Board.TerrainTexture, "one terrain texture for the floor");
             Assert.AreEqual(dots, rig.Board.FogDotsWritten, "no fog dot rewritten while every cell stays visible");
             Assert.AreEqual(painted, rig.Board.CellsPainted, "no repaint while no cell changes");
+            rig.Settle();
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>
+        /// IC-21l ④ with a change (review 066 W-6): a step that changes the fog of n cells writes 4 dots per changing cell per frame of
+        /// its 0.15 s change — 4 × n in a frame, never the whole board's 4 × W × H — and nothing once the change is over.
+        /// </summary>
+        [Test]
+        public void IC21l_OnlyChangingCellsRewriteTheirFogDots()
+        {
+            FxRig rig = FxRig.Start(Corridor(true), art: Flat);
+            rig.Frame(0.2f);
+            TileGrid g = rig.Session.World.Floor.Grid;
+            int cells = g.Width * g.Height;
+            var before = new float[cells];
+            for (int i = 0; i < cells; i++) before[i] = rig.Board.FogAlphaAt(g.PosOf(i));
+            int last = rig.Board.FogDotsWritten, total = 0, peak = 0;
+            var perFrame = new List<int>();
+            rig.Press(GameKey.D, 0.01f);
+            perFrame.Add(rig.Board.FogDotsWritten - last);
+            last = rig.Board.FogDotsWritten;
+            for (int f = 0; f < 150; f++)
+            {
+                rig.Frame(0.01f);
+                perFrame.Add(rig.Board.FogDotsWritten - last);
+                last = rig.Board.FogDotsWritten;
+            }
+            Assert.AreEqual(new Pos(3, 2), rig.Session.World.Hero.Pos, "premise: the hero moved");
+            int n = 0;
+            for (int i = 0; i < cells; i++)
+            {
+                if (Math.Abs(before[i] - rig.Board.FogAlphaAt(g.PosOf(i))) > 1e-4f) n++;
+            }
+            Assert.Greater(n, 0, "premise: some cells came into sight");
+            Assert.Less(n, cells, "premise: not every cell");
+            foreach (int d in perFrame)
+            {
+                Assert.AreEqual(0, d % 4, "whole cells (2×2 dots)");
+                Assert.LessOrEqual(d, 4 * n, "only the changing cells' dots (4 × " + n + "), never 4 × W × H = " + 4 * cells);
+                total += d;
+                peak = Math.Max(peak, d);
+            }
+            Assert.AreEqual(4 * n, peak, "every changing cell in the frames of its change");
+            Assert.LessOrEqual(total, 4 * n * (15 + 2), "within the 0.15 s change (+ its fresh frame)");
+            for (int f = perFrame.Count - 20; f < perFrame.Count; f++) Assert.AreEqual(0, perFrame[f], "nothing once the change is over");
             rig.Settle();
             rig.AssertRulesUnchanged();
         }

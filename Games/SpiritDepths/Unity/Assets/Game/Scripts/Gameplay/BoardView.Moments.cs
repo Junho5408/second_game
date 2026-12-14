@@ -249,6 +249,7 @@ namespace SpiritDepths.Runtime.Gameplay
             {
                 Vector2 land = f.Points[f.Points.Count - 1];
                 if (f.Visible == null || f.Visible(CellOf(land))) Particles.Burst(ParticleSpec.Puff, land + new Vector2(0f, -0.3f), 3);
+                Ripple(CellOf(land), true);   // review 066 R-5: P-44 a thrown item landing in (visible) water — ring + 3 drops
             }
             if (f.R != null) UnityEngine.Object.Destroy(f.R.gameObject);
             if (f.Shadow != null) UnityEngine.Object.Destroy(f.Shadow.gameObject);

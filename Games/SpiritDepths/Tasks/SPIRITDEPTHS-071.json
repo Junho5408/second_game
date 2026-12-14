@@ -4,7 +4,7 @@
     "N-1 and N-2 have testable ACs"
   ],
   "agent": "game-designer",
-  "base_commit": null,
+  "base_commit": "4adaeb8dcb5662921d17ba3c5d7e0be6c6bf066f",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-056"
@@ -17,7 +17,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-071",
   "title": "기획 정리 3: 연출 명세 N-1~N-13·다른 문서 후속(§14.2)·055/054 잔여",
   "verification": [

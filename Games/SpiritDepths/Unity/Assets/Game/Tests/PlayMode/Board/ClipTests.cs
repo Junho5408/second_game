@@ -230,7 +230,8 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 Vector3 cell = BoardView.CellCenter(c.Pos);
                 Vector3 at = app.Services.Board.CreaturePosition(c.Id).Value;
                 Assert.AreEqual(cell.x, at.x, 1e-4f, "creature " + c.Id + " drawn on its rules cell (x)");
-                Assert.AreEqual(cell.y, at.y, 1e-4f, "creature " + c.Id + " drawn on its rules cell (y)");
+                // P-49: the picture rests LiftAp above its cell's bottom-aligned place.
+                Assert.AreEqual(cell.y + app.Services.Board.LiftOf(c.Id) / 16f, at.y, 1e-4f, "creature " + c.Id + " drawn on its rules cell (y)");
             }
             Assert.AreEqual(shown + 1, app.Services.Board.NumbersShown, "the hit was played out (its number shown) when the playback ended");
             AssertRulesUnchanged(s, db => Duel(db, 0, 5), AppRig.Db(app), Command.Move(Dir.E, true));
@@ -254,7 +255,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             {
                 Vector3 p = app.Services.Board.CreaturePosition(id).Value;
                 Vector2 c = app.Services.Board.SpriteCenter(id);
-                return p.y - c.y;
+                return p.y - c.y - app.Services.Board.LiftOf(id) / 16f; // above the P-49 resting lift
             }
             app.ProcessFrame(InputFrame.Key(GameKey.D), 0f);
             app.ProcessFrame(InputFrame.None, 0.01f);

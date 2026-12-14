@@ -6,7 +6,7 @@
     "064 review W-7: BoardView.FrontLeafRows = 5 is a stopgap. When 066 adds the P-49 3 ap actor lift, FrontLeafRows becomes 8 (front leaves cover the bottom 8 rows of the grass tile), and the P-37 AC-01 test is updated to the new row bound. BoardView.ShowGrid property and its AppSettings.Apply step already exist (064 F-1); 066 only draws the grid (P-40) and must not change their signatures."
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "bc94d3be68ddb5f3110f980541c1f7aafa89b284",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-064"
@@ -22,7 +22,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-066",
   "title": "연출 WP5: 보드 비주얼 개편(레이어 분리·격자선 제거·벽 그림자·소프트 포그·3/4 솟은 벽·문·흐르는 물·지역 타일셋·장식·주변 입자·빛 헤일로)",
   "verification": [

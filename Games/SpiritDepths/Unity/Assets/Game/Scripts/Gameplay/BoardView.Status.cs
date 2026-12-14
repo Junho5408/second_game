@@ -531,7 +531,7 @@ namespace SpiritDepths.Runtime.Gameplay
                     for (int i = 0; i < 3; i++) a.Dots[i] = Child(a, "DazeDot");
                 }
                 float k = a.Boss ? 2f : 1f;
-                Vector2 top = TopOf(a) - (Vector2)a.Pos;
+                Vector2 top = LocalTop(a);
                 float alpha = dazed ? 1f : a.DazeFade / DazeFadeSeconds;
                 for (int i = 0; i < 3; i++)
                 {

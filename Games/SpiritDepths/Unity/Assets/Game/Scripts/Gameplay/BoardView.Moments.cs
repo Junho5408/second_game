@@ -774,7 +774,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 Id = a.Id,
                 Go = go,
                 Renderer = r,
-                Start = a.Pos,
+                Start = a.Pos + new Vector3(0f, a.LiftNow, 0f),   // 066: where the lifted picture is (P-49)
                 Fresh = true,
                 MoteColour = ElementLight(a.ElementId),
                 Kind = kind,

@@ -14,9 +14,11 @@ namespace SpiritDepths.Runtime.Gameplay
 {
     /// <summary>
     /// The board (ARCHITECTURE §9): one cell = one world unit, sprites 16 px (PPU 16), point filtered. Cell (x, y) spans world
-    /// x ∈ [x, x+1], y ∈ [−y−1, −y] (map rows go down). Terrain is one Texture2D per floor painted cell by cell with the vision /
-    /// memory shade; only changed cells are repainted. Creatures and items are SpriteRenderers sorted by <see cref="BoardLayers"/>
-    /// (PRESENTATION §1.4: terrain &lt; items &lt; creatures — bosses at the front of the creature band, drawn behind — &lt; effects
+    /// x ∈ [x, x+1], y ∈ [−y−1, −y] (map rows go down). 066 (WP5): the terrain is a layer stack (BoardView.Layers.cs — water, a bright
+    /// base texture with the 3/4 pieces and contact shadows, a front texture with eaves, the soft fog dots; a changed cell repaints its
+    /// 3×3); creatures stand 3 ap above their cell's bottom on a shadow (P-49, BoardView.Ambience.cs). Creatures and items are
+    /// SpriteRenderers sorted by <see cref="BoardLayers"/> (PRESENTATION §1.4: water &lt; terrain &lt; decals &lt; items &lt; creature
+    /// shadows &lt; creatures (lower rows in front; bosses behind every creature and item) &lt; front &lt; effects &lt; fog &lt; above fog
     /// &lt; cursor). Missing art → placeholders (element-coloured square + letter; tiles in flat colours), never an exception.
     /// <para>058 (WP1): every creature has its own idle clock (P-06: phase frac(id × 0.6180340) × cycle, the default idle
     /// [0, 0, 0, 1] at 2 fps = 2.0 s), faces left or right (P-05: flipX, bosses never flip; party starts facing right, a wild with an
@@ -24,7 +26,7 @@ namespace SpiritDepths.Runtime.Gameplay
     /// a move (P-02) and can play the P-04 bump gesture. <see cref="SpriteCenter"/> is the drawn position without the hop/bump
     /// offsets (camera target, P-07 AC-05).</para>
     /// <para><see cref="SyncFromWorld"/> makes the picture exactly match the World (positions, visibility, memory); the playback
-    /// API (<see cref="BeginMove"/>, <see cref="SetMoveProgress"/>, <see cref="Lunge"/>, <see cref="ShowNumber"/>) only animates
+    /// API (<see cref="BeginMove"/>, <see cref="SetMoveProgress"/>, <see cref="Lunge"/>, <see cref="ShowText(int, Pos, string, Color32, FloatSize)"/>) only animates
     /// creatures already on screen, so playback never reveals what the party cannot see. Plain class: GameApp calls
     /// <see cref="Tick"/>; <see cref="Destroy"/> releases the terrain texture (sprites belong to the SpriteBank).</para>
     /// </summary>
@@ -45,11 +47,7 @@ namespace SpiritDepths.Runtime.Gameplay
 
         private static readonly int[] DefaultIdle = { 0, 0, 0, 1 };
 
-        /// <summary>Remembered cells are drawn at this brightness (percent).</summary>
-        public const int RememberedPercent = 45;
-
         private static readonly Color32 PartyOutline = new Color32(0xF4, 0xF1, 0xE8, 0xFF);
-        private static readonly Color DimItem = new Color(0.55f, 0.55f, 0.6f, 1f);
 
         private readonly SpriteBank _sprites;
         private readonly Transform _root;
@@ -59,14 +57,12 @@ namespace SpiritDepths.Runtime.Gameplay
         private readonly List<SpriteRenderer> _items = new List<SpriteRenderer>();
         private readonly Dictionary<string, uint[]> _tilePixels = new Dictionary<string, uint[]>(StringComparer.Ordinal);
         private readonly HashSet<int> _seen = new HashSet<int>();
-        private readonly Color32[] _block = new Color32[CellPixels * CellPixels];
         private Texture2D _tex;
         private Sprite _terrainSprite;
         private FloorState _floor;
         private int _w, _h;
         private int[] _cellSig = new int[0];
         private bool _resetFacing;
-        private byte[] _variants = new byte[0];
         private int _itemsShown;
 
         /// <param name="random">Presentation randomness (particles, shake, dodge side); null → a private FxRandom(1).</param>
@@ -125,12 +121,16 @@ namespace SpiritDepths.Runtime.Gameplay
             return new Vector2Int(Mathf.FloorToInt(w.x), Mathf.FloorToInt(-w.y));
         }
 
+        /// <summary>The rules shade of a cell as of the last sync (IC-21g: unchanged by the soft fog, which only draws it).</summary>
         public CellShade ShadeAt(Pos p)
         {
             if (_floor == null || !_floor.Grid.InBounds(p)) return CellShade.Unknown;
-            int sig = _cellSig[_floor.Grid.Index(p)];
-            if (sig <= 0) return CellShade.Unknown;
-            return ((sig >> 8) & 3) == 2 ? CellShade.Visible : CellShade.Remembered;
+            switch (_shade[_floor.Grid.Index(p)])
+            {
+                case 2: return CellShade.Visible;
+                case 1: return CellShade.Remembered;
+                default: return CellShade.Unknown;
+            }
         }
 
         public bool IsCreatureShown(int id) => _actors.ContainsKey(id);
@@ -248,8 +248,9 @@ namespace SpiritDepths.Runtime.Gameplay
 
         // ------------------------------------------------------------------ sync
 
-        /// <summary>Redraws from the world: terrain (changed cells only), creatures in view (party always), items in view and
-        /// remembered items (dimmed). null → everything hidden.</summary>
+        /// <summary>Redraws from the world: terrain (changed cells and their neighbours only), the fog targets, creatures in view (party
+        /// always), items in view and remembered items (under the fog, not dimmed — P-36), front leaves, halos and ambient sources.
+        /// null → everything hidden.</summary>
         public void SyncFromWorld(World w)
         {
             World = w;
@@ -261,16 +262,18 @@ namespace SpiritDepths.Runtime.Gameplay
             FloorState f = w.Floor;
             if (!ReferenceEquals(f, _floor) || f.Grid.Width != _w || f.Grid.Height != _h)
             {
-                PrepareTerrain(f, w.Run.Seed);
+                PrepareTerrain(w);
                 _resetFacing = true;   // P-05: a new floor starts from the initial facing
                 ClearOverlays();       // §1.5: overlay effects end when the board draws a new floor
                 ClearTerrainFx(true);  // 064: the used-trap marks and front leaves of the old floor go
             }
             _terrain.enabled = true;
+            ShowLayers();
             PaintTerrain(w);
             SyncCreatures(w);
             SyncItems(w);
             SyncLeaves(w);
+            SyncAmbience(w);
         }
 
         public void Tick(float dt)
@@ -304,6 +307,8 @@ namespace SpiritDepths.Runtime.Gameplay
             TickFx(dt);
             TickBeam(dt);
             TickTerrainFx(dt);
+            TickLayers(dt);
+            TickAmbience(dt);
         }
 
         // ------------------------------------------------------------------ playback (EventPlayer)
@@ -315,6 +320,11 @@ namespace SpiritDepths.Runtime.Gameplay
             if (a.Statuses.Contains("hasted") && Displays(a).Contains("hasted") && from != to)
                 AddGhost(a, GhostKind.Afterimage, AfterimageSeconds, AfterimageAlpha, 0f, 0);   // P-29 hasted afterimage on the start cell
             PushLeaves(to, from);
+            if (from != to)
+            {
+                Ripple(from, false);   // P-44: leaving a water cell …
+                Ripple(to, false);     // … and entering one
+            }
             a.From = CellCenter(from);
             a.To = CellCenter(to);
             a.Moving = true;
@@ -392,7 +402,10 @@ namespace SpiritDepths.Runtime.Gameplay
                 p.x += a.BumpDir.x * k;
                 p.y += a.BumpDir.y * k;
             }
+            p.y += PictureLift(a) / CellPixels;   // P-49: the picture stands 3 ap above its cell's bottom (floating species higher)
+            p.z = ActorZ(a.Id);
             a.Go.transform.localPosition = p;
+            PlaceShadow(a);
         }
 
         private int IdleFrameAt(Actor a)
@@ -411,16 +424,6 @@ namespace SpiritDepths.Runtime.Gameplay
         public void HideCreature(int id)
         {
             if (_actors.TryGetValue(id, out Actor a)) Release(a);
-        }
-
-        /// <summary>
-        /// Compatibility (058 callers): a floating text over a shown creature (<paramref name="creatureId"/> 0 → over the cell). The
-        /// scale picks the P-13 size (≥ 2 Big, ≤ 1.2 Small, else Normal). New code uses <see cref="ShowText"/>.
-        /// </summary>
-        public void ShowNumber(Pos cell, string text, Color color, float scale, int creatureId = 0)
-        {
-            FloatSize size = scale >= 2f ? FloatSize.Big : scale <= 1.2f ? FloatSize.Small : FloatSize.Normal;
-            ShowText(creatureId, cell, text, color, size);
         }
 
         // ------------------------------------------------------------------ attack target marker (059, F-028 "보드 표시", P-57)
@@ -550,192 +553,18 @@ namespace SpiritDepths.Runtime.Gameplay
             if (_markerTex != null) UnityEngine.Object.Destroy(_markerTex);
             _markerSprite = null;
             _markerTex = null;
-            if (_terrainSprite != null) UnityEngine.Object.Destroy(_terrainSprite);
-            if (_tex != null) UnityEngine.Object.Destroy(_tex);
-            _terrainSprite = null;
-            _tex = null;
+            ReleaseLayerTextures();
+            ReleaseAmbience();
             if (_root != null) UnityEngine.Object.Destroy(_root.gameObject);
         }
 
         // ------------------------------------------------------------------ terrain
-
-        /// <summary>Number of floor-tile variants (DS-31 floor_0, floor_1).</summary>
-        public const int FloorVariantCount = 2;
-
-        /// <summary>
-        /// Floor-tile variant per cell (index y × width + x) from the cosmetic stream (runSeed, Cosmetic, a = floor, 0) —
-        /// ARCHITECTURE §6.1, DS-31 "장식 흐름으로 고름". Drawn in (y, x) order, one Below(2) per cell, so the same run and floor
-        /// always look the same. Runtime only; the rules never read it.
-        /// </summary>
-        public static byte[] FloorVariants(uint runSeed, int floor, int width, int height)
-        {
-            if (width < 0 || height < 0) throw new ArgumentOutOfRangeException(width < 0 ? nameof(width) : nameof(height));
-            Pcg32 rng = Seeds.Create(runSeed, StreamKind.Cosmetic, floor, 0);
-            var v = new byte[width * height];
-            for (int y = 0; y < height; y++)
-            {
-                for (int x = 0; x < width; x++) v[y * width + x] = (byte)rng.NextBelow(FloorVariantCount);
-            }
-            return v;
-        }
-
-        /// <summary>The floor variant drawn at a cell of the current floor (0 outside / before a floor).</summary>
-        public int FloorVariant(Pos p)
-        {
-            if (_floor == null || !_floor.Grid.InBounds(p)) return 0;
-            int i = _floor.Grid.Index(p);
-            return i < _variants.Length ? _variants[i] : 0;
-        }
-
-        private void PrepareTerrain(FloorState f, uint runSeed)
-        {
-            _floor = f;
-            _variants = FloorVariants(runSeed, f.Number, f.Grid.Width, f.Grid.Height);
-            int w = f.Grid.Width, h = f.Grid.Height;
-            if (_tex == null || w != _w || h != _h)
-            {
-                if (_terrainSprite != null) UnityEngine.Object.Destroy(_terrainSprite);
-                if (_tex != null) UnityEngine.Object.Destroy(_tex);
-                _tex = new Texture2D(w * CellPixels, h * CellPixels, TextureFormat.RGBA32, false)
-                {
-                    name = "BoardTerrain",
-                    filterMode = FilterMode.Point,
-                    wrapMode = TextureWrapMode.Clamp,
-                    hideFlags = HideFlags.HideAndDontSave,
-                };
-                _terrainSprite = Sprite.Create(_tex, new Rect(0, 0, w * CellPixels, h * CellPixels), new Vector2(0f, 1f), CellPixels);
-                _terrainSprite.hideFlags = HideFlags.HideAndDontSave;
-                _terrain.sprite = _terrainSprite;
-            }
-            _w = w;
-            _h = h;
-            _cellSig = new int[w * h];
-            for (int i = 0; i < _cellSig.Length; i++) _cellSig[i] = -1;
-        }
-
-        private void PaintTerrain(World w)
-        {
-            FloorState f = w.Floor;
-            TileGrid g = f.Grid;
-            string palette = PaletteOf(w);
-            bool changed = false;
-            for (int i = 0; i < _cellSig.Length; i++)
-            {
-                Pos p = g.PosOf(i);
-                Tile t = g[p];
-                int shade = w.IsPartyVisible(p) ? 2 : f.IsRemembered(p) ? 1 : 0;
-                int sig = 0;
-                if (shade > 0)
-                {
-                    // Only a door in view shows the creature standing in it; a remembered door stays as remembered (R-004, review F3).
-                    bool open = shade == 2 && t == Tile.Door && w.CreatureAt(p) != null;
-                    TrapState trap = f.TrapAt(p);
-                    int trapCode = trap != null && !trap.Hidden ? TrapCode(w.Content, trap.TrapId) : 0;
-                    sig = (1 + (int)t) | (shade << 8) | (open ? 1 << 10 : 0) | (trapCode << 11);
-                }
-                if (_cellSig[i] == sig) continue;
-                _cellSig[i] = sig;
-                PaintCell(p, sig, palette, w.Content, f);
-                changed = true;
-            }
-            if (changed) _tex.Apply(false);
-        }
-
-        private void PaintCell(Pos p, int sig, string palette, ContentDb content, FloorState f)
-        {
-            CellsPainted++;
-            if (sig == 0)
-            {
-                for (int i = 0; i < _block.Length; i++) _block[i] = new Color32(0, 0, 0, 255);
-            }
-            else
-            {
-                var t = (Tile)((sig & 0xFF) - 1);
-                bool remembered = ((sig >> 8) & 3) == 1;
-                bool open = (sig & (1 << 10)) != 0;
-                int trapCode = sig >> 11;
-                uint[] px = TilePixels(palette, t, open, FloorVariant(p));
-                uint[] trap = trapCode > 0 ? TrapPixels(content, trapCode) : null;
-                for (int y = 0; y < CellPixels; y++)
-                {
-                    for (int x = 0; x < CellPixels; x++)
-                    {
-                        int src = y * CellPixels + x;
-                        uint c = px[src];
-                        if (trap != null && (trap[src] & 0xFF) != 0) c = trap[src];
-                        if ((c & 0xFF) == 0) c = 0x000000FFu;
-                        if (remembered) c = PixelArtLibrary.Shade(c, RememberedPercent);
-                        _block[(CellPixels - 1 - y) * CellPixels + x] = SpriteBank.Unpack(c | 0xFFu);
-                    }
-                }
-            }
-            _tex.SetPixels32(p.X * CellPixels, (_h - 1 - p.Y) * CellPixels, CellPixels, CellPixels, _block);
-        }
 
         private static string PaletteOf(World w)
         {
             string region = w.Floor.RegionId;
             if (region != null && w.Content.TryGetRegion(region, out RegionDef def) && def.PaletteId != null) return def.PaletteId;
             return region ?? "moss";
-        }
-
-        private static string TileName(Tile t, bool open, int variant)
-        {
-            switch (t)
-            {
-                case Tile.Floor: return variant == 0 ? "floor_0" : "floor_1";
-                case Tile.Door: return open ? "door_open" : "door_closed";
-                case Tile.TallGrass: return "grass_tall";
-                case Tile.ShortGrass: return "grass_short";
-                case Tile.Water: return "water";
-                case Tile.StairsUp: return "stairs_up";
-                case Tile.StairsDown: return "stairs_down";
-                case Tile.Spring: return "spring";
-                case Tile.SpringDry: return "spring_dry";
-                case Tile.Ash: return "ash";
-                default: return "wall";   // Wall, SecretDoor (hidden = wall)
-            }
-        }
-
-        private uint[] TilePixels(string palette, Tile t, bool open, int variant)
-        {
-            string key = SpriteKeys.Tile(palette, TileName(t, open, variant));
-            if (_tilePixels.TryGetValue(key, out uint[] cached)) return cached;
-            uint[] px = _sprites.RenderPixels(key, 0, out int w, out int h);
-            if (px == null || w != CellPixels || h != CellPixels) px = PlaceholderTile(t, open);
-            _tilePixels[key] = px;
-            return px;
-        }
-
-        private static uint[] PlaceholderTile(Tile t, bool open)
-        {
-            uint body;
-            switch (t)
-            {
-                case Tile.Floor: body = 0x5E5446FFu; break;
-                case Tile.Door: body = open ? 0x5A3B1EFFu : 0x8A5A2BFFu; break;
-                case Tile.TallGrass: body = 0x2F7A33FFu; break;
-                case Tile.ShortGrass: body = 0x5C9A4CFFu; break;
-                case Tile.Water: body = 0x2F6FB0FFu; break;
-                case Tile.StairsUp: body = 0x9A8A60FFu; break;
-                case Tile.StairsDown: body = 0xE0C860FFu; break;
-                case Tile.Spring: body = 0x5EC4DEFFu; break;
-                case Tile.SpringDry: body = 0x8A8070FFu; break;
-                case Tile.Ash: body = 0x77716CFFu; break;
-                default: body = 0x2E2838FFu; break;
-            }
-            uint edge = PixelArtLibrary.Shade(body, 75);
-            var px = new uint[CellPixels * CellPixels];
-            for (int y = 0; y < CellPixels; y++)
-            {
-                for (int x = 0; x < CellPixels; x++)
-                {
-                    bool border = x == CellPixels - 1 || y == CellPixels - 1;
-                    bool stripe = (t == Tile.StairsDown || t == Tile.StairsUp) && y % 4 == 1;
-                    px[y * CellPixels + x] = border || stripe ? edge : body;
-                }
-            }
-            return px;
         }
 
         /// <summary>1 + index of the trap in traps.json (0 = none / unknown id).</summary>
@@ -800,8 +629,8 @@ namespace SpiritDepths.Runtime.Gameplay
                 if (fresh || _resetFacing) SetFacing(c.Id, !party && (c.Id & 1) == 1);
                 else a.Renderer.flipX = a.FaceLeft && !a.Boss;
                 ApplyTransform(a);
-                // Bosses at the front of the creature band (drawn behind the others), then row order (P-49, lower rows in front).
-                a.Renderer.sortingOrder = c.IsBoss ? BoardLayers.Creature : BoardLayers.Creature + 1 + Mathf.Clamp(c.Pos.Y, 0, 98);
+                // P-49: lower rows in front, the same row by id (the actor's z); a boss behind every creature and item (CONTENT §14).
+                a.Renderer.sortingOrder = c.IsBoss ? BossOrder : BoardLayers.Creature + 1 + Mathf.Clamp(c.Pos.Y, 0, 98);
                 a.Renderer.color = Color.white;
                 if (fresh) a.Frame = IdleFrameAt(a);
                 SyncStatus(a, c, fresh);   // 064 P-29 / P-30
@@ -871,6 +700,7 @@ namespace SpiritDepths.Runtime.Gameplay
         private void Release(Actor a)
         {
             _actors.Remove(a.Id);
+            HideShadow(a);
             a.Moving = false;
             a.SpeciesId = null;
             ResetEffects(a);
@@ -927,7 +757,7 @@ namespace SpiritDepths.Runtime.Gameplay
             sr.gameObject.SetActive(true);
             sr.transform.localPosition = CellCenter(cell);
             sr.sprite = ItemSprite(w, itemId);
-            sr.color = dim ? DimItem : Color.white;
+            sr.color = Color.white;   // P-36 / P-42: a remembered item is drawn as is, under the fog
         }
 
         /// <summary>
@@ -999,6 +829,8 @@ namespace SpiritDepths.Runtime.Gameplay
             for (int i = 0; i < _items.Count; i++) _items[i].gameObject.SetActive(false);
             _itemsShown = 0;
             _terrain.enabled = false;
+            HideLayers();
+            HideAmbience();
             _floor = null;
             ClearOverlays();
             ClearTerrainFx(true);

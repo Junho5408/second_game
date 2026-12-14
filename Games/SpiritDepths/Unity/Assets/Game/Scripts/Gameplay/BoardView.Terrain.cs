@@ -46,17 +46,18 @@ namespace SpiritDepths.Runtime.Gameplay
         public const float DropArcSeconds = 0.27f, DropBounceSeconds = 0.08f, DropArcAp = 8f, LampPulseSeconds = 1.6f;
 
         /// <summary>
-        /// P-37: the front leaves sway (2 frames, 0.60 s, phase by cell hash). Without 066's 3 ap lift (P-49) a creature's picture row r
-        /// lies r … r + 1 ap above its cell's bottom, so the leaves in front of it are the picture's bottom <see cref="FrontLeafRows"/>
-        /// rows (rows 0–4 of the creature, P-37 "가리는 줄").
+        /// P-37: the front leaves sway (2 frames, 0.60 s, phase by cell hash). They cover the bottom <see cref="FrontLeafRows"/> ap of the
+        /// cell (the bottom 8 rows of the grass picture, 064 review W-7). With the P-49 lift of 3 ap a creature's picture row r lies
+        /// 3 + r … 4 + r ap above its cell's bottom, so the leaves hide its rows 0–4 (P-37 "가리는 줄"; a floating species rows 0–2).
         /// </summary>
         public const float LeafSwaySeconds = 0.60f, LeafPushSeconds = 0.15f;
 
-        public const int FrontLeafRows = 5, FrontLeafHeight = 8;
+        public const int FrontLeafRows = 8, FrontLeafHeight = 8;
 
         /// <summary>
         /// P-40 / IC-21g: whether the board grid is on (the profile's <c>Settings.Grid</c>, set by <see cref="Systems.AppSettings.Apply"/>).
-        /// 064 only stores the value; 066 draws the grid from it.
+        /// 064 stores the value; 066 draws it: "희미" = 1 ap #000000 at <see cref="GridAlpha"/> on the four edges of every known walkable
+        /// cell with an even x + y. A change repaints the whole board on the next <see cref="Tick"/> (or the next sync).
         /// </summary>
         public bool ShowGrid { get; set; }
 
@@ -206,13 +207,12 @@ namespace SpiritDepths.Runtime.Gameplay
         {
             if (World == null || ShadeAt(cell) != CellShade.Visible) return;
             if (_doors.TryGetValue(cell, out DoorAnim old)) UnityEngine.Object.Destroy(old.R.gameObject);
-            string palette = PaletteOf(World);
             var d = new DoorAnim { Cell = cell, Open = open, Fresh = true, R = NewRenderer("Door", BoardLayers.Terrain + 5) };
             d.R.transform.localPosition = CellCenter(cell);
-            d.Closed = CellSprite(palette, Tile.Door, false, cell);
-            d.Opened = CellSprite(palette, Tile.Door, true, cell);
-            string half = SpriteKeys.Tile(palette, "door_front_half");
-            d.Half = _sprites.Has(half) ? _sprites.Get(half) : open ? d.Closed : d.Opened;
+            d.Closed = DoorSprite(cell, 0);
+            d.Opened = DoorSprite(cell, 2);
+            Sprite half = DoorSprite(cell, 1);   // 066: the oriented door's half picture (069), else the starting picture
+            d.Half = half != null ? half : open ? d.Closed : d.Opened;
             _doors[cell] = d;
             DrawDoor(d);
         }
@@ -237,24 +237,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 int row = (_h - 1 - cell.Y) * CellPixels + (CellPixels - 1 - y);
                 for (int x = 0; x < CellPixels; x++) oldPx[y * CellPixels + x] = SpriteBank.Pack(before[row * tw + cell.X * CellPixels + x]);
             }
-            uint[] newPx = (uint[])TilePixels(PaletteOf(World), newTile, false, FloorVariant(cell)).Clone();
-            if (withTrap)
-            {
-                TrapState trap = World.Floor.TrapAt(cell);
-                int code = trap != null ? TrapCode(World.Content, trap.TrapId) : 0;
-                if (code > 0)
-                {
-                    uint[] tp = TrapPixels(World.Content, code);
-                    for (int i = 0; i < newPx.Length; i++)
-                    {
-                        if ((tp[i] & 0xFF) != 0) newPx[i] = tp[i];
-                    }
-                }
-            }
-            for (int i = 0; i < newPx.Length; i++)
-            {
-                if ((newPx[i] & 0xFF) == 0) newPx[i] = 0x000000FFu;
-            }
+            uint[] newPx = CellPicture(cell, newTile, false, withTrap);   // 066: the piece, shadows and grid the cell will be painted with
             Sprite oldS = OwnedSprite(oldPx, out Texture2D oldT), newS = OwnedSprite(newPx, out Texture2D newT);
             FxSprite under = AddFx("fade_old", oldS, BoardLayers.Terrain + 3, seconds, f => f.Go.transform.localPosition = CellCenter(cell));
             under.OwnedSprite = oldS;
@@ -459,6 +442,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 {
                     landed = true;
                     Particles.Burst(ParticleSpec.Puff, rest + new Vector2(0f, -0.2f), 2);
+                    Ripple(cell, true);   // 066 P-44: an item landing in water rings it (+3 drops); other cells → nothing
                 }
             });
             f.Cell = cell;
@@ -591,7 +575,7 @@ namespace SpiritDepths.Runtime.Gameplay
                     _leaves[p] = r;
                 }
                 r.enabled = true;
-                r.color = shade == CellShade.Visible ? Color.white : new Color(RememberedPercent / 100f, RememberedPercent / 100f, RememberedPercent / 100f, 1f);
+                r.color = Color.white;   // 066: remembered leaves are drawn as is (the fog darkens them) and do not sway
                 DrawLeaves(p, r, palette, shade == CellShade.Visible);
             }
             var gone = new List<Pos>();
@@ -631,13 +615,17 @@ namespace SpiritDepths.Runtime.Gameplay
             }
         }
 
-        /// <summary>The front-leaf picture's bottom <see cref="FrontLeafRows"/> rows: 069's <c>grass_front_&lt;v&gt;</c> (variant by cell hash,
-        /// 2 frames), else the tall grass tile's bottom 8 rows (frame 1 shifted 1 ap right).</summary>
+        /// <summary>P-46 (tests): the front-leaf variant of a tall grass cell — the cell's grass variant (<see cref="Autotile.GrassVariant"/>).</summary>
+        public int FrontLeafVariant(Pos cell) => Autotile.GrassVariant(Autotile.CellHash(_runSeed, _floor != null ? _floor.Number : 0, cell.X, cell.Y));
+
+        /// <summary>The front-leaf picture's bottom <see cref="FrontLeafRows"/> rows: 069's <c>grass_front_&lt;v&gt;</c> (v = the cell's grass
+        /// variant, P-46; 2 frames), else the bottom 8 rows of the cell's tall grass picture (frame 1 shifted 1 ap right).</summary>
         private Sprite LeafSprite(string palette, Pos p, int frame)
         {
-            int variant = (int)(((uint)(p.X * 92837111) ^ (uint)(p.Y * 689287499)) % 2u);
+            int variant = FrontLeafVariant(p);
             string key = SpriteKeys.Tile(palette, "grass_front_" + variant);
-            string name = "leaves_" + (_sprites.Has(key) ? key : palette + "_fallback") + "_" + frame;
+            string grass = variant == 1 && _sprites.Has(SpriteKeys.Tile(palette, "grass_tall_1")) ? "grass_tall_1" : "grass_tall";
+            string name = "leaves_" + (_sprites.Has(key) ? key : palette + "_" + grass + "_fallback") + "_" + frame;
             uint[] src;
             int w, h;
             if (_sprites.Has(key))
@@ -646,7 +634,7 @@ namespace SpiritDepths.Runtime.Gameplay
             }
             else
             {
-                uint[] tall = TilePixels(palette, Tile.TallGrass, false, 0);
+                uint[] tall = grass == "grass_tall" ? LegacyTile(grass, Tile.TallGrass, false, 0) : PiecePixels(grass, CellPixels);
                 w = CellPixels;
                 h = FrontLeafHeight;
                 src = new uint[w * h];
@@ -748,16 +736,15 @@ namespace SpiritDepths.Runtime.Gameplay
             }
         }
 
-        /// <summary>A cell picture (tile + no shade) as a sprite, cached by palette / tile / open / variant.</summary>
-        private Sprite CellSprite(string palette, Tile t, bool open, Pos p)
+        /// <summary>066: the oriented door picture of a door cell (P-43) in a state (0 closed, 1 half, 2 open) as a sprite, cached per palette,
+        /// piece and the cell's shadow / grid; a missing half picture → null.</summary>
+        private Sprite DoorSprite(Pos cell, int state)
         {
-            int variant = FloorVariant(p);
-            uint[] px = (uint[])TilePixels(palette, t, open, variant).Clone();
-            for (int i = 0; i < px.Length; i++)
-            {
-                if ((px[i] & 0xFF) == 0) px[i] = 0x000000FFu;
-            }
-            return _sprites.FromPixels("cell_" + palette + "_" + (int)t + (open ? "o" : "c") + variant, CellPixels, CellPixels, px);
+            uint[] px = DoorPicture(cell, state);
+            if (px == null) return null;
+            uint h = 2166136261u;
+            foreach (uint c in px) h = unchecked((h ^ c) * 16777619u);
+            return _sprites.FromPixels("door_" + _palette + "_" + state + "_" + h.ToString("x8"), CellPixels, CellPixels, px);
         }
 
         private Sprite OwnedSprite(uint[] px, out Texture2D tex)

@@ -223,7 +223,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             st.Frame(0f);
             Assert.AreEqual("move", st.Player.Current?.Kind, "premise: the move clip");
             st.Frame(0.05f);
-            float lift = st.Board.CreaturePosition(st.Hero).Value.y - st.Board.SpriteCenter(st.Hero).y;
+            float lift = st.Board.CreaturePosition(st.Hero).Value.y - st.Board.SpriteCenter(st.Hero).y - st.Board.LiftOf(st.Hero) / 16f; // above the P-49 rest
             Assert.AreEqual(runPicture ? 0f : 1f / 16f, lift, 1e-4f, runPicture ? "no code hop over a run picture" : "1 ap hop without one");
             st.Frame(1f);
             GameSession bare = Walk().Build();

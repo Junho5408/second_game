@@ -23,15 +23,16 @@
   ],
   "notes": [
     "WP4 done: verify_core 3556 pass; PlayMode stand-in harness 578 pass/0 fail/4 skip; break-the-fix run for status/flight/moment/search/leaves/press/window/SfxTable hooks",
-    "review round 1: CHANGES_REQUESTED — F-1..F-12 (ShowGrid/IC-21k Grid, played P-38 enumeration + stage-clip sound loss, P-37 AC-01 rows>=5, clip-less premises, P-29 tempo tautology, orb fallback, Fleeing alert, P-45 retained pairs, P-62 fingerprint, diagonal bolt, Loot drop, sfx_ui_toast exclusion); see Reports/review/SPIRITDEPTHS-064.md"
+    "review round 1: CHANGES_REQUESTED — F-1..F-12 (ShowGrid/IC-21k Grid, played P-38 enumeration + stage-clip sound loss, P-37 AC-01 rows>=5, clip-less premises, P-29 tempo tautology, orb fallback, Fleeing alert, P-45 retained pairs, P-62 fingerprint, diagonal bolt, Loot drop, sfx_ui_toast exclusion); see Reports/review/SPIRITDEPTHS-064.md",
+    "fix round 1: F-1..F-12 required; W-1..W-6, W-8 recommended (W-7 handled by orchestrator in 066)"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-064",
   "title": "연출 WP4: 이벤트 가시화(상태이상·Zz/!·투사체·텔레포트·성장·문/함정/비밀·아이템 드롭)와 효과음 연결",
   "verification": [

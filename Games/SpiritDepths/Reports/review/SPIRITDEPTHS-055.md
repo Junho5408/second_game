@@ -1,5 +1,58 @@
 # Review SPIRITDEPTHS-055: Feel overhaul design A (input and turn-rhythm rules, screen texts)
 
+## Round 3 (re-review after fix round 2)
+
+- Reviewer: code-reviewer
+- Reviewed: `git diff 2835166 HEAD` (fix commit 21d084a, status commit 8fdbc0d). It changes FEATURE_SPECS.md, GAME_RULES.md, CONTENT_SPECS.md and the agent's own task file.
+- Fix round 2 made two deliberate changes: the N-8 rule change, where R-010 (나) now counts only visible adjacent wilds, and a new Core rejection text for EnemyInSight. I judged both on their merits and accept both (see N-8).
+- The attack-target marker shape belongs to PRESENTATION_SPECS (task 056), so its absence here is not a finding.
+
+### RESULT: APPROVED_WITH_WARNINGS
+
+N-1 and N-2 (both medium) are resolved, and so are N-3 to N-8 (all low). No high or medium problem is left, and no new one was introduced. Two low items remain (NEW-1, NEW-2). Neither forces an implementer to guess a rule, so they go to the next design tidy task. I checked the independent checker's results against the docs and agree with every item, severities included. I dropped none.
+
+### Verification (round 3)
+
+| Command | Result |
+|---|---|
+| `check_scope.py SpiritDepths SPIRITDEPTHS-055` | OK |
+| `verify_core.sh SpiritDepths` | PASS (3322/3322, docs-only change) |
+| `check_meta.py Games/SpiritDepths/Unity` | OK |
+
+### Round-2 items
+
+| Item | Status | Note (verified myself) |
+|---|---|---|
+| N-1 (medium) | resolved | FEATURE_SPECS.md:722 (F-027 8) now ignores only two inputs: (가) +1 when the offset is already +1, or −1 when it is already −1; (나) −1 when auto + offset ≤ 1. Every other input changes the offset even if the stage stays the same, and the rule includes the example "자동 1, 저장된 −1, 휠 위 → 0, 단계 1". All of AC-15 (:747) agrees, including the case "조정값 0·높이 360에서 휠 아래 → 무시". The deadlock is gone. |
+| N-2 (medium) | resolved | F-027 2 (:689) now lists the 벼락종게 defeat banner as an exception, says that no window opens after the run ends, and says that the other boss banners are not exceptions. A new bullet (:690) says a window key during staging that leaves a pending selection opens only the selection window. F-027 AC-24 (:756), F-029 AC-07 (:854, I during the 둔덕어미 banner → only the learn window) and AC-09 (:856, I or Esc during the final banner → nothing opens and the banner runs its full length) agree with the rule. |
+| N-3 | resolved | The action is renamed to "기다리기/발밑 줍기" everywhere. The key-table note says only " · " with spaces separates actions. Grep finds no remaining "기다리기·발밑". |
+| N-4 | resolved | The set of bindable keys and the keys ignored during capture are listed. Modifier keys are ignored both in game and during capture. Every numpad key now has a function (Enter confirms only inside a window or the cursor; 0 . * / do nothing). Backspace and Delete do nothing outside capture. The typo is fixed. |
+| N-5 | resolved | F-028 AC-21 has a base setup, and each sub-case starts again from it. I checked the numbers in sub-cases (c) to (f) and they are consistent. |
+| N-6 | resolved | The decision table rows (:873-874) now cite AC-09~13·23·24·26 and AC-14~19·25. |
+| N-7 | resolved | CONTENT_SPECS.md:875 says that tip 4 and G12 leave out the adjacent case on purpose and that QA should not file it. |
+| N-8 (rule change) | resolved, accepted | GAME_RULES R-010 (나) (:237-238) now counts only visible wilds at distance 1. I accept this change: (1) Rest is no longer refused on information the player cannot see. (2) The stateless reference bot rests only when no wild is visible. Under the round-1 rule, an unseen adjacent wild would have rejected the bot's Rest every turn and time would not advance. Now Rest is accepted and stops after one wait by condition 2. Both (가) and (나) count only visible wilds, so the rationale's claim that the bot is unchanged is now true. The false claim that adjacent cells are always visible is gone. F-023 condition 2 (:518) says adjacent wilds are almost always visible, gives the AD-58 door cell as the exception, and still counts that case. F-016 AC-16 (:396) uses a visible sleeping wild. EnemyInSight is used only by Rest in Core (SessionCommandHandlers.cs:34), so the new rejection text that mentions resting is safe. |
+
+### Warnings (low; for the next design tidy task)
+
+**NEW-1. The new EnemyInSight rejection text is long.**
+- Location: CONTENT_SPECS.md:873, "깨어 있는 적이 보이거나 바로 옆에 적이 있어서 쉴 수 없다." (34 characters).
+- Problem: the 32-character limit (CONTENT :670) covers cards, banners, story and result lines, not log or rejection lines, so this is not a formal violation. Still, it is far longer than the other rejection texts in Texts.cs (10 to 19 characters), and it appears in the log strip (F-024 AC-03).
+- Impact: it may wrap or be cut off in the log strip. This is cosmetic.
+- Fix: shorten it, for example to "적이 깨어 있거나 바로 옆에 있어서 쉴 수 없다." (27 characters), or state that log and rejection lines have no length limit.
+
+**NEW-2. The unseen-adjacent branch of R-010 (나) has no AC.**
+- Location: GAME_RULES.md:238 (Rest is accepted next to an unseen adjacent wild, then stops after one wait by condition 2).
+- Problem: no AC covers this case, and the docs do not show a concrete setup that reaches it (the AD-58 door cell is only described as rare).
+- Impact: QA cannot test it without building a setup on its own. The rule itself is clear, so the implementer does not have to guess.
+- Fix: add a Core AC with a concrete door-cell setup (Rest accepted, one wait, stop reason = condition 2, time 1), or state that the case is covered only by the rule text.
+
+### Orchestrator follow-ups (unchanged from round 1)
+- Record the R-8 (a) outcome in DECISIONS. Correct task 067: its item list still has input-keymap-rebind, and its title or description still mentions a right-click menu.
+- Turn NEW-1 and NEW-2 into items of the next design tidy task.
+
+---
+
+
 ## Round 2 (re-review after fix round 1)
 
 - Reviewer: code-reviewer

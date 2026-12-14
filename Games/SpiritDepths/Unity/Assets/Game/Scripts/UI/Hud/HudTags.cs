@@ -57,6 +57,18 @@ namespace SpiritDepths.Runtime.UI
             Reset();
         }
 
+        private readonly List<string> _shownScratch = new List<string>();
+
+        private static bool SameNames(IReadOnlyList<string> a, List<string> b)
+        {
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (!string.Equals(a[i], b[i], System.StringComparison.Ordinal)) return false;
+            }
+            return true;
+        }
+
         /// <summary>Which tags show now (by <see cref="UiLayout.HudTagOrder"/> name) — tests.</summary>
         public IReadOnlyList<string> Shown { get; private set; } = new List<string>();
 
@@ -92,7 +104,8 @@ namespace SpiritDepths.Runtime.UI
             if (targetC != null) _shownTarget = targetC;
             if (want[Loot]) _shownPile = pile;
 
-            var shown = new List<string>();
+            List<string> shown = _shownScratch;
+            shown.Clear();
             int k = 0;
             Vector2Int v = UiZoom.Virtual(w, h);
             for (int i = 0; i < Count; i++)
@@ -129,9 +142,9 @@ namespace SpiritDepths.Runtime.UI
                 }
                 _st[i] = st;
             }
-            Shown = shown;
+            if (!SameNames(Shown, shown)) Shown = new List<string>(shown);   // a new list only when the set changed (F-12)
 
-            Rect col = UiLayout.Hud(w, h)[UiNames.HudTags];
+            Rect col = _hud.Layout(w, h)[UiNames.HudTags];
             UiItem holder = UiItems.Panel(UiNames.HudTags, col, null, UiStyles.Clear);
             holder.ClickThrough = true;
             into.Add(holder);
@@ -203,7 +216,7 @@ namespace SpiritDepths.Runtime.UI
                 case Danger:
                 {
                     into.Add(_hud.IconOr(iconName, new Rect(r.x + 2 * u, r.y + 3 * u, 16 * u, 16 * u), "ui_icon_danger", UiPalette.BodyText, '!'));
-                    string n = HudLayer.Num(danger);
+                    string n = _hud.Num(danger);
                     Vector2Int sz = PixelTextCache.SizeUp(n, 2);
                     float nx = r.xMax - (sz.x + 1) * u, ny = r.y + (22 - sz.y) / 2 * u;
                     into.Add(_hud.Number(UiNames.HudTagCount, nx, ny, n, UiPalette.BodyText, 2, u));
@@ -216,7 +229,7 @@ namespace SpiritDepths.Runtime.UI
                     UiItem it = UiItems.Icon(iconName, new Rect(r.x + 5 * u, r.y + 3 * u, 16 * u, 16 * u), SpriteKeys.Creature(target.SpeciesId));
                     Sprite live = s.Board != null ? s.Board.CreatureSprite(target.Id) : null;
                     if (live != null) it.Sprite = live;
-                    it.Text = HudLayer.Num(target.Id);   // data: the target's id (tests)
+                    it.Text = _hud.Num(target.Id);   // data: the target's id (tests)
                     it.ClickThrough = true;
                     into.Add(it);
                     break;

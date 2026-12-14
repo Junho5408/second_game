@@ -92,19 +92,26 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>"이름 · 속성 · 위력 n · 거리 n · 재사용 n턴 · 효과" of a move (F-026 기술 배우기 창 columns).</summary>
         public static string MoveLine(ContentDb db, string moveId)
         {
-            if (moveId == null || !db.TryGetMove(moveId, out MoveDef m)) return "—";
-            var sb = new StringBuilder();
-            sb.Append(m.Name);
-            if (db.TryGetElement(m.ElementId, out ElementDef e)) sb.Append(" · ").Append(e.Name);
-            sb.Append(" · 위력 ").Append(WindowTexts.Num(m.Power));
-            sb.Append(" · 거리 ").Append(WindowTexts.Num(m.Range));
-            sb.Append(" · 재사용 ").Append(WindowTexts.Num(m.Cooldown)).Append("턴");
-            for (int i = 0; i < m.Effects.Count; i++)
-            {
-                MoveEffectDef fx = m.Effects[i];
-                sb.Append(" · ").Append(EffectText(db, fx));
-            }
-            return sb.ToString();
+            IReadOnlyList<string> cols = MoveColumns(db, moveId);
+            return cols.Count == 0 ? "—" : string.Join(" · ", cols);
+        }
+
+        /// <summary>
+        /// The F-026 columns of a move, in order: name, element name (when known), "위력 n", "거리 n", "재사용 n턴", then one text per
+        /// effect ("그을음 30%", "자신 강화", "회복 30%", …). Unknown move → empty. Shared by <see cref="MoveLine"/> and the HUD skill info
+        /// panel (F-027 6 "기술 배우기 창과 같은 항목", review 067 F-2).
+        /// </summary>
+        public static IReadOnlyList<string> MoveColumns(ContentDb db, string moveId)
+        {
+            var cols = new List<string>();
+            if (moveId == null || db == null || !db.TryGetMove(moveId, out MoveDef m)) return cols;
+            cols.Add(m.Name);
+            if (db.TryGetElement(m.ElementId, out ElementDef e)) cols.Add(e.Name);
+            cols.Add("위력 " + WindowTexts.Num(m.Power));
+            cols.Add("거리 " + WindowTexts.Num(m.Range));
+            cols.Add("재사용 " + WindowTexts.Num(m.Cooldown) + "턴");
+            for (int i = 0; i < m.Effects.Count; i++) cols.Add(EffectText(db, m.Effects[i]));
+            return cols;
         }
 
         private static string EffectText(ContentDb db, MoveEffectDef fx)

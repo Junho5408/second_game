@@ -16,7 +16,7 @@ namespace SpiritDepths.Runtime.Systems
         static partial void InstallScreens(AppServices s)
         {
             s.MarkInstalled("screens");
-            s.Ui.Skin = new UiSkin();
+            s.Ui.Skin = new UiSkin { Art = s.Sprites };   // 067 F-13: chrome art first (070), code fallback otherwise
             var flow = new ScreenFlow(s);
             s.Screens = flow;
             s.Ui.Register(new TitleScreen(s, flow));

@@ -37,6 +37,12 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>"Lv n" on a party card (P-54).</summary>
         public static readonly Color32 LevelText = Hex32(0xFFF0A8);
 
+        /// <summary>P-55 tooltip status name: a good status #8FE3FF, a bad one #FFA04A.</summary>
+        public static readonly Color32 StatusGood = Hex32(0x8FE3FF), StatusBad = Hex32(0xFFA04A);
+
+        /// <summary>P-54: the lost part of an HP bar for 0.15 s (#F4F1E8).</summary>
+        public static readonly Color32 HpLost = Hex32(0xF4F1E8);
+
         // ---- P-57 tag tints ----
         public static readonly Color32 TagDanger = Hex32(0x8E3B6E), TagAttack = Hex32(0xB0552A), TagLoot = Hex32(0x2F7A6A), TagStairs = Hex32(0x5A5290),
                                         TagResume = Hex32(0x6E7A3E);

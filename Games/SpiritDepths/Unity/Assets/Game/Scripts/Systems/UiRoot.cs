@@ -144,6 +144,12 @@ namespace SpiritDepths.Runtime.Systems
             return s != null ? s : null;
         }
 
+        /// <summary>
+        /// The pixel-number cache (067 F-1; set by GameApp). <see cref="Refresh"/> touches the sprites of every item it built, so the
+        /// LRU cache never evicts a number that is on screen. null → nothing is touched.
+        /// </summary>
+        public PixelTextCache PixelText { get; set; }
+
         /// <summary>Adds a layer (stable by <see cref="IUiLayer.Order"/>). Null → ArgumentNullException; twice → ignored.</summary>
         public void Register(IUiLayer layer)
         {
@@ -171,6 +177,7 @@ namespace SpiritDepths.Runtime.Systems
             }
             _items = next;
             _itemsView = null;
+            if (PixelText != null) PixelText.Touch(next);
             WarnDuplicateButtons();
         }
 

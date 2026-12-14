@@ -113,6 +113,7 @@ namespace SpiritDepths.Runtime.UI
         {
             GameSession session = _s.Host?.Session;
             if (buttonName == null || session == null || _flow.Current != ScreenId.Game || ModalOpen || _s.Router == null) return false;
+            CloseInfo();
             return _s.Router.SubmitRaw(RawInput.OfButton(buttonName));
         }
 
@@ -121,6 +122,7 @@ namespace SpiritDepths.Runtime.UI
         {
             GameSession session = _s.Host?.Session;
             if (session == null || _flow.Current != ScreenId.Game || ModalOpen || _s.Router == null) return false;
+            CloseInfo();
             return _s.Router.SubmitRaw(RawInput.OfAction(action));
         }
 
@@ -132,6 +134,12 @@ namespace SpiritDepths.Runtime.UI
             else _s.Windows.Open(id);
         }
 
+        /// <summary>A HUD button press closes the skill info panel first (it describes the state before the press).</summary>
+        private void CloseInfo()
+        {
+            if (_s.Windows != null && _s.Windows.IsRegistered(WindowId.SkillInfo)) _s.Windows.Close(WindowId.SkillInfo);
+        }
+
         internal bool ModalOpen => _s.Windows != null && _s.Windows.AnyModalOpen;
 
         private KeyMap Keys => _s.Keys ?? KeyMap.Default();
@@ -141,7 +149,7 @@ namespace SpiritDepths.Runtime.UI
         private void Make(GameSession session, int w, int h)
         {
             World world = session.World;
-            IReadOnlyDictionary<string, Rect> r = UiLayout.Hud(w, h);
+            IReadOnlyDictionary<string, Rect> r = Layout(w, h);
             int u = UiZoom.U(w, h);
             bool free = !ModalOpen;
 
@@ -269,12 +277,14 @@ namespace SpiritDepths.Runtime.UI
             UiItem nm = UiItems.Label(null, new Rect(card.x + 26 * u, card.y + 1 * u, 50 * u, 9 * u), shown, UiStyles.Small);
             nm.ClickThrough = true;
             _items.Add(nm);
-            _items.Add(Number(UiNames.HudLevel(index), card.x + 80 * u, card.y + 3 * u, "LV" + Num(c.Level), UiPalette.LevelText, 1, u));
-            var hp = new Rect(card.x + 26 * u, card.y + 10 * u, 64 * u, 4 * u);
+            // "LV n" is dynamic (P-54: 2× → 1× after a level-up — HudLayer.Dynamic LevelNumber)
+            Rect hp = HpBarRect(card, u);
             _items.Add(SolidRect(null, hp, UiPalette.Track));
-            float fill = HudTexts.HpFill(c);
-            if (fill > 0f) _items.Add(SolidRect(null, new Rect(hp.x, hp.y, Mathf.Max(u, Mathf.Round(64 * fill) * u), hp.height), HpColour(c)));
-            _items.Add(Number(UiNames.HudHp(index), card.x + 92 * u, card.y + 10 * u, Num(c.Hp) + "/" + Num(c.MaxHp), UiPalette.BodyText, 1, u));
+            int fillUp = HpFillUp(c);
+            if (fillUp > 0) _items.Add(SolidRect(null, new Rect(hp.x, hp.y, fillUp * u, hp.height), HpColour(c)));
+            string hpText = Num(c.Hp) + "/" + Num(c.MaxHp);
+            Rect hn = HpNumberRect(card, hpText, u);
+            _items.Add(Number(UiNames.HudHp(index), hn.x, hn.y, hpText, UiPalette.BarText, 1, u));
             if (c.KnotId != null)
             {
                 UiItem knot = IconOr(null, new Rect(card.x + 102 * u, card.y + 17 * u, 8 * u, 8 * u), KnotIcon(c.KnotId), UiPalette.Seed);
@@ -325,11 +335,66 @@ namespace SpiritDepths.Runtime.UI
 
         // ------------------------------------------------------------------ helpers
 
+        /// <summary>P-54: a card's HP bar, 64×4 up at (26, 10) up inside the card.</summary>
+        public static Rect HpBarRect(Rect card, int u) => new Rect(card.x + 26 * u, card.y + 10 * u, 64 * u, 4 * u);
+
+        /// <summary>
+        /// P-54 (review 067 F-11): the "hp/max" pixel number sits on the HP bar ("막대 위에"), right-aligned 1 up inside its right end and
+        /// 1 up above its top (5 up glyphs + shadow over the 4 up bar). Even "999/999" (28 up) stays inside the bar and the card.
+        /// </summary>
+        public static Rect HpNumberRect(Rect card, string text, int u)
+        {
+            Rect bar = HpBarRect(card, u);
+            Vector2Int sz = PixelTextCache.SizeUp(text);
+            return new Rect(bar.xMax - (sz.x + 1) * u, bar.y - u, sz.x * u, sz.y * u);
+        }
+
+        /// <summary>The HP fill in up (0..64; any HP left → at least 1).</summary>
+        internal static int HpFillUp(Creature c)
+        {
+            float fill = HudTexts.HpFill(c);
+            return fill > 0f ? Mathf.Max(1, Mathf.RoundToInt(64 * fill)) : 0;
+        }
+
+        /// <summary>
+        /// The HUD rectangles for this screen size (<see cref="UiLayout.Hud"/>), kept until the size changes — the per-frame HUD makes no
+        /// layout dictionaries (CODING_CONVENTION §3, review 067 F-12). Same size → the same instance.
+        /// </summary>
+        public IReadOnlyDictionary<string, Rect> Layout(int w, int h)
+        {
+            if (_layout == null || w != _layoutW || h != _layoutH)
+            {
+                _layout = UiLayout.Hud(w, h);
+                _layoutW = w;
+                _layoutH = h;
+            }
+            return _layout;
+        }
+
+        private IReadOnlyDictionary<string, Rect> _layout;
+        private int _layoutW, _layoutH;
+        private readonly string[] _numbers = new string[NumberCacheSize];
+        private readonly string[] _levels = new string[NumberCacheSize];
+        private const int NumberCacheSize = 1000;
+
         internal static readonly Color32 Transparent = new Color32(0, 0, 0, 0);
 
-        internal static string Num(int n) => n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        /// <summary>The decimal text of <paramref name="n"/>; 0..999 come from a per-HUD table, so a frame that shows the same number
+        /// makes no new string (review 067 F-12).</summary>
+        internal string Num(int n)
+        {
+            if (n < 0 || n >= NumberCacheSize) return n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return _numbers[n] ?? (_numbers[n] = n.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
 
-        private static string Digits(int n, int width)
+        /// <summary>"LV n" (cached like <see cref="Num"/>).</summary>
+        internal string LevelText(int level)
+        {
+            if (level < 0 || level >= NumberCacheSize) return "LV" + Num(level);
+            return _levels[level] ?? (_levels[level] = "LV" + Num(level));
+        }
+
+        private string Digits(int n, int width)
         {
             string s = Num(Mathf.Max(0, n));
             return s.Length >= width ? s : new string(' ', width - s.Length) + s;

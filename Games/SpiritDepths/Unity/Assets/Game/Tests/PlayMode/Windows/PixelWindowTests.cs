@@ -64,6 +64,17 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             return b;
         }
 
+        private static void AssertRulesUnchanged(GameSession played, ScenarioBuilder bare, params Command[] commands)
+        {
+            GameSession core = bare.Build();
+            foreach (Command c in commands)
+            {
+                core.Submit(c);
+                if (core.State == SessionState.AutoActive) core.RunAuto();
+            }
+            Assert.AreEqual(core.Fingerprint(), played.Fingerprint(), "the presentation did not change the rules");
+        }
+
         private static string Hex(Color32 c) => c.r.ToString("X2") + c.g.ToString("X2") + c.b.ToString("X2") + c.a.ToString("X2");
 
         // ------------------------------------------------------------------ P-51
@@ -147,7 +158,11 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.AreSame(skin.TextureNamed("window@" + U), style.normal.background, "the window chrome piece ×U");
             Assert.AreEqual(5 * U, style.border.left, "9-slice border = 5 up");
             int w = Mathf.RoundToInt(frame.width), h = Mathf.RoundToInt(frame.height);
-            Color32[] px = NineSlice.Compose(UiChrome.Pixels(ChromePiece.Window), UiChrome.Size(ChromePiece.Window), UiChrome.Border(ChromePiece.Window), U, w, h);
+            // review 067 F-13: compose the texture the skin really draws (its background with its border), not the colour table
+            Texture2D bg = style.normal.background;
+            Color32[] drawn = UiChrome.FlipRows(bg.GetPixels32(), bg.width);
+            Assert.AreEqual(UiChrome.Size(ChromePiece.Window) * U, bg.width);
+            Color32[] px = NineSlice.Compose(drawn, bg.width, style.border.left, 1, w, h);
             Assert.AreEqual("1F1B2AFF", Hex(px[(h / 2) * w + w / 2]), "fill");
             Assert.AreEqual("FFF4C8FF", Hex(px[(2 * U) * w + 2 * U]), "top-left seed centre");
         }
@@ -436,5 +451,85 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.IsFalse(string.IsNullOrEmpty(Find(app, UiNames.HudTagDanger).Tooltip));
             Assert.IsFalse(string.IsNullOrEmpty(Find(app, UiNames.HudTagAttack).Tooltip));
         }
-    }
+    
+        /// <summary>A hero with spark_flick (no effect) and cinder_nip (그을음 30%) cooling 2 turns; a sleeping wild far away.</summary>
+        private static ScenarioBuilder InfoRoom(ContentDb db)
+        {
+            var b = new ScenarioBuilder(db);
+            b.RoomKnown(9, 3);
+            b.Hero("sparknut", 1, 1, 2).Moves("spark_flick", "cinder_nip").Cooldown("cinder_nip", 2.0);
+            b.Put("clodpup", 1, Side.Wild, 8, 2).Ai(WildAiState.Sleeping).Next(100);
+            return b;
+        }
+
+        /// <summary>
+        /// F-027 AC-13 / F-027 6 (review 067 F-2): the skill info panel has the F-026 learn-window columns one per line — name, element,
+        /// "위력 n", "거리 n", "재사용 n턴", the effect — then "재사용까지 n턴" while cooling; it is sized from its lines (lines × 9 up +
+        /// 6 up high) and lies inside the screen.
+        /// </summary>
+        [Test]
+        public void F027_AC13_TheSkillInfoHasTheLearnWindowColumns()
+        {
+            GameApp app = Boot();
+            GameSession s = AppRig.Attach(app, InfoRoom(AppRig.Db(app)));
+            ContentDb db = AppRig.Db(app);
+            HudLayer hud = Layer<HudLayer>(app);
+            Assert.IsTrue(db.TryGetMove("cinder_nip", out MoveDef move) && move.Effects.Count > 0, "premise: a move with an effect");
+            Assert.IsTrue(db.TryGetElement(move.ElementId, out ElementDef element));
+            Assert.IsTrue(db.TryGetStatus("burn", out StatusDef burn));
+            app.ProcessFrame(Mouse(UiLayout.Hud(W, H)[UiNames.HudMove(2)].center, right: true), 0f);
+            Assert.AreEqual(2, hud.InfoSlot);
+            UiItem info = Find(app, UiNames.HudMoveInfo);
+            Assert.IsNotNull(info);
+            string[] lines = info.Text.Split('\n');
+            CollectionAssert.AreEqual(new[]
+            {
+                move.Name, element.Name, "위력 " + move.Power, "거리 " + move.Range, "재사용 " + move.Cooldown + "턴", burn.Name + " 30%", "재사용까지 2턴",
+            }, lines);
+            Assert.AreEqual("재사용 " + move.Cooldown + "턴", lines[4], "the base cooldown");
+            StringAssert.Contains(string.Join(" · ", lines, 0, 6), LearnChoiceWindow.MoveLine(db, "cinder_nip"), "the same columns as the learn window");
+            Assert.AreEqual((lines.Length * SkillInfoWindow.LineUp + 2 * SkillInfoWindow.PadUp) * U, info.Rect.height, "sized from its lines");
+            Assert.GreaterOrEqual(info.Rect.yMin, 0f);
+            Assert.LessOrEqual(info.Rect.xMax, W);
+            Assert.Less(info.Rect.yMax, UiLayout.Hud(W, H)[UiNames.HudMove(2)].yMin, "above the slot");
+
+            WinRig.Key(app, GameKey.Escape);
+            app.ProcessFrame(Mouse(UiLayout.Hud(W, H)[UiNames.HudMove(1)].center, right: true), 0f);
+            string[] plain = Find(app, UiNames.HudMoveInfo).Text.Split('\n');
+            Assert.AreEqual(5, plain.Length, "no effect, not cooling: five lines");
+            Assert.AreEqual(5 * SkillInfoWindow.LineUp * U + 2 * SkillInfoWindow.PadUp * U, Find(app, UiNames.HudMoveInfo).Rect.height);
+            Assert.AreEqual(0, AppRig.Commands(app));
+            AssertRulesUnchanged(s, InfoRoom(db));
+        }
+
+        /// <summary>
+        /// Review 067 F-3: the key that closes the skill info panel does only that — Esc does not open the menu, Space sends no Wait, the
+        /// skill key does not aim, a move key does not walk; no command at all.
+        /// </summary>
+        [TestCase(GameKey.Escape)]
+        [TestCase(GameKey.Space)]
+        [TestCase(GameKey.Alpha1)]
+        [TestCase(GameKey.D)]
+        public void F3_TheKeyThatClosesTheSkillInfoDoesNothingElse(GameKey key)
+        {
+            GameApp app = Boot();
+            GameSession s = AppRig.Attach(app, InfoRoom(AppRig.Db(app)));
+            HudLayer hud = Layer<HudLayer>(app);
+            WindowContext ctx = WinRig.Ctx(app);
+            Assert.IsTrue(app.Services.Keys.Pressed(InputFrame.Key(GameKey.Alpha1), KeyAction.Skill1), "premise: 1 = skill 1");
+            app.ProcessFrame(Mouse(UiLayout.Hud(W, H)[UiNames.HudMove(1)].center, right: true), 0f);
+            Assert.AreEqual(1, hud.InfoSlot, "premise: open");
+            app.ProcessFrame(InputFrame.Key(key), 0f);
+            for (int i = 0; i < 20; i++) app.ProcessFrame(InputFrame.None, 0.05f);
+            Assert.AreEqual(0, hud.InfoSlot, "closed");
+            Assert.IsNull(Find(app, UiNames.HudMoveInfo));
+            Assert.IsFalse(ctx.EscMenu.IsOpen, "no menu");
+            Assert.AreNotEqual(CursorMode.Aim, ctx.Cursor.Mode, "no aim");
+            Assert.AreEqual(0, AppRig.Commands(app), "no command");
+            Assert.AreEqual(new Pos(1, 2), s.World.Hero.Pos, "no step");
+            app.ProcessFrame(InputFrame.Key(key), 0f);
+            Assert.IsTrue(key == GameKey.Escape ? ctx.EscMenu.IsOpen : AppRig.Commands(app) > 0 || ctx.Cursor.Mode == CursorMode.Aim,
+                "premise: the same key pressed again does its job");
+        }
+}
 }

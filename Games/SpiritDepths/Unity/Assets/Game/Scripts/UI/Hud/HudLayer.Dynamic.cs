@@ -33,6 +33,9 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>P-56 pickup flight (s), stagger (s), arc height (up), bag button press on arrival (s), glow (s).</summary>
         public const float FlightSeconds = 0.50f, FlightStagger = 0.08f, FlightArcUp = 12f, FlightArrivePress = 0.08f, FlightGlowSeconds = 0.15f;
 
+        /// <summary>P-54 (review 067 F-16 a): the lost HP part (s, #F4F1E8), the 2× "Lv" after a level-up (s), the evolution cross-fade (s).</summary>
+        public const float HpLostSeconds = 0.15f, LevelPopSeconds = 0.20f, EvolveFadeSeconds = 0.30f;
+
         /// <summary>P-54 hero experience bar fill time (s, OutQuad).</summary>
         public const float ExpSeconds = 0.30f;
 
@@ -43,18 +46,20 @@ namespace SpiritDepths.Runtime.UI
         private float _holdStart = -1f;
         private string _holdButton;
         private bool _holdFired, _suppressClick;
-        private string _infoSlot;
-        private float _infoHoldStart = -1f;
 
         // effects state
         private object _fxWorld;
         private readonly int[] _cooldown = new int[4];
+        private readonly string[] _cooldownMove = new string[4];   // W-3: the move the remembered cooldown belongs to
         private readonly float[] _readyAt = { -9f, -9f, -9f, -9f };
         private readonly Dictionary<int, float> _lowSince = new Dictionary<int, float>();
         private readonly Dictionary<int, float> _levelAt = new Dictionary<int, float>();
-        private readonly Dictionary<string, float> _statusSeen = new Dictionary<string, float>(System.StringComparer.Ordinal);
+        private readonly Dictionary<StatusKey, StatusShown> _statuses = new Dictionary<StatusKey, StatusShown>();
+        private readonly List<StatusKey> _statusGone = new List<StatusKey>();   // reused every frame (F-12)
         private readonly List<Vanish> _vanishing = new List<Vanish>();
-        private readonly Dictionary<string, Rect> _statusRects = new Dictionary<string, Rect>(System.StringComparer.Ordinal);
+        private readonly Dictionary<int, HpTrail> _hpTrail = new Dictionary<int, HpTrail>();
+        private readonly Dictionary<int, Evolve> _evolved = new Dictionary<int, Evolve>();
+        private int _frameMark;
         private readonly List<Flight> _flights = new List<Flight>();
         private int _flightsThisStep;
         private int _hoverCard = -1;
@@ -71,17 +76,68 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>P-53 long press progress 0..1 of the held button (none → 0).</summary>
         public float HoldProgress { get; private set; }
 
-        /// <summary>P-53: the skill slot whose info panel is open (1..3; none → 0).</summary>
-        public int InfoSlot { get; private set; }
+        /// <summary>P-53: the skill slot whose info panel (<see cref="SkillInfoWindow"/>) is open (1..3; none → 0).</summary>
+        public int InfoSlot => SkillInfo != null ? SkillInfo.Slot : 0;
+
+        private SkillInfoWindow SkillInfo => _s.Windows != null ? _s.Windows.Get(WindowId.SkillInfo) as SkillInfoWindow : null;
+
+        /// <summary>Opens the skill info panel of <paramref name="slot"/> (the window decides whether it can).</summary>
+        private void OpenInfo(int slot)
+        {
+            if (_s.Windows != null && _s.Windows.IsRegistered(WindowId.SkillInfo)) _s.Windows.Open(WindowId.SkillInfo, slot);
+        }
 
         /// <summary>P-56: active flights (tests).</summary>
         public int FlightCount => _flights.Count;
 
         private struct Vanish
         {
-            public string Key;
+            public string Name;
             public string Sprite;
             public Rect Rect;
+            public float At;
+        }
+
+        /// <summary>A shown status icon: (creature id, status id) — no string is built per frame (F-12).</summary>
+        private readonly struct StatusKey : System.IEquatable<StatusKey>
+        {
+            public readonly int Id;
+            public readonly string Status;
+
+            public StatusKey(int id, string status)
+            {
+                Id = id;
+                Status = status;
+            }
+
+            public bool Equals(StatusKey o) => Id == o.Id && string.Equals(Status, o.Status, System.StringComparison.Ordinal);
+
+            public override bool Equals(object obj) => obj is StatusKey k && Equals(k);
+
+            public override int GetHashCode() => unchecked(Id * 397 ^ (Status != null ? System.StringComparer.Ordinal.GetHashCode(Status) : 0));
+        }
+
+        private sealed class StatusShown
+        {
+            public float Seen;
+            public Rect Rect;
+            public int Mark;
+            public int TipRemaining = int.MinValue;
+            public string Tip;
+        }
+
+        private struct HpTrail
+        {
+            public int Hp;
+            public int FillUp;
+            public int FromUp;
+            public int ToUp;
+            public float At;
+        }
+
+        private struct Evolve
+        {
+            public string From;
             public float At;
         }
 
@@ -110,6 +166,7 @@ namespace SpiritDepths.Runtime.UI
                     break;
                 case EvolvedEvent ev:
                     _levelAt[ev.Id] = Now;
+                    _evolved[ev.Id] = new Evolve { From = ev.FromSpeciesId, At = Now };
                     break;
                 case ItemPickedUpEvent p:
                 {
@@ -149,7 +206,7 @@ namespace SpiritDepths.Runtime.UI
                 ResetEffects(world);
             }
             int u = UiZoom.U(w, h);
-            IReadOnlyDictionary<string, Rect> r = UiLayout.Hud(w, h);
+            IReadOnlyDictionary<string, Rect> r = Layout(w, h);
             InputFrame f = _s.Frame;
             float now = Now;
 
@@ -166,17 +223,21 @@ namespace SpiritDepths.Runtime.UI
         private void ResetEffects(World world)
         {
             Creature hero = world.Hero;
-            for (int s = 1; s <= 3; s++) _cooldown[s] = HudTexts.CooldownTurns(world, hero, HudTexts.MoveId(hero, s));
+            for (int s = 1; s <= 3; s++)
+            {
+                _cooldownMove[s] = HudTexts.MoveId(hero, s);
+                _cooldown[s] = HudTexts.CooldownTurns(world, hero, _cooldownMove[s]);
+            }
             for (int s = 0; s < _readyAt.Length; s++) _readyAt[s] = -9f;
             _lowSince.Clear();
             _levelAt.Clear();
-            _statusSeen.Clear();
+            _statuses.Clear();
             _vanishing.Clear();
-            _statusRects.Clear();
+            _hpTrail.Clear();
+            _evolved.Clear();
             _flights.Clear();
             _holdButton = null;
             _suppressClick = false;
-            InfoSlot = 0;
             _expShown = -1f;
             Tags.Reset();
         }
@@ -258,14 +319,19 @@ namespace SpiritDepths.Runtime.UI
                 _holdButton = free ? over : null;
                 _holdStart = now;
                 _holdFired = false;
-                if (InfoSlot != 0 && over == null) InfoSlot = 0;   // a click elsewhere closes the skill info
             }
             else if (_holdButton != null && (!f.LeftHeld || over != _holdButton))
             {
                 _holdButton = null;
             }
-            if (f.RightClick && free && over != null && over != UiNames.HudBtnWait) InfoSlot = SlotOf(over);
-            if (f.AnyPress && !f.LeftDown && !f.RightClick && InfoSlot != 0) InfoSlot = 0;
+            // the panel is a window (review 067 F-3): it takes the key or board click that closes it before the router maps a command;
+            // a release anywhere else that is not on the panel or a skill slot (no board cell → the router does not deliver it) closes it here
+            if (f.RightClick && free && over != null && over != UiNames.HudBtnWait) OpenInfo(SlotOf(over));
+            if (f.LeftUp && over == null && InfoSlot != 0)
+            {
+                Rect? panel = SkillInfo.FrameRect;
+                if (!panel.HasValue || !panel.Value.Contains(f.Mouse)) CloseInfo();
+            }
 
             if (_holdButton != null && !_holdFired)
             {
@@ -275,7 +341,7 @@ namespace SpiritDepths.Runtime.UI
                     _holdFired = true;
                     _suppressClick = true;
                     if (_holdButton == UiNames.HudBtnWait) SubmitButton(HoldRestButton);
-                    else InfoSlot = SlotOf(_holdButton);
+                    else OpenInfo(SlotOf(_holdButton));
                     _holdButton = null;
                 }
                 else
@@ -284,20 +350,6 @@ namespace SpiritDepths.Runtime.UI
                     Rect b = r[_holdButton];
                     float wpx = Mathf.Round(b.width * p / u) * u;
                     if (wpx > 0f) _dyn.Add(SolidRect(UiNames.HudHoldBar, new Rect(b.x, b.yMax, wpx, 2 * u), UiPalette.TitleText));
-                }
-            }
-
-            if (InfoSlot != 0)
-            {
-                string text = HudTexts.MoveInfo(world, world.Hero, InfoSlot);
-                if (text == null) InfoSlot = 0;
-                else
-                {
-                    Rect slot = r[UiNames.HudMove(InfoSlot)];
-                    var pr = new Rect(slot.x, slot.y - 36 * u, 120 * u, 34 * u);
-                    UiItem panel = UiItems.Panel(UiNames.HudMoveInfo, pr, text, UiStyles.Toast);
-                    panel.ClickThrough = true;
-                    _dyn.Add(panel);
                 }
             }
         }
@@ -311,7 +363,8 @@ namespace SpiritDepths.Runtime.UI
             return 0;
         }
 
-        /// <summary>P-53 AC-04: a cooldown that reaches 0 → <c>sfx_ui_ready</c> once and the slot white for 0.15 s.</summary>
+        /// <summary>P-53 AC-04: a cooldown that reaches 0 → <c>sfx_ui_ready</c> once and the slot white for 0.15 s (the same move id only,
+        /// review 067 W-3).</summary>
         private void Cooldowns(World world, IReadOnlyDictionary<string, Rect> r, int u, float now)
         {
             Creature hero = world.Hero;
@@ -319,12 +372,14 @@ namespace SpiritDepths.Runtime.UI
             {
                 string id = HudTexts.MoveId(hero, s);
                 int wait = HudTexts.CooldownTurns(world, hero, id);
-                if (_cooldown[s] > 0 && wait == 0 && id != null)
+                // only the same move going from > 0 to 0 is "ready" — a cooling move replaced by learning / forgetting is not (review W-3)
+                if (_cooldown[s] > 0 && wait == 0 && id != null && string.Equals(id, _cooldownMove[s], System.StringComparison.Ordinal))
                 {
                     _readyAt[s] = now;
                     _s.Sound?.Play(new SfxCue(UiSounds.Ready, SfxGrade.Ui), 0);
                 }
                 _cooldown[s] = wait;
+                _cooldownMove[s] = id;
                 if (now - _readyAt[s] < ReadyFlashSeconds)
                 {
                     UiItem flash = SolidRect(UiNames.HudMoveFlash(s), r[UiNames.HudMove(s)], new Color32(255, 255, 255, 255));
@@ -349,7 +404,7 @@ namespace SpiritDepths.Runtime.UI
         private void Cards(World world, IReadOnlyDictionary<string, Rect> r, InputFrame f, int u, float now)
         {
             IReadOnlyList<Creature> party = world.PartyOrder;
-            var alive = new HashSet<string>(System.StringComparer.Ordinal);
+            int mark = ++_frameMark;
             int hovered = -1;
             for (int i = 0; i < 3 && i < party.Count; i++)
             {
@@ -357,6 +412,20 @@ namespace SpiritDepths.Runtime.UI
                 Rect card = r[UiNames.HudMember(i)];
                 var pic = new Rect(card.x + 5 * u, card.y + 5 * u, 16 * u, 16 * u);
                 if (f.Mouse != Vector2.zero && card.Contains(f.Mouse)) hovered = i;
+
+                // P-54 evolution: the old species picture over the new one, alpha 1 → 0 in 0.30 s (a cross-fade)
+                if (_evolved.TryGetValue(c.Id, out Evolve ev))
+                {
+                    float t = now - ev.At;
+                    if (t < EvolveFadeSeconds)
+                    {
+                        UiItem old = UiItems.Icon(UiNames.HudEvolveFade(i), pic, SpriteKeys.Creature(ev.From));
+                        old.Alpha = 1f - t / EvolveFadeSeconds;
+                        old.ClickThrough = true;
+                        _dyn.Add(old);
+                    }
+                    else _evolved.Remove(c.Id);
+                }
 
                 // low HP pulse
                 float period = LowHpPeriodOf(c.Hp, c.MaxHp);
@@ -373,10 +442,15 @@ namespace SpiritDepths.Runtime.UI
                 }
                 else _lowSince.Remove(c.Id);
 
-                // level up / evolution: white portrait 0.15 s and 8 sparkles spreading 20 up/s for 0.6 s
+                // P-54: the HP bar part just lost shows #F4F1E8 for 0.15 s
+                HpLost(i, c, card, u, now);
+
+                // level up / evolution: white portrait 0.15 s and 8 sparkles spreading 20 up/s for 0.6 s; "Lv" 2× → 1× at 0.20 s
+                bool pop = false;
                 if (_levelAt.TryGetValue(c.Id, out float at))
                 {
                     float t = now - at;
+                    pop = t < LevelPopSeconds;
                     if (t < LevelFlashSeconds) _dyn.Add(SolidRect(UiNames.HudFlash(i), pic, new Color32(255, 255, 255, 255)));
                     if (t < SparkSeconds)
                     {
@@ -394,25 +468,35 @@ namespace SpiritDepths.Runtime.UI
                     }
                     else _levelAt.Remove(c.Id);
                 }
+                _dyn.Add(LevelNumber(i, c.Level, card, u, pop));
 
                 // P-55 status icons (max 6) with the remaining value; appear 2× → 1× in 0.10 s
                 for (int k = 0; k < c.Statuses.Count && k < 6; k++)
                 {
                     StatusInstance st = c.Statuses[k];
-                    string key = c.Id + ":" + st.StatusId;
-                    alive.Add(key);
-                    if (!_statusSeen.TryGetValue(key, out float seen))
+                    var key = new StatusKey(c.Id, st.StatusId);
+                    if (!_statuses.TryGetValue(key, out StatusShown shown))
                     {
-                        seen = now;
-                        _statusSeen[key] = seen;
+                        shown = new StatusShown { Seen = now };
+                        _statuses[key] = shown;
                     }
+                    shown.Mark = mark;
                     var ir = new Rect(card.x + (26 + 9 * k) * u, card.y + 17 * u, 8 * u, 8 * u);
-                    _statusRects[key] = ir;
-                    Rect drawn = now - seen < StatusAppearSeconds ? Grow(ir, 2) : ir;
+                    shown.Rect = ir;
+                    Rect drawn = now - shown.Seen < StatusAppearSeconds ? Grow(ir, 2) : ir;
                     UiItem icon = UiItems.Icon(UiNames.HudStatus(i, k), drawn, SpriteKeys.StatusIcon(st.StatusId));
-                    bool actions = world.Content.TryGetStatus(st.StatusId, out StatusDef def) && def.Timing == StatusTiming.Actions;
+                    bool known = world.Content.TryGetStatus(st.StatusId, out StatusDef def);
+                    bool actions = known && def.Timing == StatusTiming.Actions;
                     int remaining = actions ? st.ActionsLeft : CeilTurns(st.EndsAt - world.Now);
-                    icon.Tooltip = HudTexts.StatusTip(def != null ? def.Name : st.StatusId, remaining, actions);
+                    if (shown.Tip == null || shown.TipRemaining != remaining)
+                    {
+                        // the tooltip string is made only when the remaining value changes (F-12)
+                        shown.TipRemaining = remaining;
+                        shown.Tip = known
+                            ? HudTexts.StatusTip(def.Name, def.IsBad, remaining, actions, HudTexts.StatusEffect(def))
+                            : HudTexts.StatusTip(st.StatusId, remaining, false);
+                    }
+                    icon.Tooltip = shown.Tip;
                     _dyn.Add(icon);
                     if (remaining > 0)
                     {
@@ -424,17 +508,20 @@ namespace SpiritDepths.Runtime.UI
             }
 
             // P-55 vanish: 1× (0–0.13 s) → 2× (0.13–0.26) → 3× (0.26–0.40), alpha 1 → 0
-            var gone = new List<string>();
-            foreach (KeyValuePair<string, float> kv in _statusSeen)
+            _statusGone.Clear();
+            foreach (KeyValuePair<StatusKey, StatusShown> kv in _statuses)
             {
-                if (!alive.Contains(kv.Key)) gone.Add(kv.Key);
+                if (kv.Value.Mark != mark) _statusGone.Add(kv.Key);
             }
-            foreach (string key in gone)
+            for (int g = 0; g < _statusGone.Count; g++)
             {
-                _statusSeen.Remove(key);
-                if (_statusRects.TryGetValue(key, out Rect last))
-                    _vanishing.Add(new Vanish { Key = key, Sprite = SpriteKeys.StatusIcon(key.Substring(key.IndexOf(':') + 1)), Rect = last, At = now });
-                _statusRects.Remove(key);
+                StatusKey key = _statusGone[g];
+                StatusShown last = _statuses[key];
+                _statuses.Remove(key);
+                _vanishing.Add(new Vanish
+                {
+                    Name = UiNames.HudStatusVanish + Num(key.Id) + ":" + key.Status, Sprite = SpriteKeys.StatusIcon(key.Status), Rect = last.Rect, At = now,
+                });
             }
             for (int v = _vanishing.Count - 1; v >= 0; v--)
             {
@@ -445,7 +532,7 @@ namespace SpiritDepths.Runtime.UI
                     continue;
                 }
                 int scale = t < 0.13f ? 1 : t < 0.26f ? 2 : 3;
-                UiItem icon = UiItems.Icon(UiNames.HudStatusVanish + _vanishing[v].Key, Grow(_vanishing[v].Rect, scale), _vanishing[v].Sprite);
+                UiItem icon = UiItems.Icon(_vanishing[v].Name, Grow(_vanishing[v].Rect, scale), _vanishing[v].Sprite);
                 icon.Alpha = 1f - t / StatusVanishSeconds;
                 icon.ClickThrough = true;
                 _dyn.Add(icon);
@@ -475,6 +562,42 @@ namespace SpiritDepths.Runtime.UI
                     _dyn.Add(o);
                 }
             }
+        }
+
+        /// <summary>P-54: "LV n" on the card (1 up pixel font, #FFF0A8) at (80, 3) up; for 0.20 s after a level-up drawn 2× with the same
+        /// right and top edges ("Lv" 2× → 1×, one step at 0.20 s).</summary>
+        private UiItem LevelNumber(int i, int level, Rect card, int u, bool pop)
+        {
+            string text = LevelText(level);
+            if (!pop) return Number(UiNames.HudLevel(i), card.x + 80 * u, card.y + 3 * u, text, UiPalette.LevelText, 1, u);
+            Vector2Int one = PixelTextCache.SizeUp(text), two = PixelTextCache.SizeUp(text, 2);
+            return Number(UiNames.HudLevel(i), card.x + (80 + one.x - two.x) * u, card.y + 3 * u, text, UiPalette.LevelText, 2, u);
+        }
+
+        /// <summary>P-54: when a member's HP drops, the bar part between the new and the old fill shows #F4F1E8 for 0.15 s.</summary>
+        private void HpLost(int i, Creature c, Rect card, int u, float now)
+        {
+            int fillUp = HpFillUp(c);
+            if (!_hpTrail.TryGetValue(c.Id, out HpTrail tr))
+            {
+                _hpTrail[c.Id] = new HpTrail { Hp = c.Hp, FillUp = fillUp, At = -9f };
+                return;
+            }
+            if (c.Hp != tr.Hp)
+            {
+                if (c.Hp < tr.Hp && fillUp < tr.FillUp)
+                {
+                    tr.FromUp = tr.FillUp;
+                    tr.ToUp = fillUp;
+                    tr.At = now;
+                }
+                tr.Hp = c.Hp;
+                tr.FillUp = fillUp;
+                _hpTrail[c.Id] = tr;
+            }
+            if (now - tr.At >= HpLostSeconds || tr.FromUp <= tr.ToUp) return;
+            Rect bar = HpBarRect(card, u);
+            _dyn.Add(SolidRect(UiNames.HudHpLost(i), new Rect(bar.x + tr.ToUp * u, bar.y, (tr.FromUp - tr.ToUp) * u, bar.height), UiPalette.HpLost));
         }
 
         private static int CeilTurns(GameTime t)

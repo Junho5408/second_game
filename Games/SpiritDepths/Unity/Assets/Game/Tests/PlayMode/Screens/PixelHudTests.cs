@@ -197,6 +197,63 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             }
         }
 
+        /// <summary>
+        /// Review 067 F-1 (P-52 AC-01 over a long run): with the pixel-number cache full of strings nobody shows, 250 waits (a new time
+        /// string every step) never evict a number on screen — the static HUD's LV / HP (rebuilt only when its key changes) and the
+        /// dynamic floor / time / light numbers stay the cache's own live sprites after every step.
+        /// </summary>
+        [Test]
+        public void F1_ShownPixelNumbersSurviveAFullCache()
+        {
+            GameApp app = Boot();
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(6, 3);
+                b.Hero("sparknut", 1, 1, 1);
+                return b;
+            }
+            GameSession s = AppRig.Attach(app, Scenario(AppRig.Db(app)));
+            Frames(app, 0.2f);
+            PixelTextCache cache = app.Services.PixelText;
+            for (int i = 0; cache.Count < PixelTextCache.MaxEntries; i++) cache.Get("filler" + i, new Color32(1, 2, 3, 255));
+            Assert.AreEqual(PixelTextCache.MaxEntries, cache.Count, "premise: the cache is full");
+            string[] shown = { UiNames.HudLevel(0), UiNames.HudHp(0), UiNames.HudFloorNumber, UiNames.HudTimeNumber, UiNames.HudLightNumber };
+            UiItem lv = Find(app, UiNames.HudLevel(0));
+            Sprite lvSprite = lv.Sprite;
+            const int Steps = 250;
+            for (int step = 0; step < Steps; step++)
+            {
+                Key(app, GameKey.Space);
+                foreach (string name in shown)
+                {
+                    UiItem it = Find(app, name);
+                    Assert.IsNotNull(it, name + " after step " + step);
+                    Assert.IsTrue(it.Sprite != null && cache.Owns(it.Sprite), name + " shows a live cache sprite after step " + step);
+                }
+            }
+            Assert.Greater(cache.Evicted, 0, "premise: the run evicted strings");
+            Assert.AreSame(lvSprite, Find(app, UiNames.HudLevel(0)).Sprite, "LV1 was never made again — the same sprite all along");
+            // Idle (the static HUD is not rebuilt): other users fill 3/4 of the cache between frames; UiRoot.Refresh's touch keeps
+            // every shown number the newest entry.
+            HudLayer hud = Layer<HudLayer>(app);
+            int rebuilds = hud.Rebuilds;
+            for (int round = 0; round < 4; round++)
+            {
+                for (int i = 0; i < PixelTextCache.MaxEntries * 3 / 4; i++) cache.Get("other" + round + "-" + i, new Color32(1, 2, 3, 255));
+                app.ProcessFrame(InputFrame.None, 0.05f);
+                foreach (string name in shown)
+                {
+                    UiItem it = Find(app, name);
+                    Assert.IsTrue(it.Sprite != null && cache.Owns(it.Sprite), name + " still a live cache sprite in idle round " + round);
+                }
+            }
+            Assert.AreEqual(rebuilds, hud.Rebuilds, "premise: the static HUD was not rebuilt while idle");
+            var commands = new Command[Steps];
+            for (int i = 0; i < Steps; i++) commands[i] = Command.Wait();
+            AssertRulesUnchanged(s, Scenario(AppRig.Db(app)), commands);
+        }
+
         // ------------------------------------------------------------------ P-53
 
         /// <summary>
@@ -510,7 +567,63 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Vector2 p = burn.Rect.center;
             app.ProcessFrame(Mouse(p), 0f);
             app.ProcessFrame(Mouse(p), 0.7f);
-            Assert.AreEqual(burn.Tooltip, tip.Shown, "hovering the icon shows it");
+            Assert.AreEqual(TooltipLayer.Plain(burn.Tooltip), tip.Shown, "hovering the icon shows it");
+            Assert.AreEqual("그을음\n턴마다 최대 HP 5% 피해\n남은 3턴", tip.Shown, "name, the effect line (R-009 numbers), the remaining line");
+            UiItem name = RunWithText(app, "그을음");
+            Assert.IsNotNull(name, "the name run");
+            Assert.AreEqual(UiPalette.StatusBad, name.TextColor.Value, "a bad status name is #FFA04A");
+            Assert.AreEqual(UiPalette.BodyText, RunWithText(app, "남은 3턴").TextColor.Value);
+        }
+
+        /// <summary>The tooltip run (a Label over the tooltip panel) with exactly that text; none → null.</summary>
+        private static UiItem RunWithText(GameApp app, string text)
+        {
+            foreach (UiItem it in app.Services.Ui.Items)
+            {
+                if ((it.Name == TooltipLayer.TextName || it.Name == TooltipLayer.KeyName) && it.Text == text) return it;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Review 067 F-16 b/c (P-55, P-53): a good status's name is #8FE3FF and a status without R-009 numbers has no effect line; in a
+        /// toolbar tooltip the key name in parentheses is drawn #FFE9A8 and the rest #F4F1E8, and the panel itself draws no text.
+        /// </summary>
+        [Test]
+        public void F16_TooltipColoursForStatusNamesAndKeyNames()
+        {
+            GameApp app = Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(6, 3);
+            b.Hero("sparknut", 1, 1, 1).Status("guarded", 4).Status("scared", 2);
+            AppRig.Attach(app, b);
+            Frames(app, 0.2f);
+            TooltipLayer tip = Layer<TooltipLayer>(app);
+            Vector2 p = Find(app, UiNames.HudStatus(0, 0)).Rect.center;
+            app.ProcessFrame(Mouse(p), 0f);
+            app.ProcessFrame(Mouse(p), 0.7f);
+            Assert.AreEqual("단단함\n방어 ×1.5\n남은 4턴", tip.Shown);
+            Assert.AreEqual(UiPalette.StatusGood, RunWithText(app, "단단함").TextColor.Value, "a good status name is #8FE3FF");
+            p = Find(app, UiNames.HudStatus(0, 1)).Rect.center;
+            app.ProcessFrame(Mouse(p), 0f);
+            app.ProcessFrame(Mouse(p), 0.7f);
+            Assert.AreEqual("겁먹음\n남은 2턴", tip.Shown, "no R-009 numbers → no effect line");
+            Assert.AreEqual(UiPalette.StatusBad, RunWithText(app, "겁먹음").TextColor.Value);
+
+            p = Centre(UiNames.HudBtnWait);
+            app.ProcessFrame(Mouse(p), 0f);
+            app.ProcessFrame(Mouse(p), 0.7f);
+            Assert.AreEqual("기다리기 (Space) · 길게: 쉬기", tip.Shown);
+            UiItem key = RunWithText(app, "Space");
+            Assert.IsNotNull(key, "the key name is its own run");
+            Assert.AreEqual(TooltipLayer.KeyName, key.Name);
+            Assert.AreEqual(UiPalette.TitleText, key.TextColor.Value, "#FFE9A8");
+            UiItem before = RunWithText(app, "기다리기 ("), after = RunWithText(app, ") · 길게: 쉬기");
+            Assert.AreEqual(UiPalette.BodyText, before.TextColor.Value);
+            Assert.AreEqual(UiPalette.BodyText, after.TextColor.Value);
+            Assert.Less(before.Rect.x, key.Rect.x);
+            Assert.Less(key.Rect.x, after.Rect.x, "left to right");
+            Assert.AreEqual(0, Find(app, UiNames.Tooltip).TextColor.Value.a, "the panel draws no text of its own");
         }
 
         /// <summary>P-55 AC-02: a status that ends → 0.20 s later its icon is drawn at 2× size and alpha 0.5 (±0.05); after 0.40 s it is
@@ -778,6 +891,201 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual(expected.ToString(), Find(app, UiNames.HudBusy).Text);
             Drive(app);
             AssertRulesUnchanged(s, Scenario(AppRig.Db(app)), Command.Move(Dir.E, true), Command.Move(Dir.E, true));
+        }
+
+        // ------------------------------------------------------------------ review 067 F-11 / F-16 a / W-3 / F-12
+
+        /// <summary>Review 067 F-11 (P-54 "HP 막대 … 위에 hp/max"): the HP number lies on the 64×4 up bar — inside it left to right and
+        /// covering its height — and even "999/999" stays inside the bar and the card's 5 up border.</summary>
+        [Test]
+        public void F11_TheHpNumberSitsOnTheBar()
+        {
+            GameApp app = Boot();
+            AppRig.Attach(app, Busy(AppRig.Db(app)));
+            Frames(app, 0.2f);
+            Rect card = UiLayout.Hud(W, H)[UiNames.HudMember(0)];
+            Rect bar = HudLayer.HpBarRect(card, U);
+            Assert.AreEqual(new Rect(card.x + 26 * U, card.y + 10 * U, 64 * U, 4 * U), bar);
+            UiItem hp = Find(app, UiNames.HudHp(0));
+            Assert.AreEqual("24/24", hp.Text);
+            foreach (Rect r in new[] { hp.Rect, HudLayer.HpNumberRect(card, "100/100", U), HudLayer.HpNumberRect(card, "999/999", U) })
+            {
+                Assert.GreaterOrEqual(r.xMin, bar.xMin, r + " starts on the bar");
+                Assert.LessOrEqual(r.xMax, bar.xMax, r + " ends on the bar");
+                Assert.LessOrEqual(r.yMin, bar.yMin, r + " covers the bar's top");
+                Assert.GreaterOrEqual(r.yMax, bar.yMax, r + " covers the bar's bottom");
+                Assert.LessOrEqual(r.xMax, card.xMax - 5 * U, r + " inside the card border");
+                Assert.GreaterOrEqual(r.yMin, card.yMin + 5 * U);
+                Assert.LessOrEqual(r.yMax, card.yMax - 5 * U);
+            }
+        }
+
+        /// <summary>Review 067 F-16 a (P-54): an HP drop shows the lost part of the bar #F4F1E8 for 0.15 s (from the new fill to the old).</summary>
+        [Test]
+        public void F16_TheLostHpPartFlashesForAMoment()
+        {
+            GameApp app = Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(6, 3);
+            PutSpec hero = b.Hero("sparknut", 1, 1, 1);
+            GameSession s = AppRig.Attach(app, b);
+            Frames(app, 0.2f);
+            Assert.IsNull(Find(app, UiNames.HudHpLost(0)), "premise: full HP, nothing lost");
+            Assert.AreEqual(24, s.World.Hero.MaxHp, "premise");
+            s.Testing.SetHp(hero.Id, 12);
+            app.ProcessFrame(InputFrame.None, 0.05f);
+            UiItem lost = Find(app, UiNames.HudHpLost(0));
+            Assert.IsNotNull(lost, "the lost part");
+            Rect bar = HudLayer.HpBarRect(UiLayout.Hud(W, H)[UiNames.HudMember(0)], U);
+            Assert.AreEqual(new Rect(bar.x + 32 * U, bar.y, 32 * U, bar.height), lost.Rect, "from 12/24 (32 up) to 24/24 (64 up)");
+            Assert.AreSame(app.Services.Swatches.Solid(UiPalette.HpLost), lost.Sprite, "#F4F1E8");
+            Frames(app, 0.10f);
+            Assert.IsNotNull(Find(app, UiNames.HudHpLost(0)), "still at 0.10 s");
+            Frames(app, 0.05f);
+            Assert.IsNull(Find(app, UiNames.HudHpLost(0)), "gone at 0.15 s");
+            s.Testing.SetHp(hero.Id, 20);
+            app.ProcessFrame(InputFrame.None, 0.05f);
+            Assert.IsNull(Find(app, UiNames.HudHpLost(0)), "a rise shows nothing");
+        }
+
+        /// <summary>Review 067 F-16 a (P-54): after a level-up the "LV n" number is 2× (same right and top edges) and 1× again after
+        /// 0.20 s.</summary>
+        [Test]
+        public void F16_TheLevelNumberPopsAfterALevelUp()
+        {
+            GameApp app = Boot();
+            ScenarioBuilder Scenario(ContentDb db, out PutSpec h)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(6, 3);
+                h = b.Hero("sparknut", 1, 1, 1);
+                return b;
+            }
+            GameSession s = AppRig.Attach(app, Scenario(AppRig.Db(app), out PutSpec hero));
+            Frames(app, 0.1f);
+            Rect one = Find(app, UiNames.HudLevel(0)).Rect;
+            Assert.AreEqual(PixelTextCache.SizeUp("LV1").y * U, one.height, "premise: 1×");
+            StepResult r = s.Testing.GiveExp(hero.Id, 10);
+            app.Services.Player.Enqueue(r);
+            bool popped = false;
+            for (int i = 0; i < 40 && !popped; i++)
+            {
+                app.ProcessFrame(InputFrame.None, 0.02f);
+                popped = Find(app, UiNames.HudFlash(0)) != null;
+            }
+            Assert.IsTrue(popped, "premise: the level-up moment");
+            UiItem big = Find(app, UiNames.HudLevel(0));
+            Assert.AreEqual("LV2", big.Text);
+            Assert.AreEqual(PixelTextCache.SizeUp("LV2", 2).y * U, big.Rect.height, "2×");
+            Assert.AreEqual(one.xMax, big.Rect.xMax, "same right edge");
+            Assert.AreEqual(one.yMin, big.Rect.yMin, "same top edge");
+            Frames(app, 0.22f, 0.02f);
+            UiItem small = Find(app, UiNames.HudLevel(0));
+            Assert.AreEqual(PixelTextCache.SizeUp("LV2").y * U, small.Rect.height, "1× after 0.20 s");
+            Assert.AreEqual(one.position, small.Rect.position);
+            Drive(app);
+            GameSession bare = Scenario(AppRig.Db(app), out PutSpec h2).Build();
+            bare.Testing.GiveExp(h2.Id, 10);
+            Assert.AreEqual(bare.Fingerprint(), s.Fingerprint(), "the presentation did not change the rules");
+        }
+
+        /// <summary>Review 067 F-16 a (P-54): an evolution cross-fades the portrait — the old species picture over the new one, alpha
+        /// 1 → 0 in 0.30 s.</summary>
+        [Test]
+        public void F16_EvolutionCrossFadesThePortrait()
+        {
+            GameApp app = Boot();
+            ScenarioBuilder Scenario(ContentDb db, out PutSpec h)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(9, 5);
+                h = b.Hero("sparknut", 9, 2, 3);
+                return b;
+            }
+            GameSession s = AppRig.Attach(app, Scenario(AppRig.Db(app), out PutSpec hero));
+            Frames(app, 0.1f);
+            StepResult r = s.Testing.GiveExp(hero.Id, 400);
+            Assert.AreEqual("hearthtail", s.World.Hero.SpeciesId, "premise: evolved");
+            app.Services.Player.Enqueue(r);
+            UiItem fade = null;
+            float seen = 0f;
+            for (int i = 0; i < 200 && fade == null; i++)
+            {
+                app.ProcessFrame(InputFrame.None, 0.01f);
+                fade = Find(app, UiNames.HudEvolveFade(0));
+                seen = (float)app.Services.FxTime;
+            }
+            Assert.IsNotNull(fade, "the old picture fades");
+            Assert.AreEqual(SpriteKeys.Creature("sparknut"), fade.SpriteKey);
+            Assert.AreEqual(Find(app, UiNames.HudPicture(0)).Rect, fade.Rect, "over the portrait");
+            Assert.AreEqual(SpriteKeys.Creature("hearthtail"), Find(app, UiNames.HudPicture(0)).SpriteKey, "the new species below");
+            Assert.Greater(fade.Alpha, 0.9f, "starts opaque");
+            app.ProcessFrame(InputFrame.None, 0.15f);
+            Assert.AreEqual(0.5f, Find(app, UiNames.HudEvolveFade(0)).Alpha, 0.06f, "half way at 0.15 s");
+            app.ProcessFrame(InputFrame.None, 0.16f);
+            Assert.IsNull(Find(app, UiNames.HudEvolveFade(0)), "gone after 0.30 s");
+            Drive(app);
+            GameSession bare = Scenario(AppRig.Db(app), out PutSpec h2).Build();
+            bare.Testing.GiveExp(h2.Id, 400);
+            Assert.AreEqual(bare.Fingerprint(), s.Fingerprint(), "the presentation did not change the rules");
+        }
+
+        /// <summary>Review 067 W-3: a cooling move replaced by learning a new one (ready) is not "ready" — no sfx_ui_ready, no flash.</summary>
+        [Test]
+        public void W3_ReplacingACoolingMoveIsNotReady()
+        {
+            GameApp app = Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(6, 3);
+            PutSpec hero = b.Hero("sparknut", 4, 1, 1).Moves("spark_flick", "bump", "cinder_nip").Cooldown("cinder_nip", 5.0);
+            GameSession s = AppRig.Attach(app, b);
+            Frames(app, 0.1f);
+            Assert.AreEqual("5", Find(app, UiNames.HudMoveTurns(3)).Text, "premise: cinder_nip cooling");
+            int ready = app.Services.Sound.PlayCount(UiSounds.Ready);
+            s.Testing.GiveExp(hero.Id, s.World.Content.NeedExp(4));
+            Assert.AreEqual(SessionState.AwaitingLearnChoice, s.State, "premise: hearth_glow wants a slot");
+            Frames(app, 0.1f);
+            SpiritDepths.Tests.PlayMode.Windows.WinRig.Ctx(app).Submit(Command.LearnChoice(hero.Id, 3));
+            Assert.AreEqual("hearth_glow", s.World.Hero.MoveSlots[2], "premise: slot 3 replaced");
+            Frames(app, 0.3f);
+            Assert.IsNull(Find(app, UiNames.HudMoveTurns(3)), "premise: the new move is ready");
+            Assert.AreEqual(ready, app.Services.Sound.PlayCount(UiSounds.Ready), "no ready sound");
+            Assert.IsNull(Find(app, UiNames.HudMoveFlash(3)));
+        }
+
+        /// <summary>
+        /// Review 067 F-12 (CODING_CONVENTION §3 "프레임마다 할당하지 않는다", structural): 300 idle frames of a busy HUD make no pixel
+        /// sprite, reuse the same layout dictionary and the same number strings (status turns, tag count, light) and do not rebuild the
+        /// static part.
+        /// </summary>
+        [Test]
+        public void F12_IdleFramesMakeNoNewNumbersOrLayouts()
+        {
+            GameApp app = Boot();
+            ScenarioBuilder b = Busy(AppRig.Db(app));
+            b.Put("clodpup", 1, Side.Ally, 4, 1).Status("guarded", 450);   // "450": above the small numbers .NET keeps as constants
+            AppRig.Attach(app, b);
+            Frames(app, 1.0f);
+            HudLayer hud = Layer<HudLayer>(app);
+            int made = app.Services.PixelText.Made, rebuilds = hud.Rebuilds;
+            IReadOnlyDictionary<string, Rect> layout = hud.Layout(W, H);
+            string big = Find(app, UiNames.HudStatusTurns(2, 0)).Text;
+            Assert.AreEqual("450", big, "premise");
+            string turns = Find(app, UiNames.HudStatusTurns(0, 0)).Text, count = Find(app, UiNames.HudTagCount).Text;
+            string level = Find(app, UiNames.HudLevel(0)).Text, tip = Find(app, UiNames.HudStatus(0, 0)).Tooltip;
+            for (int i = 0; i < 300; i++)
+            {
+                app.ProcessFrame(InputFrame.None, 0.016f);
+                Assert.AreSame(turns, Find(app, UiNames.HudStatusTurns(0, 0)).Text, "the status number string is reused");
+                Assert.AreSame(big, Find(app, UiNames.HudStatusTurns(2, 0)).Text, "a big number string is reused too");
+                Assert.AreSame(count, Find(app, UiNames.HudTagCount).Text, "the tag count string is reused");
+                Assert.AreSame(level, Find(app, UiNames.HudLevel(0)).Text, "the LV string is reused");
+                Assert.AreSame(tip, Find(app, UiNames.HudStatus(0, 0)).Tooltip, "the status tooltip is made once");
+            }
+            Assert.AreEqual(made, app.Services.PixelText.Made, "no new pixel sprite");
+            Assert.AreSame(layout, hud.Layout(W, H), "one layout per screen size");
+            Assert.AreEqual(rebuilds, hud.Rebuilds, "the static part is not rebuilt");
+            Assert.AreNotSame(layout, hud.Layout(1920, 1080), "a new size → a new layout");
         }
 
         // ------------------------------------------------------------------ P-62

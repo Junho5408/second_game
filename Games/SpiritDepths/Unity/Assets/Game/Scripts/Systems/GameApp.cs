@@ -233,6 +233,7 @@ namespace SpiritDepths.Runtime.Systems
 
             s.Sprites = options.Art != null ? new SpriteBank(options.Art) : SpriteBank.FromResources();
             ui.IconSource = key => s.Sprites.Get(key);
+            ui.PixelText = s.PixelText;
             ui.PressSound = it => UiSounds.PlayPress(Services?.Sound, it);   // 064 P-62
             s.Sound = options.Audio != null ? new SoundBoard(gameObject, options.Audio) : SoundBoard.FromResources(gameObject);
             s.Sound.SynthesizeMusic = options.MusicSynthesis;

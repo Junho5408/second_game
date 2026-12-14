@@ -23,6 +23,24 @@ namespace SpiritDepths.Runtime.UI
         private Font _font;
         private int _u = 1;
 
+        /// <summary>
+        /// The DS-33 art the chrome is drawn from when it has the piece (070; review 067 F-13): every chrome texture is
+        /// <see cref="UiChrome.DrawnPixels"/> of the piece id ×U — the art, else the code fallback. null → the fallback. Set by
+        /// ScreensInstall (the app's SpriteBank); changing it clears the caches.
+        /// </summary>
+        public SpriteBank Art
+        {
+            get => _art;
+            set
+            {
+                if (ReferenceEquals(_art, value)) return;
+                _art = value;
+                DropTextures();
+            }
+        }
+
+        private SpriteBank _art;
+
         /// <summary>Textures created and not yet released (tests).</summary>
         public int TextureCount => _textures.Count;
 
@@ -83,14 +101,19 @@ namespace SpiritDepths.Runtime.UI
 
         public void Release()
         {
+            DropTextures();
+            _font = null;
+            Releases++;
+        }
+
+        private void DropTextures()
+        {
             foreach (Texture2D t in _textures.Values)
             {
                 if (t != null) UnityEngine.Object.Destroy(t);
             }
             _textures.Clear();
             _styles.Clear();
-            _font = null;
-            Releases++;
         }
 
         /// <summary>The generated texture with that name (tests); none → null. Chrome textures are named "&lt;piece&gt;[-hover][-tint]@U".</summary>
@@ -342,14 +365,15 @@ namespace SpiritDepths.Runtime.UI
 
         // ------------------------------------------------------------------ textures
 
-        /// <summary>The chrome piece upscaled ×U (point filter). Cached by name "&lt;piece&gt;[-hover][-RRGGBB]@U".</summary>
+        /// <summary>The chrome piece as drawn (<see cref="UiChrome.DrawnPixels"/>: the <see cref="Art"/> when it has it, else the code
+        /// fallback) upscaled ×U (point filter). Cached by name "&lt;piece&gt;[-hover][-RRGGBB]@U".</summary>
         private Texture2D Piece(ChromePiece piece, bool hover, Color32? tint)
         {
             string name = piece.ToString().ToLowerInvariant() + (hover ? "-hover" : "") +
                           (tint.HasValue ? "-" + tint.Value.r.ToString("X2") + tint.Value.g.ToString("X2") + tint.Value.b.ToString("X2") : "") + "@" + _u;
             if (_textures.TryGetValue(name, out Texture2D t) && t != null) return t;
-            int n = UiChrome.Size(piece);
-            Color32[] up = NineSlice.Upscale(UiChrome.Pixels(piece, hover, tint), n, _u);
+            Color32[] drawn = UiChrome.DrawnPixels(UiChrome.Id(piece), _art, out int n, hover, tint);
+            Color32[] up = NineSlice.Upscale(drawn, n, _u);
             return Store(name, n * _u, FlipRows(up, n * _u));
         }
 

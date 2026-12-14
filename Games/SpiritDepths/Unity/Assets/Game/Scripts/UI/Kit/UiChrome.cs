@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using SpiritDepths.Core.Media;
+using SpiritDepths.Runtime.Systems;
 using UnityEngine;
 
 namespace SpiritDepths.Runtime.UI
@@ -56,17 +59,122 @@ namespace SpiritDepths.Runtime.UI
             }
         }
 
-        /// <summary>The piece's pixels (top row first), <see cref="Size"/>². <paramref name="hover"/> = the P-51 hover look (outer ring
-        /// #FFE9A8 at alpha 0.6 over the piece); <paramref name="tint"/> multiplies every pixel (tags; white = none).</summary>
+        /// <summary>The DS-33 art id of a piece ("ui_frame_window", "ui_frame_button_down", …).</summary>
+        public static string Id(ChromePiece p)
+        {
+            switch (p)
+            {
+                case ChromePiece.Window: return "ui_frame_window";
+                case ChromePiece.Button: return "ui_frame_button";
+                case ChromePiece.ButtonDown: return "ui_frame_button_down";
+                case ChromePiece.ButtonOff: return "ui_frame_button_off";
+                case ChromePiece.Slot: return "ui_frame_slot";
+                case ChromePiece.Tag: return "ui_frame_tag";
+                case ChromePiece.Toast: return "ui_frame_toast";
+                default: return "ui_frame_bar";
+            }
+        }
+
+        /// <summary>The piece of an art id (<see cref="Id"/>); unknown id → false.</summary>
+        public static bool TryPiece(string chromeId, out ChromePiece piece)
+        {
+            for (ChromePiece p = ChromePiece.Window; p <= ChromePiece.Bar; p++)
+            {
+                if (string.Equals(Id(p), chromeId, System.StringComparison.Ordinal))
+                {
+                    piece = p;
+                    return true;
+                }
+            }
+            piece = ChromePiece.Window;
+            return false;
+        }
+
+        /// <summary>IC-21h: the 9-slice border (up) of an art id (unknown → 0).</summary>
+        public static int Border(string chromeId) => TryPiece(chromeId, out ChromePiece p) ? Border(p) : 0;
+
+        /// <summary>
+        /// The pixels (top row first, <paramref name="n"/>×<paramref name="n"/>, 1 pixel = 1 up) the skin <b>actually draws</b> for
+        /// <paramref name="chromeId"/> (review 067 F-13, IC-21h): the DS-33 art from <paramref name="art"/> when it has that id at the
+        /// piece's size (070), else the code fallback <see cref="Pixels(ChromePiece, bool, Color32?)"/>; then the hover ring and the
+        /// tint. Unknown id → null (n = 0).
+        /// </summary>
+        public static Color32[] DrawnPixels(string chromeId, SpriteBank art, out int n, bool hover = false, Color32? tint = null)
+        {
+            n = 0;
+            if (!TryPiece(chromeId, out ChromePiece p)) return null;
+            n = Size(p);
+            Color32[] px = ArtPixels(chromeId, art, n) ?? Base(p, n);
+            Look(px, n, hover, tint);
+            return px;
+        }
+
+        /// <summary>
+        /// IC-21h <c>UiChrome.Piece(chromeId)</c>: the texture the skin draws for that piece at 1 up per pixel — the art when
+        /// <paramref name="art"/> has it, else the code fallback (<see cref="DrawnPixels"/>). A new point-filtered texture (Texture2D
+        /// order, bottom row first) the caller owns and destroys; unknown id → null. <c>UiSkin</c> draws the same pixels ×U.
+        /// </summary>
+        public static Texture2D Piece(string chromeId, SpriteBank art = null)
+        {
+            Color32[] top = DrawnPixels(chromeId, art, out int n);
+            if (top == null) return null;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false)
+            {
+                name = "UiChrome " + chromeId,
+                hideFlags = HideFlags.HideAndDontSave,
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Point,
+            };
+            tex.SetPixels32(FlipRows(top, n));
+            tex.Apply(false);
+            return tex;
+        }
+
+        /// <summary>Top-first rows ↔ bottom-first rows (Texture2D order) of an n×n square.</summary>
+        public static Color32[] FlipRows(Color32[] px, int n)
+        {
+            var o = new Color32[px.Length];
+            for (int y = 0; y < n; y++) System.Array.Copy(px, y * n, o, (n - 1 - y) * n, n);
+            return o;
+        }
+
+        private static Color32[] ArtPixels(string chromeId, SpriteBank art, int n)
+        {
+            if (art == null || !art.Has(chromeId) || !art.Library.TryGet(chromeId, out PixelSprite s) || s.Width != n || s.Height != n) return null;
+            uint[] rgba = art.Library.Render(s, 0);
+            var px = new Color32[n * n];
+            for (int i = 0; i < px.Length && i < rgba.Length; i++)
+            {
+                uint v = rgba[i];
+                px[i] = new Color32((byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v);
+            }
+            return px;
+        }
+
+        /// <summary>The piece's pixels (top row first), <see cref="Size"/>² — the code fallback (no art). <paramref name="hover"/> = the
+        /// P-51 hover look (outer ring #FFE9A8 at alpha 0.6 over the piece); <paramref name="tint"/> multiplies every pixel (tags; white =
+        /// none).</summary>
         public static Color32[] Pixels(ChromePiece p, bool hover = false, Color32? tint = null)
         {
             int n = Size(p);
+            Color32[] px = Base(p, n);
+            Look(px, n, hover, tint);
+            return px;
+        }
+
+        private static Color32[] Base(ChromePiece p, int n)
+        {
             var px = new Color32[n * n];
             for (int y = 0; y < n; y++)
             {
                 for (int x = 0; x < n; x++) px[y * n + x] = At(p, x, y, n);
             }
             if (p == ChromePiece.Window) Seeds(px, n);
+            return px;
+        }
+
+        private static void Look(Color32[] px, int n, bool hover, Color32? tint)
+        {
             if (tint.HasValue)
             {
                 Color32 t = tint.Value;
@@ -83,7 +191,6 @@ namespace SpiritDepths.Runtime.UI
                     }
                 }
             }
-            return px;
         }
 
         /// <summary>Source-over blend of <paramref name="top"/> on <paramref name="under"/>.</summary>

@@ -94,6 +94,11 @@ namespace SpiritDepths.Runtime.UI
         public static string HudLowHp(int i) => HudMember(i) + "-lowhp";
         public static string HudFlash(int i) => HudMember(i) + "-flash";
         public static string HudLevel(int i) => HudMember(i) + "-lv";
+        /// <summary>P-54 (review 067 F-16 a): the 2× "Lv" number for 0.20 s after a level-up, the lost part of the HP bar for 0.15 s,
+        /// and the old species picture fading out over 0.30 s after an evolution.</summary>
+        public static string HudLevelPop(int i) => HudMember(i) + "-lv-pop";
+        public static string HudHpLost(int i) => HudMember(i) + "-hp-lost";
+        public static string HudEvolveFade(int i) => HudMember(i) + "-evolve-fade";
         public static string HudHp(int i) => HudMember(i) + "-hp";
         /// <summary>P-54: the level-up sparkles (unnamed count via the prefix).</summary>
         public const string HudSparkPrefix = "hud-spark-";

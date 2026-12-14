@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using SpiritDepths.Core.Media;
 using SpiritDepths.Runtime.Systems;
 using SpiritDepths.Runtime.UI;
 using UnityEngine;
@@ -44,17 +45,31 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             Assert.AreEqual(size * size, UiChrome.Pixels(piece).Length);
         }
 
+        /// <summary>The top-first pixels of the background the skin draws for (Panel, <paramref name="style"/>) at font size 16 (U 2).</summary>
+        private static Color32[] DrawnBackground(UiSkin skin, int style, out int n, out int border)
+        {
+            GUIStyle st = skin.Get(UiItemKind.Panel, style, null, 16);
+            Texture2D bg = st.normal.background;
+            n = bg.width;
+            border = st.border.left;
+            return UiChrome.FlipRows(bg.GetPixels32(), n);
+        }
+
         /// <summary>
-        /// P-51 AC-03 (CPU compose, AD-78): the window piece drawn 9-slice at U = 2 into a 280×200 px frame (the bag window's size at U 2
-        /// is not needed — any size larger than both borders): the inside is #1F1B2A opaque, the top-left light seed's centre #FFF4C8 at
-        /// up (2, 2) — the corner keeps its size (border × U), so the seed centre is the 2×2 px block at (4..5, 4..5). The four bevel
-        /// colours run from the outside in.
+        /// P-51 AC-03 (CPU compose, AD-78; review 067 F-13 — the texture the skin really draws, not the colour table): the window style's
+        /// background (the piece ×U) drawn 9-slice with the style's border into a 280×200 px frame at U = 2: the inside is #1F1B2A opaque,
+        /// the top-left light seed's centre #FFF4C8 at up (2, 2) — the corner keeps its size (border × U), so the seed centre is the 2×2 px
+        /// block at (4..5, 4..5). The four bevel colours run from the outside in.
         /// </summary>
         [Test]
         public void P51_AC03_WindowChromeComposesToTheFillAndTheSeedCentre()
         {
             const int u = 2, w = 280, h = 200;
-            Color32[] px = NineSlice.Compose(UiChrome.Pixels(ChromePiece.Window), 16, 5, u, w, h);
+            _skin = new UiSkin();
+            Color32[] drawn = DrawnBackground(_skin, UiStyles.Modal, out int n, out int border);
+            Assert.AreEqual(16 * u, n, "the window piece ×U");
+            Assert.AreEqual(5 * u, border, "9-slice border 5 up");
+            Color32[] px = NineSlice.Compose(drawn, n, border, 1, w, h);
             Assert.AreEqual(w * h, px.Length);
             Assert.AreEqual("1F1B2AFF", Hex(px[(h / 2) * w + w / 2]), "window fill");
             Assert.AreEqual("1F1B2AFF", Hex(px[(5 * u) * w + 5 * u]), "the fill starts right after the 5 up border");
@@ -67,6 +82,66 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             Assert.AreEqual("2F2940FF", Hex(px[(4 * u) * w + w / 2]), "1 up inner line #2F2940");
             // the bottom-right corner keeps its seed too (corners are not stretched)
             Assert.AreEqual("FFF4C8FF", Hex(px[(h - 1 - 2 * u) * w + w - 1 - 2 * u]), "bottom-right seed centre");
+            // the same pixels as the piece table composed at U (the fallback path, no art)
+            Color32[] table = NineSlice.Compose(UiChrome.Pixels(ChromePiece.Window), 16, 5, u, w, h);
+            for (int i = 0; i < px.Length; i += 97) Assert.AreEqual(Hex(table[i]), Hex(px[i]), "pixel " + i);
+        }
+
+        // 16×16 window art: outer 5 rings 'a', inside 'b' — distinct from the fallback colours
+        private static string WindowArt()
+        {
+            var rows = new List<string>();
+            for (int y = 0; y < 16; y++)
+            {
+                var sb = new System.Text.StringBuilder();
+                for (int x = 0; x < 16; x++) sb.Append(x < 5 || y < 5 || x > 10 || y > 10 ? 'a' : 'b');
+                rows.Add("\"" + sb + "\"");
+            }
+            return "{\"version\": 1, \"palette\": {\".\": null, \"a\": \"#102030\", \"b\": \"#405060\"}, \"sprites\": [" +
+                   "{\"id\": \"ui_frame_window\", \"w\": 16, \"h\": 16, \"frames\": [[" + string.Join(", ", rows) + "]]}]}";
+        }
+
+        /// <summary>
+        /// Review 067 F-13 (IC-21h <c>UiChrome.Piece(chromeId)</c>, 070's path): with DS-33 art for "ui_frame_window" the skin draws the art
+        /// (×U) and <c>UiChrome.Piece</c> returns it; without art both give the code fallback; borders by id; an unknown id → null.
+        /// </summary>
+        [Test]
+        public void F13_ChromeIsDrawnFromTheArtWhenPresent()
+        {
+            Assert.AreEqual(5, UiChrome.Border("ui_frame_window"));
+            Assert.AreEqual(2, UiChrome.Border("ui_frame_bar"));
+            Assert.AreEqual(0, UiChrome.Border("nope"));
+            Assert.IsNull(UiChrome.Piece("nope"));
+            Texture2D fallback = UiChrome.Piece("ui_frame_window");
+            Assert.AreEqual(16, fallback.width);
+            CollectionAssert.AreEqual(UiChrome.Pixels(ChromePiece.Window), UiChrome.FlipRows(fallback.GetPixels32(), 16), "no art → the fallback");
+            Object.DestroyImmediate(fallback);
+
+            var bank = new SpriteBank(PixelArtLibrary.Parse(WindowArt()));
+            try
+            {
+                Assert.IsTrue(bank.Has("ui_frame_window"), "premise: the injected art has the window piece");
+                Texture2D art = UiChrome.Piece("ui_frame_window", bank);
+                Color32[] top = UiChrome.FlipRows(art.GetPixels32(), 16);
+                Assert.AreEqual("102030FF", Hex(top[0]), "the art's ring");
+                Assert.AreEqual("405060FF", Hex(top[8 * 16 + 8]), "the art's inside");
+                Object.DestroyImmediate(art);
+
+                _skin = new UiSkin { Art = bank };
+                Color32[] drawn = DrawnBackground(_skin, UiStyles.Modal, out int n, out int border);
+                Assert.AreEqual(32, n);
+                Color32[] px = NineSlice.Compose(drawn, n, border, 1, 280, 200);
+                Assert.AreEqual("405060FF", Hex(px[100 * 280 + 140]), "the skin draws the art's inside");
+                Assert.AreEqual("102030FF", Hex(px[0]), "and its ring");
+                _skin.Art = null;
+                drawn = DrawnBackground(_skin, UiStyles.Modal, out n, out border);
+                px = NineSlice.Compose(drawn, n, border, 1, 280, 200);
+                Assert.AreEqual("1F1B2AFF", Hex(px[100 * 280 + 140]), "art removed → the fallback again");
+            }
+            finally
+            {
+                bank.Destroy();
+            }
         }
 
         /// <summary>NineSlice.Compose of a 1×U upscale equals the plain upscale (no stretching when the target is the piece size × U).</summary>
@@ -182,6 +257,31 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             Assert.LessOrEqual(_cache.Count, PixelTextCache.MaxEntries);
             _cache.Release();
             Assert.AreEqual(0, _cache.Count);
+        }
+
+        /// <summary>Review 067 F-1: the cache evicts the least recently used sprite — a hit and a <see cref="PixelTextCache.Touch"/>
+        /// both renew an entry, so a sprite used (or shown) all along survives any number of newer strings; an unused one is evicted.</summary>
+        [Test]
+        public void F1_PixelTextCacheEvictsTheLeastRecentlyUsed()
+        {
+            _cache = new PixelTextCache();
+            var white = new Color32(255, 255, 255, 255);
+            Sprite hit = _cache.Get("LV1", white);
+            Sprite shown = _cache.Get("24/24", white);
+            Sprite unused = _cache.Get("7", white);
+            var items = new List<UiItem> { null, new UiItem { Kind = UiItemKind.Icon, Sprite = shown }, new UiItem { Kind = UiItemKind.Label } };
+            for (int i = 0; i < PixelTextCache.MaxEntries * 2; i++)
+            {
+                _cache.Get("t" + i, white);
+                Assert.AreSame(hit, _cache.Get("LV1", white), "a hit renews the entry");
+                _cache.Touch(items);
+            }
+            Assert.IsTrue(_cache.Owns(hit));
+            Assert.IsTrue(_cache.Owns(shown), "a touched (shown) sprite is kept");
+            Assert.IsFalse(_cache.Owns(unused), "the least recently used one was evicted");
+            Assert.AreEqual(PixelTextCache.MaxEntries * 2 + 3, _cache.Made, "LV1 and 24/24 were never made again");
+            Assert.LessOrEqual(_cache.Count, PixelTextCache.MaxEntries);
+            _cache.Touch(null);
         }
 
         /// <summary>P-52 AC-02: the per-style font sizes at U = 2 — body 16, small 14, title 20, banner 32; at U = 1 small 8 (the floor).</summary>

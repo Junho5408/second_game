@@ -134,14 +134,25 @@ namespace SpiritDepths.Runtime.UI
             return (keys ?? KeyMap.Default()).Format(m.Name + " ({키:기술 " + Num(slot) + "}) · 우클릭: 정보");
         }
 
-        /// <summary>The skill info panel (P-53: power, range, cooldown — moved out of the slot).</summary>
-        public static string MoveInfo(World w, Creature hero, int slot)
+        /// <summary>
+        /// The skill info panel lines (F-027 6, P-53, review 067 F-2): the F-026 learn-window columns one per line — name, element,
+        /// "위력 n", "거리 n", "재사용 n턴", each effect — then "재사용까지 n턴" while the move cools down. Empty slot → null.
+        /// </summary>
+        public static IReadOnlyList<string> MoveInfoLines(World w, Creature hero, int slot)
         {
             string id = MoveId(hero, slot);
-            if (id == null || !w.Content.TryGetMove(id, out MoveDef m)) return null;
-            string s = m.Name + "\n위력 " + Num(m.Power) + " · 거리 " + Num(m.Range);
+            if (id == null || !w.Content.TryGetMove(id, out MoveDef _)) return null;
+            var lines = new List<string>(LearnChoiceWindow.MoveColumns(w.Content, id));
             int wait = CooldownTurns(w, hero, id);
-            return wait > 0 ? s + "\n재사용까지 " + Num(wait) + "턴" : s;
+            if (wait > 0) lines.Add("재사용까지 " + Num(wait) + "턴");
+            return lines;
+        }
+
+        /// <summary>The skill info panel text: <see cref="MoveInfoLines"/> joined by new lines (empty slot → null).</summary>
+        public static string MoveInfo(World w, Creature hero, int slot)
+        {
+            IReadOnlyList<string> lines = MoveInfoLines(w, hero, slot);
+            return lines == null ? null : string.Join("\n", lines);
         }
 
         public static string DangerTip(int n, KeyMap keys) => (keys ?? KeyMap.Default()).Format("보이는 적 " + Num(n) + " ({키:공격 대상 바꾸기})");
@@ -160,11 +171,48 @@ namespace SpiritDepths.Runtime.UI
         }
 
         /// <summary>P-55 status tooltip: the name, then "남은 n턴" or "남은 행동 n번" (unknown remaining → the name only).</summary>
-        public static string StatusTip(string name, int remaining, bool countsActions)
+        public static string StatusTip(string name, int remaining, bool countsActions) => StatusTip(name, null, remaining, countsActions, null);
+
+        /// <summary>
+        /// P-55 status tooltip (review 067 F-16 b): the name line in the good / bad colour (<see cref="TipColour"/> marker: good #8FE3FF,
+        /// bad #FFA04A; <paramref name="bad"/> null → no colour), the effect line when there is one (<see cref="StatusEffect"/>), then
+        /// "남은 n턴" / "남은 행동 n번" (unknown remaining → no line).
+        /// </summary>
+        public static string StatusTip(string name, bool? bad, int remaining, bool countsActions, string effect)
         {
-            if (remaining <= 0) return name;
-            return name + "\n" + (countsActions ? "남은 행동 " + Num(remaining) + "번" : "남은 " + Num(remaining) + "턴");
+            var sb = new StringBuilder();
+            if (bad.HasValue) sb.Append(TipColour(bad.Value ? UiPalette.StatusBad : UiPalette.StatusGood));
+            sb.Append(name);
+            if (!string.IsNullOrEmpty(effect)) sb.Append('\n').Append(effect);
+            if (remaining > 0) sb.Append('\n').Append(countsActions ? "남은 행동 " + Num(remaining) + "번" : "남은 " + Num(remaining) + "턴");
+            return sb.ToString();
         }
+
+        /// <summary>
+        /// The tooltip line-colour marker "[#RRGGBB]" (P-55): a tooltip line that starts with it is drawn in that colour; the
+        /// <see cref="TooltipLayer"/> removes it from the shown text (<see cref="TooltipLayer.Plain"/>).
+        /// </summary>
+        public static string TipColour(UnityEngine.Color32 c) => "[#" + c.r.ToString("X2", CultureInfo.InvariantCulture) +
+                                                              c.g.ToString("X2", CultureInfo.InvariantCulture) + c.b.ToString("X2", CultureInfo.InvariantCulture) + "]";
+
+        /// <summary>
+        /// P-55 effect line of a status from its R-009 numbers (CONTENT §4): tick damage / heal "턴마다 최대 HP n% 피해|회복", "민첩 −n",
+        /// "행동 비용 ×k", "공격 ×k", "방어 ×k", "풀린 뒤 면역 n턴". No numbers (꽁꽁, 꾸벅잠, 겁먹음) → null (the line is left out).
+        /// </summary>
+        public static string StatusEffect(StatusDef def)
+        {
+            if (def == null || def.Params == null || def.Params.Count == 0) return null;
+            var parts = new List<string>();
+            if (def.Params.TryGetValue("tickPct", out int tick)) parts.Add("턴마다 최대 HP " + Num(tick) + "% " + (def.IsBad ? "피해" : "회복"));
+            if (def.Params.TryGetValue("agiDelta", out int agi)) parts.Add("민첩 " + (agi < 0 ? "−" + Num(-agi) : "+" + Num(agi)));
+            if (def.Params.TryGetValue("costPct", out int cost)) parts.Add("행동 비용 ×" + Ratio(cost));
+            if (def.Params.TryGetValue("atkPct", out int atk)) parts.Add("공격 ×" + Ratio(atk));
+            if (def.Params.TryGetValue("defPct", out int dfn)) parts.Add("방어 ×" + Ratio(dfn));
+            if (def.Params.TryGetValue("immuneTurns", out int imm)) parts.Add("풀린 뒤 면역 " + Num(imm) + "턴");
+            return parts.Count == 0 ? null : string.Join(" · ", parts);
+        }
+
+        private static string Ratio(int pct) => (pct / 100f).ToString("0.##", CultureInfo.InvariantCulture);
 
         /// <summary>The time as the HUD pixel number (P-52): "12.5".</summary>
         public static string TimeNumber(World w) => w.Now.ToString();

@@ -19,14 +19,15 @@
     "fix round 1 (13edd2d): H-1 P-28 boss bar at hit moment / 0/m until defeat clip end, cut next frame (impl 068); H-2 F4 no target = reject line + sfx_reject, Runtime only (impl 068, F-028 AC-21 g); M-1 P-22 AC-09a timing pinned + Scheduled null; L-1 watch item; L-2 Squash mapping; L-3 tail rule definitions; L-4 AC-22 rejected command keeps resume slot",
     "review round 2: CHANGES_REQUESTED — H-1,H-2,M-1,L-1,L-3,L-4 resolved; R2-1 (L-2 partial: P-15 AC-05 (2) reference idle frame vs shipped live idle during faint), R2-2 P-28 first-appearance value, R2-3 AC-21 (g) resume slot, R2-4 §16.7 cell nit",
     "fix round 2 (last): R2-1 P-15 AC-05 reference = idle frame shown on that same frame (shipped behaviour, idle keeps animating); R2-2 P-28 played-HP value; R2-3 AC-21(g) resume-tag step; R2-4 §16.7 cell; M-1 nit AI=쫓음",
-    "fix round 2: R2-1 P-15 live idle frame reference, R2-2 P-28 mid-step bar value, R2-3 F-028 AC-21 g3 resume tag kept, R2-4 CONTENT F4 row cell, M-1 nit AI=쫓음"
+    "fix round 2: R2-1 P-15 live idle frame reference, R2-2 P-28 mid-step bar value, R2-3 F-028 AC-21 g3 resume tag kept, R2-4 CONTENT F4 row cell, M-1 nit AI=쫓음",
+    "review round 3: APPROVED_WITH_WARNINGS — R2-1..R2-4, M-1 nit resolved; W3-1 AC-21(g) '두 경우' preamble wording, W3-2 nit"
   ],
   "priority": "medium",
   "result": {
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 2,
-  "status": "REVIEW",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-074",
   "title": "기획 정리 3: 연출 개편(057~073) 리뷰 후속 기획 결정 반영",
   "verification": [

@@ -1,6 +1,48 @@
 # Review: SPIRITDEPTHS-074 (design tidy 3 — follow-ups from the 057–073 reviews)
 
 - Reviewer: code-reviewer
+- **Round 3 (re-review after fix round 2)**: fix diff `git diff 5c5eec2 HEAD` (113c1f0, 68bfbb4)
+- **RESULT (round 3): APPROVED_WITH_WARNINGS**
+
+## Round 3 — checks run
+| Command | Result |
+|---|---|
+| `check_scope.py SpiritDepths SPIRITDEPTHS-074` | OK (the diff touches only CONTENT_SPECS, FEATURE_SPECS, PRESENTATION_SPECS and the task file) |
+| `verify_core.sh SpiritDepths` | PASS (3514/3514; doc-only change) |
+| `check_meta.py Games/SpiritDepths/Unity` | OK |
+
+## Round 3 — status of the round-2 findings
+I checked each item myself against the fix diff and the shipped code, and I agree with all of the independent checker's verdicts.
+
+| ID | Status | Evidence |
+|---|---|---|
+| R2-1 | resolved | P-15 AC-05 (2) (PRESENTATION:522) and §14.1 #40 (:1961) now take as reference the idle frame shown on the measured frame (0.15 s and 0.25 s), squashed with the same h, and compare pixel by pixel. They say the idle keeps animating during the faint. This matches the shipped code. `BoardView.Tick` advances `IdleTime` and `Frame` for every actor, including fainting ones, before `ApplyActorSprite` (BoardView.cs:278–294). `ApplyActorSprite` draws `_sprites.Get(BaseKey(a), a.Frame)` and passes it through `DecorateSprite` (BoardView.cs:812, 822). `DecorateSprite` squashes it when there is no faint clip (BoardView.Effects.cs:353–357). A test can read the frame through `BoardView.IdleFrame(id)` (BoardView.cs:219). Check (1) is unchanged and still sound. |
+| R2-2 | resolved | P-28 "보이는 값" (:862) splits the cases. Floor arrival and continue/load show the rule-state HP. A bar that appears during playback shows the step-start HP plus the boss's HpChanged played so far. `HpChangedEvent` carries `Delta` and `HpAfter` (Core/Events/CombatEvents.cs:65–83), so this can be computed. It agrees with "changes on the same frame as P-14", the defeat/FinishAll/run-ending bullets, P-22 AC-08 (a), §14.1 #32 and the §14.2 075 line. No stale "first appearance = rule state" text remains. |
+| R2-3 | resolved | F-028 AC-21 (g3) uses the AC-22 setup: condition-1 stop, tag shown, frostcap removed, F4. Expected: the reject line, one `sfx_reject`, 0 commands, and the tag still shown. F4 is Runtime-only with no Core command (068), so `ResumeSlot` is untouched: it clears only in `OnResult`/`OnIssued` paths or `Clear()` (ResumeSlot.cs:39–64). It agrees with §14.1 #42. Shipped `InputRouter.cs:670–676` is silent when there is no last target, which is the known gap for 068 to close, not a doc defect. |
+| R2-4 | resolved | The CONTENT §16.7 F4 문구 cell is exactly "노릴 대상이 없다." (CONTENT:876) and equals `Texts.Reject(NoTarget)` (Core/Session/Texts.cs:38). The notes moved to the 거부 사유 cell, and the table keeps 2 columns. |
+| M-1 nit | resolved | P-22 AC-09 (a) says "`AI=쫓음` 야생 하나". |
+
+The diff introduces no new contradiction. The cross-references (F-024, F-028 AC-21/AC-22, CONTENT §16.7, PRESENTATION P-15/P-22/P-28 and §14.1 #32/#40/#42) agree. The resolved round-1 items (H-1, H-2, M-1, L-1, L-3, L-4) are not regressed.
+
+## Round 3 — warnings (not blocking; fix at the next doc touch)
+
+### W3-1 (low): the F-028 AC-21 (g) preamble still says "두 경우" although there are now three sub-cases
+- **Where:** FEATURE_SPECS.md F-028 AC-21 (g). There are two spots: the preamble ("두 경우 모두 동료 흙강아지 (2,2)를 더하고 … `World.Now`와 `World.Log` 줄 수를 적어 둔다") and the closing sentence ("두 경우 모두 이어서 Space(`Wait`)를 내면 …"). The closing sentence now sits before (g3).
+- **Problem:** (g3) names its own setup (the AC-22 setup, with no companion), so the intended reading is clear. A literal reader could still apply the preamble to (g3) and put a companion at (2,2), which is on the hero's travel row y = 2.
+- **Impact:** Minor. A test author could add a companion that the AC does not need. Swapping with an ally would probably still let the travel happen, but that adds noise.
+- **Fix:** Write "(g1)·(g2) 모두" in both spots. Optionally add `World.Now`/`World.Log` unchanged to (g3), although (g1)/(g2) already cover it.
+
+### W3-2 (nit): two parentheticals side by side in P-15 AC-05
+- **Where:** PRESENTATION_SPECS.md:522, "…(SPIRITDEPTHS-074 2회차 R2-1)(원래 그림 위아래의 …)".
+- **Fix:** Merge them, or move the history tag to the end of the sentence. This is wording only.
+
+## Open for implementation (not 074 defects)
+- 068 implements P-28 played-HP (BossBarLayer) and F4 Runtime-only NoTarget (InputRouter/NoticeBoard). Shipped code still follows the old behaviour until then, as recorded in the docs as a 074 design change.
+
+---
+
+
+- Reviewer: code-reviewer
 - **Round 2 (re-review after fix round 1)**: fix diff `git diff 84c5894 HEAD` (13edd2d, 76572a9)
 - Shipped code compared against: this branch's `Unity/Assets/Game` (same as main for the files involved: SpriteBank, BoardView, InputRouter, BossBarLayer, MusicDirector, AudioDataTests, Texts)
 - **RESULT (round 2): CHANGES_REQUESTED**

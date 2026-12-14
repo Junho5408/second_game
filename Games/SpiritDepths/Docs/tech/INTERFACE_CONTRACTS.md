@@ -3784,7 +3784,7 @@ public static class Synth          // 더함 — 같은 입력이면 같은 샘�
 > 시간은 모두 **연출 초**: `GameApp.ProcessFrame(frame, dt)`의 dt만 더한 값(`Time.*`를 읽지 않음 — CODING_CONVENTION §3). 그래서 PlayMode 시험이 dt로 모든 연출 시간을 정확히 조절한다. 허용 오차는 PRESENTATION §0.1(±1/60초).
 > **1회차 수정(리뷰 057 R-1~R-23·W-1~W-10, 071 최종 반영)**: 기획 문서가 출처다. 이 절이 FEATURE·GAME_RULES·CONTENT·PRESENTATION과 다르면 이 절이 틀린 것이다 — 구현자는 멈추고 보고한다.
 > **계약 동기화 13(SPIRITDEPTHS-075)**: 058~063·072·073 구현과 리뷰의 "계약 갱신 필요", 074 기획 정리(PRESENTATION §14.1 30~42·§14.2 "075" 줄)를 옮겼다. 모든 멤버 이름은 본선 코드와 대조했다. 표시: **[본선]** = 지금 코드가 그렇게 한다, **[068 예정]** = 074 기획 변경으로 계약이 정해졌고 068이 구현한다(본선 코드는 아직 옛 동작 — 아래 각 항목에 옛 동작을 적음). 계약 밖이던 공개 멤버의 목록은 IC-21n.
-> **시간 배율의 예외(리뷰 062 W-10, contract-12)**: `FxSettings.TimeScale`(시험 전용)은 `EventPlayer.Tick`과 무대 시계(`TransitionDirector.Advance(dt × TimeScale)`, 프레임 2단계)·`AppServices.FxTime`에 곱한다. `Fader`·`Flash`·`Banner`의 `Tick`은 프레임 dt 그대로다 — 그래서 TimeScale ≠ 1이면 카드의 검은 프레임과 페이더 곡선이 어긋난다. TimeScale은 시험에서만 1이 아니므로 그대로 둔다(시험이 필요하면 그때 페이더도 배율을 받게 하는 계약 작업).
+> **시간 배율의 예외(리뷰 062 W-10, contract-12)**: `FxSettings.TimeScale`(시험 전용)은 `EventPlayer.Tick`과 무대 시계(`TransitionDirector.Advance(dt × TimeScale)`, 프레임 2단계)·`AppServices.FxTime`에 곱한다. `Fader`·`Flash`·`Banner`·`Board`·`Sound`의 `Tick`은 프레임 dt 그대로다(보드의 대기·달리기 시계와 소리 논리 시계도) — 그래서 TimeScale ≠ 1이면 카드의 검은 프레임과 페이더 곡선이 어긋난다. TimeScale은 시험에서만 1이 아니므로 그대로 둔다(시험이 필요하면 그때 페이더도 배율을 받게 하는 계약 작업).
 
 ### IC-21a IC-18에서 대체되는 것 (계약 동기화 12)
 

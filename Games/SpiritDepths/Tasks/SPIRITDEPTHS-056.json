@@ -15,12 +15,15 @@
   ],
   "notes": [
     "PRESENTATION_SPECS.md 작성: P-01~P-66(WP1~WP6b, QW 표시), §9 효과음(49개 Core 이벤트 전부 + 카탈로그 81개 id), §10 음악 8곡, §11 오리지널 그림 방향·콘텐츠 목록, 부록 A 94개 항목 대응, §14.2 다른 문서 영향",
-    "정정: 효과음 카탈로그 id는 78개"
+    "정정: 효과음 카탈로그 id는 78개",
+    "review: CHANGES_REQUESTED — 6 high (defeat/victory skip, P-57 tags, 055 text slots, title tip, busy delay, eave geometry), 16 medium; see Reports/review/SPIRITDEPTHS-056.md"
   ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "review": "fail"
+  },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-056",
   "title": "느낌 개편 기획 B: 연출 명세서 PRESENTATION_SPECS.md",
   "verification": [

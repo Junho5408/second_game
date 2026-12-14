@@ -19,11 +19,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/ArtDataTests.cs"
   ],
-  "notes": [],
+  "notes": [
+    "WP3 presentation: TransitionDirector (P-20 cards, P-21 pan, P-23 defeat, P-25 victory, P-27 toast), Banner/BossBanners/BossMoments (P-22/P-24/P-12 boss flashes), BossBar P-28, MusicDirector + 2-source SoundBoard (P-26, DS-34 playlists, Prewarm/LateRenders), VictoryScreen. Harness PlayMode stand-in 493 pass / 0 fail (also with 061 audio and 063 art); verify_core 3504 pass. Unity CI not yet run."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-062",
   "title": "연출 WP3: 층 이동 전환 화면·도착 팬·사망/보스/승리 배너·음악 페이드·타이틀 음악",
   "verification": [

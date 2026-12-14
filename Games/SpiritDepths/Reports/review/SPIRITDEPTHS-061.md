@@ -1,88 +1,62 @@
 # Review — SPIRITDEPTHS-061 (사운드 콘텐츠: 효과음 카탈로그·타이틀·지역 곡·보스·징글)
 
 - Reviewer: code-reviewer
-- Branch: worktree-agent-a0f8ff193a58ec80d, base 0e98103 (diff 0e98103..HEAD; 061 commit 4158839)
-- Reviewed files: `Unity/Assets/Game/Audio/Resources/Audio/sfx.json`, `music.json`, `Audio/README.md`
-  (Tests/EditMode/Core/MediaData/AudioDataTests.cs belongs to SPIRITDEPTHS-072 and is reviewed separately)
+- Branch: worktree-agent-a0f8ff193a58ec80d, base 0e98103
+- Round 2 (re-review): fix commit 9d1d313 (+ 491bde1 task file). Diff checked: db595d3..HEAD -- Audio/
+- Reviewed files: `Unity/Assets/Game/Audio/Resources/Audio/sfx.json`, `Audio/README.md` (music.json unchanged since round 1)
 
-## RESULT: CHANGES_REQUESTED
+## RESULT: APPROVED_WITH_WARNINGS
 
-One sound in the catalogue (`sfx_alarm`) breaks the §9.3 table row and the §9.3 "no short beeps, decaying tail" rule.
-The task description repeats that rule ("longer decaying sounds (not beepy)"). Only 061 owns `Audio/`, so no later
-task would fix it. The fix is a small data change. Everything else in the data meets the spec (details below).
+Both data findings from round 1 are fixed. The fix only touches `sfx_alarm`, `sfx_status_bad` and two README lines,
+and it adds no regressions. The leftovers are a test-coverage gap and an orchestration note, both outside 061's
+file_scope (`Audio/`). They are warnings below.
 
-## Verification run
+## History
+- Round 1 (db595d3): CHANGES_REQUESTED. F-1 (required) `sfx_alarm` matched neither reading of the §9.3 row and had no
+  decaying tail. F-2 (recommended) `sfx_status_bad` had a weak tail. F-3 (orchestration): P-66 AC-03 / 061 AC-3
+  had no PlayMode test, so it was handed to 062.
+- Round 2 (this report): APPROVED_WITH_WARNINGS.
+
+## Verification run (round 2)
 
 | Command | Result |
 |---|---|
 | `python3 studio/scripts/check_scope.py SpiritDepths SPIRITDEPTHS-061` | OK |
-| `bash studio/scripts/verify_core.sh SpiritDepths` | PASS: 3513 passed / 0 failed (includes the 072 AudioDataTests and MediaValidatorTests DS31_MediaValidatorReportsNoErrors) |
-| `python3 studio/scripts/check_meta.py Games/SpiritDepths/Unity` | OK (no new files; the existing sfx.json/music.json/README.md .meta are unchanged) |
-| Table comparison script (§9.3 rows vs sfx.json) | 78/78 ids, same order as the table, no extras (sfx_move/sfx_item removed). Length (latest layer end + echo delay×taps), pitch range and volume match every row exactly. Exceptions are by design: hurt_warn/critical volume "계산" → 1.0, faint pitch boss 0.70 (Runtime cue pitch) |
-| Core probe (AudioLibrary.Parse + Synth.Render/RenderLoop, two renders each) | All 78 sounds and 8 tracks parse and are deterministic (equal renders). No clipping (peaks 0.14–0.53). Track renders take 49–262 ms |
-| UTF-8 BOM check | sfx.json and music.json have no BOM; `file` reports plain JSON text |
-| Runtime-requested ids (grep of `"sfx_*"`/`"bgm_*"` literals in Scripts/ and Core/) | Every requested id exists. `"sfx_cast_" + ElementId` → fire/water/ice/earth/electric exist; `plain` only occurs on the melee move `bump`, which plays `sfx_swing`. Only the legacy fallback targets `sfx_move`/`sfx_item` are missing, which is correct (DS-34 allows removing them once the catalogue is complete) |
+| `bash studio/scripts/verify_core.sh SpiritDepths` | PASS: 3513 passed / 0 failed (includes 072's AudioDataTests P38_EverySoundHasADecayingTail and DS31_MediaValidatorReportsNoErrors) |
+| `python3 studio/scripts/check_meta.py Games/SpiritDepths/Unity` | OK (no new files) |
+| `git diff db595d3 HEAD -- Games/SpiritDepths/Unity/Assets/Game/Audio/` | Only sfx_alarm, sfx_status_bad and 2 README lines changed |
 
-## What meets the spec
+## Round-1 items
 
-- **AC-1 / P-38 AC-04 / DS-34**: all 78 `SfxCatalogue` ids are present and MediaValidator reports nothing. The longest sound is 3.00 s (`sfx_boss_slain`), within the 3.5 s limit.
-- **AC-2 / P-66 AC-01 / AC-02**: 8 tracks. `bgm_title` 84 bpm 85.7 s; moss_a/b 90 bpm 74.7 s; kiln_a/b 98 bpm 68.6 s; `bgm_boss` 140 bpm 54.9 s;
-  `bgm_boss_finale` 150 bpm 51.2 s (bgm_boss material +2 semitones, E→F#); `bgm_victory` 76 bpm 25.3 s. Every length is inside its table range.
-  Volumes are 0.40–0.42 (the mix rule allows 0.35–0.45). Playlists `bgm_moss` = [moss_a, moss_b] and `bgm_kiln` = [kiln_a, kiln_b], and the old `bgm_moss`/`bgm_kiln` tracks are deleted (DS-34).
-- **Voices and character**: title has a vibrato triangle melody, sine pads, a noise shaker and a high sine music box. Its melody uses only C-major-pentatonic pitches (A C D E G) in A-B-A-C form, and the full motif opens it.
-  moss uses a plucked triangle, sine drops and a sine pad in A dorian; moss_b starts in E aeolian and quotes the motif in its B section (bar 13).
-  kiln uses a sine bell with an inharmonic partial (D4 + G#5 ≈ ×2.83), a noise hammer and a square bass in D minor; kiln_b has a minor motif fragment (bars 5–6) and a short F major passage.
-  No melody uses the UI click's square timbre; square appears only in the basses.
-- **Motif**: `bgm_victory` and `sfx_boss_slain` close the motif's last D5 with C5. `sfx_run_lost` plays it in C minor (E♭, A♭).
-- `sfx_ui_soft` is derived from `sfx_ui_click` as specified: 1440 Hz (×1.2) and volume 0.25 (≈0.35×0.7).
-  `sfx_evolve` has its bell chord at 0.90 s.
-- Originality: the data is recipes only (no binaries or external sound files). The melodies are original apart from the spec's own motif. Nothing was copied from SPD.
-- Loading in Unity: the files load through the same Core loader (`AudioLibrary.Parse`) that `SoundBoard.FromResources` uses, the Resources path is unchanged, and the .meta files are intact.
+| Item | Status | Evidence |
+|---|---|---|
+| F-1 `sfx_alarm` rhythm + decaying tail (required) | Resolved | Reading (a), per the Orchestrator ruling. 4 tones of 0.25 s (B5→F#5 ×2), triangle + square layers. Each tone glides down and decays (τ 0.16 / 0.1); the last tone fades (τ 0.07, release 0.12). The last layer ends at 1.00 s and there is no echo, so the length is 1.00 s. Volume 0.50, no `pitch`. Checker render: last-10 % ratio 0.708 → 0.100. With the old data, P38_EverySoundHasADecayingTail fails, so this fix is guarded by a test. The README records reading (a). |
+| F-2 `sfx_status_bad` tail (recommended) | Resolved | Segments are now 0.07 s ×5 (ends at 0.35 s), with decay 0.04 on the last segment and echo {0.05, 1 tap, 0.3}. Length 0.35 + 0.05 = 0.40 s; volume 0.38 and pitch 0.95–1.05 are unchanged. Checker render: last 20 % went from 0.887 to 0.251 of the peak. |
+| Re-run verify_core / check_scope | Done | See the table above. |
+| F-3 PlayMode loading test (orchestration) | Open, outside 061's scope | See W-2. |
 
-## Findings
+## Checker findings
 
-### F-1 (medium, required) sfx_alarm: rhythm does not match the row, and there is no decaying tail
-- Location: `Unity/Assets/Game/Audio/Resources/Audio/sfx.json:277-293`
-- Problem: the sound is 8 back-to-back tones of 0.125 s (B5/F#5 ×4, triangle + square). Seven of them have no decay and only a 0.01 s release, so they are flat beeps.
-  Only the last tone has decay (τ 0.08). In the Core render, the last fifth of the sound peaks at 1.00 of the overall peak. That is the worst of all 78 sounds; the median is far lower.
-  §9.3 (PRESENTATION_SPECS.md, introduction to the table) says "짧은 삑 소리가 아니라 감쇠 꼬리". The row says "두 음 번갈아 '삐용' 4 Hz, 2번 / 1.00초".
-  If 4 Hz is the tone-switch rate, that means 0.25 s tones and 2 삐용 cycles fill 1.0 s. If 4 Hz is the 삐용 rate, that means 2 pairs (0.5 s) followed by a fading tail.
-  The data plays 4 pairs of 0.125 s tones, which matches neither reading.
-- Impact: the alarm trap sound is the most beep-like sound in the game and does not match its spec row. No later task owns `Audio/`.
-- Fix: choose one of the two readings. (a) Two cycles of 0.25 s tones (B5 0.25, F#5 0.25 ×2), each tone with an exponential decay (for example τ 0.12–0.2), and a longer decay/release on the last tone.
-  (b) 2 pairs at 4 Hz in 0–0.5 s, then a fading tail in 0.5–1.0 s (a long decay on the last tone or `echo` {delay ≈0.12, taps 2, feedback ≈0.35}).
-  Keep the length at exactly 1.00 s (layer end + delay×taps), the volume at 0.50 and the pitch at "—".
-  The last fifth should end clearly below the peak. Record the chosen reading in README.md.
-  (072's AudioDataTests does not pin the alarm layers; the §9.3 columns stay the same, so the tests will still pass.)
+- **X-1 (low): confirmed, kept as W-1.** The data fix for F-2 is real, but no test pins it. The old `sfx_status_bad`
+  already had a last-layer decay of 0.05 and a last-10 % ratio of 0.347, so it passed both checks in
+  P38_EverySoundHasADecayingTail (limit 0.5). This is not a 061 data defect, and 061 cannot edit Tests/.
 
-### F-2 (low, recommended) sfx_status_bad: very short tail
-- Location: `sfx.json:145-151`
-- Problem: 5 flat triangle segments of 0.08 s. Only the last has decay (τ 0.05). The last fifth is still at 0.89 of the peak; the level drops only in the last ~60 ms (last 10 ms 0.046).
-  It does technically decay, so this is a weak tail rather than a rule break.
-- Fix (in the same pass as F-1): give the last segment a longer decay/release (τ ≈0.1), or give the whole sound a short echo (delay 0.06–0.08, taps 1–2). Keep the length at 0.40 s.
+## Warnings
 
-### F-3 (medium, orchestration, not a 061 data defect) AC-3 "tracks load in PlayMode tests" / P-66 AC-03 has no test
-- Location: task 061 acceptance_criteria[2]; PRESENTATION_SPECS P-66 AC-03; `Unity/Assets/Game/Tests/PlayMode/` (no test); SPIRITDEPTHS-062.json (not listed in its ACs)
-- Problem: no PlayMode test turns the shipped sfx.json/music.json (via `SoundBoard.FromResources`) into AudioClips.
-  Existing PlayMode sound tests inject inline recipes. There is also a warning path. With the shipped data, `GameApp` calls `PlayMusic("bgm_moss")`, which is now a playlist. Before 062 that fails `TryGetTrack` and logs the warning "[SoundBoard] sound 'bgm_moss' unavailable (no data) — silent", which AC-03 forbids.
-  This is a known cross-task dependency: region music is silent until 062.
-  DECISIONS.md hands the test to 062, but 062's ACs do not name it.
-- Impact: a green `unity-playmode` run cannot settle 061 AC-3. The Core side is mostly covered (AudioDataTests renders every track with the same Synth that `SoundBoard.Clip` uses), but Resources loading and AudioClip.Create/SetData are unverified.
-- Correction (Orchestrator): add an explicit AC to 062 (which owns Tests/PlayMode/) or to a qa task that depends on 062. The test builds `SoundBoard.FromResources`, prewarms or plays every `MediaValidator.MusicPlan` id plus `bgm_boss` and the `bgm_moss`/`bgm_kiln` playlists, and asserts each clip exists with samples = round(bars×beats×60/bpm × 22050). It also plays every `SfxCatalogue` id and checks that OneShots increases, then ends with `LogAssert.NoUnexpectedReceived()`.
-  Do not settle 061 COMPLETED on `unity-playmode` alone until that test has run green.
-  061's file_scope (Audio/) cannot add the test, so this does not count against 061's retries.
+### W-1 (low) The `sfx_status_bad` tail has no regression test
+- Location: `Unity/Assets/Game/Tests/EditMode/Core/MediaData/AudioDataTests.cs` P38_EverySoundHasADecayingTail (owned by 072); data at `sfx.json:145-151`.
+- Problem: the last-10 % check (≤ 0.5 × peak) does not catch the old "last fifth at 0.89 of peak" shape.
+- Impact: the weak tail could come back without any test failing.
+- Correction (Orchestrator → 072 or a qa task, not a 061 retry; optional): add a check that the peak of the last 20 % is ≤ 0.5 × the overall peak, at least for `sfx_status_bad` (old 0.887, new 0.251). Otherwise accept as is.
 
-### Pre-review findings: what I kept or changed
-- contract-1 (medium) and tests-unity-1 (high): the same gap, merged into F-3. I rated it medium, not high. It is a missing test owned by another task (062), not a defect in 061's data, and the Core-side synthesis of every track is already tested.
-- correctness-1 (medium): kept as F-1. I confirmed it from the data and my own probe run.
+### W-2 (medium, orchestration) 061 AC-3 "tracks load in PlayMode tests" still depends on a 062 test
+- Location: 061 acceptance_criteria[2]; PRESENTATION_SPECS §10 P-66 AC-03 ([WP3 재생]); `Tasks/SPIRITDEPTHS-062.json` (ASSIGNED).
+- Problem: 062's ACs cover this test only through "Every WP3 P-xx acceptance criterion implemented with a test", because P-66 is tagged WP3. They do not name the shipped-data loading test from round-1 F-3: `SoundBoard.FromResources`, every MusicPlan id + `bgm_boss` + the `bgm_moss`/`bgm_kiln` playlists, every SfxCatalogue id, and `LogAssert.NoUnexpectedReceived`.
+- Impact: a green `unity-playmode` run before 062 lands does not prove 061 AC-3. Region music is also silent until 062 adds playlist playback.
+- Correction (Orchestrator): when settling 061's AWAITING_UNITY, use a `unity` run whose head contains 062's P-66 AC-03 test. If 062's reviewer does not find that test, add it as an explicit AC.
 
 ## 계약 갱신 필요
 - No new public API (data only).
-- Documentation clarification (architect, DS-34): the table's "계산" volume rows (`sfx_hurt_warn`, `sfx_hurt_critical`) use recipe `volume` 1.0, so gain = cue.VolumeScale (P-12 formula) × (SfxVolume/100)².
-  The data and README.md follow this convention, but DS-34 does not state it.
+- Documentation clarification (architect, DS-34): the table's "계산" volume rows (`sfx_hurt_warn`, `sfx_hurt_critical`) use recipe `volume` 1.0, so gain = cue.VolumeScale (P-12 formula) × (SfxVolume/100)². The data and README.md follow this convention, but DS-34 does not state it.
 - `sfx_faint`: the recipe `pitch` is the 16-species range 0.95–1.10. The boss's 0.70 must come from the Runtime fixed `SfxCue.Pitch` (064 SfxTable); the IC-21f/§9.2 boss faint row should say so.
-
-## Required before re-review
-1. F-1: rework `sfx_alarm` to fit one reading of the row and add a decaying tail (1.00 s, volume 0.50, no pitch).
-2. (Recommended) F-2: lengthen the `sfx_status_bad` tail.
-3. Re-run `verify_core.sh` (3513/0 expected) and `check_scope.py`.
+- New (round 2): the README now defines the tail rule as "last 10 % peak ≤ 0.5 × overall peak" and fixes the `sfx_alarm` reading (a). §9.3 / DS-34 could adopt both wordings so that the spec and the 072 test agree.

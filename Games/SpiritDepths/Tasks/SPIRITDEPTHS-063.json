@@ -20,14 +20,15 @@
     "Orchestrator: to REVIEW. The only verify_core failure (ArtDataTests.DS31_NoSpriteOutsideTheRequiredList rejecting set ids) is fixed by SPIRITDEPTHS-062 commit b181b87, which merges to main before 063; PlayMode clip-less test fallout and the P-02 hop rule are also in 062.",
     "review CHANGES_REQUESTED: F1 frontal non-boss species vs P-17 side view (redraw or recorded exception + README), F2 staticfluff_cast f1 == idle0, F3 run f1 clips top row; low F4-F6. See Reports/review/SPIRITDEPTHS-063.md",
     "fix round 1: F1 option (a) — redraw the 8 frontal species as right-facing 3/4 side views (P-05/P-17), F2 staticfluff cast release, F3 run hop by tucking feet (no top cut), F4 feet on row 15, F5 moundmother faint colour, F6 dust near feet. Out-of-scope test follow-ups → new task 073 after merge.",
-    "Fix round 1 done (F1-F6). verify_core with b181b87 ArtDataTests in a scratch worktree: PASS 3504/3504."
+    "Fix round 1 done (F1-F6). verify_core with b181b87 ArtDataTests in a scratch worktree: PASS 3504/3504.",
+    "re-review APPROVED_WITH_WARNINGS: F1-F6 resolved; W-1 AC2 CI coverage via 073(5). See Reports/review/SPIRITDEPTHS-063.md"
   ],
   "priority": "medium",
   "result": {
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-063",
   "title": "아트 콘텐츠 A: 정령 애니메이션 세트(대기·달리기·공격·시전·기절)와 그림자",
   "verification": [

@@ -24,6 +24,12 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>062 (P-25 AC-05): the victory screen of a won run (end state).</summary>
         public const string Victory = "victory";
 
+        /// <summary>062 (P-20 AC-07, PRESENTATION §0.4): the normal floor card 2 → 3, 0.80 s after the fade-out start, and the new-run
+        /// region story card of a new profile (floor 1), 2.00 s after the fade-out start (box and hint up). Both keep the stage
+        /// (<see cref="ShotPose.KeepsStage"/>: the tour neither settles the fader nor finishes the playback, and holds the clock while it
+        /// waits for the shot).</summary>
+        public const string CardFloor = "card_floor", CardStory = "card_story";
+
         /// <summary>Seed of the fixed scenes.</summary>
         public const uint Seed = 1;
 
@@ -34,6 +40,8 @@ namespace SpiritDepths.Runtime.UI
             s.ShotPoses.Add(new ShotPose(Game, PrepareGame));
             s.ShotPoses.Add(new ShotPose(Result, PrepareResult));
             s.ShotPoses.Add(new ShotPose(Victory, PrepareVictory));
+            s.ShotPoses.Add(new ShotPose(CardFloor, app => PrepareCard(app, 2, 0.80f)) { KeepsStage = true });
+            s.ShotPoses.Add(new ShotPose(CardStory, PrepareStory) { KeepsStage = true });
         }
 
         /// <summary>Game scene: generated floor 1 of seed 1 with the first starter (no content → nothing).</summary>
@@ -71,6 +79,41 @@ namespace SpiritDepths.Runtime.UI
             session.Submit(Command.Move(SpiritDepths.Core.Util.Dir.N));
             if (!session.World.Run.Ended) return;
             app.AttachHost(GameHost.Attach(session, new MemorySaveStore()));
+        }
+
+        /// <summary>The story card: a new run (seed <see cref="Seed"/>, first starter) on a new memory profile (no story seen), the
+        /// title's "출발" entry card (<see cref="TransitionDirector.BeginNewRun"/>), then 1/60 s frames to 2.00 s. No content → nothing.</summary>
+        private static void PrepareStory(GameApp app)
+        {
+            ContentDb db = app.Services.Content;
+            TransitionDirector d = app.Services.Transitions;
+            if (db == null || db.Starters.Count == 0 || d == null) return;
+            GameSession session = ScenarioBuilder.FromNewRun(db, Seed, db.Starters[0].Id).Build();
+            app.AttachHost(GameHost.Attach(session, new MemorySaveStore()));
+            for (int i = 0; i < SettleFrames && app.Services.Fader != null && app.Services.Fader.Busy; i++) app.ProcessFrame(InputFrame.None, 1f / 60f);
+            if (!d.BeginNewRun(null)) return;
+            for (int i = 0; i < 600 && d.CardActive && d.CardTime + 1e-4f < 2.00f; i++) app.ProcessFrame(InputFrame.None, 1f / 60f);
+        }
+
+        /// <summary>Frames (1/60 s) the story scene waits for the attach's screen fade.</summary>
+        private const int SettleFrames = 180;
+
+        /// <summary>A floor card at <paramref name="seconds"/>: stairs under a Lv 12 화롯다람쥐 on floor <paramref name="floor"/>, Enter (the
+        /// router's Descend), then 1/60 s frames. No content → nothing.</summary>
+        private static void PrepareCard(GameApp app, int floor, float seconds)
+        {
+            ContentDb db = app.Services.Content;
+            if (db == null) return;
+            var b = new ScenarioBuilder(db);
+            b.RoomKnown(7, 5).Floor(floor);
+            b.Seed(Seed);
+            b.Stairs(3, 2);
+            b.Hero("hearthtail", 12, 3, 2);
+            app.AttachHost(GameHost.Attach(b.Build(), new MemorySaveStore()));
+            app.ProcessFrame(InputFrame.Key(GameKey.Enter), 0f);
+            TransitionDirector d = app.Services.Transitions;
+            for (int i = 0; i < 120 && d != null && !d.CardActive; i++) app.ProcessFrame(InputFrame.None, 1f / 60f);
+            for (int i = 0; i < 600 && d != null && d.CardActive && d.CardTime + 1e-4f < seconds; i++) app.ProcessFrame(InputFrame.None, 1f / 60f);
         }
 
         /// <summary>The F-001 AC-11 set-up: 7×5 known room, 퐁당이 Lv 1 HP 1 with burn 3 at (3,3), seed <see cref="Seed"/>; waits until

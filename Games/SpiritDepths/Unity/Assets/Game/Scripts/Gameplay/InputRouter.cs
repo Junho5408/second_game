@@ -224,6 +224,14 @@ namespace SpiritDepths.Runtime.Gameplay
                 Walker.Stop();
                 return PressUse.Consumed;
             }
+            // 062 (P-22 AC-06 b, F-029 AC-07): a pending choice whose window a boss banner still holds shut — a game key is dropped
+            // (not executed, not buffered); the window opens the frame after the banner (WindowContext.ChoiceAllowed).
+            if (ChoiceHeldByBanner(session))
+            {
+                Walker.Stop();
+                DropIfAny(BufferDrop.ChoiceWindow);
+                return PressUse.Consumed;
+            }
             if (NonDirectionPress(frame, keys)) Walker.Stop();
             Walker.Update(frame, keys, HoldToWalk, dt);
             RawInput? raw = CommandInput(_clickToWindowsOnly ? frame.WithoutLeftRelease() : frame, keys);
@@ -238,8 +246,8 @@ namespace SpiritDepths.Runtime.Gameplay
 
         /// <summary>
         /// HUD command buttons, tags and tests (IC-21d): the same checks in the same order as step 3 — ① UiBlocked or RunEndLocked →
-        /// dropped (false); ② automatic action phase → only stops it (false); ③ not accepting game input / not on the game screen →
-        /// false; ④ the NextTarget action (danger tag) → <see cref="NextTargetNow"/> at once, never buffered (true — 3h, review 057 N-2);
+        /// dropped (false); ② automatic action phase → only stops it (false); ③ not accepting game input / not on the game screen / a
+        /// choice a boss banner holds shut (062) → false; ④ the NextTarget action (danger tag) → <see cref="NextTargetNow"/> at once, never buffered (true — 3h, review 057 N-2);
         /// ⑤ input ready → executed (true), else buffered (false). It stops hold-walk (not a direction key).
         /// </summary>
         public bool SubmitRaw(RawInput input)
@@ -252,7 +260,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 StopAutoIfActive();
                 return false;
             }
-            if (!OnGameScreen || !InputMapper.AcceptsGameInput(session.State)) return false;
+            if (!OnGameScreen || !InputMapper.AcceptsGameInput(session.State) || ChoiceHeldByBanner(session)) return false;
             if (input.Kind == RawKind.Action && input.Action == KeyAction.NextTarget)
             {
                 NextTargetNow(session.World);
@@ -578,6 +586,11 @@ namespace SpiritDepths.Runtime.Gameplay
             }
             return false;
         }
+
+        /// <summary>062: the run waits for a learn / item choice and a boss banner keeps its window shut (<c>Banner.HoldsChoice</c>).</summary>
+        private bool ChoiceHeldByBanner(GameSession session) =>
+            session != null && (session.State == SessionState.AwaitingLearnChoice || session.State == SessionState.AwaitingItemChoice) &&
+            _s.Banner != null && _s.Banner.HoldsChoice;
 
         private void OpenWindowPath(WindowId id, object arg)
         {

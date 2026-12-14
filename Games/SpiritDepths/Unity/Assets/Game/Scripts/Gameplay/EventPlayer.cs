@@ -194,6 +194,10 @@ namespace SpiritDepths.Runtime.Gameplay
 
         // ------------------------------------------------------------------ clips
 
+        /// <summary>062: a clip ends when the frame time reaches its length within this tolerance — summed 0.01 s frames (float) must end
+        /// a 0.40 s clip on the 40th frame, not the 41st (P-24 AC-05: phase clip at 0.40, step end at 1.00).</summary>
+        private const float ClipEndTolerance = 1e-5f;
+
         private void Advance(float left)
         {
             int guard = 0;
@@ -210,9 +214,9 @@ namespace SpiritDepths.Runtime.Gameplay
                     continue;
                 }
                 float need = _clipLength - _clipTime;
-                if (left >= need)
+                if (left + ClipEndTolerance >= need)
                 {
-                    left = float.IsPositiveInfinity(left) ? left : left - need;
+                    left = float.IsPositiveInfinity(left) ? left : Math.Max(0f, left - need);
                     _clipTime = _clipLength;
                     EndClip();
                     continue;

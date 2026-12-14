@@ -5,7 +5,8 @@
     "No input accepted during a transition beyond the buffered command rule",
     "(from 063) ArtDataTests.DS31_NoSpriteOutsideTheRequiredList also accepts every id in MediaValidator.Sets(Db) (AD-76/DS-33) and still fails on a stray sprite id; passes with the current creatures.json and with 063's clip sprites",
     "(from 063) PlayMode tests that assume clip-less shipped art (CreatureClipTests.P17_AC02, HpBarFaintTests.P17_TheCastFallbackOutline, ImpactTests.P08_AC02_TheLungeCurve and any other) use an injected clip-less art library, so they pass both with and without 063's creature clips",
-    "(from 063) P-02: the code 1 ap run hop is applied only to creatures without a run picture; test both cases"
+    "(from 063) P-02: the code 1 ap run hop is applied only to creatures without a run picture; test both cases",
+    "(from 061 review F-3) P-66 AC-03: a PlayMode test builds SoundBoard.FromResources (shipped Audio/sfx + Audio/music), plays/prewarms every MediaValidator.MusicPlan track, bgm_boss and both playlists (bgm_moss, bgm_kiln), and every SfxCatalogue id; asserts non-null clips with the expected loop sample counts and ends with LogAssert.NoUnexpectedReceived(); passes with 061's data"
   ],
   "agent": "developer",
   "base_commit": "0e981037551cd90f38cec6d1bb774e038f7a90a4",
@@ -20,7 +21,8 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/ArtDataTests.cs"
   ],
   "notes": [
-    "WP3 presentation: TransitionDirector (P-20 cards, P-21 pan, P-23 defeat, P-25 victory, P-27 toast), Banner/BossBanners/BossMoments (P-22/P-24/P-12 boss flashes), BossBar P-28, MusicDirector + 2-source SoundBoard (P-26, DS-34 playlists, Prewarm/LateRenders), VictoryScreen. Harness PlayMode stand-in 493 pass / 0 fail (also with 061 audio and 063 art); verify_core 3504 pass. Unity CI not yet run."
+    "WP3 presentation: TransitionDirector (P-20 cards, P-21 pan, P-23 defeat, P-25 victory, P-27 toast), Banner/BossBanners/BossMoments (P-22/P-24/P-12 boss flashes), BossBar P-28, MusicDirector + 2-source SoundBoard (P-26, DS-34 playlists, Prewarm/LateRenders), VictoryScreen. Harness PlayMode stand-in 493 pass / 0 fail (also with 061 audio and 063 art); verify_core 3504 pass. Unity CI not yet run.",
+    "gap pass: Wp3GapTests (P-22 AC-04/05/06, P-24 AC-04/05, P-03 AC-06, P-23 AC-06 drawing state, card shot scenes), P-66 AC-03 data-driven on shipped data, ShotTour KeepsStage + card_floor/card_story; fixes: clip end tolerance, gain curve end tolerance, run clock at move-clip end, banner-held choice drops game keys"
   ],
   "priority": "high",
   "result": {

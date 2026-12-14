@@ -144,35 +144,76 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             b.Destroy();
         }
 
-        /// <summary>P-66 AC-03: every track of the shipped music.json (today's or 061's) synthesizes and plays — prewarmed, so no late
-        /// render and no warning; the playlists too.</summary>
+        /// <summary>
+        /// P-66 AC-03 (061 review F-3): <c>SoundBoard.FromResources</c> on the shipped Audio/sfx + Audio/music — every
+        /// <c>MediaValidator.MusicPlan</c> track, <c>bgm_boss</c> and both <c>MusicPlaylists</c> are prewarmed and played, every
+        /// <c>SfxCatalogue</c> id is played; each clip exists with its loop length (music: round(beats × 60 / bpm × 22050); sounds:
+        /// ceil(duration × 22050)); no unexpected log. Data-driven: the planned set (tracks + playlists) is checked as a whole when the
+        /// shipped music.json declares it (DS-34 "all or none" — 061's data) and skipped before; a catalogue id the shipped sfx.json
+        /// does not have yet is checked through its legacy fallback (IC-21f), or must stay silent without a log.
+        /// </summary>
         [Test]
         public void P66_AC03_EveryShippedTrackSynthesizesAndPlays()
         {
             _go = new GameObject("MusicTest");
             SoundBoard b = SoundBoard.FromResources(_go);
-            Assert.IsFalse(b.Unavailable, "premise: an audio device (or the test stand-in)");
-            var ids = new List<string>();
-            foreach (MusicTrack t in b.Library.Tracks) ids.Add(t.Id);
-            Assert.IsNotEmpty(ids, "the shipped music.json has tracks");
-            b.Prewarm(ids);
-            foreach (string id in ids)
+            Assert.IsFalse(b.Unavailable, "premise: the shipped data parses and the sources exist");
+            AudioLibrary lib = b.Library;
+
+            var tracks = new List<string>();
+            bool planned = false;
+            foreach (string id in MediaValidator.MusicPlan) planned |= lib.TryGetTrack(id, out _);
+            foreach (string id in MediaValidator.MusicPlaylists) planned |= lib.TryGetPlaylist(id, out _);
+            if (planned)
+            {
+                tracks.AddRange(MediaValidator.MusicPlan);
+                foreach (string id in MediaValidator.MusicPlaylists)
+                    Assert.IsTrue(lib.TryGetPlaylist(id, out _), "the planned set is complete: playlist " + id);
+            }
+            tracks.Add("bgm_boss");
+            foreach (string id in tracks) Assert.IsTrue(lib.TryGetTrack(id, out _), "track " + id + " is in music.json");
+
+            var music = new List<string>(tracks);
+            if (planned) music.AddRange(MediaValidator.MusicPlaylists);
+            b.Prewarm(music);
+            foreach (string id in music)
             {
                 b.Music.Request(id, MusicCue.Cut());
                 b.Tick(0.05f);
-                Assert.AreEqual(id, b.Music.CurrentTrack, id);
-                AudioSource s = Playing(id, b);
-                Assert.IsNotNull(s, id + " plays");
-                Assert.Greater(s.clip.samples, 0, id + " has samples");
+                string track = b.Music.CurrentTrack;
+                Assert.AreEqual(b.Music.TracksOf(id)[0], track, id + " plays");
+                Assert.IsNotNull(Playing(track, b), id + ": a music source has its clip");
             }
-            foreach (string list in b.Library.Playlists)
+            foreach (string id in tracks)
             {
-                b.Music.Request(list, MusicCue.Cut());
-                b.Tick(0.05f);
-                Assert.AreEqual(b.Music.TracksOf(list)[0], b.Music.CurrentTrack, list);
+                lib.TryGetTrack(id, out MusicTrack t);
+                AudioClip clip = b.CachedClip(id);
+                Assert.IsNotNull(clip, id + " synthesised");
+                int expected = (int)System.Math.Round(t.TotalBeats * 60.0 / t.Bpm * Synth.SampleRate);
+                Assert.AreEqual(expected, clip.samples, id + ": one loop");
             }
-            Assert.AreEqual(0, b.LateRenders, "no late render");
+            if (planned)
+            {
+                foreach (string list in MediaValidator.MusicPlaylists)
+                {
+                    foreach (string id in b.Music.TracksOf(list)) Assert.IsNotNull(b.CachedClip(id), list + " → " + id);
+                }
+            }
+            Assert.AreEqual(0, b.LateRenders, "everything was prewarmed");
+
+            foreach (string id in MediaValidator.SfxCatalogue)
+            {
+                b.Play(new SfxCue(id, SfxGrade.Always), 0);
+                b.Tick(0.05f);
+                string played = b.Resolve(id);
+                if (played == null) continue;   // not in this sfx.json and no legacy fallback: silent (061's data has them all)
+                Assert.IsTrue(lib.TryGetSound(played, out SoundRecipe r), id);
+                AudioClip clip = b.CachedClip(played);
+                Assert.IsNotNull(clip, id + " → " + played + " synthesised");
+                Assert.AreEqual((int)System.Math.Ceiling(r.Duration * Synth.SampleRate - 1e-9), clip.samples, id + ": its length");
+            }
             b.Destroy();
+            UnityEngine.TestTools.LogAssert.NoUnexpectedReceived();
         }
     }
 }

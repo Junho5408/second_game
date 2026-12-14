@@ -391,9 +391,11 @@ namespace SpiritDepths.Runtime.Systems
             public float GainAt(double now)
             {
                 if (FSeconds <= 0f) return FTo;
+                // the curve's end within the clock tolerance (1e-6 s, like the starts above): summed frame times must not leave a
+                // faded-out voice playing one more frame (P-24 AC-05: from 1.00 only the finale).
+                if (now + 1e-6 >= FStart + FSeconds) return FTo;
                 double u = (now - FStart) / FSeconds;
                 if (u <= 0d) return FFrom;
-                if (u >= 1d) return FTo;
                 return (float)(FFrom + (FTo - FFrom) * u);
             }
         }

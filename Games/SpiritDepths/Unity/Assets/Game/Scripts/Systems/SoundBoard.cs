@@ -433,6 +433,10 @@ namespace SpiritDepths.Runtime.Systems
             _music[i].clip = null;
         }
 
+        /// <summary>062 (tests, P-66 AC-03): the synthesised clip of a sound or track id, or null when it was not made yet (no
+        /// synthesis here).</summary>
+        public AudioClip CachedClip(string id) => id != null && _clips.TryGetValue(id, out AudioClip c) ? c : null;
+
         /// <summary>062 (tests): the track each music source was started with (its clip is that track's), in source order; an idle
         /// source → null. Independent of an audio device (<c>AudioSource.isPlaying</c> is not).</summary>
         public IReadOnlyList<string> MusicSourceTracks

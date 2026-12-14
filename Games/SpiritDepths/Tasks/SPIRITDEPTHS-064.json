@@ -7,7 +7,7 @@
     "(062/073 lessons) any new ShotTour scene that holds clips sets ShotPose.HoldsClips and finishes its own playback first; new BoardPoses scenes (e.g. tall_grass) go through ShotTour.PreparePose in their tests"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "6a5eebe6a02a58b231d3f5afbb92bb0abfe767d5",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-062",
@@ -21,11 +21,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Media/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/"
   ],
-  "notes": [],
+  "notes": [
+    "WP4 done: verify_core 3556 pass; PlayMode stand-in harness 578 pass/0 fail/4 skip; break-the-fix run for status/flight/moment/search/leaves/press/window/SfxTable hooks"
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-064",
   "title": "연출 WP4: 이벤트 가시화(상태이상·Zz/!·투사체·텔레포트·성장·문/함정/비밀·아이템 드롭)와 효과음 연결",
   "verification": [

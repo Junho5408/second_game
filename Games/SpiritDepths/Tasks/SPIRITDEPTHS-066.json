@@ -20,15 +20,16 @@
   ],
   "notes": [
     "Commit 4a0b58f. verify_core PASS 3592/3592; PlayMode stand-in harness 625 pass / 0 fail / 4 skip (baseline 589/0/4); break-the-fix evidence for P-39/40/41/42/43/44/46/47/48/49 key tests. Unity items need CI.",
-    "review: CHANGES_REQUESTED (Reports/review/SPIRITDEPTHS-066.md) — R-1..R-9 required; E-1..E-4 need Orchestrator decisions"
+    "review: CHANGES_REQUESTED (Reports/review/SPIRITDEPTHS-066.md) — R-1..R-9 required; E-1..E-4 need Orchestrator decisions",
+    "fix round 1: R-1..R-9, W-1..W-6; rulings E-1 alpha halo kept, E-3 per-row front cover, E-4 unknown below = wall (DECISIONS)"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-066",
   "title": "연출 WP5: 보드 비주얼 개편(레이어 분리·격자선 제거·벽 그림자·소프트 포그·3/4 솟은 벽·문·흐르는 물·지역 타일셋·장식·주변 입자·빛 헤일로)",
   "verification": [

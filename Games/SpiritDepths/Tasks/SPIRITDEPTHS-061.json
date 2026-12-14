@@ -1,0 +1,32 @@
+{
+  "acceptance_criteria": [
+    "Every sfx id in the PRESENTATION_SPECS catalogue and the contract required-id list exists and passes MediaValidator",
+    "Music covers title, each region, boss, victory/defeat cues within the contract length limits",
+    "unity-build green; tracks load in PlayMode tests"
+  ],
+  "agent": "content-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-060"
+  ],
+  "description": "Source of requirements: Games/SpiritDepths/Docs/FEEL_GAP_ANALYSIS.md (verified SPD-vs-SpiritDepths feel gap analysis, item ids referenced below; its roadmap WP1-WP6). SPD (GPL) is a technique/timing reference only: never copy its code, art, sound or text; everything must be original and fit the cute spirit theme. SPD source for reference: git clone --depth 1 https://github.com/00-Evan/shattered-pixel-dungeon.git (a copy may exist at /tmp/claude-0/-home-user/cc7b3717-5b6d-5a7b-8a20-75785ad2e726/scratchpad/spd). Author Audio/Resources/Audio/sfx.json and music.json per the PRESENTATION_SPECS SFX catalogue and music plan using the extended synth (task wp2): every catalogued sfx id (hits per element, misses, steps per terrain, doors, traps, throws, shatter, secrets, status on/off, level-up, evolve, recruit, revive, UI click/tab/open/close, pickup/use variants, descend milestone, heavy-damage warning, faint), longer decaying sounds (not beepy), a title theme, longer/varied region tracks, boss track and boss-slain sting, victory/defeat cues. Original compositions only.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Audio/"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-061",
+  "title": "사운드 콘텐츠: 효과음 카탈로그 전체·타이틀 테마·지역 음악 확장·보스 징글",
+  "verification": [
+    "core-tests",
+    "review",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build"
+  ]
+}

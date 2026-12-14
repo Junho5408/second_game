@@ -1,0 +1,36 @@
+{
+  "acceptance_criteria": [
+    "Every WP4 P-xx acceptance criterion implemented with a test that fails without it",
+    "Every Core event listed in the SFX catalogue plays its sound (PlayMode test enumerates the catalogue)",
+    "Missing fx sprites fall back gracefully until art task B"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-062",
+    "SPIRITDEPTHS-061"
+  ],
+  "description": "Source of requirements: Games/SpiritDepths/Docs/FEEL_GAP_ANALYSIS.md (verified SPD-vs-SpiritDepths feel gap analysis, item ids referenced below; its roadmap WP1-WP6). SPD (GPL) is a technique/timing reference only: never copy its code, art, sound or text; everything must be original and fit the cute spirit theme. SPD source for reference: git clone --depth 1 https://github.com/00-Evan/shattered-pixel-dungeon.git (a copy may exist at /tmp/claude-0/-home-user/cc7b3717-5b6d-5a7b-8a20-75785ad2e726/scratchpad/spd). Implement WP4 per PRESENTATION_SPECS: status-effect overlays for every status, emo icons (sleep Zz, alert !), projectiles/beams/throw arcs (clip length = distance / speed, capped), teleport/spawn/revive effects, level-up/evolution/recruit board effects (skippable), terrain event visuals (doors, traps trigger/reveal, secret found, search pulse), item drop animation and heaps, tall grass hiding creatures, and hook every catalogued sfx id to its Core event with the visibility rule. Items: motion-status-visuals, motion-emo-icons, motion-projectiles, motion-teleport-spawn, motion-growth-fx, world-terrain-event-feedback, world-traps, world-item-heaps, world-tall-grass-front, audio-04/05/06/11/12/14/16, ui-13.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Media/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Media/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-064",
+  "title": "연출 WP4: 이벤트 가시화(상태이상·Zz/!·투사체·텔레포트·성장·문/함정/비밀·아이템 드롭)와 효과음 연결",
+  "verification": [
+    "core-tests",
+    "review",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build"
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "acceptance_criteria": [
+    "Every WP1 P-xx acceptance criterion implemented with a PlayMode (or Core) test that fails without it",
+    "Existing tests green or updated only where PRESENTATION_SPECS/F-024 changed them (listed in the completion report)",
+    "Core determinism and save format unchanged"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-057"
+  ],
+  "description": "Source of requirements: Games/SpiritDepths/Docs/FEEL_GAP_ANALYSIS.md (verified SPD-vs-SpiritDepths feel gap analysis, item ids referenced below; its roadmap WP1-WP6). SPD (GPL) is a technique/timing reference only: never copy its code, art, sound or text; everything must be original and fit the cute spirit theme. SPD source for reference: git clone --depth 1 https://github.com/00-Evan/shattered-pixel-dungeon.git (a copy may exist at /tmp/claude-0/-home-user/cc7b3717-5b6d-5a7b-8a20-75785ad2e726/scratchpad/spd). Implement WP1 per PRESENTATION_SPECS and the contract-sync-12 interfaces: Fx foundation (tween/ease, ScreenFader for every screen change, CameraRig exponential smoothing), EventPlayer concurrent move clip (~0.1 s per step for all movers), hold-to-move and two-key diagonals in InputReader/InputMapper, input buffering instead of playback fast-forward, silent harmless no-ops, sprite facing (flipX toward move/attack), per-actor idle clocks. Items: input-hold-to-move, input-turn-pacing, motion-move-concurrency, input-playback-snap, input-bump-reject-noise, motion-facing, motion-idle-lockstep, screens-camera-follow, screens-scene-fade.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Commands/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Commands/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-058",
+  "title": "연출 WP1: 턴 리듬과 연출 기반(동시 이동·누르고 걷기·입력 버퍼·방향 전환·아이들 클럭·카메라 스무딩·화면 페이드)",
+  "verification": [
+    "core-tests",
+    "review",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build"
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "acceptance_criteria": [
+    "Every WP2 P-xx acceptance criterion implemented with a test that fails without it",
+    "Old creatures.json without animation sets still renders (fallback) and validates",
+    "Synth output deterministic; SynthTests extended"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-058"
+  ],
+  "description": "Source of requirements: Games/SpiritDepths/Docs/FEEL_GAP_ANALYSIS.md (verified SPD-vs-SpiritDepths feel gap analysis, item ids referenced below; its roadmap WP1-WP6). SPD (GPL) is a technique/timing reference only: never copy its code, art, sound or text; everything must be original and fit the cute spirit theme. SPD source for reference: git clone --depth 1 https://github.com/00-Evan/shattered-pixel-dungeon.git (a copy may exist at /tmp/claude-0/-home-user/cc7b3717-5b6d-5a7b-8a20-75785ad2e726/scratchpad/spd). Implement WP2 per PRESENTATION_SPECS: EventPlayer impact hook so sound, floating number, white hit flash and particles fire together at the blow; particle pool; CameraRig.Shake and red damage flash; floating text (duration, fade, stacking per cell, colours, status/miss/level text); overhead HP bars for damaged creatures; faint animation and fade with spirit particles; area moves grouped (one cast, simultaneous hits); creature animation-set playback (idle/run/attack/cast/faint clips + facing) with the art schema extension; SoundBoard AudioSource pool, per-play pitch/volume variation, clip-level dedupe, hit sound on impact; Synth extensions (decay envelope, lowpass, echo, longer MaxSoundSeconds) and required id list per contract; colour-coded log categories. Items: motion-attack-impact, audio-01/02/03/07/17, motion-hit-flash, motion-floating-text, ui-04, ui-05, ui-06, screens-damage-flash, screens-shake, motion-camera-kick, motion-faint, motion-area-moves, motion-anim-sets (playback side). Existing art keeps working with fallback clips until content task fills it.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/",
+    "Games/SpiritDepths/Unity/Assets/Game/Core/Media/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Media/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-060",
+  "title": "연출 WP2: 타격감(임팩트 훅·피격 번쩍임·파티클·흔들림·떠오르는 숫자·HP바·기절·광역 묶음·사운드 풀/피치)",
+  "verification": [
+    "core-tests",
+    "review",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build"
+  ]
+}

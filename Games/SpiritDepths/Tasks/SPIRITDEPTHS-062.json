@@ -1,0 +1,32 @@
+{
+  "acceptance_criteria": [
+    "Every WP3 P-xx acceptance criterion implemented with a test that fails without it",
+    "Region illustration drawn from Art JSON via the contract schema (placeholder allowed until art task)",
+    "No input accepted during a transition beyond the buffered command rule"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-060"
+  ],
+  "description": "Source of requirements: Games/SpiritDepths/Docs/FEEL_GAP_ANALYSIS.md (verified SPD-vs-SpiritDepths feel gap analysis, item ids referenced below; its roadmap WP1-WP6). SPD (GPL) is a technique/timing reference only: never copy its code, art, sound or text; everything must be original and fit the cute spirit theme. SPD source for reference: git clone --depth 1 https://github.com/00-Evan/shattered-pixel-dungeon.git (a copy may exist at /tmp/claude-0/-home-user/cc7b3717-5b6d-5a7b-8a20-75785ad2e726/scratchpad/spd). Implement WP3 per PRESENTATION_SPECS: EventPlayer Transition clip for FloorEntered (fade out, region card with illustration and 'N층으로 내려가는 중...' animated dots, board sync while black, fade in, arrival pan; region intro lore on first entry; shorter variant on revisit); reusable Banner layer; staged death sequence over the living board then result card; boss-slain banner with music fade and sting (BossDefeatedEvent), boss phase banner, boss music started at engagement; separate victory screen; SoundBoard fades/crossfades and title/menu music; Esc-menu exits through the fader. Items: screens-interlevel, screens-arrival-pan, screens-death, screens-boss-victory, screens-esc-menu, screens-music-transitions, audio-08/09/13/15, ui-15.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-062",
+  "title": "연출 WP3: 층 이동 전환 화면·도착 팬·사망/보스/승리 배너·음악 페이드·타이틀 음악",
+  "verification": [
+    "review",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build"
+  ]
+}

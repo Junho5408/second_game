@@ -7,8 +7,8 @@ namespace SpiritDepths.Core.Media
 {
     /// <summary>
     /// DS-31 / DS-32 required lists (IC-17) with the IC-20b additions (060): idle pictures of 2..4 frames, the presentation sets of
-    /// DS-33 (all-or-none, AD-76 — 060 adds the frame and the creature clip set; 064 the rest), the shape rules of clip sprites that
-    /// are present (P-17 / DS-33 table), the sound rule "the 11 legacy sounds or the whole 78-sound catalogue" and the music rule
+    /// DS-33 (all-or-none, AD-76 — 060 adds the frame and the creature clip set; 064 the effect, region, UI-chrome and title sets),
+    /// the shape rules of set sprites that are present (P-17 / DS-33 tables), the region pair rule (no palette-swapped pieces, P-45), the sound rule "the 11 legacy sounds or the whole 78-sound catalogue" and the music rule
     /// "a track or a playlist per required id, the planned set all-or-none, P-66 lengths once it is complete" (DS-34).
     /// Ids that depend on the content (species, regions, traps, items, glyphs, elements, statuses, music) come from the
     /// <see cref="ContentDb"/> (read only, AD-28). Never throws for missing data: every problem is one line in the returned list
@@ -72,8 +72,14 @@ namespace SpiritDepths.Core.Media
             else
             {
                 foreach (Requirement r in Requirements(content)) Check(art, r, errors);
-                foreach (MediaSet set in Sets(content)) CheckSet(art, set, errors);
+                IReadOnlyList<MediaSet> sets = Sets(content);
+                foreach (MediaSet set in sets) CheckSet(art, set, errors);
                 CheckClips(art, content, errors);
+                foreach (MediaSet set in sets)
+                {
+                    if (set.Name != CreatureClipsSet) CheckSetShapes(art, set, errors);
+                }
+                CheckRegionPairs(art, content, errors);
             }
             if (audio == null) errors.Add("audio: library missing");
             else
@@ -106,10 +112,16 @@ namespace SpiritDepths.Core.Media
             return ids.AsReadOnly();
         }
 
+        /// <summary>DS-33 set names (064): effects, UI chrome, title; a region set is "region_" + its palette.</summary>
+        public const string FxSet = "fx", UiChromeSet = "ui_chrome", TitleSet = "title", RegionSetPrefix = "region_";
+
         /// <summary>
-        /// The DS-33 presentation sets for this content (IC-20b). 060: "creature_clips" = for every creature picture (species, plus a
-        /// boss's _p2 picture when DS-31 requires it) its run, attack, cast and faint clip ids (<see cref="SpriteKeys.CreatureClip"/>).
-        /// 064 adds the other sets here.
+        /// The DS-33 presentation sets for this content (IC-20b), in DS-33 table order: "creature_clips" (060) = for every creature
+        /// picture (species, plus a boss's _p2 picture when DS-31 requires it) its run, attack, cast and faint clip ids
+        /// (<see cref="SpriteKeys.CreatureClip"/>); 064: "fx" (<see cref="SpriteKeys.FxIds"/>), one "region_&lt;palette&gt;" per region
+        /// palette (definition order: the 61 <see cref="SpriteKeys.TileNames3D"/> pieces, <see cref="SpriteKeys.WaterSheet"/> and the
+        /// <see cref="SpriteKeys.RegionIllust"/> of the first region with that palette), "ui_chrome" (<see cref="SpriteKeys.UiChromeIds"/>)
+        /// and "title" (<see cref="SpriteKeys.TitleIds"/>).
         /// </summary>
         public static IReadOnlyList<MediaSet> Sets(ContentDb content)
         {
@@ -119,7 +131,124 @@ namespace SpiritDepths.Core.Media
             {
                 for (int i = 1; i < SpriteKeys.ClipNames.Count; i++) clips.Add(SpriteKeys.CreatureClip(p.Id, SpriteKeys.ClipNames[i]));
             }
-            return Array.AsReadOnly(new[] { new MediaSet(CreatureClipsSet, clips.AsReadOnly()) });
+            var sets = new List<MediaSet> { new MediaSet(CreatureClipsSet, clips.AsReadOnly()), new MediaSet(FxSet, SpriteKeys.FxIds) };
+            foreach (KeyValuePair<string, string> pr in RegionPalettes(content))
+            {
+                var ids = new List<string>();
+                foreach (string n in SpriteKeys.TileNames3D) ids.Add(SpriteKeys.Tile(pr.Key, n));
+                ids.Add(SpriteKeys.WaterSheet(pr.Key));
+                ids.Add(SpriteKeys.RegionIllust(pr.Value));
+                sets.Add(new MediaSet(RegionSetPrefix + pr.Key, ids.AsReadOnly()));
+            }
+            sets.Add(new MediaSet(UiChromeSet, SpriteKeys.UiChromeIds));
+            sets.Add(new MediaSet(TitleSet, SpriteKeys.TitleIds));
+            return sets.AsReadOnly();
+        }
+
+        /// <summary>Region palettes in definition order → the id of the first region using it.</summary>
+        private static List<KeyValuePair<string, string>> RegionPalettes(ContentDb db)
+        {
+            var list = new List<KeyValuePair<string, string>>();
+            foreach (RegionDef r in db.Regions)
+            {
+                if (r.PaletteId == null) continue;
+                bool seen = false;
+                foreach (KeyValuePair<string, string> kv in list) seen |= string.Equals(kv.Key, r.PaletteId, StringComparison.Ordinal);
+                if (!seen) list.Add(new KeyValuePair<string, string>(r.PaletteId, r.Id));
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// DS-33 shape of a presentation-set sprite other than the creature clips (064): width and height in ap (0 = the size class of
+        /// <see cref="PixelArtLibrary.ClassOf"/> decides — title layers and the logo), the frame count range and the fps (0 = any).
+        /// False for an id that is not in the fx, region, ui_chrome or title tables.
+        /// </summary>
+        public static bool TrySetShape(string id, out int width, out int height, out int framesMin, out int framesMax, out int fps)
+        {
+            width = height = TileSize;
+            framesMin = framesMax = 1;
+            fps = 0;
+            if (id == null) return false;
+            switch (id)
+            {
+                case SpriteKeys.EmoZ: width = height = 5; return true;
+                case SpriteKeys.EmoAlert:
+                case SpriteKeys.EmoLost: width = height = IconSize; return true;
+                case SpriteKeys.FxStatusIcebound: return true;
+                case SpriteKeys.FxStatusIceboundBoss: width = height = BossSize; return true;
+                case SpriteKeys.FxSparkle: width = height = 3; framesMin = framesMax = 3; return true;
+                case SpriteKeys.FxHeart: width = height = 3; return true;
+                case SpriteKeys.FxSpike: width = 3; height = 5; framesMin = framesMax = 2; return true;
+                case SpriteKeys.IllustSpringRestored: width = height = 64; return true;
+                case "ui_frame_window": return true;
+                case "ui_frame_button":
+                case "ui_frame_button_down":
+                case "ui_frame_button_off":
+                case "ui_frame_toast": width = height = 8; return true;
+                case "ui_frame_slot": width = height = 10; return true;
+                case "ui_frame_tag": width = height = 12; return true;
+                case "ui_frame_bar": width = height = 6; return true;
+                case SpriteKeys.Busy: width = height = IconSize; framesMin = framesMax = 4; return true;
+                case SpriteKeys.CursorPoint:
+                case SpriteKeys.CursorAttack:
+                case SpriteKeys.CursorGrab: width = height = 12; return true;
+                case SpriteKeys.CursorAim: width = height = 11; return true;
+                case "title_logo": width = height = 0; return true;
+                case "title_seed": framesMin = framesMax = 4; fps = 8; return true;
+            }
+            if (id.StartsWith("fx_orb_", StringComparison.Ordinal))
+            {
+                width = height = 4;
+                framesMin = framesMax = 2;
+                return true;
+            }
+            if (id.StartsWith("title_layer_", StringComparison.Ordinal))
+            {
+                width = height = 0;
+                return true;
+            }
+            if (id.StartsWith("ui_tool_", StringComparison.Ordinal)) return true;
+            if (id.StartsWith("ui_icon_", StringComparison.Ordinal) || id == "ui_mouse_left" || id.StartsWith("icon_knot_", StringComparison.Ordinal))
+            {
+                width = height = IconSize;
+                return true;
+            }
+            if (id.StartsWith("water_", StringComparison.Ordinal))
+            {
+                width = height = 32;
+                return true;
+            }
+            if (id.StartsWith("illust_", StringComparison.Ordinal))
+            {
+                width = PixelArtLibrary.IllustrationMaxW;
+                height = PixelArtLibrary.IllustrationMaxH;
+                return true;
+            }
+            if (id.StartsWith("tile_", StringComparison.Ordinal))
+            {
+                string piece = PieceName(id);
+                if (piece == null) return false;
+                if (piece.StartsWith("eave_", StringComparison.Ordinal)) height = 6;
+                else if (piece == "door_lintel") height = 4;
+                else if (piece.StartsWith("grass_front_", StringComparison.Ordinal))
+                {
+                    height = 8;
+                    framesMin = framesMax = 2;
+                }
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>"tile_moss_top_3" → "top_3" when the rest is one of <see cref="SpriteKeys.TileNames3D"/>; else null.</summary>
+        private static string PieceName(string id)
+        {
+            foreach (string n in SpriteKeys.TileNames3D)
+            {
+                if (id.Length > n.Length + 6 && id.EndsWith("_" + n, StringComparison.Ordinal)) return n;
+            }
+            return null;
         }
 
         /// <summary>The ids of <paramref name="set"/> that <paramref name="art"/> does not have, in set order.</summary>
@@ -248,6 +377,89 @@ namespace SpiritDepths.Core.Media
             var shown = new List<string>();
             for (int i = 0; i < missing.Count && i < 5; i++) shown.Add(missing[i]);
             errors.Add(set.Name + ": partial set, missing " + string.Join(", ", shown) + (missing.Count > 5 ? "…" : ""));
+        }
+
+        /// <summary>IC-20b 2 (064): the DS-33 size, frame count and fps of every present sprite of a set (complete or not).</summary>
+        private static void CheckSetShapes(PixelArtLibrary art, MediaSet set, List<string> errors)
+        {
+            foreach (string id in set.Ids)
+            {
+                if (!art.TryGet(id, out PixelSprite s) || !TrySetShape(id, out int w, out int h, out int fMin, out int fMax, out int fps)) continue;
+                if (w > 0 && (s.Width != w || s.Height != h))
+                    errors.Add("art: " + id + " is " + Num(s.Width) + "x" + Num(s.Height) + ", expected " + Num(w) + "x" + Num(h) + " (DS-33)");
+                if (s.Frames.Count < fMin || s.Frames.Count > fMax)
+                    errors.Add("art: " + id + " has " + Num(s.Frames.Count) + " frames, expected " + Range(fMin, fMax) + " (DS-33)");
+                if (fps > 0 && s.Fps != 0 && s.Fps != fps)
+                    errors.Add("art: " + id + " fps " + Num(s.Fps) + ", expected " + Num(fps) + " (DS-33)");
+            }
+        }
+
+        /// <summary>
+        /// IC-20b 3 (P-45 AC-01, P-44 AC-04): when two region sets are both complete, no piece of one may be the other's same-name piece
+        /// with its palette letters swapped one to one (equal pictures included) — every <see cref="SpriteKeys.TileNames3D"/> pair, the
+        /// water sheets and (review 064 F-8) the 9 DS-31 tiles the regions keep (<see cref="SpriteKeys.TileNames"/> without wall,
+        /// door_closed, door_open and water: floor_0/1, grass_tall/short, stairs_up/down, spring, spring_dry, ash).
+        /// </summary>
+        /// <summary>DS-31 tiles a complete region set replaces with its own pieces (P-45): wall, the doors and the water.</summary>
+        private static bool IsReplacedTile(string name) => name == "wall" || name == "door_closed" || name == "door_open" || name == "water";
+
+        private static void CheckRegionPairs(PixelArtLibrary art, ContentDb content, List<string> errors)
+        {
+            var complete = new List<string>();
+            foreach (KeyValuePair<string, string> pr in RegionPalettes(content))
+            {
+                foreach (MediaSet set in Sets(content))
+                {
+                    if (set.Name == RegionSetPrefix + pr.Key && MissingInSet(art, set).Count == 0) complete.Add(pr.Key);
+                }
+            }
+            for (int i = 0; i < complete.Count; i++)
+            {
+                for (int j = i + 1; j < complete.Count; j++)
+                {
+                    var names = new List<KeyValuePair<string, string>>();
+                    foreach (string n in SpriteKeys.TileNames3D)
+                        names.Add(new KeyValuePair<string, string>(SpriteKeys.Tile(complete[i], n), SpriteKeys.Tile(complete[j], n)));
+                    names.Add(new KeyValuePair<string, string>(SpriteKeys.WaterSheet(complete[i]), SpriteKeys.WaterSheet(complete[j])));
+                    // the DS-31 tiles the region keeps (floor, grass, stairs, spring, ash) — wall / doors / water are replaced by set pieces
+                    foreach (string n in SpriteKeys.TileNames)
+                    {
+                        if (IsReplacedTile(n)) continue;
+                        names.Add(new KeyValuePair<string, string>(SpriteKeys.Tile(complete[i], n), SpriteKeys.Tile(complete[j], n)));
+                    }
+                    foreach (KeyValuePair<string, string> pair in names)
+                    {
+                        if (art.TryGet(pair.Key, out PixelSprite a) && art.TryGet(pair.Value, out PixelSprite b) && Isomorphic(a, b))
+                            errors.Add(RegionSetPrefix + complete[i] + "/" + RegionSetPrefix + complete[j] + ": " + pair.Key + " and " + pair.Value +
+                                       " differ only by a palette swap (P-45)");
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// True when <paramref name="b"/> is <paramref name="a"/> with its palette letters (transparency included) replaced one to one:
+        /// same size and frame count, and a bijection between the two pictures' palette indices maps every pixel of a onto b.
+        /// </summary>
+        public static bool Isomorphic(PixelSprite a, PixelSprite b)
+        {
+            if (a == null || b == null) return false;
+            if (a.Width != b.Width || a.Height != b.Height || a.Frames.Count != b.Frames.Count) return false;
+            var ab = new Dictionary<int, int>();
+            var ba = new Dictionary<int, int>();
+            for (int f = 0; f < a.Frames.Count; f++)
+            {
+                int[] fa = a.Frames[f], fb = b.Frames[f];
+                if (fa.Length != fb.Length) return false;
+                for (int i = 0; i < fa.Length; i++)
+                {
+                    if (ab.TryGetValue(fa[i], out int m) && m != fb[i]) return false;
+                    if (ba.TryGetValue(fb[i], out int n) && n != fa[i]) return false;
+                    ab[fa[i]] = fb[i];
+                    ba[fb[i]] = fa[i];
+                }
+            }
+            return true;
         }
 
         /// <summary>

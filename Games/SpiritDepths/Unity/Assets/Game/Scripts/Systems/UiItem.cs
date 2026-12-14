@@ -69,6 +69,20 @@ namespace SpiritDepths.Runtime.Systems
         /// it.</summary>
         public Rect? Clip;
 
+        /// <summary>
+        /// 064 (P-62): the sound a press of this Button requests (<see cref="UiRoot.PressSound"/>): null = <c>sfx_ui_click</c>, "" = none
+        /// (the action plays its own, P-64), else that catalogue id (<see cref="UiSounds"/>: slots / tabs / list rows = soft, spirit
+        /// choice = select). A disabled button never sounds.
+        /// </summary>
+        public string Sound;
+
+        /// <summary>064: sets <see cref="Sound"/> and returns this item (builder style).</summary>
+        public UiItem WithSound(string sfxId)
+        {
+            Sound = sfxId;
+            return this;
+        }
+
         /// <summary>062: a shallow copy (a faded copy of a cached item — HUD alpha, toast fades).</summary>
         public UiItem Copy() => (UiItem)MemberwiseClone();
 

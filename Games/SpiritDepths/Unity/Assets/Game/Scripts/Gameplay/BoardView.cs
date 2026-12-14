@@ -264,11 +264,13 @@ namespace SpiritDepths.Runtime.Gameplay
                 PrepareTerrain(f, w.Run.Seed);
                 _resetFacing = true;   // P-05: a new floor starts from the initial facing
                 ClearOverlays();       // §1.5: overlay effects end when the board draws a new floor
+                ClearTerrainFx(true);  // 064: the used-trap marks and front leaves of the old floor go
             }
             _terrain.enabled = true;
             PaintTerrain(w);
             SyncCreatures(w);
             SyncItems(w);
+            SyncLeaves(w);
         }
 
         public void Tick(float dt)
@@ -277,9 +279,12 @@ namespace SpiritDepths.Runtime.Gameplay
             _markerClock += dt;
             foreach (Actor a in _actors.Values)
             {
-                a.IdleTime += dt;
+                float tempo = Tempo(a);
+                a.IdleTime += dt * tempo;   // P-29 tempo (frozen → 0)
                 TickActorEffects(a, dt);
-                int frame = IdleFrameAt(a);
+                TickStatus(a, dt);
+                TickMorph(a, dt);
+                int frame = tempo > 0f ? IdleFrameAt(a) : 0;
                 if (frame != a.Frame)
                 {
                     a.Frame = frame;
@@ -296,6 +301,9 @@ namespace SpiritDepths.Runtime.Gameplay
                 UpdateBar(a, dt);
             }
             TickBoardEffects(dt);
+            TickFx(dt);
+            TickBeam(dt);
+            TickTerrainFx(dt);
         }
 
         // ------------------------------------------------------------------ playback (EventPlayer)
@@ -304,6 +312,9 @@ namespace SpiritDepths.Runtime.Gameplay
         public void BeginMove(int id, Pos from, Pos to)
         {
             if (!_actors.TryGetValue(id, out Actor a)) return;
+            if (a.Statuses.Contains("hasted") && Displays(a).Contains("hasted") && from != to)
+                AddGhost(a, GhostKind.Afterimage, AfterimageSeconds, AfterimageAlpha, 0f, 0);   // P-29 hasted afterimage on the start cell
+            PushLeaves(to, from);
             a.From = CellCenter(from);
             a.To = CellCenter(to);
             a.Moving = true;
@@ -368,7 +379,8 @@ namespace SpiritDepths.Runtime.Gameplay
 
         private void ApplyTransform(Actor a)
         {
-            Vector3 p = a.Pos + a.Lunge + EffectOffset(a);
+            Vector2 morph = MorphOffset(a);
+            Vector3 p = a.Pos + a.Lunge + EffectOffset(a) + new Vector3((morph.x + JitterAp(a)) / CellPixels, morph.y / CellPixels, 0f);
             // P-02: the code hop is for creatures without a run picture only — a run clip's own frames carry the motion (063).
             if (a.Moving && a.MoveT >= 0.25f && a.MoveT < 0.75f && !HasClip(a, "run")) p.y += HopHeight;
             if (a.Bumping)
@@ -792,7 +804,11 @@ namespace SpiritDepths.Runtime.Gameplay
                 a.Renderer.sortingOrder = c.IsBoss ? BoardLayers.Creature : BoardLayers.Creature + 1 + Mathf.Clamp(c.Pos.Y, 0, 98);
                 a.Renderer.color = Color.white;
                 if (fresh) a.Frame = IdleFrameAt(a);
+                SyncStatus(a, c, fresh);   // 064 P-29 / P-30
+                if (fresh) TakePendingMorph(a);
+                ApplyMorph(a);
                 ApplyActorSprite(a);
+                ApplyTransform(a);
                 _seen.Add(c.Id);
             }
             var gone = new List<int>();
@@ -821,6 +837,7 @@ namespace SpiritDepths.Runtime.Gameplay
             a.BaseSprite = s;
             a.Renderer.sprite = DecorateSprite(a, s);
             DrawOutline(a);
+            RefreshStatusLook(a);
         }
 
         private Actor Acquire(int id)
@@ -845,6 +862,8 @@ namespace SpiritDepths.Runtime.Gameplay
             a.Bumping = false;
             a.Lunge = Vector3.zero;
             ResetEffects(a);
+            ResetStatus(a);
+            ResetMoments(a);
             _actors.Add(id, a);
             return a;
         }
@@ -855,6 +874,8 @@ namespace SpiritDepths.Runtime.Gameplay
             a.Moving = false;
             a.SpeciesId = null;
             ResetEffects(a);
+            ResetStatus(a);
+            ResetMoments(a);
             HideBar(a);
             a.Go.SetActive(false);
             _actorPool.Add(a);
@@ -872,6 +893,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 ItemPile pile = piles[i];
                 if (pile.Top == null || !w.IsPartyVisible(pile.Cell)) continue;
                 PlaceItem(used++, w, pile.Top.ItemId, pile.Cell, false);
+                DecorateItem(used - 1, pile.Cell, pile.Top.ItemId, pile.Stacks.Count);
             }
             IReadOnlyList<string> remembered = f.RememberedTopItem;
             for (int i = 0; i < remembered.Count; i++)
@@ -881,8 +903,13 @@ namespace SpiritDepths.Runtime.Gameplay
                 Pos p = f.Grid.PosOf(i);
                 if (w.IsPartyVisible(p) || !f.IsRemembered(p)) continue;
                 PlaceItem(used++, w, id, p, true);
+                DecorateItem(used - 1, p, id, 1);
             }
-            for (int i = used; i < _items.Count; i++) _items[i].gameObject.SetActive(false);
+            for (int i = used; i < _items.Count; i++)
+            {
+                _items[i].gameObject.SetActive(false);
+                HideItemDecor(i);
+            }
             _itemsShown = used;
         }
 
@@ -974,9 +1001,10 @@ namespace SpiritDepths.Runtime.Gameplay
             _terrain.enabled = false;
             _floor = null;
             ClearOverlays();
+            ClearTerrainFx(true);
         }
 
-        private sealed class Actor
+        private sealed partial class Actor
         {
             public GameObject Go;
             public SpriteRenderer Renderer;

@@ -18,7 +18,8 @@ namespace SpiritDepths.Runtime.Gameplay
     /// draws them).</item>
     /// <item>"creature_clips_all" (073, P-17 AC-05 / 063 AC-2 for every picture): see <see cref="PrepareCreatureClipsAll"/>.</item>
     /// </list>
-    /// 064 and 066 add their scenes here. The real save store is never touched.
+    /// <item>"tall_grass" (064, P-37 AC-03): see <see cref="PrepareTallGrass"/>.</item>
+    /// 066 adds its scenes here. The real save store is never touched.
     /// </summary>
     internal static class BoardPoses
     {
@@ -26,6 +27,12 @@ namespace SpiritDepths.Runtime.Gameplay
 
         /// <summary>073: every creature picture on its attack strike frame and on its faint last frame.</summary>
         public const string CreatureClipsAll = "creature_clips_all";
+
+        /// <summary>064: the hero on a tall-grass cell, an ally on the floor cell beside it (P-37 AC-03).</summary>
+        public const string TallGrass = "tall_grass";
+
+        /// <summary>"tall_grass": the hero's cell (tall grass) and the ally's (floor) in the 9×5 known room.</summary>
+        public const int GrassHeroX = 4, GrassHeroY = 2, GrassAllyX = 5, GrassAllyY = 2;
 
         /// <summary>Seed of the fixed scenes.</summary>
         public const uint Seed = 1;
@@ -45,6 +52,26 @@ namespace SpiritDepths.Runtime.Gameplay
             // HoldsClips (073): the tour's FinishAll would end the held clips — before 073 the "creature_clips" shot showed idles.
             s.ShotPoses.Add(new ShotPose(CreatureClips, PrepareCreatureClips) { HoldsClips = true });
             s.ShotPoses.Add(new ShotPose(CreatureClipsAll, PrepareCreatureClipsAll) { HoldsClips = true });
+            s.ShotPoses.Add(new ShotPose(TallGrass, PrepareTallGrass));   // no held clips: the tour's FinishAll changes nothing
+        }
+
+        /// <summary>
+        /// "tall_grass" (064, P-37 AC-03 — the eye check): a known 9×5 room, tall grass on the hero's cell (4, 2) and the cells left of
+        /// it, the hero 불씨톨 on (4, 2) (its feet in the front leaves) and an ally 불씨톨 on the floor cell (5, 2) beside it (whole).
+        /// </summary>
+        private static void PrepareTallGrass(GameApp app)
+        {
+            ContentDb db = app.Services.Content;
+            if (db == null) return;
+            var b = new ScenarioBuilder(db);
+            b.RoomKnown(9, 5);
+            b.Seed(Seed);
+            b.Grass((GrassHeroX, GrassHeroY), (GrassHeroX - 1, GrassHeroY), (GrassHeroX - 2, GrassHeroY), (GrassHeroX - 1, GrassHeroY + 1));
+            b.Hero("sparknut", 5, GrassHeroX, GrassHeroY);
+            b.Put("sparknut", 5, Side.Ally, GrassAllyX, GrassAllyY);
+            app.AttachHost(GameHost.Attach(b.Build(), new MemorySaveStore()));
+            app.Services.Player.FinishAll();
+            app.Services.Ui.Refresh();
         }
 
         private static void PrepareCreatureClips(GameApp app)

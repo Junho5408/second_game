@@ -170,11 +170,11 @@ namespace SpiritDepths.Runtime.UI
                 items.Add(UiItems.Label(null, r.Title, WindowTexts.MemberSummary(member), UiStyles.SubHeading));
                 string knot = member.KnotId != null ? "매듭: " + WindowTexts.ItemName(world, member.KnotId) : WindowTexts.NoKnot;
                 items.Add(UiItems.Label(null, r.Desc, knot, UiStyles.Body));
-                items.Add(UiItems.Button(BtnInfo, r.Rows[0], "1  " + WindowTexts.MemberInfo, UiStyles.Default, InfoOfMember, enabled));
+                items.Add(UiItems.Button(BtnInfo, r.Rows[0], "1  " + WindowTexts.MemberInfo, UiStyles.Default, InfoOfMember, enabled).WithSound(UiSounds.Soft));
                 items.Add(UiItems.Button(BtnUnequip, r.Rows[1], "2  " + WindowTexts.MemberUnequip, UiStyles.Default, Unequip,
-                    enabled && member.KnotId != null));
+                    enabled && member.KnotId != null).WithSound(UiSounds.Soft));
                 items.Add(UiItems.Button(BtnRelease, r.Rows[2], "3  " + WindowTexts.MemberRelease, UiStyles.Default, AskRelease,
-                    enabled && member.Side == Side.Ally));
+                    enabled && member.Side == Side.Ally).WithSound(UiSounds.Soft));
             }
             else
             {
@@ -185,19 +185,19 @@ namespace SpiritDepths.Runtime.UI
                     Creature c = party[i];
                     string text = WindowTexts.Num(i + 1) + "  " + WindowTexts.MemberSummary(c) + (c.Side == Side.Hero ? "  · 주인공" : string.Empty);
                     int index = i;
-                    items.Add(UiItems.Button(MemberName(i), r.Rows[i], text, UiStyles.Default, () => SelectMember(index), enabled));
+                    items.Add(UiItems.Button(MemberName(i), r.Rows[i], text, UiStyles.Default, () => SelectMember(index), enabled).WithSound(UiSounds.Soft));
                 }
                 Rect modes = r.Rows[party.Count];
                 int gap = WindowLayout.Px(6, w, h);
                 float bw = (modes.width - 2 * gap) / 3f;
                 PartyMode mode = world.Party.Mode;
                 items.Add(UiItems.Button(BtnFollow, new Rect(modes.x, modes.y, bw, modes.height), WindowTexts.ModeFollow,
-                    mode == PartyMode.Follow ? UiStyles.Primary : UiStyles.Default, () => SetMode(PartyMode.Follow), enabled));
+                    mode == PartyMode.Follow ? UiStyles.Primary : UiStyles.Default, () => SetMode(PartyMode.Follow), enabled).WithSound(UiSounds.Soft));
                 items.Add(UiItems.Button(BtnFight, new Rect(modes.x + bw + gap, modes.y, bw, modes.height), WindowTexts.ModeFight,
-                    mode == PartyMode.Fight ? UiStyles.Primary : UiStyles.Default, () => SetMode(PartyMode.Fight), enabled));
+                    mode == PartyMode.Fight ? UiStyles.Primary : UiStyles.Default, () => SetMode(PartyMode.Fight), enabled).WithSound(UiSounds.Soft));
                 items.Add(UiItems.Button(BtnHold, new Rect(modes.x + 2 * (bw + gap), modes.y, bw, modes.height), WindowTexts.ModeHold,
-                    mode == PartyMode.Hold ? UiStyles.Primary : UiStyles.Default, () => SetMode(PartyMode.Hold), enabled));
-                items.Add(UiItems.Button(BtnFocus, r.Rows[party.Count + 1], WindowTexts.FocusText, UiStyles.Default, StartFocus, enabled));
+                    mode == PartyMode.Hold ? UiStyles.Primary : UiStyles.Default, () => SetMode(PartyMode.Hold), enabled).WithSound(UiSounds.Soft));
+                items.Add(UiItems.Button(BtnFocus, r.Rows[party.Count + 1], WindowTexts.FocusText, UiStyles.Default, StartFocus, enabled).WithSound(UiSounds.Soft));
             }
             items.Add(UiItems.Label(HintName, r.Hint, _message ?? WindowTexts.PartyHint, _message != null ? UiStyles.Warning : UiStyles.Subtle));
         }

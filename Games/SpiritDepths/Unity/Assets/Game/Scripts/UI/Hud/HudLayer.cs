@@ -127,7 +127,7 @@ namespace SpiritDepths.Runtime.UI
                 string moveId = HudTexts.MoveId(hero, slot);
                 int n = slot;
                 _items.Add(UiItems.Button(UiNames.HudMove(slot), mr, HudTexts.MoveText(world, hero, slot), UiStyles.Move,
-                    () => SubmitButton(UiNames.HudMove(n)), free && moveId != null));
+                    () => SubmitButton(UiNames.HudMove(n)), free && moveId != null).WithSound(UiSounds.Soft));
                 if (moveId != null && world.Content.TryGetMove(moveId, out var def))
                 {
                     float y = mr.y + Mathf.Max(0f, (mr.height - iconSize) / 2f);

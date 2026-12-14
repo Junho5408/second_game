@@ -15,6 +15,12 @@ namespace SpiritDepths.Tests.MediaData
     {
         internal static readonly string[] ArtFiles = { "creatures", "tiles", "items", "ui" };
 
+        /// <summary>
+        /// DS-33 optional art files (064, same list as Runtime <c>SpriteBank.OptionalArtFiles</c>): read and validated like
+        /// <see cref="ArtFiles"/> when present, skipped when absent (065 makes "fx", 070 "title").
+        /// </summary>
+        internal static readonly string[] OptionalArtFiles = { "fx", "title" };
+
         /// <summary>DS-30 outline colour ("외곽선 1 px 어두운 색").</summary>
         internal const uint Outline = 0x1B1426FFu;
 
@@ -91,10 +97,25 @@ namespace SpiritDepths.Tests.MediaData
 
         internal static string I(int v) => v.ToString(CultureInfo.InvariantCulture);
 
-        private static PixelArtLibrary LoadArt()
+        private static PixelArtLibrary LoadArt() => LoadArt(TestContent.ReadArt);
+
+        /// <summary>
+        /// The art library from a file reader (name → text, null = no such file): every <see cref="ArtFiles"/> file must exist, an
+        /// <see cref="OptionalArtFiles"/> file is parsed only when the reader returns text (the in-memory reader test of IC-20b uses this).
+        /// </summary>
+        internal static PixelArtLibrary LoadArt(Func<string, string> read)
         {
             var files = new List<KeyValuePair<string, string>>();
-            foreach (string name in ArtFiles) files.Add(new KeyValuePair<string, string>(name + ".json", ReadArt(name)));
+            foreach (string name in ArtFiles)
+            {
+                string text = read(name) ?? throw new InvalidOperationException("art file missing: " + name + ".json");
+                files.Add(new KeyValuePair<string, string>(name + ".json", text));
+            }
+            foreach (string name in OptionalArtFiles)
+            {
+                string text = read(name);
+                if (text != null) files.Add(new KeyValuePair<string, string>(name + ".json", text));
+            }
             return PixelArtLibrary.ParseNamed(files);
         }
 

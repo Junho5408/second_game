@@ -184,8 +184,19 @@ namespace SpiritDepths.Runtime.Gameplay
             return top < 0 ? 0 : bottom - top + 1;
         }
 
-        /// <summary>P-15 ghosts (the fading bodies after a faint) alive now.</summary>
-        public int GhostCount => _ghosts.Count;
+        /// <summary>P-15 ghosts (the fading bodies after a faint) alive now (064: afterimages and fade-outs not counted).</summary>
+        public int GhostCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (Ghost g in _ghosts)
+                {
+                    if (g.Kind == GhostKind.Faint) n++;
+                }
+                return n;
+            }
+        }
 
         /// <summary>The alpha of a creature's ghost; none → null.</summary>
         public float? GhostAlpha(int creatureId)
@@ -263,12 +274,13 @@ namespace SpiritDepths.Runtime.Gameplay
 
         /// <summary>
         /// The end of a move clip (EventPlayer): the run keeps going for <see cref="RunContinueSeconds"/> so that a next move clip
-        /// starting within that time continues it (P-02 AC-07); after that the creature is idle. Not running → idle at once.
+        /// starting within that time continues it (P-02 AC-07); after that the creature is idle. Not running → idle at once; a frozen
+        /// creature (tempo 0: asleep / icebound, review 064 W-1) too — its run clock would never reach the linger.
         /// </summary>
         public void EndRun(int creatureId)
         {
             if (!_actors.TryGetValue(creatureId, out Actor a)) return;
-            if (a.ClipName != "run" || a.ClipHeld)
+            if (a.ClipName != "run" || a.ClipHeld || Tempo(a) <= 0f)
             {
                 PlayCreatureClip(creatureId, "idle", 0f);
                 return;
@@ -306,7 +318,7 @@ namespace SpiritDepths.Runtime.Gameplay
         internal void SetClipTime(int creatureId, float t)
         {
             if (!_actors.TryGetValue(creatureId, out Actor a) || a.ClipName == null) return;
-            a.ClipTime = Mathf.Max(0f, t);
+            a.ClipTime = Mathf.Max(0f, t) * (a.ClipName == "run" ? Tempo(a) : 1f);   // P-29 tempo (run too)
             a.ClipFresh = true;
             ApplyActorSprite(a);
             ApplyTransform(a);
@@ -355,6 +367,13 @@ namespace SpiritDepths.Runtime.Gameplay
             {
                 Sprite squashed = _sprites.Squash(s, SquashPercent(a));
                 if (squashed != null) s = squashed;
+            }
+            if (Crouched(a))
+            {
+                // P-29 asleep: the picture is 1 ap lower every other second (bottom fixed).
+                int h = Mathf.RoundToInt(s.rect.height);
+                Sprite low = h > 1 ? _sprites.Squash(s, (int)Math.Ceiling((h - 1) * 100.0 / h)) : null;
+                if (low != null) s = low;
             }
             if (FlashOn(a))
             {
@@ -807,7 +826,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 Ghost g = _ghosts[i];
                 if (g.Fresh) g.Fresh = false;
                 else g.Age += dt;
-                if (g.Age + 1e-5f >= GhostSeconds)
+                if (g.Age + 1e-5f >= g.Life)
                 {
                     UnityEngine.Object.Destroy(g.Go);
                     _ghosts.RemoveAt(i);
@@ -820,7 +839,7 @@ namespace SpiritDepths.Runtime.Gameplay
 
         private void EmitMotes(Ghost g)
         {
-            while (g.Motes < GhostMotes && g.Age + 1e-5f >= g.Motes * GhostMoteSpacing)
+            while (g.Motes < g.MoteCount && g.Age + 1e-5f >= g.Motes * GhostMoteSpacing)
             {
                 g.Motes++;
                 Particles.Burst(ParticleSpec.Mote.WithColor(g.MoteColour), g.Start, 1);
@@ -829,8 +848,8 @@ namespace SpiritDepths.Runtime.Gameplay
 
         private static void DrawGhost(Ghost g)
         {
-            float t = Mathf.Clamp01(g.Age / GhostSeconds);
-            float sink = Mathf.Round(GhostSinkAp * t) / CellPixels;
+            float t = Mathf.Clamp01(g.Age / g.Life);
+            float sink = Mathf.Round(g.SinkAp * t) / CellPixels;
             g.Go.transform.localPosition = new Vector3(g.Start.x, g.Start.y - sink, 0f);
             g.Renderer.color = new Color(1f, 1f, 1f, g.Alpha);
         }
@@ -904,8 +923,8 @@ namespace SpiritDepths.Runtime.Gameplay
             if (a.ClipName != null && !a.ClipHeld)
             {
                 if (a.ClipFresh) a.ClipFresh = false;
-                else a.ClipTime += dt;
-                if (a.ClipName == "run" && a.RunLinger >= 0f && a.ClipTime + 1e-5f >= a.RunLinger)
+                else a.ClipTime += dt * (a.ClipName == "run" ? Tempo(a) : 1f);
+                if (a.ClipName == "run" && a.RunLinger >= 0f && (a.ClipTime + 1e-5f >= a.RunLinger || Tempo(a) <= 0f))
                 {
                     a.ClipName = null;   // no next move clip within 0.05 s: idle
                     a.RunBase = 0f;
@@ -975,10 +994,14 @@ namespace SpiritDepths.Runtime.Gameplay
                 a.RunBase = 0f;
                 a.RunLinger = -1f;
                 a.Lunge = Vector3.zero;
+                a.ShakeSeconds = 0f;
+                if (a.Morph == MorphKind.TeleportOut || a.Morph == MorphKind.Release) a.Morph = MorphKind.None;
+                ApplyMorph(a);
                 ApplyActorSprite(a);
                 ApplyTransform(a);
             }
             HideBurstRing();
+            EndFlight();
         }
 
         /// <summary>§1.5: overlay effects end when the board draws a new floor or the screen changes.</summary>
@@ -996,6 +1019,14 @@ namespace SpiritDepths.Runtime.Gameplay
             }
             _tints.Clear();
             HideBurstRing();
+            ClearMoments();
+            ClearTerrainFx(false);
+            foreach (Actor a in _actors.Values)
+            {
+                ClearZ(a);
+                a.Emo = EmoKind.None;
+                if (a.EmoR != null) a.EmoR.enabled = false;
+            }
         }
 
         // ------------------------------------------------------------------ composition (tests, CODING_CONVENTION §4)
@@ -1089,7 +1120,19 @@ namespace SpiritDepths.Runtime.Gameplay
             public int Motes;
             public Color32 MoteColour;
 
-            public float Alpha => Mathf.Clamp01(1f - Age / GhostSeconds);
+            // 064: afterimages (P-29 hasted) and fade-outs (P-32 dispel) reuse the ghost with their own life / alpha / sink / motes.
+            public GhostKind Kind = GhostKind.Faint;
+            public float Life = GhostSeconds, AlphaScale = 1f, SinkAp = GhostSinkAp;
+            public int MoteCount = GhostMotes;
+
+            public float Alpha => AlphaScale * Mathf.Clamp01(1f - Age / Life);
+        }
+
+        private enum GhostKind
+        {
+            Faint,
+            Afterimage,
+            Fade,
         }
 
         private sealed class Tint

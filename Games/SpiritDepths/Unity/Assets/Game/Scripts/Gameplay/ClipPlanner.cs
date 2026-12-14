@@ -29,7 +29,7 @@ namespace SpiritDepths.Runtime.Gameplay
     /// <item>The attack clip's kind follows the move's shape: melee 0.20 s (impact 0.10); "bolt" 0.08 + clamp(distance / 12, 0.06,
     /// 0.30) + 0.08 (impact on arrival); "beam" 0.08 + 0.05 + 0.10 (impact 0.13); "burst" 0.10 + 0.06 × radius + 0.10 (impact at the
     /// ring's end); "self" (Self and Ally shapes) 0.15 (+ the ally orb clamp(distance / 12, 0, 0.30)) + 0.10; "summon" 0.20 + 0.10.
-    /// Distances are Chebyshev cells from the user to the target (the first attacked creature, else the aimed cell). A self / ally /
+    /// Distances are Euclidean cells from the user to the aimed cell, else the first attacked creature (064, P-31). A self / ally /
     /// summon move also takes the HP, status and spawn events that follow it.</item>
     /// <item>Consecutive faints — with their <c>CreatureRemoved(Fainted)</c> and the overlay events between them — are one 0.30 s
     /// Blocking "faint" clip (P-15 AC-04), when one of them is shown.</item>
@@ -42,6 +42,19 @@ namespace SpiritDepths.Runtime.Gameplay
     /// <item><c>FloorEntered</c> is a Stage "floor" clip; <c>RunEnded(Defeat)</c> a Stage "defeat" clip; <c>RunEnded(Victory)</c> a
     /// Stage "victory" clip (the bellcrab defeat banner is inside it). Stage clips are played by the player's Stage host
     /// (TransitionDirector).</item>
+    /// </list>
+    /// 064 rules (P-31 … P-36, §1.9):
+    /// <list type="bullet">
+    /// <item><c>CreatureMoved(Teleport)</c>: Blocking "teleport" 0.15 s when the creature is shown (the 0.30 s arrival is an overlay of
+    /// the board), else 0 s. <c>CreatureMoved(Place)</c> "place", <c>CreatureSpawned</c> "spawn" / "summon_rise" (a summon inside its
+    /// move's clip stays there), <c>CreatureRemoved(SummonDispelled)</c> "dispel": overlay clips (an open move clip keeps them).</item>
+    /// <item><c>CreatureRevived</c>: Blocking "revive" 0.60 s, 0.90 s (0.30 faint + 0.60) when the step has no faint of that creature (the
+    /// hero's lamp revive); <c>AllyReleased</c> + its <c>CreatureRemoved(Released)</c>: "release" 0.90 s; <c>Evolved</c>: "evolve" 1.40 s;
+    /// <c>RecruitAttempted</c>: "recruit" 0.50 s (success) / 0.30 s — each when its creature is shown, else 0 s.</item>
+    /// <item><c>ItemThrown</c>: Blocking "throw" clamp(path cells / 10, 0.08, 0.35) when a path cell is visible, impact = the landing
+    /// (clip end); it takes the following thrown <c>ItemPlaced</c> and <c>ItemShattered</c>.</item>
+    /// <item><c>TrapTriggered</c>: "trap" — the spike trap Blocking 0.15 s with the impact at 0.05 s when its cell is visible or a party
+    /// member stepped on it, the others overlays; it takes its creature's HP and status events and the <c>AlarmRaised</c>.</item>
     /// </list>
     /// Every event lands in exactly one clip, in step order.
     /// </summary>
@@ -56,6 +69,12 @@ namespace SpiritDepths.Runtime.Gameplay
         public static bool IsBossWake(GameEvent e, World w) =>
             e is AiStateChangedEvent ai && ai.From == WildAiState.Sleeping && ai.To != WildAiState.Sleeping && w?.Get(ai.Id) is Creature c && c.IsBoss;
 
+        /// <summary>064 (P-30 "알아챔"): a wild starts hunting from Sleeping, Wandering or Investigating — the "!" and sfx_alert. Fleeing →
+        /// Hunting (the flee time ran out) shows nothing.</summary>
+        internal static bool IsNotice(AiStateChangedEvent ai) =>
+            ai.To == WildAiState.Hunting &&
+            (ai.From == WildAiState.Sleeping || ai.From == WildAiState.Wandering || ai.From == WildAiState.Investigating);
+
         /// <summary>062: the Stage clip kinds.</summary>
         public static bool IsStage(string kind) => kind == "floor" || kind == "defeat" || kind == "victory";
 
@@ -65,6 +84,15 @@ namespace SpiritDepths.Runtime.Gameplay
         public const float BurstCast = 0.10f, BurstRingPerCell = 0.06f, BurstEnd = 0.10f;
         public const float SelfCast = 0.15f, SelfEnd = 0.10f, OrbMax = 0.30f;
         public const float SummonCast = 0.20f, SummonEnd = 0.10f;
+
+        /// <summary>064 (§1.9, P-31 … P-35): teleport out, throw (10 cells/s, clamped), recruit, evolve, revive (+ the hero's 0.30 s
+        /// faint part when the step has no faint of its own), release, spike trap (impact = the spikes' peak).</summary>
+        public const float TeleportSeconds = 0.15f, TeleportArriveSeconds = 0.30f, ThrowMin = 0.08f, ThrowMax = 0.35f, ThrowCellsPerSecond = 10f,
+                           RecruitSeconds = 0.50f, RecruitFailSeconds = 0.30f, EvolveSeconds = 1.40f, ReviveSeconds = 0.60f,
+                           ReleaseSeconds = 0.90f, SpikeSeconds = 0.15f, SpikeImpact = 0.05f;
+
+        /// <summary>064: P-31 throw time for a path of <paramref name="cells"/> cells: clamp(cells / 10, 0.08, 0.35).</summary>
+        public static float ThrowSeconds(int cells) => Clamp(Math.Max(0, cells) / ThrowCellsPerSecond, ThrowMin, ThrowMax);
 
         /// <summary>The clip kind of a move shape: Melee → "melee", Bolt → "bolt", Beam → "beam", Burst → "burst", Self/Ally → "self",
         /// Summon → "summon".</summary>
@@ -87,10 +115,10 @@ namespace SpiritDepths.Runtime.Gameplay
             kind == "melee" || kind == "bolt" || kind == "beam" || kind == "burst" || kind == "self" || kind == "summon";
 
         /// <summary>
-        /// §1.9 length and impact moment of a combat clip kind. <paramref name="distance"/> = Chebyshev cells to the target (bolt, ally
-        /// orb), <paramref name="radius"/> = the burst radius (move range). An ally orb flies only when <paramref name="ally"/>.
+        /// §1.9 length and impact moment of a combat clip kind. <paramref name="distance"/> = Euclidean cells to the target (bolt, ally
+        /// orb — 064, P-31: "유클리드 거리"), <paramref name="radius"/> = the burst radius (move range). An ally orb flies only when <paramref name="ally"/>.
         /// </summary>
-        public static void Timing(string kind, int distance, int radius, bool ally, out float seconds, out float impact)
+        public static void Timing(string kind, float distance, int radius, bool ally, out float seconds, out float impact)
         {
             switch (kind)
             {
@@ -129,6 +157,18 @@ namespace SpiritDepths.Runtime.Gameplay
 
         private static float Clamp(float v, float lo, float hi) => v < lo ? lo : v > hi ? hi : v;
 
+        /// <summary>064 (P-31): Euclidean distance in cells between two cell centres.</summary>
+        public static float Distance(Pos a, Pos b)
+        {
+            float dx = a.X - b.X, dy = a.Y - b.Y;
+            return (float)Math.Sqrt(dx * dx + dy * dy);
+        }
+
+        /// <summary>064: the spike trap (P-35 Blocking 0.15 s clip); the other traps are overlays.</summary>
+        public const string SpikeTrapId = "trap_spike";
+
+        private static bool IsPartyId(World w, int id) => w?.Get(id) is Creature c && c.Side != Side.Wild;
+
         public static IReadOnlyList<Clip> Plan(StepResult r, World w, ClipVisibility vis)
         {
             var clips = new List<Builder>();
@@ -158,10 +198,27 @@ namespace SpiritDepths.Runtime.Gameplay
                 faint = null;
             }
 
+            // 064 (review F-2): a stage clip (floor / defeat / victory) holds only its own event — its sounds are its host's and
+            // ClipSounds skips it, so a later event (e.g. the boss floor's GuideTriggered) starts an overlay clip of its own.
             Builder Last()
             {
-                if (clips.Count == 0) clips.Add(new Builder(ClipClass.Overlay, "instant", 0f, -1f));
+                if (clips.Count == 0 || clips[clips.Count - 1].Class == ClipClass.Stage) clips.Add(new Builder(ClipClass.Overlay, "instant", 0f, -1f));
                 return clips[clips.Count - 1];
+            }
+
+            // 064: an overlay clip of its own (N rows of §1.9) — an open move clip keeps it (it starts with the move, P-02 rule 3).
+            void Overlay(GameEvent ev, string kind)
+            {
+                if (move != null)
+                {
+                    move.Events.Add(ev);
+                    return;
+                }
+                attack = null;
+                targets.Clear();
+                var ov = new Builder(ClipClass.Overlay, kind, 0f, -1f);
+                ov.Events.Add(ev);
+                clips.Add(ov);
             }
 
             IReadOnlyList<GameEvent> events = r.Events;
@@ -338,6 +395,116 @@ namespace SpiritDepths.Runtime.Gameplay
                         if (vis.CreatureShown(f.Id)) faint.Shown = true;
                         break;
 
+                    // ---- 064: WP4 clips (P-31 … P-35)
+                    case CreatureMovedEvent t when t.How == MoveKind.Teleport:
+                    {
+                        Close();
+                        bool seen = vis.CreatureShown(t.Id) || vis.CellVisible(t.From) || vis.CellVisible(t.To);
+                        var tp = new Builder(ClipClass.Blocking, "teleport", seen && vis.CreatureShown(t.Id) ? TeleportSeconds : 0f, -1f);
+                        tp.Events.Add(e);
+                        clips.Add(tp);
+                        break;
+                    }
+
+                    case CreatureMovedEvent pl when pl.How == MoveKind.Place:
+                        Overlay(e, "place");
+                        break;
+
+                    case CreatureSpawnedEvent sp:
+                        Overlay(e, sp.Reason == SpawnReason.Summon ? "summon_rise" : "spawn");
+                        break;
+
+                    case CreatureRemovedEvent rd when rd.Reason == RemovalReason.SummonDispelled:
+                        Overlay(e, "dispel");
+                        break;
+
+                    case CreatureRevivedEvent rv:
+                    {
+                        Close();
+                        bool fainted = faintCells.ContainsKey(rv.Id);
+                        float sec = vis.CreatureShown(rv.Id) ? (fainted ? ReviveSeconds : FaintSeconds + ReviveSeconds) : 0f;
+                        var revive = new Builder(ClipClass.Blocking, "revive", sec, -1f) { UserId = rv.Id, At = rv.Time, TakesTimed = true };
+                        revive.Owned.Add(rv.Id);
+                        revive.Events.Add(e);
+                        clips.Add(revive);
+                        attack = revive;
+                        break;
+                    }
+
+                    case AllyReleasedEvent ar:
+                    {
+                        Close();
+                        var release = new Builder(ClipClass.Blocking, "release", vis.CreatureShown(ar.Id) ? ReleaseSeconds : 0f, -1f) { UserId = ar.Id };
+                        release.Events.Add(e);
+                        clips.Add(release);
+                        attack = release;
+                        break;
+                    }
+
+                    case CreatureRemovedEvent rr when rr.Reason == RemovalReason.Released && attack != null && attack.Kind == "release" && attack.UserId == rr.Id:
+                        attack.Events.Add(e);
+                        break;
+
+                    case EvolvedEvent ev:
+                    {
+                        Close();
+                        var evolve = new Builder(ClipClass.Blocking, "evolve", vis.CreatureShown(ev.Id) ? EvolveSeconds : 0f, -1f);
+                        evolve.Events.Add(e);
+                        clips.Add(evolve);
+                        break;
+                    }
+
+                    case RecruitAttemptedEvent ra:
+                    {
+                        Close();
+                        float sec = vis.CreatureShown(ra.TargetId) ? (ra.Success ? RecruitSeconds : RecruitFailSeconds) : 0f;
+                        var recruit = new Builder(ClipClass.Blocking, "recruit", sec, -1f) { UserId = ra.TargetId, At = ra.Time, TakesTimed = true };
+                        recruit.Owned.Add(ra.TargetId);
+                        recruit.Events.Add(e);
+                        clips.Add(recruit);
+                        attack = recruit;
+                        break;
+                    }
+
+                    case ItemThrownEvent th:
+                    {
+                        Close();
+                        bool seen = vis.CellVisible(th.From);
+                        foreach (Pos p in th.Path) seen |= vis.CellVisible(p);
+                        float sec = seen ? ThrowSeconds(th.Path.Count) : 0f;
+                        var thr = new Builder(ClipClass.Blocking, "throw", sec, sec > 0f ? sec : -1f) { At = th.Time };
+                        thr.Events.Add(e);
+                        clips.Add(thr);
+                        attack = thr;
+                        break;
+                    }
+
+                    case ItemPlacedEvent ip when ip.Reason == PlaceReason.Thrown && attack != null && attack.Kind == "throw":
+                        attack.Events.Add(e);
+                        break;
+
+                    case ItemShatteredEvent _ when attack != null && attack.Kind == "throw":
+                        attack.Events.Add(e);
+                        break;
+
+                    case TrapTriggeredEvent tt:
+                    {
+                        Close();
+                        bool seen = vis.CellVisible(tt.Cell) || vis.CreatureShown(tt.CreatureId) && IsPartyId(w, tt.CreatureId);
+                        bool spike = tt.TrapId == SpikeTrapId;
+                        var trap = new Builder(spike ? ClipClass.Blocking : ClipClass.Overlay, "trap", spike && seen ? SpikeSeconds : 0f,
+                            spike && seen ? SpikeImpact : -1f) { UserId = tt.CreatureId, At = tt.Time, TakesTimed = true };
+                        trap.Owned.Add(tt.CreatureId);
+                        trap.Events.Add(e);
+                        clips.Add(trap);
+                        attack = trap;
+                        break;
+                    }
+
+                    case AlarmRaisedEvent _ when attack != null && attack.Kind == "trap":
+                        attack.Events.Add(e);
+                        break;
+
                     default:
                         if (IsSilent(e.Kind))
                         {
@@ -451,7 +618,10 @@ namespace SpiritDepths.Runtime.Gameplay
             /// <summary>Self / ally / summon clips take the move's own effects: HP and status events of the user, its ally target or the
             /// creatures it summoned, at the move's time (time-phase events — light-out, regen, expiry, respawn — come later and open
             /// their own clips; review 060 M-1).</summary>
-            public bool TakesAll => Kind == "self" || Kind == "summon";
+            public bool TakesAll => Kind == "self" || Kind == "summon" || TakesTimed;
+
+            /// <summary>064: revive / recruit / throw / trap clips take the HP and status events of their creature at their time.</summary>
+            public bool TakesTimed;
 
             /// <summary>The MoveUsed time.</summary>
             public GameTime? At;
@@ -475,10 +645,9 @@ namespace SpiritDepths.Runtime.Gameplay
                 if (!IsCombat(Kind)) return new Clip(Class, Kind, Seconds, Impact, Events.AsReadOnly());
                 if (Kind == "melee" && Attacks == 0) return new Clip(ClipClass.Blocking, "instant", 0f, -1f, Events.AsReadOnly());
                 if (!Shown) return new Clip(ClipClass.Blocking, Kind, 0f, -1f, Events.AsReadOnly());
-                Pos? to = Target ?? Aim;
-                int distance = UserCell.HasValue && to.HasValue
-                    ? Math.Max(Math.Abs(UserCell.Value.X - to.Value.X), Math.Abs(UserCell.Value.Y - to.Value.Y))
-                    : 0;
+                // 064 (P-31): the aimed cell first (MoveUsed.TargetCell), else the first attacked creature; Euclidean cells.
+                Pos? to = Aim ?? Target;
+                float distance = UserCell.HasValue && to.HasValue ? Distance(UserCell.Value, to.Value) : 0f;
                 Timing(Kind, distance, Radius, Ally, out float seconds, out float impact);
                 return new Clip(ClipClass.Blocking, Kind, seconds, impact, Events.AsReadOnly());
             }

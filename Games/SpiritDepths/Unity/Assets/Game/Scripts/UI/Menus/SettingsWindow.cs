@@ -168,9 +168,9 @@ namespace SpiritDepths.Runtime.UI
             Toggle(items, r.Rows[3], 3, WindowTexts.SettingsFullscreen, s.Fullscreen ? WindowTexts.On : WindowTexts.Off, BtnFullscreen, enabled);
             Toggle(items, r.Rows[4], 4, WindowTexts.SettingsGuides, guides ? WindowTexts.On : WindowTexts.Off, BtnGuides, enabled);
             items.Add(UiItems.Button(BtnGuidesReset, r.Rows[5], WindowTexts.SettingsGuidesReset, _selected == 5 ? UiStyles.Primary : UiStyles.Default,
-                () => Press(5), enabled));
+                () => Press(5), enabled).WithSound(UiSounds.Soft));
             items.Add(UiItems.Button(BtnClose, r.Rows[6], WindowTexts.SettingsClose, _selected == 6 ? UiStyles.Primary : UiStyles.Default,
-                () => Press(6), enabled));
+                () => Press(6), enabled).WithSound(UiSounds.Soft));
             items.Add(UiItems.Label(HintName, r.Hint, _message ?? WindowTexts.SettingsHint, UiStyles.Subtle));
         }
 
@@ -179,12 +179,12 @@ namespace SpiritDepths.Runtime.UI
             float labelW = row.width - 2 * small - 2 * gap - small * 1.5f;
             items.Add(UiItems.Label(null, new Rect(row.x, row.y, labelW, row.height), label, index == _selected ? UiStyles.Warning : UiStyles.Body));
             float x = row.x + labelW + gap;
-            items.Add(UiItems.Button(down, new Rect(x, row.y, small, row.height), "−", UiStyles.Default, () => Adjust(index, -1), enabled && value > 0));
+            items.Add(UiItems.Button(down, new Rect(x, row.y, small, row.height), "−", UiStyles.Default, () => Adjust(index, -1), enabled && value > 0).WithSound(UiSounds.Soft));
             x += small + gap;
             items.Add(UiItems.Label(null, new Rect(x, row.y, small * 1.5f, row.height), WindowTexts.Num(value), UiStyles.Centered));
             x += small * 1.5f;
             items.Add(UiItems.Button(up, new Rect(x, row.y, small, row.height), "+", UiStyles.Default, () => Adjust(index, +1),
-                enabled && value < SessionSettings.MaxVolume));
+                enabled && value < SessionSettings.MaxVolume).WithSound(UiSounds.Soft));
         }
 
         private void Toggle(List<UiItem> items, Rect row, int index, string label, string value, string name, bool enabled)
@@ -192,7 +192,7 @@ namespace SpiritDepths.Runtime.UI
             float labelW = row.width * 0.55f;
             items.Add(UiItems.Label(null, new Rect(row.x, row.y, labelW, row.height), label, index == _selected ? UiStyles.Warning : UiStyles.Body));
             items.Add(UiItems.Button(name, new Rect(row.x + labelW, row.y, row.width - labelW, row.height), value, UiStyles.Default,
-                () => Press(index), enabled));
+                () => Press(index), enabled).WithSound(UiSounds.Soft));
         }
     }
 }

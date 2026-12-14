@@ -6,7 +6,7 @@ namespace SpiritDepths.Runtime.Systems
     /// <summary>
     /// The one path that applies the profile settings to the app (IC-21k, replaces IC-18 "설정 적용"): GameApp (Boot, AttachHost)
     /// and the settings window call it. Order: volumes → <c>Fx.Fast</c> → <c>Fx.ScreenFx</c> → <c>Keys</c> → hold-to-walk on the
-    /// router → (064: <c>Board.ShowGrid</c>) → zoom offset (058 stores it on the camera rig, 068 uses it). The full screen is not
+    /// router → <c>Board.ShowGrid</c> (064 stores it, 066 draws it) → zoom offset (058 stores it on the camera rig, 068 uses it). The full screen is not
     /// applied here — the settings window applies it only when it changed (<c>SettingsWindow.FullscreenApplier</c>).
     /// </summary>
     public static class AppSettings
@@ -20,6 +20,7 @@ namespace SpiritDepths.Runtime.Systems
             s.Fx.ScreenFx = x.ScreenFx;
             s.Keys = KeyMap.FromSettings(x.Keys);
             if (s.Router != null) s.Router.HoldToWalk = x.HoldToWalk;
+            if (s.Board != null) s.Board.ShowGrid = x.Grid;   // 064 (IC-21k): the P-40 grid switch; 066 draws it
             if (s.Camera != null) s.Camera.ZoomOffset = x.ZoomOffset;
         }
     }

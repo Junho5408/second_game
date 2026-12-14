@@ -235,5 +235,29 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             Assert.AreEqual(GameKey.K, s.Keys.Get(KeyAction.Log, 0));
             Assert.AreEqual(before, running.Fingerprint(), "applying settings changed no rule state");
         }
+
+        /// <summary>064 (IC-21g / IC-21k, P-40): the profile's grid switch reaches <c>Board.ShowGrid</c> on attach and through
+        /// <see cref="AppSettings.Apply"/>; 066 draws the grid from it.</summary>
+        [Test]
+        public void IC21k_GridSettingReachesTheBoard()
+        {
+            GameApp app = AppRig.Boot();
+            AppServices s = app.Services;
+            Assert.IsFalse(s.Board.ShowGrid, "premise: off before any profile");
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(5, 5);
+            b.Hero("sparknut", 1, 1, 1);
+            GameSession running = b.Build();
+            GameHost host = GameHost.Attach(running, new MemorySaveStore());
+            host.UpdateSettings(Settings.Default.WithGrid(true));
+            string before = running.Fingerprint();
+            app.AttachHost(host);
+            Assert.IsTrue(s.Board.ShowGrid, "a profile with the grid on turns it on at attach");
+            AppSettings.Apply(s, Settings.Default.WithGrid(false));
+            Assert.IsFalse(s.Board.ShowGrid, "Apply with the grid off turns it off");
+            AppSettings.Apply(s, Settings.Default.WithGrid(true));
+            Assert.IsTrue(s.Board.ShowGrid, "and on again");
+            Assert.AreEqual(before, running.Fingerprint(), "applying settings changed no rule state");
+        }
     }
 }

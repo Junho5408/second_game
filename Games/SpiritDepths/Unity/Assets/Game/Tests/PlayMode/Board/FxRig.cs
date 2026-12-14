@@ -4,7 +4,6 @@ using NUnit.Framework;
 using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
-using SpiritDepths.Core.Json;
 using SpiritDepths.Core.Media;
 using SpiritDepths.Core.Session;
 using SpiritDepths.Core.Testing;
@@ -27,6 +26,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
         public readonly GameSession Session;
         public readonly List<Command> Issued = new List<Command>();
         private readonly Func<ContentDb, ScenarioBuilder> _scenario;
+        private readonly List<Action<GameSession>> _replay = new List<Action<GameSession>>();
 
         private FxRig(GameApp app, GameSession s, Func<ContentDb, ScenarioBuilder> scenario)
         {
@@ -38,69 +38,14 @@ namespace SpiritDepths.Tests.PlayMode.Board
         /// <summary>Boots the app and attaches the scenario (built once for the app, again for the rules check).
         /// <paramref name="clipLessArt"/>: the shipped art without the DS-33 creature clips (<see cref="ShippedArt.ClipLess"/> — tests
         /// of the clip fallbacks, 062 from 063). <paramref name="art"/> (073): an art library made from the content (e.g.
-        /// <see cref="ClipLessArtWith"/>); it wins over <paramref name="clipLessArt"/>.</summary>
+        /// <see cref="ShippedArt.ClipLess"/> with an edit); it wins over <paramref name="clipLessArt"/>.</summary>
         public static FxRig Start(Func<ContentDb, ScenarioBuilder> scenario, Action<FxSettings> fx = null, bool clipLessArt = false,
             Func<ContentDb, PixelArtLibrary> art = null)
         {
-            GameApp app = art != null ? BootWithArt(art) : clipLessArt ? ShippedArt.BootClipLess() : AppRig.Boot();
+            GameApp app = art != null ? ShippedArt.BootWith(art) : clipLessArt ? ShippedArt.BootClipLess() : AppRig.Boot();
             GameSession s = AppRig.Attach(app, scenario(AppRig.Db(app)));
             fx?.Invoke(app.Services.Fx);   // after the attach (the profile settings are applied there)
             return new FxRig(app, s, scenario);
-        }
-
-        /// <summary>073: an app booted (boot fade settled) with the art library <paramref name="art"/> makes from the content.</summary>
-        public static GameApp BootWithArt(Func<ContentDb, PixelArtLibrary> art)
-        {
-            if (art == null) throw new ArgumentNullException(nameof(art));
-            GameApp probe = AppRig.Boot();
-            PixelArtLibrary library = art(AppRig.Db(probe));
-            GameApp.Shutdown();
-            AppOptions options = AppOptions.ForTests();
-            options.Art = library;
-            GameApp app = GameApp.Boot(options);
-            AppRig.Settle(app);
-            return app;
-        }
-
-        /// <summary>
-        /// 073: the shipped art files (Resources "Art/…") without the DS-33 set ids (as <see cref="ShippedArt.ClipLess"/>), each
-        /// other sprite passed through <paramref name="edit"/> (its JSON object → the object to keep; null = drop it).
-        /// </summary>
-        public static PixelArtLibrary ClipLessArtWith(ContentDb db, Func<JsonValue, JsonValue> edit)
-        {
-            if (db == null) throw new ArgumentNullException(nameof(db));
-            if (edit == null) throw new ArgumentNullException(nameof(edit));
-            var drop = new HashSet<string>(StringComparer.Ordinal);
-            foreach (MediaSet set in MediaValidator.Sets(db))
-            {
-                foreach (string id in set.Ids) drop.Add(id);
-            }
-            var files = new List<KeyValuePair<string, string>>();
-            foreach (string name in SpriteBank.ArtFiles)
-            {
-                var asset = UnityEngine.Resources.Load<UnityEngine.TextAsset>(SpriteBank.ResourcesFolder + name);
-                if (asset == null) continue;
-                JsonValue root = JsonReader.Parse(asset.text);
-                var members = new List<KeyValuePair<string, JsonValue>>();
-                foreach (KeyValuePair<string, JsonValue> m in root.Members)
-                {
-                    if (m.Key != "sprites")
-                    {
-                        members.Add(m);
-                        continue;
-                    }
-                    var kept = new List<JsonValue>();
-                    foreach (JsonValue sprite in m.Value.Items)
-                    {
-                        if (drop.Contains(sprite["id"].AsString)) continue;
-                        JsonValue edited = edit(sprite);
-                        if (edited != null) kept.Add(edited);
-                    }
-                    members.Add(new KeyValuePair<string, JsonValue>(m.Key, JsonValue.MakeArray(kept)));
-                }
-                files.Add(new KeyValuePair<string, string>(name + ".json", JsonWriter.Write(JsonValue.MakeObject(members))));
-            }
-            return PixelArtLibrary.ParseNamed(files);
         }
 
         public ContentDb Db => AppRig.Db(App);
@@ -114,7 +59,54 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Command before = App.Services.Router.LastIssued;
             App.ProcessFrame(InputFrame.Key(key), dt);
             Command after = App.Services.Router.LastIssued;
-            if (after != null && !ReferenceEquals(before, after)) Issued.Add(after);
+            if (after != null && !ReferenceEquals(before, after))
+            {
+                Issued.Add(after);
+                _replay.Add(bare => bare.Submit(after));
+            }
+        }
+
+        /// <summary>
+        /// 064 (review F-9): clicks the UI button <paramref name="name"/> (<see cref="UiRoot.Click"/>) and records the command the router
+        /// issued (if a new one) like <see cref="Press"/>; its replay also runs the automation's Continue steps (auto rest / travel) to
+        /// their end, as the router does when nothing interrupts it. Returns whether the button ran.
+        /// </summary>
+        public bool Click(string name)
+        {
+            Command before = App.Services.Router.LastIssued;
+            bool ran = App.Services.Ui.Click(name);
+            Command after = App.Services.Router.LastIssued;
+            if (after != null && !ReferenceEquals(before, after))
+            {
+                Issued.Add(after);
+                _replay.Add(bare =>
+                {
+                    bare.Submit(after);
+                    for (int i = 0; i < 10000 && bare.State == SessionState.AutoActive; i++) bare.Continue();
+                });
+            }
+            return ran;
+        }
+
+        /// <summary>064: a step made outside a command (the session's test hooks — GiveExp, …): played now and replayed in the same
+        /// order by <see cref="AssertRulesUnchanged"/>.</summary>
+        public StepResult Outside(Func<GameSession, StepResult> step)
+        {
+            StepResult r = step(Session);
+            _replay.Add(bare => step(bare));
+            Player.Enqueue(r);
+            return r;
+        }
+
+        /// <summary>064: a command sent straight to the session (bypassing the router — e.g. the hooks' commands), played and replayed.</summary>
+        public StepResult Submit(Command c)
+        {
+            StepResult r = Session.Submit(c);
+            Issued.Add(c);
+            _replay.Add(bare => bare.Submit(c));
+            App.Services.Router.OnSubmitted(c, r);
+            Player.Enqueue(r);
+            return r;
         }
 
         public void Frame(float dt) => App.ProcessFrame(InputFrame.None, dt);
@@ -134,7 +126,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
         public void AssertRulesUnchanged()
         {
             GameSession bare = _scenario(Db).Build();
-            foreach (Command c in Issued) bare.Submit(c);
+            foreach (Action<GameSession> step in _replay) step(bare);
             Assert.AreEqual(bare.Fingerprint(), Session.Fingerprint(), "the presentation did not change the rules");
         }
 

@@ -29,6 +29,45 @@ namespace SpiritDepths.Tests.MediaData
             Assert.DoesNotThrow(() => Assert.IsNotNull(Art), "ids must be unique across the four files");
         }
 
+        /// <summary>
+        /// IC-20a/IC-20b (064): the optional art files ("fx", "title") are read when present and skipped when absent. A partial "fx"
+        /// file (given by an in-memory reader over the shipped files) is one "partial set" error; without the file there is none.
+        /// </summary>
+        [Test]
+        public void IC20b_OptionalFxFile_PartialIsAnError_AbsentIsNone()
+        {
+            CollectionAssert.AreEqual(new[] { "fx", "title" }, OptionalArtFiles);
+            const string partialFx =
+                "{\"version\": 1, \"palette\": {\".\": null, \"k\": \"#000000\"}, \"sprites\": [" +
+                "{\"id\": \"emo_alert\", \"w\": 8, \"h\": 8, \"frames\": [[\"kkkkkkkk\",\"k......k\",\"k......k\",\"k......k\",\"k......k\",\"k......k\",\"k......k\",\"kkkkkkkk\"]]}]}";
+            string WithFx(string name) => name == "fx" ? partialFx : Array.IndexOf(OptionalArtFiles, name) >= 0 ? null : TestContent.ReadArt(name);
+            string WithoutOptional(string name) => Array.IndexOf(OptionalArtFiles, name) >= 0 ? null : TestContent.ReadArt(name);
+
+            PixelArtLibrary withFx = LoadArt(WithFx);
+            Assert.IsTrue(withFx.TryGet("emo_alert", out _), "the optional file was read");
+            IReadOnlyList<string> errors = MediaValidator.Validate(withFx, Audio, Db);
+            Assert.AreEqual(1, errors.Count, string.Join("\n", errors));
+            StringAssert.StartsWith("fx: partial set, missing ", errors[0]);
+
+            PixelArtLibrary without = LoadArt(WithoutOptional);
+            Assert.IsFalse(without.TryGet("emo_alert", out _));
+            Assert.IsEmpty(MediaValidator.Validate(without, Audio, Db), "no optional file: no error");
+        }
+
+        /// <summary>DS-30 for the optional files that exist (none before 065/070).</summary>
+        [Test]
+        public void DS30_OptionalArtFilesThatExistAreUtf8WithoutBomAndParse()
+        {
+            foreach (string name in OptionalArtFiles)
+            {
+                string text = TestContent.ReadArt(name);
+                if (text == null) continue;
+                Assert.AreEqual('{', text[0], name + ".json must start with '{' (no BOM)");
+                Assert.DoesNotThrow(() => ArtFile(name), name + ".json");
+            }
+            Assert.Pass("optional files checked when present");
+        }
+
         [Test]
         public void DS31_MediaValidatorReportsNoErrors()
         {

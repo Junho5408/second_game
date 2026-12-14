@@ -157,6 +157,38 @@ namespace SpiritDepths.Runtime.Fx
             _viewsDirty = true;
         }
 
+        /// <summary>
+        /// 064: one combat particle of <paramref name="spec"/> at <paramref name="worldPos"/> with a given velocity (ap per second, y up)
+        /// instead of the spec's fan — converging souls (P-33 evolve, P-35 warp), sparkles in a column (P-34). Same cap rules as
+        /// <see cref="Burst"/>; <paramref name="life"/> ≤ 0 → the spec's life range.
+        /// </summary>
+        public void EmitAt(ParticleSpec spec, Vector2 worldPos, Vector2 velocity, float life = 0f)
+        {
+            if (spec == null) return;
+            if (life <= 0f) life = _random.Range(spec.LifeMin, spec.LifeMax);
+            var p = new Particle
+            {
+                Spec = spec,
+                Pos = worldPos,
+                Origin = worldPos,
+                Vel = velocity,
+                Size = spec.SizeAp,
+                StartSize = spec.SizeAp,
+                Life = life > 0f ? life : 0.01f,
+                Colour = spec.Color,
+                Fresh = true,
+                Alpha = 1f,
+            };
+            p.Renderer = Take();
+            _live.Add(p);
+            CombatCount++;
+            CombatSpawned++;
+            _spawnedByKind[spec.Kind] = SpawnedOf(spec.Kind) + 1;
+            Draw(p);
+            Trim(false);
+            _viewsDirty = true;
+        }
+
         /// <summary>066: ambient particles that came from <paramref name="cell"/> fade out over <paramref name="seconds"/> (P-47 0.20 s).</summary>
         public void FadeCell(Pos cell, float seconds)
         {

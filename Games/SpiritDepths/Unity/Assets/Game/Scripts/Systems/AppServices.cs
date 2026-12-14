@@ -115,7 +115,11 @@ namespace SpiritDepths.Runtime.Systems
                     ui.Register(Words);
                 }
             }
-            if (Player != null) Player.Flash = Flash;
+            if (Player != null)
+            {
+                Player.Flash = Flash;
+                Player.Banner = Banner;   // 064 P-22 small notifies (new ally, evolve)
+            }
             if (Sound != null) Sound.Random = FxRandom;
         }
 

@@ -84,15 +84,15 @@ namespace SpiritDepths.Runtime.UI
                 var info = new Rect(card.x + gap, name.yMax, card.width - 2 * gap, Mathf.Max(1f, button.y - gap - name.yMax));
                 _items.Add(UiItems.Label(UiNames.StarterInfo(i), info, ScreenTexts.StarterInfo(db, s), UiStyles.Centered));
                 string id = s.Id;
-                _items.Add(UiItems.Button(UiNames.BtnStarter(i), button, ChooseText, UiStyles.Primary, () => _flow.StartRun(id), free));
+                _items.Add(UiItems.Button(UiNames.BtnStarter(i), button, ChooseText, UiStyles.Primary, () => _flow.StartRun(id), free).WithSound(UiSounds.Select));
             }
             _items.Add(UiItems.Button(UiNames.BtnStarterBack, r[UiNames.BtnStarterBack], BackText, UiStyles.Default, _flow.ShowTitle, free));
             if (!confirming) return;
             string pending = db != null && _flow.PendingStarterId != null ? ScreenTexts.SpeciesName(db, _flow.PendingStarterId) : null;
             string text = pending != null ? ConfirmText + "\n(" + pending + "와(과) 새로 시작)" : ConfirmText;
             _items.Add(UiItems.Panel(UiNames.ModalNewRun, r[UiNames.ModalNewRun], text, UiStyles.Modal));
-            _items.Add(UiItems.Button(UiNames.BtnNewRunOk, r[UiNames.BtnNewRunOk], ConfirmOkText, UiStyles.Primary, () => _flow.ConfirmNewRun(true), !modal));
-            _items.Add(UiItems.Button(UiNames.BtnNewRunCancel, r[UiNames.BtnNewRunCancel], ConfirmCancelText, UiStyles.Default, () => _flow.ConfirmNewRun(false), !modal));
+            _items.Add(UiItems.Button(UiNames.BtnNewRunOk, r[UiNames.BtnNewRunOk], ConfirmOkText, UiStyles.Primary, () => _flow.ConfirmNewRun(true), !modal).WithSound(UiSounds.Confirm));
+            _items.Add(UiItems.Button(UiNames.BtnNewRunCancel, r[UiNames.BtnNewRunCancel], ConfirmCancelText, UiStyles.Default, () => _flow.ConfirmNewRun(false), !modal).WithSound(UiSounds.Close));
         }
     }
 }

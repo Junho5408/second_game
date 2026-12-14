@@ -20,7 +20,7 @@ namespace SpiritDepths.Runtime.Gameplay
     /// &lt; cursor). Missing art → placeholders (element-coloured square + letter; tiles in flat colours), never an exception.
     /// <para>058 (WP1): every creature has its own idle clock (P-06: phase frac(id × 0.6180340) × cycle, the default idle
     /// [0, 0, 0, 1] at 2 fps = 2.0 s), faces left or right (P-05: flipX, bosses never flip; party starts facing right, a wild with an
-    /// even id right and an odd id left; reset on a new floor; the end-of-step sync keeps it), hops 1 ap during 0.25 ≤ t &lt; 0.75 of
+    /// even id right and an odd id left; reset on a new floor; the end-of-step sync keeps it), hops 1 ap (only without a run picture — 062) during 0.25 ≤ t &lt; 0.75 of
     /// a move (P-02) and can play the P-04 bump gesture. <see cref="SpriteCenter"/> is the drawn position without the hop/bump
     /// offsets (camera target, P-07 AC-05).</para>
     /// <para><see cref="SyncFromWorld"/> makes the picture exactly match the World (positions, visibility, memory); the playback
@@ -354,7 +354,8 @@ namespace SpiritDepths.Runtime.Gameplay
         private void ApplyTransform(Actor a)
         {
             Vector3 p = a.Pos + a.Lunge + EffectOffset(a);
-            if (a.Moving && a.MoveT >= 0.25f && a.MoveT < 0.75f) p.y += HopHeight;
+            // P-02: the code hop is for creatures without a run picture only — a run clip's own frames carry the motion (063).
+            if (a.Moving && a.MoveT >= 0.25f && a.MoveT < 0.75f && !HasClip(a, "run")) p.y += HopHeight;
             if (a.Bumping)
             {
                 float t = a.BumpTime;

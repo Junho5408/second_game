@@ -33,10 +33,12 @@ namespace SpiritDepths.Tests.PlayMode.Board
             _scenario = scenario;
         }
 
-        /// <summary>Boots the app and attaches the scenario (built once for the app, again for the rules check).</summary>
-        public static FxRig Start(Func<ContentDb, ScenarioBuilder> scenario, Action<FxSettings> fx = null)
+        /// <summary>Boots the app and attaches the scenario (built once for the app, again for the rules check).
+        /// <paramref name="clipLessArt"/>: the shipped art without the DS-33 creature clips (<see cref="ShippedArt.ClipLess"/> — tests
+        /// of the clip fallbacks, 062 from 063).</summary>
+        public static FxRig Start(Func<ContentDb, ScenarioBuilder> scenario, Action<FxSettings> fx = null, bool clipLessArt = false)
         {
-            GameApp app = AppRig.Boot();
+            GameApp app = clipLessArt ? ShippedArt.BootClipLess() : AppRig.Boot();
             GameSession s = AppRig.Attach(app, scenario(AppRig.Db(app)));
             fx?.Invoke(app.Services.Fx);   // after the attach (the profile settings are applied there)
             return new FxRig(app, s, scenario);

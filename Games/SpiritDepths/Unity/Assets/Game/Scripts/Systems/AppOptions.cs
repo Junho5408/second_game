@@ -20,6 +20,10 @@ namespace SpiritDepths.Runtime.Systems
         /// DS-32 recipes here so a clip is really synthesised and played (F-024 AC-06).</summary>
         public AudioLibrary Audio;
 
+        /// <summary>Pixel art; null → Resources "Art/…" (<see cref="SpriteBank.FromResources"/>). Tests put a library here when they must
+        /// not depend on which optional pictures (DS-33 sets such as the creature clips) the shipped art has (062).</summary>
+        public PixelArtLibrary Art;
+
         /// <summary>false → Update() does nothing; the test drives frames with <see cref="GameApp.ProcessFrame"/>.</summary>
         public bool AutoUpdate = true;
 

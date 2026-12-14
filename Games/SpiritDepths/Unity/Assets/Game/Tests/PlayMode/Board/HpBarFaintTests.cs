@@ -580,7 +580,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
         [Test]
         public void P17_TheCastFallbackOutline()
         {
-            FxRig rig = FxRig.Start(Ring);
+            FxRig rig = FxRig.Start(Ring, clipLessArt: true);   // the fallback is checked whatever clips the shipped art has (063)
             int hero = rig.Session.World.Hero.Id;
             Assert.IsFalse(rig.App.Services.Sprites.Library.TryGet("creature_sparknut_cast", out _), "premise: no cast picture");
             Assert.IsFalse(rig.Board.CastOutlineShown(hero), "no outline at rest");

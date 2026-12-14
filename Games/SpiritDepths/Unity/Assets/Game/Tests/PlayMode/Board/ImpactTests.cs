@@ -108,7 +108,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 b.Roll(1, 100);
                 return b;
             }
-            FxRig rig = FxRig.Start(Scenario);
+            FxRig rig = FxRig.Start(Scenario, clipLessArt: true);   // the no-attack-picture curve, whatever the shipped art has (063)
             int hero = rig.Session.World.Hero.Id;
             rig.Press(diagonal ? GameKey.Num9 : GameKey.D);
             Assert.AreEqual("melee", rig.Player.Current?.Kind, "premise: the attack clip");

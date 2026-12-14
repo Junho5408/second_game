@@ -197,7 +197,7 @@ namespace SpiritDepths.Runtime.Systems
             s.Store = options.Store ?? FileSaveStore.Default();
             if (db != null) s.Host = new GameHost(db, s.Store);
 
-            s.Sprites = SpriteBank.FromResources();
+            s.Sprites = options.Art != null ? new SpriteBank(options.Art) : SpriteBank.FromResources();
             ui.IconSource = key => s.Sprites.Get(key);
             s.Sound = options.Audio != null ? new SoundBoard(gameObject, options.Audio) : SoundBoard.FromResources(gameObject);
             s.Fader = new ScreenFader();

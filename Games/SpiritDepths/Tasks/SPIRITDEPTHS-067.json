@@ -23,7 +23,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-067",
   "title": "연출 WP6: 픽셀 UI 개편(정수 UI 줌·9-slice 창·픽셀 폰트·아이콘 툴바/툴팁·상태 아이콘·가방 슬롯·태그·정보 패널 클릭 안내·키 재설정·커서)",
   "verification": [

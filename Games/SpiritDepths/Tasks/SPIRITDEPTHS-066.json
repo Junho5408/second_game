@@ -22,7 +22,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-066",
   "title": "연출 WP5: 보드 비주얼 개편(레이어 분리·격자선 제거·벽 그림자·소프트 포그·3/4 솟은 벽·문·흐르는 물·지역 타일셋·장식·주변 입자·빛 헤일로)",
   "verification": [

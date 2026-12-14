@@ -565,8 +565,8 @@ P11, P13, P14 → P15
 | SPIRITDEPTHS-055 | game-designer | 느낌 개편 A — 입력·턴 리듬 규칙(밟아서 줍기·계단·다가가 공격·이어 가기·쉬기·버퍼·키 표) | IC-19, IC-21d·e, DS-21 | COMPLETED(057 기준) |
 | SPIRITDEPTHS-056 | game-designer | 연출 명세 PRESENTATION_SPECS(P-01~P-67) | §15, IC-20·IC-21, DS-33·DS-34 | COMPLETED(057 기준 — 남은 N-1~N-13 → 071) |
 | SPIRITDEPTHS-057 | architect | 계약 동기화 12: 연출 층 구조, 055 Core 변경, 058~070 작업 나눔. 1회차 수정: 리뷰 057 R-1~R-23·W-1~W-10, 071 최종(P-50 U 식·틀, P-22 배너·선택 창, 런 종료 문, P-26 예약 취소·교차, P-60 배치·로그 줄바꿈·HUD 숨김·클릭 넘김) | 이 문서들(AD-70~AD-85). 2회차 N-6·N-7·N-9 → 075 | COMPLETED(075 기준) |
-| SPIRITDEPTHS-058 | developer | WP1 기반: 라우터·버퍼·누르고 걷기·클립·페이더·`UiZoom`·`KeyMap`, Core 표면 다섯 파일(AD-81) | IC-19a·d, IC-21a~e·g·h·k. 계약 동기화 13: 뗌 무시 규칙(리뷰 058 R-1), F4 = 기획대로 바로 `Focus`, 058 공개 멤버 덧붙임(IC-21b·c·d·h·n) | COMPLETED |
-| SPIRITDEPTHS-059 | developer | WP1b 입력 규칙 Core(밟아서 줍기·계단·다가가 공격·이어 가기·쉬기) + 공격 대상·이어 가기·알림 줄 | IC-19 전체·IC-19g. 계약 동기화 13: IC-19c 1(자리 바꾸기도 줍기)·2(Travel 도착 순서), IC-19h(`IsIcebound`·`RejectMaxLength`·`ToString`·설정 상수), `ResumeSlot` 판정(BUG-059-1 — 거부된 새 명령은 칸을 비우지 않음), F4 `Target.Id ?? LastHeroTargetId` | COMPLETED |
+| SPIRITDEPTHS-058 | developer | WP1 기반: 라우터·버퍼·누르고 걷기·클립·페이더·`UiZoom`·`KeyMap`, Core 표면 다섯 파일(AD-81) | IC-19a·d, IC-21a~e·g·h·k. 계약 동기화 13: 뗌 무시 규칙(리뷰 058 R-1), F4 = 기획대로 바로 `Focus`, 058 공개 멤버 덧붙임(IC-21b·c·d·h·n), `Settings.MinZoomOffset`·`MaxZoomOffset`·`KeySlots`(IC-19h 끝 줄 — 380560b) | COMPLETED |
+| SPIRITDEPTHS-059 | developer | WP1b 입력 규칙 Core(밟아서 줍기·계단·다가가 공격·이어 가기·쉬기) + 공격 대상·이어 가기·알림 줄 | IC-19 전체·IC-19g. 계약 동기화 13: IC-19c 1(자리 바꾸기도 줍기)·2(Travel 도착 순서), IC-19h(`IsIcebound`·`RejectMaxLength`·`ToString`), `ResumeSlot` 판정(BUG-059-1 — 거부된 새 명령은 칸을 비우지 않음), F4 `Target.Id ?? LastHeroTargetId` | COMPLETED |
 | SPIRITDEPTHS-060 | developer | WP2 타격감(타격 순간·번쩍임·입자·흔들림·떠오르는 글자·HP 바·기절·광역·소리 풀) | IC-20a~c, IC-21b·c·f·g. 계약 동기화 13: IC-20d 공개 멤버, 클립 나누기 규칙(자기·소환 클립은 제 사건만, 숨은 전투 클립), `PixelFont.TextWidth`(const `Width`와 CS0102), 시전 외곽선 색 = 생물 자신의 속성(기획 §14.1 33 확정), P-14 호버 대상, 계단 안내의 `RunEnded` 제외 | COMPLETED |
 | SPIRITDEPTHS-061 | content-designer | 소리 데이터(효과음 78·곡 8·곡 목록 2) | DS-34. 계약 동기화 13: 꼬리 규칙·`sfx_alarm` 읽기 (a)·"계산" 음량 1.0·보스 기절 피치는 데이터가 아님(DS-34 "효과음 데이터 규칙") | COMPLETED |
 | SPIRITDEPTHS-062 | developer | WP3 층 카드·도착 팬·패배·승리·보스 배너·음악 페이드·곡 미리 합성, 063 낡은 시험 4건 | IC-21b·c·f·h·i·l ⑥. 계약 동기화 13: 무대 시각 기준·P-01 예외·P-27 종료 시각·없는 곡 무음·페이드인의 이전 곡 멈춤·`TimeScale` 예외(W-10)·`ScreenId.Victory`·`KeepsStage`·062 공개 멤버(IC-21n), `AppOptions.ForTests` `MusicSynthesis = false`(CONV §4) | COMPLETED |
@@ -575,7 +575,7 @@ P11, P13, P14 → P15
 | SPIRITDEPTHS-072 | developer | `AudioDataTests`를 §9.3 카탈로그·P-66 음악 계획 기준으로 교체(꼬리 구조·렌더 시험) | 없음(시험만). DS-34 꼬리 규칙이 이 시험과 같은 정의. 리뷰 072 W-1(억지 레시피가 통과)은 선택 보강 — 계약에 알려진 한계로 적음 | COMPLETED |
 | SPIRITDEPTHS-073 | developer | 063 후속 시험 보강, `ShotPose.HoldsClips`(ShotTour가 멈춘 클립을 끝내던 버그), `creature_clips_all` 장면, 패배 시작의 보스 배너 지움(W-9), 보스 기절 피치 | IC-18 `ShotPose`·`ShotTour.PreparePose`, IC-21i 5, IC-21j(장면 작성 규칙), AD-85. 073 W-4(중복 시험 도우미)는 064 수락 기준 | COMPLETED |
 | SPIRITDEPTHS-074 | game-designer | 기획 정리: 057~073 리뷰 후속(§14.1 30~42) + 기획 변경 2건(P-28 보스 바가 재생된 HP, F4 대상 없음 = Runtime 거부) | AD-86·AD-87, IC-21i "보스 바가 보이는 HP"·IC-21d F4 [068 예정], DS-34, IC-21j. 068 선행에 074, `BossBarLayer.cs`를 068 범위에 | COMPLETED |
-| SPIRITDEPTHS-075 | architect | 계약 동기화 13: 058~063·072·073 구현 표면과 편차, 074 기획 변경, 리뷰 057 2회차 N-6·N-7·N-9 | 이 문서들(IC-18~IC-21n, DS-32·DS-34, §11·§14.4·§14.5·§15, AD-71·AD-85~AD-87, CONV §3·§4) | REVIEW |
+| SPIRITDEPTHS-075 | architect | 계약 동기화 13: 058~063·072·073 구현 표면과 편차, 074 기획 변경, 리뷰 057 2회차 N-6·N-7·N-9 | 이 문서들(IC-18~IC-21n, DS-32·DS-34, §11·§14.4·§14.5·§15, AD-71·AD-85~AD-87, CONV §3·§4). 1회차 수정(리뷰 075 R-1~R-3·W-1~W-5): IC-09c 도착 차례, IC-21i 격파 프레임 규칙, IC-21n `SpriteBank.Squash` 등·그 밖 상수 행 | REVIEW(1회차 수정) |
 | SPIRITDEPTHS-064~070 | developer·content-designer | 연출 개편 WP4~WP6b와 콘텐츠 | §14.5 표(075에서 068 행 갱신) | 064 ASSIGNED, 065~070 BACKLOG(075 기준) |
 
 ### 14.5 연출 개편 작업 나눔 (SPIRITDEPTHS-058~070, 계약 동기화 12 1회차 — Orchestrator가 task 파일의 `deps`·`file_scope`를 이 표로 고친다)
@@ -610,7 +610,7 @@ P11, P13, P14 → P15
 
 - 이 다섯은 064~070과 경로가 겹치지 않거나(문서) 이미 끝났다. 073이 고친 `BoardPoses.cs`·`ShotPose.cs`·`ShotTour.cs`·`TransitionDirector.cs`는 064·066·067·068 범위 안이며, 그 작업들은 073의 멤버를 IC-18·IC-21j·IC-21n대로 쓴다(바꾸지 않음).
 
-**계약 동기화 13(075)에서 바뀐 것**: 068 선행에 074, 068 범위에 `G/Scripts/UI/Info/BossBarLayer.cs`(067의 `G/Scripts/UI/`와 겹치지만 067 → 068 차례라 동시에 돌지 않음 — 067은 `BossBarLayer.cs`의 HP 규칙을 바꾸지 않고 배치·크롬만). 064·065·066·067·069·070의 선행·범위는 그대로이고 그 계약(IC-20·IC-21)은 075가 본선에 맞춰 덧붙인 것뿐이라(이름 바꿈 없음 — `DescendDuckGain`/`DescendDuckSeconds`·`PixelFont.TextWidth`는 이미 본선 이름) 작업 설명을 고칠 필요가 없다.
+**계약 동기화 13(075)에서 바뀐 것**: 068 수락 기준은 F-028 AC-21 (g1)~(g3) 모두 — (g3) = 이어 가기 칸 유지(`Router.Resume.Pending` 불변) — 를 시험한다(Orchestrator가 task 파일에 반영, 32bbc48 — 리뷰 075 W-4). 068 선행에 074, 068 범위에 `G/Scripts/UI/Info/BossBarLayer.cs`(067의 `G/Scripts/UI/`와 겹치지만 067 → 068 차례라 동시에 돌지 않음 — 067은 `BossBarLayer.cs`의 HP 규칙을 바꾸지 않고 배치·크롬만). 064·065·066·067·069·070의 선행·범위는 그대로이고 그 계약(IC-20·IC-21)은 075가 본선에 맞춰 덧붙인 것뿐이라(이름 바꿈 없음 — `DescendDuckGain`/`DescendDuckSeconds`·`PixelFont.TextWidth`는 이미 본선 이름) 작업 설명을 고칠 필요가 없다.
 
 **처음 계획(057 생성 때)에서 바뀐 것**: 058에 Core 표면 다섯 파일과 그 시험 넷(AD-81 — `verify` 항목에 `core-tests`를 넣는다), 059는 `G/Scripts/`·`GP/` 전체(커서·정보·HUD·창 시험 — 리뷰 057 R-8, 혼자 돌므로 안전), 060 선행에 059, 069 선행에 063, 065는 `fx.json` 하나, 066은 `tiles.json` 대신 Media 새 파일 둘, 067은 `ui.json` 대신 `GP/Screens/`, 068은 `Scripts/Gameplay/`·`Systems/` 폴더, 070은 `title.json`.
 
@@ -725,7 +725,7 @@ P11, P13, P14 → P15
 | P-12 | 붉은 번쩍임·경고음 | `Fx/ScreenFlash` + `SoundBoard` | IC-21b·f | 060(피해), 062(보스), 064(성장·순간이동·부적) |
 | P-13 | 떠오르는 글자 | `Fx/FloatingTextLayer`(모델·숫자)·`FloatingWordLayer`(낱말) | IC-21b | 060 |
 | P-14 | HP 바 | `BoardView`(`SetMarkedIds` — 공격·조준 대상도) | IC-21g | 060 |
-| P-15 | 기절 | `ClipPlanner`("faint"), `BoardView` | IC-21c | 060 |
+| P-15 | 기절 | `ClipPlanner`("faint"), `BoardView`, 생성 기절의 주저앉기 `SpriteBank.Squash`(AC-05의 대응) | IC-21c·g·n | 060 |
 | P-16 | 광역 묶음 | `ClipPlanner` | IC-21c | 060 |
 | P-17 | 정령 애니메이션 세트 | `BoardView.PlayCreatureClip`·`HoldCreatureClip`, Media 클립, 시전 대체 외곽선(`SpriteBank.OutlineOf` — 색 = 생물 자신의 속성, 고리·물들임·입자 = 기술 속성) | IC-20a, IC-21g·j, DS-33 | 060(재생), 063(그림), 073(`creature_clips_all`) |
 | P-18 | 효과음 재생 규칙 | `SoundBoard` | IC-21f | 060 |

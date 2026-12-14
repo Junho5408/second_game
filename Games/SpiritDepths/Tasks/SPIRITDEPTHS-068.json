@@ -2,14 +2,18 @@
   "acceptance_criteria": [
     "Every listed P-xx acceptance criterion implemented with a test that fails without it",
     "Zoom/drag never breaks click-to-move targeting (test)",
-    "Review 057 N-3: the zoom-step-3 half of P-57 AC-02 is asserted here"
+    "Review 057 N-3: the zoom-step-3 half of P-57 AC-02 is asserted here",
+    "074 design change H-1 (PRESENTATION P-28 AC-04/AC-05, P-22, §14.1 #32): the boss bar and its n/m follow the played HP and change at the hit moment, the same moment as the P-14 overhead bar (attack or skill → the clip's hit moment; other HpChanged → clip start). On the defeating step the bar shows 0/m with fill 0 from the hit moment until the 1.00 s defeat clip ends, then it is cut on the next frame and does not come back on that floor. FinishAll applies the end state on that frame. PlayMode tests cover P-28 AC-04 (a)-(e) and AC-05.",
+    "074 design change H-2 (FEATURE F-024 집중 row, F-028 AC-21 (g1)/(g2), CONTENT §16.7, PRESENTATION §14.1 #42): F4 with no visible wild always shows '노릴 대상이 없다.' (Texts.Reject(NoTarget)) in the reject line and plays sfx_reject once, whether or not there is a last target. Runtime-only: no Core command is sent, World.Now and the World.Log count are unchanged, the resume slot is kept, and the next command clears the line. PlayMode tests cover g1 and g2.",
+    "074 L-4 (F-028 AC-22): a rejected new Approach or Travel (Icebound) keeps the resume tag. Covered by a PlayMode test unless an existing test already covers it (cite it)."
   ],
   "agent": "developer",
   "base_commit": null,
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-066",
-    "SPIRITDEPTHS-067"
+    "SPIRITDEPTHS-067",
+    "SPIRITDEPTHS-074"
   ],
   "description": "Source of requirements: Games/SpiritDepths/Docs/FEEL_GAP_ANALYSIS.md (verified SPD-vs-SpiritDepths feel gap analysis, item ids referenced below; its roadmap WP1-WP6). SPD (GPL) is a technique/timing reference only: never copy its code, art, sound or text; everything must be original and fit the cute spirit theme. SPD source for reference: git clone --depth 1 https://github.com/00-Evan/shattered-pixel-dungeon.git (a copy may exist at /tmp/claude-0/-home-user/cc7b3717-5b6d-5a7b-8a20-75785ad2e726/scratchpad/spd). Implement per PRESENTATION_SPECS: animated parallax title (original spirit scene, glow, music hook), two-step starter select (showcase, then confirm and staged descent), mouse-wheel zoom and drag-to-look camera with limits. Items: screens-title, screens-starter-select, screens-zoom-control, input-zoom-pan, world-camera-zoom.",
   "file_scope": [
@@ -18,7 +22,8 @@
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/Systems/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Screens/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/",
-    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Systems/"
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Systems/",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Info/BossBarLayer.cs"
   ],
   "notes": [],
   "priority": "high",

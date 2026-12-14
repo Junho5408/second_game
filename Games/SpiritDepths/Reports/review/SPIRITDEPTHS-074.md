@@ -1,6 +1,74 @@
 # Review: SPIRITDEPTHS-074 (design tidy 3 — follow-ups from the 057–073 reviews)
 
 - Reviewer: code-reviewer
+- **Round 2 (re-review after fix round 1)**: fix diff `git diff 84c5894 HEAD` (13edd2d, 76572a9)
+- Shipped code compared against: this branch's `Unity/Assets/Game` (same as main for the files involved: SpriteBank, BoardView, InputRouter, BossBarLayer, MusicDirector, AudioDataTests, Texts)
+- **RESULT (round 2): CHANGES_REQUESTED**
+
+## Round 2 — checks run
+| Command | Result |
+|---|---|
+| `check_scope.py SpiritDepths SPIRITDEPTHS-074` | OK (the fix touches only `Docs/design/` and the task file) |
+| `verify_core.sh SpiritDepths` | PASS (3514/3514; doc-only change) |
+| `check_meta.py Games/SpiritDepths/Unity` | OK |
+
+## Round 2 — status of the round-1 findings
+| ID | Status | Notes |
+|---|---|---|
+| H-1 | resolved | P-28 now says the bar shows the played HP. It changes with P-14: at the hit moment for attacks/skills, at clip start for other HpChanged. The defeat shows 0/m until the P-24 1.00 s clip ends, then the bar is cut on the next frame. The FinishAll, run-ending, phase-2 and two-boss cases are defined. P-22, §14.1 #32 and the §14.2 075 line agree. AC-04 (a)–(e) and the new AC-05 can be checked frame by frame. m = 180 = species.json. Implementation is assigned to 068, whose scope includes BossBarLayer. See NEW-1 for a small gap. |
+| H-2 | resolved | F-024 row, F-028, AC-21 (g1)/(g2), CONTENT §16.7 and PRESENTATION §14.1 #42 / §14.2 all say: F4 with no attack target always shows `Texts.Reject(NoTarget)` ("노릴 대상이 없다.", Texts.cs:38) plus one `sfx_reject`. It is Runtime-only: no command, no turn, nothing in World.Log, and the resume slot is kept. The (g2) geometry is correct (d² 128 and 98, both > 72). The old behaviour is recorded as superseded and matches shipped InputRouter.cs:675 (`Target.Id ?? w.LastHeroTargetId`). See NEW-2 and NEW-3. |
+| M-1 | resolved | P-22 AC-09 (a) pins speed, no choice wait, no growth clips, Space at banner 0.50 s and a 0.20 s wild melee. The timing preconditions are asserted, and `MusicDirector.Scheduled == null` exists (MusicDirector.cs:120). Nit, not blocking: "사냥 중인 야생" should be written with the AC state name `AI=쫓음`. |
+| L-1 | resolved | P-50, §14.1 #39 and §14.2 "그대로 둔 것" now call the 344–687 px case an unconfirmed playtest watch item. They name the questions for playtesters and the candidate remedy. |
+| L-2 | **partial** | See R2-1. The row mapping now matches `SpriteBank.Squash` exactly (SpriteBank.cs:277–293), and check (1) is sound. Check (2) is new text that does not match shipped behaviour. |
+| L-3 | resolved | P-38 AC-05, §9.3 rule (2) and §14.1 #35 match `AudioDataTests.P38_EverySoundHasADecayingTail` line for line. That covers `pcm.Length/10` over the full render including echo, the 1e-9 end tie, data gain with ties, and echo sounds checked by (1) only. |
+| L-4 | resolved | AC-22 now also covers rejected Approach/Travel (Icebound). "꽁꽁 얼어서 움직일 수 없다." is Texts.cs:37, and the tag is kept because ResumeSlot clears only on accepted Travel/Approach. |
+
+## Round 2 — findings
+
+### R2-1 (medium) — P-15 AC-05 (2) reference picture does not match shipped behaviour (L-2 not fully fixed)
+- Where: PRESENTATION_SPECS.md P-15 AC-05 (line 522) "(2) … 기준 그림은 기절이 시작하는 프레임에 보이던 idle 프레임(16×16)에 …". The same wording is in §14.1 #40.
+- Problem: the generated faint has no clip, so `BoardView.ApplyActorSprite` draws `_sprites.Get(BaseKey(a), a.Frame)`, and `DecorateSprite` squashes *that* sprite (BoardView.cs:812, BoardView.Effects.cs:353–357). `BoardView.Tick` keeps advancing `a.IdleTime` and `a.Frame` during the faint (BoardView.cs:280–286). With the P-06 default idle ([0,0,0,1] at 2 fps), the frame changes at 0.5 s slot boundaries. So for about 25 % of start phases, the picture at 0.15 s or 0.25 s is a squash of a *different* idle frame than the one shown at faint start.
+- Impact: a Play test written from this AC fails against correct shipped code, depending on creature id and phase. Task AC 2 ("specs match the shipped behaviour or the deviation is a recorded new requirement") is not met, and the test author has to guess whether the code or the spec is wrong.
+- Fix (pick one and write it in both places):
+  - (a) Make the reference "the idle frame shown **on that same frame** (the idle keeps animating during the faint)". This matches the shipped code.
+  - (b) Keep the start-frame reference, but pin a creature/phase where no idle flip falls in 0–0.25 s.
+  - (c) Freezing the idle during the faint is a behaviour change. Record it as a new requirement with an implementing task.
+
+### R2-2 (low) — P-28 "보이는 값" at first appearance uses post-step rule state (checker NEW-1, agreed)
+- Where: PRESENTATION_SPECS.md P-28 "보이는 값" ("처음 보일 때(깨어남 클립 시작 …)의 값은 그 순간의 규칙 상태 HP다").
+- Problem: during playback, World already holds the state after the step. If the boss wakes and a later clip in the same step damages it (for example an ally attack or a tick after the wake clip), the bar appears already reduced. That breaks the rule in the same section that the bar "changes on the same frame as P-14".
+- Impact: rare, and AC-04/AC-05 are not affected. Still, the 068 implementer has two conflicting sentences to choose between.
+- Fix: for a bar that first appears during playback, define the value as "the HP played so far": the step's start HP plus the HpChanged events already played, which equals the rule state minus the not-yet-played HpChanged. Keep the rule-state value for floor arrival and continue/load.
+
+### R2-3 (low) — AC-21 (g) does not test "resume slot kept" (checker NEW-2, agreed)
+- Where: FEATURE_SPECS.md F-028 AC-21 (g1)/(g2).
+- Problem: the F-028 text, §14.1 #42 and the 068 task AC all say the F4 no-target reject keeps the resume slot. No AC step checks it. A no-op F4 could also clear the slot.
+- Fix: add to (g2), or as (g3), a resume tag that is shown before F4 (for example after a condition-1 stop) and is still shown after F4.
+
+### R2-4 (nit) — commentary inside the 문구 cell of CONTENT §16.7 (checker NEW-3, agreed)
+- Where: CONTENT_SPECS.md §16.7 reject table, new F4 row.
+- Problem: the 문구 column holds exact strings that people and tests copy. The new cell is "노릴 대상이 없다. (새 문구가 아니라 … — 10자)".
+- Fix: leave the cell as exactly `노릴 대상이 없다.` and move the parenthetical to the 거부 사유 cell or to a bullet under the table.
+
+## Round 2 — cross-document check
+I found no new contradiction between FEATURE, CONTENT and PRESENTATION. I checked:
+- P-22's FinishAll / skipped-clip bullets against P-28 FinishAll and AC-04 (e).
+- P-24's 1.00 s defeat clip against "until the defeat clip ends".
+- The §14.1 range 30–42 and the header.
+- F-024's existing key exceptions (Q with no target, empty R), so the F4 exception is not new.
+- PRESENTATION §9: non-event reject sounds follow §16.7.
+
+I agree with all checker items. R2-1 is kept at medium because the text as written contradicts the shipped code, which is AC 2 of this task.
+
+## Round 2 — verdict
+Fix round 1 resolves H-1, H-2, M-1, L-1, L-3 and L-4. L-2 is only partly fixed: its new check (2) describes a reference picture the shipped code does not produce (R2-1). That is a spec/shipped mismatch that forces a guess, so the result is **CHANGES_REQUESTED**. Fix R2-2–R2-4 in the same small round, since each is a one-sentence change.
+
+---
+
+# Round 1 (history)
+
+
+- Reviewer: code-reviewer
 - Base commit: 30ade44 · Reviewed: e08c418, a86427d (branch worktree-agent-ac8e40431e6f2b9db)
 - Shipped code compared against: main 6a5eebe (includes 073)
 - **RESULT: CHANGES_REQUESTED**

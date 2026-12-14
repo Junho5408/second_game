@@ -16,14 +16,15 @@
     "review CHANGES_REQUESTED: H-1 P-28 boss bar hit-moment (accepted proposal 1) missing; H-2 F4 no-visible-wild NoTarget line (accepted proposal 2) missing; M-1 P-22 AC-09(a) timing. See Reports/review/SPIRITDEPTHS-074.md",
     "review: CHANGES_REQUESTED (H-1,H-2,M-1,L-1..L-4)",
     "fix round 1: H-1 P-28 hit-moment bar, H-2 F4 always NoTarget line, M-1, L-1..L-4; implementing task for both = 068 (owns Gameplay/InputRouter+EventPlayer, Systems/NoticeBoard; BossBarLayer added to its scope)",
-    "fix round 1 (13edd2d): H-1 P-28 boss bar at hit moment / 0/m until defeat clip end, cut next frame (impl 068); H-2 F4 no target = reject line + sfx_reject, Runtime only (impl 068, F-028 AC-21 g); M-1 P-22 AC-09a timing pinned + Scheduled null; L-1 watch item; L-2 Squash mapping; L-3 tail rule definitions; L-4 AC-22 rejected command keeps resume slot"
+    "fix round 1 (13edd2d): H-1 P-28 boss bar at hit moment / 0/m until defeat clip end, cut next frame (impl 068); H-2 F4 no target = reject line + sfx_reject, Runtime only (impl 068, F-028 AC-21 g); M-1 P-22 AC-09a timing pinned + Scheduled null; L-1 watch item; L-2 Squash mapping; L-3 tail rule definitions; L-4 AC-22 rejected command keeps resume slot",
+    "review round 2: CHANGES_REQUESTED — H-1,H-2,M-1,L-1,L-3,L-4 resolved; R2-1 (L-2 partial: P-15 AC-05 (2) reference idle frame vs shipped live idle during faint), R2-2 P-28 first-appearance value, R2-3 AC-21 (g) resume slot, R2-4 §16.7 cell nit"
   ],
   "priority": "medium",
   "result": {
     "review": "fail"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-074",
   "title": "기획 정리 3: 연출 개편(057~073) 리뷰 후속 기획 결정 반영",
   "verification": [

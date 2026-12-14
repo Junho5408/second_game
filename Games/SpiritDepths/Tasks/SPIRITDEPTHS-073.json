@@ -21,11 +21,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Screens/TransitionDirector.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Screens/Wp3FixTests.cs"
   ],
-  "notes": [],
+  "notes": [
+    "fba260c: items 1-5 + W-9. Found and fixed: ShotTour's post-Prepare FinishAll ended held creature clips (060 creature_clips shot showed idles) -> ShotPose.HoldsClips + public ShotTour.PreparePose. verify_core 3515/3515; PlayMode stand-in harness 519 pass/0 fail/4 skip; break-the-fix: 3 EditMode + 15 PlayMode mutations (all fail except squash 75->80, within the existing +-1 ap tolerance). Unity CI pending."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-073",
   "title": "063 후속 시험 보강: 클립 세트 완비·클립 색 규칙·전 종 투어 장면·대체 경로 시험 전제",
   "verification": [

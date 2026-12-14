@@ -29,7 +29,7 @@
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-077",
   "title": "065 후속: 효과 스프라이트 런타임 연결(반짝·하트 입자, 가시 1프레임, 얼음 덮개 순서, z 위치) + fx 세트 완전성 시험",
   "verification": [

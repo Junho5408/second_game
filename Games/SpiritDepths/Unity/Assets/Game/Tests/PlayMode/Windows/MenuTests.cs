@@ -271,12 +271,15 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.IsFalse(Find(app, "btn-starter-back").Enabled);
             Assert.IsFalse(Click(app, "btn-starter-0"));
             Assert.IsFalse(Click(app, "btn-starter-back"));
+            Assert.IsFalse(Find(app, StarterScreen.GoName).Enabled, "068 (review R-7): 출발 is disabled under a modal");
+            Assert.IsFalse(Click(app, StarterScreen.GoName));
             Assert.IsNotNull(Find(app, "screen-starter"), "still choosing");
             Assert.IsNull(app.Services.Host.Session, "no run started");
 
             Assert.IsTrue(Click(app, SettingsWindow.BtnClose));
             Assert.IsTrue(Find(app, "btn-starter-0").Enabled);
             Assert.IsTrue(Find(app, "btn-starter-back").Enabled);
+            Assert.IsTrue(Find(app, StarterScreen.GoName).Enabled, "068: 출발 is enabled again");
         }
 
         /// <summary>AD-65 ② (review 047 W-1): the new-run confirm's 확인 / 취소 are disabled under a modal window too — a click

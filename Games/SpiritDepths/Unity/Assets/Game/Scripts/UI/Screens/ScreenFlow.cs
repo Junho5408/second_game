@@ -298,6 +298,16 @@ namespace SpiritDepths.Runtime.UI
             return true;
         }
 
+        /// <summary>068 (ShotTour, PRESENTATION §0.4 "starter"): on the starter screen, starter <paramref name="index"/> becomes the selection
+        /// as if the screen had opened with it — no greeting, no sound, no background crossfade. Out of range or another screen → nothing.</summary>
+        internal void PresetStarter(int index)
+        {
+            if (Current != ScreenId.Starter || index < 0 || index >= StarterCount) return;
+            SelectedStarter = PreviousStarter = index;
+            SelectedAt = double.NegativeInfinity;
+            Bump();
+        }
+
         /// <summary>←/→ · A/D (F-029 2): the previous / next starter, from one end to the other.</summary>
         public bool SelectNext(int step)
         {

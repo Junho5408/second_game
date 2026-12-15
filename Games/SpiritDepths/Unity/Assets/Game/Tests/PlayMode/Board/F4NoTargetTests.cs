@@ -74,6 +74,8 @@ namespace SpiritDepths.Tests.PlayMode.Board
             int logLines = s.World.Log.Lines.Count;
             int commands = AppRig.Commands(app);
             int rejects = app.Services.Sound.PlayCount(InputRouter.SfxReject);
+            int stepsFinished = app.Services.Player.StepsFinished, clipsStarted = app.Services.Player.ClipsStarted;
+            Command pending = r.Resume.Pending;
 
             Key(app, GameKey.F4);
 
@@ -85,6 +87,9 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(now, s.World.Now, "World.Now unchanged");
             Assert.AreEqual(logLines, s.World.Log.Lines.Count, "World.Log count unchanged");
             Assert.IsNull(s.World.Party.FocusId, "no focus");
+            Assert.AreEqual(stepsFinished, app.Services.Player.StepsFinished, "IC-21m: no step played");
+            Assert.AreEqual(clipsStarted, app.Services.Player.ClipsStarted, "IC-21m: no clip played");
+            Assert.AreSame(pending, r.Resume.Pending, "IC-21m: the resume slot is unchanged");
             if (AppRig.ScreensInstalled(app))
             {
                 string[] log = app.Services.Ui.Find("hud-log").Text.Split('\n');

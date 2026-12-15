@@ -214,6 +214,15 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(3, cam.Zoom, "keypad + zooms in");
             app.ProcessFrame(InputFrame.Key(GameKey.NumMinus), 0f);
             Assert.AreEqual(2, cam.Zoom, "keypad − zooms out");
+            // review 068 W-3: the 확대 / 축소 actions' default keys (F-024: = and −)
+            Assert.AreEqual(GameKey.Equals, app.Services.Keys.Get(KeyAction.ZoomIn, 0), "premise: 확대 = '='");
+            Assert.AreEqual(GameKey.Minus, app.Services.Keys.Get(KeyAction.ZoomOut, 0), "premise: 축소 = '-'");
+            app.ProcessFrame(InputFrame.Key(GameKey.Equals), 0f);
+            Assert.AreEqual(3, cam.Zoom, "= zooms in");
+            Assert.AreEqual(1, app.Services.Host.Profile.Settings.ZoomOffset, "and is saved");
+            app.ProcessFrame(InputFrame.Key(GameKey.Minus), 0f);
+            Assert.AreEqual(2, cam.Zoom, "- zooms out");
+            Assert.AreEqual(0, app.Services.Host.Profile.Settings.ZoomOffset);
             Assert.AreEqual(0, AppRig.Commands(app), "zoom is no command");
             Assert.AreEqual(GameTime.Zero, s.World.Now);
             AssertRulesUnchanged(s, Open(AppRig.Db(app)), new List<Command>());
@@ -309,6 +318,255 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(CommandKind.Travel, issued[n].Kind);
             Assert.AreEqual(new Pos(10, 4), issued[n].Cell);
             Drive(app, issued);
+            AssertRulesUnchanged(s, Open(AppRig.Db(app)), issued);
+        }
+
+        // ------------------------------------------------------------------ review 068 R-1: zoom frames and hold-walk
+
+        private static InputFrame Keys(KeySet pressed, KeySet held, KeySet released, float wheel = 0f, Vector2 mouse = default, Pos? hover = null) =>
+            new InputFrame(pressed, held, released, mouse, hover, false, false, false, null, null, false, wheel, !pressed.IsEmpty);
+
+        /// <summary>Review 068 R-1 (F-027 hold-to-walk "떼면 멈춘다", zoom is presentation only): walking east with D held, D goes up on a
+        /// frame that also carries a wheel delta, and the wheel keeps scrolling for 1 s (a smooth-scroll mouse) → no Move after the
+        /// release; the hero stays where the last accepted Move put it. The rules are those of the commands sent.</summary>
+        [Test]
+        public void R1_AReleaseWithAWheelDeltaStopsHoldWalk()
+        {
+            GameApp app = Boot();
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(30, 3);
+                b.Hero("sparknut", 1, 1, 2);
+                return b;
+            }
+            GameSession s = Start(app, Scenario);
+            app.Services.Router.HoldToWalk = true;
+            var issued = new List<Command>();
+            KeySet d = KeySet.Empty.Union(InputFrame.Key(GameKey.D).Pressed);
+            Step(app, Keys(d, d, KeySet.Empty), 0.01f, issued);
+            for (int i = 0; i < 600 && s.World.Hero.Pos.X < 5; i++) Step(app, Keys(KeySet.Empty, d, KeySet.Empty), 0.01f, issued);
+            Assert.GreaterOrEqual(s.World.Hero.Pos.X, 5, "premise: hold-walking east");
+            Assert.IsTrue(app.Services.Router.Walker.Repeating, "premise: repeating");
+            int commands = AppRig.Commands(app);
+            Pos at = s.World.Hero.Pos;
+            Vector2 mouse = GuiOfCellPoint(app.Services.Camera, 10.5f, 2.5f);
+
+            Step(app, Keys(KeySet.Empty, KeySet.Empty, d, 1f, mouse, new Pos(10, 2)), 0.01f, issued);
+            Assert.AreEqual(3, app.Services.Camera.Zoom, "premise: the wheel zoomed on that frame");
+            for (int i = 0; i < 100; i++) Step(app, Keys(KeySet.Empty, KeySet.Empty, KeySet.Empty, 1f, mouse, new Pos(10, 2)), 0.01f, issued);
+            for (int i = 0; i < 100; i++) Step(app, InputFrame.None, 0.02f, issued);
+
+            Assert.AreEqual(commands, AppRig.Commands(app), "no Move after the release");
+            Assert.AreEqual(at, s.World.Hero.Pos, "the hero stopped");
+            Assert.IsFalse(app.Services.Router.Walker.Repeating, "hold-walk ended");
+            Assert.AreEqual(AppRig.Commands(app), issued.Count, "premise: every command recorded");
+            AssertRulesUnchanged(s, Scenario(AppRig.Db(app)), issued);
+        }
+
+        /// <summary>Review 068 R-1: a zoom key (=) pressed while hold-walking does not stop the walk (only the release does).</summary>
+        [Test]
+        public void R1_AZoomKeyDoesNotStopHoldWalk()
+        {
+            GameApp app = Boot();
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(30, 3);
+                b.Hero("sparknut", 1, 1, 2);
+                return b;
+            }
+            GameSession s = Start(app, Scenario);
+            app.Services.Router.HoldToWalk = true;
+            var issued = new List<Command>();
+            KeySet d = KeySet.Empty.Union(InputFrame.Key(GameKey.D).Pressed);
+            KeySet eq = KeySet.Empty.Union(InputFrame.Key(GameKey.Equals).Pressed);
+            Step(app, Keys(d, d, KeySet.Empty), 0.01f, issued);
+            for (int i = 0; i < 600 && s.World.Hero.Pos.X < 4; i++) Step(app, Keys(KeySet.Empty, d, KeySet.Empty), 0.01f, issued);
+            Assert.IsTrue(app.Services.Router.Walker.Repeating, "premise: repeating");
+            Step(app, Keys(eq, d.Union(eq), KeySet.Empty), 0.01f, issued);
+            Assert.AreEqual(3, app.Services.Camera.Zoom, "= zoomed in");
+            Step(app, Keys(KeySet.Empty, d, eq), 0.01f, issued);
+            Assert.IsTrue(app.Services.Router.Walker.Repeating, "the walk goes on");
+            int x = s.World.Hero.Pos.X;
+            for (int i = 0; i < 600 && s.World.Hero.Pos.X < x + 2; i++) Step(app, Keys(KeySet.Empty, d, KeySet.Empty), 0.01f, issued);
+            Assert.GreaterOrEqual(s.World.Hero.Pos.X, x + 2, "still walking east");
+            Step(app, Keys(KeySet.Empty, KeySet.Empty, d), 0.01f, issued);
+            Drive(app, issued);
+            Assert.AreEqual(AppRig.Commands(app), issued.Count, "premise: every command recorded");
+            AssertRulesUnchanged(s, Scenario(AppRig.Db(app)), issued);
+        }
+
+        // ------------------------------------------------------------------ review 068 R-5: the drag-look clamp
+
+        /// <summary>Review 068 R-5 (P-65 "카메라 중심은 지도 사각형 + 바깥 4칸 안"): on a small room, a drag far past each edge stops the
+        /// camera centre at x = −4 / W + 4 and y = 4 / −H − 4 (world units; y is −row); dragging further does not move it, dragging back
+        /// does. No command, no time.</summary>
+        [Test]
+        public void R5_TheDragLookStopsFourCellsOutsideTheMap()
+        {
+            GameApp app = Boot();
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(5, 3);
+                b.Hero("sparknut", 1, 2, 2);
+                return b;
+            }
+            GameSession s = Start(app, Scenario);
+            CameraRig cam = app.Services.Camera;
+            var issued = new List<Command>();
+            int mw = s.World.Floor.Grid.Width, mh = s.World.Floor.Grid.Height;
+            float m = CameraRig.DragMarginCells;
+            Assert.AreEqual(4f, m, "P-65: 4 cells");
+            float unit = 16f * cam.Scale;
+
+            // mouse left → camera right (x max); mouse right → x min; mouse down → camera up (y max); mouse up → y min
+            DragPast(app, cam, new Vector2(-200f, 0f), issued, () => cam.Position.x, mw + m, unit);
+            DragPast(app, cam, new Vector2(200f, 0f), issued, () => cam.Position.x, -m, unit);
+            DragPast(app, cam, new Vector2(0f, 200f), issued, () => cam.Position.y, m, unit);
+            DragPast(app, cam, new Vector2(0f, -200f), issued, () => cam.Position.y, -mh - m, unit);
+
+            Assert.AreEqual(0, issued.Count, "no command");
+            Assert.AreEqual(0, AppRig.Commands(app));
+            Assert.AreEqual(GameTime.Zero, s.World.Now);
+            AssertRulesUnchanged(s, Scenario(AppRig.Db(app)), issued);
+        }
+
+        /// <summary>One drag from the hero's cell: 40 frames of <paramref name="step"/> → the coordinate sits at <paramref name="limit"/>;
+        /// one more step → unchanged; 64 px back → it moved back by 64 px; release.</summary>
+        private static void DragPast(GameApp app, CameraRig cam, Vector2 step, List<Command> issued, System.Func<float> coord, float limit, float unit)
+        {
+            Pos hero = app.Services.Board.World.Hero.Pos;
+            Vector2 at = GuiOfCellPoint(cam, hero.X + 0.5f, hero.Y + 0.5f);
+            Assert.AreEqual(hero, cam.CellAt(at), "premise: the press is over the hero's cell");
+            Step(app, Press(app, at), 0f, issued);
+            for (int i = 1; i <= 40; i++) Step(app, Hold(app, at + step * i), 0.01f, issued);
+            Assert.IsTrue(app.Services.Router.Dragging, "premise: a drag-look");
+            Assert.AreEqual(limit, coord(), 1e-3f, "stopped at the limit (step " + step + ")");
+            Step(app, Hold(app, at + step * 41), 0.01f, issued);
+            Assert.AreEqual(limit, coord(), 1e-3f, "dragging further does not move it");
+            Vector2 back = at + step * 41 - step.normalized * 64f;
+            Step(app, Hold(app, back), 0.01f, issued);
+            float sign = Mathf.Sign(limit - coord());
+            Assert.AreEqual(2f, Mathf.Abs(limit - coord()), 1e-3f, "64 px back moves it back 2 cells at zoom 2");
+            Assert.AreEqual(64f / unit, Mathf.Abs(limit - coord()), 1e-3f);
+            Assert.AreNotEqual(0f, sign);
+            Step(app, Release(app, back), 0.01f, issued);
+        }
+
+        // ------------------------------------------------------------------ review 068 R-6 / W-5 / W-1: UI and blocking gates
+
+        private static Vector2 CentreOf(GameApp app, string name)
+        {
+            UiItem it = app.Services.Ui.Find(name);
+            Assert.IsNotNull(it, "premise: " + name + " is shown");
+            return it.Rect.center;
+        }
+
+        /// <summary>Review 068 R-6 (F-024 "휠(보드 위)", F-027 8 "로그 창 위 휠(로그)"): a wheel over the HUD log or the party panel (no hover
+        /// cell, a UI hit) does not zoom and saves nothing; the same wheel over a board cell zooms.</summary>
+        [Test]
+        public void R6_TheWheelOverTheHudDoesNotZoom()
+        {
+            GameApp app = Boot();
+            GameSession s = Start(app, Open);
+            CameraRig cam = app.Services.Camera;
+            var issued = new List<Command>();
+            foreach (string name in new[] { UiNames.HudLog, UiNames.HudParty })
+            {
+                Vector2 p = CentreOf(app, name);
+                Assert.IsTrue(app.Services.Ui.HitTest(p), "premise: " + name + " takes the mouse");
+                Step(app, Keys(KeySet.Empty, KeySet.Empty, KeySet.Empty, 1f, p, null), 0f, issued);
+                Assert.AreEqual(2, cam.Zoom, "no zoom over " + name);
+                Assert.AreEqual(0, cam.ZoomOffset);
+                Assert.IsFalse(cam.ZoomTransitioning);
+                Assert.AreEqual(0, app.Services.Host.Profile.Settings.ZoomOffset, "nothing saved");
+            }
+            Vector2 board = GuiOfCellPoint(cam, 9.5f, 4.5f);
+            Step(app, Keys(KeySet.Empty, KeySet.Empty, KeySet.Empty, 1f, board, HoverAt(app, board)), 0f, issued);
+            Assert.AreEqual(3, cam.Zoom, "the same wheel over the board zooms");
+            Assert.AreEqual(0, issued.Count);
+            AssertRulesUnchanged(s, Open(AppRig.Db(app)), issued);
+        }
+
+        /// <summary>Review 068 W-5 (a): a left press over the HUD log (a UI hit, no cell) arms no drag — moving 40 px moves no camera and
+        /// the release sends nothing.</summary>
+        [Test]
+        public void W5_APressOverTheHudArmsNoDrag()
+        {
+            GameApp app = Boot();
+            GameSession s = Start(app, Open);
+            CameraRig cam = app.Services.Camera;
+            var issued = new List<Command>();
+            Vector2 p = CentreOf(app, UiNames.HudLog);
+            Assert.IsTrue(app.Services.Ui.HitTest(p), "premise: the log takes the mouse");
+            Vector2 before = cam.PixelPosition;
+            var press = new InputFrame(KeySet.Empty, KeySet.Empty, KeySet.Empty, p, null, true, true, false, null, null, false, 0f, true);
+            Step(app, press, 0f, issued);
+            var hold = new InputFrame(KeySet.Empty, KeySet.Empty, KeySet.Empty, p + new Vector2(40f, 0f), null, false, true, false, null, null, false, 0f, false);
+            Step(app, hold, 0.01f, issued);
+            Assert.IsFalse(app.Services.Router.Dragging, "no drag-look");
+            Assert.AreEqual(before, cam.PixelPosition, "the camera did not move");
+            var up = new InputFrame(KeySet.Empty, KeySet.Empty, KeySet.Empty, p + new Vector2(40f, 0f), null, false, false, true, null, null, false, 0f, false);
+            Step(app, up, 0.01f, issued);
+            Assert.IsFalse(cam.Looking);
+            Assert.AreEqual(0, issued.Count);
+            AssertRulesUnchanged(s, Open(AppRig.Db(app)), issued);
+        }
+
+        /// <summary>Review 068 W-5 (b): a modal window opened mid-drag (I while the button is held) ends the drag-look — the camera stops
+        /// following the hand — and the drag's release is no outside click: the bag stays open.</summary>
+        [Test]
+        public void W5_AModalOpenedMidDragEndsIt()
+        {
+            GameApp app = Boot();
+            GameSession s = Start(app, Open);
+            CameraRig cam = app.Services.Camera;
+            var issued = new List<Command>();
+            Vector2 from = GuiOfCellPoint(cam, 9.5f, 4.5f);
+            Step(app, Press(app, from), 0f, issued);
+            Step(app, Hold(app, from + new Vector2(40f, 0f)), 0.01f, issued);
+            Assert.IsTrue(app.Services.Router.Dragging, "premise: dragging");
+            KeySet i = KeySet.Empty.Union(InputFrame.Key(GameKey.I).Pressed);
+            Step(app, new InputFrame(i, i, KeySet.Empty, from + new Vector2(40f, 0f), null, false, true, false, null, null, false, 0f, true), 0.01f, issued);
+            IWindow bag = app.Services.Windows.Get(WindowId.Bag);
+            Assert.IsTrue(bag.IsOpen, "premise: I opened the bag mid-drag");
+            Vector2 at = cam.PixelPosition;
+            Vector2 far = new Vector2(W - 6f, H - 6f);
+            Step(app, new InputFrame(KeySet.Empty, KeySet.Empty, i, far, null, false, true, false, null, null, false, 0f, false), 0.01f, issued);
+            Assert.IsFalse(app.Services.Router.Dragging, "the modal ended the drag-look");
+            Assert.AreEqual(at, cam.PixelPosition, "the camera no longer follows the hand");
+            Step(app, new InputFrame(KeySet.Empty, KeySet.Empty, KeySet.Empty, far, null, false, false, true, null, null, false, 0f, false), 0.01f, issued);
+            Assert.IsTrue(bag.IsOpen, "the drag's release is no outside click");
+            Assert.AreEqual(0, issued.Count);
+            AssertRulesUnchanged(s, Open(AppRig.Db(app)), issued);
+        }
+
+        /// <summary>Review 068 W-1 (IC-21d 3a/3b): a drag-look held into a blocked frame (fader alpha ≥ 0.5) ends — the camera does not move
+        /// under the block — and its release after the block is no click.</summary>
+        [Test]
+        public void W1_ABlockEndsTheDragLook()
+        {
+            GameApp app = Boot();
+            GameSession s = Start(app, Open);
+            CameraRig cam = app.Services.Camera;
+            var issued = new List<Command>();
+            Vector2 from = GuiOfCellPoint(cam, 9.25f, 4.5f);
+            Step(app, Press(app, from), 0f, issued);
+            Step(app, Hold(app, from + new Vector2(40f, 0f)), 0.01f, issued);
+            Assert.IsTrue(app.Services.Router.Dragging, "premise: dragging");
+            Vector2 at = cam.PixelPosition;
+            app.Services.Fader.SetBlack();
+            Assert.IsTrue(app.Services.Router.UiBlocked, "premise: blocked");
+            Step(app, Hold(app, from + new Vector2(120f, 0f)), 0.01f, issued);
+            Assert.IsFalse(app.Services.Router.Dragging, "the block ended the drag-look");
+            Assert.AreEqual(at, cam.PixelPosition, "no camera move under the block");
+            app.Services.Fader.Clear();
+            Step(app, Hold(app, from + new Vector2(160f, 0f)), 0.01f, issued);
+            Assert.AreEqual(at, cam.PixelPosition, "it does not resume after the block");
+            Step(app, Release(app, from + new Vector2(160f, 0f)), 0.01f, issued);
+            Assert.AreEqual(0, issued.Count, "its release is no click");
             AssertRulesUnchanged(s, Open(AppRig.Db(app)), issued);
         }
 

@@ -351,11 +351,15 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.IsNull(app.Services.Host.Session, "nothing started yet");
             Assert.IsFalse(Find(app, "btn-starter-1").Enabled, "buttons under the modal are disabled");
             Assert.IsFalse(Click(app, "btn-starter-back"));
+            Assert.IsFalse(Find(app, StarterScreen.GoName).Enabled, "068 (review R-7): 출발 is disabled under the confirm");
+            Assert.IsFalse(Click(app, StarterScreen.GoName));
+            Assert.IsNull(app.Services.Host.Session, "still nothing started");
 
             Assert.IsTrue(Click(app, "btn-new-run-cancel"));
             Assert.IsNull(Find(app, "modal-new-run"));
             Assert.IsNotNull(Find(app, "screen-starter"));
             Assert.IsTrue(Find(app, "btn-starter-1").Enabled);
+            Assert.IsTrue(Find(app, StarterScreen.GoName).Enabled, "출발 is enabled again");
             Assert.IsTrue(store.HasRun, "cancel keeps the save");
             Assert.AreEqual(0, fake.Abandons);
 

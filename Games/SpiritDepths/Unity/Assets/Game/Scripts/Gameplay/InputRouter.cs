@@ -38,7 +38,8 @@ namespace SpiritDepths.Runtime.Gameplay
     /// (<see cref="SubmitRaw"/> the same, review 057 N-2).</para>
     /// <para><b>Step 3g and the drag-look</b> (068, F-027 8 / P-65): on the game screen with no modal window, the wheel over the board
     /// (or not over a UI item), the 확대/축소 keys and keypad +/− step the zoom (<c>CameraRig.StepZoom</c>; a changed offset is saved
-    /// with <c>GameHost.UpdateSettings</c>) — never a command, never buffered. A left press over the board that step 3 left free arms a
+    /// with <c>GameHost.UpdateSettings</c>) — never a command, never buffered; the frame then goes on to h and i so the hold-walker
+    /// sees its releases (a zoom key does not stop hold-walk, review 068 R-1). A left press over the board that step 3 left free arms a
     /// drag; once the mouse is more than 8 × <c>Zoom</c> screen pixels from the press the camera follows the hand
     /// (<c>CameraRig.Pan</c>, <c>cursor_grab</c>) and the release is no click. The next command returns the camera (P-65 돌아감).</para>
     /// <para><b>No session</b> (068, P-64): after the open windows, the screen flow gets the keys (<c>ScreenFlow.HandleInput</c> — the
@@ -149,6 +150,12 @@ namespace SpiritDepths.Runtime.Gameplay
             bool release = frame.LeftUp && !frame.LeftDown;
             if (release && _leftPress == PressUse.Consumed) frame = frame.WithoutLeftRelease();
             if (UpdateDrag(frame)) frame = frame.WithoutLeftRelease();   // 068: the release that ends a drag-look is no click
+            else if (release && _dragReleasePending)
+            {
+                _dragReleasePending = false;   // review 068 W-1 / W-5: the release of a drag-look that a block or a modal ended
+                frame = frame.WithoutLeftRelease();
+            }
+            if (frame.LeftDown) _dragReleasePending = false;
             _clickToWindowsOnly = release && _leftPress == PressUse.Window;
             PressUse use = ProcessCore(frame, dt);
             if (frame.LeftDown)
@@ -162,7 +169,7 @@ namespace SpiritDepths.Runtime.Gameplay
 
         // ------------------------------------------------------------------ 068: drag-look (P-65)
 
-        private bool _dragArmed, _dragging;
+        private bool _dragArmed, _dragging, _dragReleasePending;
         private UnityEngine.Vector2 _dragFrom, _dragLast;
 
         /// <summary>068 (P-65): a drag-look moves the camera now (tests).</summary>
@@ -188,9 +195,20 @@ namespace SpiritDepths.Runtime.Gameplay
         {
             if (!_dragArmed) return false;
             CameraRig cam = _s.Camera;
-            if (cam == null || !OnGameScreen || ModalOpen || (!frame.LeftHeld && !frame.LeftUp))
+            if (!frame.LeftHeld && !frame.LeftUp)
             {
+                EndDrag();   // the release was lost (focus change): nothing to strip
+                return false;
+            }
+            if (cam == null || !OnGameScreen || ModalOpen || UiBlocked)
+            {
+                // review 068 W-1: blocked input (3a/3b) moves no camera (the P-21 arrival pan stays); a modal window, a screen change or a
+                // block ends the drag-look, and its release is still no click (nor an outside click for the window).
+                bool was = _dragging;
                 EndDrag();
+                if (!was) return false;
+                if (frame.LeftUp) return true;
+                _dragReleasePending = true;
                 return false;
             }
             UnityEngine.Vector2 delta = frame.Mouse - (_dragging ? _dragLast : _dragFrom);
@@ -318,14 +336,11 @@ namespace SpiritDepths.Runtime.Gameplay
                 return PressUse.Consumed;
             }
 
-            // g. zoom (068): not a command, never buffered.
+            // g. zoom (068): not a command, never buffered. The frame goes on (review 068 R-1): the hold-walker must still see this
+            //    frame's direction releases, or a release that comes with a wheel delta would leave it walking.
             KeyMap keys = Keys;
             int zoom = OnGameScreen && !ModalOpen ? ZoomInput(frame, keys) : 0;
-            if (zoom != 0)
-            {
-                StepZoom(zoom);
-                return PressUse.Free;
-            }
+            if (zoom != 0) StepZoom(zoom);
 
             // h. next target (059): not a command, never buffered — at once.
             if (keys.Pressed(frame, KeyAction.NextTarget))
@@ -739,7 +754,18 @@ namespace SpiritDepths.Runtime.Gameplay
             for (int i = 1; i < KeySet.Capacity; i++)
             {
                 var k = (GameKey)i;
-                if (f.Pressed.Has(k) && !HoldWalker.IsDirectionKey(k, keys)) return true;
+                if (f.Pressed.Has(k) && !HoldWalker.IsDirectionKey(k, keys) && !IsZoomKey(k, keys)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>068 (review R-1): a zoom key (확대/축소 or keypad +/−) is presentation only — it does not stop the hold-walker.</summary>
+        private static bool IsZoomKey(GameKey k, KeyMap keys)
+        {
+            if (k == GameKey.NumPlus || k == GameKey.NumMinus) return true;
+            for (int slot = 0; slot < KeyMap.Slots; slot++)
+            {
+                if (keys.Get(KeyAction.ZoomIn, slot) == k || keys.Get(KeyAction.ZoomOut, slot) == k) return true;
             }
             return false;
         }
@@ -790,7 +816,14 @@ namespace SpiritDepths.Runtime.Gameplay
                     {
                         int slot = action - KeyAction.Skill1 + 1;
                         Target.Refresh(w);
-                        if (cursor != null) cursor.TrySkill(slot, Target.Id);
+                        if (cursor != null)
+                        {
+                            bool queued = _s.Player != null && _s.Player.Blocking;
+                            cursor.TrySkill(slot, Target.Id);
+                            // review 068 W-2: a skill the cursor sent at once (no aim) starts its step now, like Send — the boss bar
+                            // and the board show the played state from this frame's Refresh (AD-86).
+                            if (_s.Player != null && !queued && _s.Player.Blocking) _s.Player.Tick(0f);
+                        }
                         else Send(Command.UseMove(slot), w, false);
                         return;
                     }

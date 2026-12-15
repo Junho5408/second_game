@@ -123,6 +123,48 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             }
         }
 
+        /// <summary>Review 068 R-4 (P-63 "배경만 화면 전체"): at U = 1 window sizes the code-drawn layers need more than 8 tiles; every layer's
+        /// tiles cover the whole screen at several times (offsets).</summary>
+        [TestCase(1024, 600)]
+        [TestCase(800, 600)]
+        [TestCase(1280, 687)]
+        public void R4_TheLayersCoverTheScreen(int w, int h)
+        {
+            GameApp app = Boot();
+            app.Services.Ui.ScreenSize = new Vector2Int(w, h);
+            Assert.AreEqual(1, UiZoom.U(w, h), "premise: U 1");
+            TitleFromZero(app);
+            foreach (float t in new[] { 0f, 5.0f, 8.5f, 11.3f })
+            {
+                RunTitleTo(app, t);
+                for (int l = 0; l < 4; l++)
+                {
+                    var tiles = new List<Rect>();
+                    string prefix = TitleScreen.LayerName + l + "-";
+                    foreach (UiItem it in app.Services.Ui.Items)
+                    {
+                        if (it != null && it.Name != null && it.Name.StartsWith(prefix, System.StringComparison.Ordinal)) tiles.Add(it.Rect);
+                    }
+                    Assert.Greater(tiles.Count, 0, "layer " + l + " is drawn");
+                    for (float y = 0.5f; y < h; y += 7f)
+                    {
+                        for (float x = 0.5f; x < w; x += 31f)
+                        {
+                            bool covered = false;
+                            foreach (Rect r in tiles) covered |= r.Contains(new Vector2(x, y));
+                            Assert.IsTrue(covered, "layer " + l + " covers (" + x + ", " + y + ") at " + t + " s, " + w + "×" + h);
+                        }
+                        bool right = false;
+                        foreach (Rect r in tiles) right |= r.Contains(new Vector2(w - 0.5f, y));
+                        Assert.IsTrue(right, "layer " + l + " covers the right edge at y " + y);
+                    }
+                    bool bottom = false;
+                    foreach (Rect r in tiles) bottom |= r.Contains(new Vector2(w / 2f, h - 0.5f));
+                    Assert.IsTrue(bottom, "layer " + l + " covers the bottom edge");
+                }
+            }
+        }
+
         /// <summary>P-63 AC-02: with no drop landing, the logo glow alpha is 0.15 at 0 s and 0.45 at 2.0 s (±0.02).</summary>
         [Test]
         public void P63_AC02_TheLogoGlowPulses()
@@ -448,18 +490,19 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             return null;
         }
 
-        /// <summary>P-63 AC-05's scene (IC-21j): the title 3.0 s after it showed, with the logo, the seed, three spirits, the menu and the
-        /// tip line; the starter scene: 퐁당이 1.0 s after its selection.</summary>
+        /// <summary>PRESENTATION §0.4 (IC-21j, review 068 R-2): the title scene is the title 2.0 s after it showed, with the logo, the seed,
+        /// three spirits, the menu and the tip line (P-63 AC-05); the starter scene is the starter screen 1.0 s after it showed with 불씨톨
+        /// selected and no greeting — also on a profile whose newest run was 퐁당이.</summary>
         [Test]
         public void TheTitleAndStarterScenesShowTheirScreens()
         {
-            GameApp app = Boot();
+            GameApp app = BootWithProfile(1, "puddlit");
             ShotPose title = Pose(app, "title");
             Assert.IsTrue(title.KeepsStage, "the scene holds its clock");
             ShotTour.PreparePose(app, title);
             ScreenFlow flow = Flow(app);
             Assert.AreEqual(ScreenId.Title, flow.Current, app.DescribeState());
-            Assert.AreEqual(3.0f, flow.ScreenTime, 0.02f, "3.0 s after it showed");
+            Assert.AreEqual(2.0f, flow.ScreenTime, 0.02f, "2.0 s after it showed");
             Assert.AreEqual(0f, app.Services.Fader.Alpha, 1e-4f, "the fade is over");
             foreach (string n in new[]
                      {
@@ -467,16 +510,18 @@ namespace SpiritDepths.Tests.PlayMode.Screens
                          TitleScreen.SpiritName + 2, UiNames.BtnNewRun, UiNames.BtnRecords, UiNames.BtnSettings, TitleScreen.TipName,
                      })
                 Assert.IsNotNull(Find(app, n), n);
-            Assert.IsNotNull(Find(app, TitleScreen.DropName), "a light drop is falling at 3.0 s");
 
             ShotPose starter = Pose(app, "starter");
             Assert.IsTrue(starter.KeepsStage);
             ShotTour.PreparePose(app, starter);
             Assert.AreEqual(ScreenId.Starter, flow.Current, app.DescribeState());
-            Assert.AreEqual(1, flow.SelectedStarter, "퐁당이");
-            Assert.AreEqual(1.0f, flow.SinceSelected, 0.02f);
+            Assert.AreEqual(0, flow.SelectedStarter, "불씨톨 (the newest run was 퐁당이)");
+            Assert.AreEqual(1.0f, flow.ScreenTime, 0.02f, "1.0 s after it showed");
+            Assert.IsTrue(float.IsPositiveInfinity(flow.SinceSelected), "no selection was made: no greeting");
+            Assert.AreEqual(1f, Layer(app).ShowcaseBrightness, 1e-4f, "no greeting brightness");
+            Assert.IsNull(Find(app, StarterScreen.BackNewName), "no background crossfade");
             Assert.IsNotNull(Find(app, StarterScreen.ShowcaseName));
-            Assert.AreEqual("퐁당이", Find(app, StarterScreen.InfoNameLabel).Text);
+            Assert.AreEqual("불씨톨", Find(app, StarterScreen.InfoNameLabel).Text);
         }
     }
 }

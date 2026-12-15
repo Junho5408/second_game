@@ -67,7 +67,9 @@ namespace SpiritDepths.Runtime.UI
                                          DropColour = FxColors.Hex(0xFFF4C8), GlowColour = FxColors.Hex(0xFFE8B0), LogoColour = FxColors.Hex(0xFFF4D8),
                                          SubColour = FxColors.Hex(0xF4F1E8), TipColour = FxColors.Hex(0xA9A3B8);
 
-        private const int MaxTiles = 8;
+        /// <summary>Upper bound of tiles per layer (a guard against degenerate art heights; 1 up tall tiles at 4K would need ~2000).
+        /// Review 068 R-4: the pool grows to rows × cols of the current size, so every supported size is covered.</summary>
+        private const int MaxTiles = 512;
 
         private readonly AppServices _s;
         private readonly ScreenFlow _flow;
@@ -78,7 +80,7 @@ namespace SpiritDepths.Runtime.UI
         private object _kProfile, _kHost;
 
         // animated items (made once)
-        private readonly UiItem[,] _tiles = new UiItem[4, MaxTiles];
+        private readonly List<UiItem>[] _tiles = { new List<UiItem>(), new List<UiItem>(), new List<UiItem>(), new List<UiItem>() };
         private readonly UiItem _back, _shade, _seedGlow, _seed, _drop, _logo, _logoGlow, _sub, _tip, _version;
         private readonly UiItem[] _spirits = new UiItem[3], _spiritGlows = new UiItem[3];
         private readonly Sprite[] _layerSprites = new Sprite[4];
@@ -99,10 +101,6 @@ namespace SpiritDepths.Runtime.UI
         {
             _s = services;
             _flow = flow;
-            for (int l = 0; l < 4; l++)
-            {
-                for (int k = 0; k < MaxTiles; k++) _tiles[l, k] = Deco(LayerName + l + "-" + k);
-            }
             _back = Deco(UiNames.ScreenTitle);
             _back.ClickThrough = false;
             _shade = Deco(ShadeName);
@@ -218,15 +216,18 @@ namespace SpiritDepths.Runtime.UI
                 int th = _layerHeights[l];
                 if (sp == null || th <= 0) continue;
                 float off = LayerOffset(l, t, th);
-                int rows = Mathf.Min(MaxTiles, (int)Mathf.Ceil(vh / th) + 1);
+                int rows = (int)Mathf.Ceil(vh / th) + 1;
                 int cols = Mathf.Max(1, (int)Mathf.Ceil(vw / 480f));
                 float x0 = (vw - 480f * cols) / 2f;
+                List<UiItem> pool = _tiles[l];
+                int need = Mathf.Min(MaxTiles, rows * cols);
+                while (pool.Count < need) pool.Add(Deco(LayerName + l + "-" + pool.Count));   // grows only when the size needs more
                 int k = 0;
-                for (int r = 0; r < rows && k < MaxTiles; r++)
+                for (int r = 0; r < rows && k < need; r++)
                 {
-                    for (int c = 0; c < cols && k < MaxTiles; c++, k++)
+                    for (int c = 0; c < cols && k < need; c++, k++)
                     {
-                        UiItem it = _tiles[l, k];
+                        UiItem it = pool[k];
                         it.Rect = new Rect((x0 + 480f * c) * u, (r * th - off) * u, 480f * u, th * u);
                         it.Sprite = sp;
                         into.Add(it);

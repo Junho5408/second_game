@@ -44,15 +44,15 @@ namespace SpiritDepths.Runtime.UI
             s.ShotPoses.Add(new ShotPose(CardStory, PrepareStory) { KeepsStage = true });
         }
 
-        /// <summary>068 (P-63 AC-05, IC-21j "상태 시각 바꿈"): the title <see cref="TitleShotSeconds"/> after it was shown — the fade is
-        /// over and a light drop is falling onto the logo. The scene keeps its stage so the tour holds the clock there.</summary>
-        public const float TitleShotSeconds = 3.0f;
+        /// <summary>068 (P-63 AC-05, PRESENTATION §0.4 "title": 타이틀을 연 뒤 2.0초): the title <see cref="TitleShotSeconds"/> after it
+        /// was shown. The scene keeps its stage so the tour holds the clock there.</summary>
+        public const float TitleShotSeconds = 2.0f;
 
-        /// <summary>068 (P-64): the starter screen <see cref="StarterShotSeconds"/> after selecting <see cref="StarterShotIndex"/>
-        /// (퐁당이) — the greeting is over.</summary>
+        /// <summary>068 (P-64, PRESENTATION §0.4 "starter": 불씨톨 골라짐, 연 뒤 1.0초): the starter screen <see cref="StarterShotSeconds"/>
+        /// after it was shown, with <see cref="StarterShotIndex"/> (불씨톨) selected and no greeting played.</summary>
         public const float StarterShotSeconds = 1.0f;
 
-        public const int StarterShotIndex = 1;
+        public const int StarterShotIndex = 0;
 
         private static void PrepareTitle(GameApp app, ScreenFlow flow)
         {
@@ -67,9 +67,8 @@ namespace SpiritDepths.Runtime.UI
             flow.ShowStarter();
             const float dt = 1f / 60f;
             Settle(app);
-            if (flow.SelectedStarter == StarterShotIndex) flow.SelectStarter(0);
-            flow.SelectStarter(StarterShotIndex);
-            for (int i = 0; i < 600 && flow.SinceSelected + 1e-4f < StarterShotSeconds; i++) app.ProcessFrame(InputFrame.None, dt);
+            flow.PresetStarter(StarterShotIndex);   // whatever the profile's newest run was: 불씨톨, without the greeting
+            for (int i = 0; i < 600 && flow.ScreenTime + 1e-4f < StarterShotSeconds; i++) app.ProcessFrame(InputFrame.None, dt);
         }
 
         /// <summary>Lets a screen fade finish (at most <see cref="SettleFrames"/> 1/60 s frames).</summary>

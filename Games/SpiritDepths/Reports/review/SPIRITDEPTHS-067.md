@@ -1,13 +1,14 @@
 # Review: SPIRITDEPTHS-067: 연출 WP6 (픽셀 UI 개편: P-50..P-62, P-67, F-027/F-028 태그·키 재설정)
 
-- Reviewer: code-reviewer (round 2, 재리뷰)
+- Reviewer: code-reviewer (round 3, CI 수정 재리뷰; round 2 내용은 아래에 그대로 둠)
 - Base: bc94d3b → HEAD c4ea9c3 (수정 커밋: cf6f362, c290fb5, 344033b, fe71f21, c4ea9c3)
 - **Result: APPROVED_WITH_WARNINGS**. round 1의 필수 수정 F-1~F-16과 경고 W-3~W-5는 모두 해결되었다. 독립 검사자의 두 항목(X-1, X-2)은 코드에서 확인했지만 경고로 낮췄다. 실제 Unity 입력 경로에서는 X-1이 일어나지 않고, X-2는 남은 할당 비용이다. 근거는 아래에 적었다.
 
 ## 이력
 
 - **round 1 (3e8a81f): CHANGES_REQUESTED.** F-1~F-16을 요구했다. high: 픽셀 숫자 FIFO 캐시가 화면에 있는 스프라이트를 지움, 기술 정보 항목 누락, P-60 AC-03·06 시험 누락, F-027 AC-27 시험 누락. medium: 정보 패널 키 이중 처리, 공허해진 MenuTests.W1, 실패할 수 없는 P62 시험, P-57 AC-04 괄호, P-50 AC-04, game/keybind 장면, HP 숫자 위치, 프레임마다 할당, 합성 시험의 출처, AC 일부만 단언, LogLayout 연결, P-54/55/53/50 세부. 경고는 W-1~W-6이었다.
-- **round 2 (이 보고서): APPROVED_WITH_WARNINGS.**
+- **round 2: APPROVED_WITH_WARNINGS.** 이후 Unity CI run 49441798302에서 PlayMode `P60_AC06_TheFaderCoversTheHudDuringTheFloorCard` 실패(BUG-SPIRITDEPTHS-067-1) → FIX_REQUIRED.
+- **round 3 (맨 아래 절): APPROVED_WITH_WARNINGS.** 시험만 고친 수정(92ce940)을 확인했다.
 
 ## 검증
 
@@ -78,3 +79,37 @@
 ## 다음 상태
 
 AWAITING_UNITY (review=pass). verification에 qa가 없고 unity-compile/editmode/playmode/build가 있다. 남은 판정은 Unity CI가 한다.
+
+---
+
+## round 3: BUG-SPIRITDEPTHS-067-1 수정 재리뷰 (3fb8b55 → 07f7f3d)
+
+- **Result: APPROVED_WITH_WARNINGS** (새 지적 없음. 경고 W-1, W-2, W-6, W-7, W-8과 계약 동기화 목록은 round 2 그대로 남는다).
+- 대상 커밋: 92ce940 (`PixelHudTests.cs`만 +3줄), 07f7f3d (task 파일 상태만).
+
+### 확인한 것
+
+| 항목 | 결과 | 근거 |
+|---|---|---|
+| 원인 | 맞음 | CI batch mode의 Screen은 640×480이다. `UiRoot.ScreenSize`는 값을 넣지 않으면 `Screen.width/height`를 쓴다(UiRoot.cs:57-62). P60_AC06 두 시험은 크기를 넣지 않고 `new Rect(0, 0, W, H)`(1280×720)를 단언했다 |
+| 수정 | 맞음 | 두 시험 모두 `Wp3Rig.Start` 직후, 첫 `rig.Frame()` 전에 `rig.S.Ui.ScreenSize = new Vector2Int(W, H)`를 넣었다. 같은 파일 232/258/282행과 같은 방식이다. `Scripts/`의 어떤 코드도 `ScreenSize`에 값을 넣지 않으므로(grep) 넣은 값이 시험 동안 유지된다 |
+| 단언 약화 없음 | 맞음 | `Assert.AreEqual(new Rect(0, 0, W, H), items[fader].Rect, ...)`과 다른 단언은 그대로다. 크기 전제 단언 하나만 추가했다(`Assert.AreEqual(Vector2Int, Vector2Int, string)`) |
+| 다른 크기 의존 시험 | 없음 | 독립 검사자가 067 PlayMode 시험에서 크기를 넣지 않고 1280/720 또는 W/H를 쓰는 곳을 훑었다. 두 곳은 문제없다(`P50_AC04_AC05_…`는 w, h를 UiLayout에 직접 넘김. `KeyBindWindowTests.Open()`은 1280×720을 넣음) |
+| 실패를 고치는지 | 확인 | 검사자 stand-in 하니스(Screen 640×480): 수정 전 3fb8b55는 CI와 같은 메시지로 실패, 수정 후 PlayMode 774/0/4, ScreenSize 줄만 지우면 새 전제 단언이 먼저 실패. 하니스는 참고용이며 최종 판정은 unity-playmode CI가 한다 |
+
+### 검증
+
+| 명령 | 결과 |
+|---|---|
+| `check_scope.py SpiritDepths SPIRITDEPTHS-067` | OK |
+| `check_meta.py Games/SpiritDepths/Unity` | OK |
+| `verify_core.sh SpiritDepths` | PASS 3593/3593 |
+| `git diff 3fb8b55 HEAD --stat` | PixelHudTests.cs(file_scope 안 Tests/PlayMode/Screens/) +3, task 파일 |
+
+### 참고 (차단하지 않음)
+
+- 첫 시험(`P60_AC06_NewHudItemsFollowTheHudAlpha`)에는 크기 전제 단언이 없다. 이 시험은 Rect를 단언하지 않으므로 필요 없다.
+
+### 다음 상태
+
+AWAITING_UNITY (review=pass). unity-playmode가 fail로 기록되어 있으므로 Orchestrator는 이 커밋을 포함한 `unity (SpiritDepths)` run으로 unity-compile/editmode/playmode/build를 다시 판정한다.

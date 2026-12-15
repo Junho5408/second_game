@@ -27,7 +27,8 @@
     "re-review APPROVED_WITH_WARNINGS: Reports/review/SPIRITDEPTHS-067.md (W-7 HudLayer.Open does not close SkillInfo on the Ui.Click path, W-8 remaining per-frame allocations; contract sync list)",
     "https://github.com/Junho5408/second_game/actions/runs/49441798302 P60_AC06_TheFaderCoversTheHudDuringTheFloorCard fails (expected 1280x720, was 640x480): test never sets Ui.ScreenSize after Wp3Rig.Start; fix in PixelHudTests.cs line 1182, see Reports/build/SPIRITDEPTHS-067-ci-49441798302.md",
     "fix round 2: BUG-SPIRITDEPTHS-067-1 (Reports/build/SPIRITDEPTHS-067-ci-49441798302.md): P60_AC06 tests must set Ui.ScreenSize",
-    "fix round 2: BUG-SPIRITDEPTHS-067-1 fixed in PixelHudTests.cs (both P60_AC06 tests set Ui.ScreenSize = 1280x720 after Wp3Rig.Start; rect assertion kept). Stand-in harness at 640x480 (CI Screen): unfixed HEAD reproduces the CI failure, fix passes P60_AC06 2/0, full PlayMode 774 pass/0 fail/4 skip. Sweep of 067 PlayMode tests: no other size-dependent assertion without a set size."
+    "fix round 2: BUG-SPIRITDEPTHS-067-1 fixed in PixelHudTests.cs (both P60_AC06 tests set Ui.ScreenSize = 1280x720 after Wp3Rig.Start; rect assertion kept). Stand-in harness at 640x480 (CI Screen): unfixed HEAD reproduces the CI failure, fix passes P60_AC06 2/0, full PlayMode 774 pass/0 fail/4 skip. Sweep of 067 PlayMode tests: no other size-dependent assertion without a set size.",
+    "re-review round 3 APPROVED_WITH_WARNINGS: BUG-SPIRITDEPTHS-067-1 fix (92ce940) verified; Unity CI must re-run (Reports/review/SPIRITDEPTHS-067.md)"
   ],
   "priority": "high",
   "result": {
@@ -38,7 +39,7 @@
     "unity-playmode": "fail"
   },
   "retry_count": 2,
-  "status": "REVIEW",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-067",
   "title": "연출 WP6: 픽셀 UI 개편(정수 UI 줌·9-slice 창·픽셀 폰트·아이콘 툴바/툴팁·상태 아이콘·가방 슬롯·태그·정보 패널 클릭 안내·키 재설정·커서)",
   "verification": [

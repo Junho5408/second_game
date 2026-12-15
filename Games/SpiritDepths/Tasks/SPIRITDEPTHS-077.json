@@ -28,15 +28,20 @@
   "notes": [
     "077: W-1 ice overlay z -0.002 (above tint/glow), W-2 ParticlePool fx_sparkle (frame by u: <0.5 cross, <0.65 dimmer cross, <0.8 dot) / fx_heart + fx_spike frame 1 at peak (h>=0.9 or first frame after the rise), W-6 z bottom on EmoAnchor, W-5 IceOverlayShown/EmoTint, W-4 ArtDataTests.P29_P31_TheFxSetIsComplete, 066 W2-1 FeetRowOrder during moves. verify_core 3593 pass; stand-in PlayMode harness 655 pass/0 fail (19 new FxArtTests); 9 production mutations each caught. W2-2 not done (BoardView.Layers.cs outside scope).",
     "review: APPROVED_WITH_WARNINGS (Reports/review/SPIRITDEPTHS-077.md); follow-up recommended for W-A overlay z bleed (P-49) and W-B emo sprite tests",
-    "Unity CI https://github.com/Junho5408/second_game/actions/runs/49442646711 (head 53e12bd): EditMode 3584/3587 pass, PlayMode 773/778 with 1 failure = PixelHudTests.P60_AC06 (067 test bug, fixed in 8c4741b), all 077 tests passed. Waiting for a fully green run including 8c4741b before settling."
+    "Unity CI https://github.com/Junho5408/second_game/actions/runs/49442646711 (head 53e12bd): EditMode 3584/3587 pass, PlayMode 773/778 with 1 failure = PixelHudTests.P60_AC06 (067 test bug, fixed in 8c4741b), all 077 tests passed. Waiting for a fully green run including 8c4741b before settling.",
+    "https://github.com/Junho5408/second_game/actions/runs/49445115053 (head 8c4741b): EditMode 3584/3587, PlayMode 774/778, 7 skipped, build OK"
   ],
   "priority": "medium",
   "result": {
     "core-tests": "pass",
-    "review": "pass"
+    "review": "pass",
+    "unity-build": "pass",
+    "unity-compile": "pass",
+    "unity-editmode": "pass",
+    "unity-playmode": "pass"
   },
   "retry_count": 0,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-077",
   "title": "065 후속: 효과 스프라이트 런타임 연결(반짝·하트 입자, 가시 1프레임, 얼음 덮개 순서, z 위치) + fx 세트 완전성 시험",
   "verification": [

@@ -20,7 +20,7 @@
   "priority": "low",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-080",
   "title": "067 후속: 기술 정보 창과 HUD 창 버튼, HUD 프레임 할당 정리",
   "verification": [

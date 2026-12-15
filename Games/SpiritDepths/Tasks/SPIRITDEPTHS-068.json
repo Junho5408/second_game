@@ -29,19 +29,21 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Systems/",
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Info/BossBarLayer.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Windows/MenuTests.cs",
-    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Windows/KeyBindWindowTests.cs"
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Windows/KeyBindWindowTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Windows/PixelWindowTests.cs"
   ],
   "notes": [
     "Out-of-scope Windows tests (MenuTests x8, KeyBindWindowTests.F027_AC27) click btn-starter-x and expect a run; they need the 출발 click — patch in the completion report.",
-    "review: CHANGES_REQUESTED — R-1..R-8 in Reports/review/SPIRITDEPTHS-068.md"
+    "review: CHANGES_REQUESTED — R-1..R-8 in Reports/review/SPIRITDEPTHS-068.md",
+    "fix round 1: R-1..R-8 + W-1, W-2, W-3, W-5 (Reports/review/SPIRITDEPTHS-068.md); scope adds PixelWindowTests.cs for R-8; R-2 follows PRESENTATION §0.4 (title 2.0 s, starter 불씨톨 1.0 s after open)"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
     "review": "fail"
   },
-  "retry_count": 0,
-  "status": "FIX_REQUIRED",
+  "retry_count": 1,
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-068",
   "title": "연출 WP6b: 움직이는 타이틀·2단계 정령 선택·휠 줌/드래그 둘러보기",
   "verification": [

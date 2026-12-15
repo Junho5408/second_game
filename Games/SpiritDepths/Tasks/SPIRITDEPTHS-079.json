@@ -5,7 +5,7 @@
     "069 review W-1: ArtDataTests.P43_AC04_TheRegionSetsAreComplete (modelled on P17_AC01) checks: MissingInSet is empty for every region_* set; the per-kind piece counts match DS-31/DS-33; every eave is 16x6; no eave has a transparent pixel in rows 0-2. It fails if a whole region set is dropped."
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "4c3e9d6f6b009c616ff22362f705a37f4c3164ac",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-069",
@@ -17,11 +17,13 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Media/MediaValidatorTests.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/ArtDataTests.cs"
   ],
-  "notes": [],
+  "notes": [
+    "BLOCKED ON SCOPE: commit 1ff6859 holds the in-scope work. The new P-40 rule correctly flags the synthetic kiln tiles of MediaSetsTests.cs (Pixel pattern 1 'x % 3 == 0' draws a black right column at x=15), so 36 MediaSetsTests cases fail. One-line fix outside file_scope: MediaSetsTests.cs Pixel case 1 'x % 3 == 0' -> 'x % 3 == 1'. With it verify_core passes 3611/3611 (checked locally, reverted). Needs MediaSetsTests.cs added to file_scope."
+  ],
   "priority": "low",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-079",
   "title": "066 후속: P-40 AC-01 타일 굳은 가장자리 데이터 검사(MediaValidator 규칙)",
   "verification": [

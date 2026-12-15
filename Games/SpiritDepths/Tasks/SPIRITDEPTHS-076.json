@@ -6,7 +6,7 @@
     "Completion report lists the new public member for the next contract sync"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "b33178bf77cc3a333a2f360b47fd8c5a45381ebb",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-064",
@@ -19,11 +19,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Systems/SfxCatalogueTests.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Testing/"
   ],
-  "notes": [],
+  "notes": [
+    "40dd2ba: new public static SessionTestHooks.StepOf(SessionState, params GameEvent[]) (IC-13, next contract sync); SfxCatalogueTests reflection removed; MediaValidator IsReplacedTile moved above the IC-20b 3 summary. verify_core 3601/3601, check_meta OK, check_scope OK."
+  ],
   "priority": "low",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-076",
   "title": "064 후속: PlayMode 걸음 결과 공개 시험 팩토리·MediaValidator 문서 주석",
   "verification": [

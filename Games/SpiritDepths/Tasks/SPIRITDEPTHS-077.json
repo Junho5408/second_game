@@ -26,14 +26,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.cs"
   ],
   "notes": [
-    "077: W-1 ice overlay z -0.002 (above tint/glow), W-2 ParticlePool fx_sparkle (frame by u: <0.5 cross, <0.65 dimmer cross, <0.8 dot) / fx_heart + fx_spike frame 1 at peak (h>=0.9 or first frame after the rise), W-6 z bottom on EmoAnchor, W-5 IceOverlayShown/EmoTint, W-4 ArtDataTests.P29_P31_TheFxSetIsComplete, 066 W2-1 FeetRowOrder during moves. verify_core 3593 pass; stand-in PlayMode harness 655 pass/0 fail (19 new FxArtTests); 9 production mutations each caught. W2-2 not done (BoardView.Layers.cs outside scope)."
+    "077: W-1 ice overlay z -0.002 (above tint/glow), W-2 ParticlePool fx_sparkle (frame by u: <0.5 cross, <0.65 dimmer cross, <0.8 dot) / fx_heart + fx_spike frame 1 at peak (h>=0.9 or first frame after the rise), W-6 z bottom on EmoAnchor, W-5 IceOverlayShown/EmoTint, W-4 ArtDataTests.P29_P31_TheFxSetIsComplete, 066 W2-1 FeetRowOrder during moves. verify_core 3593 pass; stand-in PlayMode harness 655 pass/0 fail (19 new FxArtTests); 9 production mutations each caught. W2-2 not done (BoardView.Layers.cs outside scope).",
+    "review: APPROVED_WITH_WARNINGS (Reports/review/SPIRITDEPTHS-077.md); follow-up recommended for W-A overlay z bleed (P-49) and W-B emo sprite tests"
   ],
   "priority": "medium",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-077",
   "title": "065 후속: 효과 스프라이트 런타임 연결(반짝·하트 입자, 가시 1프레임, 얼음 덮개 순서, z 위치) + fx 세트 완전성 시험",
   "verification": [

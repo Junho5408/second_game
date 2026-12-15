@@ -169,7 +169,76 @@ namespace SpiritDepths.Tests.MediaData
             List<string> problems = RegionSetProblems(without);
             Assert.IsNotEmpty(problems);
             StringAssert.StartsWith("region_kiln: missing ", problems[0]);
-            foreach (string p in problems) Assert.IsFalse(p.StartsWith("region_moss", StringComparison.Ordinal), "the moss set is whole: " + p);
+            foreach (string p in problems)
+            {
+                bool moss = p.StartsWith("region_moss", StringComparison.Ordinal) || p.StartsWith("moss:", StringComparison.Ordinal) ||
+                            p.StartsWith("tile_moss_", StringComparison.Ordinal);
+                Assert.IsFalse(moss, "the moss set is whole: " + p);
+            }
+        }
+
+        /// <summary>
+        /// The completeness check itself, per-kind counts (079 review W-2): one extra kiln top piece (tile_kiln_top_16 — no MissingInSet
+        /// change, the set ids stay present) is reported as a top count of 18 against 17 and a kiln total of 75 against 74, and nothing else.
+        /// </summary>
+        [Test]
+        public void P43_AC04_AnExtraPieceFailsTheKindCount()
+        {
+            string extra = SpriteJson("tile_kiln_top_16", 16, 16, Repeat("3333333333333333", 16));
+            PixelArtLibrary art = LoadArt(name => name == "tiles" ? ReplacingSprites(ReadArt("tiles"), new HashSet<string>(), extra) : TestContent.ReadArt(name));
+            Assert.IsTrue(art.TryGet("tile_kiln_top_16", out _), "premise: the extra piece is read");
+            CollectionAssert.AreEqual(new[]
+            {
+                "kiln: 18 top tiles, expected 17",
+                "kiln: 75 tile_kiln_* sprites, expected 74 (13 DS-31 + 61 DS-33)",
+            }, RegionSetProblems(art));
+        }
+
+        /// <summary>
+        /// The completeness check itself, eaves (079 review W-2, P-43 AC-02): a kiln eave of the wrong size (16×5) and a kiln eave whose
+        /// frame 1 has a transparent pixel in row 2 are each reported by <see cref="RegionSetProblems"/>; a transparent pixel in row 3
+        /// (below the feet rows 0-2, frame 0 of the same eave) is no problem.
+        /// </summary>
+        [Test]
+        public void P43_AC04_AWrongEaveFailsTheCompletenessCheck()
+        {
+            string[] opaque = Repeat("3333333333333333", 6);
+            string[] row3 = Repeat("3333333333333333", 6);
+            row3[3] = "333333.333333333";                  // row 3, column 6: allowed
+            string[] row2 = Repeat("3333333333333333", 6);
+            row2[2] = "333333333333333.";                  // row 2, column 15: inside the feet rows
+            string small = SpriteJson("tile_kiln_eave_left", 16, 5, Repeat("3333333333333333", 5));
+            string holed = SpriteJson("tile_kiln_eave_mid", 16, 6, row3, row2);
+
+            var drop = new HashSet<string>(StringComparer.Ordinal) { "tile_kiln_eave_left", "tile_kiln_eave_mid" };
+            PixelArtLibrary art = LoadArt(name => name == "tiles" ? ReplacingSprites(ReadArt("tiles"), drop, small, holed) : TestContent.ReadArt(name));
+            Assert.IsTrue(art.TryGet("tile_kiln_eave_left", out PixelSprite left) && left.Height == 5, "premise: the small eave is read");
+            CollectionAssert.AreEqual(new[]
+            {
+                "tile_kiln_eave_left is 16x5, expected 16x6",
+                "tile_kiln_eave_mid frame 1: transparent pixel at row 2, column 15 (rows 0-2 must be opaque)",
+            }, RegionSetProblems(art));
+
+            PixelArtLibrary clean = LoadArt(name => name == "tiles"
+                ? ReplacingSprites(ReadArt("tiles"), drop, SpriteJson("tile_kiln_eave_left", 16, 6, opaque), SpriteJson("tile_kiln_eave_mid", 16, 6, row3))
+                : TestContent.ReadArt(name));
+            List<string> none = RegionSetProblems(clean);
+            Assert.IsEmpty(none, "premise: the replacement itself is clean — " + string.Join("\n", none));
+        }
+
+        private static string[] Repeat(string row, int n)
+        {
+            var rows = new string[n];
+            for (int i = 0; i < n; i++) rows[i] = row;
+            return rows;
+        }
+
+        /// <summary>One sprite object of an art file (letters of the shipped tiles.json palette).</summary>
+        private static string SpriteJson(string id, int w, int h, params string[][] frames)
+        {
+            var parts = new List<string>();
+            foreach (string[] f in frames) parts.Add("[\"" + string.Join("\",\"", f) + "\"]");
+            return "{\"id\": \"" + id + "\", \"w\": " + I(w) + ", \"h\": " + I(h) + ", \"frames\": [" + string.Join(",", parts) + "]}";
         }
 
         /// <summary>DS-31 + DS-33 pieces of one region palette by kind (the DS-33 "묶음" rows, DS-31 tiles one per name), literal counts.</summary>
@@ -301,6 +370,28 @@ namespace SpiritDepths.Tests.MediaData
                     break;
                 }
             }
+        }
+
+        /// <summary>
+        /// An art file's text without the sprites whose id is in <paramref name="drop"/>, then the sprite objects <paramref name="add"/>
+        /// (JSON text) appended in order; the other members unchanged.
+        /// </summary>
+        private static string ReplacingSprites(string json, HashSet<string> drop, params string[] add)
+        {
+            JsonValue root = JsonReader.Parse(WithoutSprites(json, drop));
+            var members = new List<KeyValuePair<string, JsonValue>>();
+            foreach (KeyValuePair<string, JsonValue> m in root.Members)
+            {
+                if (m.Key != "sprites")
+                {
+                    members.Add(m);
+                    continue;
+                }
+                var sprites = new List<JsonValue>(m.Value.Items);
+                foreach (string a in add) sprites.Add(JsonReader.Parse(a));
+                members.Add(new KeyValuePair<string, JsonValue>(m.Key, JsonValue.MakeArray(sprites)));
+            }
+            return JsonWriter.Write(JsonValue.MakeObject(members));
         }
 
         /// <summary>An art file's text without the sprites whose id is in <paramref name="drop"/> (the other members unchanged).</summary>

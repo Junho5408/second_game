@@ -6,7 +6,7 @@
     "verify_core passes; only W-03 allowlisted asserts."
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "57b7673625278e800ca3091e529d8d053d05a4a3",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-079",
@@ -18,11 +18,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/ArtDataTests.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Testing/StepOfTests.cs"
   ],
-  "notes": [],
+  "notes": [
+    "079 W-1: P40_AC01_TwoBakedFramesAreOneErrorNamingFrame0; mutant (break removed in CheckBakedEdges) fails it (Expected 1, was 2), reverted. 079 W-2: moss-negative check widened; P43_AC04_AnExtraPieceFailsTheKindCount + P43_AC04_AWrongEaveFailsTheCompletenessCheck (helper mutants: count/total/size/alpha/rows-0-3 each caught). 076 W-2: IC13_ prefix on 4 StepOf tests. verify_core 3614/3614."
+  ],
   "priority": "low",
-  "result": {},
+  "result": {
+    "core-tests": "pass",
+    "review": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-083",
   "title": "테스트 정리: P-40 프레임별 1오류 고정, 지역 세트 음성 사례, IC13_ 이름",
   "verification": [

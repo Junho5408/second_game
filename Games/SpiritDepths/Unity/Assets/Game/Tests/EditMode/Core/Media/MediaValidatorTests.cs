@@ -626,6 +626,20 @@ namespace SpiritDepths.Tests.Media
         }
 
         /// <summary>
+        /// P-40 AC-01, one error per tile id across frames (079 review W-1): a tile whose frame 0 (baked right column) and frame 1 (baked
+        /// bottom row) are both baked is exactly one error, and it names the first baked frame, frame 0.
+        /// </summary>
+        [Test]
+        public void P40_AC01_TwoBakedFramesAreOneErrorNamingFrame0()
+        {
+            IReadOnlyList<string> errors = ValidateWithTile("tile_moss_water", EdgeRows('k', null), EdgeRows(null, 'k'));
+            Assert.AreEqual(1, errors.Count, Joined(errors));
+            StringAssert.Contains("tile_moss_water frame 0", errors[0]);
+            StringAssert.Contains("right column", errors[0]);
+            Assert.IsFalse(errors[0].Contains("frame 1"), "the first baked frame is named: " + errors[0]);
+        }
+
+        /// <summary>
         /// P-40 AC-01, absent baked edge: a plain picture, a uniform edge that is not the darkest colour, an edge that is not one colour
         /// and a transparent edge are no error.
         /// </summary>

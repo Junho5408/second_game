@@ -27,7 +27,8 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/"
   ],
   "notes": [
-    "071b4839: R-2/W-3 + 077 W-A..W-I (W-E: list in report). PlayMode not run here (no Unity). Public changes: ParticlePool.Live SizeAp = drawn size on the fx_sparkle art path; no new public members."
+    "071b4839: R-2/W-3 + 077 W-A..W-I (W-E: list in report). PlayMode not run here (no Unity). Public changes: ParticlePool.Live SizeAp = drawn size on the fx_sparkle art path; no new public members.",
+    "correction: the code commit is 71b4839 (not 071b4839)"
   ],
   "priority": "high",
   "result": {

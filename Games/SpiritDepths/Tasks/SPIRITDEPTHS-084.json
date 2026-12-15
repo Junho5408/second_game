@@ -15,14 +15,15 @@
   "notes": [
     "design tidy 4 done: items (a)-(e) folded, (f) not needed (no hard-coded palette colours)",
     "review CHANGES_REQUESTED: R-1..R-7 wording contradictions (Reports/review/SPIRITDEPTHS-084.md)",
-    "fix round 1: R-1..R-7 + W-1..W-3 (Reports/review/SPIRITDEPTHS-084.md)"
+    "fix round 1: R-1..R-7 + W-1..W-3 (Reports/review/SPIRITDEPTHS-084.md)",
+    "fix round 1: review 084 R-1..R-7 and W-1..W-3 addressed in PRESENTATION_SPECS"
   ],
   "priority": "medium",
   "result": {
     "review": "fail"
   },
   "retry_count": 1,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-084",
   "title": "기획 정리 4: 064~083 리뷰 후속 기획 문구·판정 반영",
   "verification": [

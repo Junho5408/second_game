@@ -7,7 +7,7 @@
     "Every test sets Ui.ScreenSize explicitly, uses only W-03 allowlisted asserts, and ends step-playing tests with the fingerprint check."
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "6da17553b1f9e23165ed27c97169279a5d8c2394",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-080"
@@ -20,7 +20,7 @@
   "priority": "low",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-082",
   "title": "080 리뷰 후속: HUD 풀 재사용·전리품 캐시 갱신 테스트",
   "verification": [

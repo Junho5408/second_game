@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
+using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
 using SpiritDepths.Core.Events;
 using SpiritDepths.Core.Session;
@@ -19,7 +20,9 @@ namespace SpiritDepths.Tests.PlayMode.Windows
     /// opens its window — the window is then the top one (its buttons enabled) and one Esc closes it. W-8 (CODING_CONVENTION §3
     /// "프레임마다 할당하지 않는다"): the skill info panel is not rebuilt while idle, the tooltip's plain text is made once per text, an
     /// idle HUD frame hands out the same items, strings and delegates (structural) and allocates nothing (GC.Alloc recorder, when the
-    /// editor's recorder sees allocations). 1280×720 (U 2) set explicitly — CI batch mode is 640×480.
+    /// editor's recorder sees allocations). SPIRITDEPTHS-082 (review 080 W-1, W-2): a pooled slot handed to another item when the
+    /// dynamic set changes is reset, and the loot tag's cached picture and tooltip follow an identification (a step) and a new run.
+    /// 1280×720 (U 2) set explicitly — CI batch mode is 640×480.
     /// </summary>
     public class HudFollowUpTests
     {
@@ -58,9 +61,15 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             for (int i = 0; i < n; i++) app.ProcessFrame(InputFrame.None, Dt);
         }
 
-        private static void AssertRulesUnchanged(GameSession played, ScenarioBuilder bare)
+        private static void AssertRulesUnchanged(GameSession played, ScenarioBuilder bare, params Command[] commands)
         {
-            Assert.AreEqual(bare.Build().Fingerprint(), played.Fingerprint(), "the presentation did not change the rules");
+            GameSession core = bare.Build();
+            foreach (Command c in commands)
+            {
+                core.Submit(c);
+                if (core.State == SessionState.AutoActive) core.RunAuto();
+            }
+            Assert.AreEqual(core.Fingerprint(), played.Fingerprint(), "the presentation did not change the rules");
         }
 
         /// <summary>A hero with spark_flick and cinder_nip (cooling), an ally, a sleeping wild far away, two kinds of bag items.</summary>
@@ -271,6 +280,8 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             }
             UiItem danger = Find(app, UiNames.HudTagDanger);
             Assert.IsNotNull(danger.OnClick, "premise: the danger tag is a button");
+            // review 080 W-5: the delegate is taken now — the pooled item itself is the same object after the loop
+            System.Action dangerClick = danger.OnClick;
 
             var next = new List<UiItem>(1024);
             for (int f = 0; f < 120; f++)
@@ -292,7 +303,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
                 }
             }
             Assert.AreEqual(pool, hud.PoolSize, "the pool did not grow");
-            Assert.AreSame(danger.OnClick, Find(app, UiNames.HudTagDanger).OnClick, "one delegate per tag");
+            Assert.AreSame(dangerClick, Find(app, UiNames.HudTagDanger).OnClick, "one delegate per tag");
             AssertRulesUnchanged(s, BusyRoom(AppRig.Db(app)));
         }
 
@@ -364,8 +375,10 @@ namespace SpiritDepths.Tests.PlayMode.Windows
         }
 
         /// <summary>
-        /// The pool's reset covers every field of <see cref="UiItem"/>: each public field set to a non-default value comes back to the
-        /// value of a new item (a field added to UiItem without a reset would leak from one pooled frame to the next).
+        /// The pool's reset covers every field of <see cref="UiItem"/>: each instance field (public or not — review 080 W-4: an
+        /// internal field or an auto-property's backing field counts too) set to a non-default value comes back to the value of a new
+        /// item (a field added to UiItem without a reset would leak from one pooled frame to the next). UiItem has no writable
+        /// property (a setter could hide state this check does not see).
         /// </summary>
         [Test]
         public void W8_APooledItemIsResetLikeANewItem()
@@ -374,7 +387,10 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Sprite sprite = app.Services.Swatches.Solid(new Color32(1, 2, 3, 255));
             var fresh = new UiItem();
             var used = new UiItem();
-            FieldInfo[] fields = typeof(UiItem).GetFields(BindingFlags.Public | BindingFlags.Instance);
+            const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+            foreach (PropertyInfo p in typeof(UiItem).GetProperties(all))
+                Assert.IsFalse(p.CanWrite, "UiItem." + p.Name + " has a setter — check it here and reset it in HudLayer.ResetItem");
+            FieldInfo[] fields = typeof(UiItem).GetFields(all);
             Assert.Greater(fields.Length, 10, "premise");
             foreach (FieldInfo f in fields)
             {
@@ -406,6 +422,157 @@ namespace SpiritDepths.Tests.PlayMode.Windows
                 }
             }
             return null;
+        }
+
+        // ------------------------------------------------------------------ review 080 W-1, W-2 (SPIRITDEPTHS-082)
+
+        /// <summary>
+        /// Review 080 W-1: the dynamic HUD set changes between two frames — the hero is healed (test hook), so the low-HP cover is gone
+        /// and every later pooled item moves to an earlier pool slot: the tag buttons get slots that the frame before held pixel numbers
+        /// and icons (ClickThrough, a Sprite). After the refresh the danger, attack and loot tag buttons are like new buttons —
+        /// ClickThrough false, no Sprite, Alpha 1 (and the other fields NewButton does not set at their new-item values) — and the
+        /// danger tag takes a click. Without the reset in HudLayer.NewItem a tag button kept the earlier item's ClickThrough (a real
+        /// click fell through to the board) and picture.
+        /// </summary>
+        [Test]
+        public void W1_APoolSlotHandedToAnotherItemIsReset()
+        {
+            GameApp app = Boot();
+            GameSession s = AppRig.Attach(app, BusyRoom(AppRig.Db(app)));
+            Frames(app, 1.0f);
+            HudLayer hud = Layer<HudLayer>(app);
+            Assert.AreEqual(1f, app.Services.HudAlpha, "premise: the HUD is not fading (a fade copies the items)");
+            string[] tags = { UiNames.HudTagDanger, UiNames.HudTagAttack, UiNames.HudTagLoot };
+            foreach (string t in tags) CollectionAssert.Contains(hud.Tags.Shown, t, "premise: the " + t + " tag");
+            Assert.IsNotNull(Find(app, UiNames.HudLowHp(0)), "premise: the low-HP cover");
+            int used = hud.PoolUsed;
+
+            Creature hero = s.World.Hero;
+            s.Testing.SetHp(hero.Id, hero.MaxHp);
+            app.ProcessFrame(InputFrame.None, Dt);
+            Assert.IsNull(Find(app, UiNames.HudLowHp(0)), "premise: the cover is gone");
+            Assert.Less(hud.PoolUsed, used, "premise: fewer pooled items — the later items got other slots");
+            foreach (string t in tags)
+            {
+                UiItem b = Find(app, t);
+                Assert.IsNotNull(b, t + " is still a button");
+                Assert.AreEqual(UiItemKind.Button, b.Kind, t);
+                Assert.IsFalse(b.ClickThrough, t + " takes clicks");
+                Assert.IsNull(b.Sprite, t + ": no picture of an earlier item");
+                Assert.IsNull(b.SpriteKey, t + ": no sprite key");
+                Assert.AreEqual(1f, b.Alpha, t + ": alpha 1");
+                Assert.IsNull(b.Tint, t + ": no tint");
+                Assert.IsNull(b.TextColor, t + ": no text colour");
+                Assert.IsNull(b.Clip, t + ": no clip");
+                Assert.AreEqual(0f, b.Fill, t + ": no fill");
+                Assert.AreEqual(0, b.FontPx, t + ": no font size");
+                Assert.IsFalse(b.Outline, t + ": no outline");
+                Assert.IsTrue(b.Visible, t + " is visible");
+                Assert.IsTrue(b.Enabled, t + " is enabled");
+                Assert.IsNotNull(b.OnClick, t + " has its click");
+                Assert.IsNotNull(b.Tooltip, t + " has its tooltip");
+            }
+
+            int commands = AppRig.Commands(app);
+            Assert.IsTrue(app.Services.Ui.Click(UiNames.HudTagDanger), "the danger tag takes the click");
+            Assert.AreEqual(commands, AppRig.Commands(app), "NextTarget is no command");
+            app.ProcessFrame(InputFrame.None, Dt);
+
+            ScenarioBuilder bare = BusyRoom(AppRig.Db(app));
+            GameSession core = bare.Build();
+            core.Testing.SetHp(core.World.Hero.Id, core.World.Hero.MaxHp);
+            Assert.AreEqual(core.Fingerprint(), s.Fingerprint(), "the presentation did not change the rules");
+        }
+
+        private const string Dew = "dew_heal";
+
+        /// <summary>The hero on a pile whose top item is an unidentified 회복 이슬; one more of the same kind in the bag.</summary>
+        private static ScenarioBuilder DewPile(ContentDb db, uint seed)
+        {
+            var b = new ScenarioBuilder(db);
+            b.RoomKnown(6, 3);
+            b.Seed(seed);
+            b.Hero("sparknut", 1, 2, 1);
+            b.Item(2, 1, Dew);
+            b.Bag(Dew, 1);
+            return b;
+        }
+
+        /// <summary>Checks that the loot tag shows <paramref name="item"/> as <paramref name="w"/> knows it: the icon key, the board's
+        /// picture and the tooltip with the shown name.</summary>
+        private static void AssertLootTag(GameApp app, World w, string item, string because)
+        {
+            UiItem icon = Find(app, UiNames.HudTagIcon(UiNames.HudTagLoot));
+            UiItem tag = Find(app, UiNames.HudTagLoot);
+            Assert.IsNotNull(icon, because + ": the loot icon");
+            Assert.IsNotNull(tag, because + ": the loot tag");
+            Assert.AreEqual(item, icon.Text, because + ": the top item");
+            Assert.AreEqual(ItemIcons.Key(w, item), icon.SpriteKey, because + ": the icon key");
+            Assert.IsTrue(app.Services.Board.ItemSprite(w, item) == icon.Sprite, because + ": the board's picture");
+            Assert.AreEqual(HudTexts.LootTip(Texts.ItemName(w, item), app.Services.Keys), tag.Tooltip, because + ": the tooltip");
+            StringAssert.Contains(Texts.ItemName(w, item), tag.Tooltip, because + ": the shown name");
+        }
+
+        /// <summary>
+        /// Review 080 W-2: the hero stands on an unidentified dew and drinks the same kind from the bag — one step, which identifies it
+        /// (R-023). After the refresh the loot tag's icon key, picture and tooltip are those of the identified kind: the tooltip shows
+        /// the real name, not the colour name. The loot tag caches them by item, run and step (HudTags LootPicture / Tip); without the
+        /// step check the tooltip kept the colour name.
+        /// </summary>
+        [Test]
+        public void W2_TheLootTagFollowsAnIdentification()
+        {
+            GameApp app = Boot();
+            GameSession s = AppRig.Attach(app, DewPile(AppRig.Db(app), 1));
+            Frames(app, 0.5f);
+            World w = s.World;
+            Assert.IsFalse(w.Identify.IsIdentified(Dew), "premise: unidentified");
+            Assert.AreEqual(Dew, w.Floor.PileAt(w.Hero.Pos).Top.ItemId, "premise: the dew is the top item of the hero's pile");
+            CollectionAssert.Contains(Layer<HudLayer>(app).Tags.Shown, UiNames.HudTagLoot, "premise: the loot tag");
+            string before = Texts.ItemName(w, Dew);
+            AssertLootTag(app, w, Dew, "premise (unidentified)");
+            int slot = WinRig.SlotOf(w, Dew);
+
+            WinRig.OpenItemMenu(app, slot);
+            WinRig.Key(app, GameKey.Alpha1);   // 마시기 → identified (R-023)
+            Assert.AreEqual(1, AppRig.Commands(app), "premise: one command");
+            Assert.IsTrue(w.Identify.IsIdentified(Dew), "premise: drinking identified it");
+            Assert.AreEqual(Dew, w.Floor.PileAt(w.Hero.Pos).Top.ItemId, "premise: the pile is unchanged");
+            string after = Texts.ItemName(w, Dew);
+            Assert.AreNotEqual(before, after, "premise: the shown name changed");
+            app.ProcessFrame(InputFrame.None, Dt);
+
+            AssertLootTag(app, w, Dew, "identified");
+            Assert.IsFalse(Find(app, UiNames.HudTagLoot).Tooltip.Contains(before), "not the colour name any more");
+            AssertRulesUnchanged(s, DewPile(AppRig.Db(app), 1), Command.UseItem(slot));
+        }
+
+        /// <summary>
+        /// Review 080 W-2 (the run part): a new run with the same item id on the hero's cell and no step yet — seed 4 assigns another
+        /// dew colour than seed 1 (노란 → 주황), so another picture and another colour name. The loot tag shows the new run's picture
+        /// and name (the cache is keyed by the world and the step).
+        /// </summary>
+        [Test]
+        public void W2_TheLootTagFollowsANewRun()
+        {
+            GameApp app = Boot();
+            ContentDb db = AppRig.Db(app);
+            GameSession one = AppRig.Attach(app, DewPile(db, 1));
+            Frames(app, 0.5f);
+            AssertLootTag(app, one.World, Dew, "premise (run 1)");
+            string nameOne = Texts.ItemName(one.World, Dew);
+            Sprite pictureOne = app.Services.Board.ItemSprite(one.World, Dew);
+
+            GameSession two = AppRig.Attach(app, DewPile(db, 4));
+            Assert.AreNotEqual(nameOne, Texts.ItemName(two.World, Dew), "premise: the new run assigned another colour name");
+            Assert.IsFalse(pictureOne == app.Services.Board.ItemSprite(two.World, Dew), "premise: and another picture");
+            app.ProcessFrame(InputFrame.None, Dt);
+
+            AssertLootTag(app, two.World, Dew, "run 2");
+            Assert.IsFalse(Find(app, UiNames.HudTagLoot).Tooltip.Contains(nameOne), "not run 1's name");
+            Assert.AreEqual(0, AppRig.Commands(app), "no command");
+            AssertRulesUnchanged(one, DewPile(db, 1));
+            AssertRulesUnchanged(two, DewPile(db, 4));
         }
     }
 }

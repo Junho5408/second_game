@@ -15,7 +15,8 @@
   "file_scope": [
     "Games/SpiritDepths/Unity/Assets/Game/Core/Media/MediaValidator.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Media/MediaValidatorTests.cs",
-    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/ArtDataTests.cs"
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/ArtDataTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/Media/MediaSetsTests.cs"
   ],
   "notes": [
     "BLOCKED ON SCOPE: commit 1ff6859 holds the in-scope work. The new P-40 rule correctly flags the synthetic kiln tiles of MediaSetsTests.cs (Pixel pattern 1 'x % 3 == 0' draws a black right column at x=15), so 36 MediaSetsTests cases fail. One-line fix outside file_scope: MediaSetsTests.cs Pixel case 1 'x % 3 == 0' -> 'x % 3 == 1'. With it verify_core passes 3611/3611 (checked locally, reverted). Needs MediaSetsTests.cs added to file_scope."

@@ -225,7 +225,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             GameApp app = AppRig.Boot(store);
             app.Services.Ui.ScreenSize = new Vector2Int(1280, 720);
             Assert.IsTrue(AppRig.ClickAndSettle(app, "btn-new-run"));
-            Assert.IsTrue(AppRig.ClickAndSettle(app, "btn-starter-0"));
+            Assert.IsTrue(AppRig.PickAndDepart(app, 0), "068 (P-64): pick, then 출발");
             Assert.IsNotNull(app.Services.Host.Session, "premise: a run");
             KeyBindWindow kb = OpenKeys(app);
             app.Services.Ui.Click(Cell(KeyAction.Rest, 0));

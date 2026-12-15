@@ -118,6 +118,86 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.IsTrue(bag.IsOpen, "pressed outside, released inside: no outside click");
         }
 
+        /// <summary>
+        /// 068 (review 067 W-1, review 068 R-8): the bare left release reaches the modal from <c>InputRouter.HandleWindows</c> under the
+        /// router's own rules. (a) A press inside the bag frame and a release outside it is no outside click — the bag stays open, and the
+        /// release reaches no board cell. (b) A release on a frame the fader blocks (alpha ≥ 0.5, step 3b) is dropped like any blocked
+        /// input — the bag stays open, though its press went down outside.
+        /// </summary>
+        [Test]
+        public void W1_InsideToOutsideIsNoEscAndABlockedReleaseIsDropped()
+        {
+            GameApp app = Boot();
+            GameSession s = AppRig.Attach(app, BagRoom(AppRig.Db(app)));
+            WinRig.Key(app, GameKey.I);
+            var bag = (WindowBase)app.Services.Windows.Get(WindowId.Bag);
+            Assert.IsTrue(bag.IsOpen, "premise: the bag is open");
+            Rect frame = bag.FrameRect.Value;
+            var outside = new Vector2(frame.xMax + 20, frame.yMax + 20);
+
+            // (a) inside → outside
+            app.ProcessFrame(Mouse(frame.center, down: true), 0f);
+            app.ProcessFrame(Mouse(outside, up: true), 0f);
+            Assert.IsTrue(bag.IsOpen, "(a) pressed inside, released outside: no Esc");
+
+            // control: the same release after an outside press closes it (the release does reach the window)
+            app.ProcessFrame(Mouse(outside, down: true), 0f);
+            app.ProcessFrame(Mouse(outside, up: true), 0f);
+            Assert.IsFalse(bag.IsOpen, "premise: an outside click closes the bag");
+
+            // (b) outside press, then the release on a fader-blocked frame
+            WinRig.Key(app, GameKey.I);
+            Assert.IsTrue(bag.IsOpen, "premise: open again");
+            app.ProcessFrame(Mouse(outside, down: true), 0f);
+            app.Services.Fader.SetBlack();
+            Assert.IsTrue(app.Services.Router.UiBlocked, "premise: the fader blocks input");
+            app.ProcessFrame(Mouse(outside, up: true), 0f);
+            Assert.IsTrue(bag.IsOpen, "(b) a blocked release is dropped: the bag stays open");
+            app.Services.Fader.Clear();
+            app.ProcessFrame(InputFrame.None, 0f);
+            Assert.IsTrue(bag.IsOpen, "and it stays open after the block");
+            Assert.AreEqual(0, AppRig.Commands(app), "no click reached the board");
+            AssertRulesUnchanged(s, BagRoom(AppRig.Db(app)));
+        }
+
+        /// <summary>
+        /// 068 (review 068 R-8 c): after the run ended (IC-21d 3c) a session's open modal gets <b>only</b> the bare release — a press and
+        /// keys are dropped. The bag is open and its outside press went down while the run was on; the run ends (a burn tick, sent straight
+        /// to the host); the bare outside release then closes it like Esc. Opened again, a full outside click and Esc are both dropped.
+        /// </summary>
+        [Test]
+        public void W1_AfterTheRunEndedAModalGetsOnlyTheBareRelease()
+        {
+            GameApp app = Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(7, 5);
+            b.Hero("puddlit", 1, 3, 3).Hp(1).Status("burn", 3);
+            b.Bag("dew_heal", 1);
+            GameSession s = AppRig.Attach(app, b);
+            WinRig.Key(app, GameKey.I);
+            var bag = (WindowBase)app.Services.Windows.Get(WindowId.Bag);
+            Assert.IsTrue(bag.IsOpen, "premise: the bag is open");
+            Rect frame = bag.FrameRect.Value;
+            var outside = new Vector2(frame.xMax + 20, frame.yMax + 20);
+
+            app.ProcessFrame(Mouse(outside, down: true), 0f);
+            app.Services.Host.Submit(Command.Wait());
+            Assert.AreEqual(SessionState.RunEnded, s.State, "premise: the burn tick ended the run");
+            Assert.IsTrue(app.Services.Router.RunEndLocked, "premise: step 3c gates the input");
+            Assert.IsTrue(bag.IsOpen, "premise: the bag is still open");
+            app.ProcessFrame(Mouse(outside, up: true), 0f);
+            Assert.IsFalse(bag.IsOpen, "the bare release still reaches the modal: closed like Esc");
+
+            app.Services.Windows.Open(WindowId.Bag);
+            app.ProcessFrame(InputFrame.None, 0f);
+            Assert.IsTrue(bag.IsOpen, "premise: the bag opens again (WindowHost.Open, a test path)");
+            app.ProcessFrame(Mouse(outside, down: true), 0f);
+            app.ProcessFrame(Mouse(outside, up: true), 0f);
+            Assert.IsTrue(bag.IsOpen, "the run ended: a full outside click (its press dropped) does not close it");
+            app.ProcessFrame(InputFrame.Key(GameKey.Escape), 0f);
+            Assert.IsTrue(bag.IsOpen, "the run ended: Esc is dropped too");
+        }
+
         /// <summary>P-51 AC-02: the learn choice (Esc does not close it) stays open after an outside click.</summary>
         [Test]
         public void P51_AC02_AnOutsideClickKeepsTheLearnChoice()

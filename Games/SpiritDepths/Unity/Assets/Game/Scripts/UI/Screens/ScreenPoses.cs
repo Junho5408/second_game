@@ -35,13 +35,47 @@ namespace SpiritDepths.Runtime.UI
 
         public static void Register(AppServices s, ScreenFlow flow)
         {
-            s.ShotPoses.Add(new ShotPose(Title, app => flow.ShowTitle()));
-            s.ShotPoses.Add(new ShotPose(Starter, app => flow.ShowStarter()));
+            s.ShotPoses.Add(new ShotPose(Title, app => PrepareTitle(app, flow)) { KeepsStage = true });
+            s.ShotPoses.Add(new ShotPose(Starter, app => PrepareStarter(app, flow)) { KeepsStage = true });
             s.ShotPoses.Add(new ShotPose(Game, PrepareGame));
             s.ShotPoses.Add(new ShotPose(Result, PrepareResult));
             s.ShotPoses.Add(new ShotPose(Victory, PrepareVictory));
             s.ShotPoses.Add(new ShotPose(CardFloor, app => PrepareCard(app, 2, 0.80f)) { KeepsStage = true });
             s.ShotPoses.Add(new ShotPose(CardStory, PrepareStory) { KeepsStage = true });
+        }
+
+        /// <summary>068 (P-63 AC-05, PRESENTATION §0.4 "title": 타이틀을 연 뒤 2.0초): the title <see cref="TitleShotSeconds"/> after it
+        /// was shown. The scene keeps its stage so the tour holds the clock there.</summary>
+        public const float TitleShotSeconds = 2.0f;
+
+        /// <summary>068 (P-64, PRESENTATION §0.4 "starter": 불씨톨 골라짐, 연 뒤 1.0초): the starter screen <see cref="StarterShotSeconds"/>
+        /// after it was shown, with <see cref="StarterShotIndex"/> (불씨톨) selected and no greeting played.</summary>
+        public const float StarterShotSeconds = 1.0f;
+
+        public const int StarterShotIndex = 0;
+
+        private static void PrepareTitle(GameApp app, ScreenFlow flow)
+        {
+            flow.ShowTitle();
+            const float dt = 1f / 60f;
+            Settle(app);
+            for (int i = 0; i < 600 && flow.ScreenTime + 1e-4f < TitleShotSeconds; i++) app.ProcessFrame(InputFrame.None, dt);
+        }
+
+        private static void PrepareStarter(GameApp app, ScreenFlow flow)
+        {
+            flow.ShowStarter();
+            const float dt = 1f / 60f;
+            Settle(app);
+            flow.PresetStarter(StarterShotIndex);   // whatever the profile's newest run was: 불씨톨, without the greeting
+            for (int i = 0; i < 600 && flow.ScreenTime + 1e-4f < StarterShotSeconds; i++) app.ProcessFrame(InputFrame.None, dt);
+        }
+
+        /// <summary>Lets a screen fade finish (at most <see cref="SettleFrames"/> 1/60 s frames).</summary>
+        private static void Settle(GameApp app)
+        {
+            for (int i = 0; i < SettleFrames && app.Services.Fader != null && (app.Services.Fader.Busy || app.Services.Fader.Alpha > 0f); i++)
+                app.ProcessFrame(InputFrame.None, 1f / 60f);
         }
 
         /// <summary>

@@ -584,7 +584,7 @@ namespace SpiritDepths.Runtime.Gameplay
 
         /// <summary>
         /// 081 (review 077 W-A, P-49 "같은 줄이면 id가 큰 쪽이 앞"): the local depth of the overlays that sort with their creature (status
-        /// tint and glow, recruit outline, lift outline — <see cref="Child"/>, <see cref="KeepOverlayDepth"/>). Every overlay stays strictly
+        /// tint and glow, recruit outline — <see cref="Child"/>; the lift outline has <see cref="LiftOutlineZ"/>). Every overlay stays strictly
         /// inside its creature's one <c>ActorZ</c> step (0.0001), so at an equal sorting order it is drawn over its own body and never over
         /// a same-row creature with a larger id (a lunge or the end of a move clip can overlap them). Float resolution near the largest
         /// |ActorZ| (1.64) is about 1.2e-7, far below the steps used here.
@@ -595,6 +595,11 @@ namespace SpiritDepths.Runtime.Gameplay
         /// and still inside its <c>ActorZ</c> step (review 077 W-A).</summary>
         private const float IceOverlayZ = -0.00004f;
 
+        /// <summary>068 (review 081 W-1): the lift outline's local depth — farther than the tint, the glow and the recruit outline
+        /// (<see cref="OverlayZ"/>), nearer than the body. All of them draw <c>OutlineOf(body)</c> pixels, so without a depth of its own the
+        /// outline tied them exactly; this restores the pre-081 order body &lt; lift outline &lt; tint / glow / recruit &lt; ice.</summary>
+        internal const float LiftOutlineZ = -0.00001f;
+
         private static SpriteRenderer Child(Actor a, string name)
         {
             var go = new GameObject(name);
@@ -603,14 +608,15 @@ namespace SpiritDepths.Runtime.Gameplay
             return go.AddComponent<SpriteRenderer>();
         }
 
-        /// <summary>081 (review 077 W-A): puts an overlay made elsewhere (the lift outline, at local 0 when it is made) at
-        /// <see cref="OverlayZ"/>; writes the transform only when the depth differs (no per-frame write, no allocation).</summary>
+        /// <summary>081 (review 077 W-A) / 068 (review 081 W-1): puts the lift outline (made elsewhere, at local 0) at
+        /// <see cref="LiftOutlineZ"/> inside its actor's ActorZ step; writes the transform only when the depth differs (no per-frame
+        /// write, no allocation).</summary>
         private static void KeepOverlayDepth(SpriteRenderer r)
         {
             if (r == null) return;
             Transform t = r.transform;
             Vector3 p = t.localPosition;
-            if (p.z != OverlayZ) t.localPosition = new Vector3(p.x, p.y, OverlayZ);
+            if (p.z != LiftOutlineZ) t.localPosition = new Vector3(p.x, p.y, LiftOutlineZ);
         }
 
         // ---- P-30

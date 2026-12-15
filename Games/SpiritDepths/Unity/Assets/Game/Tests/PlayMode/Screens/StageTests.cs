@@ -309,6 +309,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             rig.S.Ui.Click("btn-new-run");
             AppRig.Settle(rig.App);
             rig.S.Ui.Click("btn-starter-0");
+            rig.S.Ui.Click(StarterScreen.GoName);   // 068: 출발 (P-64 two-step select)
             AppRig.Settle(rig.App);
             rig.Press(GameKey.Escape);
             Assert.IsTrue(rig.S.Ui.Click(EscMenuWindow.BtnTitle));

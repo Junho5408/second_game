@@ -55,8 +55,14 @@ namespace SpiritDepths.Runtime.Systems
             Pos? hover = null;
             if (!overUi && board != null && board.World != null && board.World.Floor != null)
             {
-                Vector2Int c = board.ScreenToCell(mouse);
-                var p = new Pos(c.x, c.y);
+                // 068 (P-65): through the rig's own mapping, so zoom transitions and drag-looks map the click to the cell drawn there.
+                Pos p;
+                if (app.CameraRig != null) p = app.CameraRig.CellAt(gui);
+                else
+                {
+                    Vector2Int c = board.ScreenToCell(mouse);
+                    p = new Pos(c.x, c.y);
+                }
                 if (board.World.Floor.Grid.InBounds(p)) hover = p;
             }
 

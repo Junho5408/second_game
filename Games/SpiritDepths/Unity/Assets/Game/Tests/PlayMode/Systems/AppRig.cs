@@ -71,6 +71,17 @@ namespace SpiritDepths.Tests.PlayMode.Systems
             return ok;
         }
 
+        /// <summary>
+        /// 068 (P-64 two-step select): on the starter screen, clicks pick button <c>btn-starter-<paramref name="index"/></c> and then
+        /// "출발" (<c>StarterScreen.GoName</c>), settling after each. Returns whether both buttons took the click.
+        /// </summary>
+        public static bool PickAndDepart(GameApp app, int index)
+        {
+            bool picked = ClickAndSettle(app, "btn-starter-" + index);
+            bool went = ClickAndSettle(app, SpiritDepths.Runtime.UI.StarterScreen.GoName);
+            return picked && went;
+        }
+
         /// <summary>A board click in the real input order (review 058 R-1 / W-4): <c>InputFrame.LeftPress</c> on one frame,
         /// <c>InputFrame.LeftRelease</c> (the click cell) on the next, each <paramref name="dt"/> seconds.</summary>
         public static void ClickCell(GameApp app, Pos cell, float dt = 0f)

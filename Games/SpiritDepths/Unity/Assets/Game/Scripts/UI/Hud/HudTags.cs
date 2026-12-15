@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SpiritDepths.Core.Events;
 using SpiritDepths.Core.Util;
 using SpiritDepths.Core.Media;
 using SpiritDepths.Core.Session;
@@ -55,8 +56,29 @@ namespace SpiritDepths.Runtime.UI
         internal HudTags(HudLayer hud)
         {
             _hud = hud;
+            for (int i = 0; i < Count; i++)
+            {
+                KeyAction action = ActionOf(i);
+                _clicks[i] = () => _hud.SubmitAction(action);   // one delegate per tag for the HUD's life (review 067 W-8)
+                _iconNames[i] = UiNames.HudTagIcon(UiLayout.HudTagOrder[i]);
+            }
             Reset();
         }
+
+        // Made once or only when what they show changes, so an idle frame allocates nothing (review 067 W-8).
+        private readonly bool[] _want = new bool[Count];
+        private readonly System.Action[] _clicks = new System.Action[Count];
+        private readonly string[] _iconNames = new string[Count];
+        private readonly string[] _tips = new string[Count];
+        private readonly KeyMap[] _tipKeys = new KeyMap[Count];
+        private readonly int[] _tipCount = new int[Count];
+        private readonly string[] _tipArg = new string[Count];
+        private readonly object[] _tipWorld = new object[Count], _tipStep = new object[Count];
+        private string _lootKeyItem, _lootIconKey;
+        private Sprite _lootSprite;
+        private object _lootWorld, _lootStep;
+        private int _attackTextId = int.MinValue;
+        private string _attackText;
 
         private readonly List<string> _shownScratch = new List<string>();
 
@@ -87,11 +109,11 @@ namespace SpiritDepths.Runtime.UI
             AppServices s = _hud.Services;
             InputRouter router = s.Router;
             Creature hero = world.Hero;
-            int danger = StepAlerts.VisibleWilds(world).Count;
+            int danger = VisibleWildCount(world);
             int? target = router != null ? router.Target.Id : null;
             Creature targetC = target.HasValue ? world.Get(target.Value) : null;
             ItemPile pile = hero != null && world.Floor != null ? world.Floor.PileAt(hero.Pos) : null;
-            bool[] want = new bool[Count];
+            bool[] want = _want;
             want[Danger] = danger >= 1;
             want[Attack] = targetC != null;
             want[Loot] = pile != null && pile.Top != null;
@@ -146,10 +168,10 @@ namespace SpiritDepths.Runtime.UI
             if (!SameNames(Shown, shown)) Shown = new List<string>(shown);   // a new list only when the set changed (F-12)
 
             Rect col = _hud.Layout(w, h)[UiNames.HudTags];
-            UiItem holder = UiItems.Panel(UiNames.HudTags, col, null, UiStyles.Clear);
+            UiItem holder = _hud.NewPanel(UiNames.HudTags, col, null, UiStyles.Clear);
             holder.ClickThrough = true;
             into.Add(holder);
-            KeyMap keys = s.Keys ?? KeyMap.Default();
+            KeyMap keys = _hud.Keys;
             for (int i = 0; i < Count; i++)
             {
                 State st = _st[i];
@@ -178,19 +200,70 @@ namespace SpiritDepths.Runtime.UI
                 float y = CurrentY(st, now);
                 var r = new Rect(Mathf.Round(v.x - 30 + xOff) * u, Mathf.Round(y) * u, 26 * u, 22 * u);
                 string name = UiLayout.HudTagOrder[i];
-                into.Add(UiItems.Panel(null, r, null, StyleOf(i)));
+                into.Add(_hud.NewPanel(null, r, null, StyleOf(i)));
                 Content(into, i, r, world, danger, _shownTarget, _shownLoot, u);
                 if (!st.Hiding)
                 {
-                    KeyAction action = ActionOf(i);
-                    UiItem b = UiItems.Button(name, r, null, UiStyles.ClearButton, () => _hud.SubmitAction(action), !_hud.ModalOpen);
-                    b.Tooltip = TipOf(i, keys, world, danger, _shownTarget, _shownLoot);
+                    UiItem b = _hud.NewButton(name, r, null, UiStyles.ClearButton, _clicks[i], !_hud.ModalOpen);
+                    b.Tooltip = Tip(i, keys, world, danger, _shownTarget, _shownLoot);
                     into.Add(b);
                     float bright = now - st.ShownAt;
                     if (bright < BrightSeconds) into.Add(White(r, 0.5f * (1f - bright / BrightSeconds)));
                     if (i == Attack && now - _targetFlashAt < FlashSeconds) into.Add(White(r, 0.8f));
                 }
             }
+        }
+
+        /// <summary>
+        /// The number of wild creatures the party sees — the count of <c>StepAlerts.VisibleWilds</c> (same test: wild, HP &gt; 0, in
+        /// party vision; creature ids are unique) without making its set every frame.
+        /// </summary>
+        private static int VisibleWildCount(World w)
+        {
+            if (w?.Floor == null) return 0;
+            int n = 0;
+            for (int i = 0; i < w.Creatures.Count; i++)
+            {
+                Creature c = w.Creatures[i];
+                if (c.Side == Side.Wild && c.Hp > 0 && w.IsPartyVisible(c.Pos)) n++;
+            }
+            return n;
+        }
+
+        /// <summary>The loot tag's icon key and picture for <paramref name="item"/>, looked up again only when the item, the run or the
+        /// step changed (an identification happens in a step).</summary>
+        private void LootPicture(World world, string item)
+        {
+            object step = _hud.Services.Host?.Session?.LastResult;
+            if (_lootIconKey != null && string.Equals(item, _lootKeyItem, System.StringComparison.Ordinal) && ReferenceEquals(world, _lootWorld) &&
+                ReferenceEquals(step, _lootStep)) return;
+            BoardView board = _hud.Services.Board;
+            _lootKeyItem = item;
+            _lootWorld = world;
+            _lootStep = step;
+            _lootIconKey = ItemIcons.Key(world, item);
+            _lootSprite = board != null ? board.ItemSprite(world, item) : null;
+        }
+
+        /// <summary><see cref="TipOf"/>, made again only when its inputs changed: the key table, the danger count, the target's name,
+        /// the loot item (and for the loot name the run and step — identification).</summary>
+        private string Tip(int i, KeyMap keys, World world, int danger, Creature target, string loot)
+        {
+            int n = i == Danger ? danger : 0;
+            string arg = i == Attack ? (target.Species != null ? target.Species.Name : target.SpeciesId) : i == Loot ? loot : null;
+            object w = i == Loot ? world : null;
+            object step = i == Loot ? _hud.Services.Host?.Session?.LastResult : null;
+            if (_tips[i] == null || !ReferenceEquals(keys, _tipKeys[i]) || n != _tipCount[i] || !string.Equals(arg, _tipArg[i], System.StringComparison.Ordinal) ||
+                !ReferenceEquals(w, _tipWorld[i]) || !ReferenceEquals(step, _tipStep[i]))
+            {
+                _tipKeys[i] = keys;
+                _tipCount[i] = n;
+                _tipArg[i] = arg;
+                _tipWorld[i] = w;
+                _tipStep[i] = step;
+                _tips[i] = TipOf(i, keys, world, danger, target, loot);
+            }
+            return _tips[i];
         }
 
         private static float Target(State st) => st.Y;
@@ -211,7 +284,7 @@ namespace SpiritDepths.Runtime.UI
         private void Content(List<UiItem> into, int i, Rect r, World world, int danger, Creature target, string loot, int u)
         {
             AppServices s = _hud.Services;
-            string iconName = UiNames.HudTagIcon(UiLayout.HudTagOrder[i]);
+            string iconName = _iconNames[i];
             switch (i)
             {
                 case Danger:
@@ -227,10 +300,15 @@ namespace SpiritDepths.Runtime.UI
                 }
                 case Attack:
                 {
-                    UiItem it = UiItems.Icon(iconName, new Rect(r.x + 5 * u, r.y + 3 * u, 16 * u, 16 * u), SpriteKeys.Creature(target.SpeciesId));
+                    UiItem it = _hud.NewIcon(iconName, new Rect(r.x + 5 * u, r.y + 3 * u, 16 * u, 16 * u), _hud.CreatureKey(target.SpeciesId));
                     Sprite live = s.Board != null ? s.Board.CreatureSprite(target.Id) : null;
                     if (live != null) it.Sprite = live;
-                    it.Text = _hud.Num(target.Id);   // data: the target's id (tests)
+                    if (target.Id != _attackTextId)
+                    {
+                        _attackTextId = target.Id;
+                        _attackText = _hud.Num(target.Id);
+                    }
+                    it.Text = _attackText;   // data: the target's id (tests)
                     it.ClickThrough = true;
                     into.Add(it);
                     break;
@@ -238,8 +316,9 @@ namespace SpiritDepths.Runtime.UI
                 case Loot:
                 {
                     string item = loot;
-                    UiItem it = UiItems.Icon(iconName, new Rect(r.x + 5 * u, r.y + 3 * u, 16 * u, 16 * u), ItemIcons.Key(world, item));
-                    it.Sprite = s.Board?.ItemSprite(world, item);
+                    LootPicture(world, item);
+                    UiItem it = _hud.NewIcon(iconName, new Rect(r.x + 5 * u, r.y + 3 * u, 16 * u, 16 * u), _lootIconKey);
+                    it.Sprite = _lootSprite;
                     it.Text = item;   // data (tests)
                     it.ClickThrough = true;
                     into.Add(it);

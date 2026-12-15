@@ -149,6 +149,10 @@ namespace SpiritDepths.Runtime.UI
             public float FromSize;
             public int Index;
             public bool Arrived;
+            // made on the first drawn frame, then reused (review 067 W-8)
+            public bool Resolved;
+            public string Name, IconKey;
+            public Sprite Sprite;
         }
 
         // ------------------------------------------------------------------ events
@@ -265,8 +269,8 @@ namespace SpiritDepths.Runtime.UI
             }
             _expShown = _expFrom + (_expTo - _expFrom) * OutQuad((now - _expAt) / ExpSeconds);
             Rect e = r[UiNames.HudExp];
-            string text = HudTexts.ExpText(world, hero);
-            UiItem holder = UiItems.Panel(UiNames.HudExp, e, text, UiStyles.Clear);
+            string text = ExpText(world, hero);
+            UiItem holder = NewPanel(UiNames.HudExp, e, text, UiStyles.Clear);
             holder.TextColor = Transparent;
             holder.Fill = target;
             holder.Tooltip = text;
@@ -280,6 +284,23 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>P-54: the drawn experience fill 0..1 this frame (tests; −1 before the first HUD frame).</summary>
         public float ExpShown => _expShown;
 
+        private string _expText;
+        private object _expWorld;
+        private int _expLevel = -1, _expPoints = -1;
+
+        /// <summary><see cref="HudTexts.ExpText"/>, made again only when the hero's level or experience (or the run) changed.</summary>
+        private string ExpText(World world, Creature hero)
+        {
+            if (_expText == null || !ReferenceEquals(world, _expWorld) || hero.Level != _expLevel || hero.Exp != _expPoints)
+            {
+                _expWorld = world;
+                _expLevel = hero.Level;
+                _expPoints = hero.Exp;
+                _expText = HudTexts.ExpText(world, hero);
+            }
+            return _expText;
+        }
+
         /// <summary>P-53 AC-03: the bound key of a toolbar / skill button → that button's pressed look for 0.10 s.</summary>
         private void KeyLooks(InputFrame f)
         {
@@ -290,9 +311,9 @@ namespace SpiritDepths.Runtime.UI
             if (k.Pressed(f, KeyAction.Search)) _s.Ui.ShowPressed(UiNames.HudBtnSearch);
             if (k.Pressed(f, KeyAction.Bag)) _s.Ui.ShowPressed(UiNames.HudBtnBag);
             if (f.Pressed.Has(GameKey.Escape)) _s.Ui.ShowPressed(UiNames.HudBtnMenu);
-            if (k.Pressed(f, KeyAction.Skill1)) _s.Ui.ShowPressed(UiNames.HudMove(1));
-            if (k.Pressed(f, KeyAction.Skill2)) _s.Ui.ShowPressed(UiNames.HudMove(2));
-            if (k.Pressed(f, KeyAction.Skill3)) _s.Ui.ShowPressed(UiNames.HudMove(3));
+            if (k.Pressed(f, KeyAction.Skill1)) _s.Ui.ShowPressed(_moveNames[1]);
+            if (k.Pressed(f, KeyAction.Skill2)) _s.Ui.ShowPressed(_moveNames[2]);
+            if (k.Pressed(f, KeyAction.Skill3)) _s.Ui.ShowPressed(_moveNames[3]);
         }
 
         /// <summary>
@@ -310,7 +331,7 @@ namespace SpiritDepths.Runtime.UI
                 if (r[UiNames.HudBtnWait].Contains(f.Mouse)) over = UiNames.HudBtnWait;
                 for (int s = 1; s <= 3 && over == null; s++)
                 {
-                    if (r[UiNames.HudMove(s)].Contains(f.Mouse) && HudTexts.MoveId(world.Hero, s) != null) over = UiNames.HudMove(s);
+                    if (r[_moveNames[s]].Contains(f.Mouse) && HudTexts.MoveId(world.Hero, s) != null) over = _moveNames[s];
                 }
             }
             if (f.LeftDown && !f.LeftUp)
@@ -354,11 +375,11 @@ namespace SpiritDepths.Runtime.UI
             }
         }
 
-        private static int SlotOf(string moveButton)
+        private int SlotOf(string moveButton)
         {
             for (int s = 1; s <= 3; s++)
             {
-                if (moveButton == UiNames.HudMove(s)) return s;
+                if (moveButton == _moveNames[s]) return s;
             }
             return 0;
         }
@@ -382,7 +403,7 @@ namespace SpiritDepths.Runtime.UI
                 _cooldownMove[s] = id;
                 if (now - _readyAt[s] < ReadyFlashSeconds)
                 {
-                    UiItem flash = SolidRect(UiNames.HudMoveFlash(s), r[UiNames.HudMove(s)], new Color32(255, 255, 255, 255));
+                    UiItem flash = SolidRect(_moveFlashNames[s], r[_moveNames[s]], new Color32(255, 255, 255, 255));
                     flash.Alpha = 0.8f * (1f - (now - _readyAt[s]) / ReadyFlashSeconds);
                     _dyn.Add(flash);
                 }
@@ -409,7 +430,7 @@ namespace SpiritDepths.Runtime.UI
             for (int i = 0; i < 3 && i < party.Count; i++)
             {
                 Creature c = party[i];
-                Rect card = r[UiNames.HudMember(i)];
+                Rect card = r[_memberNames[i]];
                 var pic = new Rect(card.x + 5 * u, card.y + 5 * u, 16 * u, 16 * u);
                 if (f.Mouse != Vector2.zero && card.Contains(f.Mouse)) hovered = i;
 
@@ -419,7 +440,7 @@ namespace SpiritDepths.Runtime.UI
                     float t = now - ev.At;
                     if (t < EvolveFadeSeconds)
                     {
-                        UiItem old = UiItems.Icon(UiNames.HudEvolveFade(i), pic, SpriteKeys.Creature(ev.From));
+                        UiItem old = NewIcon(_evolveNames[i], pic, CreatureKey(ev.From));
                         old.Alpha = 1f - t / EvolveFadeSeconds;
                         old.ClickThrough = true;
                         _dyn.Add(old);
@@ -436,7 +457,7 @@ namespace SpiritDepths.Runtime.UI
                         since = now;
                         _lowSince[c.Id] = since;
                     }
-                    UiItem cover = SolidRect(UiNames.HudLowHp(i), pic, UiPalette.Hex32(0xE0524A));
+                    UiItem cover = SolidRect(_lowHpNames[i], pic, UiPalette.Hex32(0xE0524A));
                     cover.Alpha = LowHpAlpha(now - since, period);
                     _dyn.Add(cover);
                 }
@@ -451,7 +472,7 @@ namespace SpiritDepths.Runtime.UI
                 {
                     float t = now - at;
                     pop = t < LevelPopSeconds;
-                    if (t < LevelFlashSeconds) _dyn.Add(SolidRect(UiNames.HudFlash(i), pic, new Color32(255, 255, 255, 255)));
+                    if (t < LevelFlashSeconds) _dyn.Add(SolidRect(_flashNames[i], pic, new Color32(255, 255, 255, 255)));
                     if (t < SparkSeconds)
                     {
                         Vector2 centre = pic.center;
@@ -460,7 +481,7 @@ namespace SpiritDepths.Runtime.UI
                             float ang = k * Mathf.PI * 2f / SparkCount;
                             float d = SparkSpeedUp * t * u;
                             var p = new Vector2(centre.x + Mathf.Cos(ang) * d, centre.y + Mathf.Sin(ang) * d);
-                            UiItem sp = SolidRect(UiNames.HudSparkPrefix + Num(k), new Rect(Mathf.Round(p.x / u) * u - u, Mathf.Round(p.y / u) * u - u, 2 * u, 2 * u),
+                            UiItem sp = SolidRect(_sparkNames[k], new Rect(Mathf.Round(p.x / u) * u - u, Mathf.Round(p.y / u) * u - u, 2 * u, 2 * u),
                                 UiPalette.SeedCentre);
                             sp.Alpha = 1f - t / SparkSeconds;
                             _dyn.Add(sp);
@@ -484,7 +505,7 @@ namespace SpiritDepths.Runtime.UI
                     var ir = new Rect(card.x + (26 + 9 * k) * u, card.y + 17 * u, 8 * u, 8 * u);
                     shown.Rect = ir;
                     Rect drawn = now - shown.Seen < StatusAppearSeconds ? Grow(ir, 2) : ir;
-                    UiItem icon = UiItems.Icon(UiNames.HudStatus(i, k), drawn, SpriteKeys.StatusIcon(st.StatusId));
+                    UiItem icon = NewIcon(_statusNames[i, k], drawn, StatusIconKey(st.StatusId));
                     bool known = world.Content.TryGetStatus(st.StatusId, out StatusDef def);
                     bool actions = known && def.Timing == StatusTiming.Actions;
                     int remaining = actions ? st.ActionsLeft : CeilTurns(st.EndsAt - world.Now);
@@ -502,7 +523,7 @@ namespace SpiritDepths.Runtime.UI
                     {
                         string n = Num(remaining);
                         Vector2Int sz = PixelTextCache.SizeUp(n);
-                        _dyn.Add(Number(UiNames.HudStatusTurns(i, k), ir.xMax - (sz.x - 1) * u, ir.yMax - (sz.y - 1) * u, n, UiPalette.BodyText, 1, u));
+                        _dyn.Add(Number(_statusTurnNames[i, k], ir.xMax - (sz.x - 1) * u, ir.yMax - (sz.y - 1) * u, n, UiPalette.BodyText, 1, u));
                     }
                 }
             }
@@ -520,7 +541,7 @@ namespace SpiritDepths.Runtime.UI
                 _statuses.Remove(key);
                 _vanishing.Add(new Vanish
                 {
-                    Name = UiNames.HudStatusVanish + Num(key.Id) + ":" + key.Status, Sprite = SpriteKeys.StatusIcon(key.Status), Rect = last.Rect, At = now,
+                    Name = UiNames.HudStatusVanish + Num(key.Id) + ":" + key.Status, Sprite = StatusIconKey(key.Status), Rect = last.Rect, At = now,
                 });
             }
             for (int v = _vanishing.Count - 1; v >= 0; v--)
@@ -532,7 +553,7 @@ namespace SpiritDepths.Runtime.UI
                     continue;
                 }
                 int scale = t < 0.13f ? 1 : t < 0.26f ? 2 : 3;
-                UiItem icon = UiItems.Icon(_vanishing[v].Name, Grow(_vanishing[v].Rect, scale), _vanishing[v].Sprite);
+                UiItem icon = NewIcon(_vanishing[v].Name, Grow(_vanishing[v].Rect, scale), _vanishing[v].Sprite);
                 icon.Alpha = 1f - t / StatusVanishSeconds;
                 icon.ClickThrough = true;
                 _dyn.Add(icon);
@@ -554,7 +575,7 @@ namespace SpiritDepths.Runtime.UI
                 {
                     int z = _s.Camera != null ? Mathf.Max(1, _s.Camera.Zoom) : 1;
                     float sw = (body != null ? body.rect.width + 2f : 18f) * z, sh = (body != null ? body.rect.height + 2f : 18f) * z;
-                    UiItem o = UiItems.Icon(UiNames.HudOutline, new Rect(g.Value.x - sw / 2f, g.Value.y - sh / 2f, sw, sh), null);
+                    UiItem o = NewIcon(UiNames.HudOutline, new Rect(g.Value.x - sw / 2f, g.Value.y - sh / 2f, sw, sh), null);
                     o.Sprite = outline;
                     o.Tint = UiPalette.TitleText;
                     o.Alpha = 0.3f + 0.7f * 0.5f * (1f - Mathf.Cos(2f * Mathf.PI * (now - _hoverSince - HoverOutlineDelay) / HoverOutlinePeriod));
@@ -569,9 +590,9 @@ namespace SpiritDepths.Runtime.UI
         private UiItem LevelNumber(int i, int level, Rect card, int u, bool pop)
         {
             string text = LevelText(level);
-            if (!pop) return Number(UiNames.HudLevel(i), card.x + 80 * u, card.y + 3 * u, text, UiPalette.LevelText, 1, u);
+            if (!pop) return Number(_levelNames[i], card.x + 80 * u, card.y + 3 * u, text, UiPalette.LevelText, 1, u);
             Vector2Int one = PixelTextCache.SizeUp(text), two = PixelTextCache.SizeUp(text, 2);
-            return Number(UiNames.HudLevel(i), card.x + (80 + one.x - two.x) * u, card.y + 3 * u, text, UiPalette.LevelText, 2, u);
+            return Number(_levelNames[i], card.x + (80 + one.x - two.x) * u, card.y + 3 * u, text, UiPalette.LevelText, 2, u);
         }
 
         /// <summary>P-54: when a member's HP drops, the bar part between the new and the old fill shows #F4F1E8 for 0.15 s.</summary>
@@ -597,7 +618,7 @@ namespace SpiritDepths.Runtime.UI
             }
             if (now - tr.At >= HpLostSeconds || tr.FromUp <= tr.ToUp) return;
             Rect bar = HpBarRect(card, u);
-            _dyn.Add(SolidRect(UiNames.HudHpLost(i), new Rect(bar.x + tr.ToUp * u, bar.y, (tr.FromUp - tr.ToUp) * u, bar.height), UiPalette.HpLost));
+            _dyn.Add(SolidRect(_hpLostNames[i], new Rect(bar.x + tr.ToUp * u, bar.y, (tr.FromUp - tr.ToUp) * u, bar.height), UiPalette.HpLost));
         }
 
         private static int CeilTurns(GameTime t)
@@ -646,11 +667,19 @@ namespace SpiritDepths.Runtime.UI
                     _flights.RemoveAt(i);
                     continue;
                 }
+                if (!fl.Resolved)
+                {
+                    fl.Resolved = true;
+                    fl.Name = UiNames.HudFlightPrefix + Num(fl.Index);
+                    fl.IconKey = ItemIcons.Key(world, fl.ItemId);
+                    fl.Sprite = _s.Board != null ? _s.Board.ItemSprite(world, fl.ItemId) : null;
+                    _flights[i] = fl;
+                }
                 float p = t / FlightSeconds;
                 Vector2 c = FlightPoint(fl.From, to, p, u);
                 float size = Mathf.Lerp(fl.FromSize, 16f * u, p);
-                UiItem it = UiItems.Icon(UiNames.HudFlightPrefix + Num(fl.Index), new Rect(c.x - size / 2f, c.y - size / 2f, size, size), ItemIcons.Key(world, fl.ItemId));
-                it.Sprite = _s.Board?.ItemSprite(world, fl.ItemId);
+                UiItem it = NewIcon(fl.Name, new Rect(c.x - size / 2f, c.y - size / 2f, size, size), fl.IconKey);
+                it.Sprite = fl.Sprite;
                 it.ClickThrough = true;
                 _dyn.Add(it);
             }
@@ -674,7 +703,7 @@ namespace SpiritDepths.Runtime.UI
             var icon = new Rect(b.x, b.y + u, 8 * u, 8 * u);
             if (_s.Sprites != null && _s.Sprites.Has(SpriteKeys.Busy))
             {
-                UiItem it = UiItems.Icon(UiNames.HudBusy, icon, SpriteKeys.Busy);
+                UiItem it = NewIcon(UiNames.HudBusy, icon, SpriteKeys.Busy);
                 it.Alpha = 0.8f;
                 it.ClickThrough = true;
                 it.Text = Num(BusyStep);
@@ -683,7 +712,7 @@ namespace SpiritDepths.Runtime.UI
             else
             {
                 // fallback: four 2×2 up dots turning in 45° steps
-                UiItem holder = UiItems.Icon(UiNames.HudBusy, icon, null);
+                UiItem holder = NewIcon(UiNames.HudBusy, icon, null);
                 holder.ClickThrough = true;
                 holder.Text = Num(BusyStep);
                 _dyn.Add(holder);
@@ -698,7 +727,7 @@ namespace SpiritDepths.Runtime.UI
             }
             if (auto)
             {
-                UiItem t = UiItems.Label(UiNames.HudBusyText, new Rect(b.x + 11 * u, b.y, b.width - 11 * u, b.height), HudTexts.BusyText, UiStyles.Dim);
+                UiItem t = NewLabel(UiNames.HudBusyText, new Rect(b.x + 11 * u, b.y, b.width - 11 * u, b.height), HudTexts.BusyText, UiStyles.Dim);
                 t.ClickThrough = true;
                 _dyn.Add(t);
             }

@@ -26,11 +26,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/Fx/ParticlePool.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/"
   ],
-  "notes": [],
+  "notes": [
+    "071b4839: R-2/W-3 + 077 W-A..W-I (W-E: list in report). PlayMode not run here (no Unity). Public changes: ParticlePool.Live SizeAp = drawn size on the fx_sparkle art path; no new public members."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-081",
   "title": "077·069 리뷰 후속: 오버레이 z 범위, emo/스파이크/순서 테스트, P46_AC04 팔레트 독립",
   "verification": [

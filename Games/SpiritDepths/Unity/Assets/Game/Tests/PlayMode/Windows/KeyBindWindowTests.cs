@@ -191,5 +191,83 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             if (bare.State == SessionState.AutoActive) bare.RunAuto();
             Assert.AreEqual(bare.Fingerprint(), s.Fingerprint(), "the presentation did not change the rules");
         }
-    }
+    
+        /// <summary>Settings → 키 설정 on a running app (no new boot).</summary>
+        private static KeyBindWindow OpenKeys(GameApp app)
+        {
+            app.Services.Windows.Open(WindowId.Settings);
+            WinRig.Idle(app);
+            Assert.IsTrue(WinRig.Click(app, SettingsWindow.BtnKeys), "settings → 키 설정");
+            WinRig.Idle(app);
+            var kb = (KeyBindWindow)app.Services.Windows.Get(WindowId.KeyBind);
+            Assert.IsTrue(kb.IsOpen);
+            return kb;
+        }
+
+        private static void AssertSameTable(KeyMap expected, KeyMap actual, string what)
+        {
+            for (int a = 0; a < KeyMap.ActionCount; a++)
+            {
+                for (int slot = 0; slot < KeyMap.Slots; slot++)
+                    Assert.AreEqual(expected.Get((KeyAction)a, slot), actual.Get((KeyAction)a, slot), what + ": " + (KeyAction)a + " " + slot);
+            }
+        }
+
+        /// <summary>
+        /// F-027 AC-27 (review 067 F-5): `쉬기` key 1 = V set in the window survives a restart — save and quit to the title, shut the app
+        /// down, boot again on the same store, 이어하기 → V sends Rest, Z nothing. Then "기본값으로" restores the whole F-024 table (every
+        /// action, both keys) and the changed cell flashes (P-67).
+        /// </summary>
+        [Test]
+        public void F027_AC27_ARebindSurvivesARestartAndDefaultsRestoreTheTable()
+        {
+            var store = new MemorySaveStore();
+            GameApp app = AppRig.Boot(store);
+            app.Services.Ui.ScreenSize = new Vector2Int(1280, 720);
+            Assert.IsTrue(AppRig.ClickAndSettle(app, "btn-new-run"));
+            Assert.IsTrue(AppRig.ClickAndSettle(app, "btn-starter-0"));
+            Assert.IsNotNull(app.Services.Host.Session, "premise: a run");
+            KeyBindWindow kb = OpenKeys(app);
+            app.Services.Ui.Click(Cell(KeyAction.Rest, 0));
+            WinRig.Key(app, GameKey.V);
+            Assert.AreEqual(GameKey.V, app.Services.Keys.Get(KeyAction.Rest, 0));
+            Assert.IsTrue(WinRig.Click(app, UiNames.BtnKeyBindBack));
+            WinRig.Key(app, GameKey.Escape);   // closes the settings window
+            WinRig.Key(app, GameKey.Escape);   // the Esc menu
+            Assert.IsTrue(WinRig.Click(app, EscMenuWindow.BtnTitle), "저장하고 타이틀로");
+            AppRig.Settle(app);
+            Assert.IsTrue(store.HasRun, "premise: the run is saved");
+            GameApp.Shutdown();
+
+            app = AppRig.Boot(store);
+            app.Services.Ui.ScreenSize = new Vector2Int(1280, 720);
+            Assert.AreEqual(GameKey.V, app.Services.Keys.Get(KeyAction.Rest, 0), "the table is read back at boot");
+            Assert.IsTrue(AppRig.ClickAndSettle(app, "btn-continue"), "이어하기");
+            GameSession s = app.Services.Host.Session;
+            Assert.IsNotNull(s);
+            for (int i = 0; i < 400 && (app.IsPlaying || app.Services.Windows.AnyModalOpen); i++) app.ProcessFrame(InputFrame.None, 0.05f);
+            int before = AppRig.Commands(app);
+            WinRig.Key(app, GameKey.Z);
+            Assert.AreEqual(before, AppRig.Commands(app), "Z: nothing");
+            WinRig.Key(app, GameKey.V);
+            Assert.AreEqual(before + 1, AppRig.Commands(app), "V: one command");
+            Assert.AreEqual(CommandKind.Rest, app.Services.Router.LastIssued.Kind, "V: Rest");
+            for (int i = 0; i < 2000 && (app.IsPlaying || app.Services.Router.AutoPhase || s.State == SessionState.AutoActive); i++)
+                app.ProcessFrame(InputFrame.None, 0.05f);
+
+            kb = OpenKeys(app);
+            app.Services.Ui.Click(Cell(KeyAction.Rest, 1));   // a second change: the reset must cover every cell, not one
+            WinRig.Key(app, GameKey.G);
+            Assert.AreEqual(GameKey.G, app.Services.Keys.Get(KeyAction.Rest, 1), "premise: two cells differ from the defaults");
+            app.ProcessFrame(InputFrame.None, 0.2f);
+            Assert.IsTrue(WinRig.Click(app, UiNames.BtnKeyBindDefaults), "기본값으로");
+            AssertSameTable(KeyMap.Default(), app.Services.Keys, "the whole F-024 table");
+            Assert.AreEqual(KeyMap.Default().ToString(), app.Services.Keys.ToString());
+            Assert.IsNotNull(Find(app, Cell(KeyAction.Rest, 0) + "-flash"), "the changed cell flashes");
+            Assert.IsNotNull(Find(app, Cell(KeyAction.Rest, 1) + "-flash"), "so does the other one");
+            Assert.IsNull(Find(app, Cell(KeyAction.Bag, 1) + "-flash"), "an unchanged cell does not");
+            Assert.IsNotNull(app.Services.Host.Profile.Settings, "premise: saved settings");
+            AssertSameTable(KeyMap.Default(), KeyMap.FromSettings(app.Services.Host.Profile.Settings.Keys), "and saved");
+        }
+}
 }

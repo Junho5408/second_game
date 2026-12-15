@@ -8,6 +8,7 @@ using SpiritDepths.Core.Session;
 using SpiritDepths.Core.State;
 using SpiritDepths.Core.Testing;
 using SpiritDepths.Core.Util;
+using SpiritDepths.Runtime.Fx;
 using SpiritDepths.Runtime.Systems;
 using SpiritDepths.Runtime.UI;
 using SpiritDepths.Tests.PlayMode.Systems;
@@ -891,6 +892,202 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual(expected.ToString(), Find(app, UiNames.HudBusy).Text);
             Drive(app);
             AssertRulesUnchanged(s, Scenario(AppRig.Db(app)), Command.Move(Dir.E, true), Command.Move(Dir.E, true));
+        }
+
+        /// <summary>
+        /// P-60 AC-04, the live HUD wiring (review 067 F-15), 1280×720: several short log entries and a newest entry wider than 220 up →
+        /// 5 rows "hud-log-line-0..4"; the newest entry is wrapped at a space into 2 rows no wider than 220 up (as measured with the
+        /// HUD's own small font size) drawn at alpha 1.0, the older rows at 0.85; the rows sit inside the log rectangle, newest at the
+        /// bottom.
+        /// </summary>
+        [Test]
+        public void P60_AC04_TheHudLogWrapsAt220UpAndFadesOlderRows()
+        {
+            GameApp app = Boot();
+            ScenarioBuilder Scenario(ContentDb db, out PutSpec h)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(6, 3);
+                h = b.Hero("sparknut", 1, 1, 1);
+                return b;
+            }
+            GameSession s = AppRig.Attach(app, Scenario(AppRig.Db(app), out PutSpec hero));
+            s.Testing.GiveExp(hero.Id, 200);   // several level-ups and learned moves: short log entries
+            Assert.GreaterOrEqual(s.World.Log.Lines.Count, 4, "premise: several log entries");
+            int px = UiZoom.FontPx(UiFont.Small, U);
+            Font font = app.Services.Ui.Font;
+            System.Func<string, int> measure = t => TextMeasure.Width(t, px, font);
+            var words = new List<string>();
+            for (int i = 0; measure(string.Join(" ", words)) <= 260 * U; i++) words.Add("긴알림" + i);
+            string longNotice = string.Join(" ", words);
+            Assert.Greater(measure(longNotice), 220 * U, "premise: the newest entry is wider than 220 up");
+            Frames(app, 0.1f);   // the router takes the attached session first (it clears old notices then)
+            app.Services.Notices.Show(longNotice, false);
+            Frames(app, 0.1f);
+            Assert.AreEqual(longNotice, app.Services.Notices.Current, "premise: the notice is up");
+
+            Rect log = UiLayout.Hud(W, H)[UiNames.HudLog];
+            var rows = new List<UiItem>();
+            for (int i = 0; i < 10; i++)
+            {
+                UiItem it = Find(app, HudLayer.LogLineName(i));
+                if (it != null) rows.Add(it);
+            }
+            var dump = new List<string>();
+            foreach (UiItem r in rows) dump.Add(r.Text + "@" + r.Alpha);
+            Assert.AreEqual(5, rows.Count, "five rows at 1280×720: " + string.Join(" | ", dump));
+            UiItem last = rows[4], before = rows[3];
+            Assert.AreEqual(longNotice, before.Text + " " + last.Text, "the newest entry split at a space into the last two rows: " + string.Join(" | ", dump));
+            foreach (UiItem r in new[] { before, last })
+            {
+                Assert.LessOrEqual(measure(r.Text), 220 * U, "a row is at most 220 up wide");
+                Assert.AreEqual(HudLayer.LogNewestAlpha, r.Alpha, 1e-4f, "the newest entry at alpha 1.0");
+            }
+            for (int i = 0; i < 3; i++) Assert.AreEqual(HudLayer.LogOlderAlpha, rows[i].Alpha, 1e-4f, "older rows at 0.85");
+            Assert.AreEqual(1f, HudLayer.LogNewestAlpha);
+            Assert.AreEqual(0.85f, HudLayer.LogOlderAlpha);
+            for (int i = 0; i < 5; i++)
+            {
+                Assert.IsTrue(log.Contains(rows[i].Rect.center), "inside the log rectangle");
+                if (i > 0) Assert.Greater(rows[i].Rect.y, rows[i - 1].Rect.y, "newest at the bottom");
+            }
+            Assert.AreEqual(log.yMax, last.Rect.yMax, 1e-3f);
+            Assert.AreEqual(0, AppRig.Commands(app));
+        }
+
+        /// <summary>
+        /// P-60 AC-03 (review 067 F-4; CPU form, AD-78): no box behind the log at 1280×720 with 5 rows — the log button's style has no
+        /// background in any state, and every item over the log rectangle is that button or a click-through text row (or its shadow):
+        /// no Panel, no Icon, so the pixels between the letters are the board's.
+        /// </summary>
+        [Test]
+        public void P60_AC03_NoBoxBehindTheLog()
+        {
+            GameApp app = Boot();
+            ScenarioBuilder Scenario(ContentDb db, out PutSpec h)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(6, 3);
+                h = b.Hero("sparknut", 1, 1, 1);
+                return b;
+            }
+            GameSession s = AppRig.Attach(app, Scenario(AppRig.Db(app), out PutSpec hero));
+            s.Testing.GiveExp(hero.Id, 200);
+            Frames(app, 0.2f);
+            Assert.IsNotNull(Find(app, HudLayer.LogLineName(4)), "premise: five log rows");
+            var skin = app.Services.Ui.Skin as UiSkin;
+            Assert.IsNotNull(skin);
+            GUIStyle style = skin.Get(UiItemKind.Button, UiStyles.Log, null, app.Services.Ui.FontSize);
+            Assert.IsNull(style.normal.background, "normal");
+            Assert.IsNull(style.hover.background, "hover");
+            Assert.IsNull(style.active.background, "active");
+            Assert.IsNull(style.focused.background, "focused");
+            Rect log = UiLayout.Hud(W, H)[UiNames.HudLog];
+            int texts = 0;
+            bool aboveBoard = false;   // the screen layers under the HUD (the game screen's holder) are the board's place
+            foreach (UiItem it in app.Services.Ui.Items)
+            {
+                if (it != null && it.Name != null && it.Name.StartsWith("hud-", System.StringComparison.Ordinal)) aboveBoard = true;
+                if (!aboveBoard || it == null || !it.Visible || !it.Rect.Overlaps(log)) continue;
+                if (it.Name == UiNames.HudLog)
+                {
+                    Assert.AreEqual(UiItemKind.Button, it.Kind);
+                    Assert.AreEqual(UiStyles.Log, it.Style);
+                    Assert.AreEqual(0, it.TextColor.Value.a, "the button draws no text of its own");
+                    continue;
+                }
+                Assert.AreEqual(UiItemKind.Label, it.Kind, (it.Name ?? "(unnamed)") + " over the log is a text row, not a box");
+                Assert.IsTrue(it.ClickThrough, (it.Name ?? "(unnamed)") + " is click-through");
+                texts++;
+            }
+            Assert.AreEqual(10, texts, "5 rows and their 5 shadows");
+        }
+
+        /// <summary>A defeat with a visible wild (danger tag + count), an ally with a status icon and log rows: 퐁당이 HP 1 burnt dies on
+        /// the burn tick of a Wait.</summary>
+        private static ScenarioBuilder BusyDefeat(ContentDb db)
+        {
+            var b = new ScenarioBuilder(db);
+            b.RoomKnown(7, 5);
+            b.Seed(5);
+            b.Hero("puddlit", 1, 3, 3).Hp(1).Status("burn", 3);
+            b.Put("clodpup", 1, Side.Ally, 2, 3).Status("guarded", 9);
+            b.Put("clodpup", 1, Side.Wild, 6, 3).Ai(WildAiState.Sleeping).Next(100);
+            return b;
+        }
+
+        /// <summary>
+        /// P-60 AC-06 (review 067 F-4; ARCHITECTURE §14.5 "새 HUD 요소의 HudAlpha"): in the P-23 defeat the HUD items 067 added are drawn at
+        /// the HUD alpha — at 1.15 s the danger tag, its count, the HP number, a status icon, a log row and the wait button are at 0.50
+        /// (±0.02); at 1.90 s and 4.20 s none of them is drawn. On the 2 → 3 floor card the fader is opaque from 0.30 s to 1.20 s and is
+        /// drawn after (above) every HUD item.
+        /// </summary>
+        [Test]
+        public void P60_AC06_NewHudItemsFollowTheHudAlpha()
+        {
+            Wp3Rig rig = Wp3Rig.Start(BusyDefeat);
+            rig.Frame();
+            string[] names =
+            {
+                UiNames.HudTagDanger, UiNames.HudTagCount, UiNames.HudHp(0), UiNames.HudStatus(1, 0), HudLayer.LogLineName(0), UiNames.HudBtnWait,
+            };
+            for (int i = 0; i < names.Length; i++)
+            {
+                if (names[i] != HudLayer.LogLineName(0)) Assert.IsNotNull(rig.S.Ui.Find(names[i]), "premise: " + names[i] + " before the defeat");
+            }
+            rig.Press(GameKey.Space);   // the burn tick and the faint write the first log rows
+            if (!rig.Director.DefeatActive) rig.RunUntil(() => rig.Director.DefeatActive, 300);
+            Assert.AreEqual(RunResult.Defeat, rig.Session.World.Run.Result, "premise: the run is lost");
+            rig.Run(1.15f);
+            Assert.AreEqual(0.50f, rig.S.HudAlpha, 0.02f, "premise: the HUD alpha");
+            foreach (string n in names)
+            {
+                UiItem it = rig.S.Ui.Find(n);
+                Assert.IsNotNull(it, n + " at 1.15 s");
+                // a log row keeps its own P-60 alpha (older rows 0.85) under the HUD alpha
+                float own = n == HudLayer.LogLineName(0) && rig.S.Ui.Find(HudLayer.LogLineName(1)) != null ? HudLayer.LogOlderAlpha : 1f;
+                Assert.AreEqual(0.50f * own, it.Alpha, 0.02f, n + " is drawn at the HUD alpha");
+            }
+            rig.Run(0.75f);
+            foreach (string n in names) Assert.IsNull(rig.S.Ui.Find(n), n + " gone at 1.90 s");
+            rig.Run(2.30f);
+            foreach (string n in names) Assert.IsNull(rig.S.Ui.Find(n), n + " gone at 4.20 s");
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>P-60 AC-06, the floor card part (review 067 F-4): from 0.30 s to 1.20 s of the 2 → 3 card the fader is opaque and comes
+        /// after every HUD item in the drawn list (drawn above it).</summary>
+        [Test]
+        public void P60_AC06_TheFaderCoversTheHudDuringTheFloorCard()
+        {
+            Wp3Rig rig = Wp3Rig.Start(Wp3Rig.OnStairs(2));
+            rig.Frame();
+            Assert.IsNotNull(rig.S.Ui.Find(UiNames.HudHp(0)), "premise: the HUD before the card");
+            rig.PressUntilCard(GameKey.Enter);   // card time 0 (FloorCardTests: k frames later = k × Dt)
+            rig.Run(0.30f);
+            int checkedFrames = 0, hudSeen = 0;
+            for (float t = 0.30f; t <= 1.20f + 1e-4f; t += 0.10f)
+            {
+                Assert.AreEqual(1f, rig.S.Fader.Alpha, 1e-4f, "opaque at card time " + t);
+                IReadOnlyList<UiItem> items = rig.S.Ui.Items;
+                int fader = -1, lastHud = -1;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    string n = items[i]?.Name;
+                    if (n == ScreenFader.ItemName) fader = i;
+                    else if (n != null && n.StartsWith("hud-", System.StringComparison.Ordinal)) lastHud = i;
+                }
+                Assert.GreaterOrEqual(fader, 0, "the fader is drawn at " + t);
+                Assert.AreEqual(1f, items[fader].Alpha, 1e-4f);
+                Assert.AreEqual(new Rect(0, 0, W, H), items[fader].Rect, "over the whole screen");
+                Assert.Less(lastHud, fader, "every HUD item is drawn before (under) the fader at " + t);
+                if (lastHud >= 0) hudSeen++;
+                checkedFrames++;
+                rig.Run(0.10f);
+            }
+            Assert.AreEqual(10, checkedFrames);
+            Assert.Greater(hudSeen, 0, "premise: the HUD is in the list under the fader on some card frames");
+            rig.AssertRulesUnchanged();
         }
 
         // ------------------------------------------------------------------ review 067 F-11 / F-16 a / W-3 / F-12

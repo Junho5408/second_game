@@ -12,11 +12,13 @@
   "file_scope": [
     "Games/SpiritDepths/Docs/design/"
   ],
-  "notes": [],
+  "notes": [
+    "design tidy 4 done: items (a)-(e) folded, (f) not needed (no hard-coded palette colours)"
+  ],
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-084",
   "title": "기획 정리 4: 064~083 리뷰 후속 기획 문구·판정 반영",
   "verification": [

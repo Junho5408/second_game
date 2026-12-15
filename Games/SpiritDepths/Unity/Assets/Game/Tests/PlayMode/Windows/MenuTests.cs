@@ -71,6 +71,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             GameApp app = AppRig.Boot(store);
             Click(app, "btn-new-run");
             Click(app, "btn-starter-0");
+            Click(app, StarterScreen.GoName);   // 068 (P-64): pick, then 출발
             int quits = 0;
             WinRig.Ctx(app).EscMenu.QuitAction = () => quits++;
             WinRig.Key(app, GameKey.Escape);
@@ -111,6 +112,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             AppServices s = app.Services;
             Assert.IsTrue(Click(app, "btn-new-run"));
             Assert.IsTrue(Click(app, "btn-starter-0"));
+            Assert.IsTrue(Click(app, StarterScreen.GoName), "068 (P-64): pick, then 출발");
             Assert.IsNull(Find(app, "modal-new-run"), "no save → no confirm");
             WinRig.Key(app, GameKey.Space);
             GameSession first = s.Host.Session;
@@ -144,6 +146,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             // Picking a starter asks; cancel keeps everything.
             Assert.IsTrue(Click(app, "btn-new-run"));
             Assert.IsTrue(Click(app, "btn-starter-1"));
+            Assert.IsTrue(Click(app, StarterScreen.GoName), "068 (P-64): pick, then 출발");
             Assert.IsNotNull(Find(app, "modal-new-run"), "the confirm opens when the starter is picked (R-028)");
             Assert.IsTrue(Click(app, "btn-new-run-cancel"));
             Assert.IsNotNull(Find(app, "screen-starter"));
@@ -152,6 +155,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
 
             // Confirm → abandon record (AC-09), save replaced, floor 1 with the picked starter.
             Assert.IsTrue(Click(app, "btn-starter-1"));
+            Assert.IsTrue(Click(app, StarterScreen.GoName), "068 (P-64): pick, then 출발");
             Assert.IsTrue(Click(app, "btn-new-run-ok"));
             Assert.AreEqual(runs + 1, s.Host.Profile.TotalRuns, "abandon recorded");
             Assert.AreEqual(RunResult.Abandon, s.Host.Profile.Recent[0].Result);
@@ -177,6 +181,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.IsNull(Find(app, "btn-delete-save"));
             Assert.IsTrue(Click(app, "btn-new-run"));
             Assert.IsTrue(Click(app, "btn-starter-0"));
+            Assert.IsTrue(Click(app, StarterScreen.GoName), "068 (P-64): pick, then 출발");
             Assert.IsNull(Find(app, "modal-new-run"));
             Assert.IsNotNull(Find(app, "hud-party"));
         }
@@ -234,6 +239,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             GameApp app = AppRig.Boot(store);
             Click(app, "btn-new-run");
             Click(app, "btn-starter-0");
+            Click(app, StarterScreen.GoName);   // 068 (P-64): pick, then 출발
             WinRig.Key(app, GameKey.Escape);
             Assert.IsTrue(Click(app, EscMenuWindow.BtnTitle));
             Assert.IsNotNull(Find(app, "btn-continue"), "premise: resumable");
@@ -282,12 +288,14 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             GameApp app = AppRig.Boot(store);
             Click(app, "btn-new-run");
             Click(app, "btn-starter-0");
+            Click(app, StarterScreen.GoName);   // 068 (P-64): pick, then 출발
             WinRig.Key(app, GameKey.Escape);
             Assert.IsTrue(Click(app, EscMenuWindow.BtnTitle));
             string saved = store.ReadRun();
             int runs = app.Services.Host.Profile.TotalRuns;
             Assert.IsTrue(Click(app, "btn-new-run"));
             Assert.IsTrue(Click(app, "btn-starter-1"));
+            Assert.IsTrue(Click(app, StarterScreen.GoName), "068 (P-64): pick, then 출발");
             Assert.IsNotNull(Find(app, "modal-new-run"), "premise: the confirm is up");
 
             app.Services.Windows.Open(WindowId.Settings);
@@ -360,6 +368,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             // From the game: Esc → 설정; Esc closes the settings first, then the menu.
             Click(app, "btn-new-run");
             Click(app, "btn-starter-0");
+            Click(app, StarterScreen.GoName);   // 068 (P-64): pick, then 출발
             WinRig.Key(app, GameKey.Escape);
             Assert.IsTrue(Click(app, EscMenuWindow.BtnSettings));
             Assert.IsNotNull(Find(app, SettingsWindow.PanelName));

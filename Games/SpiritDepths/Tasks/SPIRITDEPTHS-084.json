@@ -5,7 +5,7 @@
     "Docs remain internally consistent (cross-references, AC numbering)"
   ],
   "agent": "game-designer",
-  "base_commit": null,
+  "base_commit": "e41ceeaa001d43ff09d915a747fb89df96b578f2",
   "deliverables": [],
   "dependencies": [],
   "description": "Fold the design-side follow-ups of reviews 066-083 and the Orchestrator rulings in Docs/DECISIONS.md (2026-12-14..15 rows) into Docs/design (PRESENTATION_SPECS, FEATURE_SPECS, GAME_RULES as needed). Wording/consistency only; no new features. Items: (a) 074 W3-1 FEATURE F-028 AC-21 (g): '두 경우 모두' -> '(g1)·(g2) 모두'; W3-2 PRESENTATION P-15 AC-05 merge the two adjacent parentheticals. (b) 066 E-1: P-48 halo is alpha-blended light (an additive look only if playtest says veiled); E-3: §1.4 step 7 front leaf cover sorted per row inside the Creature band (eaves/lintels stay at Front 600); E-4: P-42/P-43 an unknown cell below counts as wall until known (applies to face/top/mask/fog). (c) 077/081: P-49 moving creatures take their feet-row order, switching at once at about t=0.81 of the move (leaf cover appears at once, not gradually); creature overlays stay inside one ActorZ step, lift outline < tint/glow/recruit < ice. (d) 079: P-40 AC-01 baked-edge check covers the listed walkable kinds only (floor, grass, water, stairs, spring, dry spring, ash, doors); shore overlays, traps, walls, eaves and illustrations are excluded (I-1: revisit if playtest shows grid lines on shores/traps). (e) 068: F-028 AC-21 g2 may be verified by removing wild C instead of moving it (test tooling has no move hook) - note it as an allowed verification method; PRESENTATION §0.4 title/starter shot definitions stay as written (068 fix follows them). (f) Check that P-40 AC-02 / P-46 texts do not hard-code palette colours that 069 changed.",
@@ -16,7 +16,7 @@
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-084",
   "title": "기획 정리 4: 064~083 리뷰 후속 기획 문구·판정 반영",
   "verification": [

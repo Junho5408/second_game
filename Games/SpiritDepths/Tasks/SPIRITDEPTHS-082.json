@@ -17,14 +17,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Windows/"
   ],
   "notes": [
-    "4 tests changed/added in HudFollowUpTests.cs; stub harness PlayMode 791/0/4; mutants: NewItem ResetItem removed -> W1 fails; Tip step check removed -> W2 identification fails; LootPicture step check alone survives (equivalent: the loot picture/key never depend on identification); LootPicture world+step removed -> W2 new-run fails"
+    "4 tests changed/added in HudFollowUpTests.cs; stub harness PlayMode 791/0/4; mutants: NewItem ResetItem removed -> W1 fails; Tip step check removed -> W2 identification fails; LootPicture step check alone survives (equivalent: the loot picture/key never depend on identification); LootPicture world+step removed -> W2 new-run fails",
+    "review APPROVED (Reports/review/SPIRITDEPTHS-082.md)"
   ],
   "priority": "low",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-082",
   "title": "080 리뷰 후속: HUD 풀 재사용·전리품 캐시 갱신 테스트",
   "verification": [

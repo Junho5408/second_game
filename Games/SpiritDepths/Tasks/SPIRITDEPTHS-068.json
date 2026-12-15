@@ -27,7 +27,9 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Screens/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Systems/",
-    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Info/BossBarLayer.cs"
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Info/BossBarLayer.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Windows/MenuTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Windows/KeyBindWindowTests.cs"
   ],
   "notes": [
     "Out-of-scope Windows tests (MenuTests x8, KeyBindWindowTests.F027_AC27) click btn-starter-x and expect a run; they need the 출발 click — patch in the completion report."

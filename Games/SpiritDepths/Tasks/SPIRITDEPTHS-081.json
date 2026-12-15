@@ -1,0 +1,41 @@
+{
+  "acceptance_criteria": [
+    "069 R-2: BoardLayerTests.P46_AC04_GrassVariantsAndTheirLeaves / LeafArt no longer depend on the tiles.json root palette colours. Today they paint with keys z/c/Q and assert #D8453A/#6FB0E0/#9A5AC8. Use the test's own palette entries, or read the expected colours from the parsed palette. The test passes with both the current tiles.json and 069's new palette (z=#3E8A3E, c=#57695A, Q=#7A4A34). Do not edit tiles.json.",
+    "069 W-3: the P40_AC02 doc comments in BoardLayerTests match what the tests check now (shipped tiles, no baked grid).",
+    "077 W-A (P-49): every actor overlay (tint, glow, recruit outline, lift outline, ice) sits strictly between ActorZ(id) and ActorZ(id+1), e.g. tint/glow/recruit -0.00002 and ice -0.00004, with ice still in front of tint/glow. A ComposeRegion test: a same-row creature whose id is 1-19 higher lunges into an icebound, tinted smaller-id creature, and the larger id's pixels stay in front.",
+    "077 W-B: the emo tests assert the drawn sprite (renderer sprite == bank.Get(SpriteKeys.EmoAlert/EmoLost), or composed pixels). One test shows '!' then '?' on the same board, so a shared cache slot or swapped keys fail.",
+    "077 W-C: the W2-1 move test repeats with a tinted (soaked/slowed) hero and a lift outline, and asserts their sortingOrder equals the creature's FeetRowOrder at t >= 0.9 of the move.",
+    "077 W-D: the FeetRowOrder docstring and test names say the leaf cover switches at once (at about t=0.81), not gradually.",
+    "077 W-F: a spike test with dt=1/30 shows frame 1 on exactly one frame (the first with t >= the rise time) and frame 0 on the frames after it.",
+    "077 W-G: on the art path, the particle view's SizeAp matches the drawn sparkle frame size (3 for frames 0 and 1, 1 for the dot).",
+    "077 W-H: the sync-path ice test asserts ice local z < tint local z directly, not only through ComposeRegion tie-breaking.",
+    "077 W-I: a test puts an icebound boss on the board and checks that the boss ice overlay uses the boss-size ice art (its own cache slot).",
+    "The completion report lists every new or changed public member for the next contract sync."
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-077"
+  ],
+  "description": "Follow-up of the 077 review (W-A..W-I) and the 069 review (R-2, W-3). R-2 blocks 069's Unity CI, so do it first. See Reports/review/SPIRITDEPTHS-077.md and Reports/review/SPIRITDEPTHS-069.md (069 report on branch worktree-agent-a2b55f0bcfeec4de9 until merged; R-2 text is copied in the ACs).",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.Status.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.Terrain.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Fx/ParticlePool.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-081",
+  "title": "077·069 리뷰 후속: 오버레이 z 범위, emo/스파이크/순서 테스트, P46_AC04 팔레트 독립",
+  "verification": [
+    "review",
+    "unity-compile",
+    "unity-playmode"
+  ]
+}

@@ -19,7 +19,7 @@ namespace SpiritDepths.Tests.Testing
         [TestCase(SessionState.AwaitingItemChoice)]
         [TestCase(SessionState.AutoActive)]
         [TestCase(SessionState.RunEnded)]
-        public void StepOf_BuildsAnAcceptedStepInTheChosenState(SessionState state)
+        public void IC13_StepOf_BuildsAnAcceptedStepInTheChosenState(SessionState state)
         {
             var guide = new GuideTriggeredEvent(T, "guide_x");
             var log = new LogLineEvent(T, "x", LogCategory.Combat);
@@ -36,7 +36,7 @@ namespace SpiritDepths.Tests.Testing
         }
 
         [Test]
-        public void StepOf_NoEventsGivesAnEmptyStep()
+        public void IC13_StepOf_NoEventsGivesAnEmptyStep()
         {
             StepResult r = SessionTestHooks.StepOf(SessionState.AwaitingCommand);
 
@@ -45,7 +45,7 @@ namespace SpiritDepths.Tests.Testing
         }
 
         [Test]
-        public void StepOf_CopiesTheEvents()
+        public void IC13_StepOf_CopiesTheEvents()
         {
             var first = new GuideTriggeredEvent(T, "guide_a");
             var events = new GameEvent[] { first };
@@ -58,7 +58,7 @@ namespace SpiritDepths.Tests.Testing
         }
 
         [Test]
-        public void StepOf_RejectsInvalidInput()
+        public void IC13_StepOf_RejectsInvalidInput()
         {
             Assert.Throws<ArgumentNullException>(() => SessionTestHooks.StepOf(SessionState.AwaitingCommand, (GameEvent[])null));
             Assert.Throws<ArgumentException>(

@@ -45,9 +45,17 @@ namespace SpiritDepths.Runtime.UI
 
         protected override bool CanOpen(object arg) => base.CanOpen(arg) && arg is Pos;
 
+        /// <summary>P-58: the action of the "클릭하면" line, fixed when the panel opens on a cell (it does not change while open); null = no line.</summary>
+        public string ClickAction { get; private set; }
+
+        /// <summary>P-58 item names: the line's mouse icon, "클릭하면:" (#A9A3B8), the action (#FFE9A8) and the 1 up rule (#2F2940).</summary>
+        public const string ClickIconName = "info-click-icon", ClickPrefixName = "info-click-prefix", ClickActionName = "info-click-action",
+                            ClickRuleName = "info-click-rule";
+
         protected override void OnOpen(object arg)
         {
             Cell = (Pos)arg;
+            ClickAction = Ctx.World != null ? ClickLine.ActionOf(Ctx.World, Cell) : null;
             Refresh();
         }
 
@@ -55,6 +63,7 @@ namespace SpiritDepths.Runtime.UI
         {
             Shown = null;
             Text = null;
+            ClickAction = null;
         }
 
         private void Refresh()
@@ -64,7 +73,7 @@ namespace SpiritDepths.Runtime.UI
             Text = Shown != null ? Describe(w, Shown) : null;
         }
 
-        public override bool HandleInput(InputFrame f)
+        protected override bool HandleWindowInput(InputFrame f)
         {
             if (!IsOpen) return false;
             if (f.Pressed.Has(GameKey.Escape))
@@ -77,6 +86,7 @@ namespace SpiritDepths.Runtime.UI
                 if (f.RightClickCell.Value != Cell)
                 {
                     Cell = f.RightClickCell.Value;
+                    ClickAction = Ctx.World != null ? ClickLine.ActionOf(Ctx.World, Cell) : null;   // P-58: a new cell = opened anew
                     Refresh();
                     Changed();
                     return true;
@@ -160,15 +170,51 @@ namespace SpiritDepths.Runtime.UI
             }
         }
 
+        /// <summary>A measured width in pixels rounded up to whole up (P-50): ceil(px / u) × u; u &lt; 1 counts as 1.</summary>
+        public static int OnGrid(int px, int u)
+        {
+            if (u < 1) u = 1;
+            return (px + u - 1) / u * u;
+        }
+
         public static string MatchupName(Matchup m) => m == Matchup.Strong ? "유리" : m == Matchup.Weak ? "불리" : "보통";
 
         protected override void Make(List<UiItem> items, int w, int h, bool enabled)
         {
             Refresh();   // review 017 W-2: Make runs again after every step (WindowBase cache key), so HP and AI stay current
             Rect r = WindowLayout.Info(w, h);
-            int inset = WindowLayout.Px(12, w, h);
-            items.Add(UiItems.Panel(PanelName, r, null, UiStyles.Sheet));
-            items.Add(UiItems.Label(null, new Rect(r.x + inset, r.y + inset, r.width - 2 * inset, r.height - 2 * inset), Text ?? string.Empty, UiStyles.Body));
+            int u = UiZoom.U(w, h);
+            items.Add(UiItems.Panel(PanelName, r, null, UiStyles.Toast));
+            float top = r.y + 3 * u;
+            if (ClickAction != null)
+            {
+                // P-58: 12 up line — mouse icon 8×8 at 3 up (fallback: pixel "L"), 3 up, "클릭하면:" dim + the action in the title colour (7 up),
+                // then a 1 up rule #2F2940 over the inner width.
+                float lx = r.x + 3 * u, ly = r.y + 3 * u;
+                UiItem icon = UiItems.Icon(ClickIconName, new Rect(lx, ly + 2 * u, 8 * u, 8 * u), null);
+                if (Ctx.S.Sprites != null && Ctx.S.Sprites.Has("ui_mouse_left")) icon.SpriteKey = "ui_mouse_left";
+                else
+                {
+                    icon.Sprite = Ctx.S.PixelText.Get("L", UiPalette.BodyText);
+                    icon.Rect = new Rect(lx + 2 * u, ly + 3 * u, 4 * u, 6 * u);
+                }
+                items.Add(icon);
+                int px = UiZoom.FontPx(UiFont.Small, u);
+                float tx = lx + 11 * u;
+                // P-50 (review 067 F-16 d): the measured prefix width is rounded up to whole up, so the action starts on the U grid
+                int pw = OnGrid(TextMeasure.Width(ClickLine.Prefix, px, Ctx.S.Ui != null ? Ctx.S.Ui.Font : null), u);
+                UiItem pre = UiItems.Label(ClickPrefixName, new Rect(tx, ly, pw + 2 * u, 12 * u), ClickLine.Prefix, UiStyles.Small);
+                pre.TextColor = UiPalette.DimText;
+                items.Add(pre);
+                UiItem act = UiItems.Label(ClickActionName, new Rect(tx + pw + 3 * u, ly, r.xMax - 3 * u - (tx + pw + 3 * u), 12 * u), ClickAction, UiStyles.Small);
+                act.TextColor = UiPalette.TitleText;
+                items.Add(act);
+                UiItem rule = UiItems.Icon(ClickRuleName, new Rect(r.x + 3 * u, ly + 12 * u, r.width - 6 * u, u), null);
+                rule.Sprite = Ctx.S.Swatches.Solid(UiPalette.InnerLine);
+                items.Add(rule);
+                top = ly + 14 * u;
+            }
+            items.Add(UiItems.Label(null, new Rect(r.x + 3 * u, top, r.width - 6 * u, r.yMax - 3 * u - top), Text ?? string.Empty, UiStyles.Body));
         }
     }
 }

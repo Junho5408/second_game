@@ -13,7 +13,8 @@ namespace SpiritDepths.Tests.PlayMode.Screens
     /// <summary>
     /// F-024 AC-08 (AD-52 set-up): a run with light 1, Space six times. From time 1 the light gauge is 0 and red and stays so up
     /// to time 6 (no flicker back to an old value); at time 5 the HP bar drops by 1 and the log has the light-out line
-    /// (F-016 AC-13).
+    /// (F-016 AC-13). 067 (P-52, P-54): the HP value is the card's pixel number "hud-hp-0" ("24/24"), the light row is a clear holder
+    /// (Text / Fill = the rule values) with a red track sprite at 0 and no fill.
     /// </summary>
     public class HudLightOutTests
     {
@@ -44,8 +45,8 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             b.Hero("sparknut", 1, 2, 2);
             GameSession s = AppRig.Attach(app, b);
             World w = s.World;
-            UiItem m0 = Find(app, "hud-member-0");
-            Assert.IsNotNull(FindInside(app, m0.Rect, it => it.Kind == UiItemKind.Label && it.Text == "HP 24/24"), "불씨톨 Lv 1 HP 24 (R-005)");
+            Assert.AreEqual("24/24", Find(app, UiNames.HudHp(0)).Text, "불씨톨 Lv 1 HP 24 (R-005)");
+            Sprite red = app.Services.Swatches.Solid(UiPalette.TrackDanger);
 
             for (int turn = 1; turn <= 6; turn++)
             {
@@ -56,12 +57,11 @@ namespace SpiritDepths.Tests.PlayMode.Screens
                 Assert.AreEqual(0, w.Light, "time " + turn);
                 UiItem light = Find(app, "hud-light");
                 Assert.AreEqual(0f, light.Fill, "time " + turn + ": the gauge is 0");
-                Assert.AreEqual(UiStyles.BarFrameDanger, light.Style, "time " + turn + ": red");
-                Assert.IsNotNull(FindInside(app, light.Rect, it => it.Kind == UiItemKind.Label && it.Text == "빛 0/500 · 꺼져감"),
-                    "time " + turn + ": the text stays");
-                string hp = turn < 5 ? "HP 24/24" : "HP 23/24";
-                m0 = Find(app, "hud-member-0");
-                Assert.IsNotNull(FindInside(app, m0.Rect, it => it.Kind == UiItemKind.Label && it.Text == hp), "time " + turn + ": " + hp);
+                Assert.IsNotNull(FindInside(app, light.Rect, it => it.Kind == UiItemKind.Icon && it.Sprite == red), "time " + turn + ": red");
+                Assert.AreEqual("빛 0/500 · 꺼져감", light.Text, "time " + turn + ": the text stays");
+                Assert.AreEqual("  0", Find(app, UiNames.HudLightNumber).Text, "time " + turn + ": the pixel number");
+                string hp = turn < 5 ? "24/24" : "23/24";
+                Assert.AreEqual(hp, Find(app, UiNames.HudHp(0)).Text, "time " + turn + ": HP " + hp);
                 if (turn == 5)
                 {
                     bool line = false;

@@ -44,7 +44,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
         }
 
         /// <summary>Wait, then frames until the defeat timeline runs (its 0 s = the hero's faint clip start, this frame's step 4).</summary>
-        private static Wp3Rig StartDefeat(bool music = true)
+        internal static Wp3Rig StartDefeat(bool music = true)
         {
             Wp3Rig rig = Wp3Rig.Start(BurnDefeat);
             if (music)
@@ -58,7 +58,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             return rig;
         }
 
-        private static Wp3Rig StartVictory()
+        internal static Wp3Rig StartVictory()
         {
             Wp3Rig rig = Wp3Rig.Start(FinalBlow);
             rig.Press(GameKey.Up);

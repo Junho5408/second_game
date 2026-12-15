@@ -8,110 +8,117 @@ namespace SpiritDepths.Runtime.UI
     /// <summary>
     /// Pure layout functions of the IMGUI screens (IC-18, AD-25, F-024 AC-02): name → screen rectangle (pixels, top-left origin)
     /// for a <c>width</c>×<c>height</c> screen. No frame, no <c>Screen</c>, no OnGUI — PlayMode tests call them at any size, and the
-    /// layers draw exactly these rectangles (the HUD layer uses <see cref="Hud"/> as is; sub-items such as a member's HP bar are
-    /// placed inside their named parent).
-    /// <para>Scale (ARCHITECTURE §9): <see cref="Scale"/> = max(0.75, min(w/1280, h/720)) — the same formula as
-    /// <c>UiRoot.Scale</c>. Every length is a 1280×720 reference length × scale, rounded to whole pixels; children are computed
-    /// from their parent's rounded values, so a child is always inside its parent.</para>
-    /// <para>HUD (F-024): top-left party panel (hero + 2 allies) with the light gauge and the experience bar under it, top-right
-    /// floor/region and time, top-centre boss bar slot (P15), bottom-centre bar (moves 1–3, party mode, bottom-bar buttons), the
-    /// 4-line log above the bar on the left. Anchored to the screen edges, so on 16:10 and 4:3 the bottom and right groups really
-    /// move.</para>
+    /// layers draw exactly these rectangles.
+    /// <para>067 (P-50): every HUD, window and log length is a whole number of UI pixels (up) × U (<see cref="UiZoom.U"/>), so every
+    /// rectangle is a multiple of U in screen pixels. <see cref="Px"/> converts an old 1280×720 reference length: max(1,
+    /// round(ref / 2)) up (the reference screen is 640 up wide). The title and starter screens (068 rebuilds them, P-63 / P-64)
+    /// keep their old continuous layout for now.</para>
+    /// <para>HUD (P-60, virtual screen W × H up, n = 5 log lines, 3 when H &lt; 300): boss row ((W − 200)/2, 4, 200, 20), floor
+    /// (W − 48, 4, 44, 16), time (W − 48, 22, 44, 8), guide column (4, 28, 200, H − 134 − 9n), log (4, H − 102 − 9n, 220, 9n), party
+    /// (4, H − 98, 112, 94) with three 112×26 cards 2 up apart and the light row (4, H − 14, 112, 10), busy indicator (120, H − 15,
+    /// 80, 10), skills + toolbar (W − 194, H − 28, 190, 24), tag column (W − 30, H − 150, 26, 118).</para>
     /// </summary>
     public static class UiLayout
     {
-        public const int RefWidth = 1280, RefHeight = 720;
-        public const float MinScale = 0.75f;
+        /// <summary>P-60: lines of the HUD log at a normal size (n).</summary>
+        public const int HudLogLines = 5;
 
-        /// <summary>Lines of the HUD log (F-024 "로그 최근 4줄").</summary>
-        public const int HudLogLines = 4;
+        /// <summary>P-60: n = 5, or 3 when the virtual height is below 300 up.</summary>
+        public static int HudLogLinesFor(int width, int height) => UiZoom.Virtual(width, height).y < 300 ? 3 : HudLogLines;
 
-        /// <summary>Bottom-bar buttons, left to right (children of <c>hud-bar</c>).</summary>
+        /// <summary>P-60 log line height (up).</summary>
+        public const int LogLineUp = 9;
+
+        /// <summary>Toolbar buttons, left to right (children of <c>hud-bar</c>, P-53 order).</summary>
         public static readonly IReadOnlyList<string> HudButtons = new ReadOnlyCollection<string>(new[]
         {
             UiNames.HudBtnWait, UiNames.HudBtnRest, UiNames.HudBtnSearch, UiNames.HudBtnBag, UiNames.HudBtnMenu,
         });
 
-        /// <summary>Reference width of one bottom-bar button (<see cref="HudButtons"/>).</summary>
-        public const int BarButtonWidth = 84;
-
-        /// <summary>Reference gap between the HUD panels and <see cref="BoardSafeArea"/>.</summary>
-        public const int SafeAreaGap = 8;
-
-        /// <summary>max(0.75, min(w/1280, h/720)); a non-positive size → 0.75 (identical to UiRoot.Scale).</summary>
-        public static float Scale(int width, int height)
+        /// <summary>P-57 tag names, bottom to top (fixed order): resume, stairs, loot, attack, danger.</summary>
+        public static readonly IReadOnlyList<string> HudTagOrder = new ReadOnlyCollection<string>(new[]
         {
-            if (width <= 0 || height <= 0) return MinScale;
-            return Mathf.Max(MinScale, Mathf.Min(width / (float)RefWidth, height / (float)RefHeight));
-        }
+            UiNames.HudTagResume, UiNames.HudTagStairs, UiNames.HudTagLoot, UiNames.HudTagAttack, UiNames.HudTagDanger,
+        });
 
         /// <summary>
-        /// Parent of a HUD item: <c>hud-member-*</c> → <c>hud-party</c>, <c>hud-move-*</c> → <c>hud-moves</c>,
-        /// <c>hud-moves</c>·<c>hud-mode</c>·<c>hud-btn-*</c> → <c>hud-bar</c>; anything else (top level) → null.
+        /// Parent of a HUD item: <c>hud-member-*</c>, <c>hud-light</c> → <c>hud-party</c>, <c>hud-exp</c> → <c>hud-member-0</c> (the hero card),
+        /// <c>hud-mode</c> → <c>hud-light</c> (the right end of the light row),
+        /// <c>hud-move-*</c> → <c>hud-moves</c>, <c>hud-moves</c>·<c>hud-btn-*</c> → <c>hud-bar</c>, <c>hud-tag-*</c> →
+        /// <c>hud-tags</c>; anything else (top level) → null.
         /// </summary>
         public static string ParentOf(string name)
         {
             if (name == null) return null;
             if (name.StartsWith(UiNames.HudMemberPrefix, System.StringComparison.Ordinal)) return UiNames.HudParty;
+            if (name == UiNames.HudLight) return UiNames.HudParty;
+            if (name == UiNames.HudExp) return UiNames.HudMember(0);
+            if (name == UiNames.HudMode) return UiNames.HudLight;
             if (name.StartsWith(UiNames.HudMovePrefix, System.StringComparison.Ordinal)) return UiNames.HudMoves;
-            if (name == UiNames.HudMoves || name == UiNames.HudMode) return UiNames.HudBar;
+            if (name == UiNames.HudMoves) return UiNames.HudBar;
             if (name.StartsWith(UiNames.HudButtonPrefix, System.StringComparison.Ordinal)) return UiNames.HudBar;
+            if (name.StartsWith(UiNames.HudTagPrefix, System.StringComparison.Ordinal)) return UiNames.HudTags;
             return null;
         }
 
-        /// <summary>HUD name → rectangle (the IC-18 <c>hud-*</c> names, incl. the P15 <c>hud-boss</c> slot and the bottom-bar
-        /// buttons <see cref="HudButtons"/>).</summary>
+        /// <summary>The P-60 rectangles in up (virtual screen), name → (x, y, w, h); <see cref="Hud"/> = these × U.</summary>
+        public static IReadOnlyDictionary<string, RectInt> HudUp(int width, int height)
+        {
+            Vector2Int v = UiZoom.Virtual(width, height);
+            int W = v.x, H = v.y, n = HudLogLinesFor(width, height);
+            var d = new Dictionary<string, RectInt>(System.StringComparer.Ordinal);
+            d[UiNames.HudBoss] = new RectInt((W - 200) / 2, 4, 200, 20);
+            d[UiNames.HudFloor] = new RectInt(W - 48, 4, 44, 16);
+            d[UiNames.HudTime] = new RectInt(W - 48, 22, 44, 8);
+            d[UiNames.HudGuide] = new RectInt(4, 28, 200, Mathf.Max(0, H - 134 - 9 * n));
+            d[UiNames.HudLog] = new RectInt(4, H - 102 - 9 * n, 220, 9 * n);
+            d[UiNames.HudParty] = new RectInt(4, H - 98, 112, 94);
+            for (int i = 0; i < 3; i++) d[UiNames.HudMember(i)] = new RectInt(4, H - 98 + 28 * i, 112, 26);
+            d[UiNames.HudLight] = new RectInt(4, H - 14, 112, 10);
+            d[UiNames.HudMode] = new RectInt(4 + 102, H - 14, 10, 10);
+            d[UiNames.HudExp] = new RectInt(4 + 26, H - 98 + 14, 64, 2);
+            d[UiNames.HudBusy] = new RectInt(120, H - 15, 80, 10);
+            d[UiNames.HudBar] = new RectInt(W - 194, H - 28, 190, 24);
+            d[UiNames.HudMoves] = new RectInt(W - 194, H - 28, 76, 24);
+            for (int s = 1; s <= 3; s++) d[UiNames.HudMove(s)] = new RectInt(W - 194 + 26 * (s - 1), H - 28, 24, 24);
+            for (int i = 0; i < HudButtons.Count; i++) d[HudButtons[i]] = new RectInt(W - 112 + 22 * i, H - 26, 20, 20);
+            d[UiNames.HudTags] = new RectInt(W - 30, H - 150, 26, 118);
+            for (int k = 0; k < HudTagOrder.Count; k++) d[HudTagOrder[k]] = TagSlotUp(width, height, k);
+            return new ReadOnlyDictionary<string, RectInt>(d);
+        }
+
+        /// <summary>P-57: the k-th visible tag from the bottom (k = 0..4) in up: (W − 30, H − 54 − 24k, 26, 22).</summary>
+        public static RectInt TagSlotUp(int width, int height, int k)
+        {
+            Vector2Int v = UiZoom.Virtual(width, height);
+            return new RectInt(v.x - 30, v.y - 54 - 24 * k, 26, 22);
+        }
+
+        /// <summary>HUD name → rectangle in screen pixels: <see cref="HudUp"/> × U (P-50 AC-02: every value a multiple of U).</summary>
         public static IReadOnlyDictionary<string, Rect> Hud(int width, int height)
         {
-            var u = new Units(width, height);
+            int u = UiZoom.U(width, height);
             var d = new Dictionary<string, Rect>(System.StringComparer.Ordinal);
-            int w = u.W, h = u.H;
-            int m = u.P(8), pad = u.P(6), small = u.P(4);
-
-            // Left column: party (3 member cards), light gauge, experience bar.
-            int partyW = u.P(300), memberH = u.P(64);
-            int partyH = 3 * memberH + 4 * pad;
-            d[UiNames.HudParty] = new Rect(m, m, partyW, partyH);
-            for (int i = 0; i < 3; i++)
-                d[UiNames.HudMember(i)] = new Rect(m + pad, m + pad + i * (memberH + pad), partyW - 2 * pad, memberH);
-            int lightY = m + partyH + pad, lightH = u.P(20);
-            d[UiNames.HudLight] = new Rect(m, lightY, partyW, lightH);
-            int expY = lightY + lightH + small, expH = u.P(14);
-            d[UiNames.HudExp] = new Rect(m, expY, partyW, expH);
-
-            // Right column: floor + region, time.
-            int rightW = u.P(260), floorH = u.P(30), timeH = u.P(26);
-            d[UiNames.HudFloor] = new Rect(w - m - rightW, m, rightW, floorH);
-            d[UiNames.HudTime] = new Rect(w - m - rightW, m + floorH + small, rightW, timeH);
-
-            // Top centre: boss bar slot (P15 draws it).
-            int bossW = u.P(420), bossH = u.P(30);
-            d[UiNames.HudBoss] = new Rect((w - bossW) / 2, m, bossW, bossH);
-
-            // Bottom bar: [moves 1-3][mode][buttons].
-            // 66: at 1024×720 (scale 0.8) a move slot is 37 px tall — room for its two text lines (review 016 W-5).
-            int barH = u.P(66), inner = barH - 2 * pad;
-            int moveW = u.P(150), movesW = 3 * moveW + 4 * small;
-            int modeW = u.P(112);
-            // 84 (was 76): "기다리기" (4 Hangul ≈ 4 em) + the BarButton padding fits on one line at 1024×720 (SPIRITDEPTHS-028).
-            int btnW = u.P(BarButtonWidth), btnsW = HudButtons.Count * btnW + (HudButtons.Count - 1) * small;
-            int barW = pad + movesW + pad + modeW + pad + btnsW + pad;
-            int barX = (w - barW) / 2, barY = h - m - barH;
-            d[UiNames.HudBar] = new Rect(barX, barY, barW, barH);
-            int movesX = barX + pad, movesY = barY + pad;
-            d[UiNames.HudMoves] = new Rect(movesX, movesY, movesW, inner);
-            for (int s = 1; s <= 3; s++)
-                d[UiNames.HudMove(s)] = new Rect(movesX + small + (s - 1) * (moveW + small), movesY + small, moveW, inner - 2 * small);
-            int modeX = movesX + movesW + pad;
-            d[UiNames.HudMode] = new Rect(modeX, movesY, modeW, inner);
-            int btnX = modeX + modeW + pad;
-            for (int i = 0; i < HudButtons.Count; i++)
-                d[HudButtons[i]] = new Rect(btnX + i * (btnW + small), movesY, btnW, inner);
-
-            // Log: bottom-left, above the bar.
-            int logW = u.P(560), logH = HudLogLines * u.P(20) + 2 * pad;
-            d[UiNames.HudLog] = new Rect(m, barY - pad - logH, logW, logH);
+            foreach (KeyValuePair<string, RectInt> kv in HudUp(width, height)) d[kv.Key] = ToScreen(kv.Value, u);
             return new ReadOnlyDictionary<string, Rect>(d);
+        }
+
+        /// <summary>An up rectangle × U.</summary>
+        public static Rect ToScreen(RectInt up, int u) => new Rect(up.x * u, up.y * u, up.width * u, up.height * u);
+
+        /// <summary>(x, y, w, h) up × U.</summary>
+        public static Rect Up(int x, int y, int w, int h, int u) => new Rect(x * u, y * u, w * u, h * u);
+
+        /// <summary>P-60 footprint: the summed area (up²) of the opaque chrome rectangles — boss row, floor, time, party, skills + toolbar,
+        /// tag column — over the virtual screen area.</summary>
+        public static float HudFootprint(int width, int height)
+        {
+            IReadOnlyDictionary<string, RectInt> r = HudUp(width, height);
+            string[] opaque = { UiNames.HudBoss, UiNames.HudFloor, UiNames.HudTime, UiNames.HudParty, UiNames.HudBar, UiNames.HudTags };
+            long sum = 0;
+            foreach (string n in opaque) sum += (long)r[n].width * r[n].height;
+            Vector2Int v = UiZoom.Virtual(width, height);
+            return sum / (float)Mathf.Max(1, v.x * v.y);
         }
 
         /// <summary>
@@ -125,7 +132,7 @@ namespace SpiritDepths.Runtime.UI
         /// slot — never shown together), records panel on the right, footer.</summary>
         public static IReadOnlyDictionary<string, Rect> Title(int width, int height)
         {
-            var u = new Units(width, height);
+            var u = new LegacyUnits(width, height);
             var d = new Dictionary<string, Rect>(System.StringComparer.Ordinal);
             int w = u.W, h = u.H;
             int m = u.P(16);
@@ -158,7 +165,7 @@ namespace SpiritDepths.Runtime.UI
         /// back button bottom-left, new-run confirm modal with its buttons (P14 addition to the IC-18 layout functions).</summary>
         public static IReadOnlyDictionary<string, Rect> Starter(int width, int height)
         {
-            var u = new Units(width, height);
+            var u = new LegacyUnits(width, height);
             var d = new Dictionary<string, Rect>(System.StringComparer.Ordinal);
             int w = u.W, h = u.H;
             int m = u.P(16);
@@ -230,17 +237,18 @@ namespace SpiritDepths.Runtime.UI
             return new ReadOnlyDictionary<string, Rect>(d);
         }
 
-        /// <summary>Full log window (L key, 100 lines): centred panel and its close button (P14 addition).</summary>
+        /// <summary>Full log window (L key, 100 lines): centred panel and its close button (P14 addition; 067: whole up, 420 up wide at
+        /// most, 20 up from the top and bottom).</summary>
         public static IReadOnlyDictionary<string, Rect> LogFull(int width, int height)
         {
-            var u = new Units(width, height);
+            int u = UiZoom.U(width, height);
+            Vector2Int v = UiZoom.Virtual(width, height);
             var d = new Dictionary<string, Rect>(System.StringComparer.Ordinal);
-            int w = u.W, h = u.H;
-            int pw = Mathf.Min(u.P(820), w - 2 * u.P(16)), ph = h - 2 * u.P(40);
-            int px = (w - pw) / 2, py = (h - ph) / 2;
-            d[UiNames.LogFull] = new Rect(px, py, pw, ph);
-            int bw = u.P(160), bh = u.P(40), inset = u.P(14);
-            d[UiNames.BtnLogClose] = new Rect(px + pw - inset - bw, py + ph - inset - bh, bw, bh);
+            int pw = Mathf.Min(420, v.x - 16), ph = Mathf.Max(60, v.y - 40);
+            int px = (v.x - pw) / 2, py = (v.y - ph) / 2;
+            d[UiNames.LogFull] = Up(px, py, pw, ph, u);
+            int bw = 80, bh = 18, inset = 7;
+            d[UiNames.BtnLogClose] = Up(px + pw - inset - bw, py + ph - inset - bh, bw, bh, u);
             return new ReadOnlyDictionary<string, Rect>(d);
         }
 
@@ -252,21 +260,25 @@ namespace SpiritDepths.Runtime.UI
         /// the 16 px base font — above the ~1.34 em line height of Malgun Gothic (KoreanFont's first choice), so a full page never
         /// overflows (review 016 R-4). The real GUIStyle line height is only known inside OnGUI.
         /// </summary>
-        public static int LogLineHeight(int width, int height) => new Units(width, height).P(24);
+        public static int LogLineHeight(int width, int height) => 12 * UiZoom.U(width, height);
 
-        /// <summary>A 1280×720 reference length in screen pixels at that size (rounded, ≥ 1) — for sub-items inside named rects.</summary>
-        public static int Px(int reference, int width, int height) => new Units(width, height).P(reference);
+        /// <summary>067: an old 1280×720 reference length as whole up × U: max(1, round(ref / 2)) × U (screen pixels, a multiple of U).</summary>
+        public static int Px(int reference, int width, int height)
+        {
+            int up = Mathf.Max(1, Mathf.RoundToInt(reference / 2f));
+            return up * UiZoom.U(width, height);
+        }
 
-        /// <summary>Reference-length → pixel conversion at one screen size.</summary>
-        private readonly struct Units
+        /// <summary>The old continuous scale max(0.75, min(w/1280, h/720)) — only the title and starter screens (068 replaces them).</summary>
+        private readonly struct LegacyUnits
         {
             private readonly float _k;
 
-            public Units(int width, int height)
+            public LegacyUnits(int width, int height)
             {
                 W = Mathf.Max(1, width);
                 H = Mathf.Max(1, height);
-                _k = Scale(width, height);
+                _k = width <= 0 || height <= 0 ? 0.75f : Mathf.Max(0.75f, Mathf.Min(width / 1280f, height / 720f));
             }
 
             public int W { get; }

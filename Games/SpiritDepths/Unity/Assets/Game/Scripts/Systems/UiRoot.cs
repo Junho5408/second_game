@@ -12,14 +12,14 @@ namespace SpiritDepths.Runtime.Systems
     /// <c>GameApp.ProcessFrame</c> runs it first thing (<see cref="RunPendingPress"/>), so OnGUI never changes the model and a real
     /// click takes the same path as <see cref="Click"/>. The press is matched by reference, or — when the layer rebuilt its items —
     /// by name, kind, rectangle and text, so unnamed buttons work too.</para>
-    /// <para>Font size (W3-02): <see cref="FontSize"/> = round(<see cref="BaseFontSize"/> × max(0.75, min(w/1280, h/720))) for
-    /// <see cref="ScreenSize"/>; the skin gets this value and applies only its per-style multipliers.</para>
+    /// <para>Font size (067, P-52): <see cref="FontSize"/> = the body size <c>UiZoom.FontPx(Body, U)</c> = 8 up × <see cref="Zoom"/>;
+    /// the skin derives U from it (FontSize / 8) and gives every style its fixed up size (body 8, small 7, title 10, banner 16). The old
+    /// fractional scale (1280×720 reference) is gone (IC-21a).</para>
     /// </summary>
     public sealed class UiRoot : MonoBehaviour
     {
-        public const int BaseFontSize = 16;
-        public const int RefWidth = 1280, RefHeight = 720;
-        public const float MinScale = 0.75f;
+        /// <summary>The size the dynamic OS font is created with (glyphs are rendered at each style's own size).</summary>
+        private const int FontCreateSize = 16;
 
         private readonly List<IUiLayer> _layers = new List<IUiLayer>();
         private List<UiItem> _items = new List<UiItem>();
@@ -69,7 +69,7 @@ namespace SpiritDepths.Runtime.Systems
                 if (!_fontTried)
                 {
                     _fontTried = true;
-                    _font = KoreanFont.TryCreate(BaseFontSize);
+                    _font = KoreanFont.TryCreate(FontCreateSize);
                 }
                 return _font != null ? _font : null;
             }
@@ -101,8 +101,15 @@ namespace SpiritDepths.Runtime.Systems
         /// Alpha 1 → <paramref name="guiColor"/> unchanged.</summary>
         public static Color TintOf(UiItem item, Color guiColor)
         {
-            if (item == null || item.Alpha >= 1f) return guiColor;
-            return new Color(guiColor.r, guiColor.g, guiColor.b, guiColor.a * Mathf.Clamp01(item.Alpha));
+            if (item == null) return guiColor;
+            Color c = guiColor;
+            if (item.Tint.HasValue)
+            {
+                Color t = item.Tint.Value;
+                c = new Color(c.r * t.r, c.g * t.g, c.b * t.b, c.a * t.a);
+            }
+            if (item.Alpha >= 1f) return c;
+            return new Color(c.r, c.g, c.b, c.a * Mathf.Clamp01(item.Alpha));
         }
 
         /// <summary>Text size an item is drawn with: <see cref="UiItem.FontPx"/> when &gt; 0, else <paramref name="skinPx"/>.</summary>
@@ -115,15 +122,8 @@ namespace SpiritDepths.Runtime.Systems
         /// <summary>Whether the item needs its own style (a text colour or size of its own); false = the skin/built-in style as before.</summary>
         public static bool NeedsOwnStyle(UiItem item) => item != null && (item.TextColor.HasValue || item.FontPx > 0);
 
-        /// <summary>W3-02 font size for the current <see cref="ScreenSize"/>.</summary>
-        public int FontSize
-        {
-            get
-            {
-                Vector2Int s = ScreenSize;
-                return FontSizeFor(s.x, s.y);
-            }
-        }
+        /// <summary>P-52 body text size for the current <see cref="ScreenSize"/>: 8 up × <see cref="Zoom"/> (the skin's base size).</summary>
+        public int FontSize => UiZoom.FontPx(UiFont.Body, Zoom);
 
         /// <summary>Sprite for an Icon item's SpriteKey (set by GameApp to SpriteBank.Get); null → keyed icons are not drawn.</summary>
         public Func<string, Sprite> IconSource { get; set; }
@@ -144,14 +144,11 @@ namespace SpiritDepths.Runtime.Systems
             return s != null ? s : null;
         }
 
-        /// <summary>max(0.75, min(w/1280, h/720)) — the same formula as UiLayout.Scale (P14); Systems does not reference UI.</summary>
-        public static float Scale(int width, int height)
-        {
-            if (width <= 0 || height <= 0) return MinScale;
-            return Mathf.Max(MinScale, Mathf.Min(width / (float)RefWidth, height / (float)RefHeight));
-        }
-
-        public static int FontSizeFor(int width, int height) => Mathf.RoundToInt(BaseFontSize * Scale(width, height));
+        /// <summary>
+        /// The pixel-number cache (067 F-1; set by GameApp). <see cref="Refresh"/> touches the sprites of every item it built, so the
+        /// LRU cache never evicts a number that is on screen. null → nothing is touched.
+        /// </summary>
+        public PixelTextCache PixelText { get; set; }
 
         /// <summary>Adds a layer (stable by <see cref="IUiLayer.Order"/>). Null → ArgumentNullException; twice → ignored.</summary>
         public void Register(IUiLayer layer)
@@ -180,6 +177,7 @@ namespace SpiritDepths.Runtime.Systems
             }
             _items = next;
             _itemsView = null;
+            if (PixelText != null) PixelText.Touch(next);
             WarnDuplicateButtons();
         }
 
@@ -211,11 +209,34 @@ namespace SpiritDepths.Runtime.Systems
                 if (!it.Enabled) return false;
                 it.OnClick?.Invoke();
                 PressSound?.Invoke(it);   // 064 P-62
+                ShowPressed(it.Name);   // 067 P-51
                 Refresh();
                 return true;
             }
             return false;
         }
+
+        /// <summary>067 (P-51): the presentation clock the pressed look is timed with (GameApp sets it to FxTime every frame).</summary>
+        public double Now { get; set; }
+
+        /// <summary>067 (P-51): how long a button keeps its pressed look after the press (s).</summary>
+        public const float PressedLookSeconds = 0.10f;
+
+        private readonly Dictionary<string, double> _pressedUntil = new Dictionary<string, double>(StringComparer.Ordinal);
+        private readonly Dictionary<GUIStyle, GUIStyle> _pressedStyles = new Dictionary<GUIStyle, GUIStyle>();
+
+        /// <summary>067 (P-51, P-53, P-56): show the named button pressed for <paramref name="seconds"/> from <see cref="Now"/> (a press,
+        /// the bound key of a toolbar button, a pickup flight arriving at the bag button). Null name → nothing.</summary>
+        public void ShowPressed(string name, float seconds = PressedLookSeconds)
+        {
+            if (name == null) return;
+            double until = Now + seconds;
+            if (!_pressedUntil.TryGetValue(name, out double old) || old < until) _pressedUntil[name] = until;
+        }
+
+        /// <summary>067 (P-51 AC-04): whether a Button item is drawn with its pressed look now (the press was less than its hold time ago).</summary>
+        public bool ShowsPressed(UiItem item) =>
+            item != null && item.Kind == UiItemKind.Button && item.Name != null && _pressedUntil.TryGetValue(item.Name, out double until) && Now < until;
 
         /// <summary>Remembers a pressed button (OnGUI; tests may call it to take the same path). Runs at the next
         /// <see cref="RunPendingPress"/>. Null clears.</summary>
@@ -248,6 +269,7 @@ namespace SpiritDepths.Runtime.Systems
             if (target == null || !target.Visible || !target.Enabled || target.Kind != UiItemKind.Button) return false;
             target.OnClick?.Invoke();
             PressSound?.Invoke(target);   // 064 P-62
+            ShowPressed(target.Name);   // 067 P-51
             Refresh();
             return true;
         }
@@ -323,7 +345,9 @@ namespace SpiritDepths.Runtime.Systems
                         break;
                     case UiItemKind.Button:
                         GUI.enabled = it.Enabled;
-                        if (GUI.Button(it.Rect, text, OwnStyle(it, style ?? _button))) Press(it);
+                        GUIStyle bs = OwnStyle(it, style ?? _button);
+                        if (ShowsPressed(it)) bs = PressedStyle(bs);
+                        if (GUI.Button(it.Rect, text, bs)) Press(it);
                         GUI.enabled = oldEnabled;
                         break;
                     case UiItemKind.Bar:
@@ -359,6 +383,19 @@ namespace SpiritDepths.Runtime.Systems
             }
             _ownStyles[key] = own;
             return own;
+        }
+
+        /// <summary>067 (P-51): the style's pressed look — normal background = its active background, content 1 up lower.</summary>
+        private GUIStyle PressedStyle(GUIStyle style)
+        {
+            if (style == null) return null;
+            if (_pressedStyles.TryGetValue(style, out GUIStyle cached)) return cached;
+            if (_pressedStyles.Count > 128) _pressedStyles.Clear();
+            var p = new GUIStyle(style);
+            if (style.active.background != null) p.normal.background = style.active.background;
+            p.contentOffset = style.contentOffset + new Vector2(0f, Zoom);
+            _pressedStyles[style] = p;
+            return p;
         }
 
         private void DrawOutline(Rect r, string text, GUIStyle style)

@@ -11,8 +11,8 @@ namespace SpiritDepths.Runtime.Systems
         /// <summary>
         /// Called only inside OnGUI (GUI.skin and GUIStyle copies are not usable outside it). Create GUIStyles/textures on first use
         /// and cache them in instance fields (key = kind, style, fontSize). <paramref name="font"/> = <see cref="UiRoot.Font"/>
-        /// (null = default font); <paramref name="fontSize"/> = <see cref="UiRoot.FontSize"/> (W3-02: the skin applies only its
-        /// per-style multipliers to it). Return null to let UiRoot use its built-in style.
+        /// (null = default font); <paramref name="fontSize"/> = <see cref="UiRoot.FontSize"/> (067, P-52: the body size 8 up × U —
+        /// the skin derives U from it and gives each style its fixed up size). Return null to let UiRoot use its built-in style.
         /// </summary>
         GUIStyle Get(UiItemKind kind, int style, Font font, int fontSize);
 

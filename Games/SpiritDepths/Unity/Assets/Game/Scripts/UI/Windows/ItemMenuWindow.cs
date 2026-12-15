@@ -85,7 +85,7 @@ namespace SpiritDepths.Runtime.UI
             Changed();
         }
 
-        public override bool HandleInput(InputFrame f)
+        protected override bool HandleWindowInput(InputFrame f)
         {
             if (!IsOpen) return false;
             if (f.Pressed.Has(GameKey.Escape))

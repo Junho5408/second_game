@@ -29,7 +29,8 @@ namespace SpiritDepths.Tests.PlayMode.Screens
 
         private static readonly int[] FillStyles =
         {
-            UiStyles.FillLight, UiStyles.FillLightDim, UiStyles.FillExp, UiStyles.FillHp, UiStyles.FillHpLow, UiStyles.FillDanger,
+            // 067 (P-54, spec change): the experience bar (#A88AF0, 64×2 up) carries no text any more — FillExp is not in the list.
+            UiStyles.FillLight, UiStyles.FillLightDim, UiStyles.FillHp, UiStyles.FillHpLow, UiStyles.FillDanger,
         };
 
         /// <summary>WCAG 2 relative luminance of an sRGB colour (alpha ignored).</summary>
@@ -81,12 +82,15 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual(text.fontSize, shadow.fontSize);
             Assert.AreEqual(text.alignment, shadow.alignment);
             Assert.AreEqual(text.fontStyle, shadow.fontStyle);
-            Assert.AreEqual(2, (shadow.padding.left - shadow.padding.right) - (text.padding.left - text.padding.right), "1 px right (centred)");
-            Assert.AreEqual(2, (shadow.padding.top - shadow.padding.bottom) - (text.padding.top - text.padding.bottom), "1 px down (centred)");
+            int u = System.Math.Max(1, fs / 8);   // 067 (P-52): the shadow is 1 up = U screen pixels
+            Assert.AreEqual(2 * u, (shadow.padding.left - shadow.padding.right) - (text.padding.left - text.padding.right), "1 up right (centred)");
+            Assert.AreEqual(2 * u, (shadow.padding.top - shadow.padding.bottom) - (text.padding.top - text.padding.bottom), "1 up down (centred)");
         }
 
+        /// <summary>067 (P-52 AC-01 part, spec change — was "the light gauge text is drawn with its shadow"): the light value is a
+        /// pixel-font number (PixelText picture with its 1 up shadow) drawn after the gauge fill, inside the light row.</summary>
         [Test]
-        public void T028_TheLightGaugeTextIsDrawnWithItsShadowOverTheFill()
+        public void T028_P52_TheLightValueIsAPixelNumberDrawnOverTheRow()
         {
             GameApp app = AppRig.Boot();
             var b = new ScenarioBuilder(AppRig.Db(app));
@@ -95,24 +99,23 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             GameSession s = AppRig.Attach(app, b);
             if (!AppRig.ScreensInstalled(app)) Assert.Ignore("screens not installed");
             UiItem light = app.Services.Ui.Find(UiNames.HudLight);
+            UiItem number = app.Services.Ui.Find(UiNames.HudLightNumber);
             Assert.IsNotNull(light);
+            Assert.IsNotNull(number);
+            Assert.AreEqual(HudTexts.LightText(s.World), light.Text, "the row keeps the value as data and tooltip");
+            Assert.AreEqual(HudTexts.LightText(s.World), light.Tooltip);
+            Assert.IsTrue(app.Services.PixelText.Owns(number.Sprite), "drawn with the pixel font");
+            StringAssert.Contains(s.World.Light.ToString(System.Globalization.CultureInfo.InvariantCulture), number.Text);
+            Assert.IsTrue(number.Rect.xMin >= light.Rect.xMin && number.Rect.yMin >= light.Rect.yMin && number.Rect.xMax <= light.Rect.xMax &&
+                          number.Rect.yMax <= light.Rect.yMax, "inside the light row: " + number.Rect + " in " + light.Rect);
             IReadOnlyList<UiItem> items = app.Services.Ui.Items;
-            int fill = -1, shadow = -1, text = -1;
+            int at = -1, row = -1;
             for (int i = 0; i < items.Count; i++)
             {
-                UiItem it = items[i];
-                if (it.Rect != light.Rect && !(it.Kind == UiItemKind.Panel && it.Style == UiStyles.FillLight)) continue;
-                if (it.Kind == UiItemKind.Panel && it.Style == UiStyles.FillLight && fill < 0) fill = i;
-                if (it.Kind == UiItemKind.Label && it.Style == UiStyles.BarTextShadow && shadow < 0) shadow = i;
-                if (it.Kind == UiItemKind.Label && it.Style == UiStyles.BarText && text < 0) text = i;
+                if (ReferenceEquals(items[i], number)) at = i;
+                if (ReferenceEquals(items[i], light)) row = i;
             }
-            Assert.GreaterOrEqual(fill, 0, "light fill");
-            Assert.Greater(shadow, fill, "the shadow is drawn over the fill");
-            Assert.Greater(text, shadow, "the text is drawn over its shadow");
-            Assert.AreEqual(HudTexts.LightText(s.World), items[text].Text);
-            Assert.AreEqual(items[text].Text, items[shadow].Text);
-            Assert.AreEqual(light.Rect, items[text].Rect);
-            Assert.AreEqual(light.Rect, items[shadow].Rect, "same rectangle — the style moves the shadow, so it never leaves the screen");
+            Assert.Greater(at, row, "the number is drawn over the row");
         }
 
         /// <summary>
@@ -126,37 +129,30 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             return em * fontSize;
         }
 
+        /// <summary>067 (P-53, spec change — was "bar button labels fit on one line"): the toolbar buttons are 20×20 up icon buttons (no
+        /// label — the name is the §16.7 tooltip) in the Tool style, 2 up apart, at the five layout sizes.</summary>
         [TestCase(1920, 1080)]
         [TestCase(1280, 720)]
         [TestCase(1024, 720)]
         [TestCase(1280, 800)]
         [TestCase(1024, 768)]
-        public void T028_BottomBarButtonLabelsFitOnOneLine(int w, int h)
+        public void T028_P53_ToolbarButtonsAre20UpIconButtons(int w, int h)
         {
-            _skin = new UiSkin();
-            GUIStyle style = _skin.Get(UiItemKind.Button, UiStyles.BarButton, null, UiRoot.FontSizeFor(w, h));
-            Assert.IsFalse(style.wordWrap, "a bar button never wraps");
-            Assert.AreEqual(TextAnchor.MiddleCenter, style.alignment);
+            int u = UiZoom.U(w, h);
             IReadOnlyDictionary<string, Rect> hud = UiLayout.Hud(w, h);
-            var labels = new Dictionary<string, string>
+            Rect prev = default;
+            for (int i = 0; i < UiLayout.HudButtons.Count; i++)
             {
-                { UiNames.HudBtnWait, HudLayer.WaitText }, { UiNames.HudBtnRest, HudLayer.RestText }, { UiNames.HudBtnSearch, HudLayer.SearchText },
-                { UiNames.HudBtnBag, HudLayer.BagText }, { UiNames.HudBtnMenu, HudLayer.MenuText },
-            };
-            Assert.AreEqual(UiLayout.HudButtons.Count, labels.Count);
-            foreach (string name in UiLayout.HudButtons)
-            {
-                Rect r = hud[name];
-                string label = labels[name];
-                float room = r.width - style.padding.horizontal;
-                float need = MaxTextWidth(label, style.fontSize);
-                Assert.LessOrEqual(need, room, "'" + label + "' (" + need + " px) does not fit " + name + " (" + room + " px inside) at " + w + "x" + h);
-                Assert.LessOrEqual(1.5f * style.fontSize + style.padding.vertical, r.height, name + " is too low for one line at " + w + "x" + h);
+                Rect r = hud[UiLayout.HudButtons[i]];
+                Assert.AreEqual(20f * u, r.width, UiLayout.HudButtons[i]);
+                Assert.AreEqual(20f * u, r.height, UiLayout.HudButtons[i]);
+                if (i > 0) Assert.AreEqual(2f * u, r.x - prev.xMax, "2 up apart");
+                prev = r;
             }
         }
 
         [Test]
-        public void T028_TheHudButtonsUseTheOneLineBarStyle()
+        public void T028_P53_TheHudButtonsUseTheToolStyleWithTooltips()
         {
             GameApp app = AppRig.Boot();
             var b = new ScenarioBuilder(AppRig.Db(app));
@@ -164,13 +160,18 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             b.Hero("sparknut", 1, 2, 2);
             AppRig.Attach(app, b);
             if (!AppRig.ScreensInstalled(app)) Assert.Ignore("screens not installed");
+            var tips = new Dictionary<string, string>
+            {
+                { UiNames.HudBtnWait, "기다리기 (Space) · 길게: 쉬기" }, { UiNames.HudBtnRest, "쉬기 (Z)" }, { UiNames.HudBtnSearch, "찾기 (F)" },
+                { UiNames.HudBtnBag, "가방 (I)" }, { UiNames.HudBtnMenu, "메뉴 (Esc)" },
+            };
             foreach (string name in UiLayout.HudButtons)
             {
                 UiItem it = app.Services.Ui.Find(name);
                 Assert.IsNotNull(it, name);
-                Assert.AreEqual(UiStyles.BarButton, it.Style, name);
+                Assert.AreEqual(UiStyles.Tool, it.Style, name);
+                Assert.AreEqual(tips[name], it.Tooltip, name);
             }
-            Assert.AreEqual(HudLayer.WaitText, app.Services.Ui.Find(UiNames.HudBtnWait).Text);
         }
     }
 }

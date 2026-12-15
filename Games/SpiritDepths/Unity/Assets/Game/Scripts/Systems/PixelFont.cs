@@ -6,7 +6,8 @@ namespace SpiritDepths.Runtime.Systems
 {
     /// <summary>
     /// A 3×5 pixel font for code-drawn marks: the letter on placeholder sprites ("속성 색 사각형 + 글자", ARCHITECTURE §9) and the
-    /// floating damage digits. Digits, A–Z, '+', '-', '?' and (060, P-13 "...") '.'. Rows top first, '#' = lit. IC-21h's
+    /// floating damage digits and (067, P-52) every HUD number. Digits, A–Z, '+', '-', '?', (060, P-13 "...") '.', and (067)
+    /// '/', ':', '%', '(', ')', '!', '×' and the space. Rows top first, '#' = lit. IC-21h's
     /// `Width(string)` cannot sit next to the <see cref="Width"/> constant in C# (CS0102); the string width is
     /// <see cref="TextWidth"/> (Orchestrator ruling, review 060 open point 1 — for the architect's contract sync).
     /// </summary>
@@ -28,6 +29,9 @@ namespace SpiritDepths.Runtime.Systems
             { 'Y', "#.##.#.#..#..#." }, { 'Z', "###..#.#.#..###" },
             { '+', "....#.###.#...." }, { '-', "......###......" }, { '?', "##...#.#.....#." },
             { '.', ".............#." },
+            // 067 (P-52): the rest of the HUD number marks.
+            { '/', "..#..#.#.#..#.." }, { ':', "....#.....#...." }, { '%', "#....#.#.#....#" }, { '(', ".#.#..#..#...#." },
+            { ')', ".#...#..#..#.#." }, { '!', ".#..#..#.....#." }, { '\u00D7', "...#.#.#.#.#..." }, { ' ', "..............." },
         });
 
         /// <summary>15 cells (row-major, top first) for the upper-cased character; unknown → '?'.</summary>

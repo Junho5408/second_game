@@ -11,6 +11,7 @@ using SpiritDepths.Runtime.Gameplay;
 using SpiritDepths.Runtime.Systems;
 using SpiritDepths.Runtime.UI;
 using SpiritDepths.Tests.PlayMode.Systems;
+using SessionSettings = SpiritDepths.Core.Session.Settings;
 
 namespace SpiritDepths.Tests.PlayMode.Windows
 {
@@ -415,23 +416,87 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.AreEqual(shots + 1, sound.OneShots, "raised → the effect plays");
         }
 
+        /// <summary>
+        /// Review 017 W-1 (row numbers from the constants since 067 added rows, review 067 F-6): ←/→ on 가이드 다시 보기 do not reset the
+        /// guides and on 닫기 do not close; the full screen (a list sink, not the real screen) is never touched.
+        /// </summary>
         [Test]
         public void W1_LeftRightOnTheButtonRowsDoNothing()
         {
             GameApp app = AppRig.Boot();
             SettingsWindow settings = WinRig.Ctx(app).Settings;
+            var fullscreen = new List<bool>();
+            settings.FullscreenApplier = fullscreen.Add;
             settings.Open(null);
             WinRig.Idle(app);
+            app.Services.Host.ResetGuides();
+            WinRig.Idle(app);
             int guidesSeen = app.Services.Host.Profile.GuidesSeen.Count;
-            for (int i = 0; i < 5; i++) WinRig.Key(app, GameKey.Down);
-            Assert.AreEqual(5, settings.Selected, "가이드 다시 보기");
+            for (int i = 0; i < SettingsWindow.RowGuidesReset; i++) WinRig.Key(app, GameKey.Down);
+            Assert.AreEqual(SettingsWindow.RowGuidesReset, settings.Selected, "가이드 다시 보기");
+            string hint = Find(app, SettingsWindow.HintName).Text;
             WinRig.Keys(app, GameKey.Left, GameKey.Right);
             Assert.AreNotEqual(WindowTexts.GuidesWereReset, Find(app, SettingsWindow.HintName).Text, "←/→ do not reset the guides");
-            WinRig.Key(app, GameKey.Down);
-            Assert.AreEqual(6, settings.Selected, "닫기");
+            Assert.AreEqual(hint, Find(app, SettingsWindow.HintName).Text);
+            for (int i = SettingsWindow.RowGuidesReset; i < SettingsWindow.RowClose; i++) WinRig.Key(app, GameKey.Down);
+            Assert.AreEqual(SettingsWindow.RowClose, settings.Selected, "닫기");
             WinRig.Keys(app, GameKey.Left, GameKey.Right);
             Assert.IsTrue(settings.IsOpen, "←/→ on 닫기 do not close");
             Assert.AreEqual(guidesSeen, app.Services.Host.Profile.GuidesSeen.Count);
+            Assert.IsEmpty(fullscreen, "the full screen was never switched");
+            WinRig.Key(app, GameKey.Enter);
+            Assert.IsFalse(settings.IsOpen, "premise: Enter on 닫기 closes");
+        }
+
+        /// <summary>
+        /// Review 067 F-6: the rows 067 added — 누르고 있으면 계속 걷기, 화면 효과, 격자 — each change the saved profile and reach
+        /// <c>AppSettings.Apply</c> (router hold-to-walk, Fx.ScreenFx, Board.ShowGrid) by → and by Enter.
+        /// </summary>
+        [Test]
+        public void F6_HoldWalkScreenFxAndGridRowsSaveAndApply()
+        {
+            GameApp app = AppRig.Boot();
+            var b = new ScenarioBuilder(AppRig.Db(app));
+            b.RoomKnown(6, 3);
+            b.Hero("sparknut", 1, 1, 1);
+            AppRig.Attach(app, b);
+            SettingsWindow settings = WinRig.Ctx(app).Settings;
+            settings.FullscreenApplier = new List<bool>().Add;
+            settings.Open(null);
+            WinRig.Idle(app);
+            SessionSettings Saved() => app.Services.Host.Profile.Settings ?? SessionSettings.Default;
+
+            bool walk = Saved().HoldToWalk;
+            for (int i = 0; i < SettingsWindow.RowHoldWalk; i++) WinRig.Key(app, GameKey.Down);
+            Assert.AreEqual(SettingsWindow.RowHoldWalk, settings.Selected);
+            WinRig.Key(app, GameKey.Right);
+            Assert.AreEqual(!walk, Saved().HoldToWalk, "hold-to-walk saved");
+            Assert.AreEqual(!walk, app.Services.Router.HoldToWalk, "and applied to the router");
+            WinRig.Key(app, GameKey.Enter);
+            Assert.AreEqual(walk, Saved().HoldToWalk, "Enter flips it back");
+            Assert.AreEqual(walk, app.Services.Router.HoldToWalk);
+
+            ScreenFxLevel fx = Saved().ScreenFx;
+            WinRig.Key(app, GameKey.Down);
+            Assert.AreEqual(SettingsWindow.RowScreenFx, settings.Selected);
+            WinRig.Key(app, GameKey.Right);
+            Assert.AreNotEqual(fx, Saved().ScreenFx, "screen effects stepped");
+            Assert.AreEqual(Saved().ScreenFx, app.Services.Fx.ScreenFx, "and applied");
+            WinRig.Key(app, GameKey.Left);
+            Assert.AreEqual(fx, Saved().ScreenFx, "← steps back");
+            Assert.AreEqual(fx, app.Services.Fx.ScreenFx);
+
+            bool grid = Saved().Grid;
+            WinRig.Key(app, GameKey.Down);
+            Assert.AreEqual(SettingsWindow.RowGrid, settings.Selected);
+            WinRig.Key(app, GameKey.Right);
+            Assert.AreEqual(!grid, Saved().Grid, "grid saved");
+            Assert.AreEqual(!grid, app.Services.Board.ShowGrid, "and applied to the board");
+            WinRig.Key(app, GameKey.Enter);
+            Assert.AreEqual(grid, Saved().Grid);
+            Assert.AreEqual(grid, app.Services.Board.ShowGrid);
+            Assert.IsTrue(settings.IsOpen);
+            Assert.AreEqual(0, AppRig.Commands(app), "no game command");
         }
 
         [Test]

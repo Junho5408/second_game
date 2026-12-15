@@ -44,14 +44,46 @@ namespace SpiritDepths.Runtime.UI
             s.ShotPoses.Add(new ShotPose(CardStory, PrepareStory) { KeepsStage = true });
         }
 
-        /// <summary>Game scene: generated floor 1 of seed 1 with the first starter (no content → nothing).</summary>
+        /// <summary>
+        /// Game scene (067, IC-21j / PRESENTATION §0.4 "1층 시작, 카드가 끝나고 1.0초, 가이드 알림 1개"): generated floor 1 of
+        /// <see cref="GameSeed"/> with the first starter on a new memory profile; the title's "출발" entry card (<see cref="TransitionDirector.BeginNewRun"/> — the
+        /// floor-1 region story) runs to its end (Enter once its hint is up, then 1/60 s frames until the card is gone), then
+        /// <see cref="AfterCardSeconds"/> of frames, then the first step (Space = Wait), whose guide (G02 — an item pile in sight on
+        /// that floor) shows one guide notice, then <see cref="ToastInSeconds"/> of frames so it is fully in.
+        /// No content → nothing; no director → the bare attached run. The tour then settles as for any non-stage scene (the toast
+        /// lasts 6 s, longer than the shot's wait).
+        /// </summary>
         private static void PrepareGame(GameApp app)
         {
             ContentDb db = app.Services.Content;
             if (db == null || db.Starters.Count == 0) return;
-            GameSession session = ScenarioBuilder.FromNewRun(db, Seed, db.Starters[0].Id).Build();
+            GameSession session = ScenarioBuilder.FromNewRun(db, GameSeed, db.Starters[0].Id).Build();
             app.AttachHost(GameHost.Attach(session, new MemorySaveStore()));
+            TransitionDirector d = app.Services.Transitions;
+            if (d == null) return;
+            const float dt = 1f / 60f;
+            for (int i = 0; i < SettleFrames && app.Services.Fader != null && app.Services.Fader.Busy; i++) app.ProcessFrame(InputFrame.None, dt);
+            if (!d.BeginNewRun(null)) return;
+            for (int i = 0; i < 600 && d.CardActive && !d.AcceptsContinue; i++) app.ProcessFrame(InputFrame.None, dt);
+            if (d.AcceptsContinue) app.ProcessFrame(InputFrame.Key(GameKey.Enter), 0f);   // the story card waits for a key
+            for (int i = 0; i < 600 && d.CardActive; i++) app.ProcessFrame(InputFrame.None, dt);
+            int after = (int)(AfterCardSeconds / dt + 0.5f);
+            for (int i = 0; i < after; i++) app.ProcessFrame(InputFrame.None, dt);
+            app.ProcessFrame(InputFrame.Key(GameKey.Space), 0f);   // the first step → its guide notice
+            int fadeIn = (int)(ToastInSeconds / dt + 0.5f);
+            for (int i = 0; i < fadeIn; i++) app.ProcessFrame(InputFrame.None, dt);   // the notice fades in (P-28 0.20 s)
         }
+
+        /// <summary>The game scene's frames after its step: the guide notice is fully in (P-28 fade 0.20 s) and the step played.</summary>
+        public const float ToastInSeconds = 0.5f;
+
+        /// <summary>Seed of the game scene (067): its floor 1 has an item pile in sight at the start (seed 1 has no wild or pile in sight,
+        /// so no guide would show — the scene's notice needs a guide condition on the first step). Checked by
+        /// <c>ScreenFlowTests.F10_TheGameSceneIsTheHudWithOneGuideAfterTheCard</c>.</summary>
+        public const uint GameSeed = 3;
+
+        /// <summary>The game scene's wait after the floor-1 card ends (s).</summary>
+        public const float AfterCardSeconds = 1.0f;
 
         /// <summary>Result scene: the F-001 AC-11 defeat (퐁당이 HP 1, burn 3, Wait until the run ended; at most 6 waits).</summary>
         private static void PrepareResult(GameApp app)

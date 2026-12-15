@@ -55,7 +55,7 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>The run's state opens it; Open is ignored.</summary>
         protected override bool CanOpen(object arg) => false;
 
-        public override bool HandleInput(InputFrame f)
+        protected override bool HandleWindowInput(InputFrame f)
         {
             ItemChoice p = Pending;
             if (p == null) return false;

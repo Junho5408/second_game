@@ -51,7 +51,7 @@ namespace SpiritDepths.Runtime.UI
             _message = null;
         }
 
-        public override bool HandleInput(InputFrame f)
+        protected override bool HandleWindowInput(InputFrame f)
         {
             if (!IsOpen) return false;
             if (Keys.Pressed(f, KeyAction.Party))

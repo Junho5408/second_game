@@ -40,7 +40,9 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.IsNotNull(_skin.Get(UiItemKind.Button, UiStyles.Card, null, 16), "a style of another kind → that kind's default");
             Assert.IsNotNull(_skin.Get(UiItemKind.Label, 99, null, 16), "unknown number → default");
             Assert.IsNotNull(_skin.Get(UiItemKind.Bar, UiStyles.BarFrameDanger, null, 16));
-            Assert.AreEqual(Mathf.RoundToInt(16 * 2.2f), _skin.Get(UiItemKind.Label, UiStyles.Heading, null, 16).fontSize, "per-style multiplier only");
+            // 067 (P-52, spec change): fixed up sizes instead of the 2.2× multiplier — the title logo is the 16 up banner (32 px at U 2).
+            Assert.AreEqual(UiZoom.FontPx(UiFont.Banner, 2), _skin.Get(UiItemKind.Label, UiStyles.Heading, null, 16).fontSize, "per-style up size only");
+            Assert.AreEqual(32, _skin.Get(UiItemKind.Label, UiStyles.Heading, null, 16).fontSize);
 
             Texture2D tex = card.normal.background;
             int made = _skin.TextureCount;
@@ -66,7 +68,8 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             _skin.Get(UiItemKind.Panel, UiStyles.Info, null, 16);
             _skin.Get(UiItemKind.Panel, UiStyles.Default, null, 20);
             Assert.AreEqual(after, _skin.TextureCount, "same panel texture for the same look");
-            Texture2D t = _skin.TextureNamed("panel");
+            // 067 (P-51): the panels share the window chrome piece upscaled ×U ("window@2" at U 2: 16 and 20 px body text → U 2).
+            Texture2D t = _skin.TextureNamed("window@2");
             Assert.IsNotNull(t);
             Assert.AreEqual(FilterMode.Point, t.filterMode);
         }

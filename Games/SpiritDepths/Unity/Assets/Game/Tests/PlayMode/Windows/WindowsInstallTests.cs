@@ -23,6 +23,8 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             {
                 WindowId.Bag, WindowId.ItemMenu, WindowId.Party, WindowId.ItemChoice, WindowId.LearnChoice, WindowId.ReleaseConfirm,
                 WindowId.EscMenu, WindowId.Settings, WindowId.Info, WindowId.Cursor,
+                WindowId.KeyBind,   // 067 (P-67): the key settings window
+                WindowId.SkillInfo,   // 067 (F-027 6, review F-3): the HUD skill info panel
             };
             foreach (WindowId id in p15)
             {
@@ -35,6 +37,7 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.IsNotNull(ctx.Tooltip);
             Assert.IsNotNull(ctx.Toast);
             Assert.IsNotNull(ctx.BossBar);
+            Assert.IsNotNull(s.Windows.Get(WindowId.KeyBind) as KeyBindWindow, "P-67");
         }
     }
 }

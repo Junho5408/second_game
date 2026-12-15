@@ -53,9 +53,13 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>Lines currently shown (tests).</summary>
         public int ShownLines { get; private set; }
 
+        private readonly ModalChrome _modal = new ModalChrome();
+        private Rect? _frame;
+
         public void Open(object arg)
         {
             IsOpen = true;
+            _modal.Reset();
             Scroll = 0;
         }
 
@@ -64,6 +68,7 @@ namespace SpiritDepths.Runtime.UI
         public bool HandleInput(InputFrame f)
         {
             if (!IsOpen) return false;
+            if (_modal.OutsideClick(f, _frame)) f = InputFrame.Key(GameKey.Escape);   // 067 P-51: outside click = Esc
             KeyMap keys = _s.Keys ?? KeyMap.Default();
             if (f.Pressed.Has(GameKey.Escape) || keys.Pressed(f, KeyAction.Log) || f.Pressed.Has(GameKey.Enter) || f.Pressed.Has(GameKey.NumEnter))
             {
@@ -112,7 +117,8 @@ namespace SpiritDepths.Runtime.UI
             IReadOnlyDictionary<string, Rect> r = UiLayout.LogFull(w, h);
             Rect panel = r[UiNames.LogFull];
             Rect close = r[UiNames.BtnLogClose];
-            int inset = UiLayout.Px(16, w, h), titleH = UiLayout.Px(34, w, h), lineH = UiLayout.LogLineHeight(w, h);
+            int u = UiZoom.U(w, h);
+            int inset = 8 * u, titleH = 14 * u, lineH = UiLayout.LogLineHeight(w, h);
             var body = new Rect(panel.x + inset, panel.y + inset + titleH, panel.width - 2 * inset, Mathf.Max(lineH, close.y - inset - (panel.y + inset + titleH)));
             PageLines = Mathf.Max(1, Mathf.FloorToInt((body.height - 2 * UiLayout.LogBodyPadding) / lineH));
             int max = Mathf.Max(0, lines.Count - PageLines);
@@ -130,10 +136,12 @@ namespace SpiritDepths.Runtime.UI
                            " / " + lines.Count.ToString(CultureInfo.InvariantCulture);
             if (lines.Count == 0) title = TitleText;
             _items.Add(UiItems.Panel(UiNames.LogFull, panel, null, UiStyles.Modal));
-            _items.Add(UiItems.Label(null, new Rect(panel.x + inset, panel.y + inset, panel.width - 2 * inset, titleH), title, UiStyles.SubHeading));
+            _items.Add(UiItems.Label(null, new Rect(panel.x + inset, panel.y + inset, panel.width - 2 * inset, titleH), title, UiStyles.Title));
             _items.Add(UiItems.Label(null, body, sb.ToString(), UiStyles.LogBody));
-            _items.Add(UiItems.Label(null, new Rect(panel.x + inset, close.y, close.x - panel.x - 2 * inset, close.height), HintText, UiStyles.Small));
+            _items.Add(UiItems.Label(null, new Rect(panel.x + inset, close.y, close.x - panel.x - 2 * inset, close.height), HintText, UiStyles.Dim));
             _items.Add(UiItems.Button(UiNames.BtnLogClose, close, CloseText, UiStyles.Default, Close));
+            _frame = panel;
+            ModalChrome.AddUnder(_items, panel, w, h);   // 067 P-51
         }
     }
 }

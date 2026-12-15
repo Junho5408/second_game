@@ -106,6 +106,8 @@ namespace SpiritDepths.Runtime.Systems
             if (s.Sound != null && s.Sound.TakePrewarmStall() && dt > StallFrameSeconds) dt = StallFrameSeconds;
             FramesProcessed++;
             s.FxTime += dt * s.Fx.TimeScale;
+            s.Frame = frame;   // 067: the HUD reads the mouse and the pressed keys while it builds
+            s.Ui.Now = s.FxTime;   // 067 P-51: the pressed look's clock
 
             // 1. the pending OnGUI press — dropped while the input is blocked (P-01 AC-04).
             if (s.Router.UiBlocked) s.Ui.Press(null);
@@ -119,6 +121,10 @@ namespace SpiritDepths.Runtime.Systems
             s.Transitions?.Advance(s.Fx.TimeScale > 0f ? dt * s.Fx.TimeScale : 0f);
             // 3. this frame's input.
             s.Router.Process(frame, dt);
+            // 067 (P-51 "창 바깥 클릭 = Esc"): the router hands the windows only frames with AnyInput, so the release of a click — over
+            // the modal scrim it carries no board cell — never reached them. The open modal window gets that bare release here (not
+            // while the input is blocked); WindowBase turns a press + release outside its frame into its Esc.
+            if (frame.LeftUp && !frame.AnyInput && !s.Router.UiBlocked && s.Windows != null && s.Windows.AnyModalOpen) s.Windows.HandleInput(frame);
             // 4. playback (StepFinished → OnStepFinished).
             s.Player.Tick(dt);
             // 5. the input-ready moment: Continue, the buffered input or a hold-walk repeat.
@@ -133,6 +139,7 @@ namespace SpiritDepths.Runtime.Systems
             s.Sound.Tick(dt);
             s.Ui.Refresh();
             _uiSounds.PollWindows(s.Windows, s.Sound);   // 064 P-62: window open / close
+            s.PixelCursor?.Update(s, frame);   // 067 P-59: the pixel cursor follows the mode / the hovered cell
         }
 
         /// <summary>
@@ -226,6 +233,7 @@ namespace SpiritDepths.Runtime.Systems
 
             s.Sprites = options.Art != null ? new SpriteBank(options.Art) : SpriteBank.FromResources();
             ui.IconSource = key => s.Sprites.Get(key);
+            ui.PixelText = s.PixelText;
             ui.PressSound = it => UiSounds.PlayPress(Services?.Sound, it);   // 064 P-62
             s.Sound = options.Audio != null ? new SoundBoard(gameObject, options.Audio) : SoundBoard.FromResources(gameObject);
             s.Sound.SynthesizeMusic = options.MusicSynthesis;
@@ -435,6 +443,8 @@ namespace SpiritDepths.Runtime.Systems
             s.Board?.Destroy();
             s.Fader?.Release();
             s.Swatches.Release();
+            s.PixelText.Release();
+            s.PixelCursor?.Release();
             s.Sprites?.Destroy();
             s.Sound?.Destroy();
         }

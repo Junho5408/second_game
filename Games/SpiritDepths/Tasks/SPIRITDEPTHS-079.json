@@ -20,14 +20,16 @@
   ],
   "notes": [
     "BLOCKED ON SCOPE: commit 1ff6859 holds the in-scope work. The new P-40 rule correctly flags the synthetic kiln tiles of MediaSetsTests.cs (Pixel pattern 1 'x % 3 == 0' draws a black right column at x=15), so 36 MediaSetsTests cases fail. One-line fix outside file_scope: MediaSetsTests.cs Pixel case 1 'x % 3 == 0' -> 'x % 3 == 1'. With it verify_core passes 3611/3611 (checked locally, reverted). Needs MediaSetsTests.cs added to file_scope.",
-    "Unblocked by c4481bd: MediaSetsTests Pixel case 1 fixed (x % 3 == 1). verify_core PASS 3611/3611, check_meta OK, check_scope OK."
+    "Unblocked by c4481bd: MediaSetsTests Pixel case 1 fixed (x % 3 == 1). verify_core PASS 3611/3611, check_meta OK, check_scope OK.",
+    "review APPROVED_WITH_WARNINGS: W-1 multi-frame one-error-per-id untested (break mutant survives), W-2 completeness self-test negative paths; Reports/review/SPIRITDEPTHS-079.md"
   ],
   "priority": "low",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-079",
   "title": "066 후속: P-40 AC-01 타일 굳은 가장자리 데이터 검사(MediaValidator 규칙)",
   "verification": [

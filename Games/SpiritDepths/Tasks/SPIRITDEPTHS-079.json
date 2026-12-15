@@ -1,7 +1,8 @@
 {
   "acceptance_criteria": [
     "MediaValidator reports one P-40 error per tile id whose picture has a baked edge line (same definition as Autotile.HasBakedEdge); synthetic tests for present/absent",
-    "Shipped tiles.json passes (DS31_MediaValidatorReportsNoErrors stays green)"
+    "Shipped tiles.json passes (DS31_MediaValidatorReportsNoErrors stays green)",
+    "069 review W-1: ArtDataTests.P43_AC04_TheRegionSetsAreComplete (modelled on P17_AC01) checks: MissingInSet is empty for every region_* set; the per-kind piece counts match DS-31/DS-33; every eave is 16x6; no eave has a transparent pixel in rows 0-2. It fails if a whole region set is dropped."
   ],
   "agent": "developer",
   "base_commit": null,

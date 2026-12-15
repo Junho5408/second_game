@@ -1,0 +1,37 @@
+{
+  "acceptance_criteria": [
+    "068 X-1/W-2: a PlayMode test buffers a non-aim (self) skill while a step plays against a visible, awake boss; on the frame the skill is submitted BossBarLayer.ShownHp and the n/m text still show the played HP and the step has started. Removing Player.Tick(0f) in InputRouter.Execute's skill branch makes it fail (verify by temporary mutation).",
+    "068 W-4: boss bar played-HP tests for a burn or heal tick, a mid-step wake, FinishAll on a non-defeat step, and the EndDefeat path (AD-86, P-28); each fails under a matching mutation.",
+    "068 W-6: the F-027 AC-15 test restarts the app with the saved zoom offset -1 and boots at 360 px height, asserting the saved offset is applied.",
+    "068 W-7: the title logo-glow drop boost is asserted against a spec literal, not the production function.",
+    "068 report item 5: HUD flight and outline sizes use CameraRig.Scale (the transitioning zoom), not the integer Zoom, so they do not jump during the 0.15 s zoom transition; a test samples mid-transition.",
+    "081 report: BoardView.Displays() (and its per-frame use from RefreshStatusLook) allocates nothing per frame (CODING_CONVENTION §3); a test or allocation check covers it.",
+    "Tests set Ui.ScreenSize, use only W-03 asserts, end step-playing tests with the fingerprint check."
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-068"
+  ],
+  "description": "Follow-ups of the 068 review (Reports/review/SPIRITDEPTHS-068.md W-4, W-6, W-7, X-1) and of the 068/081 completion reports. Tests first; small production fixes only where listed.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Screens/",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Hud/",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.Status.cs"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-085",
+  "title": "068 후속: 보스 막대 재생 HP 시험 보강·줌 전환 중 HUD 크기·BoardView 프레임 할당",
+  "verification": [
+    "review",
+    "unity-compile",
+    "unity-playmode"
+  ]
+}

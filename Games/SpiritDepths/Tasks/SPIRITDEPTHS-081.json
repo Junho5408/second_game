@@ -13,7 +13,7 @@
     "The completion report lists every new or changed public member for the next contract sync."
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "28bb38fa3a98987f663191e84143a580194d6283",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-077"
@@ -30,7 +30,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-081",
   "title": "077·069 리뷰 후속: 오버레이 z 범위, emo/스파이크/순서 테스트, P46_AC04 팔레트 독립",
   "verification": [

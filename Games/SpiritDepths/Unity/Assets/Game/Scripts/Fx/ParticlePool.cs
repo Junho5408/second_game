@@ -101,7 +101,9 @@ namespace SpiritDepths.Runtime.Fx
 
         public int AmbientSpawned { get; private set; }
 
-        /// <summary>Live particles (tests: start velocity, kind, count).</summary>
+        /// <summary>Live particles (tests: start velocity, kind, count). <see cref="ParticleView.SizeAp"/> is the size drawn: on the
+        /// <c>fx_sparkle</c> art path (081, review 077 W-G) 3 for frames 0 and 1 (the crosses) and 1 for frame 2 (the dot); otherwise the
+        /// code pattern's size.</summary>
         public IReadOnlyList<ParticleView> Live
         {
             get
@@ -110,7 +112,10 @@ namespace SpiritDepths.Runtime.Fx
                 {
                     _views.Clear();
                     foreach (Particle p in _live)
-                        _views.Add(new ParticleView(p.Spec.Kind, p.Pos, p.Vel, p.Alpha, p.Size, p.Spec.HeightOf(p.Size), p.Ambient, p.Source));
+                    {
+                        int size = DrawnSize(p);
+                        _views.Add(new ParticleView(p.Spec.Kind, p.Pos, p.Vel, p.Alpha, size, p.Spec.HeightOf(size), p.Ambient, p.Source));
+                    }
                     _viewsDirty = false;
                 }
                 return _views;
@@ -324,11 +329,11 @@ namespace SpiritDepths.Runtime.Fx
             ParticleShape shape = p.Spec.Shape;
             Sprite sprite;
             bool shaped;
-            if (shape == ParticleShape.Cross3 && _sparkleArtFrames > 0 && p.StartSize >= 3)
+            int artFrame = SparkleArtFrame(p);
+            if (artFrame >= 0)
             {
                 // 065 art: one 3×3 picture per fade stage (the dot is frame 2), so the size steps are in the frames
-                int f = Math.Min(SparkleFrameAt(p.Spec.Fade, p.Age / p.Life), _sparkleArtFrames - 1);
-                sprite = SparkleSprite(f);
+                sprite = SparkleSprite(artFrame);
                 shaped = true;
             }
             else if (shape == ParticleShape.Heart3 && _heartArt && p.Size >= 3)
@@ -361,6 +366,22 @@ namespace SpiritDepths.Runtime.Fx
             r.transform.localPosition = new Vector3(p.Pos.x, p.Pos.y, 0f);
             r.transform.localScale = new Vector3(scale, shaped ? 1f : p.Spec.HeightOf(p.Size), 1f);
             r.color = new Color(p.Colour.r / 255f, p.Colour.g / 255f, p.Colour.b / 255f, p.Alpha);
+        }
+
+        /// <summary>The <c>fx_sparkle</c> frame a particle draws (a 3×3 cross particle while the bank has the picture), else −1.</summary>
+        private int SparkleArtFrame(Particle p)
+        {
+            if (p.Spec.Shape != ParticleShape.Cross3 || _sparkleArtFrames <= 0 || p.StartSize < 3) return -1;
+            return Math.Min(SparkleFrameAt(p.Spec.Fade, p.Age / p.Life), _sparkleArtFrames - 1);
+        }
+
+        /// <summary>081 (review 077 W-G): the size drawn — on the art path 3 (start size) for the cross frames 0 / 1 and 1 for the dot
+        /// (frame 2); otherwise the particle's size (the code pattern or the scaled 1 ap pixel).</summary>
+        private int DrawnSize(Particle p)
+        {
+            int f = SparkleArtFrame(p);
+            if (f < 0) return p.Size;
+            return f >= 2 ? 1 : p.StartSize;
         }
 
         private Sprite SparkleSprite(int frame)

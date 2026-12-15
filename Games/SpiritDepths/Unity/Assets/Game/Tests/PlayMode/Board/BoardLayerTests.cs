@@ -146,8 +146,9 @@ namespace SpiritDepths.Tests.PlayMode.Board
         // ------------------------------------------------------------------ P-40
 
         /// <summary>
-        /// P-40 AC-02 (shipped tiles): with the grid off no floor or grass cell of the room shows a baked edge — its right column and
-        /// bottom row are not one colour that is the darkest of the cell (the shipped DS-31 tiles bake one; the board strips it).
+        /// P-40 AC-02 (shipped tiles): with the grid off no floor or grass cell of the room, drawn from the shipped tiles, shows a baked
+        /// edge — its right column and bottom row are not one colour that is the darkest of the cell. The test checks the drawn result
+        /// only: it holds whether the shipped pieces have no baked edge (069) or the board strips one (P-40, <c>Autotile.WithoutBakedEdges</c>).
         /// </summary>
         [Test]
         public void P40_AC02_NoBakedGridWithTheShippedTiles()
@@ -1051,8 +1052,9 @@ namespace SpiritDepths.Tests.PlayMode.Board
 
         /// <summary>
         /// P-46 AC-04: a 40×40 tall grass map — each grass variant 50±5 %, and every cell's drawn front leaves are its grass variant's
-        /// (review 066 R-8: distinct art injected — grass_front_0 red, grass_front_1 blue, grass_tall_1 purple — and each FrontLeaves
-        /// renderer's picture is checked against the base picture drawn in its cell).
+        /// (review 066 R-8: distinct one-colour art injected for grass_front_0 ("red"), grass_front_1 ("blue") and grass_tall_1
+        /// ("purple"), the colours read from the parsed palette — 069 R-2 — and each FrontLeaves renderer's picture is checked against the
+        /// base picture drawn in its cell).
         /// </summary>
         [Test]
         public void P46_AC04_GrassVariantsAndTheirLeaves()
@@ -1071,10 +1073,15 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 return b;
             }
             FxRig rig = FxRig.Start(Scenario, art: LeafArt);
-            Color32 red = new Color32(0xD8, 0x45, 0x3A, 255), blue = new Color32(0x6F, 0xB0, 0xE0, 255), purple = new Color32(0x9A, 0x5A, 0xC8, 255);
-            Assert.IsTrue(rig.App.Services.Sprites.Has(Piece("moss", "grass_front_0")), "premise: injected leaves 0");
-            Assert.IsTrue(rig.App.Services.Sprites.Has(Piece("moss", "grass_front_1")), "premise: injected leaves 1");
-            Assert.IsTrue(rig.App.Services.Sprites.Has(Piece("moss", "grass_tall_1")), "premise: injected grass 1");
+            SpriteBank bank = rig.App.Services.Sprites;
+            Assert.IsTrue(bank.Has(Piece("moss", "grass_front_0")), "premise: injected leaves 0");
+            Assert.IsTrue(bank.Has(Piece("moss", "grass_front_1")), "premise: injected leaves 1");
+            Assert.IsTrue(bank.Has(Piece("moss", "grass_tall_1")), "premise: injected grass 1");
+            // 069 R-2: the colours come from the parsed tiles.json palette (whatever its z / c / Q are), not from literals.
+            Color32 red = SolidColour(bank, Piece("moss", "grass_front_0")), blue = SolidColour(bank, Piece("moss", "grass_front_1")),
+                    purple = SolidColour(bank, Piece("moss", "grass_tall_1"));
+            Assert.AreNotEqual(red, blue, "premise: the two leaf pictures differ in colour");
+            Assert.IsFalse(DrawsColour(bank, Piece("moss", "grass_tall"), purple), "premise: grass_tall draws no pixel of grass_tall_1's colour");
             World world = rig.Session.World;
             TileGrid grid = world.Floor.Grid;
             Texture2D terrain = rig.Board.TerrainTexture;
@@ -1117,7 +1124,36 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(total, leaves, "one leaf picture per tall grass cell");
         }
 
-        /// <summary>Clip-less art with distinct one-colour P-46 grass art (replacing three pictures no grass map draws).</summary>
+        /// <summary>The one colour of an injected <see cref="Solid"/> sprite, read from the parsed palette (every pixel checked).</summary>
+        private static Color32 SolidColour(SpriteBank bank, string key)
+        {
+            uint[] px = bank.RenderPixels(key, 0, out int w, out int h);
+            Assert.IsNotNull(px, "premise: " + key + " is loaded");
+            Assert.Greater(w * h, 0, key);
+            for (int i = 1; i < px.Length; i++) Assert.AreEqual(px[0], px[i], "premise: " + key + " is one colour");
+            Color32 c = SpriteBank.Unpack(px[0]);
+            Assert.AreEqual(255, (int)c.a, "premise: " + key + " is opaque");
+            return c;
+        }
+
+        /// <summary>True when frame 0 of <paramref name="key"/> has a pixel of colour <paramref name="c"/>.</summary>
+        private static bool DrawsColour(SpriteBank bank, string key, Color32 c)
+        {
+            uint[] px = bank.RenderPixels(key, 0, out _, out _);
+            Assert.IsNotNull(px, "premise: " + key + " is loaded");
+            uint want = SpriteBank.Pack(c);
+            foreach (uint p in px)
+            {
+                if (p == want) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Clip-less art with one-colour P-46 grass art (replacing three pictures no grass map draws), painted with the tiles.json root
+        /// palette keys z / c / Q; the test reads their colours back from the parsed palette (<see cref="SolidColour"/>), so it does not
+        /// depend on what those keys are (069 R-2).
+        /// </summary>
         private static PixelArtLibrary LeafArt(ContentDb db) => ShippedArt.ClipLess(db, s =>
         {
             switch (s["id"].AsString)

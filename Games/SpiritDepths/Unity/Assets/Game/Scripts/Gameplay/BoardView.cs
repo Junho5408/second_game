@@ -406,6 +406,7 @@ namespace SpiritDepths.Runtime.Gameplay
             p.y += PictureLift(a) / CellPixels;   // P-49: the picture stands 3 ap above its cell's bottom (floating species higher)
             p.z = ActorZ(a.Id);
             a.Go.transform.localPosition = p;
+            KeepOverlayDepth(a.Outline);   // 081 (review 077 W-A): the lift outline inside the actor's ActorZ step
             if (a.Moving && !a.Boss) SetActorOrder(a, FeetRowOrder(a));   // 077 (review 066 W2-1)
             PlaceShadow(a);
         }
@@ -413,10 +414,11 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>
         /// 077 (review 066 W2-1, P-37 / P-49 / ruling E-3): the creature order of the row the picture's feet are in —
         /// <c>Creature + 1 + row</c>, the feet = the ground point under the moving picture (<c>Pos</c> − half a cell, no hop or lunge)
-        /// plus the P-49 lift. At rest that is the creature's own row (the sync's order); a creature walking north into row y takes row
-        /// y's order once its feet cross row y's bottom line, so that row's tall-grass leaves (same order, nearer) cover its bottom rows
-        /// progressively through the rest of the clip instead of all at once at the step-end sync. A point on a bottom line belongs
-        /// to the row above it.
+        /// plus the P-49 lift. At rest that is the creature's own row (the sync's order). A creature walking north into row y takes row
+        /// y's order on the frame its feet cross row y's bottom line — for a one-cell step with the 3 ap lift at about t = 0.81 of the
+        /// move (1 − 3/16) — and from that frame that row's tall-grass leaves (same order, nearer) cover the picture's bottom rows at
+        /// once (081, review 077 W-D: the order is per row, so the cover switches in one frame, earlier than the step-end sync; it is
+        /// not a row-by-row reveal). A point on a bottom line belongs to the row above it.
         /// </summary>
         private static int FeetRowOrder(Actor a)
         {

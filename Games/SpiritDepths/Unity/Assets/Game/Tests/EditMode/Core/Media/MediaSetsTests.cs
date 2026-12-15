@@ -70,13 +70,14 @@ namespace SpiritDepths.Tests.Media
             return d;
         }
 
-        /// <summary>Pattern 0: checker of 'k' and '1'; pattern 1: columns of 'k' every third pixel, rows of '1' / '2' — not a palette
-        /// swap of pattern 0. Pattern 2: pattern 0 with 'k' and '1' swapped (an isomorphic copy).</summary>
+        /// <summary>Pattern 0: checker of 'k' and '1'; pattern 1: columns of 'k' every third pixel (x % 3 == 1), rows of '1' / '2' — three
+        /// letters, so never a palette swap of the two-letter pattern 0. Pattern 2: pattern 0 with 'k' and '1' swapped (an isomorphic copy).
+        /// 079: the 'k' columns start at x = 1 so a 16-wide tile's right column (x = 15) alternates '1' / '2' — no P-40 baked edge.</summary>
         private static char Pixel(int pattern, int x, int y, int frame)
         {
             switch (pattern)
             {
-                case 1: return x % 3 == 0 ? 'k' : y % 2 == 0 ? '1' : '2';
+                case 1: return x % 3 == 1 ? 'k' : y % 2 == 0 ? '1' : '2';
                 case 2: return (x + y + frame) % 2 == 0 ? '1' : 'k';
                 default: return (x + y + frame) % 2 == 0 ? 'k' : '1';
             }

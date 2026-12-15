@@ -36,15 +36,16 @@
     "Out-of-scope Windows tests (MenuTests x8, KeyBindWindowTests.F027_AC27) click btn-starter-x and expect a run; they need the 출발 click — patch in the completion report.",
     "review: CHANGES_REQUESTED — R-1..R-8 in Reports/review/SPIRITDEPTHS-068.md",
     "fix round 1: R-1..R-8 + W-1, W-2, W-3, W-5 (Reports/review/SPIRITDEPTHS-068.md); scope adds PixelWindowTests.cs for R-8; R-2 follows PRESENTATION §0.4 (title 2.0 s, starter 불씨톨 1.0 s after open)",
-    "fix round 1: R-1..R-8, W-1, W-2, W-3, W-5 fixed; W-4/W-6/W-7 deferred to follow-up per Orchestrator"
+    "fix round 1: R-1..R-8, W-1, W-2, W-3, W-5 fixed; W-4/W-6/W-7 deferred to follow-up per Orchestrator",
+    "re-review: APPROVED_WITH_WARNINGS (R-1..R-8 resolved; X-1 W-2 test, W-4/W-6/W-7 open) — Reports/review/SPIRITDEPTHS-068.md"
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-068",
   "title": "연출 WP6b: 움직이는 타이틀·2단계 정령 선택·휠 줌/드래그 둘러보기",
   "verification": [

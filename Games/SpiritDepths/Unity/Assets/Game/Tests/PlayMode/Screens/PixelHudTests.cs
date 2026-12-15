@@ -1144,6 +1144,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
         public void P60_AC06_NewHudItemsFollowTheHudAlpha()
         {
             Wp3Rig rig = Wp3Rig.Start(BusyDefeat);
+            rig.S.Ui.ScreenSize = new Vector2Int(W, H);   // the fixture size (batch mode's Screen is 640×480)
             rig.Frame();
             string[] names =
             {
@@ -1179,8 +1180,10 @@ namespace SpiritDepths.Tests.PlayMode.Screens
         public void P60_AC06_TheFaderCoversTheHudDuringTheFloorCard()
         {
             Wp3Rig rig = Wp3Rig.Start(Wp3Rig.OnStairs(2));
+            rig.S.Ui.ScreenSize = new Vector2Int(W, H);   // BUG-SPIRITDEPTHS-067-1: batch mode's Screen is 640×480
             rig.Frame();
             Assert.IsNotNull(rig.S.Ui.Find(UiNames.HudHp(0)), "premise: the HUD before the card");
+            Assert.AreEqual(new Vector2Int(W, H), rig.S.Ui.ScreenSize, "premise: the UI screen is the fixture size");
             rig.PressUntilCard(GameKey.Enter);   // card time 0 (FloorCardTests: k frames later = k × Dt)
             rig.Run(0.30f);
             int checkedFrames = 0, hudSeen = 0;

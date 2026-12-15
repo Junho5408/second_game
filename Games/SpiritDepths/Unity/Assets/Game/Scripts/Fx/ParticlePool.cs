@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SpiritDepths.Core.Media;
 using SpiritDepths.Core.Util;
 using SpiritDepths.Runtime.Systems;
 using UnityEngine;
@@ -42,6 +43,13 @@ namespace SpiritDepths.Runtime.Fx
     /// <see cref="CombatCap"/> combat/status, <see cref="AmbientCap"/> ambient — over the cap the oldest of that group goes. Direction,
     /// speed, size and life come from <see cref="FxRandom"/> (never a Core roll). A burst made during a frame's playback is not aged by
     /// the same frame's <see cref="Tick"/> (its first view is the start state).
+    /// <para>
+    /// Shapes (077, P-10 "065가 3×3 이상 모양을 그리면 그것을 쓴다"): a 3×3 cross particle draws 065's <c>fx_sparkle</c> when the bank has
+    /// it — frame by the particle's age for the cross → dot fade (<see cref="SparkleFrameAt"/>: 0 cross, 1 dimmer cross, 2 dot) —
+    /// and a 3×3 heart draws <c>fx_heart</c>; both pictures are white based and take the particle colour from the renderer (the
+    /// use colour). Without them the code patterns (cross, heart, 1×1 dot) stay. Sprites are resolved once and cached (no per-frame
+    /// lookup or allocation, CODING_CONVENTION §3); a torn-down bank makes them again.
+    /// </para>
     /// </summary>
     public sealed class ParticlePool
     {
@@ -58,11 +66,30 @@ namespace SpiritDepths.Runtime.Fx
         private readonly List<ParticleView> _views = new List<ParticleView>();
         private bool _viewsDirty = true;
 
+        // 077: the shape sprites, resolved once (art from the bank or the code patterns); Unity "== null" → made again.
+        private readonly int _sparkleArtFrames;
+        private readonly bool _heartArt;
+        private readonly Sprite[] _sparkle = new Sprite[3];
+        private Sprite _heart, _cross3, _heart3, _px1;
+
         public ParticlePool(Transform parent, SpriteBank sprites, FxRandom random)
         {
             _parent = parent;
             _sprites = sprites ?? new SpriteBank(null);
             _random = random ?? new FxRandom(1UL);
+            _sparkleArtFrames = Math.Min(_sparkle.Length, _sprites.FrameCount(SpriteKeys.FxSparkle));
+            _heartArt = _sprites.Has(SpriteKeys.FxHeart);
+        }
+
+        /// <summary>
+        /// 077 (DS-33 / DECISIONS 065 ruling, review 065 proposal): the <c>fx_sparkle</c> frame of a cross particle with the
+        /// cross → dot fade at life fraction <paramref name="u"/> (age / life): 0 = cross for u &lt; 0.5, 1 = dimmer cross for
+        /// 0.5 ≤ u &lt; 0.65, 2 = dot until 0.8 (then the particle is gone). Other fades keep frame 0.
+        /// </summary>
+        public static int SparkleFrameAt(ParticleFade fade, float u)
+        {
+            if (fade != ParticleFade.CrossToDot || u < 0.5f) return 0;
+            return u < 0.65f ? 1 : 2;
         }
 
         public int CombatCount { get; private set; }
@@ -294,14 +321,57 @@ namespace SpiritDepths.Runtime.Fx
         {
             SpriteRenderer r = p.Renderer;
             if (r == null) return;
-            bool shaped = p.Size >= 3 && (p.Spec.Shape == ParticleShape.Cross3 || p.Spec.Shape == ParticleShape.Heart3);
-            if (!shaped) r.sprite = _sprites.Pattern("px1", 1, 1, "#");
-            else if (p.Spec.Shape == ParticleShape.Heart3) r.sprite = _sprites.Pattern("heart3", 3, 3, "#.####.#.");
-            else r.sprite = _sprites.Pattern("cross3", 3, 3, ".#.###.#.");
+            ParticleShape shape = p.Spec.Shape;
+            Sprite sprite;
+            bool shaped;
+            if (shape == ParticleShape.Cross3 && _sparkleArtFrames > 0 && p.StartSize >= 3)
+            {
+                // 065 art: one 3×3 picture per fade stage (the dot is frame 2), so the size steps are in the frames
+                int f = Math.Min(SparkleFrameAt(p.Spec.Fade, p.Age / p.Life), _sparkleArtFrames - 1);
+                sprite = SparkleSprite(f);
+                shaped = true;
+            }
+            else if (shape == ParticleShape.Heart3 && _heartArt && p.Size >= 3)
+            {
+                if (_heart == null) _heart = _sprites.Get(SpriteKeys.FxHeart);
+                sprite = _heart;
+                shaped = true;
+            }
+            else
+            {
+                shaped = p.Size >= 3 && (shape == ParticleShape.Cross3 || shape == ParticleShape.Heart3);
+                if (!shaped)
+                {
+                    if (_px1 == null) _px1 = _sprites.Pattern("px1", 1, 1, "#");
+                    sprite = _px1;
+                }
+                else if (shape == ParticleShape.Heart3)
+                {
+                    if (_heart3 == null) _heart3 = _sprites.Pattern("heart3", 3, 3, "#.####.#.");
+                    sprite = _heart3;
+                }
+                else
+                {
+                    if (_cross3 == null) _cross3 = _sprites.Pattern("cross3", 3, 3, ".#.###.#.");
+                    sprite = _cross3;
+                }
+            }
+            if (r.sprite != sprite) r.sprite = sprite;
             float scale = shaped ? 1f : p.Size;
             r.transform.localPosition = new Vector3(p.Pos.x, p.Pos.y, 0f);
             r.transform.localScale = new Vector3(scale, shaped ? 1f : p.Spec.HeightOf(p.Size), 1f);
             r.color = new Color(p.Colour.r / 255f, p.Colour.g / 255f, p.Colour.b / 255f, p.Alpha);
+        }
+
+        private Sprite SparkleSprite(int frame)
+        {
+            Sprite s = _sparkle[frame];
+            if (s == null)
+            {
+                s = _sprites.Get(SpriteKeys.FxSparkle, frame);
+                _sparkle[frame] = s;
+            }
+            return s;
         }
 
         private void Trim(bool ambient)

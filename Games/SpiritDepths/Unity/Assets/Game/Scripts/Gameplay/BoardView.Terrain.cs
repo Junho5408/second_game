@@ -25,7 +25,7 @@ namespace SpiritDepths.Runtime.Gameplay
     /// overlays drawn over the terrain texture until the end-of-step sync repaints it (door phases, cross-fades), rings, spikes, the
     /// used-trap marks of the floor, the item offset / shadow / heap dot / lamp glow / drop arc and the tall-grass front leaves. Only
     /// visible cells get event effects (§1.6). Missing 065 / 069 pictures fall back (no half door → the open picture at 0.05 s, no
-    /// <c>fx_spike</c> → code spikes, no <c>grass_front</c> → the tall grass tile's bottom rows).
+    /// <c>fx_spike</c> → code spikes (frame 1 of the picture at the peak height, 077), no <c>grass_front</c> → the tall grass tile's bottom rows).
     /// </summary>
     public sealed partial class BoardView
     {
@@ -359,14 +359,23 @@ namespace SpiritDepths.Runtime.Gameplay
                 case ClipPlanner.SpikeTrapId:
                 {
                     float scale = spikeSeconds > 0f ? spikeSeconds / SpikeSeconds : 1f;
+                    Sprite low = SpikeSprite(0), peak = SpikeSprite(1);   // 065 fx_spike frames 0 / 1 (the code spike for both without it)
                     for (int k = 0; k < 3; k++)
                     {
                         float dx = (k - 1) * 5f / CellPixels;
-                        FxSprite s = AddFx("spike", SpikeSprite(), BoardLayers.Creature + 99, SpikeSeconds * scale, f =>
+                        bool peakShown = false;
+                        FxSprite s = AddFx("spike", low, BoardLayers.Creature + 99, SpikeSeconds * scale, f =>
                         {
-                            float h = SpikeOut(f.Age / scale);
+                            float t = f.Age / scale;
+                            float h = SpikeOut(t);
                             f.Go.transform.localPosition = new Vector3(c.x + dx, c.y - 0.5f + (h * 5f - 2.5f) / CellPixels, 0f);
                             f.R.enabled = h > 0f;
+                            // 077 (DECISIONS 065 ruling): frame 1 at the peak height — while the spike is out its full 5 ap (rounded),
+                            // and at least the first frame after the rise if a long frame stepped over the peak.
+                            bool top = h > 0f && (h >= SpikePeakFrom || (t >= SpikeRiseSeconds && !peakShown));
+                            if (top) peakShown = true;
+                            Sprite want = top ? peak : low;
+                            if (f.R.sprite != want) f.R.sprite = want;
                         });
                         s.Cell = cell;
                     }
@@ -395,9 +404,14 @@ namespace SpiritDepths.Runtime.Gameplay
             return Mathf.Clamp01(1f - (t - SpikeRiseSeconds) / (SpikeSeconds - SpikeRiseSeconds));
         }
 
-        private Sprite SpikeSprite()
+        /// <summary>077: the spike shows <c>fx_spike</c> frame 1 from this height fraction on (4.5 of 5 ap = the full height, rounded).</summary>
+        private const float SpikePeakFrom = 0.9f;
+
+        /// <summary>P-35 spike picture: 065 <c>fx_spike</c> frame <paramref name="frame"/> (0 rising / falling, 1 at the peak), else the code
+        /// spike (#E8E0D0, one picture for both).</summary>
+        private Sprite SpikeSprite(int frame)
         {
-            if (_sprites.Has(SpriteKeys.FxSpike)) return _sprites.Get(SpriteKeys.FxSpike);
+            if (_sprites.Has(SpriteKeys.FxSpike)) return _sprites.Get(SpriteKeys.FxSpike, frame);
             uint c = SpriteBank.Pack(SpikeColour), k = 0x1B1426FFu;
             string rows = ".#." + ".#." + "###" + "###" + "#k#";
             var px = new uint[15];

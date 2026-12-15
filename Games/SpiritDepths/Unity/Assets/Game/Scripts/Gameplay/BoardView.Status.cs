@@ -162,6 +162,20 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>P-30: the icon's alpha now (0 when none).</summary>
         public float EmoAlpha(int creatureId) => _actors.TryGetValue(creatureId, out Actor a) && a.Emo != EmoKind.None ? EmoAlphaOf(a) : 0f;
 
+        /// <summary>077 (review 065 W-5): the 065 ice overlay (<c>fx_status_icebound</c> / <c>_boss</c>) is drawn over the creature now;
+        /// false without the picture (then the #DDF4FF glow, <see cref="StatusGlowColour"/>) or when icebound is not displayed.</summary>
+        public bool IceOverlayShown(int creatureId) =>
+            _actors.TryGetValue(creatureId, out Actor a) && a.Ice != null && a.Ice.enabled && a.Ice.sprite != null;
+
+        /// <summary>077 (review 065 W-5): the colour the "!" / "?" icon is multiplied with now — white over 065's own coloured pictures
+        /// (<c>emo_alert</c> / <c>emo_lost</c>), #FFE36A / #BFE3FF over the code glyphs; no icon → null.</summary>
+        public Color32? EmoTint(int creatureId)
+        {
+            if (!_actors.TryGetValue(creatureId, out Actor a) || a.Emo == EmoKind.None || a.EmoR == null || !a.EmoR.enabled) return null;
+            Color c = a.EmoR.color;
+            return new Color32((byte)Mathf.RoundToInt(c.r * 255f), (byte)Mathf.RoundToInt(c.g * 255f), (byte)Mathf.RoundToInt(c.b * 255f), 255);
+        }
+
         // ------------------------------------------------------------------ playback API (EventPlayer)
 
         /// <summary>
@@ -485,9 +499,16 @@ namespace SpiritDepths.Runtime.Gameplay
             bool iceArt = ice && _sprites.Has(iceKey);
             if (iceArt)
             {
-                if (a.Ice == null) a.Ice = Child(a, "IceOverlay");
-                a.Ice.sprite = _sprites.Get(iceKey);
-                a.Ice.sortingOrder = a.Renderer.sortingOrder;
+                if (a.Ice == null)
+                {
+                    a.Ice = Child(a, "IceOverlay");
+                    // 077 (review 065 W-1, P-29 "덮개"): nearer than the tint and the glow (both at −0.001) in the same order, so the
+                    // overlay is drawn above them on the event path and the sync path alike (the creation order does not matter).
+                    a.Ice.transform.localPosition = new Vector3(0f, 0f, IceOverlayZ);
+                }
+                Sprite iceSprite = a.Boss ? CachedArt(ref _iceBossArt, iceKey) : CachedArt(ref _iceArt, iceKey);
+                if (a.Ice.sprite != iceSprite) a.Ice.sprite = iceSprite;
+                if (a.Ice.sortingOrder != a.Renderer.sortingOrder) a.Ice.sortingOrder = a.Renderer.sortingOrder;
                 a.Ice.enabled = true;
             }
             else if (a.Ice != null) a.Ice.enabled = false;
@@ -551,6 +572,19 @@ namespace SpiritDepths.Runtime.Gameplay
             }
         }
 
+        // 077: 065 pictures drawn every frame, looked up once (the bank's Get builds a key string — CODING_CONVENTION §3).
+        private Sprite _iceArt, _iceBossArt, _emoAlertArt, _emoLostArt;
+
+        /// <summary>The bank's frame 0 of <paramref name="key"/>, kept in <paramref name="slot"/>; a torn-down sprite (Unity null) is fetched again.</summary>
+        private Sprite CachedArt(ref Sprite slot, string key)
+        {
+            if (slot == null) slot = _sprites.Get(key);
+            return slot;
+        }
+
+        /// <summary>077: the ice overlay's local depth — in front of the status tint / glow children (−0.001) of the same actor.</summary>
+        private const float IceOverlayZ = -0.002f;
+
         private static SpriteRenderer Child(Actor a, string name)
         {
             var go = new GameObject(name);
@@ -603,7 +637,13 @@ namespace SpiritDepths.Runtime.Gameplay
             bool art = _sprites.Has(SpriteKeys.EmoZ);
             r.sprite = art ? _sprites.Get(SpriteKeys.EmoZ) : _sprites.GlyphSprite('Z');
             r.sortingOrder = BoardLayers.Effect + 1;
-            var icon = new ZIcon { Go = go, Renderer = r, Tint = art ? FxColors.White : ZColour, Start = EmoAnchor(a), Fresh = true, FadeFrom = -1f };
+            // 077 (review 065 W-6): the icon stands on the anchor (its bottom centre) — half its height up, like the 8×8 "!" / "?"
+            Sprite zs = r.sprite;
+            float half = zs != null ? zs.rect.height / zs.pixelsPerUnit / 2f : 2.5f / CellPixels;
+            var icon = new ZIcon
+            {
+                Go = go, Renderer = r, Tint = art ? FxColors.White : ZColour, Start = EmoAnchor(a) + new Vector2(0f, half), Fresh = true, FadeFrom = -1f,
+            };
             a.Zs.Add(icon);
             DrawZ(a, icon);
         }
@@ -621,7 +661,8 @@ namespace SpiritDepths.Runtime.Gameplay
             a.Zs.Clear();
         }
 
-        /// <summary>P-30 place: 1 ap above the picture's top, its centre + 4 ap (the icon's bottom centre).</summary>
+        /// <summary>P-30 place: 1 ap above the picture's top, its centre + 4 ap (the icon's bottom centre; the "z" and the "!" / "?" are
+        /// raised by half their height so their bottom row sits on it).</summary>
         private static Vector2 EmoAnchor(Actor a) => TopOf(a) + new Vector2(4f / CellPixels, 1f / CellPixels);
 
         private void TickEmo(Actor a, float dt)
@@ -670,7 +711,8 @@ namespace SpiritDepths.Runtime.Gameplay
             }
             string key = a.Emo == EmoKind.Alert ? SpriteKeys.EmoAlert : SpriteKeys.EmoLost;
             bool art = _sprites.Has(key);
-            a.EmoR.sprite = art ? _sprites.Get(key) : EmoGlyph(a.Emo);
+            Sprite icon = art ? a.Emo == EmoKind.Alert ? CachedArt(ref _emoAlertArt, key) : CachedArt(ref _emoLostArt, key) : EmoGlyph(a.Emo);
+            if (a.EmoR.sprite != icon) a.EmoR.sprite = icon;
             Color32 tint = art ? FxColors.White : a.Emo == EmoKind.Alert ? AlertColour : LostColour;
             float scale = EmoScaleOf(a);
             Vector2 anchor = EmoAnchor(a);
@@ -683,13 +725,20 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>Code-drawn 8×8 "!" / "?" (white with the #1B1426 outline; tinted by the renderer) until 065's pictures.</summary>
         private Sprite EmoGlyph(EmoKind kind)
         {
+            Sprite cached = kind == EmoKind.Alert ? _emoAlertGlyph : _emoLostGlyph;
+            if (cached != null) return cached;
             string rows = kind == EmoKind.Alert
                 ? "..kkkk....k##k....k##k....k##k....k##k....kkkk....k##k....kkkk.."
                 : ".kkkkkk.k######kk#kkk##kkkk.k##k...k##kk...kkkk....k##k....kkkk.";
             var px = new uint[64];
             for (int i = 0; i < 64; i++) px[i] = rows[i] == '#' ? 0xFFFFFFFFu : rows[i] == 'k' ? 0x1B1426FFu : 0u;
-            return _sprites.FromPixels(kind == EmoKind.Alert ? "emo_alert_code" : "emo_lost_code", 8, 8, px);
+            Sprite made = _sprites.FromPixels(kind == EmoKind.Alert ? "emo_alert_code" : "emo_lost_code", 8, 8, px);
+            if (kind == EmoKind.Alert) _emoAlertGlyph = made;
+            else _emoLostGlyph = made;
+            return made;
         }
+
+        private Sprite _emoAlertGlyph, _emoLostGlyph;
 
         private static void ResetStatus(Actor a)
         {

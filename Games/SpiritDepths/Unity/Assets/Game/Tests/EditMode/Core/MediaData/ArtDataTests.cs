@@ -109,6 +109,29 @@ namespace SpiritDepths.Tests.MediaData
             Assert.IsEmpty(missing, "missing clips: " + string.Join(", ", missing));
         }
 
+        /// <summary>
+        /// P-29 … P-31 / DS-33 (077 from review 065 W-4): the shipped art has the whole DS-33 "fx" set — the 14 effect sprites of 065
+        /// (emo_z, emo_alert, emo_lost, 5 orbs, the two icebound overlays, sparkle, heart, spike, the spring illustration). The set
+        /// rule (AD-76) alone accepts an all-absent set; this test pins that 065 filled it, so losing fx.json or its ids fails here.
+        /// </summary>
+        [Test]
+        public void P29_P31_TheFxSetIsComplete()
+        {
+            MediaSet fx = null;
+            foreach (MediaSet set in MediaValidator.Sets(Db))
+            {
+                if (set.Name == "fx") fx = set;
+            }
+            Assert.IsNotNull(fx, "the DS-33 fx set");
+            Assert.AreEqual(14, fx.Ids.Count, "DS-33: 14 effect sprites");
+            IReadOnlyList<string> missing = MediaValidator.MissingInSet(Art, fx);
+            Assert.IsEmpty(missing, "missing fx sprites: " + string.Join(", ", missing));
+            Assert.AreEqual(3, ArtFrames(SpriteKeys.FxSparkle), "fx_sparkle: 3 frames (cross, dimmer cross, dot)");
+            Assert.AreEqual(2, ArtFrames(SpriteKeys.FxSpike), "fx_spike: 2 frames (frame 1 at the peak)");
+        }
+
+        private static int ArtFrames(string id) => Art.TryGet(id, out PixelSprite s) ? s.Frames.Count : 0;
+
         /// <summary>The stray-id check itself: a sprite id outside DS-31 and every DS-33 set is reported; set ids are not.</summary>
         [Test]
         public void DS31_TheStrayCheckReportsAnIdOutsideTheListsAndSets()

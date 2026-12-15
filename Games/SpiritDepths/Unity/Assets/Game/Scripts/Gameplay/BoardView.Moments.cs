@@ -25,7 +25,9 @@ namespace SpiritDepths.Runtime.Gameplay
     /// dispel, P-33 growth): the playback calls these (EventPlayer.Moments), every timer follows the "fresh" rule (started in a frame's
     /// playback → 0 s in that frame). Projectiles are drawn only over cells that were visible when the step started (§1.6); a body
     /// transform only on shown creatures — one that appears at the end-of-step sync takes its pending transform then
-    /// (<see cref="PendMorph"/>). Missing 065 pictures (<c>fx_orb_*</c>, <c>fx_sparkle</c>, <c>fx_heart</c>) fall back to code shapes.
+    /// (<see cref="PendMorph"/>). A missing 065 orb picture (<c>fx_orb_*</c>) falls back to a code orb; the sparkles and hearts are
+    /// <see cref="ParticlePool"/> particles, which draw 065's <c>fx_sparkle</c> / <c>fx_heart</c> when present and the code cross /
+    /// heart patterns otherwise (077).
     /// </summary>
     public sealed partial class BoardView
     {

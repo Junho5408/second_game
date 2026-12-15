@@ -15,6 +15,9 @@ namespace SpiritDepths.Runtime.UI
     /// not aim); a board click only closes it (the press is held until the release, as the cell panel does); a right click closes it
     /// (a right click on another skill slot then opens that slot's panel in the same frame through the HUD). It also closes itself when
     /// a step happens or the run changes (its numbers would be stale).</para>
+    /// <para>No per-frame work (review 067 W-8): the lines and their text are made once per open (they can only change with a step or
+    /// a new run, and either closes the panel), the slot rectangle once per screen size, and the items are rebuilt only when the
+    /// <see cref="WindowBase"/> cache key changes (open / close, screen size, step, time, covered).</para>
     /// </summary>
     public sealed class SkillInfoWindow : WindowBase
     {
@@ -22,6 +25,10 @@ namespace SpiritDepths.Runtime.UI
         public const int PadUp = 3, LineUp = 9, MaxWidthUp = 180, MinWidthUp = 64;
 
         private object _openedStep, _openedWorld;
+        private IReadOnlyList<string> _lines;
+        private string _text;
+        private IReadOnlyDictionary<string, Rect> _layout;
+        private int _layoutW, _layoutH;
 
         public SkillInfoWindow(WindowContext ctx) : base(ctx)
         {
@@ -44,8 +51,8 @@ namespace SpiritDepths.Runtime.UI
 
         private int _slot;
 
-        /// <summary>The panel lines of the open slot (closed or empty slot → null).</summary>
-        public IReadOnlyList<string> Lines => IsOpen ? HudTexts.MoveInfoLines(Ctx.World, Ctx.World.Hero, _slot) : null;
+        /// <summary>The panel lines of the open slot (closed or empty slot → null), made when it opened — the same list every frame.</summary>
+        public IReadOnlyList<string> Lines => IsOpen ? _lines : null;
 
         protected override bool CanOpen(object arg) =>
             base.CanOpen(arg) && arg is int slot && slot >= 1 && slot <= 3 && HudTexts.MoveId(Ctx.World.Hero, slot) != null;
@@ -55,9 +62,16 @@ namespace SpiritDepths.Runtime.UI
             _slot = (int)arg;
             _openedStep = Ctx.Session != null ? Ctx.Session.LastResult : null;
             _openedWorld = Ctx.World;
+            _lines = HudTexts.MoveInfoLines(Ctx.World, Ctx.World.Hero, _slot);
+            _text = _lines != null ? string.Join("\n", _lines) : null;
         }
 
-        protected override void OnClose() => _slot = 0;
+        protected override void OnClose()
+        {
+            _slot = 0;
+            _lines = null;
+            _text = null;
+        }
 
         protected override bool HandleWindowInput(InputFrame f)
         {
@@ -80,16 +94,24 @@ namespace SpiritDepths.Runtime.UI
             return f.LeftDown;   // the click is reported when the button goes up (IC-21d): hold it until then
         }
 
-        protected override bool AlwaysRebuild => true;
-
         protected override void Make(List<UiItem> items, int w, int h, bool enabled)
         {
             IReadOnlyList<string> lines = Lines;
             if (lines == null) return;
-            int u = UiZoom.U(w, h);
-            Rect slot = UiLayout.Hud(w, h)[UiNames.HudMove(_slot)];
-            items.Add(UiItems.Panel(UiNames.HudMoveInfo, PanelRect(lines, slot, w, h, Ctx.S.Ui != null ? Ctx.S.Ui.Font : null), string.Join("\n", lines),
-                UiStyles.Toast));
+            Rect slot = SlotRect(w, h);
+            items.Add(UiItems.Panel(UiNames.HudMoveInfo, PanelRect(lines, slot, w, h, Ctx.S.Ui != null ? Ctx.S.Ui.Font : null), _text, UiStyles.Toast));
+        }
+
+        /// <summary>The open slot's HUD rectangle; the HUD layout is made once per screen size.</summary>
+        private Rect SlotRect(int w, int h)
+        {
+            if (_layout == null || w != _layoutW || h != _layoutH)
+            {
+                _layout = UiLayout.Hud(w, h);
+                _layoutW = w;
+                _layoutH = h;
+            }
+            return _layout[UiNames.HudMove(_slot)];
         }
 
         /// <summary>

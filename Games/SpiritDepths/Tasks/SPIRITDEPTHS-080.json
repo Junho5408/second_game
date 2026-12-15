@@ -5,7 +5,7 @@
     "Completion report lists new public members for the next contract sync"
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "b33178bf77cc3a333a2f360b47fd8c5a45381ebb",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-067"
@@ -20,7 +20,7 @@
   "priority": "low",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-080",
   "title": "067 후속: 기술 정보 창과 HUD 창 버튼, HUD 프레임 할당 정리",
   "verification": [

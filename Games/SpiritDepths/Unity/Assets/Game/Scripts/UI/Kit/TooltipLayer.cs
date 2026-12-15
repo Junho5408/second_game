@@ -21,6 +21,8 @@ namespace SpiritDepths.Runtime.UI
     /// alpha changes while fading.</item>
     /// </list>
     /// The mouse is <c>AppServices.Frame.Mouse</c> (GUI pixels); (0, 0) counts as "no mouse" (test frames).
+    /// <para>No per-frame strings (review 067 W-8): the target is compared by name (an unnamed item by its rectangle and text) without
+    /// building a key, and <see cref="Shown"/> (<see cref="Plain"/>) is made only when the tooltip text changes.</para>
     /// </summary>
     public sealed class TooltipLayer : IUiLayer
     {
@@ -36,8 +38,11 @@ namespace SpiritDepths.Runtime.UI
         private int _builtW, _builtH;
 
         private readonly AppServices _s;
-        private object _target;
+        private bool _hasTarget;
+        private string _targetName;
+        private Rect _targetRect;
         private string _text;
+        private string _plainOf, _plain;
         private float _since;
         private bool _instant;
         private float _closedAt = -9f;
@@ -67,21 +72,26 @@ namespace SpiritDepths.Runtime.UI
             Vector2 mouse = _s.Frame.Mouse;
             UiItem hit = mouse == Vector2.zero ? null : TargetAt(into, mouse);
             string text = hit?.Tooltip;
-            object key = hit == null ? null : (object)(hit.Name ?? (hit.Rect.ToString() + "|" + text));
             float now = Now;
             if (string.IsNullOrEmpty(text))
             {
                 if (_wasShown) _closedAt = now;
                 _wasShown = false;
-                _target = null;
+                _hasTarget = false;
+                _targetName = null;
                 _text = null;
                 return;
             }
-            if (!Equals(key, _target) || !string.Equals(text, _text, System.StringComparison.Ordinal))
+            // the same target: the same name; an unnamed item: the same rectangle and text (no key string per frame — review 067 W-8)
+            bool sameTarget = _hasTarget && string.Equals(hit.Name, _targetName, System.StringComparison.Ordinal) &&
+                              (hit.Name != null || (hit.Rect == _targetRect && string.Equals(text, _text, System.StringComparison.Ordinal)));
+            if (!sameTarget || !string.Equals(text, _text, System.StringComparison.Ordinal))
             {
                 bool quick = _wasShown || now - _closedAt <= Reentry;
-                if (_wasShown && !Equals(key, _target)) _closedAt = now;
-                _target = key;
+                if (_wasShown && !sameTarget) _closedAt = now;
+                _hasTarget = true;
+                _targetName = hit.Name;
+                _targetRect = hit.Rect;
                 _text = text;
                 _since = now;
                 _instant = quick;
@@ -96,7 +106,12 @@ namespace SpiritDepths.Runtime.UI
                 alpha = Mathf.Clamp01((t - Delay) / Fade);
             }
             _wasShown = true;
-            Shown = Plain(text);
+            if (_plain == null || !string.Equals(text, _plainOf, System.StringComparison.Ordinal))
+            {
+                _plainOf = text;
+                _plain = Plain(text);   // only when the text changes (review 067 W-8)
+            }
+            Shown = _plain;
             Alpha = alpha;
             if (!string.Equals(text, _builtText, System.StringComparison.Ordinal) || hit.Rect != _builtAnchor || screenWidth != _builtW ||
                 screenHeight != _builtH)
@@ -106,7 +121,7 @@ namespace SpiritDepths.Runtime.UI
                 _builtW = screenWidth;
                 _builtH = screenHeight;
                 _built.Clear();
-                Make(_built, hit.Rect, text, screenWidth, screenHeight);
+                Make(_built, hit.Rect, text, _plain, screenWidth, screenHeight);
             }
             for (int i = 0; i < _built.Count; i++)
             {
@@ -149,7 +164,7 @@ namespace SpiritDepths.Runtime.UI
             return null;
         }
 
-        private void Make(List<UiItem> into, Rect anchor, string text, int w, int h)
+        private void Make(List<UiItem> into, Rect anchor, string text, string plain, int w, int h)
         {
             int u = UiZoom.U(w, h);
             int px = UiZoom.FontPx(UiFont.Small, u);
@@ -176,7 +191,7 @@ namespace SpiritDepths.Runtime.UI
             if (y < 2) y = Mathf.CeilToInt(anchor.yMax / u) + 2;
             x = Mathf.Clamp(x, 2, Mathf.Max(2, v.x - 2 - wUp));
             y = Mathf.Clamp(y, 2, Mathf.Max(2, v.y - 2 - hUp));
-            UiItem tip = UiItems.Panel(UiNames.Tooltip, new Rect(x * u, y * u, wUp * u, hUp * u), Plain(text), UiStyles.Toast);
+            UiItem tip = UiItems.Panel(UiNames.Tooltip, new Rect(x * u, y * u, wUp * u, hUp * u), plain, UiStyles.Toast);
             tip.TextColor = HudLayer.Transparent;   // the runs below draw the text
             tip.ClickThrough = true;
             into.Add(tip);

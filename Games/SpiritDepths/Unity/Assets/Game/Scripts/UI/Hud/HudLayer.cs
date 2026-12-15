@@ -64,6 +64,7 @@ namespace SpiritDepths.Runtime.UI
         {
             _s = services;
             _flow = flow;
+            MakeNames();
             Tags = new HudTags(this);
             if (_s.Player != null)
             {
@@ -101,7 +102,16 @@ namespace SpiritDepths.Runtime.UI
             }
             UiItems.AddAllFaded(into, _items, _s.HudAlpha);
             _dyn.Clear();
-            MakeDynamic(session, screenWidth, screenHeight);
+            _pooled = 0;   // the dynamic items of the last frame are handed out again (review 067 W-8)
+            _pooling = true;
+            try
+            {
+                MakeDynamic(session, screenWidth, screenHeight);
+            }
+            finally
+            {
+                _pooling = false;
+            }
             UiItems.AddAllFaded(into, _dyn, _s.HudAlpha);
         }
 
@@ -126,10 +136,15 @@ namespace SpiritDepths.Runtime.UI
             return _s.Router.SubmitRaw(RawInput.OfAction(action));
         }
 
-        /// <summary>A HUD window button (bag, menu, log, party portrait): the router's window path (review 057 R-4r — 3a–3d, then 3f).</summary>
+        /// <summary>
+        /// A HUD window button (bag, menu, log, party portrait): the router's window path (review 057 R-4r — 3a–3d, then 3f). Like the
+        /// command buttons it closes the skill info panel first (review 067 W-7): the non-modal panel (order 360) would otherwise stay
+        /// above the new window, cover it (its buttons disabled) and take its first Esc.
+        /// </summary>
         private void Open(WindowId id)
         {
             if (_s.Windows == null || _s.Windows.AnyModalOpen || !_s.Windows.IsRegistered(id)) return;
+            CloseInfo();
             if (_s.Router != null) _s.Router.RequestWindow(id);
             else _s.Windows.Open(id);
         }
@@ -141,8 +156,6 @@ namespace SpiritDepths.Runtime.UI
         }
 
         internal bool ModalOpen => _s.Windows != null && _s.Windows.AnyModalOpen;
-
-        private KeyMap Keys => _s.Keys ?? KeyMap.Default();
 
         // ------------------------------------------------------------------ static items
 
@@ -407,7 +420,7 @@ namespace SpiritDepths.Runtime.UI
         internal UiItem Number(string name, float x, float y, string text, Color32 colour, int cell, int u)
         {
             Vector2Int sz = PixelTextCache.SizeUp(text, cell);
-            UiItem it = UiItems.Icon(name, new Rect(x, y, sz.x * u, sz.y * u), null);
+            UiItem it = NewIcon(name, new Rect(x, y, sz.x * u, sz.y * u), null);
             it.Sprite = _s.PixelText.Get(text, colour, cell);
             it.Text = text;   // data only (Icons draw no text) — tests read the number
             it.ClickThrough = true;
@@ -417,8 +430,8 @@ namespace SpiritDepths.Runtime.UI
         /// <summary>A solid colour rectangle (Icon of a ColorSprites swatch).</summary>
         internal UiItem SolidRect(string name, Rect r, Color32 c)
         {
-            UiItem it = UiItems.Icon(name, r, null);
-            it.Sprite = _s.Swatches.Solid(c);
+            UiItem it = NewIcon(name, r, null);
+            it.Sprite = Solid(c);
             it.ClickThrough = true;
             return it;
         }
@@ -427,7 +440,7 @@ namespace SpiritDepths.Runtime.UI
         /// solid square in <paramref name="fallback"/>.</summary>
         internal UiItem IconOr(string name, Rect r, string key, Color32 fallback, char letter = '\0')
         {
-            UiItem it = UiItems.Icon(name, r, null);
+            UiItem it = NewIcon(name, r, null);
             it.ClickThrough = true;
             if (key != null && _s.Sprites != null && _s.Sprites.Has(key))
             {
@@ -437,13 +450,14 @@ namespace SpiritDepths.Runtime.UI
             if (letter != '\0')
             {
                 int cell = r.width >= 16 * Mathf.Max(1, UiZoom.U(_s.Ui.ScreenSize.x, _s.Ui.ScreenSize.y)) ? 2 : 1;
-                it.Sprite = _s.PixelText.Get(letter.ToString(), fallback, cell);
-                Vector2Int sz = PixelTextCache.SizeUp(letter.ToString(), cell);
+                string text = Letter(letter);
+                it.Sprite = _s.PixelText.Get(text, fallback, cell);
+                Vector2Int sz = PixelTextCache.SizeUp(text, cell);
                 int u = UiZoom.U(_s.Ui.ScreenSize.x, _s.Ui.ScreenSize.y);
                 it.Rect = new Rect(r.x + Mathf.Floor((r.width / u - sz.x) / 2f) * u, r.y + Mathf.Floor((r.height / u - sz.y) / 2f) * u, sz.x * u, sz.y * u);
                 return it;
             }
-            it.Sprite = _s.Swatches.Solid(fallback);
+            it.Sprite = Solid(fallback);
             int k = UiZoom.U(_s.Ui.ScreenSize.x, _s.Ui.ScreenSize.y);
             it.Rect = new Rect(r.x + 2 * k, r.y + 2 * k, Mathf.Max(k, r.width - 4 * k), Mathf.Max(k, r.height - 4 * k));
             return it;
@@ -507,7 +521,12 @@ namespace SpiritDepths.Runtime.UI
                 }
                 int party = world.PartyOrder.Count * 1000 + (world.Party.FocusId ?? -1);
                 int hpSum = 0;
-                foreach (Creature c in world.PartyOrder) hpSum = hpSum * 31 + c.Hp * 7 + c.Level + (c.KnotId != null ? c.KnotId.GetHashCode() : 0);
+                IReadOnlyList<Creature> order = world.PartyOrder;
+                for (int i = 0; i < order.Count; i++)   // no boxed enumerator per frame (review 067 W-8)
+                {
+                    Creature c = order[i];
+                    hpSum = hpSum * 31 + c.Hp * 7 + c.Level + (c.KnotId != null ? c.KnotId.GetHashCode() : 0);
+                }
                 return new Key(world, s.LastResult, keys, notice, w, h, world.Now.Quarters, world.Light, hero != null ? hero.Hp : -1,
                     hero != null ? hero.Level * 100000 + hero.Exp : -1, world.Log.Lines.Count, party, (int)world.Party.Mode, win, hpSum, modal);
             }

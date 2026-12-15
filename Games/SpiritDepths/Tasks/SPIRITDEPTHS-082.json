@@ -1,0 +1,31 @@
+{
+  "acceptance_criteria": [
+    "080 W-1: a PlayMode test where the set of dynamic HUD items changes between frames (e.g. BusyRoom, heal the hero with Testing.SetHp so the low-HP cover drops, or let the level-up flash end), then refresh. Assert the danger/attack/loot tag buttons have ClickThrough false, Sprite null and Alpha 1, and Ui.Click(UiNames.HudTagDanger) is accepted. Removing the ResetItem call in HudLayer.NewItem makes this test fail (verify by temporary mutation).",
+    "080 W-2: a PlayMode test: the hero stands on a pile whose top item is an unidentified dew and drinks the same kind from the bag (one step identifies it); after refresh the loot tag icon key equals ItemIcons.Key(world,item) and its tooltip shows Texts.ItemName(world,item) for the identified item. Removing the step check in HudTags LootPicture/Tip makes it fail (verify by temporary mutation).",
+    "080 W-4: the ResetItem reflection guard also covers non-public instance fields, and asserts UiItem has no writable instance properties (or checks them).",
+    "080 W-5: the always-true AreSame(danger.OnClick, ...) assertion in HudFollowUpTests captures the delegate before the loop (so it can fail) or is removed.",
+    "Every test sets Ui.ScreenSize explicitly, uses only W-03 allowlisted asserts, and ends step-playing tests with the fingerprint check."
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-080"
+  ],
+  "description": "Test follow-up of the 080 review (Reports/review/SPIRITDEPTHS-080.md W-1, W-2, W-4, W-5). Tests only; production code unchanged unless a test reveals a real bug (then report it, do not fix outside scope).",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Windows/"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-082",
+  "title": "080 리뷰 후속: HUD 풀 재사용·전리품 캐시 갱신 테스트",
+  "verification": [
+    "review",
+    "unity-compile",
+    "unity-playmode"
+  ]
+}

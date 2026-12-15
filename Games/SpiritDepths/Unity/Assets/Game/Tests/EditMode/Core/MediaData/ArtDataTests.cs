@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using SpiritDepths.Core.Content;
+using SpiritDepths.Core.Json;
 using SpiritDepths.Core.Media;
 using SpiritDepths.Tests.Support;
 using static SpiritDepths.Tests.MediaData.MediaDataFiles;
@@ -131,6 +132,224 @@ namespace SpiritDepths.Tests.MediaData
         }
 
         private static int ArtFrames(string id) => Art.TryGet(id, out PixelSprite s) ? s.Frames.Count : 0;
+
+        /// <summary>
+        /// P-43 AC-04 / 069 review W-1 (079): the shipped art has both whole DS-33 region sets, modelled on
+        /// <see cref="P17_AC01_TheCreatureClipSetIsComplete"/> — the set rule (AD-76) alone accepts an all-absent set, so this pins that 069
+        /// filled them (dropping a region set fails here, see <see cref="P43_AC04_DroppingARegionSetFailsTheCompletenessCheck"/>).
+        /// Checks (<see cref="RegionSetProblems"/>): MissingInSet is empty for every region_* set, the per-kind counts of DS-31/DS-33, every
+        /// eave 16×6 and no transparent pixel in an eave's rows 0-2 (P-43 AC-02: the eave hides the feet — 069 review R-1).
+        /// </summary>
+        [Test]
+        public void P43_AC04_TheRegionSetsAreComplete()
+        {
+            List<string> problems = RegionSetProblems(Art);
+            Assert.IsEmpty(problems, string.Join("\n", problems));
+        }
+
+        /// <summary>
+        /// The completeness check itself (079): the shipped tiles.json without every id of the "region_kiln" set still passes
+        /// <see cref="MediaValidator.Validate"/> (all-absent is a valid set), but <see cref="RegionSetProblems"/> reports the kiln set.
+        /// </summary>
+        [Test]
+        public void P43_AC04_DroppingARegionSetFailsTheCompletenessCheck()
+        {
+            MediaSet kiln = null;
+            foreach (MediaSet set in MediaValidator.Sets(Db))
+            {
+                if (set.Name == "region_kiln") kiln = set;
+            }
+            Assert.IsNotNull(kiln, "the DS-33 region_kiln set");
+            var drop = new HashSet<string>(kiln.Ids, StringComparer.Ordinal);
+            PixelArtLibrary without = LoadArt(name => name == "tiles" ? WithoutSprites(ReadArt("tiles"), drop) : TestContent.ReadArt(name));
+            Assert.IsFalse(without.TryGet("tile_kiln_top_0", out _), "premise: the kiln pieces are gone");
+            Assert.IsTrue(without.TryGet("tile_kiln_wall", out _), "premise: the DS-31 kiln tiles stay");
+            IReadOnlyList<string> errors = MediaValidator.Validate(without, Audio, Db);
+            Assert.IsEmpty(errors, "premise: an all-absent set passes the set rule — " + string.Join("\n", errors));
+            List<string> problems = RegionSetProblems(without);
+            Assert.IsNotEmpty(problems);
+            StringAssert.StartsWith("region_kiln: missing ", problems[0]);
+            foreach (string p in problems) Assert.IsFalse(p.StartsWith("region_moss", StringComparison.Ordinal), "the moss set is whole: " + p);
+        }
+
+        /// <summary>DS-31 + DS-33 pieces of one region palette by kind (the DS-33 "묶음" rows, DS-31 tiles one per name), literal counts.</summary>
+        private static readonly KeyValuePair<string, int>[] RegionKinds =
+        {
+            new KeyValuePair<string, int>("floor variant", 3),        // floor_0, floor_1 (DS-31) + floor_2
+            new KeyValuePair<string, int>("floor decoration", 4),     // floor_deco_0..3
+            new KeyValuePair<string, int>("spring stone", 1),
+            new KeyValuePair<string, int>("face", 5),                 // P-43 AC-04
+            new KeyValuePair<string, int>("top", 17),                 // P-43 AC-04: top_0..15 + top_0_alt
+            new KeyValuePair<string, int>("eave", 4),                 // P-43 AC-04 (16×6)
+            new KeyValuePair<string, int>("door piece", 7),           // P-43 AC-04: front / side × closed, half, open + lintel
+            new KeyValuePair<string, int>("wall decoration", 2),
+            new KeyValuePair<string, int>("tall grass", 2),           // grass_tall (DS-31) + grass_tall_1
+            new KeyValuePair<string, int>("short grass", 2),          // grass_short (DS-31) + grass_short_1
+            new KeyValuePair<string, int>("front leaves", 2),         // grass_front_0, grass_front_1
+            new KeyValuePair<string, int>("shore", 16),               // shore_0..15
+            new KeyValuePair<string, int>("DS-31 tile", 9),           // wall, door_closed, door_open, water, stairs_up/down, spring, spring_dry, ash
+        };
+
+        /// <summary>The kind of a region tile name (the id without <c>tile_&lt;palette&gt;_</c>); null = not a region tile.</summary>
+        private static string RegionKind(string name)
+        {
+            if (name.StartsWith("floor_deco_", StringComparison.Ordinal)) return "floor decoration";
+            if (name.StartsWith("floor_", StringComparison.Ordinal)) return "floor variant";
+            if (name == "spring_stone") return "spring stone";
+            if (name.StartsWith("face_", StringComparison.Ordinal)) return "face";
+            if (name.StartsWith("top_", StringComparison.Ordinal)) return "top";
+            if (name.StartsWith("eave_", StringComparison.Ordinal)) return "eave";
+            if (name.StartsWith("door_front_", StringComparison.Ordinal) || name.StartsWith("door_side_", StringComparison.Ordinal) ||
+                name == "door_lintel") return "door piece";
+            if (name.StartsWith("wall_deco_", StringComparison.Ordinal)) return "wall decoration";
+            if (name.StartsWith("grass_tall", StringComparison.Ordinal)) return "tall grass";
+            if (name.StartsWith("grass_short", StringComparison.Ordinal)) return "short grass";
+            if (name.StartsWith("grass_front_", StringComparison.Ordinal)) return "front leaves";
+            if (name.StartsWith("shore_", StringComparison.Ordinal)) return "shore";
+            switch (name)
+            {
+                case "wall":
+                case "door_closed":
+                case "door_open":
+                case "water":
+                case "stairs_up":
+                case "stairs_down":
+                case "spring":
+                case "spring_dry":
+                case "ash": return "DS-31 tile";
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Every way <paramref name="art"/> falls short of whole region sets (empty = complete): the content has the two region
+        /// palettes (moss, kiln) and so the sets "region_moss" and "region_kiln" of 63 ids; MissingInSet is empty for each; per palette
+        /// the present tile_&lt;palette&gt;_* sprites have the literal per-kind counts of <see cref="RegionKinds"/> (74 in all) plus one
+        /// 32×32 water sheet and one 192×108 illustration; every eave is 16×6 with no transparent pixel in rows 0-2 (any frame).
+        /// </summary>
+        private static List<string> RegionSetProblems(PixelArtLibrary art)
+        {
+            var problems = new List<string>();
+            var regionSets = new List<MediaSet>();
+            foreach (MediaSet set in MediaValidator.Sets(Db))
+            {
+                if (set.Name.StartsWith(MediaValidator.RegionSetPrefix, StringComparison.Ordinal)) regionSets.Add(set);
+            }
+            var names = new List<string>();
+            foreach (MediaSet set in regionSets) names.Add(set.Name);
+            if (string.Join(",", names) != "region_moss,region_kiln") problems.Add("region sets are [" + string.Join(", ", names) + "], expected [region_moss, region_kiln]");
+            foreach (MediaSet set in regionSets)
+            {
+                if (set.Ids.Count != 63) problems.Add(set.Name + ": " + I(set.Ids.Count) + " ids, expected 63 (61 pieces, water sheet, illustration)");
+                IReadOnlyList<string> missing = MediaValidator.MissingInSet(art, set);
+                if (missing.Count > 0) problems.Add(set.Name + ": missing " + I(missing.Count) + " — " + string.Join(", ", missing));
+            }
+            var regionOf = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (RegionDef r in Db.Regions)
+            {
+                if (r.PaletteId != null && !regionOf.ContainsKey(r.PaletteId)) regionOf.Add(r.PaletteId, r.Id);
+            }
+            foreach (KeyValuePair<string, string> pr in regionOf)
+            {
+                string palette = pr.Key, prefix = "tile_" + palette + "_";
+                var count = new Dictionary<string, int>(StringComparer.Ordinal);
+                int total = 0;
+                foreach (string id in art.Ids)
+                {
+                    if (!id.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                    total++;
+                    string name = id.Substring(prefix.Length), kind = RegionKind(name);
+                    if (kind == null)
+                    {
+                        problems.Add(palette + ": " + id + " is no DS-31/DS-33 region tile");
+                        continue;
+                    }
+                    count.TryGetValue(kind, out int n);
+                    count[kind] = n + 1;
+                    if (kind == "eave") EaveProblems(art, id, problems);
+                }
+                foreach (KeyValuePair<string, int> k in RegionKinds)
+                {
+                    count.TryGetValue(k.Key, out int n);
+                    if (n != k.Value) problems.Add(palette + ": " + I(n) + " " + k.Key + " tiles, expected " + I(k.Value));
+                }
+                if (total != 74) problems.Add(palette + ": " + I(total) + " tile_" + palette + "_* sprites, expected 74 (13 DS-31 + 61 DS-33)");
+                if (!art.TryGet(SpriteKeys.WaterSheet(palette), out PixelSprite water) || water.Width != 32 || water.Height != 32)
+                    problems.Add(palette + ": no 32x32 water sheet " + SpriteKeys.WaterSheet(palette));
+                if (!art.TryGet(SpriteKeys.RegionIllust(pr.Value), out PixelSprite illust) || illust.Width != 192 || illust.Height != 108)
+                    problems.Add(palette + ": no 192x108 illustration " + SpriteKeys.RegionIllust(pr.Value));
+            }
+            return problems;
+        }
+
+        /// <summary>P-43: an eave is 16×6 and its rows 0-2 (the creature's feet rows it covers) have no transparent pixel in any frame.</summary>
+        private static void EaveProblems(PixelArtLibrary art, string id, List<string> problems)
+        {
+            art.TryGet(id, out PixelSprite s);
+            if (s.Width != 16 || s.Height != 6)
+            {
+                problems.Add(id + " is " + I(s.Width) + "x" + I(s.Height) + ", expected 16x6");
+                return;
+            }
+            for (int f = 0; f < s.Frames.Count; f++)
+            {
+                uint[] px = art.Render(s, f);
+                for (int i = 0; i < 3 * 16; i++)
+                {
+                    if ((px[i] & 0xFFu) != 0u) continue;
+                    problems.Add(id + " frame " + I(f) + ": transparent pixel at row " + I(i / 16) + ", column " + I(i % 16) + " (rows 0-2 must be opaque)");
+                    break;
+                }
+            }
+        }
+
+        /// <summary>An art file's text without the sprites whose id is in <paramref name="drop"/> (the other members unchanged).</summary>
+        private static string WithoutSprites(string json, HashSet<string> drop)
+        {
+            JsonValue root = JsonReader.Parse(json);
+            var members = new List<KeyValuePair<string, JsonValue>>();
+            foreach (KeyValuePair<string, JsonValue> m in root.Members)
+            {
+                if (m.Key != "sprites")
+                {
+                    members.Add(m);
+                    continue;
+                }
+                var kept = new List<JsonValue>();
+                foreach (JsonValue s in m.Value.Items)
+                {
+                    if (!drop.Contains(s["id"].AsString)) kept.Add(s);
+                }
+                members.Add(new KeyValuePair<string, JsonValue>(m.Key, JsonValue.MakeArray(kept)));
+            }
+            return JsonWriter.Write(JsonValue.MakeObject(members));
+        }
+
+        /// <summary>
+        /// P-40 AC-01 (079): no shipped floor, grass, water, stairs, spring, dry spring, ash or door tile of either region
+        /// (<see cref="MediaValidator.BakedEdgeTileNames"/>) has a baked edge — checked here with <see cref="Autotile.HasBakedEdge"/>
+        /// directly, every frame, both edges; the validator rule reports the same through <see cref="DS31_MediaValidatorReportsNoErrors"/>.
+        /// </summary>
+        [Test]
+        public void P40_AC01_ShippedWalkableTilesHaveNoBakedEdge()
+        {
+            int checkedTiles = 0;
+            foreach (string palette in new[] { "moss", "kiln" })
+            {
+                foreach (string name in MediaValidator.BakedEdgeTileNames)
+                {
+                    PixelSprite s = Sprite(SpriteKeys.Tile(palette, name));
+                    for (int f = 0; f < s.Frames.Count; f++)
+                    {
+                        uint[] px = Art.Render(s, f);
+                        Assert.IsFalse(Autotile.HasBakedEdge(px, s.Width, s.Height, true), s.Id + " frame " + I(f) + ": baked right column");
+                        Assert.IsFalse(Autotile.HasBakedEdge(px, s.Width, s.Height, false), s.Id + " frame " + I(f) + ": baked bottom row");
+                    }
+                    checkedTiles++;
+                }
+            }
+            Assert.AreEqual(52, checkedTiles, "26 P-40 tiles × 2 regions");
+        }
 
         /// <summary>The stray-id check itself: a sprite id outside DS-31 and every DS-33 set is reported; set ids are not.</summary>
         [Test]

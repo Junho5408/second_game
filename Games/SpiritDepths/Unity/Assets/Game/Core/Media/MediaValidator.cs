@@ -80,6 +80,7 @@ namespace SpiritDepths.Core.Media
                     if (set.Name != CreatureClipsSet) CheckSetShapes(art, set, errors);
                 }
                 CheckRegionPairs(art, content, errors);
+                CheckBakedEdges(art, content, errors);
             }
             if (audio == null) errors.Add("audio: library missing");
             else
@@ -432,6 +433,53 @@ namespace SpiritDepths.Core.Media
                         if (art.TryGet(pair.Key, out PixelSprite a) && art.TryGet(pair.Value, out PixelSprite b) && Isomorphic(a, b))
                             errors.Add(RegionSetPrefix + complete[i] + "/" + RegionSetPrefix + complete[j] + ": " + pair.Key + " and " + pair.Value +
                                        " differ only by a palette swap (P-45)");
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// P-40 AC-01 (079): the region tile names (without <c>tile_&lt;palette&gt;_</c>) of the walkable terrain kinds P-40 lists — floor,
+        /// grass, water, stairs, spring, dry spring, ash and door — whose picture must not have a baked grid line: the DS-31 tiles
+        /// <c>floor_0</c>, <c>floor_1</c>, <c>door_closed</c>, <c>door_open</c>, <c>grass_tall</c>, <c>grass_short</c>, <c>water</c>,
+        /// <c>stairs_up</c>, <c>stairs_down</c>, <c>spring</c>, <c>spring_dry</c>, <c>ash</c> (every DS-31 tile but <c>wall</c>) and the
+        /// DS-33 pieces of the same kinds <c>floor_2</c>, <c>floor_deco_0..3</c>, <c>spring_stone</c> (the floor around a spring),
+        /// <c>grass_tall_1</c>, <c>grass_short_1</c> and the six front / side door pieces. Not covered (P-40 does not list them): the wall
+        /// pieces (<c>wall</c>, faces, tops, eaves, wall decorations, the door lintel), the overlays <c>grass_front_*</c> and
+        /// <c>shore_*</c>, trap tiles, water sheets and illustrations (<c>illust_*</c> — a card picture's vignette is no grid line).
+        /// </summary>
+        public static readonly IReadOnlyList<string> BakedEdgeTileNames = Array.AsReadOnly(new[]
+        {
+            "floor_0", "floor_1", "door_closed", "door_open", "grass_tall", "grass_short", "water",
+            "stairs_up", "stairs_down", "spring", "spring_dry", "ash",
+            "floor_2", "floor_deco_0", "floor_deco_1", "floor_deco_2", "floor_deco_3", "spring_stone",
+            "grass_tall_1", "grass_short_1",
+            "door_front_closed", "door_front_half", "door_front_open", "door_side_closed", "door_side_half", "door_side_open",
+        });
+
+        /// <summary>
+        /// P-40 AC-01 (079): for every region palette (definition order) and every <see cref="BakedEdgeTileNames"/> name whose tile is
+        /// present, one error when any frame has a baked edge — its right column or bottom row is one opaque colour that is the darkest
+        /// colour of the picture. The test is <see cref="Autotile.HasBakedEdge"/> itself (called here, not a copy), on the frame as
+        /// <see cref="PixelArtLibrary.Render"/> draws it. Absent tiles are the required-list rule's business.
+        /// </summary>
+        private static void CheckBakedEdges(PixelArtLibrary art, ContentDb content, List<string> errors)
+        {
+            foreach (KeyValuePair<string, string> pr in RegionPalettes(content))
+            {
+                foreach (string name in BakedEdgeTileNames)
+                {
+                    string id = SpriteKeys.Tile(pr.Key, name);
+                    if (!art.TryGet(id, out PixelSprite s)) continue;
+                    for (int f = 0; f < s.Frames.Count; f++)
+                    {
+                        uint[] px = art.Render(s, f);
+                        bool right = Autotile.HasBakedEdge(px, s.Width, s.Height, true);
+                        bool bottom = Autotile.HasBakedEdge(px, s.Width, s.Height, false);
+                        if (!right && !bottom) continue;
+                        string where = right && bottom ? "right column and bottom row" : right ? "right column" : "bottom row";
+                        errors.Add("art: " + id + " frame " + Num(f) + " has a baked edge line (" + where + " in the darkest colour, P-40)");
+                        break;
                     }
                 }
             }

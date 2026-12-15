@@ -21,7 +21,7 @@
   "priority": "low",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-079",
   "title": "066 후속: P-40 AC-01 타일 굳은 가장자리 데이터 검사(MediaValidator 규칙)",
   "verification": [

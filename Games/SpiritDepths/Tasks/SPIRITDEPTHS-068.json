@@ -29,11 +29,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Systems/",
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Info/BossBarLayer.cs"
   ],
-  "notes": [],
+  "notes": [
+    "Out-of-scope Windows tests (MenuTests x8, KeyBindWindowTests.F027_AC27) click btn-starter-x and expect a run; they need the 출발 click — patch in the completion report."
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-068",
   "title": "연출 WP6b: 움직이는 타이틀·2단계 정령 선택·휠 줌/드래그 둘러보기",
   "verification": [

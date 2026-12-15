@@ -5,7 +5,7 @@
     "No SPD-derived art"
   ],
   "agent": "content-designer",
-  "base_commit": null,
+  "base_commit": "56894c1e8d279213996409ba17fe716f22491202",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-066",
@@ -16,11 +16,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Art/Resources/Art/tiles.json",
     "Games/SpiritDepths/Unity/Assets/Game/Art/README.md"
   ],
-  "notes": [],
+  "notes": [
+    "tiles.json: 156 sprites (2 x (13 DS-31 + 63 region set) + 4 traps), region_moss/region_kiln complete, no isomorphic pairs, no baked edges; verify_core 3592/3592 pass. PlayMode premise notes in completion report."
+  ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-069",
   "title": "아트 콘텐츠 C: 지역 타일셋(솟은 벽·문·물가·장식)·지역 일러스트",
   "verification": [

@@ -293,6 +293,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             rig.S.Ui.Click("btn-new-run");
             AppRig.Settle(rig.App);
             Assert.IsTrue(rig.S.Ui.Click("btn-starter-0"));
+            Assert.IsTrue(rig.S.Ui.Click(StarterScreen.GoName), "068: 출발 (P-64 two-step select)");
             Assert.IsTrue(rig.Director.CardActive);
             Assert.IsNull(rig.S.Sound.CachedClip(rig.Music.TracksOf("bgm_moss")[0]), "premise: the region music is not made yet");
             rig.RunUntil(() => rig.S.Sound.PrewarmStalled, 100);   // the black frame prewarmed it

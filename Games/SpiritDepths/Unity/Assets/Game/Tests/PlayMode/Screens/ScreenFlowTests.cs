@@ -92,6 +92,8 @@ namespace SpiritDepths.Tests.PlayMode.Screens
 
         // ------------------------------------------------------------------ starter selection (F-001)
 
+        /// <summary>F-001 "이름·속성·능력치·첫 기술" on the P-64 screen (068): three pick buttons; the info panel shows the selected
+        /// starter — selected with 1 / 2 / 3 here. Lv 1 values from FEATURE_SPECS "자주 쓰는 값".</summary>
         [Test]
         public void F001_NewRunOpensTheStarterSelectionWithTheThreeStarters()
         {
@@ -100,23 +102,23 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.IsTrue(Click(app, "btn-new-run"));
             Assert.IsNotNull(Find(app, "screen-starter"));
             Assert.IsNull(Find(app, "screen-title"));
-            Assert.AreEqual("불씨톨", Find(app, "starter-name-0").Text);
-            Assert.AreEqual("퐁당이", Find(app, "starter-name-1").Text);
-            Assert.AreEqual("서리토", Find(app, "starter-name-2").Text);
+            for (int i = 0; i < 3; i++) Assert.IsNotNull(Find(app, "btn-starter-" + i));
             Assert.IsNull(Find(app, "btn-starter-3"));
-            // F-001 "이름·속성·능력치·첫 기술"; Lv 1 values from FEATURE_SPECS "자주 쓰는 값".
-            string fire = Find(app, "starter-info-0").Text;
-            StringAssert.Contains("속성: 불", fire);
-            StringAssert.Contains("HP 24 · 공격 7 · 방어 5 · 민첩 6", fire);
-            StringAssert.Contains(db.Move("spark_flick").Name, fire);
-            string water = Find(app, "starter-info-1").Text;
-            StringAssert.Contains("속성: 물", water);
-            StringAssert.Contains("HP 23 · 공격 6 · 방어 5 · 민첩 5", water);
-            StringAssert.Contains(db.Move("splash_shot").Name, water);
-            string ice = Find(app, "starter-info-2").Text;
-            StringAssert.Contains("속성: 얼음", ice);
-            StringAssert.Contains("HP 25 · 공격 5 · 방어 5 · 민첩 4", ice);
-            StringAssert.Contains(db.Move("frost_flick").Name, ice);
+            Assert.AreEqual("불씨톨", Find(app, "btn-starter-0").Tooltip);
+            Assert.AreEqual("퐁당이", Find(app, "btn-starter-1").Tooltip);
+            Assert.AreEqual("서리토", Find(app, "btn-starter-2").Tooltip);
+            AssertInfo(app, GameKey.Alpha1, "불씨톨", "불", new[] { "HP 24", "ATK 7", "DEF 5", "AGI 6" }, db.Move("spark_flick").Name);
+            AssertInfo(app, GameKey.Alpha2, "퐁당이", "물", new[] { "HP 23", "ATK 6", "DEF 5", "AGI 5" }, db.Move("splash_shot").Name);
+            AssertInfo(app, GameKey.Alpha3, "서리토", "얼음", new[] { "HP 25", "ATK 5", "DEF 5", "AGI 4" }, db.Move("frost_flick").Name);
+        }
+
+        private static void AssertInfo(GameApp app, GameKey key, string name, string element, string[] stats, string move)
+        {
+            app.ProcessFrame(InputFrame.Key(key), 0f);
+            Assert.AreEqual(name, Find(app, StarterScreen.InfoNameLabel).Text);
+            Assert.AreEqual(element, Find(app, StarterScreen.ElementIconName).Tooltip);
+            for (int i = 0; i < stats.Length; i++) Assert.AreEqual(stats[i], Find(app, StarterScreen.StatName + i).Text);
+            StringAssert.Contains(move, Find(app, StarterScreen.MoveName).Text);
         }
 
         [Test]
@@ -125,7 +127,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             var store = new MemorySaveStore();
             GameApp app = AppRig.Boot(store);
             Click(app, "btn-new-run");
-            Assert.IsTrue(Click(app, "btn-starter-1"));
+            Assert.IsTrue(AppRig.PickAndDepart(app, 1), "068: pick, then 출발");
             GameSession s = app.Services.Host.Session;
             Assert.IsNotNull(s, "NewRun");
             Assert.AreEqual("puddlit", s.World.Run.StarterId);
@@ -296,7 +298,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             var played = new List<StepResult>();
             app.Services.StepPlayed += played.Add;
             Click(app, "btn-new-run");
-            Assert.IsTrue(Click(app, "btn-starter-0"));
+            Assert.IsTrue(AppRig.PickAndDepart(app, 0), "068: pick, then 출발");
             app.Services.Player.FinishAll();
             app.ProcessFrame(InputFrame.Empty, 0f);
             Assert.AreEqual(1, played.Count, "the NewRun step was played (StepPlayed, sounds, guide events)");
@@ -342,7 +344,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.IsNotNull(Find(app, "btn-continue"));
 
             Click(app, "btn-new-run");
-            Assert.IsTrue(Click(app, "btn-starter-0"));
+            Assert.IsTrue(AppRig.PickAndDepart(app, 0), "068: pick, then 출발");
             UiItem modal = Find(app, "modal-new-run");
             Assert.IsNotNull(modal, "confirm first (F-019 AC-06)");
             StringAssert.Contains("포기", modal.Text);
@@ -357,7 +359,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.IsTrue(store.HasRun, "cancel keeps the save");
             Assert.AreEqual(0, fake.Abandons);
 
-            Click(app, "btn-starter-1");
+            AppRig.PickAndDepart(app, 1);
             fake.SaveNewRuns = false;   // so the deletion is visible: the new run's own arrival save is not written
             Assert.IsTrue(Click(app, "btn-new-run-ok"));
             Assert.IsFalse(store.HasRun, "confirm deletes the save (확인 시 저장 삭제)");
@@ -371,7 +373,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
         {
             GameApp app = AppRig.Boot();
             Click(app, "btn-new-run");
-            Click(app, "btn-starter-2");
+            AppRig.PickAndDepart(app, 2);
             Assert.IsNull(Find(app, "modal-new-run"));
             Assert.AreEqual("frostbun", app.Services.Host.Session.World.Run.StarterId);
         }
@@ -489,14 +491,14 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             var store = new MemorySaveStore();
             GameApp app = AppRig.Boot(store);
             Click(app, "btn-new-run");
-            Click(app, "btn-starter-0");
+            AppRig.PickAndDepart(app, 0);
             app.Services.Screens.ShowTitle();
             AppRig.Settle(app);
             app.Services.Ui.Refresh();
             Assert.AreEqual(SaveSlotStatus.Resumable, app.Services.Host.SaveStatus);
             Assert.IsFalse(((ScreenFlow)app.Services.Screens).ContinueFailed);
             Assert.IsTrue(Click(app, "btn-new-run"));
-            Assert.IsTrue(Click(app, "btn-starter-2"));
+            Assert.IsTrue(AppRig.PickAndDepart(app, 2), "068: pick, then 출발");
             Assert.IsNotNull(Find(app, "modal-new-run"), "the confirm first (AD-45 ①)");
             Assert.IsNull(app.Services.Host.Session);
         }

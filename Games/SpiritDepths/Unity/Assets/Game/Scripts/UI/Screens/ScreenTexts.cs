@@ -19,6 +19,59 @@ namespace SpiritDepths.Runtime.UI
         public const string GameTitle = "스피릿 뎁스";
         public const string GameSubtitle = "꺼져 가는 빛샘을 되살리러";
         public const string None = "없음";
+
+        /// <summary>068 (CONTENT §16.1, F-029 1): the title's one-line tips, number 1 first; key names through <c>KeyMap.Format</c>.</summary>
+        public static readonly IReadOnlyList<string> Tips = Array.AsReadOnly(new[]
+        {
+            "방향키를 누르고 있으면 계속 걸어요.",
+            "방향키 두 개를 함께 누르면 대각선으로 가요.",
+            "멀리 있는 적을 클릭하면 다가가서 공격해요.",
+            "{키:쉬기} 키로 쉬어요. 잠든 적만 보일 때도 쉴 수 있어요.",
+            "오른쪽 클릭으로 무엇이든 살펴볼 수 있어요.",
+            "계단을 클릭하면 걸어가서 바로 내려가요.",
+        });
+
+        /// <summary>068 (F-029 1): the index (0-based) of the first tip for a profile with <paramref name="totalRuns"/> runs —
+        /// (total mod 6) + 1 in the spec's 1-based numbering. Negative → 0.</summary>
+        public static int FirstTipIndex(int totalRuns) => totalRuns <= 0 ? 0 : totalRuns % Tips.Count;
+
+        /// <summary>068 (CONTENT §16.2): the starter screen's role line; an id without one → "".</summary>
+        public static string StarterRole(string speciesId)
+        {
+            switch (speciesId)
+            {
+                case "sparknut": return "힘껏 치는 공격형";
+                case "puddlit": return "고루 잘하는 회복형";
+                case "frostbun": return "단단히 버티는 묶기형";
+                default: return "";
+            }
+        }
+
+        /// <summary>068 (CONTENT §16.2): the starter screen's two intro lines (<paramref name="line"/> 0 or 1); none → "".</summary>
+        public static string StarterIntro(string speciesId, int line)
+        {
+            switch (speciesId)
+            {
+                case "sparknut": return line == 0 ? "도토리 모자 틈으로 불씨가 반짝이는 꼬마 정령." : "작아도 한번 붙은 불씨는 쉽게 꺼지지 않아요.";
+                case "puddlit": return line == 0 ? "물방울처럼 통통 튀는 샘물 정령." : "다친 친구를 샘물로 달래 줄 수 있어요.";
+                case "frostbun": return line == 0 ? "등에 서리가 소복이 앉은 동글동글 토끼." : "느릿하지만 꽁꽁 얼려 길을 막는 데 선수예요.";
+                default: return "";
+            }
+        }
+
+        /// <summary>068 (P-64 info panel, one 8 up line inside 228 up): the first move known at Lv 1 ("첫 기술: 이름 (속성 · 위력 n)");
+        /// none → "첫 기술: 없음".</summary>
+        public static string FirstMoveLine(ContentDb db, SpeciesDef s)
+        {
+            if (db == null || s == null) return "첫 기술: " + None;
+            for (int i = 0; i < s.Learnset.Count; i++)
+            {
+                LearnEntry e = s.Learnset[i];
+                if (e.Level > 1 || !db.TryGetMove(e.MoveId, out MoveDef m)) continue;
+                return "첫 기술: " + m.Name + " (" + ElementName(db, m.ElementId) + " · 위력 " + Num(m.Power) + ")";
+            }
+            return "첫 기술: " + None;
+        }
         public const string Dash = "—";
 
         /// <summary>F-001 result: 승리 / 패배 / 포기 (None → "진행 중").</summary>

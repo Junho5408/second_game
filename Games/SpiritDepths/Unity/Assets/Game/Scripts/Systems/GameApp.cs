@@ -105,6 +105,7 @@ namespace SpiritDepths.Runtime.Systems
             // time (the card-in, the title fade-in) — at most one normal frame.
             if (s.Sound != null && s.Sound.TakePrewarmStall() && dt > StallFrameSeconds) dt = StallFrameSeconds;
             FramesProcessed++;
+            s.FrameNumber = FramesProcessed;   // 068: frame-exact presentation rules (the boss bar cut, P-28 AC-05)
             s.FxTime += dt * s.Fx.TimeScale;
             s.Frame = frame;   // 067: the HUD reads the mouse and the pressed keys while it builds
             s.Ui.Now = s.FxTime;   // 067 P-51: the pressed look's clock
@@ -120,11 +121,8 @@ namespace SpiritDepths.Runtime.Systems
             // contract-12); fader, flash and banner keep the frame dt as before
             s.Transitions?.Advance(s.Fx.TimeScale > 0f ? dt * s.Fx.TimeScale : 0f);
             // 3. this frame's input.
+            // (068, review 067 W-1: the bare left release that closes a modal window from outside is the router's — 3e HandleWindows.)
             s.Router.Process(frame, dt);
-            // 067 (P-51 "창 바깥 클릭 = Esc"): the router hands the windows only frames with AnyInput, so the release of a click — over
-            // the modal scrim it carries no board cell — never reached them. The open modal window gets that bare release here (not
-            // while the input is blocked); WindowBase turns a press + release outside its frame into its Esc.
-            if (frame.LeftUp && !frame.AnyInput && !s.Router.UiBlocked && s.Windows != null && s.Windows.AnyModalOpen) s.Windows.HandleInput(frame);
             // 4. playback (StepFinished → OnStepFinished).
             s.Player.Tick(dt);
             // 5. the input-ready moment: Continue, the buffered input or a hold-walk repeat.
@@ -396,6 +394,7 @@ namespace SpiritDepths.Runtime.Systems
                 _cameraFloor = null;
                 return;
             }
+            CameraRig.SetMapSize(w.Floor.Grid.Width, w.Floor.Grid.Height);   // 068 (P-65): the drag-look clamp
             Vector2 focus = s.Board.FocusPoint();
             if (snap || !ReferenceEquals(_cameraFloor, w.Floor)) CameraRig.Snap(focus);
             else CameraRig.Follow(focus);

@@ -133,6 +133,10 @@ namespace SpiritDepths.Runtime.Systems
         /// </summary>
         public InputFrame Frame { get; internal set; }
 
+        /// <summary>068: the number of the frame being processed (GameApp.FramesProcessed, set first thing in the frame) — layers that
+        /// act "on the next frame" (the boss bar cut after the defeat clip, P-28 AC-05) compare against it.</summary>
+        public int FrameNumber { get; internal set; }
+
         /// <summary>067 (P-59): the pixel hardware cursor (GameApp frame step 6); null before the screens install.</summary>
         public SpiritDepths.Runtime.UI.CursorSprites PixelCursor { get; set; }
 

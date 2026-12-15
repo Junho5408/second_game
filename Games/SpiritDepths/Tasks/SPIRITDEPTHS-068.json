@@ -11,7 +11,7 @@
     "081 review W-2: in FxArtTests WC_ and WI_, every Part(...) result is assigned to a local and checked with Assert.IsNotNull before use."
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "2bd0dfa7a4eb782e099a2e112e28788a1d1dbc44",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-066",
@@ -33,7 +33,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-068",
   "title": "연출 WP6b: 움직이는 타이틀·2단계 정령 선택·휠 줌/드래그 둘러보기",
   "verification": [

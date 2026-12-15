@@ -28,13 +28,21 @@ namespace SpiritDepths.Runtime.Gameplay
     /// target (059) are not commands; i. command input (key actions, board clicks, the walker's first direction): run now when
     /// <c>Player.InputReady</c>, else buffer (last wins); a non-direction press stops hold-walk.</para>
     /// <para><b>Execute</b> (step 3i, step 5 and <see cref="SubmitRaw"/>): skills → <c>CursorWindow.TrySkill(slot, Target.Id)</c>, focus →
-    /// <c>Focus(Target.Id ?? LastHeroTargetId)</c> at once (F-009 AC-15, F-028 "조준·집중과 같은 대상"), resume (R) → the
+    /// <c>Focus(Target.Id)</c> at once (F-009 AC-15, F-028 "조준·집중과 같은 대상"); with no attack target F4 sends nothing and shows
+    /// <c>Texts.Reject(NoTarget)</c> with one <c>sfx_reject</c> (068, F-028 AC-21 g — Runtime only, the resume slot stays), resume (R) → the
     /// <see cref="Resume"/> slot's command again (its rejection is never quiet), next target → <see cref="NextTargetNow"/>, otherwise
     /// <see cref="InputMapper.Resolve"/> (with the attack target for Q) → <c>Notices.Clear</c> · <c>Resume.OnIssued</c> →
     /// <c>GameHost.Submit</c> → <see cref="OnSubmitted"/> → the player. A quiet rejection (F-027 4) is not played (no reason line, no
     /// sound) and the hero bumps (P-04).</para>
     /// <para><b>Step 3h</b> (059): the NextTarget action is not a command and never buffered — <see cref="NextTargetNow"/> at once
     /// (<see cref="SubmitRaw"/> the same, review 057 N-2).</para>
+    /// <para><b>Step 3g and the drag-look</b> (068, F-027 8 / P-65): on the game screen with no modal window, the wheel over the board
+    /// (or not over a UI item), the 확대/축소 keys and keypad +/− step the zoom (<c>CameraRig.StepZoom</c>; a changed offset is saved
+    /// with <c>GameHost.UpdateSettings</c>) — never a command, never buffered. A left press over the board that step 3 left free arms a
+    /// drag; once the mouse is more than 8 × <c>Zoom</c> screen pixels from the press the camera follows the hand
+    /// (<c>CameraRig.Pan</c>, <c>cursor_grab</c>) and the release is no click. The next command returns the camera (P-65 돌아감).</para>
+    /// <para><b>No session</b> (068, P-64): after the open windows, the screen flow gets the keys (<c>ScreenFlow.HandleInput</c> — the
+    /// starter screen's ←/→, 1–3, Enter and Esc).</para>
     /// </summary>
     public sealed class InputRouter
     {
@@ -140,11 +148,112 @@ namespace SpiritDepths.Runtime.Gameplay
         {
             bool release = frame.LeftUp && !frame.LeftDown;
             if (release && _leftPress == PressUse.Consumed) frame = frame.WithoutLeftRelease();
+            if (UpdateDrag(frame)) frame = frame.WithoutLeftRelease();   // 068: the release that ends a drag-look is no click
             _clickToWindowsOnly = release && _leftPress == PressUse.Window;
             PressUse use = ProcessCore(frame, dt);
-            if (frame.LeftDown) _leftPress = frame.LeftUp ? PressUse.Free : use;
+            if (frame.LeftDown)
+            {
+                _leftPress = frame.LeftUp ? PressUse.Free : use;
+                if (!frame.LeftUp && use == PressUse.Free) ArmDrag(frame);
+            }
             else if (frame.LeftUp) _leftPress = PressUse.Free;
             _clickToWindowsOnly = false;
+        }
+
+        // ------------------------------------------------------------------ 068: drag-look (P-65)
+
+        private bool _dragArmed, _dragging;
+        private UnityEngine.Vector2 _dragFrom, _dragLast;
+
+        /// <summary>068 (P-65): a drag-look moves the camera now (tests).</summary>
+        public bool Dragging => _dragging;
+
+        /// <summary>A free left press over the board (not over a UI item that takes clicks) on the game screen arms a drag.</summary>
+        private void ArmDrag(InputFrame frame)
+        {
+            EndDrag();
+            if (_s.Camera == null || !OnGameScreen || ModalOpen) return;
+            if (!frame.HoverCell.HasValue && _s.Ui != null && _s.Ui.HitTest(frame.Mouse)) return;
+            _dragArmed = true;
+            _dragFrom = _dragLast = frame.Mouse;
+        }
+
+        /// <summary>
+        /// Before step 3: an armed press that moved more than half a cell (8 × <c>Zoom</c> screen pixels — exactly half a cell is still a
+        /// click, F-027 8) becomes a drag-look and the camera follows the full mouse delta. Returns true for the release that ends a
+        /// drag-look (the caller strips it). A frame without the button held or released (lost release), leaving the game screen or a
+        /// modal window ends it.
+        /// </summary>
+        private bool UpdateDrag(InputFrame frame)
+        {
+            if (!_dragArmed) return false;
+            CameraRig cam = _s.Camera;
+            if (cam == null || !OnGameScreen || ModalOpen || (!frame.LeftHeld && !frame.LeftUp))
+            {
+                EndDrag();
+                return false;
+            }
+            UnityEngine.Vector2 delta = frame.Mouse - (_dragging ? _dragLast : _dragFrom);
+            if (!_dragging && (frame.Mouse - _dragFrom).magnitude > DragThreshold(cam.Zoom) + 1e-3f)
+            {
+                _dragging = true;
+                if (_s.PixelCursor != null) _s.PixelCursor.Grabbing = true;
+            }
+            if (_dragging && delta != UnityEngine.Vector2.zero)
+            {
+                // grab style: the board follows the hand, so the camera moves the other way (GUI y is down, world y up)
+                float k = cam.WorldPerPixel;
+                cam.Pan(new UnityEngine.Vector2(-delta.x * k, delta.y * k));
+            }
+            _dragLast = frame.Mouse;
+            if (!frame.LeftUp) return false;
+            bool wasDragging = _dragging;
+            EndDrag();
+            return wasDragging;
+        }
+
+        private void EndDrag()
+        {
+            if (_dragging)
+            {
+                if (_s.PixelCursor != null) _s.PixelCursor.Grabbing = false;
+                _s.Camera?.EndPan();
+            }
+            _dragArmed = false;
+            _dragging = false;
+        }
+
+        /// <summary>F-027 8: half a cell in screen pixels at zoom step <paramref name="zoom"/> (a longer move is a drag).</summary>
+        public static float DragThreshold(int zoom) => 8f * Math.Max(1, zoom);
+
+        private bool ModalOpen => _s.Windows != null && _s.Windows.AnyModalOpen;
+
+        // ------------------------------------------------------------------ 068: zoom (step 3g)
+
+        /// <summary>Step 3g: the zoom input of this frame (+1 in, −1 out, 0 none). The wheel counts only over the board or off the UI.</summary>
+        private int ZoomInput(InputFrame frame, KeyMap keys)
+        {
+            if (keys.Pressed(frame, KeyAction.ZoomIn) || frame.Pressed.Has(GameKey.NumPlus)) return 1;
+            if (keys.Pressed(frame, KeyAction.ZoomOut) || frame.Pressed.Has(GameKey.NumMinus)) return -1;
+            if (frame.WheelDelta == 0f) return 0;
+            if (!frame.HoverCell.HasValue && _s.Ui != null && _s.Ui.HitTest(frame.Mouse)) return 0;
+            return frame.WheelDelta > 0f ? 1 : -1;
+        }
+
+        /// <summary>068 (F-027 8): one zoom step; a changed offset is saved in the profile settings (F-027 AC-15). Presentation only.</summary>
+        private void StepZoom(int delta)
+        {
+            CameraRig cam = _s.Camera;
+            if (cam == null || !cam.StepZoom(delta)) return;
+            GameHost host = _s.Host;
+            if (host?.Profile?.Settings != null) host.UpdateSettings(host.Profile.Settings.WithZoomOffset(cam.ZoomOffset));
+        }
+
+        /// <summary>Step 3c with no session (068, P-64): the screen flow's own keys (starter select). No modal window may be open.</summary>
+        private bool HandleScreen(InputFrame frame)
+        {
+            if (ModalOpen || !frame.AnyInput) return false;
+            return _s.Screens is ScreenFlow flow && flow.HandleInput(frame, Keys);
         }
 
         /// <summary>What a frame's left press was used for (R-1).</summary>
@@ -179,7 +288,9 @@ namespace SpiritDepths.Runtime.Gameplay
             //    settings window closes with Esc and moves with the arrows (review 057 N-1); a session whose run ended drops all.
             if (RunEndLocked)
             {
-                bool used = session == null && HandleWindows(frame);
+                // 068 (review 067 W-1): the bare release still reaches an open modal window after the run ended (it is no input).
+                bool used = (session == null || BareReleaseToModal(frame)) && HandleWindows(frame);
+                if (!used && session == null) used = HandleScreen(frame);   // 068 (P-64): the starter screen's keys
                 DropIfAny(BufferDrop.RunEnded);
                 Walker.Stop();
                 return used ? PressUse.Window : PressUse.Consumed;
@@ -208,9 +319,15 @@ namespace SpiritDepths.Runtime.Gameplay
             }
 
             // g. zoom (068): not a command, never buffered.
+            KeyMap keys = Keys;
+            int zoom = OnGameScreen && !ModalOpen ? ZoomInput(frame, keys) : 0;
+            if (zoom != 0)
+            {
+                StepZoom(zoom);
+                return PressUse.Free;
+            }
 
             // h. next target (059): not a command, never buffered — at once.
-            KeyMap keys = Keys;
             if (keys.Pressed(frame, KeyAction.NextTarget))
             {
                 Walker.Stop();
@@ -533,16 +650,27 @@ namespace SpiritDepths.Runtime.Gameplay
             _s.Notices.Clear();
         }
 
-        /// <summary>Step 3e: an open modal stops hold-walk; a window that used the input ends the frame's input handling.</summary>
+        /// <summary>
+        /// Step 3e: an open modal stops hold-walk; a window that used the input ends the frame's input handling.
+        /// <para>068 (review 067 W-1, P-51 "창 바깥 클릭 = Esc"): a frame with no <c>AnyInput</c> is still handed to the windows when it
+        /// carries a bare left release and a modal window is open — over the modal scrim that release has no board cell, so it is no
+        /// input, yet <c>WindowBase</c> needs it to turn a press + release outside its frame into its Esc (a press inside and a release
+        /// outside is no Esc — the window keeps where the press went down). Blocked frames (3a, 3b) never get here.</para>
+        /// </summary>
         private bool HandleWindows(InputFrame frame)
         {
             WindowHost windows = _s.Windows;
             if (windows == null) return false;
             if (windows.AnyModalOpen) Walker.Stop();
-            if (!frame.AnyInput || !windows.HandleInput(frame)) return false;
+            if (!frame.AnyInput && !BareReleaseToModal(frame)) return false;
+            if (!windows.HandleInput(frame)) return false;
             Walker.Stop();
             return true;
         }
+
+        /// <summary>068 (review 067 W-1): a left release with no other input while a modal window is open.</summary>
+        private bool BareReleaseToModal(InputFrame frame) =>
+            frame.LeftUp && !frame.AnyInput && _s.Windows != null && _s.Windows.AnyModalOpen;
 
         private void DropIfAny(BufferDrop reason)
         {
@@ -671,9 +799,16 @@ namespace SpiritDepths.Runtime.Gameplay
                         // F-024 table / F-009 AC-15: F4 outside the cursor focuses at once (the party window's 집중 button opens the
                         // focus cursor). The target is the attack target, else the hero's last target (F-028 "조준·집중과 같은 대상",
                         // Orchestrator ruling for 059).
+                        // 068 (F-028 AC-21 g, 074 H-2): no attack target → always the NoTarget line and one sfx_reject; Runtime only
+                        // (no command, no turn, nothing logged) — the resume slot is kept and the next command clears the line.
                         Target.Refresh(w);
-                        int? id = Target.Id ?? w.LastHeroTargetId;
-                        if (id.HasValue) Send(Command.Focus(id.Value), w, false);
+                        if (Target.Id.HasValue)
+                        {
+                            Send(Command.Focus(Target.Id.Value), w, false);
+                            return;
+                        }
+                        _s.Notices.Show(Texts.Reject(RejectReason.NoTarget), true);
+                        _s.Sound?.Play(new SfxCue(SfxReject, SfxGrade.Ui), 0);
                         return;
                     }
                     case KeyAction.Resume:
@@ -724,6 +859,9 @@ namespace SpiritDepths.Runtime.Gameplay
         }
 
         public const string SfxSearch = "sfx_search";
+
+        /// <summary>068 (F-028 AC-21 g): the F4-without-target sound (the same cue a played rejection gets).</summary>
+        public const string SfxReject = "sfx_reject";
 
         private void Send(Command c, World w, bool walk)
         {

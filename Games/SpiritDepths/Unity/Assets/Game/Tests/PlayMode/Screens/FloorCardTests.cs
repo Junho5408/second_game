@@ -95,6 +95,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             rig.S.Ui.Click("btn-new-run");
             AppRig.Settle(rig.App);
             Assert.IsTrue(rig.S.Ui.Click("btn-starter-0"));
+            Assert.IsTrue(rig.S.Ui.Click(StarterScreen.GoName), "068: 출발 (P-64 two-step select)");
             Assert.IsTrue(rig.Director.CardActive, "the entry card starts at the click");
             Assert.AreEqual(CardVariant.Story, rig.Director.Variant, "a new profile has not seen moss");
             int commands = rig.Commands;
@@ -130,6 +131,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             rig.S.Ui.Click("btn-new-run");
             AppRig.Settle(rig.App);
             rig.S.Ui.Click("btn-starter-0");
+            rig.S.Ui.Click(StarterScreen.GoName);   // 068: 출발 (P-64 two-step select)
             rig.Run(2.0f);
             float Y(string n) => rig.S.Ui.Find(n).Rect.center.y;
             Assert.Less(Y(TransitionDirector.CardIllust), Y(TransitionDirector.CardTitleName));
@@ -175,6 +177,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             rig.S.Ui.Click("btn-new-run");
             AppRig.Settle(rig.App);
             rig.S.Ui.Click("btn-starter-0");
+            rig.S.Ui.Click(StarterScreen.GoName);   // 068: 출발 (P-64 two-step select)
             Assert.AreEqual(CardVariant.Region, rig.Director.Variant, "moss seen → region card");
             Assert.AreEqual(TransitionDirector.NewRunProgress, rig.Director.CardProgressText);
             AppRig.Settle(rig.App);
@@ -255,6 +258,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             rig.S.Ui.Click("btn-new-run");
             AppRig.Settle(rig.App);
             rig.S.Ui.Click("btn-starter-0");
+            rig.S.Ui.Click(StarterScreen.GoName);   // 068: 출발 (P-64 two-step select)
             AppRig.Settle(rig.App);
             rig.S.Host.SaveNow();
             rig.S.Screens.ShowTitle();
@@ -327,6 +331,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             rig.S.Ui.Click("btn-new-run");
             AppRig.Settle(rig.App);
             rig.S.Ui.Click("btn-starter-0");
+            rig.S.Ui.Click(StarterScreen.GoName);   // 068: 출발 (P-64 two-step select)
             Assert.AreEqual(CardVariant.Story, rig.Director.Variant);
             Assert.AreEqual(4, rig.Director.CardStory.Count, "four story lines (CONTENT §16.3)");
             AppRig.Settle(rig.App);   // presses Enter when "계속" is accepted
@@ -336,6 +341,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             rig.S.Ui.Click("btn-new-run");
             AppRig.Settle(rig.App);
             rig.S.Ui.Click("btn-starter-0");
+            rig.S.Ui.Click(StarterScreen.GoName);   // 068: 출발 (P-64 two-step select)
             if (rig.S.Ui.Find("modal-new-run") != null) rig.S.Ui.Click("btn-new-run-ok");
             Assert.AreEqual(CardVariant.Region, rig.Director.Variant, "seen → the region card");
         }
@@ -355,6 +361,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             rig.S.Ui.Click("btn-new-run");
             AppRig.Settle(rig.App);
             rig.S.Ui.Click("btn-starter-0");
+            rig.S.Ui.Click(StarterScreen.GoName);   // 068: 출발 (P-64 two-step select)
             AppRig.Settle(rig.App);
             Assert.AreEqual(0, rig.S.Sound.LateRenders, "the region playlist was prewarmed at black");
             Assert.IsNotNull(rig.Music.CurrentTrack, "the moss music plays");

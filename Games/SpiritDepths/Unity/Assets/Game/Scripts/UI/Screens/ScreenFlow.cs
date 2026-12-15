@@ -17,6 +17,12 @@ namespace SpiritDepths.Runtime.UI
     /// on the same host (board sync, music, settings, then <see cref="OnHostAttached"/> → game screen).</para>
     /// <para>Leaving a run for the title or the starter screen saves a run in progress first (<c>SaveNow</c>; nothing when it
     /// ended) and closes it (<c>CloseRun</c>), so no game key reaches a hidden run.</para>
+    /// <para><b>Two-step starter select (068, F-029 2 / P-64)</b>: the starter screen always has one starter selected
+    /// (<see cref="SelectedStarter"/> — the newest run's starter, else the first). <see cref="SelectStarter"/> (pick buttons,
+    /// ←/→·A/D with wrap, 1·2·3 — <see cref="HandleInput"/>) only selects (<c>sfx_ui_select</c> when it changed); <see cref="Depart"/>
+    /// ("출발", Enter, Space) starts: with a resumable save the confirm opens (<c>sfx_ui_open</c>, nothing else starts), otherwise the run
+    /// begins with <c>sfx_ui_confirm</c> and the P-20 card. The confirm's "새로 시작" / "취소" sound through their buttons (Confirm /
+    /// Close); Esc cancels an open confirm (Close), else goes back to the title.</para>
     /// <para>New run with a resumable save (R-028, F-019 AC-06 "확인 시 저장 삭제", review 016 R-1): "새 런" always opens the starter
     /// screen; picking a starter then opens the confirm modal, and its "ok" calls <c>GameHost.NewRun</c>, which records the old
     /// run as 포기 and deletes the save at that moment. Cancelling the modal or backing out of the starter screen keeps the save.</para>
@@ -69,6 +75,35 @@ namespace SpiritDepths.Runtime.UI
 
         /// <summary>The starter waiting for the confirm; null when no confirm is open.</summary>
         public string PendingStarterId { get; private set; }
+
+        /// <summary>068: <c>AppServices.FxTime</c> when the current title / starter screen was shown (its black frame).</summary>
+        public double ShownAt { get; private set; }
+
+        /// <summary>068 (P-63 / P-64): seconds since the current screen was shown (presentation clock — <c>FxTime</c>).</summary>
+        public float ScreenTime => (float)(_s.FxTime - ShownAt);
+
+        /// <summary>068 (P-64): the selected starter's index in <c>ContentDb.Starters</c> (always one is selected on the starter
+        /// screen).</summary>
+        public int SelectedStarter { get; private set; }
+
+        /// <summary>068: the selected starter's species id; no content / no starters → null.</summary>
+        public string SelectedStarterId
+        {
+            get
+            {
+                ContentDb db = _s.Content;
+                return db != null && SelectedStarter >= 0 && SelectedStarter < db.Starters.Count ? db.Starters[SelectedStarter].Id : null;
+            }
+        }
+
+        /// <summary>068 (P-64): the starter selected before the last change (the background crossfades from its colour).</summary>
+        public int PreviousStarter { get; private set; }
+
+        /// <summary>068 (P-64): <c>FxTime</c> of the last selection change (−∞ = none since the screen opened: no greeting, no crossfade).</summary>
+        public double SelectedAt { get; private set; } = double.NegativeInfinity;
+
+        /// <summary>068: seconds since the last selection change (+∞ when none).</summary>
+        public float SinceSelected => double.IsNegativeInfinity(SelectedAt) ? float.PositiveInfinity : (float)(_s.FxTime - SelectedAt);
 
         /// <summary>The records panel is open (title).</summary>
         public bool RecordsOpen { get; private set; }
@@ -139,6 +174,7 @@ namespace SpiritDepths.Runtime.UI
         {
             LeaveRun();
             ClearConfirm();
+            ShownAt = _s.FxTime;
             Set(ScreenId.Title);
         }
 
@@ -220,7 +256,116 @@ namespace SpiritDepths.Runtime.UI
         {
             LeaveRun();
             ClearConfirm();
+            ShownAt = _s.FxTime;
+            SelectedStarter = PreviousStarter = InitialStarter();
+            SelectedAt = double.NegativeInfinity;
             Set(ScreenId.Starter);
+        }
+
+        /// <summary>F-029 2: the newest run's starter (<c>Profile.Recent[0]</c>) when it is still a starter, else the first one.</summary>
+        private int InitialStarter()
+        {
+            ContentDb db = _s.Content;
+            Profile p = _s.Host?.Profile;
+            if (db == null || p == null || p.Recent.Count == 0) return 0;
+            string id = p.Recent[0].StarterId;
+            for (int i = 0; i < StarterCount; i++)
+            {
+                if (db.Starters[i].Id == id) return i;
+            }
+            return 0;
+        }
+
+        // ------------------------------------------------------------------ 068: two-step starter select (P-64)
+
+        /// <summary>Number of starters on the screen (at most 3).</summary>
+        public int StarterCount => _s.Content != null ? Math.Min(3, _s.Content.Starters.Count) : 0;
+
+        /// <summary>
+        /// Selects starter <paramref name="index"/> (P-64): a change plays <c>sfx_ui_select</c> and starts the greeting (the showcase's
+        /// attack clip, brightness 1.4 → 1.0, hop) and the background crossfade; the same starter again → nothing (false). Out of range,
+        /// a confirm open or not on the starter screen → false.
+        /// </summary>
+        public bool SelectStarter(int index)
+        {
+            if (Current != ScreenId.Starter || ConfirmingNewRun || index < 0 || index >= StarterCount) return false;
+            if (index == SelectedStarter) return false;
+            PreviousStarter = SelectedStarter;
+            SelectedStarter = index;
+            SelectedAt = _s.FxTime;
+            _s.Sound?.Play(new SfxCue(UiSounds.Select, SfxGrade.Ui), 0);
+            Bump();
+            return true;
+        }
+
+        /// <summary>←/→ · A/D (F-029 2): the previous / next starter, from one end to the other.</summary>
+        public bool SelectNext(int step)
+        {
+            int n = StarterCount;
+            if (n == 0 || step == 0) return false;
+            int next = ((SelectedStarter + step) % n + n) % n;
+            return SelectStarter(next);
+        }
+
+        /// <summary>
+        /// "출발" / Enter / Space (P-64): with a resumable save the confirm opens with <c>sfx_ui_open</c> (no confirm sound, no fade);
+        /// otherwise the run begins with <c>sfx_ui_confirm</c> on that frame. A confirm already open or a busy fader → nothing (false).
+        /// Returns whether the run began.
+        /// </summary>
+        public bool Depart()
+        {
+            if (Current != ScreenId.Starter || ConfirmingNewRun || FaderBusy) return false;
+            string id = SelectedStarterId;
+            if (!IsStarter(id)) return false;
+            bool began = StartRun(id);
+            if (ConfirmingNewRun) _s.Sound?.Play(new SfxCue(UiSounds.Open, SfxGrade.Ui), 0);
+            else if (began) _s.Sound?.Play(new SfxCue(UiSounds.Confirm, SfxGrade.Ui), 0);
+            return began;
+        }
+
+        /// <summary>
+        /// The starter screen's keys (068, F-029 2 — the router's step 3c with no session and no modal window): ←/→ and A/D select with
+        /// wrap, 1·2·3 select, Enter / Space depart, Esc cancels an open confirm (<c>sfx_ui_close</c>) or goes back to the title. While the
+        /// confirm is open only Esc works. Other screens → false. Returns whether a key was used.
+        /// </summary>
+        public bool HandleInput(InputFrame frame, KeyMap keys)
+        {
+            if (Current != ScreenId.Starter) return false;
+            KeySet p = frame.Pressed;
+            if (p.IsEmpty) return false;
+            if (p.Has(GameKey.Escape))
+            {
+                if (ConfirmingNewRun)
+                {
+                    ConfirmNewRun(false);
+                    _s.Sound?.Play(new SfxCue(UiSounds.Close, SfxGrade.Ui), 0);
+                }
+                else ShowTitle();
+                return true;
+            }
+            if (ConfirmingNewRun) return false;
+            if (p.Has(GameKey.Left) || p.Has(GameKey.A))
+            {
+                SelectNext(-1);
+                return true;
+            }
+            if (p.Has(GameKey.Right) || p.Has(GameKey.D))
+            {
+                SelectNext(1);
+                return true;
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                if (!p.Has(GameKey.Alpha1 + i) && !p.Has(GameKey.Num1 + i)) continue;
+                SelectStarter(i);
+                return true;
+            }
+            if (p.Has(GameKey.Enter) || p.Has(GameKey.NumEnter) || p.Has(GameKey.Space))
+            {
+                Depart();
+                return true;
+            }
+            return false;
         }
 
         /// <summary>Result (or, for a won run, victory) screen of the attached run, at once (nothing without a run). The normal path is

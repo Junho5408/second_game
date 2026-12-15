@@ -317,6 +317,11 @@ namespace SpiritDepths.Tests.PlayMode.Board
             float ice = Part(rig, id, "IceOverlay").transform.position.z;
             Assert.Less(ice, Part(rig, id, "StatusTint").transform.position.z, "the ice overlay is nearer than the tint (" + when + ")");
             Assert.Less(ice, Part(rig, id, "StatusGlow").transform.position.z, "the ice overlay is nearer than the glow (" + when + ")");
+            // 068 (review 081 W-1): the lift outline, the glow and the recruit outline all draw OutlineOf(body) pixels — no exact depth tie
+            // between them; the outline is farther than both (body < lift outline < tint / glow / recruit < ice).
+            float outline = Part(rig, id, "Outline").transform.position.z;
+            Assert.Greater(outline, Part(rig, id, "StatusGlow").transform.position.z, "the lift outline is farther than the glow (" + when + ")");
+            Assert.Greater(outline, Part(rig, id, "RecruitOutline").transform.position.z, "the lift outline is farther than the recruit outline (" + when + ")");
         }
 
         /// <summary>
@@ -469,7 +474,10 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.IsTrue(rig.Board.IsCreatureShown(boss), "premise: the boss is drawn");
             Assert.IsTrue(rig.Board.IceOverlayShown(boss), "premise: the boss's ice overlay");
             Assert.IsTrue(rig.Board.IceOverlayShown(wild), "premise: the wild's ice overlay");
-            Sprite bossIce = Part(rig, boss, "IceOverlay").sprite, wildIce = Part(rig, wild, "IceOverlay").sprite;
+            SpriteRenderer bossIceR = Part(rig, boss, "IceOverlay"), wildIceR = Part(rig, wild, "IceOverlay");
+            Assert.IsNotNull(bossIceR, "premise: the boss's IceOverlay renderer");
+            Assert.IsNotNull(wildIceR, "premise: the wild's IceOverlay renderer");
+            Sprite bossIce = bossIceR.sprite, wildIce = wildIceR.sprite;
             Assert.IsTrue(bossIce == bank.Get(SpriteKeys.FxStatusIceboundBoss), "the boss draws fx_status_icebound_boss");
             Assert.AreEqual(32f, bossIce.rect.width, "the boss overlay is 32 ap wide");
             Assert.AreEqual(32f, bossIce.rect.height, "the boss overlay is 32 ap tall");
@@ -1099,7 +1107,11 @@ namespace SpiritDepths.Tests.PlayMode.Board
             rig.Board.SetMoveProgress(0.95f);
             Assert.AreEqual(rowTwo, Body(rig, hero).sortingOrder, "premise: at t = 0.95 the feet's row is 2");
             foreach (string name in overlays)
-                Assert.AreEqual(rowTwo, Part(rig, hero, name).sortingOrder, name + " switches with the body (no Tick between)");
+            {
+                SpriteRenderer r = Part(rig, hero, name);
+                Assert.IsNotNull(r, "premise: " + name + " is drawn at t = 0.95");
+                Assert.AreEqual(rowTwo, r.sortingOrder, name + " switches with the body (no Tick between)");
+            }
             while (rig.Player.Current == move && rig.Player.ClipTime < 0.9f * length) rig.Frame(0.002f);
             Assert.IsTrue(rig.Player.Current == move, "premise: still in the clip (before the sync) at t ≥ 0.9");
             Assert.IsTrue(rig.Board.CastOutlineShown(hero), "premise: the lift outline is still on");

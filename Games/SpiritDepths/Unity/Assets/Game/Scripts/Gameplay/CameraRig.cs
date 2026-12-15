@@ -19,6 +19,12 @@ namespace SpiritDepths.Runtime.Gameplay
     /// <see cref="Looking"/> <see cref="Follow"/> leaves the target alone. <see cref="ReturnToHero"/> (the next command goes to Core)
     /// ends it and the following <see cref="Follow"/> targets the hero with k = <see cref="ReturnK"/> until the camera got there (P-65
     /// return curve). A snap (new floor, AttachHost) also ends it.</para>
+    /// <para><b>Zoom and drag-look</b> (068, P-65 / F-027 8): <see cref="Zoom"/> = max(1, <see cref="ZoomFor"/>(h) + <see cref="ZoomOffset"/>).
+    /// <see cref="StepZoom"/> (wheel, 확대/축소 keys) changes the offset by the F-027 rules; a changed step moves <see cref="Scale"/> there
+    /// over <see cref="ZoomSeconds"/> with OutQuad, keeping the focus (the hero, or the looked-at point) at the safe-area centre, and
+    /// ends on the whole step. <see cref="Pan"/> (the router's drag-look) moves the camera 1:1 with the mouse (grab style) and
+    /// makes it <see cref="Looking"/>; the centre is clamped to the map (<see cref="SetMapSize"/>) plus <see cref="DragMarginCells"/>.
+    /// <see cref="CellAt"/> is the screen → cell mapping of the current camera (InputReader). All of it is presentation only.</para>
     /// </summary>
     public sealed class CameraRig
     {
@@ -43,6 +49,11 @@ namespace SpiritDepths.Runtime.Gameplay
         private bool _returning;
         private float _arrivalLeft;
         private bool _arrivalHold;
+        private int _auto = 1;
+        private int _zoomOffset;
+        private float _zoomFrom = 1f;
+        private float _zoomElapsed = ZoomSeconds;
+        private int _mapW, _mapH;
 
         public CameraRig(Camera camera)
         {
@@ -56,7 +67,25 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>null when the app has no camera (nothing is written then; the model still works).</summary>
         public Camera Camera { get; }
 
+        /// <summary>The zoom step (068, F-027 8): max(1, <see cref="ZoomFor"/>(h) + <see cref="ZoomOffset"/>). During a zoom transition
+        /// it is already the new step; <see cref="Scale"/> is the drawn (fractional) one.</summary>
         public int Zoom { get; private set; } = 1;
+
+        /// <summary>P-65: the drawn scale (screen pixels per art pixel): <see cref="Zoom"/> except during the 0.15 s OutQuad zoom
+        /// transition, when it lies between the old and the new step.</summary>
+        public float Scale { get; private set; } = 1f;
+
+        /// <summary>P-65 zoom transition length (seconds).</summary>
+        public const float ZoomSeconds = 0.15f;
+
+        /// <summary>A transition this close to <see cref="ZoomSeconds"/> ends (float sums of frame times, e.g. 10 × 0.015).</summary>
+        private const float ZoomEndEpsilon = 1e-5f;
+
+        /// <summary>P-65: the drag-look camera centre stays inside the map rectangle plus this many cells.</summary>
+        public const int DragMarginCells = 4;
+
+        /// <summary>A zoom transition runs (<see cref="Scale"/> ≠ <see cref="Zoom"/>).</summary>
+        public bool ZoomTransitioning => _zoomElapsed < ZoomSeconds;
 
         /// <summary>Camera centre the rig moves to (world units).</summary>
         public Vector2 Target { get; private set; }
@@ -90,8 +119,134 @@ namespace SpiritDepths.Runtime.Gameplay
             Write();
         }
 
-        /// <summary>Settings.ZoomOffset (−1..+1), stored by AppSettings.Apply (IC-21k). 058 only keeps it; 068 adds it to <see cref="Zoom"/>.</summary>
-        public int ZoomOffset { get; set; }
+        /// <summary>Settings.ZoomOffset (−1..+1, clamped), set by AppSettings.Apply (IC-21k) and <see cref="StepZoom"/>. 068 adds it to
+        /// <see cref="Zoom"/>; setting it directly snaps to the new step (no transition — boot, settings).</summary>
+        public int ZoomOffset
+        {
+            get => _zoomOffset;
+            set
+            {
+                _zoomOffset = Mathf.Clamp(value, -1, 1);
+                ApplyZoom(false);
+            }
+        }
+
+        /// <summary>
+        /// 068 (F-027 8, P-65): one zoom input (+1 = in: wheel up, 확대, keypad +; −1 = out). +1 is ignored when the offset is already +1;
+        /// −1 when it is already −1 or the step is already at most 1 (auto + offset ≤ 1). Any other input changes the offset by one;
+        /// when the step changes the transition starts (a change that leaves the step as it is plays nothing). Returns whether the
+        /// offset changed (the caller saves it). 0 → false.
+        /// </summary>
+        public bool StepZoom(int delta)
+        {
+            if (delta > 0)
+            {
+                if (_zoomOffset >= 1) return false;
+                _zoomOffset++;
+            }
+            else if (delta < 0)
+            {
+                if (_zoomOffset <= -1 || _auto + _zoomOffset <= 1) return false;
+                _zoomOffset--;
+            }
+            else return false;
+            ApplyZoom(true);
+            return true;
+        }
+
+        /// <summary>Recomputes <see cref="Zoom"/>; a changed step either starts the transition (<paramref name="animate"/>, from the
+        /// scale drawn now) or snaps. An unchanged step changes nothing (a running transition goes on).</summary>
+        private void ApplyZoom(bool animate)
+        {
+            int next = Mathf.Max(1, _auto + _zoomOffset);
+            if (next == Zoom) return;
+            Zoom = next;
+            if (animate && _hasTarget && _screenH > 0)
+            {
+                _zoomFrom = Scale;
+                _zoomElapsed = 0f;
+            }
+            else
+            {
+                _zoomElapsed = ZoomSeconds;
+                SetScale(next);
+            }
+        }
+
+        /// <summary>Changes the drawn scale keeping the points the camera position and the target show at the safe-area centre.</summary>
+        private void SetScale(float scale)
+        {
+            if (_hasTarget && _screenH > 0)
+            {
+                Vector2 posFocus = FocusAt(Position), targetFocus = FocusAt(Target);
+                Scale = scale;
+                Position = CentreFor(posFocus);
+                Target = CentreFor(targetFocus);
+            }
+            else Scale = scale;
+            WriteSize();
+        }
+
+        private void WriteSize()
+        {
+            if (Camera != null && _screenH > 0) Camera.orthographicSize = _screenH / (2f * BoardView.CellPixels * Scale);
+        }
+
+        /// <summary>068 (P-65): the floor size in cells for the drag-look clamp (GameApp, frame step 6). ≤ 0 → no clamp.</summary>
+        public void SetMapSize(int width, int height)
+        {
+            _mapW = width;
+            _mapH = height;
+        }
+
+        /// <summary>
+        /// 068 (P-65 drag-look, IC-21g): moves the camera by <paramref name="deltaWorld"/> (world units) at once — position and target,
+        /// no easing — clamped so the centre stays inside the map rectangle plus <see cref="DragMarginCells"/> (<see cref="SetMapSize"/>;
+        /// none → no clamp). <see cref="Looking"/> and <see cref="Panning"/> become true; the arrival pan and a return end.
+        /// <see cref="ReturnToHero"/> (the next command) brings the camera back. No target yet → nothing.
+        /// </summary>
+        public void Pan(Vector2 deltaWorld)
+        {
+            if (!_hasTarget) return;
+            Vector2 c = Position + deltaWorld;
+            if (_mapW > 0 && _mapH > 0)
+            {
+                c.x = Mathf.Clamp(c.x, -DragMarginCells, _mapW + DragMarginCells);
+                c.y = Mathf.Clamp(c.y, -_mapH - DragMarginCells, DragMarginCells);
+            }
+            Looking = true;
+            Panning = true;
+            _returning = false;
+            _arrivalLeft = 0f;
+            _arrivalHold = false;
+            _slowLeft = 0f;
+            Position = c;
+            Target = c;
+            _focus = FocusAt(c);
+            Write();
+        }
+
+        /// <summary>068: the drag-look's button went up — <see cref="Panning"/> ends; the camera stays where it was dragged
+        /// (<see cref="Looking"/>) until <see cref="ReturnToHero"/>.</summary>
+        public void EndPan() => Panning = false;
+
+        /// <summary>068: a drag-look moves the camera now (between the first <see cref="Pan"/> and <see cref="EndPan"/>).</summary>
+        public bool Panning { get; private set; }
+
+        /// <summary>068: world units per screen pixel now (1 / (16 × <see cref="Scale"/>)).</summary>
+        public float WorldPerPixel => 1f / (BoardView.CellPixels * Scale);
+
+        /// <summary>068 (P-65 "클릭한 칸 계산은 지금 카메라 기준"): the board cell under GUI point <paramref name="gui"/> (top-left origin,
+        /// screen pixels) for the camera as written now (pixel-rounded position, drawn scale; the shake is left out). The cell may be
+        /// off the map — the caller checks bounds.</summary>
+        public Pos CellAt(Vector2 gui)
+        {
+            float unit = BoardView.CellPixels * Scale;
+            Vector2 p = PixelPosition;
+            float wx = p.x + (gui.x - _screenW / 2f) / unit;
+            float wy = p.y - (gui.y - _screenH / 2f) / unit;
+            return new Pos(Mathf.FloorToInt(wx), Mathf.FloorToInt(-wy));
+        }
 
         /// <summary>The safe area of the current screen (GUI pixels).</summary>
         public Rect SafeArea => _safe;
@@ -108,9 +263,12 @@ namespace SpiritDepths.Runtime.Gameplay
             bool first = _screenW == 0;
             _screenW = width;
             _screenH = height;
-            Zoom = ZoomFor(height);
+            _auto = ZoomFor(height);
             _safe = UiZoom.BoardSafeArea(width, height);
-            if (Camera != null) Camera.orthographicSize = height / (2f * BoardView.CellPixels * Zoom);
+            Zoom = Mathf.Max(1, _auto + _zoomOffset);
+            _zoomElapsed = ZoomSeconds;
+            Scale = Zoom;
+            WriteSize();
             if (!first) _snapNext = true;
         }
 
@@ -184,6 +342,12 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>Jumps to <paramref name="focus"/> at the safe-area centre now (new floor, AttachHost, screen size).</summary>
         public void Snap(Vector2 focus)
         {
+            if (ZoomTransitioning)
+            {
+                _zoomElapsed = ZoomSeconds;
+                Scale = Zoom;
+                WriteSize();
+            }
             _arrivalLeft = 0f;
             _arrivalHold = false;
             Looking = false;
@@ -201,6 +365,13 @@ namespace SpiritDepths.Runtime.Gameplay
                 Snap(_focus);
                 return;
             }
+            if (ZoomTransitioning && dt > 0f)
+            {
+                _zoomElapsed += dt;
+                if (_zoomElapsed >= ZoomSeconds - ZoomEndEpsilon) _zoomElapsed = ZoomSeconds;   // frame times summed in float
+                float t = _zoomElapsed / ZoomSeconds;
+                SetScale(_zoomElapsed >= ZoomSeconds ? Zoom : Mathf.Lerp(_zoomFrom, Zoom, Ease.Apply(EaseKind.OutQuad, t)));
+            }
             if (_arrivalHold)
             {
                 _arrivalHold = false;   // the pan's first frame shows the start position (P-21 AC-01) — one cell north of this frame's target
@@ -214,7 +385,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 float x = Ease.Exp(Position.x, Target.x, k, dt);
                 float y = Ease.Exp(Position.y, Target.y, k, dt);
                 Position = new Vector2(x, y);
-                float unit = BoardView.CellPixels * Zoom;
+                float unit = BoardView.CellPixels * Scale;
                 if ((Target - Position).magnitude * unit < 0.5f) Position = Target;
                 if (_slowLeft > 0f) _slowLeft -= dt;
                 if (_arrivalLeft > 0f) _arrivalLeft -= dt;
@@ -226,7 +397,7 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>Screen pixels from the camera centre to a world point (tests: where a cell is drawn). Uses the GUI y direction.</summary>
         public Vector2 GuiPointOf(Vector2 world, Vector2 cameraCentre)
         {
-            float unit = BoardView.CellPixels * Zoom;
+            float unit = BoardView.CellPixels * Scale;
             return new Vector2(_screenW / 2f + (world.x - cameraCentre.x) * unit, _screenH / 2f - (world.y - cameraCentre.y) * unit);
         }
 
@@ -234,9 +405,18 @@ namespace SpiritDepths.Runtime.Gameplay
         public Vector2 CentreFor(Vector2 focus)
         {
             if (_screenW <= 0 || _screenH <= 0) return focus;
-            float unit = BoardView.CellPixels * Zoom;
+            float unit = BoardView.CellPixels * Scale;
             float sx = _safe.x + _safe.width / 2f, sy = _safe.y + _safe.height / 2f;
             return new Vector2(focus.x - (sx - _screenW / 2f) / unit, focus.y - (_screenH / 2f - sy) / unit);
+        }
+
+        /// <summary>The inverse of <see cref="CentreFor"/>: the world point a camera centre shows at the safe-area centre.</summary>
+        public Vector2 FocusAt(Vector2 centre)
+        {
+            if (_screenW <= 0 || _screenH <= 0) return centre;
+            float unit = BoardView.CellPixels * Scale;
+            float sx = _safe.x + _safe.width / 2f, sy = _safe.y + _safe.height / 2f;
+            return new Vector2(centre.x + (sx - _screenW / 2f) / unit, centre.y + (_screenH / 2f - sy) / unit);
         }
 
         /// <summary>The camera transform position (world units, rounded to whole screen pixels); no camera → the rounded position.</summary>
@@ -244,7 +424,7 @@ namespace SpiritDepths.Runtime.Gameplay
         {
             get
             {
-                float unit = BoardView.CellPixels * Zoom;
+                float unit = BoardView.CellPixels * Scale;
                 return new Vector2(Mathf.Round(Position.x * unit) / unit, Mathf.Round(Position.y * unit) / unit);
             }
         }

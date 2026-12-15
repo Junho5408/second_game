@@ -19,7 +19,8 @@
   "notes": [
     "tiles.json: 156 sprites (2 x (13 DS-31 + 63 region set) + 4 traps), region_moss/region_kiln complete, no isomorphic pairs, no baked edges; verify_core 3592/3592 pass. PlayMode premise notes in completion report.",
     "review: CHANGES_REQUESTED — R-1 moss eaves transparent in rows 0-1 (P-43 AC-02); R-2 P46_AC04 hard-codes old tiles.json palette (needs test-owned task before Unity CI). Reports/review/SPIRITDEPTHS-069.md",
-    "fix round 1: R-1 moss eaves fully opaque (rows 0-5, row-1 ends), W-2 shore foam per P-44; R-2/W-1/W-3 routed to test-owning tasks by Orchestrator"
+    "fix round 1: R-1 moss eaves fully opaque (rows 0-5, row-1 ends), W-2 shore foam per P-44; R-2/W-1/W-3 routed to test-owning tasks by Orchestrator",
+    "fix round 1: R-1 moss eaves fully opaque (rows 0-5, all 4), W-2 shore foam one unbroken 1 ap line (moss D, kiln '('), palette keys unchanged; verify_core 3592/3592"
   ],
   "priority": "medium",
   "result": {
@@ -27,7 +28,7 @@
     "review": "fail"
   },
   "retry_count": 1,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-069",
   "title": "아트 콘텐츠 C: 지역 타일셋(솟은 벽·문·물가·장식)·지역 일러스트",
   "verification": [

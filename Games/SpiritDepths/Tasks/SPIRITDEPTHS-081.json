@@ -13,7 +13,7 @@
     "The completion report lists every new or changed public member for the next contract sync."
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "28bb38fa3a98987f663191e84143a580194d6283",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-077"
@@ -26,11 +26,18 @@
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/Fx/ParticlePool.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/"
   ],
-  "notes": [],
+  "notes": [
+    "071b4839: R-2/W-3 + 077 W-A..W-I (W-E: list in report). PlayMode not run here (no Unity). Public changes: ParticlePool.Live SizeAp = drawn size on the fx_sparkle art path; no new public members.",
+    "correction: the code commit is 71b4839 (not 071b4839)",
+    "review: APPROVED_WITH_WARNINGS (Reports/review/SPIRITDEPTHS-081.md; W-1 lift outline depth tie with glow/recruit, W-2 test premises)"
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass",
+    "review": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-081",
   "title": "077·069 리뷰 후속: 오버레이 z 범위, emo/스파이크/순서 테스트, P46_AC04 팔레트 독립",
   "verification": [

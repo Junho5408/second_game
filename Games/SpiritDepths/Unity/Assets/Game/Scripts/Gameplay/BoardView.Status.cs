@@ -502,7 +502,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 if (a.Ice == null)
                 {
                     a.Ice = Child(a, "IceOverlay");
-                    // 077 (review 065 W-1, P-29 "덮개"): nearer than the tint and the glow (both at −0.001) in the same order, so the
+                    // 077 (review 065 W-1, P-29 "덮개"): nearer than the tint and the glow (both at OverlayZ) in the same order, so the
                     // overlay is drawn above them on the event path and the sync path alike (the creation order does not matter).
                     a.Ice.transform.localPosition = new Vector3(0f, 0f, IceOverlayZ);
                 }
@@ -582,15 +582,35 @@ namespace SpiritDepths.Runtime.Gameplay
             return slot;
         }
 
-        /// <summary>077: the ice overlay's local depth — in front of the status tint / glow children (−0.001) of the same actor.</summary>
-        private const float IceOverlayZ = -0.002f;
+        /// <summary>
+        /// 081 (review 077 W-A, P-49 "같은 줄이면 id가 큰 쪽이 앞"): the local depth of the overlays that sort with their creature (status
+        /// tint and glow, recruit outline, lift outline — <see cref="Child"/>, <see cref="KeepOverlayDepth"/>). Every overlay stays strictly
+        /// inside its creature's one <c>ActorZ</c> step (0.0001), so at an equal sorting order it is drawn over its own body and never over
+        /// a same-row creature with a larger id (a lunge or the end of a move clip can overlap them). Float resolution near the largest
+        /// |ActorZ| (1.64) is about 1.2e-7, far below the steps used here.
+        /// </summary>
+        private const float OverlayZ = -0.00002f;
+
+        /// <summary>077 / 081: the ice overlay's local depth — nearer than the tint and the glow (<see cref="OverlayZ"/>) of the same actor
+        /// and still inside its <c>ActorZ</c> step (review 077 W-A).</summary>
+        private const float IceOverlayZ = -0.00004f;
 
         private static SpriteRenderer Child(Actor a, string name)
         {
             var go = new GameObject(name);
             go.transform.SetParent(a.Go.transform, false);
-            go.transform.localPosition = new Vector3(0f, 0f, -0.001f);
+            go.transform.localPosition = new Vector3(0f, 0f, OverlayZ);
             return go.AddComponent<SpriteRenderer>();
+        }
+
+        /// <summary>081 (review 077 W-A): puts an overlay made elsewhere (the lift outline, at local 0 when it is made) at
+        /// <see cref="OverlayZ"/>; writes the transform only when the depth differs (no per-frame write, no allocation).</summary>
+        private static void KeepOverlayDepth(SpriteRenderer r)
+        {
+            if (r == null) return;
+            Transform t = r.transform;
+            Vector3 p = t.localPosition;
+            if (p.z != OverlayZ) t.localPosition = new Vector3(p.x, p.y, OverlayZ);
         }
 
         // ---- P-30

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using NUnit.Framework;
 using SpiritDepths.Core.Commands;
 using SpiritDepths.Core.Content;
@@ -199,15 +198,9 @@ namespace SpiritDepths.Tests.PlayMode.Systems
         /// (<see cref="P62_ChoiceWindowOpenSound"/>, <see cref="P62_ItemChoiceWindowOpenSound"/>), 45 the defeat stage (StageTests).</summary>
         private static bool IsHostRow(string no) => no == "2" || no == "2b" || no == "22" || no == "35" || no == "45";
 
-        /// <summary>A step result holding <paramref name="events"/> (accepted, awaiting a command). The constructor is Core-internal;
-        /// the played table needs one step per row.</summary>
-        private static StepResult Step(params GameEvent[] events)
-        {
-            ConstructorInfo ctor = typeof(StepResult).GetConstructor(BindingFlags.Instance | BindingFlags.NonPublic, null,
-                new[] { typeof(bool), typeof(RejectReason), typeof(IEnumerable<GameEvent>), typeof(SessionState), typeof(AutoStopReason?) }, null);
-            Assert.IsNotNull(ctor, "premise: StepResult(bool, RejectReason, IEnumerable<GameEvent>, SessionState, AutoStopReason?)");
-            return (StepResult)ctor.Invoke(new object[] { true, RejectReason.None, events, SessionState.AwaitingCommand, null });
-        }
+        /// <summary>A step result holding <paramref name="events"/> (accepted, awaiting a command) — the played table needs one step
+        /// per row. Built by the public test factory (IC-13 <see cref="SessionTestHooks.StepOf"/>, review 064 R2-W1).</summary>
+        private static StepResult Step(params GameEvent[] events) => SessionTestHooks.StepOf(SessionState.AwaitingCommand, events);
 
         /// <summary>
         /// P-38 AC-01 / task AC 2: every §9.2 row (49, variants lettered) played as a step through the app — EventPlayer → ClipPlanner

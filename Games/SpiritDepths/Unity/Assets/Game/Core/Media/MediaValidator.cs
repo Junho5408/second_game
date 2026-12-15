@@ -394,15 +394,15 @@ namespace SpiritDepths.Core.Media
             }
         }
 
+        /// <summary>DS-31 tiles a complete region set replaces with its own pieces (P-45): wall, the doors and the water.</summary>
+        private static bool IsReplacedTile(string name) => name == "wall" || name == "door_closed" || name == "door_open" || name == "water";
+
         /// <summary>
         /// IC-20b 3 (P-45 AC-01, P-44 AC-04): when two region sets are both complete, no piece of one may be the other's same-name piece
         /// with its palette letters swapped one to one (equal pictures included) — every <see cref="SpriteKeys.TileNames3D"/> pair, the
         /// water sheets and (review 064 F-8) the 9 DS-31 tiles the regions keep (<see cref="SpriteKeys.TileNames"/> without wall,
         /// door_closed, door_open and water: floor_0/1, grass_tall/short, stairs_up/down, spring, spring_dry, ash).
         /// </summary>
-        /// <summary>DS-31 tiles a complete region set replaces with its own pieces (P-45): wall, the doors and the water.</summary>
-        private static bool IsReplacedTile(string name) => name == "wall" || name == "door_closed" || name == "door_open" || name == "water";
-
         private static void CheckRegionPairs(PixelArtLibrary art, ContentDb content, List<string> errors)
         {
             var complete = new List<string>();

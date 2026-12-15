@@ -24,6 +24,25 @@ namespace SpiritDepths.Core.Testing
         }
 
         /// <summary>
+        /// A free-standing <see cref="StepResult"/> for presentation tests (review 064 R2-W1, AD-21: PlayMode tests have no
+        /// internal access): <c>Accepted</c> = true, <c>Reject</c> = None, <c>AutoStop</c> = null, <c>State</c> =
+        /// <paramref name="state"/>, <c>Events</c> = a copy of <paramref name="events"/> in the given order. No session is involved
+        /// and nothing is checked against rules — the caller builds whatever events the test needs.
+        /// Null array → <see cref="ArgumentNullException"/>; a null event → <see cref="ArgumentException"/>; a state outside
+        /// <see cref="SessionState"/> → <see cref="ArgumentOutOfRangeException"/>.
+        /// </summary>
+        public static StepResult StepOf(SessionState state, params GameEvent[] events)
+        {
+            if (events == null) throw new ArgumentNullException(nameof(events));
+            if (!Enum.IsDefined(typeof(SessionState), state)) throw new ArgumentOutOfRangeException(nameof(state));
+            for (int i = 0; i < events.Length; i++)
+            {
+                if (events[i] == null) throw new ArgumentException("event " + i + " is null", nameof(events));
+            }
+            return new StepResult(true, RejectReason.None, events, state, null);
+        }
+
+        /// <summary>
         /// Exp(파티원, n): <c>Rules.Growth.GiveExp</c>(that member only) → <c>Rules.Growth.ProcessLearnQueue</c> → log. No time
         /// passes. Result = the events in between (+ log lines) and the state (a pending learn → AwaitingLearnChoice).
         /// R-012 itself is the growth slot's (AD-31); not installed → <see cref="InvalidOperationException"/>.

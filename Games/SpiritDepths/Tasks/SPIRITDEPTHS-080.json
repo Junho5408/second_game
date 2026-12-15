@@ -17,14 +17,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Windows/"
   ],
   "notes": [
-    "W-7 + W-8 done (0190dcf). New PlayMode tests Windows/HudFollowUpTests.cs (7). Stand-in dotnet PlayMode harness (UnityEngine stubs, not Unity): 788 pass / 0 fail / 4 skip; the 7 new tests fail on the pre-fix code. Idle HudLayer.Build: 0 B (was ~6.5 KB/frame) under GC.GetAllocatedBytesForCurrentThread. Unity verdict pending CI."
+    "W-7 + W-8 done (0190dcf). New PlayMode tests Windows/HudFollowUpTests.cs (7). Stand-in dotnet PlayMode harness (UnityEngine stubs, not Unity): 788 pass / 0 fail / 4 skip; the 7 new tests fail on the pre-fix code. Idle HudLayer.Build: 0 B (was ~6.5 KB/frame) under GC.GetAllocatedBytesForCurrentThread. Unity verdict pending CI.",
+    "review: APPROVED_WITH_WARNINGS (W-1..W-6, Reports/review/SPIRITDEPTHS-080.md)"
   ],
   "priority": "low",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-080",
   "title": "067 후속: 기술 정보 창과 HUD 창 버튼, HUD 프레임 할당 정리",
   "verification": [

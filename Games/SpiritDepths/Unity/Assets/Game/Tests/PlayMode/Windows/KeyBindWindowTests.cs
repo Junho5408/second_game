@@ -269,5 +269,30 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Assert.IsNotNull(app.Services.Host.Profile.Settings, "premise: saved settings");
             AssertSameTable(KeyMap.Default(), KeyMap.FromSettings(app.Services.Host.Profile.Settings.Keys), "and saved");
         }
-}
+
+        /// <summary>
+        /// Review 067 F-10 (IC-21j "keybind", CODING_CONVENTION §4 scene tests) through <see cref="ShotTour.PreparePose"/>: the key
+        /// settings window is open over the settings window, capturing (Rest, slot 0), and that cell reads "키를 누르세요".
+        /// </summary>
+        [Test]
+        public void F10_TheKeybindSceneCapturesTheRestKey()
+        {
+            GameApp app = AppRig.Boot();
+            ShotPose pose = null;
+            foreach (ShotPose p in app.Services.ShotPoses)
+            {
+                if (p.Name == "keybind") pose = p;
+            }
+            Assert.IsNotNull(pose, "the keybind scene is registered");
+            ShotTour.PreparePose(app, pose);
+            var kb = app.Services.Windows.Get(WindowId.KeyBind) as KeyBindWindow;
+            Assert.IsNotNull(kb);
+            Assert.IsTrue(kb.IsOpen, app.DescribeState());
+            Assert.IsTrue(app.Services.Windows.Get(WindowId.Settings).IsOpen, "over the settings window");
+            Assert.IsTrue(kb.Capturing.HasValue, "capturing");
+            Assert.AreEqual(KeyAction.Rest, kb.Capturing.Value.Action);
+            Assert.AreEqual(0, kb.Capturing.Value.Slot);
+            Assert.AreEqual(KeyBindWindow.CaptureText, Find(app, Cell(KeyAction.Rest, 0)).Text);
+        }
+    }
 }

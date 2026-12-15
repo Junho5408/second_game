@@ -171,6 +171,124 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             }
         }
 
+        /// <summary>Asserts every item named <paramref name="prefix"/>… (or, with null, every named item) lies inside the virtual screen,
+        /// except the light effects named <paramref name="effects"/>… (P-25's glow, rings and rising drops are particles / circles around a
+        /// point, not frame blocks).</summary>
+        private static int AssertInside(AppServices s, string prefix, string what, params string[] effects)
+        {
+            Vector2Int size = s.Ui.ScreenSize;
+            int u = UiZoom.U(size.x, size.y);
+            Vector2Int v = UiZoom.Virtual(size.x, size.y);
+            int n = 0;
+            foreach (UiItem it in s.Ui.Items)
+            {
+                if (it == null || !it.Visible || it.Name == null || (prefix != null && !it.Name.StartsWith(prefix, System.StringComparison.Ordinal))) continue;
+                bool effect = false;
+                foreach (string e in effects) effect |= it.Name.StartsWith(e, System.StringComparison.Ordinal);
+                if (effect) continue;
+                Rect r = it.Rect;
+                string at = what + " " + size.x + "×" + size.y + ": " + it.Name + " " + r;
+                Assert.GreaterOrEqual(r.yMin, 0f, at);
+                Assert.LessOrEqual(r.yMax, v.y * u + 1e-3f, at + " bottom inside " + v.y + " up");
+                Assert.GreaterOrEqual(r.xMin, 0f, at);
+                Assert.LessOrEqual(r.xMax, v.x * u + 1e-3f, at);
+                n++;
+            }
+            return n;
+        }
+
+        /// <summary>The upper item a real click at the centre of <paramref name="name"/>'s rectangle lands on (UiRoot draws in list order,
+        /// so the last item that takes clicks there is on top) — asserts it is that button, then presses it through the OnGUI path.</summary>
+        private static void PressAtItsPlace(Wp3Rig rig, string name)
+        {
+            UiItem button = rig.S.Ui.Find(name);
+            Assert.IsNotNull(button, name + " is drawn");
+            Assert.AreEqual(UiItemKind.Button, button.Kind, name);
+            Vector2 at = button.Rect.center;
+            UiItem top = null;
+            IReadOnlyList<UiItem> items = rig.S.Ui.Items;
+            for (int i = items.Count - 1; i >= 0 && top == null; i--)
+            {
+                UiItem it = items[i];
+                if (it != null && it.Visible && !it.ClickThrough && it.Kind != UiItemKind.Label && it.Rect.Contains(at)) top = it;
+            }
+            Assert.AreSame(button, top, name + ": nothing covers its centre " + at);
+            Assert.IsTrue(button.Enabled, name + " works now");
+            rig.S.Ui.Press(top);
+            rig.Frame(0f);
+        }
+
+        /// <summary>
+        /// P-50 AC-04 / AC-05, the region story card (review 067 F-9): a story card (floor 5 → 6, 가마 광맥 not seen) at 2.00 s after its
+        /// fade began — every card item (title, progress, sub, story box and lines, hint) lies inside the virtual screen at 1280×700
+        /// (U 2), 1280×688 (U 2) and 1280×687 (U 1).
+        /// </summary>
+        [TestCase(1280, 700)]
+        [TestCase(1280, 688)]
+        [TestCase(1280, 687)]
+        public void P50_AC04_TheStoryCardFitsTheVirtualScreen(int w, int h)
+        {
+            Wp3Rig rig = Wp3Rig.Start(Wp3Rig.OnStairs(5));
+            rig.S.Ui.ScreenSize = new Vector2Int(w, h);
+            rig.PressUntilCard(GameKey.Enter);
+            Assert.AreEqual(CardVariant.Story, rig.Director.Variant, "premise: a story card");
+            rig.Run(2.00f - rig.Director.CardTime);
+            Assert.AreEqual(2.00f, rig.Director.CardTime, 0.006f);
+            foreach (string name in new[] { TransitionDirector.CardTitleName, TransitionDirector.CardProgressName, TransitionDirector.CardStoryBox,
+                                            TransitionDirector.CardStoryLine + "0", TransitionDirector.CardHintName })
+                Assert.IsNotNull(rig.S.Ui.Find(name), name + " is drawn at 2.00 s");
+            Assert.GreaterOrEqual(AssertInside(rig.S, "card-", "story card"), 5);
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>
+        /// P-50 AC-04 / AC-05, the defeat result buttons (review 067 F-9): at 4.20 s (P-23 AC-03) at 1280×700 / 688 / 687 every named
+        /// result item is inside the virtual screen, and a click at the centre of "다시 하기" goes to the starter choice, of "타이틀로"
+        /// to the title.
+        /// </summary>
+        [TestCase(1280, 700, true)]
+        [TestCase(1280, 700, false)]
+        [TestCase(1280, 688, true)]
+        [TestCase(1280, 688, false)]
+        [TestCase(1280, 687, true)]
+        [TestCase(1280, 687, false)]
+        public void P50_AC04_TheDefeatButtonsWorkInPlace(int w, int h, bool retry)
+        {
+            Wp3Rig rig = StageTests.StartDefeat();
+            rig.S.Ui.ScreenSize = new Vector2Int(w, h);
+            rig.Run(4.20f);
+            Assert.AreEqual(ScreenId.Result, ((ScreenFlow)rig.S.Screens).Current, "premise: the result screen");
+            Assert.GreaterOrEqual(AssertInside(rig.S, null, "defeat result"), 9);
+            rig.AssertRulesUnchanged();   // before the button leaves the run
+            PressAtItsPlace(rig, retry ? UiNames.BtnRetry : UiNames.BtnTitle);
+            AppRig.Settle(rig.App);
+            Assert.AreEqual(retry ? ScreenId.Starter : ScreenId.Title, ((ScreenFlow)rig.S.Screens).Current);
+        }
+
+        /// <summary>
+        /// P-50 AC-04 / AC-05, the victory buttons (review 067 F-9): at 6.80 s (P-25 AC-04: they work from 6.75) at 1280×700 / 688 / 687
+        /// every named victory item (but the glow, the light rings and the rising drops — effects around the spring, not frame blocks) is inside the
+        /// virtual screen, and a click at each button's centre works.
+        /// </summary>
+        [TestCase(1280, 700, true)]
+        [TestCase(1280, 700, false)]
+        [TestCase(1280, 688, true)]
+        [TestCase(1280, 688, false)]
+        [TestCase(1280, 687, true)]
+        [TestCase(1280, 687, false)]
+        public void P50_AC04_TheVictoryButtonsWorkInPlace(int w, int h, bool retry)
+        {
+            Wp3Rig rig = StageTests.StartVictory();
+            rig.S.Ui.ScreenSize = new Vector2Int(w, h);
+            rig.Run(6.80f);
+            Assert.AreEqual(ScreenId.Victory, ((ScreenFlow)rig.S.Screens).Current, "premise: the victory screen");
+            Assert.GreaterOrEqual(AssertInside(rig.S, null, "victory", VictoryScreen.GlowName, VictoryScreen.RingName, VictoryScreen.DropName), 9);
+            rig.AssertRulesUnchanged();
+            PressAtItsPlace(rig, retry ? UiNames.BtnRetry : UiNames.BtnTitle);
+            AppRig.Settle(rig.App);
+            Assert.AreEqual(retry ? ScreenId.Starter : ScreenId.Title, ((ScreenFlow)rig.S.Screens).Current);
+        }
+
         // ------------------------------------------------------------------ P-52
 
         /// <summary>P-52 AC-01: every HUD number (HP n/m, Lv, count, floor, cooldown turns, time, light, status remaining) is drawn with

@@ -206,7 +206,54 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual(CommandKind.PickUp, app.Services.Router.LastIssued.Kind, "the click is the PickUp action");
             Drive(app);
             Frames(app, 0.2f);
-            AssertRulesUnchanged(s, Scenario(AppRig.Db(app)), Command.PickUp());
+            string next = s.World.Floor.PileAt(s.World.Hero.Pos)?.Top?.ItemId;
+            Assert.IsNotNull(next, "premise: one stack is left");
+            Assert.AreNotEqual(top, next);
+            Assert.AreEqual(next, Find(app, UiNames.HudTagIcon(UiNames.HudTagLoot)).Text, "the tag shows the new top stack");
+
+            // review 067 W-5: the last pick-up empties the pile → the loot tag slides out to the right in 0.15 s
+            Assert.IsTrue(app.Services.Ui.Click(UiNames.HudTagLoot));
+            app.ProcessFrame(InputFrame.None, 0f);
+            Assert.IsNull(s.World.Floor.PileAt(s.World.Hero.Pos)?.Top, "premise: the pile is gone");
+            Assert.IsNull(Find(app, UiNames.HudTagLoot), "hiding: no longer clickable");
+            app.ProcessFrame(InputFrame.None, 0.08f);
+            UiItem sliding = Find(app, UiNames.HudTagIcon(UiNames.HudTagLoot));
+            Assert.IsNotNull(sliding, "still drawn while it slides out");
+            Assert.Greater(sliding.Rect.x, Slot(0).x + 5 * U, "moving out to the right (the icon rests 5 up into the tag)");
+            Assert.AreEqual(Slot(0).y + 3 * U, sliding.Rect.y, 1e-3f, "on its row (the icon sits 3 up into the tag)");
+            Drive(app);
+            Frames(app, 0.2f);
+            Assert.IsNull(Find(app, UiNames.HudTagIcon(UiNames.HudTagLoot)), "gone after 0.15 s");
+            Assert.AreEqual(0, Shown(app).Count);
+            AssertRulesUnchanged(s, Scenario(AppRig.Db(app)), Command.PickUp(), Command.PickUp());
+        }
+
+        /// <summary>
+        /// P-57 AC-04, the bracket half (review 067 F-8): the attack target marker's gap g is 1..2 ap outside A's picture and changes
+        /// between two frames 0.4 s apart (the 0.8 s pulse); it is on A. The hide / return half (aim cursor, Esc) is 059's
+        /// <c>InputRuleRuntimeTests.F028_AC21_f</c>. The marker centre's absolute position is not asserted here (066 lifts it for P-49).
+        /// </summary>
+        [Test]
+        public void P57_AC04_TheMarkerGapPulsesBetweenOneAndTwo()
+        {
+            GameApp app = Boot();
+            GameSession s = AppRig.Attach(app, Ac21(AppRig.Db(app), out PutSpec a, out _));
+            app.ProcessFrame(InputFrame.None, 0f);
+            Assert.AreEqual(a.Id, app.Services.Board.TargetMarkerId, "premise: the marker is on A");
+            Assert.AreEqual(BoardView.MarkerGapNew, app.Services.Board.TargetMarkerGap, "a new target starts wide");
+            Frames(app, 0.2f);
+            int g1 = app.Services.Board.TargetMarkerGap;
+            Frames(app, 0.4f);
+            int g2 = app.Services.Board.TargetMarkerGap;
+            Assert.That(g1, Is.InRange(BoardView.MarkerGapMin, BoardView.MarkerGapMax), "g at 0.2 s");
+            Assert.That(g2, Is.InRange(BoardView.MarkerGapMin, BoardView.MarkerGapMax), "g at 0.6 s");
+            Assert.AreEqual(1, BoardView.MarkerGapMin);
+            Assert.AreEqual(2, BoardView.MarkerGapMax);
+            Assert.AreNotEqual(g1, g2, "g changes between frames 0.4 s apart");
+            Assert.AreEqual(a.Id, app.Services.Board.TargetMarkerId, "still on A");
+            Assert.IsTrue(app.Services.Board.TargetMarkerCenter.HasValue);
+            Assert.AreEqual(0, AppRig.Commands(app));
+            AssertRulesUnchanged(s, Ac21(AppRig.Db(app), out _, out _));
         }
 
         /// <summary>

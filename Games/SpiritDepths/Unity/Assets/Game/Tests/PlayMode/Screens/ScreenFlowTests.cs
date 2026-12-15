@@ -524,6 +524,53 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.AreEqual("패배", Find(app, "result-outcome").Text, "the result scene is the F-001 AC-11 defeat");
         }
 
+        private static ShotPose Pose(GameApp app, string name)
+        {
+            foreach (ShotPose p in app.Services.ShotPoses)
+            {
+                if (p.Name == name) return p;
+            }
+            Assert.Fail("the " + name + " scene is registered");
+            return null;
+        }
+
+        /// <summary>
+        /// Review 067 F-10 (IC-21j / PRESENTATION §0.4 "game": floor 1, 1.0 s after the card, one guide notice), through the tour's own
+        /// steps (<see cref="ShotTour.PreparePose"/>): the floor-1 story card is over, the HUD is fully visible, exactly one guide notice
+        /// shows (the first step's guide), and the run is floor 1 of the scene's new run after that one Wait.
+        /// </summary>
+        [Test]
+        public void F10_TheGameSceneIsTheHudWithOneGuideAfterTheCard()
+        {
+            GameApp app = AppRig.Boot();
+            ShotPose pose = Pose(app, "game");
+            Assert.IsFalse(pose.KeepsStage);
+            Assert.IsFalse(pose.HoldsClips);
+            ShotTour.PreparePose(app, pose);
+            AppServices s = app.Services;
+            Assert.AreEqual(ScreenId.Game, ((ScreenFlow)s.Screens).Current, app.DescribeState());
+            Assert.IsFalse(s.Transitions.CardActive, "the floor-1 card has ended");
+            Assert.AreEqual(1, s.Host.Profile.RegionStoriesSeen.Count, "the scene continued the floor-1 region story card (seen on Enter)");
+            Assert.AreEqual(1f, s.HudAlpha, 1e-4f, "the HUD is fully visible");
+            Assert.IsNotNull(Find(app, "hud-party"));
+            int toasts = 0;
+            foreach (UiItem it in s.Ui.Items)
+            {
+                if (it != null && it.Visible && it.Name == GuideToastLayer.Name) toasts++;
+            }
+            Assert.AreEqual(1, toasts, "one guide notice");
+            Assert.AreEqual(1f, SpiritDepths.Tests.PlayMode.Windows.WinRig.Ctx(app).Toast.Alpha, 1e-4f, "fully faded in");
+            Assert.AreEqual(1, SpiritDepths.Tests.PlayMode.Windows.WinRig.Ctx(app).Toast.Queue.Count, "one guide queued, so one notice in the shot");
+            Assert.AreEqual(1, s.Host.Session.World.Floor.Number);
+            Assert.AreEqual(CommandKind.Wait, s.Router.LastIssued.Kind, "the one step that raised the guide");
+            Assert.AreEqual(1, s.Router.CommandsIssued);
+            // CODING_CONVENTION §4: the scene's run equals a bare new run (the scene's seed 3, first starter) given that one Wait.
+            ContentDb db = AppRig.Db(app);
+            GameSession bare = ScenarioBuilder.FromNewRun(db, 3u, db.Starters[0].Id).Build();
+            bare.Submit(Command.Wait());
+            Assert.AreEqual(bare.Fingerprint(), s.Host.Session.Fingerprint(), "the presentation did not change the rules");
+        }
+
         /// <summary>Saves the world it is given and hands it back (no JSON): enough for the title's save states.</summary>
         internal sealed class FakePersistence : IRunPersistence
         {

@@ -40,7 +40,8 @@ namespace SpiritDepths.Runtime.UI
         private float _countFlashAt = -9f, _targetFlashAt = -9f;
         // The last content of the attack and loot tags: a hiding tag keeps showing what it showed while it slides out.
         private Creature _shownTarget;
-        private ItemPile _shownPile;
+        // The loot tag remembers the top item's id, not the pile: picking up the last stack empties the same pile object (review 067 W-5).
+        private string _shownLoot;
 
         private struct State
         {
@@ -78,7 +79,7 @@ namespace SpiritDepths.Runtime.UI
             _lastCount = -1;
             _lastTarget = null;
             _shownTarget = null;
-            _shownPile = null;
+            _shownLoot = null;
         }
 
         internal void Build(List<UiItem> into, World world, int w, int h, int u, float now)
@@ -102,7 +103,7 @@ namespace SpiritDepths.Runtime.UI
             if (_lastTarget.HasValue && target.HasValue && _lastTarget != target) _targetFlashAt = now;
             _lastTarget = target;
             if (targetC != null) _shownTarget = targetC;
-            if (want[Loot]) _shownPile = pile;
+            if (want[Loot]) _shownLoot = pile.Top.ItemId;
 
             List<string> shown = _shownScratch;
             shown.Clear();
@@ -153,7 +154,7 @@ namespace SpiritDepths.Runtime.UI
             {
                 State st = _st[i];
                 if (!st.Shown) continue;
-                if ((i == Attack && _shownTarget == null) || (i == Loot && (_shownPile == null || _shownPile.Top == null)))
+                if ((i == Attack && _shownTarget == null) || (i == Loot && _shownLoot == null))
                 {
                     st.Shown = false;
                     st.Hiding = false;
@@ -178,12 +179,12 @@ namespace SpiritDepths.Runtime.UI
                 var r = new Rect(Mathf.Round(v.x - 30 + xOff) * u, Mathf.Round(y) * u, 26 * u, 22 * u);
                 string name = UiLayout.HudTagOrder[i];
                 into.Add(UiItems.Panel(null, r, null, StyleOf(i)));
-                Content(into, i, r, world, danger, _shownTarget, _shownPile, u);
+                Content(into, i, r, world, danger, _shownTarget, _shownLoot, u);
                 if (!st.Hiding)
                 {
                     KeyAction action = ActionOf(i);
                     UiItem b = UiItems.Button(name, r, null, UiStyles.ClearButton, () => _hud.SubmitAction(action), !_hud.ModalOpen);
-                    b.Tooltip = TipOf(i, keys, world, danger, _shownTarget, _shownPile);
+                    b.Tooltip = TipOf(i, keys, world, danger, _shownTarget, _shownLoot);
                     into.Add(b);
                     float bright = now - st.ShownAt;
                     if (bright < BrightSeconds) into.Add(White(r, 0.5f * (1f - bright / BrightSeconds)));
@@ -207,7 +208,7 @@ namespace SpiritDepths.Runtime.UI
             return it;
         }
 
-        private void Content(List<UiItem> into, int i, Rect r, World world, int danger, Creature target, ItemPile pile, int u)
+        private void Content(List<UiItem> into, int i, Rect r, World world, int danger, Creature target, string loot, int u)
         {
             AppServices s = _hud.Services;
             string iconName = UiNames.HudTagIcon(UiLayout.HudTagOrder[i]);
@@ -236,7 +237,7 @@ namespace SpiritDepths.Runtime.UI
                 }
                 case Loot:
                 {
-                    string item = pile.Top.ItemId;
+                    string item = loot;
                     UiItem it = UiItems.Icon(iconName, new Rect(r.x + 5 * u, r.y + 3 * u, 16 * u, 16 * u), ItemIcons.Key(world, item));
                     it.Sprite = s.Board?.ItemSprite(world, item);
                     it.Text = item;   // data (tests)
@@ -277,13 +278,13 @@ namespace SpiritDepths.Runtime.UI
             }
         }
 
-        private static string TipOf(int i, KeyMap keys, World world, int danger, Creature target, ItemPile pile)
+        private static string TipOf(int i, KeyMap keys, World world, int danger, Creature target, string loot)
         {
             switch (i)
             {
                 case Danger: return HudTexts.DangerTip(danger, keys);
                 case Attack: return HudTexts.AttackTip(target.Species != null ? target.Species.Name : target.SpeciesId, keys);
-                case Loot: return HudTexts.LootTip(Texts.ItemName(world, pile.Top.ItemId), keys);
+                case Loot: return HudTexts.LootTip(Texts.ItemName(world, loot), keys);
                 case Stairs: return keys.Format(HudTexts.TipStairs);
                 default: return keys.Format(HudTexts.TipResume);
             }

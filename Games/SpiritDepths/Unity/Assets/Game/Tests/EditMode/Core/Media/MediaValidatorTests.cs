@@ -78,7 +78,11 @@ namespace SpiritDepths.Tests.Media
                     for (int y = 0; y < size; y++)
                     {
                         if (y > 0) sb.Append(',');
-                        sb.Append('"').Append(y == 0 ? "1" + row.Substring(1) : row).Append('"');
+                        // '1' top left and bottom right: the right column and the bottom row are not one colour, so no generated
+                        // tile has a P-40 baked edge (079)
+                        string line = y == 0 ? "1" + row.Substring(1) : row;
+                        if (y == size - 1) line = line.Substring(0, size - 1) + "1";
+                        sb.Append('"').Append(line).Append('"');
                     }
                     sb.Append(']');
                 }
@@ -516,6 +520,201 @@ namespace SpiritDepths.Tests.Media
             Dictionary<string, int> plan = FullPlan();
             IReadOnlyList<string> errors = ValidateMusic(PlanMusic(plan, "{\"id\": \"bgm_moss\", \"tracks\": [\"bgm_moss_a\"]}"));
             StringAssert.Contains("missing track bgm_kiln", Joined(errors));
+        }
+
+        // ------------------------------------------------------------------ P-40 AC-01 baked edges (079)
+
+        /// <summary>Palette of the synthetic P-40 pictures: light, mid, black (the darkest), transparent.</summary>
+        private const string EdgePalette = "{\".\": null, \"l\": \"#C0C0C0\", \"m\": \"#808080\", \"k\": \"#000000\"}";
+
+        /// <summary>
+        /// A <paramref name="w"/>×<paramref name="h"/> picture of 'l' with one 'k' inside (so 'k' is the darkest colour), the right column
+        /// set to <paramref name="right"/> and the bottom row to <paramref name="bottom"/> when given.
+        /// </summary>
+        private static string[] EdgeRows(char? right, char? bottom, int w = 16, int h = 16)
+        {
+            var rows = new string[h];
+            for (int y = 0; y < h; y++)
+            {
+                char[] r = new string('l', w).ToCharArray();
+                if (y == 2) r[3] = 'k';
+                if (right.HasValue) r[w - 1] = right.Value;
+                if (y == h - 1 && bottom.HasValue)
+                {
+                    for (int x = 0; x < w; x++) r[x] = bottom.Value;
+                }
+                rows[y] = new string(r);
+            }
+            return rows;
+        }
+
+        private static string EdgeJson(string id, int w, int h, params string[][] frames)
+        {
+            var sb = new StringBuilder("{\"version\": 1, \"palette\": " + EdgePalette + ", \"sprites\": [{\"id\": \"" + id + "\", \"w\": " + w + ", \"h\": " + h + ", \"frames\": [");
+            for (int f = 0; f < frames.Length; f++)
+            {
+                if (f > 0) sb.Append(',');
+                sb.Append("[\"").Append(string.Join("\",\"", frames[f])).Append("\"]");
+            }
+            return sb.Append("]}]}").ToString();
+        }
+
+        /// <summary>The complete DS-31 fixture with <paramref name="id"/> replaced (or added) as the given 16×16 frames.</summary>
+        private static IReadOnlyList<string> ValidateWithTile(string id, params string[][] frames) => ValidateWithPicture(id, 16, 16, frames);
+
+        private static IReadOnlyList<string> ValidateWithPicture(string id, int w, int h, params string[][] frames)
+        {
+            ContentDb db = TestContent.Db;
+            Dictionary<string, int[]> sprites = RequiredSprites(db);
+            sprites.Remove(id);
+            PixelArtLibrary art = PixelArtLibrary.Parse(ArtJson(sprites), EdgeJson(id, w, h, frames));
+            return MediaValidator.Validate(art, AudioLibrary.Parse(SfxJson(SfxIds), MusicJson(MusicIds(db))), db);
+        }
+
+        private static List<string> BakedEdgeErrors(IReadOnlyList<string> errors)
+        {
+            var list = new List<string>();
+            foreach (string e in errors)
+            {
+                if (e.Contains("baked edge")) list.Add(e);
+            }
+            return list;
+        }
+
+        /// <summary>The RGBA pixels of a synthetic picture as <see cref="PixelArtLibrary.Render"/> gives them to the rule.</summary>
+        private static uint[] Rendered(string[] rows)
+        {
+            // an illust_ id: its size class also takes the 192×108 picture
+            PixelArtLibrary lib = PixelArtLibrary.Parse(EdgeJson("illust_probe", rows[0].Length, rows.Length, rows));
+            lib.TryGet("illust_probe", out PixelSprite s);
+            return lib.Render(s, 0);
+        }
+
+        /// <summary>P-40 AC-01: a floor tile whose right column is one line of its darkest colour is one error naming the tile.</summary>
+        [Test]
+        public void P40_AC01_ABakedRightColumnIsOneError()
+        {
+            IReadOnlyList<string> errors = ValidateWithTile("tile_moss_floor_0", EdgeRows('k', null));
+            Assert.AreEqual(1, errors.Count, Joined(errors));
+            StringAssert.Contains("tile_moss_floor_0", errors[0]);
+            StringAssert.Contains("baked edge", errors[0]);
+            StringAssert.Contains("right column", errors[0]);
+            StringAssert.Contains("P-40", errors[0]);
+        }
+
+        /// <summary>P-40 AC-01: the bottom row counts too; a tile with both baked lines is still one error (one per tile id).</summary>
+        [Test]
+        public void P40_AC01_ABakedBottomRowIsOneError_BothLinesAreStillOne()
+        {
+            IReadOnlyList<string> errors = ValidateWithTile("tile_kiln_door_open", EdgeRows(null, 'k'));
+            Assert.AreEqual(1, errors.Count, Joined(errors));
+            StringAssert.Contains("tile_kiln_door_open", errors[0]);
+            StringAssert.Contains("bottom row", errors[0]);
+            errors = ValidateWithTile("tile_kiln_ash", EdgeRows('k', 'k'));
+            Assert.AreEqual(1, errors.Count, Joined(errors));
+            StringAssert.Contains("tile_kiln_ash", errors[0]);
+            StringAssert.Contains("right column and bottom row", errors[0]);
+        }
+
+        /// <summary>P-40 AC-01: every frame is checked — a clean frame 0 and a baked frame 1 is one error naming frame 1.</summary>
+        [Test]
+        public void P40_AC01_EveryFrameIsChecked()
+        {
+            IReadOnlyList<string> errors = ValidateWithTile("tile_moss_water", EdgeRows(null, null), EdgeRows(null, 'k'));
+            Assert.AreEqual(1, errors.Count, Joined(errors));
+            StringAssert.Contains("tile_moss_water frame 1", errors[0]);
+        }
+
+        /// <summary>
+        /// P-40 AC-01, absent baked edge: a plain picture, a uniform edge that is not the darkest colour, an edge that is not one colour
+        /// and a transparent edge are no error.
+        /// </summary>
+        [Test]
+        public void P40_AC01_NoBakedEdgeIsNoError()
+        {
+            string[] broken = EdgeRows('k', null);
+            broken[7] = broken[7].Substring(0, 15) + "l";   // one pixel of the right column differs
+            var cases = new Dictionary<string, string[]>
+            {
+                ["plain picture"] = EdgeRows(null, null),
+                ["uniform but not the darkest colour"] = EdgeRows('m', 'm'),
+                ["not one colour"] = broken,
+                ["transparent edge"] = EdgeRows('.', '.'),
+            };
+            foreach (KeyValuePair<string, string[]> c in cases)
+            {
+                IReadOnlyList<string> errors = ValidateWithTile("tile_moss_floor_1", c.Value);
+                Assert.AreEqual(0, errors.Count, c.Key + ": " + Joined(errors));
+            }
+        }
+
+        /// <summary>
+        /// P-40 AC-01: the rule is <see cref="Autotile.HasBakedEdge"/> — for a table of pictures (baked right / bottom / both, absent,
+        /// not darkest, broken, transparent, darkest colour also inside) the validator reports an error exactly when HasBakedEdge is true
+        /// for the right column or the bottom row of the rendered picture.
+        /// </summary>
+        [Test]
+        public void P40_AC01_TheRuleIsAutotileHasBakedEdge()
+        {
+            string[] broken = EdgeRows(null, 'k');
+            broken[15] = "kkkkkkkkkkkkkkkl";
+            var pictures = new List<string[]>
+            {
+                EdgeRows('k', null), EdgeRows(null, 'k'), EdgeRows('k', 'k'), EdgeRows(null, null), EdgeRows('m', null),
+                EdgeRows(null, 'm'), broken, EdgeRows('.', null), EdgeRows('l', 'l'),
+            };
+            int baked = 0;
+            for (int i = 0; i < pictures.Count; i++)
+            {
+                uint[] px = Rendered(pictures[i]);
+                bool expected = Autotile.HasBakedEdge(px, 16, 16, true) || Autotile.HasBakedEdge(px, 16, 16, false);
+                if (expected) baked++;
+                IReadOnlyList<string> errors = ValidateWithTile("tile_kiln_stairs_down", pictures[i]);
+                Assert.AreEqual(expected ? 1 : 0, BakedEdgeErrors(errors).Count, "picture " + i + ": " + Joined(errors));
+            }
+            Assert.AreEqual(3, baked, "premise: the table has baked and clean pictures");
+        }
+
+        /// <summary>
+        /// P-40 AC-01: every listed P-40 kind (floor, grass, water, stairs, spring, dry spring, ash, door — the DS-31 tiles but wall and
+        /// the DS-33 pieces of those kinds) is checked in both regions. The DS-33 names are set ids, so one alone is also a partial set.
+        /// </summary>
+        [Test]
+        public void P40_AC01_EveryListedKindIsCheckedInEveryRegion()
+        {
+            CollectionAssert.AreEqual(new[]
+            {
+                "floor_0", "floor_1", "door_closed", "door_open", "grass_tall", "grass_short", "water",
+                "stairs_up", "stairs_down", "spring", "spring_dry", "ash",
+                "floor_2", "floor_deco_0", "floor_deco_1", "floor_deco_2", "floor_deco_3", "spring_stone",
+                "grass_tall_1", "grass_short_1",
+                "door_front_closed", "door_front_half", "door_front_open", "door_side_closed", "door_side_half", "door_side_open",
+            }, MediaValidator.BakedEdgeTileNames);
+            foreach (string palette in new[] { "moss", "kiln" })
+            {
+                foreach (string name in MediaValidator.BakedEdgeTileNames)
+                {
+                    string id = SpriteKeys.Tile(palette, name);
+                    List<string> baked = BakedEdgeErrors(ValidateWithTile(id, EdgeRows('k', null)));
+                    Assert.AreEqual(1, baked.Count, id + ": " + string.Join("\n", baked));
+                    StringAssert.Contains(id, baked[0]);
+                }
+            }
+        }
+
+        /// <summary>
+        /// P-40 AC-01 covers tile ids of the P-40 kinds only: a baked edge on a wall, a trap overlay or a region illustration (a card
+        /// picture's vignette, e.g. illust_moss) is no P-40 error.
+        /// </summary>
+        [Test]
+        public void P40_AC01_WallsTrapsAndIllustrationsAreNotChecked()
+        {
+            Assert.AreEqual(0, ValidateWithTile("tile_moss_wall", EdgeRows('k', 'k')).Count, "wall");
+            Assert.AreEqual(0, ValidateWithTile("tile_trap_spike", EdgeRows('k', 'k')).Count, "trap overlay");
+            Assert.IsEmpty(BakedEdgeErrors(ValidateWithTile("tile_kiln_face_mid", EdgeRows('k', 'k'))), "wall face piece");
+            string[] illust = EdgeRows('k', 'k', 192, 108);
+            Assert.IsTrue(Autotile.HasBakedEdge(Rendered(illust), 192, 108, true), "premise: the illustration has a baked-looking edge");
+            Assert.IsEmpty(BakedEdgeErrors(ValidateWithPicture("illust_moss", 192, 108, illust)), "illustration");
         }
 
         private static IEnumerable<string> Repeat(string s, int n)

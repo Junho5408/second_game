@@ -1,0 +1,31 @@
+{
+  "acceptance_criteria": [
+    "W-7: opening any window from the HUD (bag button, party portrait) closes the skill info first; PlayMode test: info open -> click hud-btn-bag and a portrait -> InfoSlot 0, hud-move-info gone, bag buttons enabled, one Esc closes the bag",
+    "W-8: SkillInfoWindow without AlwaysRebuild, lines and layout cached per open/size; TooltipLayer computes Plain only when the text changes; dynamic HUD items and tag-button delegates reused or pooled so an idle frame allocates nothing in HudLayer.Build (structural test, plus a byte-budget check if the harness allows)",
+    "Completion report lists new public members for the next contract sync"
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-067"
+  ],
+  "description": "067 re-review W-7: HudLayer.Open(WindowId) does not close the skill info panel, so Ui.Click(hud-btn-bag/portrait) opens the bag under the panel with disabled buttons and the first Esc closes only the panel. W-8: remaining per-frame allocations (dynamic HUD UiItems, a lambda per tag button, SkillInfoWindow AlwaysRebuild + MoveInfoLines + UiLayout.Hud per frame, TooltipLayer Plain(text) per frame).",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Hud/",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Kit/TooltipLayer.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Windows/"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-080",
+  "title": "067 후속: 기술 정보 창과 HUD 창 버튼, HUD 프레임 할당 정리",
+  "verification": [
+    "review",
+    "unity-compile",
+    "unity-playmode"
+  ]
+}

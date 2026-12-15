@@ -22,7 +22,8 @@
   "notes": [
     "Harness 662/0/4 (baseline 589). Contract gaps: (1) the router does not map hud-btn-wait-hold, so a long press sends Rest as the hud-btn-rest button. (2) InputRouter.HandleWindows skips frames without AnyInput, so GameApp forwards a bare left release to the open modal for P-51 outside clicks. (3) Esc while the skill info panel shows also opens the Esc menu (router). (4) Title and starter layouts keep their old units (068). (5) The tests cannot cover these: P-60 AC-03/06 and P-51 AC-03 render-texture halves (CPU compose used); P-57 AC-04 (marker, 059) and P-60 AC-05 (camera).",
     "review CHANGES_REQUESTED: Reports/review/SPIRITDEPTHS-067.md (F-1..F-16)",
-    "fix round 1: F-1..F-16, W-3..W-5; W-1 to 068, W-2/W-6 contract sync"
+    "fix round 1: F-1..F-16, W-3..W-5; W-1 to 068, W-2/W-6 contract sync",
+    "fix round 1: F-1..F-16, W-3, W-4, W-5 addressed (commits cf6f362, c290fb5, 344033b, part 4); stand-in harness 708 pass / 0 fail / 4 skip"
   ],
   "priority": "high",
   "result": {
@@ -30,7 +31,7 @@
     "review": "fail"
   },
   "retry_count": 1,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-067",
   "title": "연출 WP6: 픽셀 UI 개편(정수 UI 줌·9-slice 창·픽셀 폰트·아이콘 툴바/툴팁·상태 아이콘·가방 슬롯·태그·정보 패널 클릭 안내·키 재설정·커서)",
   "verification": [

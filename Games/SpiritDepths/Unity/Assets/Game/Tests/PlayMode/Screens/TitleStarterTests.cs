@@ -518,6 +518,17 @@ namespace SpiritDepths.Tests.PlayMode.Screens
                          TitleScreen.SpiritName + 2, UiNames.BtnNewRun, UiNames.BtnRecords, UiNames.BtnSettings, TitleScreen.TipName,
                      })
                 Assert.IsNotNull(Find(app, n), n);
+            // 087 (review 070 W-2): the scene draws the shipped title art, not the code fallback — layer 0's first tile is the
+            // "title_layer_0" sprite (not a "title_fallback_layer_0" tile) and the logo is the "title_logo" picture (not the 16 up text)
+            SpriteBank bank = app.Services.Sprites;
+            Assert.IsTrue(bank.Has("title_layer_0") && bank.Has("title_logo"), "premise: title.json is shipped");
+            UiItem layer0 = Find(app, TitleScreen.LayerName + "0-0");
+            Assert.IsNotNull(layer0, "layer 0 is drawn");
+            Assert.AreSame(bank.Get("title_layer_0"), layer0.Sprite, "layer 0 uses the art");
+            Assert.IsFalse(layer0.Sprite.name.Contains("fallback"), "not the code-drawn layer: " + layer0.Sprite.name);
+            UiItem logo = Find(app, UiNames.TitleLogo);
+            Assert.AreEqual(UiItemKind.Icon, logo.Kind, "the logo is a picture, not the text fallback");
+            Assert.AreSame(bank.Get("title_logo"), logo.Sprite, "the logo uses the art");
 
             ShotPose starter = Pose(app, "starter");
             Assert.IsTrue(starter.KeepsStage);

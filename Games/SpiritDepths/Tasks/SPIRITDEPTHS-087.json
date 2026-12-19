@@ -9,7 +9,7 @@
     "Tests set Ui.ScreenSize, use only W-03 asserts, end step-playing tests with the fingerprint check; each new test is shown to fail under a matching mutation."
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "4a29b8230bd780abe6ec89585e03094d6a5cd757",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-070",
@@ -26,11 +26,17 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Hud/",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/ArtDataTests.cs"
   ],
-  "notes": [],
+  "notes": [
+    "32563d3: R-3/R-4(a)/R-5/W-2/W-3/R-1 follow-up. verify_core 3616/3616; fake-engine PlayMode harness: PixelHudTests 61/61, PixelKitTests 22/22, PixelWindowTests 26/26, TitleStarterTests 18/18; 19 mutants killed (see completion report). Contract note: IC-21h UiChrome art-path fill alpha rule (architect sync).",
+    "review: APPROVED_WITH_WARNINGS (W-1 art fill rule doc/guard, W-2 mutation table not persisted); Reports/review/SPIRITDEPTHS-087.md"
+  ],
   "priority": "high",
-  "result": {},
+  "result": {
+    "core-tests": "pass",
+    "review": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-087",
   "title": "070 연동 런타임 수정: 바쁨 표시 프레임·P-51 채움 알파 복원·초점 아이콘 정수 배율·아트 세트 완전성 시험",
   "verification": [

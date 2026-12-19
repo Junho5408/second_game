@@ -66,6 +66,8 @@ namespace SpiritDepths.Runtime.UI
         private float _hoverSince;
         private float _bagGlowUntil = -1f;
         private float _expShown = -1f, _expFrom, _expTo, _expAt;
+        private SpriteBank _busyBank;   // P-61 frames resolved for this bank (BusyFrame)
+        private Sprite[] _busyFrames;
 
         /// <summary>P-61: the busy indicator is shown this frame (tests).</summary>
         public bool BusyShown { get; private set; }
@@ -696,6 +698,30 @@ namespace SpiritDepths.Runtime.UI
             }
         }
 
+        /// <summary>
+        /// P-61 with the 070 art (SPIRITDEPTHS-087, review 070 R-3): the <c>ui_busy</c> sprite of rotation step <paramref name="step"/> —
+        /// frame <c>step mod frame count</c> (070 draws 4 frames, 0°/45°/90°/135°; the seed is point-symmetric, so step 4..7 repeat
+        /// them). The frames are resolved once per SpriteBank (SpriteBank.Get builds a cache-key string per call) and again only if the
+        /// bank changes or destroyed its sprites, so the indicator adds no per-frame allocation. No art (or no bank) → null (the code
+        /// fallback is drawn).
+        /// </summary>
+        private Sprite BusyFrame(int step)
+        {
+            SpriteBank bank = _s.Sprites;
+            if (bank == null) return null;
+            if (!ReferenceEquals(bank, _busyBank) || _busyFrames == null)
+            {
+                _busyBank = bank;
+                int count = bank.FrameCount(SpriteKeys.Busy);
+                _busyFrames = new Sprite[count];
+                for (int f = 0; f < count; f++) _busyFrames[f] = bank.Get(SpriteKeys.Busy, f);
+            }
+            if (_busyFrames.Length == 0) return null;
+            int i = ((step % _busyFrames.Length) + _busyFrames.Length) % _busyFrames.Length;
+            if (_busyFrames[i] == null) _busyFrames[i] = bank.Get(SpriteKeys.Busy, i);   // destroyed by SpriteBank.Destroy → fetch again
+            return _busyFrames[i];
+        }
+
         /// <summary>P-61: shown while a blocking clip plays or an automatic action runs (no delay); "아무 키: 멈추기" during the automatic
         /// action. Click-through. The angle follows the app time (not reset when hidden).</summary>
         private void Busy(IReadOnlyDictionary<string, Rect> r, int u, float now)
@@ -706,9 +732,11 @@ namespace SpiritDepths.Runtime.UI
             if (!BusyShown) return;
             Rect b = r[UiNames.HudBusy];
             var icon = new Rect(b.x, b.y + u, 8 * u, 8 * u);
-            if (_s.Sprites != null && _s.Sprites.Has(SpriteKeys.Busy))
+            Sprite frame = BusyFrame(BusyStep);
+            if (frame != null)
             {
                 UiItem it = NewIcon(UiNames.HudBusy, icon, SpriteKeys.Busy);
+                it.Sprite = frame;   // 087 (review 070 R-3): the turning frame, not the key's frame 0
                 it.Alpha = 0.8f;
                 it.ClickThrough = true;
                 it.Text = Num(BusyStep);

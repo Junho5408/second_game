@@ -98,15 +98,43 @@ namespace SpiritDepths.Runtime.UI
         /// <paramref name="chromeId"/> (review 067 F-13, IC-21h): the DS-33 art from <paramref name="art"/> when it has that id at the
         /// piece's size (070), else the code fallback <see cref="Pixels(ChromePiece, bool, Color32?)"/>; then the hover ring and the
         /// tint. Unknown id → null (n = 0).
+        /// <para>Art path, P-51 fill alpha (SPIRITDEPTHS-087, review 070 R-4 route a): DS-30 colours are opaque, so the translucent
+        /// fills of the colour table are restored on the art — every pixel of the Slot piece equal to its centre pixel becomes
+        /// #000000 α0.35 (<see cref="UiPalette.SlotFill"/>, a = 89) and every pixel of the Toast piece equal to its centre pixel keeps
+        /// its RGB at α0.95 (a = 242). Borders (any other colour) and the window's light seeds stay as drawn (opaque). The caller
+        /// composes this once per piece and look (UiSkin caches the texture), so nothing is added per frame.</para>
         /// </summary>
         public static Color32[] DrawnPixels(string chromeId, SpriteBank art, out int n, bool hover = false, Color32? tint = null)
         {
             n = 0;
             if (!TryPiece(chromeId, out ChromePiece p)) return null;
             n = Size(p);
-            Color32[] px = ArtPixels(chromeId, art, n) ?? Base(p, n);
+            Color32[] px = ArtPixels(chromeId, art, n);
+            if (px != null) ArtFillAlpha(p, px, n);
+            else px = Base(p, n);
             Look(px, n, hover, tint);
             return px;
+        }
+
+        /// <summary>P-51 toast / tooltip fill alpha (0.95 → 242); the slot fill is <see cref="UiPalette.SlotFill"/>.</summary>
+        private const byte ToastFillAlpha = 242;
+
+        /// <summary>
+        /// Restores the P-51 fill alpha on an art piece (top-first, n×n): Slot fill → <see cref="UiPalette.SlotFill"/>, Toast fill →
+        /// its RGB at <see cref="ToastFillAlpha"/>. The fill is every pixel equal to the centre pixel (the art's inside colour); a
+        /// transparent centre is left alone. Other pieces are unchanged.
+        /// </summary>
+        private static void ArtFillAlpha(ChromePiece p, Color32[] px, int n)
+        {
+            if (p != ChromePiece.Slot && p != ChromePiece.Toast) return;
+            Color32 fill = px[(n / 2) * n + n / 2];
+            if (fill.a == 0) return;
+            Color32 to = p == ChromePiece.Slot ? UiPalette.SlotFill : new Color32(fill.r, fill.g, fill.b, ToastFillAlpha);
+            for (int i = 0; i < px.Length; i++)
+            {
+                Color32 c = px[i];
+                if (c.r == fill.r && c.g == fill.g && c.b == fill.b && c.a == fill.a) px[i] = to;
+            }
         }
 
         /// <summary>

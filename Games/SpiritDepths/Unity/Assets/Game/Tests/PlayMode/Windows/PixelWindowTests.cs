@@ -225,7 +225,10 @@ namespace SpiritDepths.Tests.PlayMode.Windows
 
         /// <summary>
         /// P-51 AC-03 (AD-78 CPU compose): the bag's frame is drawn with the window chrome — composing that piece 9-slice into the frame
-        /// rectangle gives #1F1B2A (alpha 1) inside and #FFF4C8 at the top-left light seed's centre (the code-drawn fallback, no art).
+        /// rectangle gives #1F1B2A (alpha 1) inside and #FFF4C8 at the top-left light seed's centre. First with the <b>shipped art</b>
+        /// (070's <c>ui_frame_window</c>, which the app's SpriteBank loads — its rounded corner pixel is clear, unlike the fallback's
+        /// opaque #463B2C bevel), then with the ui_chrome set stripped (the skin given an empty bank) — the code-drawn fallback, which
+        /// the AC also asks to pass (087, review 070 W-3).
         /// </summary>
         [Test]
         public void P51_AC03_TheBagFrameComposesToTheWindowFillAndSeed()
@@ -252,8 +255,30 @@ namespace SpiritDepths.Tests.PlayMode.Windows
             Color32[] drawn = UiChrome.FlipRows(bg.GetPixels32(), bg.width);
             Assert.AreEqual(UiChrome.Size(ChromePiece.Window) * U, bg.width);
             Color32[] px = NineSlice.Compose(drawn, bg.width, style.border.left, 1, w, h);
+            Assert.IsTrue(app.Services.Sprites.Has("ui_frame_window"), "premise: the shipped art has the window piece");
+            Assert.AreEqual(0, px[0].a, "the shipped art's clear corner (the fallback's corner is the opaque #463B2C bevel)");
             Assert.AreEqual("1F1B2AFF", Hex(px[(h / 2) * w + w / 2]), "fill");
             Assert.AreEqual("FFF4C8FF", Hex(px[(2 * U) * w + 2 * U]), "top-left seed centre");
+
+            // the same frame with the ui_chrome set stripped: the code-drawn fallback passes too
+            var empty = new SpriteBank(null);
+            try
+            {
+                Assert.IsFalse(empty.Has("ui_frame_window"), "premise: no chrome art");
+                skin.Art = empty;
+                style = skin.Get(UiItemKind.Panel, panel.Style, null, app.Services.Ui.FontSize);
+                bg = style.normal.background;
+                Assert.AreEqual(UiChrome.Size(ChromePiece.Window) * U, bg.width);
+                px = NineSlice.Compose(UiChrome.FlipRows(bg.GetPixels32(), bg.width), bg.width, style.border.left, 1, w, h);
+                Assert.AreEqual("463B2CFF", Hex(px[0]), "the fallback's outer bevel");
+                Assert.AreEqual("1F1B2AFF", Hex(px[(h / 2) * w + w / 2]), "fallback fill");
+                Assert.AreEqual("FFF4C8FF", Hex(px[(2 * U) * w + 2 * U]), "fallback top-left seed centre");
+            }
+            finally
+            {
+                skin.Art = app.Services.Sprites;
+                empty.Destroy();
+            }
         }
 
         /// <summary>P-51 AC-04: a pressed button keeps its pressed look for 0.10 s after the press.</summary>

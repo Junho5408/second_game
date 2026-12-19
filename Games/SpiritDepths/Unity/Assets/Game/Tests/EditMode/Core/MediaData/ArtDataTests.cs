@@ -131,6 +131,79 @@ namespace SpiritDepths.Tests.MediaData
             Assert.AreEqual(2, ArtFrames(SpriteKeys.FxSpike), "fx_spike: 2 frames (frame 1 at the peak)");
         }
 
+        /// <summary>DS-33 "ui_chrome" (DATA_STRUCTURE table, 37 ids) — spec literals, not <c>SpriteKeys.UiChromeIds</c>.</summary>
+        private static readonly IReadOnlyList<string> SpecUiChrome = Array.AsReadOnly(new[]
+        {
+            "ui_frame_window", "ui_frame_button", "ui_frame_button_down", "ui_frame_button_off", "ui_frame_slot", "ui_frame_tag",
+            "ui_frame_toast", "ui_frame_bar",
+            "ui_tool_wait", "ui_tool_rest", "ui_tool_search", "ui_tool_bag", "ui_tool_menu",
+            "ui_icon_light", "ui_icon_mode_follow", "ui_icon_mode_fight", "ui_icon_mode_hold", "ui_icon_focus", "ui_icon_region_moss",
+            "ui_icon_region_kiln", "ui_icon_boss", "ui_icon_danger", "ui_icon_resume", "ui_mouse_left", "icon_knot_sturdy",
+            "icon_knot_nimble", "icon_knot_resonance", "ui_icon_title_new", "ui_icon_title_continue", "ui_icon_title_delete",
+            "ui_icon_title_records", "ui_icon_title_settings",
+            "ui_busy", "cursor_point", "cursor_aim", "cursor_attack", "cursor_grab",
+        });
+
+        /// <summary>DS-33 "title" (6 ids): the four background layers, the logo and the light seed — spec literals.</summary>
+        private static readonly IReadOnlyList<string> SpecTitle = Array.AsReadOnly(new[]
+        {
+            "title_layer_0", "title_layer_1", "title_layer_2", "title_layer_3", "title_logo", "title_seed",
+        });
+
+        /// <summary>
+        /// DS-33 / AD-76 (087 from review 070 W-2, as 073/077/079 did for their sets): the shipped art has the whole "ui_chrome" set
+        /// (37 ids: 8 chrome pieces, 5 tools, 19 icons, the 4-frame busy seed, 4 cursors) and the whole "title" set (6 ids). The set rule
+        /// alone accepts an all-absent set (the Runtime then silently draws the code fallbacks), so losing ui.json's chrome ids or the
+        /// optional title.json fails here.
+        /// </summary>
+        [Test]
+        public void DS33_TheUiChromeAndTitleSetsAreComplete()
+        {
+            MediaSet chrome = null, title = null;
+            foreach (MediaSet set in MediaValidator.Sets(Db))
+            {
+                if (set.Name == "ui_chrome") chrome = set;
+                if (set.Name == "title") title = set;
+            }
+            Assert.IsNotNull(chrome, "the DS-33 ui_chrome set");
+            Assert.IsNotNull(title, "the DS-33 title set");
+            Assert.AreEqual(37, chrome.Ids.Count, "DS-33: 37 ui_chrome ids");
+            Assert.AreEqual(6, title.Ids.Count, "DS-33: 6 title ids");
+            CollectionAssert.AreEquivalent(SpecUiChrome, chrome.Ids, "the ui_chrome ids of the DS-33 table");
+            CollectionAssert.AreEquivalent(SpecTitle, title.Ids, "the title ids of the DS-33 table");
+            IReadOnlyList<string> missingChrome = MediaValidator.MissingInSet(Art, chrome);
+            Assert.IsEmpty(missingChrome, "missing ui_chrome sprites: " + string.Join(", ", missingChrome));
+            IReadOnlyList<string> missingTitle = MediaValidator.MissingInSet(Art, title);
+            Assert.IsEmpty(missingTitle, "missing title sprites: " + string.Join(", ", missingTitle));
+            Assert.AreEqual(4, ArtFrames("ui_busy"), "P-61 / DS-33: ui_busy has 4 frames");
+        }
+
+        /// <summary>The completeness check above fails without the ui_chrome ids or without title.json (the AD-76 hole it closes).</summary>
+        [Test]
+        public void DS33_DroppingTheUiChromeOrTitleSetFailsTheCompletenessCheck()
+        {
+            MediaSet chrome = null, title = null;
+            foreach (MediaSet set in MediaValidator.Sets(Db))
+            {
+                if (set.Name == "ui_chrome") chrome = set;
+                if (set.Name == "title") title = set;
+            }
+            Assert.IsNotNull(chrome);
+            Assert.IsNotNull(title);
+            var dropChrome = new HashSet<string>(SpecUiChrome, StringComparer.Ordinal);
+            string NoChrome(string name)
+            {
+                string text = TestContent.ReadArt(name);
+                return text != null ? WithoutSprites(text, dropChrome) : null;
+            }
+            PixelArtLibrary withoutChrome = LoadArt(NoChrome);
+            Assert.AreEqual(37, MediaValidator.MissingInSet(withoutChrome, chrome).Count, "no ui_chrome ids → all 37 missing");
+            Assert.IsEmpty(MediaValidator.MissingInSet(withoutChrome, title), "the title set is untouched");
+            string NoTitle(string name) => name == "title" ? null : TestContent.ReadArt(name);
+            PixelArtLibrary withoutTitle = LoadArt(NoTitle);
+            Assert.AreEqual(6, MediaValidator.MissingInSet(withoutTitle, title).Count, "no title.json → all 6 missing");
+        }
+
         private static int ArtFrames(string id) => Art.TryGet(id, out PixelSprite s) ? s.Frames.Count : 0;
 
         /// <summary>

@@ -802,6 +802,11 @@ namespace SpiritDepths.Runtime.Gameplay
             HideHalo(a.Id);   // review 066 R-4
             a.Moving = false;
             a.SpeciesId = null;
+            // 089 (review 088 W-4): a pooled actor keeps no picture of the last run — the placeholder's World above all.
+            a.Placeholder = null;
+            a.PlaceholderWorld = null;
+            a.ClipArtNow = null;
+            a.ClipArtKey = a.ClipArtName = null;
             ResetEffects(a);
             ResetStatus(a);
             ResetMoments(a);
@@ -971,6 +976,9 @@ namespace SpiritDepths.Runtime.Gameplay
             // 060 effects (BoardView.Effects.cs)
             public Sprite BaseSprite;
             public string ClipName;
+            // 089 (review 088 W-1): the clip picture last asked for (BoardView.ClipArtOf) and the picture key and clip name it is for.
+            public ClipArt ClipArtNow;
+            public string ClipArtKey, ClipArtName;
             public float ClipTime, ClipSeconds;
             public bool ClipFresh, ClipHeld;
             public float RunBase, RunLinger = -1f;   // P-02 AC-07 run clock carried across move clips; linger after a move clip

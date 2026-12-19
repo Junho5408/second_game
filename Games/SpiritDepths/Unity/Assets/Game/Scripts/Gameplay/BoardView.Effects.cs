@@ -328,14 +328,68 @@ namespace SpiritDepths.Runtime.Gameplay
             ApplyTransform(a);
         }
 
-        private bool HasClip(Actor a, string clip) => a.SpeciesId != null && _sprites.Has(SpriteKeys.CreatureClip(BaseKey(a), clip));
+        private bool HasClip(Actor a, string clip) => a.SpeciesId != null && clip != null && ClipArtOf(a, clip).Picture != null;
+
+        /// <summary>089 (review 088 W-1): what the board knows of one clip picture of one creature picture key (<c>creature_&lt;id&gt;[_p2]_&lt;clip&gt;</c>):
+        /// its key, its picture data (null = no such picture) and its frames, filled on first use.</summary>
+        private sealed class ClipArt
+        {
+            public string Key;
+            public PixelSprite Picture;
+            public Sprite[] Frames;
+        }
+
+        // 089 (review 088 W-1, CODING_CONVENTION §3): picture key → clip name → ClipArt, made once per pair. The board's bank is fixed
+        // (constructor), so whether a clip picture exists and its frame count never change for a key. Looked up with the kept strings
+        // (no key string is built after the first use).
+        private readonly Dictionary<string, Dictionary<string, ClipArt>> _clipArt = new Dictionary<string, Dictionary<string, ClipArt>>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// 089 (review 088 W-1): the clip picture <paramref name="clip"/> of the creature's picture key (<see cref="BaseKey"/>). The
+        /// actor keeps the last answer with the (picture key, clip name) it was made for and asks the board's table again only when
+        /// either changes — so HasClip (lunge, hop window, faint squash) and ClipSprite build no key string per frame.
+        /// </summary>
+        private ClipArt ClipArtOf(Actor a, string clip)
+        {
+            string art = BaseKey(a);
+            ClipArt kept = a.ClipArtNow;
+            if (kept != null && ReferenceEquals(a.ClipArtKey, art) && string.Equals(a.ClipArtName, clip, StringComparison.Ordinal)) return kept;
+            if (!_clipArt.TryGetValue(art, out Dictionary<string, ClipArt> byClip))
+            {
+                byClip = new Dictionary<string, ClipArt>(StringComparer.Ordinal);
+                _clipArt.Add(art, byClip);
+            }
+            if (!byClip.TryGetValue(clip, out ClipArt made))
+            {
+                string key = SpriteKeys.CreatureClip(art, clip);
+                PixelSprite picture = _sprites.Library.TryGet(key, out PixelSprite p) ? p : null;
+                int n = picture != null ? picture.Frames.Count : 0;
+                made = new ClipArt { Key = key, Picture = picture, Frames = n > 0 ? new Sprite[n] : Array.Empty<Sprite>() };
+                byClip.Add(clip, made);
+            }
+            a.ClipArtNow = made;
+            a.ClipArtKey = art;
+            a.ClipArtName = clip;
+            return made;
+        }
+
+        /// <summary>089: the bank's frame <paramref name="frame"/> of a clip picture, kept in its slot (a torn-down sprite — Unity null — is
+        /// fetched again); a frame outside the slots goes to the bank as before.</summary>
+        private Sprite ClipFrame(ClipArt c, int frame)
+        {
+            Sprite[] frames = c.Frames;
+            if (frame < 0 || frame >= frames.Length) return _sprites.Get(c.Key, frame);
+            if (frames[frame] == null) frames[frame] = _sprites.Get(c.Key, frame);
+            return frames[frame];
+        }
 
         /// <summary>The frame of the clip picture now; no clip or no picture → null (the fallback uses the idle picture).</summary>
         private Sprite ClipSprite(Actor a)
         {
             if (a.ClipName == null || a.SpeciesId == null) return null;
-            string key = SpriteKeys.CreatureClip(BaseKey(a), a.ClipName);
-            if (_sprites.Library.TryGet(key, out PixelSprite clip))
+            ClipArt art = ClipArtOf(a, a.ClipName);
+            PixelSprite clip = art.Picture;
+            if (clip != null)
             {
                 int n = clip.Frames.Count;
                 int frame;
@@ -349,10 +403,11 @@ namespace SpiritDepths.Runtime.Gameplay
                     float eff = Mathf.Max(fps, n / Mathf.Max(1e-4f, a.ClipSeconds));
                     frame = Math.Min(n - 1, (int)Math.Floor(a.ClipTime * eff + 1e-4));
                 }
-                return _sprites.Get(key, Math.Max(0, frame));
+                return ClipFrame(art, Math.Max(0, frame));
             }
-            // Fallbacks (P-17): idle frame 0 for run / attack / cast; faint squashes whatever the idle shows.
-            return a.ClipName == "faint" ? null : _sprites.Get(BaseKey(a), 0);
+            // Fallbacks (P-17): idle frame 0 for run / attack / cast (089: the kept idle frame, the same bank sprite); faint squashes
+            // whatever the idle shows.
+            return a.ClipName == "faint" ? null : IdlePicture(a, 0);
         }
 
         /// <summary>The faint squash percent at the clip's time: 100 / 75 / 50 at 0 / ⅓ / ⅔ of the clip (P-15).</summary>

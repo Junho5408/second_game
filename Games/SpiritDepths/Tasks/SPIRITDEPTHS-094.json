@@ -1,0 +1,30 @@
+{
+  "acceptance_criteria": [
+    "089 W-1: a bellcrab boss case, played and held: phase 1 attack clip, then SetBossPhase(2) and Tick, asserts the drawn sprite is AreSame bank.Get(\"creature_bellcrab_p2_attack\", frame); fails if ClipArtOf ignores the picture key.",
+    "089 W-2: a no-art boss case: bellcrab phase 1 shows the electric 32 px placeholder; after the phase-2 element change (BossPhaseListener: electric→fire) and sync it is AreSame bank.Placeholder(32, fire colour, 'B', null); fails without the PlaceholderOf ElementId check; the 089 mutation table's 'unreachable' note is corrected in this task's commit message.",
+    "089 W-3: a z icon that faded out after SetResting(true) is reused after SetResting(false) and starts like a new one (FadeFrom/FadeAge/FadeFresh reset, alpha 1, the z sprite asserted) — or the docstring claim is removed.",
+    "Tests set Ui.ScreenSize, use only W-03 asserts, end with AssertRulesUnchanged; mutation table in the commit message."
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-089"
+  ],
+  "description": "Review 089 W-1..W-3: tests only, the code is correct.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-094",
+  "title": "089 후속 시험: 클립 중 그림 바뀜·보스 2단계 대체 그림 색·쉬다 사라진 Z 재사용",
+  "verification": [
+    "review",
+    "unity-compile",
+    "unity-playmode"
+  ]
+}

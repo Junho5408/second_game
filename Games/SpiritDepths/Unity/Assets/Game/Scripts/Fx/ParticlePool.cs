@@ -155,22 +155,8 @@ namespace SpiritDepths.Runtime.Fx
                 int size = spec.SmallChance > 0f && _random.Range(0f, 1f) < spec.SmallChance ? spec.SmallSizeAp : spec.SizeAp;
                 float life = _random.Range(spec.LifeMin, spec.LifeMax);
                 Color32 colour = spec.AltColor.HasValue && (i & 1) == 1 ? spec.AltColor.Value : spec.Color;
-                var p = new Particle
-                {
-                    Spec = spec,
-                    Pos = worldPos,
-                    Origin = worldPos,
-                    Vel = new Vector2(Mathf.Cos(rad) * speed, Mathf.Sin(rad) * speed),
-                    Size = size,
-                    StartSize = size,
-                    Life = life > 0f ? life : 0.01f,
-                    Colour = colour,
-                    Ambient = ambient,
-                    Source = sourceCell,
-                    Fresh = true,
-                    Alpha = 1f,
-                };
-                p.Renderer = Take();
+                Particle p = NewParticle(spec, worldPos, new Vector2(Mathf.Cos(rad) * speed, Mathf.Sin(rad) * speed), size,
+                    life > 0f ? life : 0.01f, colour, ambient, sourceCell);
                 _live.Add(p);
                 if (ambient)
                 {
@@ -198,20 +184,7 @@ namespace SpiritDepths.Runtime.Fx
         {
             if (spec == null) return;
             if (life <= 0f) life = _random.Range(spec.LifeMin, spec.LifeMax);
-            var p = new Particle
-            {
-                Spec = spec,
-                Pos = worldPos,
-                Origin = worldPos,
-                Vel = velocity,
-                Size = spec.SizeAp,
-                StartSize = spec.SizeAp,
-                Life = life > 0f ? life : 0.01f,
-                Colour = spec.Color,
-                Fresh = true,
-                Alpha = 1f,
-            };
-            p.Renderer = Take();
+            Particle p = NewParticle(spec, worldPos, velocity, spec.SizeAp, life > 0f ? life : 0.01f, spec.Color, false, null);
             _live.Add(p);
             CombatCount++;
             CombatSpawned++;
@@ -425,7 +398,48 @@ namespace SpiritDepths.Runtime.Fx
                 p.Renderer.gameObject.SetActive(false);
                 _free.Add(p.Renderer);
             }
+            // 089: the particle object goes back to the spare list without what it pointed at (its renderer and spec).
+            p.Renderer = null;
+            p.Spec = null;
+            _spare.Add(p);
             _viewsDirty = true;
+        }
+
+        // 089 (088 report, CODING_CONVENTION §3 "입자는 풀"): removed particle objects, reused by NewParticle — ambient emitters made a
+        // new Particle every spawn (several per second on a moss floor).
+        private readonly List<Particle> _spare = new List<Particle>();
+
+        /// <summary>089: a particle at its start state (a spare one with every field set, or a new one) with a renderer from the pool —
+        /// the same values the old object initialisers gave (age, fade, alpha 1, fresh).</summary>
+        private Particle NewParticle(ParticleSpec spec, Vector2 pos, Vector2 vel, int size, float life, Color32 colour, bool ambient, Pos? source)
+        {
+            Particle p;
+            if (_spare.Count > 0)
+            {
+                p = _spare[_spare.Count - 1];
+                _spare.RemoveAt(_spare.Count - 1);
+            }
+            else
+            {
+                p = new Particle();
+            }
+            p.Spec = spec;
+            p.Pos = pos;
+            p.Origin = pos;
+            p.Vel = vel;
+            p.Size = size;
+            p.StartSize = size;
+            p.Life = life;
+            p.Age = 0f;
+            p.Alpha = 1f;
+            p.FadeOut = 0f;
+            p.FadeLeft = 0f;
+            p.Colour = colour;
+            p.Ambient = ambient;
+            p.Fresh = true;
+            p.Source = source;
+            p.Renderer = Take();
+            return p;
         }
 
         private SpriteRenderer Take()

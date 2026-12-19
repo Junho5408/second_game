@@ -206,6 +206,140 @@ namespace SpiritDepths.Tests.MediaData
 
         private static int ArtFrames(string id) => Art.TryGet(id, out PixelSprite s) ? s.Frames.Count : 0;
 
+        /// <summary>The two chrome pieces whose art fill the Runtime makes translucent (P-51; <c>UiChrome.ArtFillAlpha</c>).</summary>
+        private static readonly string[] FlatFillPieces = { "ui_frame_slot", "ui_frame_toast" };
+
+        /// <summary>
+        /// P-51 / DS-33 (092 from review 087 W-1): the Runtime (<c>UiChrome.ArtFillAlpha</c>) restores the P-51 fill alpha on the
+        /// slot and toast art by recolouring every pixel equal to the centre pixel, with no ring or position limit. That is right
+        /// only while the art keeps one rule: the fill is a single flat opaque colour that fills rings 2 and up and is never used on
+        /// the border (rings 0–1). The shipped ui_frame_slot and ui_frame_toast keep it (<see cref="FlatFillProblems"/> is empty).
+        /// </summary>
+        [Test]
+        public void P51_TheSlotAndToastFillIsOneFlatColourOffTheBorder()
+        {
+            foreach (string id in FlatFillPieces)
+            {
+                List<string> problems = FlatFillProblems(Art, id);
+                Assert.IsEmpty(problems, string.Join("\n", problems));
+            }
+        }
+
+        /// <summary>
+        /// The flat-fill check itself (092): with the shipped ui.json and one fixture piece swapped in, a border drawn in the fill colour
+        /// (ring 1 and ring 0), a dithered fill, a highlight at the centre and a transparent centre are each reported; a different but
+        /// flat fill colour is no problem (the check is the rule, not the shipped colours).
+        /// </summary>
+        [Test]
+        public void P51_ABorderInTheFillColourOrADitheredFillFailsTheFlatFillCheck()
+        {
+            // ui.json palette: k #1B1426 outline, H #2F2940 inner line, R #15121D slot fill, D #B5A47E toast line,
+            // G #1F1B2A toast fill, O #221E30, K #FFF4C8.
+            string borderInFill = SpriteJson("ui_frame_slot", 10, 10, new[]
+            {
+                ".kkkkkkkk.", "kHHHRHHHHk", "kHRRRRRRHk", "kHRRRRRRHk", "kHRRRRRRHk",
+                "kHRRRRRRHk", "kHRRRRRRHk", "kHRRRRRRHk", "kHHHHHHHHk", ".kkkkkkkR.",
+            });
+            CollectionAssert.AreEqual(new[]
+            {
+                "ui_frame_slot: the fill colour #15121D at ring 1 (4, 1) — a border pixel in the fill colour turns translucent",
+                "ui_frame_slot: the fill colour #15121D at ring 0 (8, 9) — a border pixel in the fill colour turns translucent",
+            }, FlatFillProblems(WithUiPiece("ui_frame_slot", borderInFill), "ui_frame_slot"));
+
+            string dithered = SpriteJson("ui_frame_toast", 8, 8, new[]
+            {
+                ".kkkkkk.", "kDDDDDDk", "kDGOGODk", "kDOGOGDk", "kDGOGODk", "kDOGOGDk", "kDDDDDDk", ".kkkkkk.",
+            });
+            var expectDither = new List<string>();
+            // { x, y, ring }: the 8 O pixels, row by row; (4, 3) and (3, 4) are in the inner 2×2 (ring 3).
+            foreach (int[] p in new[]
+                     {
+                         new[] { 3, 2, 2 }, new[] { 5, 2, 2 }, new[] { 2, 3, 2 }, new[] { 4, 3, 3 },
+                         new[] { 3, 4, 3 }, new[] { 5, 4, 2 }, new[] { 2, 5, 2 }, new[] { 4, 5, 2 },
+                     })
+            {
+                expectDither.Add("ui_frame_toast: ring " + I(p[2]) + " (" + I(p[0]) + ", " + I(p[1]) + ") is #221E30, not the fill #1F1B2A — the fill must be one flat colour");
+            }
+            CollectionAssert.AreEqual(expectDither, FlatFillProblems(WithUiPiece("ui_frame_toast", dithered), "ui_frame_toast"));
+
+            string highlight = SpriteJson("ui_frame_toast", 8, 8, new[]
+            {
+                ".kkkkkk.", "kDDDDDDk", "kDGGGGDk", "kDGGGGDk", "kDGGKGDk", "kDGGGGDk", "kDDDDDDk", ".kkkkkk.",
+            });
+            List<string> lit = FlatFillProblems(WithUiPiece("ui_frame_toast", highlight), "ui_frame_toast");
+            Assert.AreEqual(15, lit.Count, "a centre highlight: the other 15 fill pixels are reported — " + string.Join("\n", lit));
+            Assert.AreEqual("ui_frame_toast: ring 2 (2, 2) is #1F1B2A, not the fill #FFF4C8 — the fill must be one flat colour", lit[0]);
+            Assert.AreEqual("ui_frame_toast: ring 3 (3, 3) is #1F1B2A, not the fill #FFF4C8 — the fill must be one flat colour", lit[5]);
+
+            string hollow = SpriteJson("ui_frame_toast", 8, 8, new[]
+            {
+                ".kkkkkk.", "kDDDDDDk", "kD....Dk", "kD....Dk", "kD....Dk", "kD....Dk", "kDDDDDDk", ".kkkkkk.",
+            });
+            CollectionAssert.AreEqual(new[] { "ui_frame_toast: the centre (4, 4) is transparent — no P-51 fill" },
+                FlatFillProblems(WithUiPiece("ui_frame_toast", hollow), "ui_frame_toast"));
+
+            string otherFlat = SpriteJson("ui_frame_slot", 10, 10, new[]
+            {
+                ".kkkkkkkk.", "kHHHHHHHHk", "kHOOOOOOHk", "kHOOOOOOHk", "kHOOOOOOHk",
+                "kHOOOOOOHk", "kHOOOOOOHk", "kHOOOOOOHk", "kHHHHHHHHk", ".kkkkkkkk.",
+            });
+            List<string> none = FlatFillProblems(WithUiPiece("ui_frame_slot", otherFlat), "ui_frame_slot");
+            Assert.IsEmpty(none, "premise: another flat fill colour keeps the rule — " + string.Join("\n", none));
+        }
+
+        /// <summary>The art library with the shipped ui.json whose sprite <paramref name="id"/> is replaced by <paramref name="sprite"/>.</summary>
+        private static PixelArtLibrary WithUiPiece(string id, string sprite)
+        {
+            var drop = new HashSet<string>(StringComparer.Ordinal) { id };
+            PixelArtLibrary art = LoadArt(name => name == "ui" ? ReplacingSprites(ReadArt("ui"), drop, sprite) : TestContent.ReadArt(name));
+            Assert.IsTrue(art.TryGet(id, out _), "premise: the fixture " + id + " is read");
+            return art;
+        }
+
+        /// <summary>
+        /// Every way frame 0 of <paramref name="id"/> (the frame <c>UiChrome</c> draws) breaks the P-51 flat-fill rule (empty = keeps
+        /// it). The fill is the centre pixel (<c>px[(n/2)·n + n/2]</c>, as <c>UiChrome.ArtFillAlpha</c> picks it) and must be opaque;
+        /// ring r of a pixel is its distance to the nearest edge (<c>min(x, y, w−1−x, h−1−y)</c>). Every ring ≥ 2 pixel must equal the
+        /// fill exactly (RGBA), and no ring 0–1 pixel may. Pixels are listed row by row, top first.
+        /// </summary>
+        private static List<string> FlatFillProblems(PixelArtLibrary art, string id)
+        {
+            var problems = new List<string>();
+            if (!art.TryGet(id, out PixelSprite s))
+            {
+                problems.Add(id + ": missing");
+                return problems;
+            }
+            int w = s.Width, h = s.Height;
+            if (w != h)
+            {
+                problems.Add(id + " is " + I(w) + "x" + I(h) + ", expected square");
+                return problems;
+            }
+            uint[] px = art.Render(s, 0);
+            int cx = w / 2, cy = h / 2;
+            uint fill = px[cy * w + cx];
+            if ((fill & 0xFFu) == 0u)
+            {
+                problems.Add(id + ": the centre (" + I(cx) + ", " + I(cy) + ") is transparent — no P-51 fill");
+                return problems;
+            }
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    int ring = Math.Min(Math.Min(x, y), Math.Min(w - 1 - x, h - 1 - y));
+                    uint c = px[y * w + x];
+                    string at = " (" + I(x) + ", " + I(y) + ")";
+                    if (ring >= 2 && c != fill)
+                        problems.Add(id + ": ring " + I(ring) + at + " is " + Hex(c) + ", not the fill " + Hex(fill) + " — the fill must be one flat colour");
+                    else if (ring < 2 && c == fill)
+                        problems.Add(id + ": the fill colour " + Hex(fill) + " at ring " + I(ring) + at + " — a border pixel in the fill colour turns translucent");
+                }
+            }
+            return problems;
+        }
+
         /// <summary>
         /// P-43 AC-04 / 069 review W-1 (079): the shipped art has both whole DS-33 region sets, modelled on
         /// <see cref="P17_AC01_TheCreatureClipSetIsComplete"/> — the set rule (AD-76) alone accepts an all-absent set, so this pins that 069

@@ -436,11 +436,20 @@ namespace SpiritDepths.Runtime.Gameplay
                     // A drop from the face's foot falls 6 ap (WallDrip: gravity 80 ap/s², 0.39 s) onto the cell below; water there ripples.
                     Particles.Burst(ParticleSpec.WallDrip, new Vector2(c.x + FxRandom.Range(-0.3f, 0.3f), c.y - 0.5f + 6f / CellPixels), 1, true, e.Cell);
                     Pos below = South(e.Cell);
-                    if (IsWaterCell(below))
-                        AddFx("drip_fall", null, BoardLayers.Effect, ParticleSpec.WallDrip.LifeMax, null).OnEnd = () => Ripple(below, false);
+                    if (IsWaterCell(below)) RippleAfterDrip(below);
                     break;
                 }
             }
+        }
+
+        /// <summary>
+        /// The drop's ripple when it lands on water (P-44). 089 (CODING_CONVENTION §3): its own method, so the lambda's closure is made
+        /// only for a drop over water — inside <see cref="Emit"/> the compiler made the closure at the method's start, on every ambient
+        /// spawn (32 bytes each, spores too).
+        /// </summary>
+        private void RippleAfterDrip(Pos below)
+        {
+            AddFx("drip_fall", null, BoardLayers.Effect, ParticleSpec.WallDrip.LifeMax, null).OnEnd = () => Ripple(below, false);
         }
 
         private void TickHalo(float dt)

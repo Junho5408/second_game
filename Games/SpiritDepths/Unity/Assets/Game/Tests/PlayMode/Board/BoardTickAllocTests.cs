@@ -19,8 +19,8 @@ namespace SpiritDepths.Tests.PlayMode.Board
     /// nothing after warm-up. Guards the 088 fixes (TickTerrainFx reuses its cell lists; the creature picture's key, frames and
     /// placeholder are kept, not looked up through key strings every frame; the front-leaf pictures are kept per variant and frame)
     /// and the 085 dot pixel (<c>DotPixel</c>: the dazed wild has no particle status, so its dots are drawn every frame without
-    /// particles). The rooms are on a kiln floor (7) with no ambient emitter: ambient particles (moss grass and water spores, wall
-    /// drips and vents) are new ParticlePool particles by design — outside this test, checked as a premise.
+    /// particles). The rooms are on a kiln floor (7) with no ambient emitter (checked as a premise); ambient particles and the asleep
+    /// "z" icons are measured by <see cref="BoardFrameAllocTests"/> (089 pools them).
     /// Measured with the Unity profiler's GC.Alloc recorder on this thread (the HudFollowUpTests W-8 way); the recorder is first
     /// checked with a known allocation and the test is ignored only when this player records none. 1280×720; no command is played
     /// (the rules check still closes each test). Two more tests check that the kept pictures follow what they were made from (the
@@ -44,7 +44,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
         public void TearDown() => GameApp.Shutdown();
 
         /// <summary>A known 11×7 room on floor 7 (kiln): the hero sparknut at (2, 3); a waiting wild clodpup at (5, 3), dazed and
-        /// empowered (no particle status — asleep is not used, it makes its "Z" icons as new objects every 0.9 s by design); a second
+        /// empowered (no particle status — asleep is measured by BoardFrameAllocTests, 089); a second
         /// waiting wild clodpup at (7, 4) without statuses; tall grass at (3, 1) and (4, 1); a revival lamp on (8, 2).</summary>
         private static ScenarioBuilder Room(ContentDb db)
         {

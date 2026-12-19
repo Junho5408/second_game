@@ -5,6 +5,7 @@
     "R-5 (P-50): ui_icon_focus is drawn at 8U x 8U (1 ap = 1 up), placed so its visible 6x6 overlaps the mode icon's top-right inside the P-60 layout; a test asserts the drawn rect is 8U x 8U.",
     "W-2: an EditMode test asserts MediaValidator.MissingInSet(art, \"ui_chrome\") (37 ids) and (art, \"title\") (6 ids) are empty for the shipped art, and a PlayMode check in the title scene test asserts the title layer 0 and logo use the shipped art, not the code fallback.",
     "W-3: PixelWindowTests.P51_AC03 doc comment says it checks the shipped art; optionally a case with the ui_chrome set stripped covers the fallback path.",
+    "070 R-1 follow-up (P-28): a PlayMode pixel check composes the bar frame with the shipped art in the normal and BarFrameDanger looks and asserts ring 0 differs clearly (e.g. the danger ring's red channel exceeds its green by at least 0x40, while the normal ring does not).",
     "Tests set Ui.ScreenSize, use only W-03 asserts, end step-playing tests with the fingerprint check; each new test is shown to fail under a matching mutation."
   ],
   "agent": "developer",

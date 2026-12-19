@@ -172,3 +172,4 @@
 | 2026-12-19 | 089 리뷰 통과(APPROVED_WITH_WARNINGS) → AWAITING_UNITY, 본선 병합. 코드는 맞고 화면 변화 없음. 시험 빈틈 W-1(클립 중 그림 바뀜)·W-2(보스 2단계 속성 변화에 대체 그림 색 — '도달 불가' 판단은 틀림)·W-3(쉬다 사라진 Z 재사용)은 094(시험만). ARCH §14 087~094 행은 091 계약 동기화에. 093 수정 회차 시작(089가 LiftOf를 건드리지 않음 확인). | |
 | 2026-12-19 | 093 재리뷰 통과(수정 1회) → AWAITING_UNITY, 본선 병합. LiftOf는 이제 그려진 들어올림(LiftNow)을 읽기만 한다. 계약 문구(LiftOf 의미, P-54 테두리 = 위치 + 그려진 들어올림)는 091. 091 시작. | |
 | 2026-12-19 | 094 리뷰 통과(APPROVED_WITH_WARNINGS) → AWAITING_UNITY, 본선 병합. 경고 2건은 문서 주석 정도(다음에 그 파일을 고칠 때). | |
+| 2026-12-19 | 091 계약 동기화 15 리뷰 통과(APPROVED_WITH_WARNINGS, 리뷰 전용) → COMPLETED, 본선 병합. 경고 4건(모두 낮음: CONV §3에 085 표시 목록·StatusLookAllocTests 누락, IC-21g StatusJitterAp의 '표시 2개 밖' 0 경우, IC-21o 시험 사용 문구, LiftOf 사용 시험 목록에 HudHoverOutlineTests 누락)은 다음 계약 동기화로 넘긴다. | 문서만 바뀌고 구현 판단에 영향 없음 |

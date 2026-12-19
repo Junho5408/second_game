@@ -24,15 +24,18 @@
   ],
   "notes": [
     "085 done: X-1, W-4 (tick/wake/FinishAll/EndDefeat), W-6, W-7, item 5 (Scale), 081 Displays no-alloc; fake-engine PlayMode run: new tests pass, 15 mutants killed; unity-* pending CI",
-    "review APPROVED_WITH_WARNINGS: W-1 DotPixel per-frame path untested, W-2 StatusDisplays live-view needs IC-21g line, W-3 P-56 wording; confirm alloc test Pass (not Ignored) in CI"
+    "review APPROVED_WITH_WARNINGS: W-1 DotPixel per-frame path untested, W-2 StatusDisplays live-view needs IC-21g line, W-3 P-56 wording; confirm alloc test Pass (not Ignored) in CI",
+    "https://github.com/Junho5408/second_game/actions/runs/50481745029 head 3aca127: all jobs success, PlayMode 846/850 (11 new tests pass; skipped stays 4 as before, so the alloc tests ran as Passed, not Ignored), EditMode 3605/3608."
   ],
   "priority": "low",
   "result": {
     "core-tests": "pass",
-    "review": "pass"
+    "review": "pass",
+    "unity-compile": "pass",
+    "unity-playmode": "pass"
   },
   "retry_count": 0,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-085",
   "title": "068 후속: 보스 막대 재생 HP 시험 보강·줌 전환 중 HUD 크기·BoardView 프레임 할당",
   "verification": [

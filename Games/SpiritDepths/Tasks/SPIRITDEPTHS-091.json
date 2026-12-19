@@ -6,6 +6,7 @@
     "085: IC-21g BoardView.StatusDisplays(int) returns P-29's at most two displays in priority order as a read-only live view of the actor's list, valid until the next call or board frame (copy to keep; not shown → a shared empty instance); also StatusJitterAp, StatusTintStrength, DazeDotsShown (075 N-1 deferral); P-56 flight / P-54 outline use CameraRig.Scale.",
     "088: CODING_CONVENTION §3 records the idle-board zero-allocation guarantee (BoardTickAllocTests) and the per-actor caches (ArtKey, idle frames, placeholder, leaf sprites) with their invalidation keys; no public member added (state so).",
     "090 W-6: INTERFACE_CONTRACTS SpriteCenter comment (~4382) gives the floating lift as '+2 ap + 출렁임 0~1 ap (5~6 ap total with the 3 ap ground lift)', not '+2 ±1'; after task 093 the P-54 hover outline centre (SpriteCenter + LiftOf/16) is recorded in IC-21h.",
+    "089/093/094: ARCHITECTURE §14 rows for 087–094; CONV §3 lists the 089 caches/pools (per-actor clip cache keyed on ArtKey+ClipName, ParticlePool spare list, z icon pool) and the remaining known allocation (wall drip on water: AddFx/Ripple); IC BoardView.LiftOf(id) = the drawn (cached) lift, read-only; IC-21h P-54 hover outline centre = SpriteCenter + LiftOf/16 (no hop/lunge/bump offsets).",
     "Every statement matches the shipped code (file:line in the report); no design doc is edited."
   ],
   "agent": "architect",
@@ -23,7 +24,7 @@
   "priority": "low",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-091",
   "title": "계약 동기화 15: 086 2회차 경고·070/085/087/088 표면(UiChrome 아트 알파, StatusDisplays 보기, 바쁨 프레임)",
   "verification": [

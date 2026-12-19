@@ -15,15 +15,18 @@
   ],
   "notes": [
     "P51 flat-fill guard + companion fixture test; UiItem doc comment moved. verify_core 3618/3618; mutation tables in the commit body (9 ui.json mutants, 8 killed + 1 control survives; 4 check-logic mutants killed).",
-    "review: APPROVED (Reports/review/SPIRITDEPTHS-092.md)"
+    "review: APPROVED (Reports/review/SPIRITDEPTHS-092.md)",
+    "https://github.com/Junho5408/second_game/actions/runs/50487341474 head b6e1f2e: all jobs success, EditMode 3609/3612 (2 new P51 tests pass)."
   ],
   "priority": "low",
   "result": {
     "core-tests": "pass",
-    "review": "pass"
+    "review": "pass",
+    "unity-compile": "pass",
+    "unity-editmode": "pass"
   },
   "retry_count": 0,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-092",
   "title": "UI 아트 채움 규칙 가드 시험·UiItem 문서 주석 위치",
   "verification": [

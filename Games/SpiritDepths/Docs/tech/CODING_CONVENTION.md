@@ -8,6 +8,7 @@
 > **계약 동기화 8(SPIRITDEPTHS-042)**: §1.4 믿을 수 없는 입력 규칙에 "디코드된 저장도 바로 시작하지 않는다"(AD-57)와 "복원 중 규칙 실행 금지의 유일한 예외"를, §2에 Sim 시험의 분류별 시간 예산(AD-59)을 더했다.
 > **계약 동기화 9(SPIRITDEPTHS-046)**: §3 이미 있는 Runtime 이름이 `UnityEngine` 이름과 부딪힐 때의 별칭 규칙(`CursorMode`, 빌드 보고 017 BUG-1, CI 47705269419)과 금지 이름 목록 확장, UI 관례에 화면 버튼의 모달 게이팅(AD-65)·아이콘 그림(`UiItem.Sprite`, AD-62), Unity 객체에 `??`·`?.` 금지(리뷰 046 W-6), §4 PlayMode 시험의 선제 별칭(리뷰 017 W4-2).
 > **계약 동기화 12(SPIRITDEPTHS-057)**: §2에 dotnet 전용 Sim 실행 세트 도우미 예외(SPIRITDEPTHS-051, DECISIONS 2026-12-12), §3에 연출 층 규칙(연출 시계·연출 무작위·`Fx` 네임스페이스·풀·설정 적용 한 길·키 표·조용한 거부), §4에 픽셀 단언 규칙(CPU 합성 — 그래픽 장치 없는 CI), §5에 세트 규칙·파일 소유(DS-33). **1회차 수정(리뷰 057)**: §3에 음악 다시 맞춤 예외(W-10), 입력 판정·`OnSubmitted`·창 키·알림 줄·곡 합성·`UiZoom` 규칙, §4에 P-60 배치 시험.
+> **계약 동기화 15(SPIRITDEPTHS-091)**: §3에 보드 프레임 할당 보증과 그 캐시·풀·무효화 키(085·088·089), 남은 알려진 할당(물 위 벽 물방울).
 
 ## 1. Core (`Assets/Game/Core/`)
 
@@ -130,6 +131,17 @@
   - **연출 시간 = `ProcessFrame`의 dt의 합**. `Time.time`·`Time.unscaledTime`·`Time.realtimeSinceStartup`·`AudioSettings.dspTime`·`AudioSource.time`을 연출·소리 판정에 쓰지 않는다(시험이 dt로 조절 — PRESENTATION §1.10). 예외는 지금처럼 `ShotTour`와 `WindowContext.Clock` 기본값(그 시계도 058부터 연출 시계를 넣는다), 그리고 **`MusicDirector`의 다시 맞춤 하나**: 음악 소스의 실제 재생 위치(`timeSamples`)를 읽어 논리 위치와 0.10초 넘게 어긋나면 소스를 논리 위치로 옮긴다 — 논리 값(`Position`·f·d)은 이 읽기로 바뀌지 않는다(IC-21f, 리뷰 057 W-10).
   - **연출 무작위는 `FxRandom`(AppServices 하나, 시드 1)만** — `UnityEngine.Random`·`System.Random`·Core 진행 흐름(`Seeds`) 금지(PRESENTATION §1.7). 타일 변형·장식은 `Autotile.CellHash`(같은 층·칸이면 언제나 같음).
   - 프레임마다 할당하지 않는다: 입자·떠오르는 글자·AudioSource는 풀, 문자열은 바뀔 때만, 텍스처는 층·화면 크기가 바뀔 때만 만든다(IC-21l 구조 예산).
+  - **보드 프레임 할당 보증(계약 동기화 15 — 085·088·089, DECISIONS 2026-12-19)**: 데워진 뒤의 **조용한 보드 프레임**(`BoardView.Tick` — 대기 생물·어지럼 점·키 큰 풀 앞 잎·등불 빛·2단계 보스, 그림 없는 대체 그림 포함)은 **할당 0**이다 — `BoardTickAllocTests`(`A088_ASteadyBoardTickAllocatesNothing(false/true)`·`A088_APhaseTwoBossTickAllocatesNothing`). 089가 동작 클립 프레임·주변 입자·잠 "z"도 0으로 만들었다 — `BoardFrameAllocTests`(`A089_AClipFrameAllocatesNothing`·`A089_AmbientParticlesAllocateNothing`·`A089_SleepZIconsAllocateNothing` 등). GC.Alloc 기록기가 아무것도 기록하지 못하는 플레이어에서는 `Assert.Ignore` — CI에서 **Passed여야 하고 Ignored는 통과가 아니다**. 이 보증을 지키는 캐시·풀과 무효화 키(모두 private — **공개 멤버를 더하지 않았다**):
+    - 대기 그림 키 `Actor.ArtKey`(`BoardView.BaseKey`, `BoardView.cs:213-221`): 생물마다, **종 Id**나 **2단계 선택**(`Boss && Phase ≥ 2`)이 바뀔 때만 다시 만든다(`creature_<id>_p2`가 있으면 그것). 다시 만들면 `ArtFrames`를 비운다.
+    - 대기 프레임(`IdlePicture`, `:226-252`): 그림 키 → 장마다 한 칸인 `Sprite[]`(`_artFrames`, 그 키로 그린 생물들이 같이 씀, 크기 = `SpriteBank.FrameCount`, 칸은 처음 쓸 때 채움). 파괴된 스프라이트(Unity null)는 다시 가져온다. 그림이 없는 키는 캐시하지 않고 매번 `SpriteBank.Get`(빠진 키 기록이 그대로 남음).
+    - 대체 그림(`PlaceholderOf`, `:259-278`): 생물마다, **World(참조)·Boss·Party·SpeciesId·ElementId**가 그대로인 동안 유지(보스 2단계 속성 바뀜도 ElementId로 잡힘). 풀로 돌아가는 생물(`Release`, `:806-809`)은 대체 그림·그 World·클립 캐시를 놓는다(089 — 지난 런의 World를 붙잡지 않음).
+    - 키 큰 풀 앞 잎(`CachedLeafSprite`, `BoardView.Terrain.cs:649-664`): 지금 팔레트의 (풀 변형 0/1 × 흔들림 장 0/1) 네 칸. **팔레트가 바뀌면** 비우고, 0..1 밖의 값은 캐시하지 않는다. `TickTerrainFx`의 칸 목록은 `_doorsDone`·`_fxCells`(`:708`)를 비우고 다시 쓴다.
+    - 동작 클립 그림(089, `ClipArtOf`·`ClipFrame`, `BoardView.Effects.cs:335-385`): 그림 키 → 클립 이름 → `ClipArt`(클립 키·그림·장 칸) 표(`_clipArt`)를 쌍마다 한 번 만들고, 생물은 마지막 답을 **(ArtKey 참조, ClipName)**과 함께 들고 있다가 둘 중 하나가 바뀔 때만 표를 다시 찾는다. `HasClip`·`ClipSprite`가 프레임마다 키 문자열을 만들지 않는다.
+    - 입자 객체(089, `ParticlePool._spare`, `ParticlePool.cs:400-445`): 지운 `Particle`은 렌더러·스펙을 놓고 예비 목록으로, `NewParticle`이 모든 필드를 시작 값으로 다시 쓴다(렌더러는 원래대로 `_free` 풀).
+    - 잠 "z" 아이콘(089, `BoardView.Status.cs:717-751`): 사라진 z(수명 끝·사라짐·지움)는 숨겨 `_zPool`에 두고 `TakeZ`가 다시 보인다(모든 생물이 같이 씀 — 꺼낸 쪽이 모든 필드를 다시 쓴다). z 그림(`emo_z` 또는 코드 글리프)도 한 번 가져와 둔다.
+    - 이 캐시들은 **보드의 `SpriteBank`가 BoardView 수명 동안 바뀌지 않는다**(`readonly _sprites`, 생성자 — `BoardView.cs:52`)는 데 기댄다: 한 키의 `Has`·`FrameCount`가 바뀌지 않는다. 뱅크를 바꿀 수 있게 하는 작업은 이 캐시들을 함께 비워야 한다.
+    - **남은 알려진 할당**: 물 위에 떨어지는 벽 물방울 — `RippleAfterDrip`(`BoardView.Ambience.cs:455-458`)의 `AddFx("drip_fall", …)`와 `OnEnd` 닫힘·`Ripple`(물 위로 떨어지는 방울마다 한 번, 089 리뷰 메모). 089가 닫힘을 이 메서드로 옮겨 물 위가 아닌 방울·포자는 할당하지 않는다. 고치는 작업은 후속(Orchestrator).
+    - HUD 쪽의 같은 규칙: 바쁨 표시 아트 프레임은 뱅크마다 한 번 푼다(087 `BusyFrame`, IC-21h "HUD 표시 덧붙임"); UI 조각 채움 알파는 `UiSkin`이 조각·모양마다 한 번 만드는 텍스처 안에서만 계산한다(087).
   - 재생은 Core를 부르지 않는다(지금 규칙). 명령은 `InputRouter` 한 길(HUD 명령 버튼·태그·기술 키 포함 — `SubmitRaw`·버퍼 규칙), 창 버튼은 `WindowContext.Submit`. Core에 명령을 낸 모든 길은 결과를 `InputRouter.OnSubmitted`에 넘긴다(알림 줄·이어 가기·공격 대상·카메라가 한 곳에서 갱신 — IC-21d).
   - 입력을 버릴지 정하는 판정은 `InputRouter.UiBlocked`·`RunEndLocked` 둘뿐이다(페이더·무대·런 종료). 창·HUD·화면이 따로 페이더 알파나 세션 상태를 보고 입력을 거르지 않는다.
   - 창·커서의 키는 `Services.Keys.Pressed(frame, KeyAction.…)`로 찾는다. 고정 키(Esc·Enter·숫자패드 Enter·숫자패드 1~9·Backspace·Delete·마우스)만 `GameKey`로 직접 본다(F-027 5).

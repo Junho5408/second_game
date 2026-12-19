@@ -10,7 +10,7 @@
     "Every statement matches the shipped code (file:line in the report); no design doc is edited."
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "a0f450fe16358c342300f8c72a8ac0b7921e6c23",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-088",
@@ -24,7 +24,7 @@
   "priority": "low",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-091",
   "title": "계약 동기화 15: 086 2회차 경고·070/085/087/088 표면(UiChrome 아트 알파, StatusDisplays 보기, 바쁨 프레임)",
   "verification": [

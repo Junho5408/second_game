@@ -98,7 +98,7 @@ namespace SpiritDepths.Tests.PlayMode.Screens
         /// <summary>
         /// P-54 AC-03 / item 5: the mouse 0.25 s on the ally's card → its outline is 18 ap × 2 = 36 px; '=' with the mouse still there →
         /// on that frame the board is still drawn at 2, so 36 (not 18 × 3 = 54); 0.075 s later 18 × 2.75 = 49.5; at 0.15 s 18 × 3 = 54.
-        /// The outline stays centred on the ally's picture.
+        /// The outline stays centred on the ally's picture as drawn (with its P-49 3 ap lift, 093).
         /// </summary>
         [Test]
         public void Item5_TheHoverOutlineFollowsTheDrawnScale()
@@ -141,10 +141,11 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             Assert.IsNotNull(outline);
             Assert.AreEqual(49.5f, outline.Rect.width, 0.01f, "0.075 s: 18 ap × 2.75");
             Assert.AreEqual(49.5f, outline.Rect.height, 0.01f, "0.075 s: 18 ap × 2.75");
-            Vector2? at = board.WorldToGui(board.SpriteCenter(ally.Id));
+            // 093 (review 090 W-1): the picture as drawn — the rest centre plus the P-49 3 ap lift of a standing creature.
+            Vector2? at = board.WorldToGui(board.SpriteCenter(ally.Id) + new Vector2(0f, 3f / 16f));
             Assert.IsTrue(at.HasValue, "premise: the board has a camera");
-            Assert.AreEqual(at.Value.x, outline.Rect.center.x, 0.01f, "centred on the picture");
-            Assert.AreEqual(at.Value.y, outline.Rect.center.y, 0.01f, "centred on the picture");
+            Assert.AreEqual(at.Value.x, outline.Rect.center.x, 0.01f, "centred on the lifted picture");
+            Assert.AreEqual(at.Value.y, outline.Rect.center.y, 0.01f, "centred on the lifted picture");
 
             app.ProcessFrame(Mouse(card), 0.075f);
             Assert.IsFalse(cam.ZoomTransitioning, "premise: 0.15 s — done");

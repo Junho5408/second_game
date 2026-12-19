@@ -577,7 +577,11 @@ namespace SpiritDepths.Runtime.UI
                 Creature c = party[_hoverCard];
                 Sprite body = _s.Board.CreatureSprite(c.Id);
                 Sprite outline = body != null && _s.Sprites != null ? _s.Sprites.OutlineOf(body) : null;
-                Vector2? g = _s.Board.WorldToGui(_s.Board.SpriteCenter(c.Id));
+                // 093 (review 090 W-1): centred on the picture as drawn — its P-49 lift (3 ap, floating 5~6 ap with the bob) on top of
+                // SpriteCenter, the same centre the P-57 marker frames (BoardView.TargetMarkerCenter: Pos + LiftNow).
+                Vector2 centre = _s.Board.SpriteCenter(c.Id);
+                centre.y += _s.Board.LiftOf(c.Id) / BoardView.CellPixels;
+                Vector2? g = _s.Board.WorldToGui(centre);
                 if (g.HasValue)
                 {
                     float z = BoardScale();   // 085: the drawn (transitioning) scale, like the picture under it

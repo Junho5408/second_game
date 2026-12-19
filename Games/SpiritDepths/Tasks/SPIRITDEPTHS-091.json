@@ -1,0 +1,30 @@
+{
+  "acceptance_criteria": [
+    "086 W2-1: IC-18 WindowLayout Toast = (col.x, col.y, col.w, min(60, col.h/2)) up and CursorHint top = col.y + min(60, col.h/2) + 4 up, height min(60, max(0, col.bottom − top)) up (WindowLayout.cs:137-152); listed under IC-21o SideColumn entry.",
+    "086 W2-2/W2-3: BoardLayers comment says the overhead HP bars are 597..599 (top of the Creature band) and the Front renderer (600) holds eaves/lintels; spring-stone line ranges agree (Layers.cs:589/591-596/597-601); ARCHITECTURE §14.4 rows for 085, 086, 087, 088 (and 070) show their real status.",
+    "087: IC-21h UiChrome art path restores P-51 fill alpha (slot: pixels equal to the centre colour → #000000 a=89; toast: same RGB a=242; other pieces opaque); DS-33 ui_chrome row says slot/toast fill must be one flat colour not used in rings 0–1; HUD busy indicator shows art frame BusyStep % frame count; focus icon drawn 8U×8U at (mode.x+3U, mode.y−1U).",
+    "085: IC-21g BoardView.StatusDisplays(int) returns P-29's at most two displays in priority order as a read-only live view of the actor's list, valid until the next call or board frame (copy to keep; not shown → a shared empty instance); also StatusJitterAp, StatusTintStrength, DazeDotsShown (075 N-1 deferral); P-56 flight / P-54 outline use CameraRig.Scale.",
+    "088: CODING_CONVENTION §3 records the idle-board zero-allocation guarantee (BoardTickAllocTests) and the per-actor caches (ArtKey, idle frames, placeholder, leaf sprites) with their invalidation keys; no public member added (state so).",
+    "Every statement matches the shipped code (file:line in the report); no design doc is edited."
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-088"
+  ],
+  "description": "Sync Docs/tech with code merged since contract sync 14 (086 merge 2c92478): tasks 070, 085, 087, 088, plus review 086 round-2 warnings. Docs only.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/tech/"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-091",
+  "title": "계약 동기화 15: 086 2회차 경고·070/085/087/088 표면(UiChrome 아트 알파, StatusDisplays 보기, 바쁨 프레임)",
+  "verification": [
+    "review"
+  ]
+}

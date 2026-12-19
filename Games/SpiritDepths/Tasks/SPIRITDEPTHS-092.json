@@ -1,0 +1,29 @@
+{
+  "acceptance_criteria": [
+    "An EditMode ArtDataTests check: for ui_frame_slot and ui_frame_toast, every pixel in rings 2 and up equals the centre colour, and the centre colour appears nowhere in rings 0–1; a companion case shows a fixture with a border drawn in the fill colour (or a dithered fill) fails the check.",
+    "Systems/UiItem.cs: the WithSound summary sits on WithSound and Tint has its own summary; no code change.",
+    "verify_core passes; no other file changes."
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [],
+  "description": "Review 087 W-1 (guard the slot/toast flat-fill rule the Runtime relies on) and the 086 report (misplaced WithSound doc comment in UiItem.cs).",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/ArtDataTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Systems/UiItem.cs"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-092",
+  "title": "UI 아트 채움 규칙 가드 시험·UiItem 문서 주석 위치",
+  "verification": [
+    "core-tests",
+    "review",
+    "unity-compile",
+    "unity-editmode"
+  ]
+}

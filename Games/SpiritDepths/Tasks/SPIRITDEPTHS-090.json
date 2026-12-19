@@ -1,0 +1,28 @@
+{
+  "acceptance_criteria": [
+    "084 W2-1: PRESENTATION P-49 floater feet rule reads '5~6 ap(2 ap + 출렁임 0~1 ap)' and '약 t = 0.69, 출렁임 1 ap이면 0.625', and says the switch frame follows the lift at that moment (BoardView.cs FeetRowOrder, Ambience.cs PictureLift).",
+    "084 W2-2: P-39 '보이는 것' says 처마 (eaves) are drawn in front of creatures, not '벽 위'.",
+    "084 W2-3: P-39 body refers to the P-43 extra repaint of (x, y−2) when a wall shape changes.",
+    "085 W-3: P-56 flight start size and the P-54 hover outline are '16 ap / 18 ap × 그려지는 보드 배율' (fractional during the 0.15 s P-65 zoom transition), consistent with the §-level integer-scaling exceptions.",
+    "085 I-1: P-63 states the drop phase: drop k (k ≥ 1) falls during [1.6k − 0.40, 1.6k), so landings are at 1.6 s, 3.2 s, … (TitleScreen.DropProgress).",
+    "Docs remain internally consistent (cross-references, AC numbering, §14 tables)."
+  ],
+  "agent": "game-designer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [],
+  "description": "Design-doc wording follow-ups from reviews 084 round 2 and 085. Docs/design only; no rule or AC changes meaning.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/design/"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-090",
+  "title": "기획 정리 5: 084 2회차 경고·085 줌 전환 크기·P-63 물방울 위상",
+  "verification": [
+    "review"
+  ]
+}

@@ -171,8 +171,13 @@ namespace SpiritDepths.Runtime.Gameplay
             }
         }
 
-        /// <summary>P-49: the lift of a shown creature's picture above its cell's bottom-aligned rest, in ap (3, floating 5–6); not shown → 0.</summary>
-        public float LiftOf(int creatureId) => _actors.TryGetValue(creatureId, out Actor a) ? PictureLift(a) : 0f;
+        /// <summary>
+        /// P-49: the lift of a shown creature's picture above its cell's bottom-aligned rest, in ap (3, floating 5–6) — the lift the
+        /// picture was last <b>drawn</b> with (the cached <c>LiftNow</c> of its last placement, the one the P-57 marker and the halos use);
+        /// not shown → 0. Read-only (093, review 093 F-1): it does not recompute the bob, so a read after <see cref="Tick"/> advanced the
+        /// board clock still matches the transform placed earlier in that frame, and it never changes the board state.
+        /// </summary>
+        public float LiftOf(int creatureId) => _actors.TryGetValue(creatureId, out Actor a) ? a.LiftNow * CellPixels : 0f;
 
         // ------------------------------------------------------------------ P-49
 

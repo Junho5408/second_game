@@ -18,6 +18,10 @@ namespace SpiritDepths.Tests.PlayMode.Screens
     /// a floating species 2 ap more plus the 1 ap bob = 5~6 ap), the same centre the P-57 marker frames — not on the unlifted cell
     /// centre (3 ap × 2 = 6 px too low at 1280×720, 10~12 px for a floater). 1280×720: drawn board scale 2. The expected lifts are the
     /// P-49 literals; every frame the centre is also checked against the drawn picture's own position. Ends with the rules check.
+    /// Like the P-57 marker, the outline follows Pos + the drawn P-49 lift only — not the hop, lunge, bump, effect, morph or jitter
+    /// offsets a playing clip adds to the picture (Orchestrator ruling on review 093 F-2); this test hovers a creature at rest.
+    /// Review 093 F-1: the lift is the one the picture was drawn with this frame (BoardView.LiftOf = the cached LiftNow), so the
+    /// floater's bob-flip frames stay on the picture.
     /// </summary>
     public class HudHoverOutlineTests
     {

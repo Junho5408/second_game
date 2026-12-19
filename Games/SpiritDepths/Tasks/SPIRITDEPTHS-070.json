@@ -21,11 +21,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Art/Resources/Art/title.json",
     "Games/SpiritDepths/Unity/Assets/Game/Art/README.md"
   ],
-  "notes": [],
+  "notes": [
+    "ui_chrome 37 ids in ui.json + title 6 ids in new title.json (+meta), README updated. verify_core 3614/3614 pass; negative check: dropping ui_busy/title_seed gives 'partial set' errors, so both sets are read and complete. check_meta OK. Open: slot/toast fills opaque (DS-30 has no alpha); ui_icon_focus drawn 8->5 up by HudLayer (non-integer); Unity CI title screenshot still to check."
+  ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-070",
   "title": "아트 콘텐츠 D: UI 스킨(9-slice·아이콘·커서)·타이틀 일러스트",
   "verification": [

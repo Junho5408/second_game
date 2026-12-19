@@ -1,32 +1,37 @@
-# Review SPIRITDEPTHS-093 — P-54 hover outline centred on the lifted picture
+# Review SPIRITDEPTHS-093 — P-54 hover outline centred on the lifted picture (re-review)
 
-**Result: CHANGES_REQUESTED**
+**Result: APPROVED_WITH_WARNINGS**
 
-Base `c74d317`, commits `022b206`, `7ee62c0`. Reviewer: code-reviewer.
+Base `c74d317`. Round 1 commits: `022b206`, `7ee62c0`. Fix round commits: `429947b` (fix), `faf70db` (status). Reviewer: code-reviewer.
+
+## History
+- **Round 1: CHANGES_REQUESTED.** F-1 (blocking): `LiftOf` recomputed `PictureLift` at the board clock after `TickTerrainFx` had advanced it, and it overwrote `a.LiftNow` as a side effect. On bob-flip frames the outline sat 1 ap (2 px) off the drawn picture, so the stormjelly test could not pass. F-2 (warning): the outline does not follow hop, lunge or bump offsets, and nothing recorded this.
+- **Round 2 (this report).** Re-review after fix 1.
 
 ## Checks run
-- `check_scope.py SpiritDepths SPIRITDEPTHS-093` → OK
-- `verify_core.sh SpiritDepths` → PASS (3616/3616)
+- `check_scope.py SpiritDepths SPIRITDEPTHS-093` → OK. `BoardView.Ambience.cs` is now in `file_scope`.
+- `verify_core.sh SpiritDepths` → PASS (3618/3618)
 - `check_meta.py Games/SpiritDepths/Unity` → OK
-- Unity PlayMode is not runnable here. The findings below come from reading the code and checking the clock arithmetic.
+- Unity PlayMode is not runnable here. It is covered by the task's `unity-playmode` item in CI.
 
-## Findings
+## Round-1 items
+| Item | Status | Evidence |
+|---|---|---|
+| F-1: the outline uses the lift drawn this frame, and the read has no side effect | Resolved | `BoardView.Ambience.cs:180`: `LiftOf` now returns `a.LiftNow * CellPixels` and no longer calls `PictureLift`, so it does not write state. `BoardView.Tick` runs `ApplyTransform` (which calls `PictureLift` and sets `LiftNow`) for every actor before `TickTerrainFx` advances the clock. The HUD read therefore sees the same lift the transform used. The outline is `SpriteCenter + LiftNow`, which is the same centre as `TargetMarkerCenter` (`BoardView.cs:588`). `LiftNow` = whole ap / 16 is exact in float, so the "whole ap" and `3f ± 1e-4` asserts in the other callers still hold. |
+| F-1: correct the mutation table | Resolved | The `429947b` commit message has a new table. R1 (the round-1 recompute) is killed by stormjelly, and M1–M6 are tabled. The commit says which R1 cells are derived rather than run. |
+| F-1: scope extension | Resolved | The Orchestrator added `BoardView.Ambience.cs` to `file_scope` (`e7d0998`). The scope check is OK. |
+| F-2: record the offsets the outline does not follow | Resolved | The Orchestrator ruled on this in DECISIONS (2026-12-19): the outline follows `Pos` + the drawn lift only, like P-57. The test summary in `HudHoverOutlineTests.cs` records it. |
 
-### F-1 (blocking): the outline lift uses a different clock from the drawn picture, so the stormjelly case fails deterministically
-- **Where:** `Scripts/UI/Hud/HudLayer.Dynamic.cs:582-583` (`centre.y += _s.Board.LiftOf(c.Id) / BoardView.CellPixels`). Related code: `BoardView.cs:349-382` (`Tick`), `BoardView.Ambience.cs:175` (`LiftOf`) and `192-203` (`PictureLift`), `BoardView.Terrain.cs:712` (`_boardClock += dt`).
-- **Problem:** in `BoardView.Tick`, `ApplyTransform(a)` places the picture with `PictureLift(a)` at the **old** `_boardClock`. `TickTerrainFx` advances `_boardClock` only after that. The HUD refresh runs later in the same frame and calls `LiftOf`, which recomputes `PictureLift` at the **new** clock. For a floating species the bob term is `Mathf.Round(Pulse)`. On every frame where that term flips, the outline is 1 ap (2 px at scale 2) away from the drawn picture and from the P-57 marker (which uses the cached `a.LiftNow`).
-- **Why the test must fail:** the test requires both lifts 5 and 6 to be seen inside the loop. So the outline lift changes between some loop frames f-1 and f. On frame f the picture is drawn with the clock that ended frame f-1, which gives the frame f-1 outline lift, not the frame f lift. `CreaturePosition` (the transform) is then 2 px from the outline centre, which breaks the 1 px tolerance at "centred on the drawn picture (y)". The test cannot pass both its seen-both-lifts assert and its drawn-position assert. The independent checker's simulation shows the same (mismatch frames {10,22}, {8,20} or {4,16,28}, depending on the start clock).
-- **Also:** `LiftOf` has a side effect. `PictureLift` writes `a.LiftNow`, so a hovered card overwrites `LiftNow` with the new-clock value. Until the next `ApplyTransform`, `TopOf`, ghost `Start` and the halos are 1 ap off on flip frames. A HUD read should not change board state.
-- **Impact:** `HudHoverOutlineTests("stormjelly")` fails in Unity CI (`unity-playmode`). On screen the ring is 1 ap off the picture on bob-flip frames. AC-1 ("the same lift the picture and the P-57 marker use") is not met. The commit's mutation-table row "none (fix) → stormjelly pass" is wrong.
-- **Fix:** build the outline centre from the lift that was actually drawn this frame, the same way `TargetMarkerCenter` does (`(Vector2)a.Pos + new Vector2(0f, a.LiftNow)`). Add a read-only BoardView accessor that has no side effect, for example `DrawnLiftOf(id)` returning `a.LiftNow` or a `PictureCenter(id)`. Alternatively, make `LiftOf` return the cached `LiftNow` instead of recomputing. Either way BoardView.* has to change, and that is outside the 093 `file_scope`. The Orchestrator must extend the scope to `Scripts/Gameplay/BoardView*.cs`, plus `Docs/tech/INTERFACE_CONTRACTS.md` (via an architect line) if a new public member is added. Correct the mutation table after the fix.
+## Other `LiftOf` callers (semantics changed from "recompute" to "drawn")
+These callers compare `LiftOf` with the drawn transform or marker, or with the literal 3 ap: AmbienceTests :392/:490/:500, ClipTests, CreatureClipTests, HpBarFaintTests, ImpactTests, InputRuleRuntimeTests, FxArtTests, TerrainFxTests and BoardLayerTests. "Drawn" is the meaning they need. AmbienceTests :500 still sees both 5 and 6 over 80 frames, because `LiftNow` is refreshed on every `Tick`. No production caller other than the HUD outline reads `LiftOf`.
 
-### F-2 (warning): offsets the outline does not follow are untested and unrecorded
-- **Where:** `HudLayer.Dynamic.cs:581-584`. The outline is `Pos + lift`. It does not include the code hop (`HopHeight`), lunge, bump, effect/dodge offset, morph or jitter offsets that `ApplyTransform` adds to the picture.
-- **Impact:** during a step's playback the ring can sit up to the hop or bump distance away from the picture. P-54 only says "그 동료 그림에 테두리". This matches the P-57 marker convention (`Pos + LiftNow`), so it is consistent rather than a defect, but nothing records it.
-- **Fix:** record it in `Docs/DECISIONS.md` (Orchestrator), or have game-designer rule on whether the outline follows those offsets. If it should stay `Pos + lift`, say so in the test summary or commit.
+## Warnings
+- **W-1 (docs lag, non-blocking).** `INTERFACE_CONTRACTS.md:4675` lists `LiftOf(id)` without its meaning. It should state "the cached drawn lift in ap, read-only". The P-54 wording "Pos + drawn lift, no hop/lunge offsets" is still in DECISIONS only. Neither change is in 093 scope, so both go to the next contract sync and design pass (see below).
+
+## 계약 갱신 필요 (다음 계약 동기화 / 기획 정리)
+- IC (`INTERFACE_CONTRACTS.md` BoardView.Ambience 행): `LiftOf(id)`는 마지막으로 그려진 P-49 들어올림(캐시 `LiftNow` × 16, ap)을 돌려주는 읽기 전용 값으로, 다시 계산하지 않는다. 보이지 않는 생물은 0을 돌려준다.
+- IC (HudLayer 행) / PRESENTATION_SPECS P-54: 마우스 올림 테두리 중심 = `SpriteCenter + LiftOf/16`이며, P-57 표식과 같은 중심이다. 뛰기·찌르기·부딪힘·효과·변신·떨림 오프셋은 따르지 않는다(DECISIONS 2026-12-19 판정).
 
 ## Checked and OK
-- No per-frame allocation is added (Vector2 struct; `LiftOf` = `TryGetValue` + cached `Floats`).
-- The clodpup case and `HudZoomTransitionTests.Item5` use the P-49 literal 3 ap lift and fail against the old `SpriteCenter` centre (6 px / 8.25 px). The clodpup lift has no bob, so F-1 does not affect them.
-- The test sets `Ui.ScreenSize`, uses only W-03 asserts and ends with the fingerprint check. The `.meta` file is present.
-- Core is unaffected and the Runtime/Core boundaries are respected.
+- No per-frame allocation is added. The Runtime/Core boundary is unchanged, and Core is unaffected.
+- Tests set `Ui.ScreenSize`, use only W-03 asserts and end with the fingerprint check. The `.meta` file is present.

@@ -176,7 +176,8 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(3, again.Services.Camera.Zoom, "F-027 AC-15: step 3 after a restart");
         }
 
-        /// <summary>F-027 AC-15: at 720 two wheel downs → step 1 (offset −1); at 360 (auto 1) the saved −1 stays, step max(1, 0) = 1;
+        /// <summary>F-027 AC-15: at 720 two wheel downs → step 1 (offset −1); a restart that boots at 640×360 (auto 1) applies the saved
+        /// −1 (review 068 W-6) — step max(1, 1 − 1) = 1, and at 720 max(1, 2 − 1) = 1, not 2; at 360 the saved −1 stays, step 1;
         /// wheel up → offset 0, step 1; wheel down at offset 0 and 360 → ignored; back to 720 → step 2 + 0. The zoom keys and the
         /// keypad +/− step the same way.</summary>
         [Test]
@@ -194,6 +195,26 @@ namespace SpiritDepths.Tests.PlayMode.Board
             Assert.AreEqual(-1, cam.ZoomOffset, "two wheel downs → −1");
             Assert.AreEqual(1, cam.Zoom, "step 1");
             Assert.AreEqual(-1, app.Services.Host.Profile.Settings.ZoomOffset, "saved");
+            AssertRulesUnchanged(s, Open(AppRig.Db(app)), new List<Command>());
+
+            // review 068 W-6: restart on the same store with the window 640×360 from the first frame (automatic step 1)
+            GameApp.Shutdown();
+            app = AppRig.BootRaw(store);
+            app.Services.Ui.ScreenSize = new Vector2Int(640, 360);
+            AppRig.Settle(app);
+            app.ProcessFrame(InputFrame.None, 0.1f);
+            cam = app.Services.Camera;
+            Assert.AreEqual(1, CameraRig.ZoomFor(360), "premise: 360 → automatic step 1");
+            Assert.AreEqual(-1, app.Services.Host.Profile.Settings.ZoomOffset, "premise: the profile read back has −1");
+            Assert.AreEqual(-1, cam.ZoomOffset, "the boot at 360 applied the saved −1");
+            Assert.AreEqual(1, cam.Zoom, "360: max(1, 1 − 1) = 1");
+            s = AppRig.Attach(app, Open(AppRig.Db(app)));
+            app.AttachHost(GameHost.Attach(s, store));
+            app.ProcessFrame(InputFrame.None, 0.2f);
+            Assert.AreEqual(-1, cam.ZoomOffset, "the run keeps the saved −1");
+            app.Services.Ui.ScreenSize = new Vector2Int(W, H);
+            app.ProcessFrame(InputFrame.None, 0.2f);
+            Assert.AreEqual(1, cam.Zoom, "720 after the 360 boot: max(1, 2 − 1) = 1 — the −1 is in effect");
 
             app.Services.Ui.ScreenSize = new Vector2Int(640, 360);
             app.ProcessFrame(InputFrame.None, 0.2f);

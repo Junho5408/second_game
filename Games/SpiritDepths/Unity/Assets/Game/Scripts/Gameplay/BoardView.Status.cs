@@ -79,9 +79,17 @@ namespace SpiritDepths.Runtime.Gameplay
             return list;
         }
 
-        /// <summary>P-29: the statuses with a particle display now (at most two, priority order).</summary>
-        public IReadOnlyList<string> StatusDisplays(int creatureId) =>
-            _actors.TryGetValue(creatureId, out Actor a) ? Displays(a) : (IReadOnlyList<string>)new string[0];
+        /// <summary>P-29: the statuses with a particle display now (at most two, priority order); not shown → empty. 085: a read-only
+        /// view of the actor's own display list, refilled by this call and by every board frame (no allocation — CODING_CONVENTION §3);
+        /// read it at once, it is not a snapshot.</summary>
+        public IReadOnlyList<string> StatusDisplays(int creatureId)
+        {
+            if (!_actors.TryGetValue(creatureId, out Actor a)) return NoDisplays;
+            Displays(a);
+            return a.DisplaysView ?? (a.DisplaysView = a.Displays.AsReadOnly());
+        }
+
+        private static readonly IReadOnlyList<string> NoDisplays = Array.AsReadOnly(new string[0]);
 
         /// <summary>P-29 tint now: its colour and strength 0..1 (none → strength 0).</summary>
         public float StatusTintStrength(int creatureId) => _actors.TryGetValue(creatureId, out Actor a) ? TintNow(a) : 0f;
@@ -321,18 +329,35 @@ namespace SpiritDepths.Runtime.Gameplay
             RefreshStatusLook(a);
         }
 
+        /// <summary>P-29: the actor's displays now (at most two, priority order), refilled in the actor's own list — no allocation per
+        /// frame (085, CODING_CONVENTION §3). The list is overwritten by the next call for the same actor; callers do not keep it across
+        /// a call and do not call this while enumerating it.</summary>
         private static List<string> Displays(Actor a)
         {
-            var list = new List<string>(MaxStatusDisplays);
-            foreach (string id in StatusPriority)
+            List<string> list = a.Displays;
+            list.Clear();
+            for (int i = 0; i < StatusPriority.Count && list.Count < MaxStatusDisplays; i++)
             {
-                if (list.Count >= MaxStatusDisplays) break;
+                string id = StatusPriority[i];
                 if (a.Statuses.Contains(id)) list.Add(id);
             }
             return list;
         }
 
-        private static bool Displayed(Actor a, string statusId) => Displays(a).Contains(statusId);
+        /// <summary>P-29: <paramref name="statusId"/> is one of the actor's displays now (among the first two present statuses in the
+        /// priority order) — counts without a list (085).</summary>
+        private static bool Displayed(Actor a, string statusId)
+        {
+            int before = 0;
+            for (int i = 0; i < StatusPriority.Count && before < MaxStatusDisplays; i++)
+            {
+                string id = StatusPriority[i];
+                if (!a.Statuses.Contains(id)) continue;
+                if (string.Equals(id, statusId, StringComparison.Ordinal)) return true;
+                before++;
+            }
+            return false;
+        }
 
         private static float Tempo(Actor a)
         {
@@ -346,8 +371,9 @@ namespace SpiritDepths.Runtime.Gameplay
 
         private static bool TintOf(Actor a, out Color32 colour, out float strength)
         {
-            foreach (string id in StatusPriority)
+            for (int i = 0; i < StatusPriority.Count; i++)   // 085: no boxed enumerator
             {
+                string id = StatusPriority[i];
                 if (!a.Statuses.Contains(id)) continue;
                 switch (id)
                 {
@@ -559,7 +585,8 @@ namespace SpiritDepths.Runtime.Gameplay
                     float ang = 2f * Mathf.PI * (a.StatusClock / DazeTurnSeconds) + i * 2f * Mathf.PI / 3f;
                     float x = Mathf.Round(5f * k * Mathf.Cos(ang)), y = Mathf.Round(2f * k * Mathf.Sin(ang)) + 2f * k;
                     SpriteRenderer r = a.Dots[i];
-                    r.sprite = Pixel();
+                    Sprite dot = DotPixel();
+                    if (r.sprite != dot) r.sprite = dot;
                     r.sortingOrder = BoardLayers.Effect;
                     r.transform.localPosition = new Vector3(x / CellPixels, top.y + y / CellPixels, -0.001f);
                     r.color = new Color(DazeDot.r / 255f, DazeDot.g / 255f, DazeDot.b / 255f, alpha);
@@ -574,6 +601,15 @@ namespace SpiritDepths.Runtime.Gameplay
 
         // 077: 065 pictures drawn every frame, looked up once (the bank's Get builds a key string — CODING_CONVENTION §3).
         private Sprite _iceArt, _iceBossArt, _emoAlertArt, _emoLostArt;
+
+        // 085: the dazed dots' 1×1 pixel, looked up once (the bank's Pattern builds its cache key string on every call).
+        private Sprite _dotPixel;
+
+        private Sprite DotPixel()
+        {
+            if (_dotPixel == null) _dotPixel = Pixel();
+            return _dotPixel;
+        }
 
         /// <summary>The bank's frame 0 of <paramref name="key"/>, kept in <paramref name="slot"/>; a torn-down sprite (Unity null) is fetched again.</summary>
         private Sprite CachedArt(ref Sprite slot, string key)
@@ -813,6 +849,8 @@ namespace SpiritDepths.Runtime.Gameplay
         private sealed partial class Actor
         {
             public readonly HashSet<string> Statuses = new HashSet<string>(StringComparer.Ordinal);
+            public readonly List<string> Displays = new List<string>(MaxStatusDisplays);   // 085: refilled by BoardView.Displays
+            public IReadOnlyList<string> DisplaysView;   // 085: made once (StatusDisplays)
             public float StatusClock;
             public readonly float[] EmitClock = new float[6];
             public float TintFrom, TintTo, TintAge, TintSeconds;

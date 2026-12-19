@@ -9,7 +9,7 @@
     "Tests set Ui.ScreenSize, use only W-03 asserts, end step-playing tests with the fingerprint check."
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "42b9f14fbe6908fa66e83c5c39cf5bcb3ba37f55",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-068"
@@ -22,11 +22,17 @@
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.Status.cs"
   ],
-  "notes": [],
+  "notes": [
+    "085 done: X-1, W-4 (tick/wake/FinishAll/EndDefeat), W-6, W-7, item 5 (Scale), 081 Displays no-alloc; fake-engine PlayMode run: new tests pass, 15 mutants killed; unity-* pending CI",
+    "review APPROVED_WITH_WARNINGS: W-1 DotPixel per-frame path untested, W-2 StatusDisplays live-view needs IC-21g line, W-3 P-56 wording; confirm alloc test Pass (not Ignored) in CI"
+  ],
   "priority": "low",
-  "result": {},
+  "result": {
+    "core-tests": "pass",
+    "review": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-085",
   "title": "068 후속: 보스 막대 재생 HP 시험 보강·줌 전환 중 HUD 크기·BoardView 프레임 할당",
   "verification": [

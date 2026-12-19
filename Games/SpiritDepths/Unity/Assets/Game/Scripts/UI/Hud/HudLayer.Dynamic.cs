@@ -181,8 +181,8 @@ namespace SpiritDepths.Runtime.UI
                     {
                         Vector2? g = _s.Board.WorldToGui(_s.Board.SpriteCenter(hero.Id));
                         if (g.HasValue) from = g.Value;
-                        int z = _s.Camera != null ? Mathf.Max(1, _s.Camera.Zoom) : 1;
-                        size = 16f * z;
+                        // P-56 "보드 크기(16 ap × Z)": the board's drawn scale now — mid zoom transition the fractional one (085)
+                        size = 16f * BoardScale();
                     }
                     _flights.Add(new Flight { ItemId = p.ItemId, Start = Now + FlightStagger * _flightsThisStep, From = from, FromSize = size, Index = _flightsThisStep });
                     _flightsThisStep++;
@@ -190,6 +190,11 @@ namespace SpiritDepths.Runtime.UI
                 }
             }
         }
+
+        /// <summary>085 (068 report item 5): screen pixels per board ap now — <c>CameraRig.Scale</c>, the scale the board is drawn at
+        /// (fractional during the 0.15 s zoom transition, P-65), so HUD items sized like a board picture (the pickup flight's start,
+        /// the hovered member's outline) follow the board instead of jumping to the new integer step. No camera → 1.</summary>
+        private float BoardScale() => _s.Camera != null ? Mathf.Max(1f, _s.Camera.Scale) : 1f;
 
         /// <summary>The wait / skill button's click after a long press already acted (P-53): swallowed once.</summary>
         private bool TakeHoldClick()
@@ -573,7 +578,7 @@ namespace SpiritDepths.Runtime.UI
                 Vector2? g = _s.Board.WorldToGui(_s.Board.SpriteCenter(c.Id));
                 if (g.HasValue)
                 {
-                    int z = _s.Camera != null ? Mathf.Max(1, _s.Camera.Zoom) : 1;
+                    float z = BoardScale();   // 085: the drawn (transitioning) scale, like the picture under it
                     float sw = (body != null ? body.rect.width + 2f : 18f) * z, sh = (body != null ? body.rect.height + 2f : 18f) * z;
                     UiItem o = NewIcon(UiNames.HudOutline, new Rect(g.Value.x - sw / 2f, g.Value.y - sh / 2f, sw, sh), null);
                     o.Sprite = outline;

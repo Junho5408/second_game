@@ -19,14 +19,15 @@
     "Code checks: W-2 floater lift 3+2+round(1*Pulse) = 5~6 ap (BoardView.Ambience.cs:33 LiftAp=3/FloatLiftAp=2/FloatBobAp=1, :197-207 PictureLift) -> leaves 0~8 ap rows 0~2/0~1, eaves 0~6 ap row 0/none. W-3 Zoom = max(1, ZoomFor(h)+offset), ZoomFor = max(1, RoundToInt(h/360)) (CameraRig.cs:161,255,268); Scale = drawn fractional (CameraRig.cs:74-76); P-13 glyphs use CameraRig.Zoom (GameApp.cs:132 Text.Zoom = CameraRig.Zoom; FloatingText.cs:129-146) = zoom step, already the new step during a transition. W-4 size = 16*BoardScale() once per ItemPickedUp (HudLayer.Dynamic.cs:177-191, BoardScale :199 = Camera.Scale), Lerp from FromSize (:691), stagger FlightStagger 0.08 (:34). W-5 box = (rect.w+2)x(rect.h+2)*z (HudLayer.Dynamic.cs:587-588), OutlineOf = 1 px 4-neighbour outline on (w+2)x(h+2) canvas (SpriteBank.cs:257-271), body null / outline null -> null sprite, nothing drawn (:578-590). F-2 centre = SpriteCenter (a.Pos, no hop/bump/lunge, BoardView.cs:151-159) + LiftOf (= LiftNow drawn, BoardView.Ambience.cs:180), same as marker Pos+LiftNow (BoardView.cs:588). Tint TitleText #FFE9A8 (UiPalette.cs:34). Edited PRESENTATION_SPECS only: §1.1, P-13, P-37, P-43, P-54, P-56, header, §14.1 43. No AC added/changed. Note: review 090 cited 'P-12 line 460' — that line is P-13 (floating text sizes); fixed there.",
     "review CHANGES_REQUESTED: R-1 P-13 glyph size follows fractional scale for numbers (board space); R-2 AC-04 Z qualifier",
     "fix round 1: R-1 (P-13 numbers follow the drawn fractional scale during the zoom transition; words do not; add to §1.1 transition exceptions), R-2 (AC-04 '확대 단계 2'), plus review W-1 part: P-54 AC-03 says 0.25 s but the rule and code (HoverOutlineDelay) say 0.20 s — align the AC with the code. Adding new P-54 ACs is left for later.",
-    "Fix round 1: R-1 P-13 numbers + 1 px outline are board-space (FloatingText.cs:296-302 cell = GlyphCellPixels(size, Zoom)/Zoom ap, px = 1/Zoom), board camera draws at fractional CameraRig.Scale (CameraRig.cs:190-192 orthographicSize) -> transition size = px x Scale / new step (Zoom already new step, start Scale = old step, CameraRig.cs:161-167); words UI space max(8, 7 x step) (FloatingWordLayer.cs:37-38). Removed false sentence, added split to P-13 and §1.1 exception list. R-2 P-13 AC-04 -> 확대 단계 2(조정값 0인 720p). W-1 P-54 AC-03 wording -> past the 0.20 s delay (HoverOutlineDelay = 0.20f, HudLayer.Dynamic.cs:25), e.g. 0.25 s; no AC added."
+    "Fix round 1: R-1 P-13 numbers + 1 px outline are board-space (FloatingText.cs:296-302 cell = GlyphCellPixels(size, Zoom)/Zoom ap, px = 1/Zoom), board camera draws at fractional CameraRig.Scale (CameraRig.cs:190-192 orthographicSize) -> transition size = px x Scale / new step (Zoom already new step, start Scale = old step, CameraRig.cs:161-167); words UI space max(8, 7 x step) (FloatingWordLayer.cs:37-38). Removed false sentence, added split to P-13 and §1.1 exception list. R-2 P-13 AC-04 -> 확대 단계 2(조정값 0인 720p). W-1 P-54 AC-03 wording -> past the 0.20 s delay (HoverOutlineDelay = 0.20f, HudLayer.Dynamic.cs:25), e.g. 0.25 s; no AC added.",
+    "re-review round 1: APPROVED_WITH_WARNINGS (R-1, R-2, W-1 wording resolved; nits N-1 P-13 duplicate word-size sentence, N-2 INTERFACE_CONTRACTS:3972 transition not mentioned)"
   ],
   "priority": "low",
   "result": {
-    "review": "fail"
+    "review": "pass"
   },
   "retry_count": 1,
-  "status": "REVIEW",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-095",
   "title": "기획 정리 6: 090 리뷰 W-2~W-5·093 테두리 오프셋 규칙",
   "verification": [

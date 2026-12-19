@@ -45,3 +45,41 @@ The W-3 "P-12 → P-13" move is correct. Line 460 is P-13's "크기" line (float
 - consistency-2: kept as R-2.
 - testability-02: kept as W-1, with the 0.25 vs 0.20 s observation added.
 - Nothing dropped.
+
+---
+
+# Re-review (fix round 1)
+
+Result: **APPROVED_WITH_WARNINGS**
+
+Fix commits 3f510a9 and 97d909b (diff `git diff 5305b7d HEAD`). Changed: `Docs/design/PRESENTATION_SPECS.md` (§1.1 line 81, P-13 line 460, P-13 AC-04 line 490, P-54 AC-03 line 1346) and the task file.
+
+## Checks
+- `check_scope.py SpiritDepths SPIRITDEPTHS-095` → OK
+- `git diff 5305b7d HEAD -- Docs/tech Unity` → empty. No tech or code change.
+- `verify_core.sh SpiritDepths` → PASS (3618/3618)
+- `check_meta.py Games/SpiritDepths/Unity` → OK
+
+## Round-1 findings
+| ID | Status | Evidence |
+|---|---|---|
+| R-1 | resolved | P-13 line 460 drops "글자 크기는 소수 배율을 따르지 않는다". It now says numbers and their outline are board-space sprites, with cell = screen px ÷ step ap and outline = 1 ÷ step ap, and that during the transition their size is px × drawn scale ÷ new step. Words stay at 7 × step (min 8). Code: FloatingText.Draw (cell = GlyphCellPixels(size, Zoom)/Zoom, px = 1/Zoom), CameraRig.ApplyZoom (Zoom = new step at once, `_zoomFrom = Scale`), WriteSize (orthographicSize uses the fractional Scale), FloatingWordLayer.Build (WordFontPixels(_model.Zoom)). Example 2→3 Normal: floor(4.5) × 2/3 ≈ 2.67, ending at 4. This is correct for a transition that starts at rest, and the doc labels it "전환 시작 프레임". §1.1 line 81 adds P-13 numbers and outline to the transition exception list and excludes the words. |
+| R-2 | resolved | AC-04 now reads "확대 단계 2(조정값 0인 720p, 확대 전환 아님)": 3/4/2 per cell × 5 rows gives 15/20/10. The transition exclusion is needed after R-1. |
+| W-1 (wording) | resolved | AC-03 now reads "지연 0.20초(위 규칙)를 넘기면(예: 0.25초 뒤)". Code: HudLayer.Dynamic.cs:25 HoverOutlineDelay = 0.20f, and :575 `now - _hoverSince >= HoverOutlineDelay`. Adding P-54 AC-04 was deferred on purpose, so it is not a finding. |
+
+No new false statement found.
+
+## New findings (non-blocking)
+
+### N-1 (low, nit): duplicated word size and an unqualified outline clause in P-13 "크기" (line 460)
+- Problem: the word size appears twice, in "새 확대 단계의 크기(7 × Z, 최소 8화면픽셀)" and in the old "낱말 글자 크기 = 7 × Z 화면 픽셀, 최소 8화면픽셀". The closing "모두 외곽선 1화면픽셀 #1B1426", read alone, ignores the fractional number outline during the transition. The earlier sentence qualifies it, so nothing is false.
+- Impact: readability only.
+- Fix (next design tidy): drop the duplicate sentence and change the closing clause to "외곽선 #1B1426, 쉬는 동안 1화면픽셀".
+
+### N-2 (low, info, outside this task's scope): the tech doc does not mention the transition
+- Location: `Docs/tech/INTERFACE_CONTRACTS.md`:3972. The number cell sizes are given in Z with "외곽선 1 화면 픽셀" and no mention of the zoom step or the transition scale.
+- Impact: the line is true at rest and the tech docs were not in scope. It is not a finding against 095.
+- Fix: optional architect sync with P-13 later.
+
+## Checker results
+I agree with all five items (R-1, R-2, W-1 resolved, N-1 and N-2 nits) and re-derived each from the diff and code above. None dropped.

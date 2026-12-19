@@ -1,0 +1,42 @@
+{
+  "acceptance_criteria": [
+    "R-3 (P-61): with the 4-frame ui_busy art loaded, the HUD busy indicator shows frame BusyStep % 4 (or % frame count) and turns; a PlayMode test asserts the drawn sprite is the expected frame at two times with different BusyStep and fails if the sprite stays on frame 0.",
+    "R-4(a) (P-51): when UiChrome.DrawnPixels uses art, the Slot piece fill renders #000000 at alpha 0.35 (a=89) and the Toast piece fill keeps its RGB at alpha 0.95 (a=242), as on the code fallback; borders and seeds stay opaque; no per-frame allocation is added (the pixels are composed once per piece/look as today). A PlayMode test composes DrawnPixels for ui_frame_slot and ui_frame_toast with the shipped bank and asserts the centre alpha 89 / 242 and an opaque border pixel.",
+    "R-5 (P-50): ui_icon_focus is drawn at 8U x 8U (1 ap = 1 up), placed so its visible 6x6 overlaps the mode icon's top-right inside the P-60 layout; a test asserts the drawn rect is 8U x 8U.",
+    "W-2: an EditMode test asserts MediaValidator.MissingInSet(art, \"ui_chrome\") (37 ids) and (art, \"title\") (6 ids) are empty for the shipped art, and a PlayMode check in the title scene test asserts the title layer 0 and logo use the shipped art, not the code fallback.",
+    "W-3: PixelWindowTests.P51_AC03 doc comment says it checks the shipped art; optionally a case with the ui_chrome set stripped covers the fallback path.",
+    "Tests set Ui.ScreenSize, use only W-03 asserts, end step-playing tests with the fingerprint check; each new test is shown to fail under a matching mutation."
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-070",
+    "SPIRITDEPTHS-085"
+  ],
+  "description": "Runtime fixes that must land with 070's UI art (review 070 R-3, R-4(a), R-5, W-2, W-3). Work on a branch that already contains 070's art; merged to main together with 070.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Hud/HudLayer.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Hud/HudLayer.Dynamic.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Kit/UiChrome.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Systems/PixelKitTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Windows/PixelWindowTests.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Screens/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Hud/",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/EditMode/Core/MediaData/ArtDataTests.cs"
+  ],
+  "notes": [],
+  "priority": "high",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-087",
+  "title": "070 연동 런타임 수정: 바쁨 표시 프레임·P-51 채움 알파 복원·초점 아이콘 정수 배율·아트 세트 완전성 시험",
+  "verification": [
+    "review",
+    "unity-compile",
+    "unity-editmode",
+    "unity-playmode",
+    "unity-build"
+  ]
+}

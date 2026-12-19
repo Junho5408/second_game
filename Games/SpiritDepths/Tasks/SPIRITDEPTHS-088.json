@@ -1,0 +1,32 @@
+{
+  "acceptance_criteria": [
+    "TickTerrainFx reuses its Pos lists instead of making 3 new List<Pos> per frame.",
+    "ApplyActorSprite/IdleFrameAt resolve creature sprite frames without building key strings per frame (cache the frames per actor or per species when the art bank changes).",
+    "A PlayMode GC.Alloc recorder test (HudFollowUpTests.W8 pattern) over a steady idle board with at least two creatures and terrain fx asserts BoardView.Tick allocates 0 bytes per frame after warm-up, and fails if either fix is reverted.",
+    "No visible change: existing board/animation tests stay green."
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-085"
+  ],
+  "description": "085 report: about 850 B/frame remain in BoardView.Tick with two creatures (CODING_CONVENTION §3).",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.Terrain.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-088",
+  "title": "보드 프레임 할당 제거: TickTerrainFx 목록·ApplyActorSprite/IdleFrameAt 스프라이트 키 문자열",
+  "verification": [
+    "review",
+    "unity-compile",
+    "unity-playmode"
+  ]
+}

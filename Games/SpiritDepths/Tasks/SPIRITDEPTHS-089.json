@@ -1,0 +1,37 @@
+{
+  "acceptance_criteria": [
+    "088 W-1: ClipSprite/HasClip (BoardView.Effects.cs) and their callers (ApplyActorSprite, LungeAp, ApplyTransform hop window, DecorateSprite faint) no longer build clip key strings or bank cache keys per frame; clip key, frames and HasClip results are kept per actor keyed on (ArtKey, ClipName) and rebuilt only when either changes. A GC.Alloc test over frames of a held run/attack clip asserts 0 samples.",
+    "088 W-2: a test walks a full idle cycle and asserts the drawn sprite is AreSame bank.Get(ShownPictureKey(id), IdleFrame(id)) each frame, and that a non-zero idle frame was seen (kills the 'slot filled with frame 0' mutant).",
+    "088 W-3: on a no-art rig, a test asserts AreSame against bank.Placeholder(...) before and after a recruit sync (party outline) and after SetSpecies to a species of another element (kills the 'placeholder never rebuilt' mutant).",
+    "088 W-4: Release clears the kept Placeholder and PlaceholderWorld so a pooled actor does not keep the previous run's World alive.",
+    "088 report: ambient emitters (moss grass and water spores, wall drips, vents) reuse pooled ParticlePool particles instead of making a new Particle each; the asleep Z icon reuses pooled objects instead of a new GameObject every 0.9 s. A GC.Alloc test on a moss floor with tall grass and water, and one with an asleep creature, asserts 0 samples over a steady window after warm-up. No visible change: existing particle, status and board tests stay green.",
+    "Tests set Ui.ScreenSize, use only W-03 asserts, end with AssertRulesUnchanged; the mutation table is written into the commit message or the task note."
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [
+    "SPIRITDEPTHS-088"
+  ],
+  "description": "Review 088 W-1..W-4 and the 088 report: per-frame allocations left on non-idle boards (clips, ambient particles, sleep Z icons) and test gaps of the 088 caches (CODING_CONVENTION §3).",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.Effects.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.Ambience.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.Status.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Fx/ParticlePool.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/"
+  ],
+  "notes": [],
+  "priority": "low",
+  "result": {},
+  "retry_count": 0,
+  "status": "BACKLOG",
+  "task_id": "SPIRITDEPTHS-089",
+  "title": "보드 프레임 할당 2차: 동작 클립 키·대기 프레임/대체 그림 시험·떠다니는 입자·잠 Z 풀",
+  "verification": [
+    "review",
+    "unity-compile",
+    "unity-playmode"
+  ]
+}

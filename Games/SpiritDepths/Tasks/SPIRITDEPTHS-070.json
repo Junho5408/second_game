@@ -8,7 +8,7 @@
     "Every new id passes MediaValidator and the existing EditMode art tests (ArtDataTests, MediaSetsTests); Art/README.md lists the new ids; Unity CI screenshots of the title show the art (not the code fallback)."
   ],
   "agent": "content-designer",
-  "base_commit": null,
+  "base_commit": "42b9f14fbe6908fa66e83c5c39cf5bcb3ba37f55",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-068",
@@ -21,11 +21,20 @@
     "Games/SpiritDepths/Unity/Assets/Game/Art/Resources/Art/title.json",
     "Games/SpiritDepths/Unity/Assets/Game/Art/README.md"
   ],
-  "notes": [],
+  "notes": [
+    "ui_chrome 37 ids in ui.json + title 6 ids in new title.json (+meta), README updated. verify_core 3614/3614 pass; negative check: dropping ui_busy/title_seed gives 'partial set' errors, so both sets are read and complete. check_meta OK. Open: slot/toast fills opaque (DS-30 has no alpha); ui_icon_focus drawn 8->5 up by HudLayer (non-integer); Unity CI title screenshot still to check.",
+    "review: CHANGES_REQUESTED — R-1 ui_frame_bar danger tint invisible (in scope or Runtime), R-2 README focus text; R-3 (high) busy art freezes at frame 0 (HudLayer.Dynamic Busy, developer task, merge gate), R-4 slot/toast alpha decision, R-5 focus 5u rect. See Reports/review/SPIRITDEPTHS-070.md",
+    "Fix round 1 (orchestrator): R-1 ui_frame_bar light ring 0 so the BarFrameDanger multiply shows red; R-2 README ui_icon_focus text matches the art; W-1 slot inner line all #2F2940 per P-51. R-3/R-4(a)/R-5/W-2/W-3 go to developer task 087 (Runtime), merged together with 070.",
+    "fix round 1: R-1 bar ring #B5A47E (danger x#FF6B5A -> #B5442C vs normal #B5A47E), W-1 slot ring #2F2940, R-2 README focus text. R-3/R-4/R-5/W-2/W-3 left to task 087. verify_core 3614/3614, check_meta OK.",
+    "re-review: APPROVED_WITH_WARNINGS — R-1/R-2/W-1 resolved; R-3/R-4(a)/R-5/W-2/W-3 routed to 087; W-R3: do not ship a build from main before 087 merges (busy indicator frozen). See Reports/review/SPIRITDEPTHS-070.md"
+  ],
   "priority": "medium",
-  "result": {},
-  "retry_count": 0,
-  "status": "ASSIGNED",
+  "result": {
+    "core-tests": "pass",
+    "review": "pass"
+  },
+  "retry_count": 1,
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-070",
   "title": "아트 콘텐츠 D: UI 스킨(9-slice·아이콘·커서)·타이틀 일러스트",
   "verification": [

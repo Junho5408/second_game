@@ -678,8 +678,8 @@ namespace SpiritDepths.Runtime.Gameplay
                 }
                 if (z.Age + 1e-5f >= ZLife || (z.FadeFrom >= 0f && z.FadeAge + 1e-5f >= RestFadeSeconds))
                 {
-                    UnityEngine.Object.Destroy(z.Go);
                     a.Zs.RemoveAt(i);
+                    PutZ(z);
                     continue;
                 }
                 DrawZ(a, z);
@@ -693,21 +693,60 @@ namespace SpiritDepths.Runtime.Gameplay
             if (a.ZClock + 1e-5f < ZEvery) return;
             a.ZClock = 0f;
             if (a.Zs.Count >= MaxZ) return;
-            var go = new GameObject("Z");
-            go.transform.SetParent(_root, false);
-            SpriteRenderer r = go.AddComponent<SpriteRenderer>();
+            ZIcon icon = TakeZ();
+            SpriteRenderer r = icon.Renderer;
             bool art = _sprites.Has(SpriteKeys.EmoZ);
-            r.sprite = art ? _sprites.Get(SpriteKeys.EmoZ) : _sprites.GlyphSprite('Z');
+            Sprite zs = art ? CachedArt(ref _zArt, SpriteKeys.EmoZ) : ZGlyph();
+            if (r.sprite != zs) r.sprite = zs;
             r.sortingOrder = BoardLayers.Effect + 1;
             // 077 (review 065 W-6): the icon stands on the anchor (its bottom centre) — half its height up, like the 8×8 "!" / "?"
-            Sprite zs = r.sprite;
             float half = zs != null ? zs.rect.height / zs.pixelsPerUnit / 2f : 2.5f / CellPixels;
-            var icon = new ZIcon
-            {
-                Go = go, Renderer = r, Tint = art ? FxColors.White : ZColour, Start = EmoAnchor(a) + new Vector2(0f, half), Fresh = true, FadeFrom = -1f,
-            };
+            icon.Tint = art ? FxColors.White : ZColour;
+            icon.Start = EmoAnchor(a) + new Vector2(0f, half);
+            icon.Age = 0f;
+            icon.Fresh = true;
+            icon.FadeFrom = -1f;
+            icon.FadeAge = 0f;
+            icon.FadeFresh = false;
             a.Zs.Add(icon);
             DrawZ(a, icon);
+        }
+
+        // 089 (088 report, CODING_CONVENTION §3): the "z" icons that went (life over, faded, cleared), shown again by TakeZ — a new
+        // GameObject was made every 0.9 s for every sleeper. Their pictures are kept (the bank's Get / GlyphSprite build key strings).
+        private readonly List<ZIcon> _zPool = new List<ZIcon>();
+        private Sprite _zArt, _zGlyph;
+
+        /// <summary>089: a pooled "z" icon shown again, or a new one (the old GameObject "Z" under the board root with a SpriteRenderer).
+        /// A pooled icon torn down with its object (Unity null) is dropped. The caller sets every icon field.</summary>
+        private ZIcon TakeZ()
+        {
+            while (_zPool.Count > 0)
+            {
+                ZIcon z = _zPool[_zPool.Count - 1];
+                _zPool.RemoveAt(_zPool.Count - 1);
+                if (z.Go == null || z.Renderer == null) continue;
+                z.Go.SetActive(true);
+                return z;
+            }
+            var go = new GameObject("Z");
+            go.transform.SetParent(_root, false);
+            return new ZIcon { Go = go, Renderer = go.AddComponent<SpriteRenderer>() };
+        }
+
+        /// <summary>089: hides a "z" icon (it was destroyed before) and keeps it for <see cref="TakeZ"/>.</summary>
+        private void PutZ(ZIcon z)
+        {
+            if (z.Go == null) return;
+            z.Go.SetActive(false);
+            _zPool.Add(z);
+        }
+
+        /// <summary>089: the code-drawn "Z" (the bank's 5×7 glyph), kept; a torn-down sprite (Unity null) is fetched again.</summary>
+        private Sprite ZGlyph()
+        {
+            if (_zGlyph == null) _zGlyph = _sprites.GlyphSprite('Z');
+            return _zGlyph;
         }
 
         private static void DrawZ(Actor a, ZIcon z)
@@ -717,9 +756,9 @@ namespace SpiritDepths.Runtime.Gameplay
             z.Renderer.color = new Color(z.Tint.r / 255f, z.Tint.g / 255f, z.Tint.b / 255f, z.Alpha);
         }
 
-        private static void ClearZ(Actor a)
+        private void ClearZ(Actor a)
         {
-            foreach (ZIcon z in a.Zs) UnityEngine.Object.Destroy(z.Go);
+            foreach (ZIcon z in a.Zs) PutZ(z);
             a.Zs.Clear();
         }
 
@@ -802,7 +841,7 @@ namespace SpiritDepths.Runtime.Gameplay
 
         private Sprite _emoAlertGlyph, _emoLostGlyph;
 
-        private static void ResetStatus(Actor a)
+        private void ResetStatus(Actor a)
         {
             a.Statuses.Clear();
             a.StatusClock = 0f;

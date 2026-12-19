@@ -8,7 +8,7 @@
     "Every new id passes MediaValidator and the existing EditMode art tests (ArtDataTests, MediaSetsTests); Art/README.md lists the new ids; Unity CI screenshots of the title show the art (not the code fallback)."
   ],
   "agent": "content-designer",
-  "base_commit": null,
+  "base_commit": "42b9f14fbe6908fa66e83c5c39cf5bcb3ba37f55",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-068",
@@ -25,7 +25,7 @@
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-070",
   "title": "아트 콘텐츠 D: UI 스킨(9-slice·아이콘·커서)·타이틀 일러스트",
   "verification": [

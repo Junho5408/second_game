@@ -7,15 +7,19 @@
   "agent": "developer",
   "base_commit": "c74d3175afef5aac587419a3de2fddad509ba4af",
   "deliverables": [],
-  "dependencies": [],
+  "dependencies": [
+    "SPIRITDEPTHS-089"
+  ],
   "description": "Review 090 W-1: HudLayer.Dynamic centres the P-54 hover outline on BoardView.SpriteCenter (a.Pos, no P-49 lift), so the silhouette ring sits 3 ap × scale below the picture (5~6 ap for floating species). P-57's marker already uses Pos + lift.",
   "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.Ambience.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Hud/HudLayer.Dynamic.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Screens/"
   ],
   "notes": [
     "Outline centre = SpriteCenter + LiftOf/16; new PlayMode HudHoverOutlineTests (clodpup, stormjelly); HudZoomTransitionTests centre expectation adds the 3 ap lift. Unity PlayMode not run locally.",
-    "review: CHANGES_REQUESTED — F-1 outline lift uses post-tick clock (LiftOf recomputes PictureLift) vs picture drawn at pre-tick clock; stormjelly test fails on bob flip; fix needs BoardView scope extension. F-2 hop/lunge offsets unrecorded."
+    "review: CHANGES_REQUESTED — F-1 outline lift uses post-tick clock (LiftOf recomputes PictureLift) vs picture drawn at pre-tick clock; stormjelly test fails on bob flip; fix needs BoardView scope extension. F-2 hop/lunge offsets unrecorded.",
+    "Orchestrator: review F-1 fix = outline uses the lift actually drawn (a.LiftNow) via LiftOf returning the cached value without side effect (scope + BoardView.Ambience.cs). Fix round waits for 089 (which owns BoardView.Ambience.cs) to merge, then rebases. F-2 ruled: outline follows Pos + drawn lift like P-57, not hop/lunge/bump offsets (DECISIONS)."
   ],
   "priority": "medium",
   "result": {

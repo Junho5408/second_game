@@ -20,7 +20,8 @@
     "Outline centre = SpriteCenter + LiftOf/16; new PlayMode HudHoverOutlineTests (clodpup, stormjelly); HudZoomTransitionTests centre expectation adds the 3 ap lift. Unity PlayMode not run locally.",
     "review: CHANGES_REQUESTED — F-1 outline lift uses post-tick clock (LiftOf recomputes PictureLift) vs picture drawn at pre-tick clock; stormjelly test fails on bob flip; fix needs BoardView scope extension. F-2 hop/lunge offsets unrecorded.",
     "Orchestrator: review F-1 fix = outline uses the lift actually drawn (a.LiftNow) via LiftOf returning the cached value without side effect (scope + BoardView.Ambience.cs). Fix round waits for 089 (which owns BoardView.Ambience.cs) to merge, then rebases. F-2 ruled: outline follows Pos + drawn lift like P-57, not hop/lunge/bump offsets (DECISIONS).",
-    "Fix round 1: main (with 089) merged in; fix F-1 per review (LiftOf returns the drawn a.LiftNow, no side effect; outline uses it) and correct the mutation table."
+    "Fix round 1: main (with 089) merged in; fix F-1 per review (LiftOf returns the drawn a.LiftNow, no side effect; outline uses it) and correct the mutation table.",
+    "fix 1: LiftOf returns the cached drawn lift (a.LiftNow*16), no side effect; F-2 noted in test summary; fake-engine harness: target tests pass, mutants M1-M6 and round-1 LiftOf all killed as tabled in the commit."
   ],
   "priority": "medium",
   "result": {
@@ -28,7 +29,7 @@
     "review": "fail"
   },
   "retry_count": 1,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-093",
   "title": "P-54 마우스 올림 테두리를 들어 올린 그림 중심에 맞춤",
   "verification": [

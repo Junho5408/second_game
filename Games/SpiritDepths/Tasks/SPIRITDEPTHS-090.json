@@ -15,11 +15,13 @@
   "file_scope": [
     "Games/SpiritDepths/Docs/design/"
   ],
-  "notes": [],
+  "notes": [
+    "Wording-only fixes in PRESENTATION_SPECS (header, §1.1, P-39, P-49, P-54, P-56, P-63); numbers checked against FeetRowOrder/PictureLift, TitleScreen.DropProgress, HudLayer.Dynamic BoardScale"
+  ],
   "priority": "low",
   "result": {},
   "retry_count": 0,
-  "status": "IN_PROGRESS",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-090",
   "title": "기획 정리 5: 084 2회차 경고·085 줌 전환 크기·P-63 물방울 위상",
   "verification": [

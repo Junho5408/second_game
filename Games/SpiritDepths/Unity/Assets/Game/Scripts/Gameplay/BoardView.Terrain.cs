@@ -628,7 +628,7 @@ namespace SpiritDepths.Runtime.Gameplay
         private void DrawLeaves(Pos p, SpriteRenderer r, string palette, bool visible)
         {
             int frame = visible ? LeafFrame(p) : 0;
-            r.sprite = LeafSprite(palette, p, frame);
+            r.sprite = CachedLeafSprite(palette, p, frame);
             Vector2 push = _leafPush.TryGetValue(p, out Vector2 v) ? v : Vector2.zero;
             r.transform.localPosition = new Vector3(p.X + 0.5f + push.x / CellPixels, -p.Y - 1f + FrontLeafRows / 2f / CellPixels, LeafZ);
             if (_leafFade.TryGetValue(p, out float age))
@@ -641,6 +641,27 @@ namespace SpiritDepths.Runtime.Gameplay
 
         /// <summary>P-46 (tests): the front-leaf variant of a tall grass cell — the cell's grass variant (<see cref="Autotile.GrassVariant"/>).</summary>
         public int FrontLeafVariant(Pos cell) => Autotile.GrassVariant(Autotile.CellHash(_runSeed, _floor != null ? _floor.Number : 0, cell.X, cell.Y));
+
+        // 088 (CODING_CONVENTION §3): the front-leaf pictures drawn every frame, kept per grass variant (0 / 1) and sway frame (0 / 1)
+        // of the palette in use — LeafSprite builds its key strings and pixel arrays on every call. The picture depends only on those
+        // three (the bank caches it by a name made of them). The board's bank is fixed (constructor); a torn-down sprite (Unity null,
+        // SpriteBank.Destroy) is made again.
+        private readonly Sprite[] _leafArt = new Sprite[4];
+        private string _leafArtPalette;
+
+        private Sprite CachedLeafSprite(string palette, Pos p, int frame)
+        {
+            int variant = FrontLeafVariant(p);
+            if (variant < 0 || variant > 1 || frame < 0 || frame > 1) return LeafSprite(palette, p, frame);
+            if (!string.Equals(palette, _leafArtPalette, StringComparison.Ordinal))
+            {
+                Array.Clear(_leafArt, 0, _leafArt.Length);
+                _leafArtPalette = palette;
+            }
+            int slot = variant * 2 + frame;
+            if (_leafArt[slot] == null) _leafArt[slot] = LeafSprite(palette, p, frame);
+            return _leafArt[slot];
+        }
 
         /// <summary>The front-leaf picture's bottom <see cref="FrontLeafRows"/> rows: 069's <c>grass_front_&lt;v&gt;</c> (v = the cell's grass
         /// variant, P-46; 2 frames), else the bottom 8 rows of the cell's tall grass picture (frame 1 shifted 1 ap right).</summary>
@@ -683,10 +704,14 @@ namespace SpiritDepths.Runtime.Gameplay
 
         private readonly Dictionary<Pos, float> _leafPushAge = new Dictionary<Pos, float>();
 
+        // 088 (CODING_CONVENTION §3): TickTerrainFx's cell lists, cleared and refilled every frame instead of made anew.
+        private readonly List<Pos> _doorsDone = new List<Pos>(), _fxCells = new List<Pos>();
+
         private void TickTerrainFx(float dt)
         {
             _boardClock += dt;
-            var done = new List<Pos>();
+            List<Pos> done = _doorsDone;
+            done.Clear();
             foreach (KeyValuePair<Pos, DoorAnim> kv in _doors)
             {
                 DoorAnim d = kv.Value;
@@ -700,6 +725,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 UnityEngine.Object.Destroy(_doors[p].R.gameObject);
                 _doors.Remove(p);
             }
+            done.Clear();
             for (int i = _rings.Count - 1; i >= 0; i--)
             {
                 BoxRing r = _rings[i];
@@ -717,10 +743,15 @@ namespace SpiritDepths.Runtime.Gameplay
                 }
                 DrawRing(r);
             }
-            var fadeKeys = new List<Pos>(_leafFade.Keys);
-            foreach (Pos p in fadeKeys) _leafFade[p] = _leafFade[p] + dt;
-            var pushKeys = new List<Pos>(_leafPushAge.Keys);
-            foreach (Pos p in pushKeys)
+            // The keys are copied first (a dictionary cannot change while it is enumerated); foreach over Keys, not AddRange, which
+            // makes a temporary array in Unity's class library.
+            List<Pos> cells = _fxCells;
+            cells.Clear();
+            foreach (Pos p in _leafFade.Keys) cells.Add(p);
+            foreach (Pos p in cells) _leafFade[p] = _leafFade[p] + dt;
+            cells.Clear();
+            foreach (Pos p in _leafPushAge.Keys) cells.Add(p);
+            foreach (Pos p in cells)
             {
                 float age = _leafPushAge[p] + dt;
                 if (age >= LeafPushSeconds)
@@ -730,6 +761,7 @@ namespace SpiritDepths.Runtime.Gameplay
                 }
                 else _leafPushAge[p] = age;
             }
+            cells.Clear();
             if (World?.Floor != null && _leaves.Count > 0)
             {
                 string palette = PaletteOf(World);

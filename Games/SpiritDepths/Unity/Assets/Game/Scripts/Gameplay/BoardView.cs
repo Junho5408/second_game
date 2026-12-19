@@ -204,8 +204,78 @@ namespace SpiritDepths.Runtime.Gameplay
         /// <summary>062 (tests): the sprite key of a shown creature's idle picture (phase picture included); not shown → null.</summary>
         public string ShownPictureKey(int creatureId) => _actors.TryGetValue(creatureId, out Actor a) && a.SpeciesId != null ? BaseKey(a) : null;
 
-        private string BaseKey(Actor a) =>
-            a.Boss && a.Phase >= 2 && _sprites.Has(SpriteKeys.CreaturePhase2(a.SpeciesId)) ? SpriteKeys.CreaturePhase2(a.SpeciesId) : SpriteKeys.Creature(a.SpeciesId);
+        /// <summary>
+        /// The idle picture key of a shown creature with a species: <c>creature_&lt;id&gt;_p2</c> for a boss in phase 2 when that picture
+        /// exists, else <c>creature_&lt;id&gt;</c>. 088 (CODING_CONVENTION §3): kept on the actor and made again only when the species or
+        /// the phase-2 choice changes — the key strings were built on every call, several times per creature per frame. The board's
+        /// bank is fixed (constructor), so whether the phase picture exists does not change for a key.
+        /// </summary>
+        private string BaseKey(Actor a)
+        {
+            bool phase2 = a.Boss && a.Phase >= 2;
+            if (a.ArtKey != null && a.ArtPhase2 == phase2 && string.Equals(a.ArtSpecies, a.SpeciesId, StringComparison.Ordinal)) return a.ArtKey;
+            a.ArtSpecies = a.SpeciesId;
+            a.ArtPhase2 = phase2;
+            a.ArtKey = phase2 && _sprites.Has(SpriteKeys.CreaturePhase2(a.SpeciesId)) ? SpriteKeys.CreaturePhase2(a.SpeciesId) : SpriteKeys.Creature(a.SpeciesId);
+            a.ArtFrames = null;
+            return a.ArtKey;
+        }
+
+        // 088: the frames of each creature picture drawn so far (key → one slot per frame, filled on first use), shared by the actors
+        // drawn with that key. The bank's Get builds its cache key string on every call.
+        private readonly Dictionary<string, Sprite[]> _artFrames = new Dictionary<string, Sprite[]>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// 088: the bank's frame <paramref name="frame"/> (wrapped like <see cref="SpriteBank.Get"/>) of the creature's idle picture
+        /// (<see cref="BaseKey"/>) without building a key string once the frame was made; no picture → the bank's answer (null, the key
+        /// recorded as missing). A torn-down sprite (Unity null) is fetched again.
+        /// </summary>
+        private Sprite IdlePicture(Actor a, int frame)
+        {
+            string key = BaseKey(a);
+            Sprite[] frames = a.ArtFrames;
+            if (frames == null)
+            {
+                if (!_artFrames.TryGetValue(key, out frames))
+                {
+                    int n = _sprites.FrameCount(key);
+                    frames = n > 0 ? new Sprite[n] : Array.Empty<Sprite>();
+                    _artFrames.Add(key, frames);
+                }
+                a.ArtFrames = frames;
+            }
+            if (frames.Length == 0) return _sprites.Get(key, frame);
+            int f = frame % frames.Length;
+            if (f < 0) f += frames.Length;
+            if (frames[f] == null) frames[f] = _sprites.Get(key, f);
+            return frames[f];
+        }
+
+        /// <summary>
+        /// The placeholder of a creature without a picture (P13 fallback: the element colour, the species' first letter, 32 px for a
+        /// boss, 14 px otherwise, a light outline for the party). 088: kept on the actor while those inputs stay the same — the bank's
+        /// Placeholder builds its cache key string on every call.
+        /// </summary>
+        private Sprite PlaceholderOf(Actor a)
+        {
+            Sprite kept = a.Placeholder;
+            if (kept != null && ReferenceEquals(a.PlaceholderWorld, World) && a.PlaceholderBoss == a.Boss && a.PlaceholderParty == a.Party &&
+                string.Equals(a.PlaceholderSpecies, a.SpeciesId, StringComparison.Ordinal) &&
+                string.Equals(a.PlaceholderElement, a.ElementId, StringComparison.Ordinal))
+                return kept;
+            Color32 fill = World != null && a.ElementId != null && World.Content.TryGetElement(a.ElementId, out ElementDef e)
+                ? SpriteBank.ColorOf(e.ColorHex)
+                : SpriteBank.ColorOf(null);
+            char letter = a.SpeciesId.Length > 0 ? char.ToUpperInvariant(a.SpeciesId[0]) : '?';
+            Sprite made = _sprites.Placeholder(a.Boss ? 32 : 14, fill, letter, a.Party ? PartyOutline : (Color32?)null);
+            a.Placeholder = made;
+            a.PlaceholderWorld = World;
+            a.PlaceholderBoss = a.Boss;
+            a.PlaceholderParty = a.Party;
+            a.PlaceholderSpecies = a.SpeciesId;
+            a.PlaceholderElement = a.ElementId;
+            return made;
+        }
 
         /// <summary>P-06 start phase (seconds): frac(id × 0.6180340) × <see cref="IdleCycle"/>.</summary>
         public float IdlePhase(int creatureId)
@@ -689,15 +759,8 @@ namespace SpiritDepths.Runtime.Gameplay
             if (a.SpeciesId == null) return;
             // UnityEngine.Object: compare with != null (a destroyed sprite is "null" only to Unity's operator, not to ??).
             Sprite s = ClipSprite(a);
-            if (s == null) s = _sprites.Get(BaseKey(a), a.Frame);
-            if (s == null)
-            {
-                Color32 fill = World != null && a.ElementId != null && World.Content.TryGetElement(a.ElementId, out ElementDef e)
-                    ? SpriteBank.ColorOf(e.ColorHex)
-                    : SpriteBank.ColorOf(null);
-                char letter = a.SpeciesId.Length > 0 ? char.ToUpperInvariant(a.SpeciesId[0]) : '?';
-                s = _sprites.Placeholder(a.Boss ? 32 : 14, fill, letter, a.Party ? PartyOutline : (Color32?)null);
-            }
+            if (s == null) s = IdlePicture(a, a.Frame);
+            if (s == null) s = PlaceholderOf(a);
             a.BaseSprite = s;
             a.Renderer.sprite = DecorateSprite(a, s);
             DrawOutline(a);
@@ -891,6 +954,16 @@ namespace SpiritDepths.Runtime.Gameplay
             public float IdleTime;
             public int Frame;
             public int FrameChanges;
+
+            // 088: the idle picture key (BoardView.BaseKey) and the inputs it was made from; the picture's frames; the placeholder
+            // (BoardView.PlaceholderOf) and its inputs.
+            public string ArtKey, ArtSpecies;
+            public bool ArtPhase2;
+            public Sprite[] ArtFrames;
+            public Sprite Placeholder;
+            public World PlaceholderWorld;
+            public string PlaceholderSpecies, PlaceholderElement;
+            public bool PlaceholderBoss, PlaceholderParty;
             public bool Bumping, BumpFresh;
             public float BumpTime;
             public Vector2 BumpDir;

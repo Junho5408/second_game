@@ -18,7 +18,9 @@ namespace SpiritDepths.Tests.PlayMode.Board
     /// allocates nothing. The board's public queries run exactly that code: <see cref="BoardView.StatusDisplays"/> (the pick) and
     /// <see cref="BoardView.StatusJitterAp"/> (the displayed check of "scared"). Measured with the Unity profiler's GC.Alloc recorder on
     /// this thread (the HudFollowUpTests W-8 way); the recorder is first checked with a known allocation and the test is ignored only
-    /// when this player records none. 1280×720; no command is played (the rules check still closes each test).
+    /// when this player records none. 1280×720; no command is played (the rules check still closes each test). The look itself
+    /// (the dazed dots' cached pixel, review 085 W-1) is measured through <see cref="BoardView.Tick"/> by
+    /// <see cref="BoardTickAllocTests"/> (088).
     /// </summary>
     public class StatusLookAllocTests
     {

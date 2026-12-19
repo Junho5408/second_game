@@ -1,0 +1,28 @@
+{
+  "acceptance_criteria": [
+    "The P-54 hover outline is centred on the drawn picture centre: SpriteCenter(id) plus the P-49 lift (BoardView.LiftOf(id) / 16 cells, the same lift the picture and the P-57 marker use), so it follows the floating bob; no per-frame allocation is added.",
+    "A PlayMode test hovers a ground creature and a floating species at 1280×720 and asserts the outline rect centre equals WorldToGui of the lifted picture centre within 1 px, and fails with the old SpriteCenter centre.",
+    "Existing P-54/HUD tests stay green; tests set Ui.ScreenSize, use only W-03 asserts, end step-playing tests with the fingerprint check; mutation table in the commit message."
+  ],
+  "agent": "developer",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [],
+  "description": "Review 090 W-1: HudLayer.Dynamic centres the P-54 hover outline on BoardView.SpriteCenter (a.Pos, no P-49 lift), so the silhouette ring sits 3 ap × scale below the picture (5~6 ap for floating species). P-57's marker already uses Pos + lift.",
+  "file_scope": [
+    "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Hud/HudLayer.Dynamic.cs",
+    "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Screens/"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-093",
+  "title": "P-54 마우스 올림 테두리를 들어 올린 그림 중심에 맞춤",
+  "verification": [
+    "review",
+    "unity-compile",
+    "unity-playmode"
+  ]
+}

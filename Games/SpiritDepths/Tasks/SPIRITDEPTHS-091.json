@@ -5,13 +5,15 @@
     "087: IC-21h UiChrome art path restores P-51 fill alpha (slot: pixels equal to the centre colour → #000000 a=89; toast: same RGB a=242; other pieces opaque); DS-33 ui_chrome row says slot/toast fill must be one flat colour not used in rings 0–1; HUD busy indicator shows art frame BusyStep % frame count; focus icon drawn 8U×8U at (mode.x+3U, mode.y−1U).",
     "085: IC-21g BoardView.StatusDisplays(int) returns P-29's at most two displays in priority order as a read-only live view of the actor's list, valid until the next call or board frame (copy to keep; not shown → a shared empty instance); also StatusJitterAp, StatusTintStrength, DazeDotsShown (075 N-1 deferral); P-56 flight / P-54 outline use CameraRig.Scale.",
     "088: CODING_CONVENTION §3 records the idle-board zero-allocation guarantee (BoardTickAllocTests) and the per-actor caches (ArtKey, idle frames, placeholder, leaf sprites) with their invalidation keys; no public member added (state so).",
+    "090 W-6: INTERFACE_CONTRACTS SpriteCenter comment (~4382) gives the floating lift as '+2 ap + 출렁임 0~1 ap (5~6 ap total with the 3 ap ground lift)', not '+2 ±1'; after task 093 the P-54 hover outline centre (SpriteCenter + LiftOf/16) is recorded in IC-21h.",
     "Every statement matches the shipped code (file:line in the report); no design doc is edited."
   ],
   "agent": "architect",
   "base_commit": null,
   "deliverables": [],
   "dependencies": [
-    "SPIRITDEPTHS-088"
+    "SPIRITDEPTHS-088",
+    "SPIRITDEPTHS-093"
   ],
   "description": "Sync Docs/tech with code merged since contract sync 14 (086 merge 2c92478): tasks 070, 085, 087, 088, plus review 086 round-2 warnings. Docs only.",
   "file_scope": [

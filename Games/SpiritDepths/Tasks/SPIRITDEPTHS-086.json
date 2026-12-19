@@ -1,0 +1,29 @@
+{
+  "acceptance_criteria": [
+    "075 N-1/N-2: IC-21n catch-all row writes group names in full (BoltCast…, Cursor*Hint…; Cursor*Hint owner 017), 'values are PRESENTATION values' → 'where PRESENTATION gives the value', AppServices row owner adds 059; IC-21i boss bar says '(보통 속도 1.00초)' and that the FinishAll frame is the exception to the single rule.",
+    "066: IC-20a Autotile additions; IC-21g/n new BoardView members; FloorVariant(Pos) 0..3; boss order Item−5 / shadow Item−6; SpriteCenter vs marker lift; DS-33 wall_deco_0/1 meaning; IC-21j floor3/floor7 scenes; ComposeRegion(RectInt,int) overload. ARCHITECTURE ~line 750 (084 O-2): P-37 maps to the per-row Creature band, not 'Front 층' (066 E-3; a lower row = larger y).",
+    "077/081: ParticlePool.SparkleFrameAt(ParticleFade,float) (u<0.5→0, <0.65→1, else 2); BoardView.IceOverlayShown(int), EmoTint(int):Color32?; fx_spike frame 1 at height ≥0.9 of 5 ap or the first frame after the rise; FeetRowOrder switches a moving creature's row order at once (~t=0.81, not gradual); ParticlePool.Live SizeAp/HeightAp = drawn size on the fx_sparkle art path (3 for frames 0/1, 1 for dot); overlay z −0.00002, ice −0.00004 (ice nearer than tint/glow inside one ActorZ step).",
+    "076/079: IC-13 SessionTestHooks.StepOf(SessionState, params GameEvent[]) — Accepted=true, Reject=None, AutoStop=null, copied events; null array → ArgumentNullException, null event → ArgumentException, undefined state → ArgumentOutOfRangeException; test-only. IC-20b rule 6: P-40 AC-01 baked-edge rule over MediaValidator.BakedEdgeTileNames (26 kinds) with its error text.",
+    "080: HudLayer.PoolSize/PoolUsed, static HudLayer.ResetItem(UiItem) (null no-op) and the IC-21h rule that every new UiItem field/property is reset there; IC-18: HUD dynamic items valid only until the next Build, never Refresh between Press and RunPendingPress; SkillInfoWindow.Lines lifetime (made on open, null after close/step/run change); TooltipLayer.Shown same string instance per text.",
+    "068: CameraRig (Scale, ZoomSeconds, DragMarginCells, ZoomTransitioning, StepZoom, SetMapSize, Pan, EndPan, Panning, WorldPerPixel, CellAt, FocusAt, ZoomOffset clamp); InputRouter (Dragging, DragThreshold, SfxReject); AppServices.FrameNumber; BossBarLayer.ShownHp; ScreenFlow starter members incl. internal PresetStarter; ScreenPoses/ScreenTexts/StarterScreen/TitleScreen members (title art ids and fallbacks); BoardView.LiftOutlineZ; IC-21d step 3g falls through.",
+    "Every public/internal member added under Scripts/ or Core/ since c0c0148 is either in the contracts or listed in the completion report as deliberately omitted (test-only/private detail); each new statement matches the shipped code (cite file:line in the report); no design doc is edited."
+  ],
+  "agent": "architect",
+  "base_commit": null,
+  "deliverables": [],
+  "dependencies": [],
+  "description": "Sync Docs/tech to the code merged since contract sync 13 (merge c0c0148). Sources: review reports 066, 076, 077, 079, 080, 081 (report), 068 and 075 N-1/N-2; DECISIONS rows since 075. Docs only.",
+  "file_scope": [
+    "Games/SpiritDepths/Docs/tech/"
+  ],
+  "notes": [],
+  "priority": "medium",
+  "result": {},
+  "retry_count": 0,
+  "status": "ASSIGNED",
+  "task_id": "SPIRITDEPTHS-086",
+  "title": "계약 동기화 14: 064~083·068 구현 표면(CameraRig 줌·드래그, 타이틀/출발, HUD 풀, 보드 오버레이)을 IC/DS/ARCH/CONV에 반영",
+  "verification": [
+    "review"
+  ]
+}

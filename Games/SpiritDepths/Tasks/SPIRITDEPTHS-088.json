@@ -7,7 +7,7 @@
     "No visible change: existing board/animation tests stay green."
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "4a29b8230bd780abe6ec89585e03094d6a5cd757",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-085"
@@ -19,11 +19,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/Gameplay/BoardView.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/"
   ],
-  "notes": [],
+  "notes": [
+    "088 done: TickTerrainFx scratch lists, BaseKey/idle frames/placeholder kept per actor, front-leaf pictures kept per palette/variant/frame; BoardTickAllocTests 5 (0 B Tick on kiln floor, noArt, phase-2 boss; phase/palette invalidation). Fake-engine harness: 851 pass/0 fail/4 skip (base +3 new fail); 10 mutants killed. Leaves fix beyond the AC (same file); ambient particles (Ambience/ParticlePool, out of scope) still allocate on moss grass/water. unity-* pending CI"
+  ],
   "priority": "low",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-088",
   "title": "보드 프레임 할당 제거: TickTerrainFx 목록·ApplyActorSprite/IdleFrameAt 스프라이트 키 문자열",
   "verification": [

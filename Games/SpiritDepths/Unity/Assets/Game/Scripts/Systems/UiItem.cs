@@ -83,10 +83,10 @@ namespace SpiritDepths.Runtime.Systems
         /// </summary>
         public string Tooltip;
 
-        /// <summary>064: sets <see cref="Sound"/> and returns this item (builder style).</summary>
         /// <summary>067: colour multiplied into the draw colour (an Icon's tint — the white outline sprite drawn #FFE9A8); null = none.</summary>
         public Color32? Tint;
 
+        /// <summary>064: sets <see cref="Sound"/> and returns this item (builder style).</summary>
         public UiItem WithSound(string sfxId)
         {
             Sound = sfxId;

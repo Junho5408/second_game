@@ -28,15 +28,20 @@
   ],
   "notes": [
     "32563d3: R-3/R-4(a)/R-5/W-2/W-3/R-1 follow-up. verify_core 3616/3616; fake-engine PlayMode harness: PixelHudTests 61/61, PixelKitTests 22/22, PixelWindowTests 26/26, TitleStarterTests 18/18; 19 mutants killed (see completion report). Contract note: IC-21h UiChrome art-path fill alpha rule (architect sync).",
-    "review: APPROVED_WITH_WARNINGS (W-1 art fill rule doc/guard, W-2 mutation table not persisted); Reports/review/SPIRITDEPTHS-087.md"
+    "review: APPROVED_WITH_WARNINGS (W-1 art fill rule doc/guard, W-2 mutation table not persisted); Reports/review/SPIRITDEPTHS-087.md",
+    "https://github.com/Junho5408/second_game/actions/runs/50484132252 head d692953: all jobs success, EditMode 3607/3610, PlayMode 851/855 (new tests pass, skipped unchanged)."
   ],
   "priority": "high",
   "result": {
     "core-tests": "pass",
-    "review": "pass"
+    "review": "pass",
+    "unity-build": "pass",
+    "unity-compile": "pass",
+    "unity-editmode": "pass",
+    "unity-playmode": "pass"
   },
   "retry_count": 0,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-087",
   "title": "070 연동 런타임 수정: 바쁨 표시 프레임·P-51 채움 알파 복원·초점 아이콘 정수 배율·아트 세트 완전성 시험",
   "verification": [

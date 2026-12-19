@@ -17,15 +17,18 @@
   ],
   "notes": [
     "3 new PlayMode cases (4 runs) + z sprite assert; fake-engine BoardFrameAlloc 19/19; mutants clipkeyig/phelem/zfade/zage/zfresh killed, zfadeage/zfadefresh equivalent survivors (all run). Unity not run here.",
-    "review: APPROVED_WITH_WARNINGS (docstring nit), Reports/review/SPIRITDEPTHS-094.md"
+    "review: APPROVED_WITH_WARNINGS (docstring nit), Reports/review/SPIRITDEPTHS-094.md",
+    "https://github.com/Junho5408/second_game/actions/runs/50492065775 (head 1c207d0, includes a0f450f whose own run was cancelled): all jobs success; 4486/4493, PlayMode 877/881 with 4 skipped, the same as before, so the new tests Passed rather than being Ignored; scope check x3 OK"
   ],
   "priority": "low",
   "result": {
     "core-tests": "pass",
-    "review": "pass"
+    "review": "pass",
+    "unity-compile": "pass",
+    "unity-playmode": "pass"
   },
   "retry_count": 0,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-094",
   "title": "089 후속 시험: 클립 중 그림 바뀜·보스 2단계 대체 그림 색·쉬다 사라진 Z 재사용",
   "verification": [

@@ -22,15 +22,18 @@
     "Orchestrator: review F-1 fix = outline uses the lift actually drawn (a.LiftNow) via LiftOf returning the cached value without side effect (scope + BoardView.Ambience.cs). Fix round waits for 089 (which owns BoardView.Ambience.cs) to merge, then rebases. F-2 ruled: outline follows Pos + drawn lift like P-57, not hop/lunge/bump offsets (DECISIONS).",
     "Fix round 1: main (with 089) merged in; fix F-1 per review (LiftOf returns the drawn a.LiftNow, no side effect; outline uses it) and correct the mutation table.",
     "fix 1: LiftOf returns the cached drawn lift (a.LiftNow*16), no side effect; F-2 noted in test summary; fake-engine harness: target tests pass, mutants M1-M6 and round-1 LiftOf all killed as tabled in the commit.",
-    "review round 2: APPROVED_WITH_WARNINGS — F-1/F-2 resolved; W-1 contract wording for LiftOf/P-54 to next sync"
+    "review round 2: APPROVED_WITH_WARNINGS — F-1/F-2 resolved; W-1 contract wording for LiftOf/P-54 to next sync",
+    "https://github.com/Junho5408/second_game/actions/runs/50492065775 (head 1c207d0, includes a0f450f whose own run was cancelled): all jobs success; 4486/4493, PlayMode 877/881 with 4 skipped, the same as before, so the new tests Passed rather than being Ignored; scope check x3 OK"
   ],
   "priority": "medium",
   "result": {
     "core-tests": "pass",
-    "review": "pass"
+    "review": "pass",
+    "unity-compile": "pass",
+    "unity-playmode": "pass"
   },
   "retry_count": 1,
-  "status": "AWAITING_UNITY",
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-093",
   "title": "P-54 마우스 올림 테두리를 들어 올린 그림 중심에 맞춤",
   "verification": [

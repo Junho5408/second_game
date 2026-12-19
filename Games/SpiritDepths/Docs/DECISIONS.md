@@ -173,3 +173,4 @@
 | 2026-12-19 | 093 재리뷰 통과(수정 1회) → AWAITING_UNITY, 본선 병합. LiftOf는 이제 그려진 들어올림(LiftNow)을 읽기만 한다. 계약 문구(LiftOf 의미, P-54 테두리 = 위치 + 그려진 들어올림)는 091. 091 시작. | |
 | 2026-12-19 | 094 리뷰 통과(APPROVED_WITH_WARNINGS) → AWAITING_UNITY, 본선 병합. 경고 2건은 문서 주석 정도(다음에 그 파일을 고칠 때). | |
 | 2026-12-19 | 091 계약 동기화 15 리뷰 통과(APPROVED_WITH_WARNINGS, 리뷰 전용) → COMPLETED, 본선 병합. 경고 4건(모두 낮음: CONV §3에 085 표시 목록·StatusLookAllocTests 누락, IC-21g StatusJitterAp의 '표시 2개 밖' 0 경우, IC-21o 시험 사용 문구, LiftOf 사용 시험 목록에 HudHoverOutlineTests 누락)은 다음 계약 동기화로 넘긴다. | 문서만 바뀌고 구현 판단에 영향 없음 |
+| 2026-12-19 | 093·094 Unity CI 50492065775 통과 → COMPLETED (089도 50490713233로 COMPLETED). 090 W-2~W-5와 093 F-2 판정을 기획 문서에 반영하는 095(기획 정리 6, 리뷰 전용)를 만든다. 남은 할당(물 위 낙수 물결의 클로저, SyncCreatures의 gone 목록)은 매 프레임이 아니라 사건/턴마다 몇십 바이트라 고치지 않고 CONV §3의 '알려진 할당'으로 둔다. | 매 프레임 할당 0 보증은 유지되고, 남은 것은 체감 영향 없음 |

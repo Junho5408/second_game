@@ -165,7 +165,10 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             }
         }
 
-        /// <summary>P-63 AC-02: with no drop landing, the logo glow alpha is 0.15 at 0 s and 0.45 at 2.0 s (±0.02).</summary>
+        /// <summary>P-63 AC-02: with no drop landing, the logo glow alpha is 0.15 at 0 s and 0.45 at 2.0 s (±0.02). The drop boost
+        /// (P-63 "빛 방울이 닿는 프레임에 덮개 알파 +0.25를 더하고 0.30초 동안 0으로 줄인다"; a drop lands every 1.6 s, so at 3.2 s) from spec
+        /// literals only (review 068 W-7): 0.15 + 0.30 × Pulse(t, 4.0) + 0.25 × (1 − (t − 3.2) / 0.30), Pulse(t, T) = 0.5 − 0.5 cos(2πt/T)
+        /// — +0.25 at 3.2 s, +0.125 at 3.35 s, nothing at 3.5 s.</summary>
         [Test]
         public void P63_AC02_TheLogoGlowPulses()
         {
@@ -173,12 +176,17 @@ namespace SpiritDepths.Tests.PlayMode.Screens
             TitleFromZero(app);
             Assert.AreEqual(0.15f, Find(app, TitleScreen.LogoGlowName).Alpha, 0.02f, "0 s");
             RunTitleTo(app, 2.0f);
-            Assert.IsTrue(TitleScreen.SinceLanding(2.0f) > TitleScreen.DropGlowSeconds, "premise: no drop boost at 2.0 s");
-            Assert.AreEqual(0.45f, Find(app, TitleScreen.LogoGlowName).Alpha, 0.02f, "2.0 s");
+            Assert.AreEqual(0.45f, Find(app, TitleScreen.LogoGlowName).Alpha, 0.02f, "2.0 s (the last drop landed at 1.6 s)");
             RunTitleTo(app, 3.2f);
-            Assert.AreEqual(TitleScreen.LogoGlowAlpha(3.2f), Find(app, TitleScreen.LogoGlowName).Alpha, 0.02f, "a landed drop adds its boost");
-            Assert.Greater(TitleScreen.LogoGlowAlpha(3.2f), 0.15f + 0.30f * Runtime.Fx.Ease.Pulse(3.2f, 4f) + 0.2f, "the +0.25 at the landing");
+            Assert.AreEqual(SpecGlow(3.2f) + 0.25f, Find(app, TitleScreen.LogoGlowName).Alpha, 0.02f, "3.2 s: the landing adds +0.25");
+            RunTitleTo(app, 3.35f);
+            Assert.AreEqual(SpecGlow(3.35f) + 0.125f, Find(app, TitleScreen.LogoGlowName).Alpha, 0.02f, "3.35 s: half of the boost is left");
+            RunTitleTo(app, 3.5f);
+            Assert.AreEqual(SpecGlow(3.5f), Find(app, TitleScreen.LogoGlowName).Alpha, 0.02f, "3.5 s: the boost is gone after 0.30 s");
         }
+
+        /// <summary>P-63: the logo glow without a drop boost, 0.15 ↔ 0.45 Pulse(4.0 s), written from the spec (not the screen's function).</summary>
+        private static float SpecGlow(float t) => 0.15f + 0.30f * (0.5f - 0.5f * Mathf.Cos(2f * Mathf.PI * t / 4f));
 
         /// <summary>P-63 AC-03: no control-help footer, one tip line; a profile with 3 runs → tip 4 at 0 s, it starts fading at 8.00 s,
         /// alpha 0 at 8.30 s, tip 5 at alpha 1.0 at 8.60 s.</summary>

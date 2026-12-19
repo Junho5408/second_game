@@ -317,7 +317,7 @@ namespace SpiritDepths.Runtime.Gameplay
         public void BeginMove(int id, Pos from, Pos to)
         {
             if (!_actors.TryGetValue(id, out Actor a)) return;
-            if (a.Statuses.Contains("hasted") && Displays(a).Contains("hasted") && from != to)
+            if (from != to && Displayed(a, "hasted"))
                 AddGhost(a, GhostKind.Afterimage, AfterimageSeconds, AfterimageAlpha, 0f, 0);   // P-29 hasted afterimage on the start cell
             PushLeaves(to, from);
             if (from != to)

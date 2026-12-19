@@ -585,14 +585,22 @@ P11, P13, P14 → P15
 | SPIRITDEPTHS-067 | developer | WP6 픽셀 UI(정수 줌·9-slice·픽셀 글자·도구 막대·툴팁·태그·가방 칸·"클릭하면"·키 설정·커서) | IC-18 UiRoot·UiLayout, IC-21h(실제 `LogLayout`·`NineSlice`·`UiChrome` 모양, `WindowBase.HandleWindowInput`)·o | COMPLETED(086 기준) |
 | SPIRITDEPTHS-068 | developer | WP6b 타이틀·두 단계 고르기·확대·끌기, AD-86 보스 바·AD-87 F4 | IC-21d(3c 화면 키·3g 확대·끌기·F4), IC-21g `CameraRig`, IC-21i(`ShownHp`·`FrameNumber`), IC-21j, IC-21o(`ScreenFlow`·`TitleScreen`·`StarterScreen`), AD-90 | COMPLETED(086 기준) |
 | SPIRITDEPTHS-069 | content-designer | 지역 조각 세트·지역 그림 | DS-33 `region_*` | COMPLETED(086 기준) |
-| SPIRITDEPTHS-070 | content-designer | UI 스킨·타이틀 그림 | DS-33 `ui_chrome`·`title` | ASSIGNED(086 기준) |
+| SPIRITDEPTHS-070 | content-designer | UI 스킨·타이틀 그림 | DS-33 `ui_chrome`·`title`. 리뷰 070 R-3(바쁨 표시 0번 장)·R-4(채움 알파, 결정 (a))·R-5(집중 표시 5U)는 087이 Runtime에서 닫음 — IC-21h(계약 동기화 15) | COMPLETED(091 기준) |
 | SPIRITDEPTHS-076 | developer | 064 후속: `SessionTestHooks.StepOf`, `MediaValidator` 문서 주석 | IC-13 `StepOf` | COMPLETED(086 기준) |
 | SPIRITDEPTHS-077·078·081 | developer·content-designer | 065·069 후속: 반짝·하트 입자, 가시 1번 장, 얼음 덮개 순서, 덮개 z, 반짝 장 정리 | IC-21b(`SparkleFrameAt`·그리는 크기), IC-21g(`IceOverlayShown`·`EmoTint`·`FeetRowOrder`·덮개 z·가시 장), AD-89 | COMPLETED(086 기준) |
 | SPIRITDEPTHS-079·083 | developer | 066 후속: P-40 구운 테두리 데이터 검사(MediaValidator 규칙 6), 장마다 오류 하나 고정 | IC-20b 6(`BakedEdgeTileNames` 26), DS-33 | COMPLETED(086 기준) |
 | SPIRITDEPTHS-080·082 | developer | 067 후속: 기술 정보 창, HUD 창 버튼, HUD 항목 풀 | IC-18 "항목 수명", IC-21h(풀·`ResetItem`·`SkillInfoWindow`·`TooltipLayer.Shown`), AD-88 | COMPLETED(086 기준) |
 | SPIRITDEPTHS-084 | game-designer | 기획 정리 4(064~083 리뷰 후속) — O-1 "아래 줄 = y가 큰 쪽"·O-2 P-37 띠 | §15.5 P-37 행(이 문서가 먼저 맞춤) | COMPLETED(086 기준 — 본선 병합) |
-| SPIRITDEPTHS-085 | developer | 068 후속 시험·줌 전환 중 HUD 크기·BoardView 할당 | 이 동기화 뒤 표면이 바뀌면 다음 계약 동기화 | ASSIGNED(086 기준) |
-| SPIRITDEPTHS-086 | architect | 계약 동기화 14: 064~083 본선 표면(위 행들), 리뷰 075 N-1·N-2, 066·068·076·077·079·080·081 "계약 갱신 필요" | 이 문서들(IC-13·IC-18·IC-20a·b·IC-21 머리·a~o, DS-31·DS-33, §14.4·§15.5, AD-88~AD-90, CONV §3) | REVIEW |
+| SPIRITDEPTHS-085 | developer | 068 후속 시험·줌 전환 중 HUD 크기·BoardView 할당 | 계약 동기화 15: IC-21g "보드 읽기의 뜻"(`StatusDisplays` 살아 있는 보기·`StatusJitterAp`·`StatusTintStrength`·`DazeDotsShown`), IC-21h P-56 비행·P-54 테두리 = `CameraRig.Scale`, IC-21o 바뀐 멤버, CONV §3 | COMPLETED(091 기준) |
+| SPIRITDEPTHS-086 | architect | 계약 동기화 14: 064~083 본선 표면(위 행들), 리뷰 075 N-1·N-2, 066·068·076·077·079·080·081 "계약 갱신 필요" | 이 문서들(IC-13·IC-18·IC-20a·b·IC-21 머리·a~o, DS-31·DS-33, §14.4·§15.5, AD-88~AD-90, CONV §3). 리뷰 086 2회차 W2-1~W2-3은 091 | COMPLETED(091 기준) |
+| SPIRITDEPTHS-087 | developer | 070 연동 Runtime 수정: 바쁨 표시 프레임(P-61), P-51 채움 알파 복원, 집중 표시 8U(P-50·P-54), 아트 세트 완전성 시험 | IC-21h `UiChrome.DrawnPixels` 아트 경로·"HUD 표시 덧붙임", DS-33 `ui_chrome` 채움 규칙(리뷰 087 W-1 → 092), CONV §3. 새 공개 멤버 없음 | COMPLETED(091 기준) |
+| SPIRITDEPTHS-088 | developer | 보드 프레임 할당 제거 1차: `TickTerrainFx` 목록, 대기 그림 키·프레임·대체 그림·앞 잎 캐시 | CONV §3 "보드 프레임 할당 보증"(캐시와 무효화 키). AC-2는 대기 프레임 경로로 읽음(DECISIONS 2026-12-19). 새 공개 멤버 없음 | COMPLETED(091 기준) |
+| SPIRITDEPTHS-089 | developer | 보드 프레임 할당 2차: 동작 클립 캐시, 입자 객체·잠 z 풀, 물방울 닫힘, 풀로 가는 생물의 캐시 놓기 | CONV §3(클립 캐시·`ParticlePool` 예비 목록·z 풀, 남은 할당 = 물 위 벽 물방울), IC-21o 비계약 중첩 형식(`ClipArt`·`Particle`). 새 공개 멤버 없음. 시험 빈틈은 094 | AWAITING_UNITY(091 기준) |
+| SPIRITDEPTHS-090 | game-designer | 기획 정리 5: 084 2회차 경고·085 줌 전환 크기(P-54·P-56)·P-63 물방울 위상 | 기획 문서만. W-6(IC `SpriteCenter`의 "+2 ±1")은 091이 고침. W-1(P-54 테두리가 들어올림 없이 그려짐)은 093 | COMPLETED(091 기준) |
+| SPIRITDEPTHS-091 | architect | 계약 동기화 15: 리뷰 086 2회차 W2-1~W2-3, 070·085·087·088·089·090 W-6·093 표면 | 이 문서들(IC-18 `WindowLayout`·IC-21 머리·g·h·o, DS-33 `ui_chrome`, §14.4, CONV §3) | REVIEW |
+| SPIRITDEPTHS-092 | developer | P-51 채움 규칙 가드 시험(`ArtDataTests`)·`UiItem` 문서 주석 위치 | DS-33 `ui_chrome` 채움 규칙(091이 적음). 코드·공개 표면 변화 없음 | COMPLETED(091 기준) |
+| SPIRITDEPTHS-093 | developer | P-54 마우스 올림 테두리를 들어 올린 그림 중심에 맞춤; `LiftOf`를 그려진 값 읽기로 | IC-21g `LiftOf`·`SpriteCenter` 메모, IC-21h P-54 테두리 중심(뛰기·찌르기 등 오프셋은 따르지 않음 — DECISIONS 2026-12-19), IC-21o 바뀐 멤버 | AWAITING_UNITY(091 기준) |
+| SPIRITDEPTHS-094 | developer | 089 후속 시험: 클립 중 그림 바뀜·보스 2단계 대체 그림 색·쉬다 사라진 z 재사용 | 없음(시험만, CONV §3의 무효화 키를 시험) | ASSIGNED(091 기준) |
 
 ### 14.5 연출 개편 작업 나눔 (SPIRITDEPTHS-058~070, 계약 동기화 12 1회차 — Orchestrator가 task 파일의 `deps`·`file_scope`를 이 표로 고친다)
 

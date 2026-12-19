@@ -9,18 +9,26 @@
     "Every public/internal member added under Scripts/ or Core/ since c0c0148 is either in the contracts or listed in the completion report as deliberately omitted (test-only/private detail); each new statement matches the shipped code (cite file:line in the report); no design doc is edited."
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "992c584f7c2b095fec5100e66117956965ab0d9e",
   "deliverables": [],
   "dependencies": [],
   "description": "Sync Docs/tech to the code merged since contract sync 13 (merge c0c0148). Sources: review reports 066, 076, 077, 079, 080, 081 (report), 068 and 075 N-1/N-2; DECISIONS rows since 075. Docs only.",
   "file_scope": [
     "Games/SpiritDepths/Docs/tech/"
   ],
-  "notes": [],
+  "notes": [
+    "Contract sync 14 committed 2e80e52: IC-13/18/20a/20b/21a-o (new IC-21o), DS-31/33, ARCH 14.4/15.5/AD-88~90, CONV 3. Docs only; check_scope OK.",
+    "review 086: CHANGES_REQUESTED — R-1 DS-33 floor rule omits spring_stone override (Layers.cs:589-595, P-46); W-1..W-15 low",
+    "Fix round 1 (orchestrator): R-1 DS-33 spring-stone order + FloorVariant comments; also W-1..W-15 from Reports/review/SPIRITDEPTHS-086.md (084 and 070 are merged on main: 084 row → COMPLETED).",
+    "fix round 1 (cd4acfd): review 086 R-1 (DS-33 spring stone first; IC-18/IC-21g FloorVariant comments) and W-1..W-15 fixed in Docs/tech only. Tooltip over error screen: not shown (error panel is the TargetAt hit, has no tooltip) - not a defect.",
+    "review 086 round 2: APPROVED_WITH_WARNINGS — R-1, W-1..W-15 resolved; W2-1 stale Toast/CursorHint comments (bounds still hold), W2-2/W2-3 nits (085 row at merge)"
+  ],
   "priority": "medium",
-  "result": {},
-  "retry_count": 0,
-  "status": "ASSIGNED",
+  "result": {
+    "review": "pass"
+  },
+  "retry_count": 1,
+  "status": "COMPLETED",
   "task_id": "SPIRITDEPTHS-086",
   "title": "계약 동기화 14: 064~083·068 구현 표면(CameraRig 줌·드래그, 타이틀/출발, HUD 풀, 보드 오버레이)을 IC/DS/ARCH/CONV에 반영",
   "verification": [

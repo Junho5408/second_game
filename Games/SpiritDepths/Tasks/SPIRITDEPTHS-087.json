@@ -9,7 +9,7 @@
     "Tests set Ui.ScreenSize, use only W-03 asserts, end step-playing tests with the fingerprint check; each new test is shown to fail under a matching mutation."
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "4a29b8230bd780abe6ec89585e03094d6a5cd757",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-070",
@@ -30,7 +30,7 @@
   "priority": "high",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-087",
   "title": "070 연동 런타임 수정: 바쁨 표시 프레임·P-51 채움 알파 복원·초점 아이콘 정수 배율·아트 세트 완전성 시험",
   "verification": [

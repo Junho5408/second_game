@@ -1013,6 +1013,106 @@ namespace SpiritDepths.Tests.PlayMode.Screens
         }
 
         /// <summary>
+        /// P-61 with 070's art (087, review 070 R-3): the drawn busy icon is the <c>ui_busy</c> frame of the rotation step — step =
+        /// floor(app time × 12) mod 8 (45° each), frame = step mod 4 (the art's 4 frames 0°/45°/90°/135°; the seed is point-symmetric).
+        /// Checked on every frame of a Travel (1280×720) through <c>UiRoot.IconOf</c>, the sprite the GUI draws; at least two different
+        /// steps, at least one off frame 0, are seen — a sprite stuck on frame 0 fails.
+        /// </summary>
+        [Test]
+        public void P61_TheBusyArtShowsTheFrameOfTheStep()
+        {
+            GameApp app = Boot();
+            ScenarioBuilder Scenario(ContentDb db)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(9, 3);
+                b.Hero("sparknut", 1, 1, 1);
+                return b;
+            }
+            GameSession s = AppRig.Attach(app, Scenario(AppRig.Db(app)));
+            HudLayer hud = Layer<HudLayer>(app);
+            SpriteBank bank = app.Services.Sprites;
+            Assert.IsTrue(bank.Has("ui_busy"), "premise: 070's busy art is shipped");
+            Assert.AreEqual(4, bank.FrameCount("ui_busy"), "premise: 4 frames");
+            var art = new Sprite[4];
+            for (int f = 0; f < 4; f++) art[f] = bank.Get("ui_busy", f);
+            Assert.AreNotEqual(art[0], art[1], "premise: distinct frame sprites");
+
+            AppRig.ClickCell(app, new Pos(6, 1));
+            Command travel = app.Services.Router.LastIssued;
+            Assert.AreEqual(CommandKind.Travel, travel.Kind);
+            var steps = new HashSet<int>();
+            bool offFrame0 = false;
+            int frames = 0;
+            while ((app.IsPlaying || app.Services.Router.AutoPhase) && frames++ < 500)
+            {
+                app.ProcessFrame(InputFrame.None, 0.02f);
+                if (!hud.BusyShown) continue;
+                int step = (int)Mathf.Floor((float)app.Services.FxTime * 12f) % 8;
+                Assert.AreEqual(step, hud.BusyStep, "premise: the step of the app time");
+                UiItem busy = Find(app, UiNames.HudBusy);
+                Assert.IsNotNull(busy);
+                Assert.AreSame(art[step % 4], app.Services.Ui.IconOf(busy), "step " + step + " draws frame " + (step % 4));
+                steps.Add(step);
+                if (step % 4 != 0) offFrame0 = true;
+            }
+            Assert.AreEqual(new Pos(6, 1), s.World.Hero.Pos, "premise: arrived");
+            Assert.GreaterOrEqual(steps.Count, 2, "two times with different steps");
+            Assert.IsTrue(offFrame0, "a step whose frame is not 0 was drawn");
+            AssertRulesUnchanged(s, Scenario(AppRig.Db(app)), travel);
+        }
+
+        /// <summary>
+        /// P-50 / P-54 focus mark (087, review 070 R-5): with a focused wild the <c>ui_icon_focus</c> art is drawn at 8U × 8U (1 ap = 1 up;
+        /// U 2 at 1280×720, 3 at 1920×1080 — P-50 table), and its visible 6×6 (ap 1..6, the art has a 1 ap clear margin) lies inside the
+        /// 10×10 up mode cell at the right end of the light row — P-60 party panel (4, H − 98, 112, 94), P-54 light row 112×10 at its
+        /// bottom, so the cell is (106, H − 14, 10, 10) up — over the top-right pixel of the 8×8 mode icon in that cell.
+        /// </summary>
+        [TestCase(1280, 720, 2)]
+        [TestCase(1920, 1080, 3)]
+        public void P50_P54_TheFocusMarkIsDrawnAt8UBy8U(int w, int h, int u)
+        {
+            GameApp app = Boot(w, h);
+            ScenarioBuilder Scenario(ContentDb db, out PutSpec wild)
+            {
+                var b = new ScenarioBuilder(db);
+                b.RoomKnown(8, 3);
+                b.Hero("sparknut", 1, 1, 1);
+                wild = b.Put("clodpup", 1, Side.Wild, 4, 1).Ai(WildAiState.Sleeping).Next(100);
+                return b;
+            }
+            GameSession s = AppRig.Attach(app, Scenario(AppRig.Db(app), out PutSpec w0));
+            Command focus = Command.Focus(w0.Id);
+            app.Services.Host.Submit(focus);
+            Drive(app);
+            Frames(app, 0.1f);
+            Assert.AreEqual(w0.Id, s.World.Party.FocusId, "premise: the wild is focused");
+            Assert.IsTrue(app.Services.Sprites.Has("ui_icon_focus"), "premise: 070's focus art is shipped");
+
+            var items = new List<UiItem>();
+            Layer<HudLayer>(app).Build(w, h, items);
+            UiItem mark = null;
+            foreach (UiItem it in items)
+            {
+                if (it.SpriteKey == "ui_icon_focus") mark = it;
+            }
+            Assert.IsNotNull(mark, "the focus mark is drawn from the art");
+            Assert.AreEqual(8f * u, mark.Rect.width, "8U wide");
+            Assert.AreEqual(8f * u, mark.Rect.height, "8U high");
+            Assert.IsTrue(OnGrid(mark.Rect.x, u) && OnGrid(mark.Rect.y, u), "on the U grid: " + mark.Rect);
+
+            int vh = h / u;
+            var cell = new Rect(106 * u, (vh - 14) * u, 10 * u, 10 * u);
+            var visible = new Rect(mark.Rect.x + u, mark.Rect.y + u, 6 * u, 6 * u);
+            Assert.IsTrue(cell.xMin <= visible.xMin && visible.xMax <= cell.xMax && cell.yMin <= visible.yMin && visible.yMax <= cell.yMax,
+                "the visible 6×6 " + visible + " is inside the mode cell " + cell);
+            var modeIcon = new Rect(cell.x + u, cell.y + u, 8 * u, 8 * u);
+            Assert.IsTrue(visible.Contains(new Vector2(modeIcon.xMax - 0.5f * u, modeIcon.yMin + 0.5f * u)),
+                "over the mode icon's top-right pixel " + modeIcon);
+            AssertRulesUnchanged(s, Scenario(AppRig.Db(app), out _), focus);
+        }
+
+        /// <summary>
         /// P-60 AC-04, the live HUD wiring (review 067 F-15), 1280×720: several short log entries and a newest entry wider than 220 up →
         /// 5 rows "hud-log-line-0..4"; the newest entry is wrapped at a space into 2 rows no wider than 220 up (as measured with the
         /// HUD's own small font size) drawn at alpha 1.0, the older rows at 0.85; the rows sit inside the log rectangle, newest at the

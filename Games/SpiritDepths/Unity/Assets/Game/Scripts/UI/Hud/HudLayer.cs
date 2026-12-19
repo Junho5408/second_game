@@ -193,8 +193,12 @@ namespace SpiritDepths.Runtime.UI
             modeHolder.Tooltip = HudTexts.ModeText(world).Replace("\n", " · ");
             _items.Add(modeHolder);
             _items.Add(IconOr(null, new Rect(mode.x + 1 * u, mode.y + 1 * u, 8 * u, 8 * u), ModeIcon(world.Party.Mode), UiPalette.BodyText, ModeLetter(world.Party.Mode)));
+            // P-54 focus mark over the mode icon (070 ui_icon_focus, 8×8 ap with a 1 ap clear margin): P-50 "1 ap = 1 up", so 8U × 8U
+            // (087, review 070 R-5 — was 5U, a non-integer 0.625 up per ap). At (mode + 3, mode − 1) up its visible 6×6 is up
+            // (mode.x + 4 … + 9, mode.y … + 5): inside the 10×10 mode cell, over the mode icon's top-right 5×5; only the clear margin
+            // reaches 1 up past the cell. No art → a 4×4 up red mark at the same top-right (IconOr's fallback, 2 up inset).
             if (world.Party.FocusId.HasValue)
-                _items.Add(IconOr(null, new Rect(mode.x + 5 * u, mode.y, 5 * u, 5 * u), "ui_icon_focus", UiPalette.DangerText));
+                _items.Add(IconOr(null, new Rect(mode.x + 3 * u, mode.y - 1 * u, 8 * u, 8 * u), "ui_icon_focus", UiPalette.DangerText));
 
             // ---- floor mark and time (P-52 pixel numbers; the Korean region name is the tooltip, P-60)
             Rect floor = r[UiNames.HudFloor];

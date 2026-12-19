@@ -177,6 +177,108 @@ namespace SpiritDepths.Tests.PlayMode.Systems
                 "danger tag = piece × #8E3B6E");
         }
 
+        /// <summary>
+        /// P-51 fill alpha on the art path (087, review 070 R-4 route a): with the shipped bank (070's ui.json) the Slot piece's fill
+        /// is #000000 α0.35 (a 89) and the Toast piece's fill keeps its RGB #1F1B2A at α0.95 (a 242) — as on the code fallback — while
+        /// the outlines, the inner line / border and the window's light seed stay opaque. Checked on <c>UiChrome.DrawnPixels</c>, on the
+        /// pieces composed 9-slice at U 2, and on the textures the skin really draws (the Slot and Toast styles).
+        /// </summary>
+        [Test]
+        public void P51_TheShippedSlotAndToastArtKeepTheFillAlpha()
+        {
+            SpriteBank bank = SpriteBank.FromResources();
+            try
+            {
+                Assert.IsTrue(bank.Has("ui_frame_slot") && bank.Has("ui_frame_toast") && bank.Has("ui_frame_window"), "premise: 070's art is shipped");
+
+                Color32[] slot = UiChrome.DrawnPixels("ui_frame_slot", bank, out int ns);
+                Assert.AreEqual(10, ns);
+                Assert.AreEqual("00000059", Hex(slot[5 * 10 + 5]), "slot fill #000000 α0.35 (centre)");
+                Assert.AreEqual("00000059", Hex(slot[2 * 10 + 2]), "slot fill #000000 α0.35 (its corner, next to the inner line)");
+                Assert.AreEqual("2F2940FF", Hex(slot[1 * 10 + 1]), "inner line #2F2940 stays opaque");
+                Assert.AreEqual(255, slot[0 * 10 + 5].a, "outline stays opaque");
+
+                Color32[] toast = UiChrome.DrawnPixels("ui_frame_toast", bank, out int nt);
+                Assert.AreEqual(8, nt);
+                Assert.AreEqual("1F1B2AF2", Hex(toast[4 * 8 + 4]), "toast fill #1F1B2A α0.95 (centre)");
+                Assert.AreEqual("1F1B2AF2", Hex(toast[2 * 8 + 2]), "toast fill (its corner)");
+                Assert.AreEqual("B5A47EFF", Hex(toast[1 * 8 + 1]), "border #B5A47E stays opaque");
+                Assert.AreEqual(255, toast[0 * 8 + 4].a, "outline stays opaque");
+
+                Color32[] window = UiChrome.DrawnPixels("ui_frame_window", bank, out int nw);
+                Assert.AreEqual(16, nw);
+                Assert.AreEqual("1F1B2AFF", Hex(window[8 * 16 + 8]), "the window fill stays opaque (P-51 AC-03)");
+                Assert.AreEqual("FFF4C8FF", Hex(window[2 * 16 + 2]), "the light seed centre stays opaque");
+
+                // composed 9-slice at U 2: a 48×48 px slot (the starter pick) and a 120×40 px toast
+                Color32[] slotPx = NineSlice.Compose(slot, 10, 3, 2, 48, 48);
+                Assert.AreEqual("00000059", Hex(slotPx[24 * 48 + 24]), "composed slot centre");
+                Assert.AreEqual(255, slotPx[0 * 48 + 24].a, "composed slot outline");
+                Color32[] toastPx = NineSlice.Compose(toast, 8, 3, 2, 120, 40);
+                Assert.AreEqual("1F1B2AF2", Hex(toastPx[20 * 120 + 60]), "composed toast centre");
+                Assert.AreEqual("B5A47EFF", Hex(toastPx[2 * 120 + 60]), "composed toast border (up 1)");
+
+                // what the skin draws with that art (its textures are composed once per piece and look)
+                _skin = new UiSkin { Art = bank };
+                Color32[] drawn = DrawnBackground(_skin, UiStyles.Slot, out int n, out int border);
+                Assert.AreEqual(10 * 2, n);
+                Color32[] px = NineSlice.Compose(drawn, n, border, 1, 48, 48);
+                Assert.AreEqual("00000059", Hex(px[24 * 48 + 24]), "the skin's slot fill");
+                Assert.AreEqual("2F2940FF", Hex(px[2 * 48 + 24]), "the skin's slot inner line");
+                drawn = DrawnBackground(_skin, UiStyles.Toast, out n, out border);
+                Assert.AreEqual(8 * 2, n);
+                px = NineSlice.Compose(drawn, n, border, 1, 120, 40);
+                Assert.AreEqual("1F1B2AF2", Hex(px[20 * 120 + 60]), "the skin's toast fill");
+                Assert.AreEqual("B5A47EFF", Hex(px[2 * 120 + 60]), "the skin's toast border");
+            }
+            finally
+            {
+                bank.Destroy();
+            }
+        }
+
+        /// <summary>The top-first pixels of the skin's bar-frame background for <paramref name="style"/> composed 9-slice into a 64×4 up
+        /// bar at U 2 (128×8 px).</summary>
+        private static Color32[] DrawnBar(UiSkin skin, int style, out int w, out int h)
+        {
+            GUIStyle st = skin.Get(UiItemKind.Bar, style, null, 16);
+            Texture2D bg = st.normal.background;
+            Color32[] piece = UiChrome.FlipRows(bg.GetPixels32(), bg.width);
+            w = 128;
+            h = 8;
+            return NineSlice.Compose(piece, bg.width, st.border.left, 1, w, h);
+        }
+
+        /// <summary>
+        /// 070 R-1 follow-up (P-28 / F-024 danger frame, 087): with the shipped bar art the BarFrameDanger look is clearly red on ring 0
+        /// and the normal look is not — on the composed 64×4 up bar at U 2 the danger ring's red channel exceeds its green by at least
+        /// 0x40 (top edge and left edge, away from the corners), the normal ring's by less.
+        /// </summary>
+        [Test]
+        public void P28_TheShippedBarFrameDangerRingIsClearlyRed()
+        {
+            SpriteBank bank = SpriteBank.FromResources();
+            try
+            {
+                Assert.IsTrue(bank.Has("ui_frame_bar"), "premise: 070's bar frame is shipped");
+                _skin = new UiSkin { Art = bank };
+                Color32[] normal = DrawnBar(_skin, UiStyles.BarFrame, out int w, out int h);
+                Color32[] danger = DrawnBar(_skin, UiStyles.BarFrameDanger, out _, out _);
+                foreach (int i in new[] { 0 * w + w / 2, (h / 2) * w + 0 })
+                {
+                    Color32 d = danger[i], nl = normal[i];
+                    Assert.AreEqual(255, d.a, "danger ring opaque, pixel " + i);
+                    Assert.AreEqual(255, nl.a, "normal ring opaque, pixel " + i);
+                    Assert.GreaterOrEqual(d.r - d.g, 0x40, "danger ring R − G ≥ 0x40 (" + Hex(d) + "), pixel " + i);
+                    Assert.Less(nl.r - nl.g, 0x40, "normal ring R − G < 0x40 (" + Hex(nl) + "), pixel " + i);
+                }
+            }
+            finally
+            {
+                bank.Destroy();
+            }
+        }
+
         /// <summary>P-51 / P-52 palette values of the spec tables.</summary>
         [Test]
         public void P51_P52_PaletteValues()

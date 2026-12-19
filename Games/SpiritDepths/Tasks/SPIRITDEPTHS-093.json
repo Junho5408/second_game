@@ -14,14 +14,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Screens/"
   ],
   "notes": [
-    "Outline centre = SpriteCenter + LiftOf/16; new PlayMode HudHoverOutlineTests (clodpup, stormjelly); HudZoomTransitionTests centre expectation adds the 3 ap lift. Unity PlayMode not run locally."
+    "Outline centre = SpriteCenter + LiftOf/16; new PlayMode HudHoverOutlineTests (clodpup, stormjelly); HudZoomTransitionTests centre expectation adds the 3 ap lift. Unity PlayMode not run locally.",
+    "review: CHANGES_REQUESTED — F-1 outline lift uses post-tick clock (LiftOf recomputes PictureLift) vs picture drawn at pre-tick clock; stormjelly test fails on bob flip; fix needs BoardView scope extension. F-2 hop/lunge offsets unrecorded."
   ],
   "priority": "medium",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "fail"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "FIX_REQUIRED",
   "task_id": "SPIRITDEPTHS-093",
   "title": "P-54 마우스 올림 테두리를 들어 올린 그림 중심에 맞춤",
   "verification": [

@@ -27,6 +27,8 @@ namespace SpiritDepths.Tests.PlayMode.Board
     /// <item>W-2: every idle frame drawn is the bank's frame of the shown picture key (a non-zero frame is seen).</item>
     /// <item>W-3: without art, the kept placeholder is made again when the creature joins the party (a real recruit in the same World)
     /// and when its species (and element) changes.</item>
+    /// <item>094 (review 089 W-1..W-3): the kept clip picture follows a boss phase change mid-clip; the boss placeholder follows the
+    /// phase-2 element; a "z" that faded out at the end of a rest is reused like a new one.</item>
     /// </list>
     /// Allocation is measured with the Unity profiler's GC.Alloc recorder on this thread (the BoardTickAllocTests way). 1280×720; every
     /// test ends with the rules check.
@@ -69,6 +71,39 @@ namespace SpiritDepths.Tests.PlayMode.Board
             b.Floor(7);
             b.Hero("sparknut", 5, 2, 3);
             b.Put("bellcrab", 1, Side.Wild, 6, 3).Phase(2).Ai(WildAiState.Hunting).Next(100);
+            return b;
+        }
+
+        /// <summary>094 (review 089 W-1): <see cref="BossRoom"/> with the bellcrab boss in phase 1.</summary>
+        private static ScenarioBuilder Phase1BossRoom(ContentDb db)
+        {
+            var b = new ScenarioBuilder(db);
+            b.RoomKnown(11, 7);
+            b.Floor(7);
+            b.Hero("sparknut", 5, 2, 3);
+            b.Put("bellcrab", 1, Side.Wild, 6, 3).Phase(1).Ai(WildAiState.Hunting).Next(100);
+            return b;
+        }
+
+        /// <summary>094 (review 089 W-2, the Wp3FixTests BellcrabAtHalf room): a known 11×7 room on floor 10, the hero hearthtail (level
+        /// 30) at (5, 4) below the phase-1 bellcrab boss at (5, 3) with HP max / 2 + 1, sure rolls — the hero's bump (Up) crosses
+        /// bosses.json phase2HpPct and BossPhaseListener turns the boss to phase 2.</summary>
+        private static ScenarioBuilder BellcrabAtHalf(ContentDb db)
+        {
+            var probe = new ScenarioBuilder(db);
+            probe.RoomKnown(11, 7).Floor(10);
+            probe.Hero("hearthtail", 30, 5, 4);
+            probe.Put("bellcrab", 1, Side.Wild, 5, 3).Ai(WildAiState.Hunting).Next(100);
+            int max = 0;
+            foreach (Creature c in probe.Build().World.Creatures)
+            {
+                if (c.IsBoss) max = c.MaxHp;
+            }
+            var b = new ScenarioBuilder(db);
+            b.RoomKnown(11, 7).Floor(10);
+            b.Hero("hearthtail", 30, 5, 4);
+            b.Put("bellcrab", 1, Side.Wild, 5, 3).Hp(max / 2 + 1).Ai(WildAiState.Hunting).Next(100);
+            b.Roll(1, 100);
             return b;
         }
 
@@ -234,6 +269,95 @@ namespace SpiritDepths.Tests.PlayMode.Board
             rig.AssertRulesUnchanged();
         }
 
+        /// <summary>
+        /// 094 (review 089 W-1): the kept clip picture follows the picture key. The bellcrab boss in phase 1 plays (or holds) its attack
+        /// clip — drawn with <c>creature_bellcrab_attack</c>; <see cref="BoardView.SetBossPhase"/>(2) during the clip and the next
+        /// <see cref="BoardView.Tick"/> draw the same clip frame of <c>creature_bellcrab_p2_attack</c>, and every later frame of the
+        /// clip is the phase-2 picture's. Played: the frame sequence of a phase-1 pass is recorded first and the phase changes on the
+        /// tick where frame 0 turns into frame 1. Premises: both pictures have the same frame count and fps (so the frame index is the
+        /// same), their frames are different sprites, a frame other than 0 is drawn after the change, the clip still plays.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void A094_TheClipPictureFollowsTheBossPhase(bool held)
+        {
+            const string p1 = "creature_bellcrab_attack", p2 = "creature_bellcrab_p2_attack";
+            FxRig rig = Start(Phase1BossRoom);
+            BoardView board = rig.Board;
+            SpriteBank bank = rig.App.Services.Sprites;
+            int boss = WildOf(rig, "bellcrab");
+            Assert.AreEqual(SpriteKeys.Creature("bellcrab"), board.ShownPictureKey(boss), "premise: the phase-1 picture");
+            Assert.AreEqual(p1, SpriteKeys.CreatureClip(board.ShownPictureKey(boss), "attack"), "premise: the phase-1 attack key");
+            Assert.IsTrue(bank.Library.TryGet(p1, out PixelSprite one), "premise: " + p1);
+            Assert.IsTrue(bank.Library.TryGet(p2, out PixelSprite two), "premise: " + p2);
+            Assert.Greater(one.Frames.Count, 1, "premise: several attack frames");
+            Assert.AreEqual(one.Frames.Count, two.Frames.Count, "premise: the same frame count");
+            Assert.AreEqual(one.Fps, two.Fps, "premise: the same fps");
+            for (int f = 0; f < one.Frames.Count; f++)
+                Assert.IsFalse(ReferenceEquals(bank.Get(p1, f), bank.Get(p2, f)), "premise: frame " + f + " differs between the phases");
+
+            if (held)
+            {
+                board.HoldCreatureClip(boss, "attack", 0.5f, 0.1f);
+                board.Tick(Dt);
+                int f = FrameOf(bank, p1, board.CreatureSprite(boss));
+                Assert.Greater(f, 0, "premise: a phase-1 attack frame other than 0 is held");
+                board.SetBossPhase(boss, 2);
+                for (int i = 0; i < 10; i++)
+                {
+                    board.Tick(Dt);
+                    Assert.AreEqual("attack", board.CurrentClip(boss), "premise: the clip is still held");
+                    Assert.AreSame(bank.Get(p2, f), board.CreatureSprite(boss), "the held frame " + f + " of the phase-2 attack (tick " + i + ")");
+                }
+            }
+            else
+            {
+                const int ticks = 30;
+                var seq = new int[ticks];
+                board.PlayCreatureClip(boss, "attack", 0.5f);
+                for (int k = 0; k < ticks; k++)
+                {
+                    board.Tick(Dt);
+                    seq[k] = FrameOf(bank, p1, board.CreatureSprite(boss));
+                    Assert.IsTrue(seq[k] >= 0, "premise: a phase-1 attack frame (tick " + k + ")");
+                }
+                int change = -1;
+                for (int k = 1; k < ticks && change < 0; k++)
+                {
+                    if (seq[k] == 1 && seq[k - 1] == 0) change = k;
+                }
+                Assert.Greater(change, 0, "premise: frame 0 turns into frame 1 inside the pass");
+                Assert.AreEqual(one.Frames.Count - 1, seq[ticks - 1], "premise: the pass reaches the last frame");
+
+                board.PlayCreatureClip(boss, "attack", 0.5f);
+                for (int k = 0; k < change; k++)
+                {
+                    board.Tick(Dt);
+                    Assert.AreSame(bank.Get(p1, seq[k]), board.CreatureSprite(boss), "premise: the replay draws the same phase-1 frames");
+                }
+                board.SetBossPhase(boss, 2);
+                for (int k = change; k < ticks; k++)
+                {
+                    board.Tick(Dt);
+                    Assert.AreEqual("attack", board.CurrentClip(boss), "premise: the clip still plays (tick " + k + ")");
+                    Assert.AreSame(bank.Get(p2, seq[k]), board.CreatureSprite(boss), "frame " + seq[k] + " of the phase-2 attack (tick " + k + ")");
+                }
+            }
+            Assert.AreEqual(SpriteKeys.CreaturePhase2("bellcrab"), board.ShownPictureKey(boss), "premise: the phase-2 picture");
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>The frame index of <paramref name="key"/> whose bank sprite is <paramref name="drawn"/>; −1 when none is.</summary>
+        private static int FrameOf(SpriteBank bank, string key, Sprite drawn)
+        {
+            int n = bank.FrameCount(key);
+            for (int f = 0; f < n; f++)
+            {
+                if (ReferenceEquals(bank.Get(key, f), drawn)) return f;
+            }
+            return -1;
+        }
+
         // ------------------------------------------------------------------ 088 report: ambient particles, sleep "z"
 
         /// <summary>
@@ -310,6 +434,7 @@ namespace SpiritDepths.Tests.PlayMode.Board
             int wild = WildOf(rig, "clodpup");
             int last = board.SleepZCount(wild), prevRise = -1, rises = 0;
             int expected = Mathf.RoundToInt(BoardView.ZEvery / Dt);
+            Sprite zArt = ZArt(rig);
             for (int i = 0; i < 600; i++)
             {
                 board.Tick(Dt);
@@ -318,6 +443,8 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 {
                     var alphas = board.SleepZAlphas(wild);
                     Assert.AreEqual(1f, alphas[alphas.Count - 1], 1e-4f, "a new z starts at full alpha (frame " + i + ")");
+                    foreach (SpriteRenderer r in ZRenderers(board))
+                        Assert.AreSame(zArt, r.sprite, "every z is drawn as the bank's z picture (frame " + i + ")");
                     if (prevRise >= 0) Assert.AreEqual(expected, i - prevRise, 1, "a z every 0.9 s (frame " + i + ")");
                     prevRise = i;
                     rises++;
@@ -327,6 +454,90 @@ namespace SpiritDepths.Tests.PlayMode.Board
             }
             Assert.Greater(rises, 8, "premise: z icons kept coming over 10 s (most of them pooled)");
             rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>
+        /// 094 (review 089 W-3): a "z" that ended by the rest fade-out is reused like a new one. The hero rests
+        /// (<see cref="BoardView.SetResting"/>(true)) until it has 2 "z"; the rest ends (false) and both fade out within
+        /// <see cref="BoardView.RestFadeSeconds"/> — well before their <see cref="BoardView.ZLife"/> — so the pool holds exactly those 2.
+        /// The wild clodpup falls asleep (<see cref="BoardView.SetAiSleep"/>) and its first "z" takes one of them (premise: the same
+        /// GameObject). It starts at alpha 1, drawn as the bank's "z" picture, and lives a full ZLife with the life alpha (no fade left
+        /// over from the hero's rest: FadeFrom, FadeAge and FadeFresh are reset).
+        /// </summary>
+        [Test]
+        public void A094_AZIconFadedByTheRestIsReusedLikeANewOne()
+        {
+            FxRig rig = Start(Plain);
+            BoardView board = rig.Board;
+            Sprite zArt = ZArt(rig);
+            int wild = WildOf(rig, "clodpup");
+            int hero = rig.Session.World.Hero.Id;
+            Assert.AreEqual(0, board.SleepZCount(wild), "premise: the wild is awake");
+            Assert.AreEqual(0, ZRenderers(board).Count, "premise: no z yet");
+
+            board.SetResting(true);
+            for (int i = 0; i < 120 && board.SleepZCount(hero) < BoardView.MaxZ; i++) board.Tick(Dt);
+            Assert.AreEqual(BoardView.MaxZ, board.SleepZCount(hero), "premise: the resting hero has 2 z");
+            var faded = new System.Collections.Generic.List<GameObject>();
+            foreach (SpriteRenderer r in ZRenderers(board)) faded.Add(r.gameObject);
+            Assert.AreEqual(BoardView.MaxZ, faded.Count, "premise: the hero's 2 z objects");
+
+            board.SetResting(false);
+            board.Tick(Dt);
+            var fading = board.SleepZAlphas(hero);
+            Assert.AreEqual(BoardView.MaxZ, fading.Count, "premise: the 2 z are fading");
+            int fadeTicks = Mathf.CeilToInt(BoardView.RestFadeSeconds / Dt) + 2;
+            for (int i = 0; i < fadeTicks; i++) board.Tick(Dt);
+            Assert.IsTrue((fadeTicks + 1) * Dt < BoardView.ZLife - BoardView.ZEvery, "premise: both z went by the fade, not by their age");
+            Assert.AreEqual(0, board.SleepZCount(hero), "premise: the hero's z faded out");
+            Assert.AreEqual(0, ZRenderers(board).Count, "premise: no z is shown");
+            foreach (GameObject go in faded) Assert.IsFalse(go.activeSelf, "premise: the faded z is pooled (hidden)");
+
+            board.SetAiSleep(wild, true);
+            Assert.AreEqual(1, board.SleepZCount(wild), "premise: the wild's first z at once");
+            var shown = ZRenderers(board);
+            Assert.AreEqual(1, shown.Count, "premise: one z is shown");
+            SpriteRenderer z = shown[0];
+            Assert.IsTrue(faded.Contains(z.gameObject), "premise: the wild's z is a pooled one that faded out");
+            Assert.AreEqual(1f, board.SleepZAlphas(wild)[0], 1e-4f, "the reused z starts at full alpha");
+            Assert.AreEqual(1f, z.color.a, 1e-4f, "the reused z is drawn at full alpha");
+            Assert.AreSame(zArt, z.sprite, "the reused z is the bank's z picture");
+
+            int lifeTicks = Mathf.RoundToInt(BoardView.ZLife / Dt);
+            int gone = -1;
+            for (int k = 1; k <= lifeTicks + 10 && gone < 0; k++)
+            {
+                board.Tick(Dt);
+                if (!z.gameObject.activeSelf)
+                {
+                    gone = k;
+                    break;
+                }
+                float age = (k - 1) * Dt;   // the first tick after its start does not age it (Fresh)
+                Assert.AreEqual(1f - age / BoardView.ZLife, board.SleepZAlphas(wild)[0], 1e-3f, "the life alpha, no fade (tick " + k + ")");
+                Assert.AreEqual(1f - age / BoardView.ZLife, z.color.a, 1e-3f, "drawn with the life alpha (tick " + k + ")");
+            }
+            Assert.AreEqual(lifeTicks + 1, gone, 1, "the reused z lives a full ZLife");
+            rig.AssertRulesUnchanged();
+        }
+
+        /// <summary>The "z" renderers shown under the board root (active, enabled, named "Z").</summary>
+        private static System.Collections.Generic.List<SpriteRenderer> ZRenderers(BoardView board)
+        {
+            var list = new System.Collections.Generic.List<SpriteRenderer>();
+            foreach (SpriteRenderer r in board.Root.GetComponentsInChildren<SpriteRenderer>(false))
+            {
+                if (r.enabled && r.gameObject.name == "Z") list.Add(r);
+            }
+            return list;
+        }
+
+        /// <summary>The bank's "z" picture (premise: the shipped <c>emo_z</c>).</summary>
+        private static Sprite ZArt(FxRig rig)
+        {
+            SpriteBank bank = rig.App.Services.Sprites;
+            Assert.IsTrue(bank.Has(SpriteKeys.EmoZ), "premise: the shipped emo_z");
+            return bank.Get(SpriteKeys.EmoZ);
         }
 
         /// <summary>
@@ -488,6 +699,46 @@ namespace SpiritDepths.Tests.PlayMode.Board
                 Assert.IsNull(sprite.GetValue(actor), "a pooled actor keeps no placeholder");
                 Assert.IsNull(world.GetValue(actor), "a pooled actor keeps no World");
             }
+        }
+
+        /// <summary>
+        /// 094 (review 089 W-2): without art the boss placeholder follows the phase-2 element. The phase-1 bellcrab is the electric
+        /// 32 px "B" (no outline); the hero's bump crosses phase2HpPct, BossPhaseListener changes its element (electric → fire, the
+        /// same species, World, boss and side), the step is played to its end (the board syncs from the World) and the next
+        /// <see cref="BoardView.Tick"/> draws the fire 32 px "B" — AreSame the bank's placeholder.
+        /// </summary>
+        [Test]
+        public void A094_TheBossPlaceholderFollowsThePhaseElement()
+        {
+            FxRig rig = Start(BellcrabAtHalf, NoArt);
+            BoardView board = rig.Board;
+            int boss = WildOf(rig, "bellcrab");
+            Creature c = rig.Session.World.Get(boss);
+            Assert.AreEqual(1, c.BossPhase, "premise: phase 1");
+            Assert.AreEqual("electric", c.ElementId, "premise: the phase-1 element");
+            Assert.AreSame(BossPlaceholder(rig, "electric"), board.CreatureSprite(boss), "the phase-1 placeholder");
+
+            rig.Press(GameKey.Up);
+            BossPhaseChangedEvent changed = FxRig.First<BossPhaseChangedEvent>(rig.Session.LastResult, e => e.BossId == boss);
+            Assert.IsNotNull(changed, "premise: the hit turned the boss to phase 2");
+            Assert.AreEqual("fire", changed.ElementId, "premise: the phase-2 element");
+            rig.Settle();
+            c = rig.Session.World.Get(boss);
+            Assert.IsNotNull(c, "premise: the boss is still there");
+            Assert.Greater(c.Hp, 0, "premise: the boss did not faint");
+            Assert.AreEqual(2, c.BossPhase, "premise: phase 2 in the World");
+            Assert.AreEqual("fire", c.ElementId, "premise: the World's element changed");
+            Assert.IsTrue(board.IsCreatureShown(boss), "premise: the boss is shown");
+            Assert.AreSame(rig.Session.World, board.World, "premise: the same World is drawn");
+            board.Tick(Dt);
+            Assert.AreSame(BossPlaceholder(rig, "fire"), board.CreatureSprite(boss), "the phase-2 (fire) placeholder");
+            rig.AssertRulesUnchanged();
+        }
+
+        private static Sprite BossPlaceholder(FxRig rig, string element)
+        {
+            Assert.IsTrue(rig.Session.World.Content.TryGetElement(element, out ElementDef e), "premise: element " + element);
+            return rig.App.Services.Sprites.Placeholder(32, SpriteBank.ColorOf(e.ColorHex), 'B', null);
         }
 
         private static Sprite Placeholder(FxRig rig, string element, char letter, bool party)

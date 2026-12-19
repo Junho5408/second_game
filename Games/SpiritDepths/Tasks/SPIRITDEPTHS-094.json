@@ -6,7 +6,7 @@
     "Tests set Ui.ScreenSize, use only W-03 asserts, end with AssertRulesUnchanged; mutation table in the commit message."
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "e7d09987f19d8c3ce001a5dc8c7f5d4983ba5f29",
   "deliverables": [],
   "dependencies": [
     "SPIRITDEPTHS-089"
@@ -15,11 +15,17 @@
   "file_scope": [
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/"
   ],
-  "notes": [],
+  "notes": [
+    "3 new PlayMode cases (4 runs) + z sprite assert; fake-engine BoardFrameAlloc 19/19; mutants clipkeyig/phelem/zfade/zage/zfresh killed, zfadeage/zfadefresh equivalent survivors (all run). Unity not run here.",
+    "review: APPROVED_WITH_WARNINGS (docstring nit), Reports/review/SPIRITDEPTHS-094.md"
+  ],
   "priority": "low",
-  "result": {},
+  "result": {
+    "core-tests": "pass",
+    "review": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-094",
   "title": "089 후속 시험: 클립 중 그림 바뀜·보스 2단계 대체 그림 색·쉬다 사라진 Z 재사용",
   "verification": [

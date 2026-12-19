@@ -9,7 +9,7 @@
     "Every public/internal member added under Scripts/ or Core/ since c0c0148 is either in the contracts or listed in the completion report as deliberately omitted (test-only/private detail); each new statement matches the shipped code (cite file:line in the report); no design doc is edited."
   ],
   "agent": "architect",
-  "base_commit": null,
+  "base_commit": "992c584f7c2b095fec5100e66117956965ab0d9e",
   "deliverables": [],
   "dependencies": [],
   "description": "Sync Docs/tech to the code merged since contract sync 13 (merge c0c0148). Sources: review reports 066, 076, 077, 079, 080, 081 (report), 068 and 075 N-1/N-2; DECISIONS rows since 075. Docs only.",
@@ -20,7 +20,7 @@
   "priority": "medium",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-086",
   "title": "계약 동기화 14: 064~083·068 구현 표면(CameraRig 줌·드래그, 타이틀/출발, HUD 풀, 보드 오버레이)을 IC/DS/ARCH/CONV에 반영",
   "verification": [

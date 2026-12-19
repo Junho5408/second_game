@@ -564,7 +564,7 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 | 파일 | 스프라이트 |
 |---|---|
 | `creatures.json` | 종 16개 `creature_<id>` 각 2프레임. 일반 16×16, 보스 32×32. `creature_bellcrab_p2` 32×32 2프레임 |
-| `tiles.json` | 지역 `moss`·`kiln` 각각: `floor_0`, `floor_1`(변형 ≥ 2, 장식 흐름으로 고름), `wall`, `door_closed`, `door_open`, `grass_tall`, `grass_short`, `water`, `stairs_up`, `stairs_down`, `spring`, `spring_dry`, `ash` (16×16). 공용: `tile_trap_spike`, `tile_trap_bog`, `tile_trap_alarm`, `tile_trap_warp` |
+| `tiles.json` | 지역 `moss`·`kiln` 각각: `floor_0`, `floor_1`(바닥 변형 0·1 — 066부터 칸 해시 `Autotile.FloorVariant`로 고름, DS-33 "바닥 변형"), `wall`, `door_closed`, `door_open`, `grass_tall`, `grass_short`, `water`, `stairs_up`, `stairs_down`, `spring`, `spring_dry`, `ash` (16×16). 공용: `tile_trap_spike`, `tile_trap_bog`, `tile_trap_alarm`, `tile_trap_warp` |
 | `items.json` | 처음부터 식별된 아이템 7개 `item_<id>`, `item_dew_template`, `item_charm_template`(16×16), `glyph_<무늬>` 8개(8×8, 부적 위에 덮음) |
 | `ui.json` | `icon_element_<id>` 6개, `icon_status_<id>` 11개(8×8), `ui_cursor`, `ui_target`, `ui_target_bad`, `ui_alert`(!), `ui_focus`, `ui_stairs_hint` (16×16) |
 
@@ -646,12 +646,14 @@ CREATURE    = {"id", "species", "side": "hero"|"ally"|"wild", "boss": bool, "sum
 | 윗면 | `top_0` … `top_15`(4비트 N=1·E=2·S=4·W=8), `top_0_alt` | 17 |
 | 처마 | `eave_single`, `eave_left`, `eave_right`, `eave_mid` (**16×6**) | 4 |
 | 문 | `door_front_closed`, `door_front_half`, `door_front_open`, `door_side_closed`, `door_side_half`, `door_side_open`, `door_lintel` (**상인방 16×4** — P-43 "위 4 ap", AD-75) | 7 |
-| 벽 장식 | `wall_deco_0`, `wall_deco_1` | 2 |
+| 벽 장식 | `wall_deco_0`, `wall_deco_1` — **뜻(리뷰 066 W-3, 066 본선)**: 이끼 0 = 빛나는 버섯 무리, 1 = 물 떨어지는 뿌리(P-47 물방울 원천 — `Autotile.MossDripDecoration` = 1); 가마 0 = 빛나는 통풍구(P-47 연기 원천 — `Autotile.KilnVentDecoration` = 0), 1 = 쇠고리 | 2 |
 | 풀 변형 | `grass_tall_1`, `grass_short_1` (변형 0 = 기존 `grass_tall`·`grass_short`) | 2 |
 | 앞 잎 | `grass_front_0`, `grass_front_1` (**16×8, 2장** 살랑임) | 2 |
 | 물가 | `shore_0` … `shore_15`(4비트, 물 아닌 이웃) | 16 |
 | | **합** | **61** |
 
+- **고르는 규칙(066 본선 — `Core/Media/Autotile.cs`, IC-20a 덧붙임)**: 칸 해시 h = `Autotile.CellHash(runSeed, 층, x, y)`. 바닥 칸 변형 = `FloorVariant(h)`: 0 (40 %) → `floor_0`, 1 (40 %) → `floor_1`, 2 (15 %) → `floor_2`(없으면 `floor_0`), 3 (5 %, `DecorationPercent`) → `floor_0` 위에 `floor_deco_<FloorDecoration(h)>`(0..3). 벽 면 장식 = `WallDecoration(h)`: −1 (92 %) 없음, 0·1 (함께 8 %, `WallDecorationPercent`) → `wall_deco_<i>`. 면·윗면의 `_alt`와 풀 변형 1 = `Alt(h)`/`GrassVariant(h)`(50 %). 장식 흐름(Cosmetic 난수)은 쓰지 않는다(`BoardView.Layers.cs:570-600`). 이 규칙은 결과 재현성과 무관(표시만)이지만 같은 시드·층이면 늘 같은 그림이다.
+- **구운 테두리 금지(P-40, 079 — IC-20b 6)**: `MediaValidator.BakedEdgeTileNames`의 26개 이름(`MediaValidator.cs:451-458` — 지금 필수 13개 중 `wall`을 뺀 12개와 `floor_2`·`floor_deco_0..3`·`spring_stone`·`grass_tall_1`·`grass_short_1`·`door_front_*` 3·`door_side_*` 3; 벽 면·윗면·처마·물가·상인방·앞 잎·벽 장식은 대상 아님)은 그 지역 조각이 있을 때 어떤 장의 오른쪽 열 또는 아래 행이 그 그림에서 가장 어두운 한 색의 불투명 선이면 오류다 — 격자선은 `BoardView.ShowGrid`(설정 "격자")가 그린다.
 - 좌우 이름: `face_left` = 오른쪽 이웃만 면인 왼쪽 끝, `face_right` = 왼쪽 이웃만 면인 오른쪽 끝, `face_mid` = 양쪽 다 면, `face_single` = 둘 다 아님(처마도 같은 뜻).
 - **지역 쌍 동형 금지**(P-45 AC-01, P-44 AC-04): 두 지역 세트가 모두 있으면 같은 이름의 조각 쌍과 물 그림 쌍이 팔레트 글자 1:1 바꿈으로 같아지면 오류(IC-20b 3).
 - 회수 시험(064 작성, `Tests/EditMode/Core/MediaData/ArtDataTests`): 모든 세트가 "모두 있음 또는 모두 없음", 있는 그림의 크기·장·fps 규칙, 쌍 동형 금지 — **각 콘텐츠 작업이 끝난 뒤 자기 세트가 "모두 있음"인지는 그 작업의 리뷰가 `MediaValidator.MissingInSet`로 확인**(시험은 둘 다 통과하므로).

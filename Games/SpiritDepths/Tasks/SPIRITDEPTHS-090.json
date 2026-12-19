@@ -8,7 +8,7 @@
     "Docs remain internally consistent (cross-references, AC numbering, §14 tables)."
   ],
   "agent": "game-designer",
-  "base_commit": null,
+  "base_commit": "e5b7fd1424d674bbbf8d9d5cbed2331d3397697b",
   "deliverables": [],
   "dependencies": [],
   "description": "Design-doc wording follow-ups from reviews 084 round 2 and 085. Docs/design only; no rule or AC changes meaning.",
@@ -19,7 +19,7 @@
   "priority": "low",
   "result": {},
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "IN_PROGRESS",
   "task_id": "SPIRITDEPTHS-090",
   "title": "기획 정리 5: 084 2회차 경고·085 줌 전환 크기·P-63 물방울 위상",
   "verification": [

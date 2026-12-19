@@ -23,7 +23,7 @@
   "priority": "low",
   "result": {},
   "retry_count": 0,
-  "status": "BACKLOG",
+  "status": "ASSIGNED",
   "task_id": "SPIRITDEPTHS-088",
   "title": "보드 프레임 할당 제거: TickTerrainFx 목록·ApplyActorSprite/IdleFrameAt 스프라이트 키 문자열",
   "verification": [

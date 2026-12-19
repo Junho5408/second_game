@@ -14,14 +14,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/Systems/UiItem.cs"
   ],
   "notes": [
-    "P51 flat-fill guard + companion fixture test; UiItem doc comment moved. verify_core 3618/3618; mutation tables in the commit body (9 ui.json mutants, 8 killed + 1 control survives; 4 check-logic mutants killed)."
+    "P51 flat-fill guard + companion fixture test; UiItem doc comment moved. verify_core 3618/3618; mutation tables in the commit body (9 ui.json mutants, 8 killed + 1 control survives; 4 check-logic mutants killed).",
+    "review: APPROVED (Reports/review/SPIRITDEPTHS-092.md)"
   ],
   "priority": "low",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-092",
   "title": "UI 아트 채움 규칙 가드 시험·UiItem 문서 주석 위치",
   "verification": [

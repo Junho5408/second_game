@@ -23,14 +23,16 @@
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Board/"
   ],
   "notes": [
-    "Commit 2f731c8 (mutation table in the commit message). Fake-engine PlayMode harness: BoardFrameAllocTests 15/15; full suite 858 pass / the same 13 known stub failures as base (843 pass). Real-Unity GC.Alloc results need the unity-playmode run (check the A089 alloc cases are Passed, not Ignored). Open: a wall drip landing on water still allocates (AddFx in BoardView.Moments.cs + Ripple in Layers.cs, outside scope); the ElementId-only PlaceholderOf mutant survives."
+    "Commit 2f731c8 (mutation table in the commit message). Fake-engine PlayMode harness: BoardFrameAllocTests 15/15; full suite 858 pass / the same 13 known stub failures as base (843 pass). Real-Unity GC.Alloc results need the unity-playmode run (check the A089 alloc cases are Passed, not Ignored). Open: a wall drip landing on water still allocates (AddFx in BoardView.Moments.cs + Ripple in Layers.cs, outside scope); the ElementId-only PlaceholderOf mutant survives.",
+    "review APPROVED_WITH_WARNINGS (Reports/review/SPIRITDEPTHS-089.md): W-1 clip-key invalidation untested, W-2 ElementId placeholder mutant not equivalent (boss phase), W-3 pooled z after rest fade untested; follow-up test task recommended. Ambience LiftOf/PictureLift untouched."
   ],
   "priority": "low",
   "result": {
-    "core-tests": "pass"
+    "core-tests": "pass",
+    "review": "pass"
   },
   "retry_count": 0,
-  "status": "REVIEW",
+  "status": "AWAITING_UNITY",
   "task_id": "SPIRITDEPTHS-089",
   "title": "보드 프레임 할당 2차: 동작 클립 키·대기 프레임/대체 그림 시험·떠다니는 입자·잠 Z 풀",
   "verification": [

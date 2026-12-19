@@ -385,13 +385,13 @@
     {"id": "ui_frame_slot", "w": 10, "h": 10, "frames": [
       [
         ".kkkkkkkk.",
-        "kOOOOOOOHk",
-        "kORRRRRRHk",
-        "kORRRRRRHk",
-        "kORRRRRRHk",
-        "kORRRRRRHk",
-        "kORRRRRRHk",
-        "kORRRRRRHk",
+        "kHHHHHHHHk",
+        "kHRRRRRRHk",
+        "kHRRRRRRHk",
+        "kHRRRRRRHk",
+        "kHRRRRRRHk",
+        "kHRRRRRRHk",
+        "kHRRRRRRHk",
         "kHHHHHHHHk",
         ".kkkkkkkk."
       ]
@@ -426,12 +426,12 @@
     ]},
     {"id": "ui_frame_bar", "w": 6, "h": 6, "frames": [
       [
-        ".kkkk.",
-        "kWWWWk",
-        "kWWWWk",
-        "kWWWWk",
-        "kWWWWk",
-        ".kkkk."
+        "kDDDDk",
+        "DWWWWD",
+        "DWWWWD",
+        "DWWWWD",
+        "DWWWWD",
+        "kDDDDk"
       ]
     ]},
     {"id": "ui_tool_wait", "w": 16, "h": 16, "frames": [

@@ -5,7 +5,7 @@
     "Existing P-54/HUD tests stay green; tests set Ui.ScreenSize, use only W-03 asserts, end step-playing tests with the fingerprint check; mutation table in the commit message."
   ],
   "agent": "developer",
-  "base_commit": null,
+  "base_commit": "c74d3175afef5aac587419a3de2fddad509ba4af",
   "deliverables": [],
   "dependencies": [],
   "description": "Review 090 W-1: HudLayer.Dynamic centres the P-54 hover outline on BoardView.SpriteCenter (a.Pos, no P-49 lift), so the silhouette ring sits 3 ap × scale below the picture (5~6 ap for floating species). P-57's marker already uses Pos + lift.",
@@ -13,11 +13,15 @@
     "Games/SpiritDepths/Unity/Assets/Game/Scripts/UI/Hud/HudLayer.Dynamic.cs",
     "Games/SpiritDepths/Unity/Assets/Game/Tests/PlayMode/Screens/"
   ],
-  "notes": [],
+  "notes": [
+    "Outline centre = SpriteCenter + LiftOf/16; new PlayMode HudHoverOutlineTests (clodpup, stormjelly); HudZoomTransitionTests centre expectation adds the 3 ap lift. Unity PlayMode not run locally."
+  ],
   "priority": "medium",
-  "result": {},
+  "result": {
+    "core-tests": "pass"
+  },
   "retry_count": 0,
-  "status": "ASSIGNED",
+  "status": "REVIEW",
   "task_id": "SPIRITDEPTHS-093",
   "title": "P-54 마우스 올림 테두리를 들어 올린 그림 중심에 맞춤",
   "verification": [
